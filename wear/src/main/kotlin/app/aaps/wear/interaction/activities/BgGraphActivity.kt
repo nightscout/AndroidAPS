@@ -42,6 +42,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.curvedText
 import app.aaps.core.interfaces.di.injectMetroMembers
+import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
 import app.aaps.wear.data.ComplicationData
 import app.aaps.wear.data.ComplicationDataRepository
@@ -56,6 +57,7 @@ class BgGraphActivity : AppCompatActivity() {
 
     @Inject lateinit var complicationDataRepository: ComplicationDataRepository
     @Inject lateinit var displayFormat: DisplayFormat
+    @Inject lateinit var sp: SP
 
     override fun onCreate(savedInstanceState: Bundle?) {
         injectMetroMembers(this)
@@ -64,7 +66,9 @@ class BgGraphActivity : AppCompatActivity() {
             MaterialTheme {
                 BgGraphScreen(
                     repository = complicationDataRepository,
-                    displayFormat = displayFormat
+                    displayFormat = displayFormat,
+                    showBasal = sp.getBoolean(R.string.key_show_graph_basal, true),
+                    showTempBasal = sp.getBoolean(R.string.key_show_graph_temp_basal, true)
                 )
             }
         }
@@ -72,7 +76,7 @@ class BgGraphActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun BgGraphScreen(repository: ComplicationDataRepository, displayFormat: DisplayFormat) {
+private fun BgGraphScreen(repository: ComplicationDataRepository, displayFormat: DisplayFormat, showBasal: Boolean, showTempBasal: Boolean) {
     val data by repository.complicationData.collectAsState(initial = ComplicationData())
     var windowIdx by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -197,7 +201,10 @@ private fun BgGraphScreen(repository: ComplicationDataRepository, displayFormat:
                     .weight(1f)
                     .clickable { windowIdx = (windowIdx + 1) % historyHoursCycle.size }
             ) {
-                renderBgGraph(data, historyHours, now = clock, minutesText = { context.getString(R.string.action_minutes_format, it) })
+                renderBgGraph(
+                    data, historyHours, now = clock, minutesText = { context.getString(R.string.action_minutes_format, it) },
+                    showBasal = showBasal, showTempBasal = showTempBasal
+                )
             }
         }
     }

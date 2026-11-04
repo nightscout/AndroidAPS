@@ -221,7 +221,10 @@ class BgGraphTileService : TileService() {
                 canvas = composeCanvas,
                 size = Size(widthPx.toFloat(), graphHeightPx.toFloat())
             ) {
-                renderBgGraph(data, sp.getString("tile_bg_graph_hours", "3").toIntOrNull() ?: 3, minutesText = { getString(R.string.action_minutes_format, it) })
+                renderBgGraph(
+                    data, sp.getString("tile_bg_graph_hours", "3").toIntOrNull() ?: 3, minutesText = { getString(R.string.action_minutes_format, it) },
+                    showBasal = sp.getBoolean(R.string.key_show_graph_basal, true), showTempBasal = sp.getBoolean(R.string.key_show_graph_temp_basal, true)
+                )
             }
         }
 

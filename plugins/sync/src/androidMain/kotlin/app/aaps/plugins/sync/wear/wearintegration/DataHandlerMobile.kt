@@ -156,6 +156,12 @@ private const val WEAR_GRAPH_HOURS = 6L
  */
 private const val PROFILE_PICKER_OPEN_MS = 5 * 60_000L
 
+/**
+ * How far past now the basal goes out in `TreatmentData`: the prediction span of the watch's BG graph
+ * complication, tile and activity, so the basal band reaches the end of the plot. Raise it with that span.
+ */
+private const val WEAR_BASAL_FUTURE_MINUTES = 90L
+
 @SingleIn(AppScope::class)
 @Inject
 class DataHandlerMobile(
@@ -1617,110 +1623,107 @@ class DataHandlerMobile(
     internal fun sceneSmbChange(): Boolean? =
         smbSwitch.inForce().takeIf { it.sceneName != null && it.isOn != preferences.get(BooleanKey.ApsUseSmb) }?.isOn
 
-    private suspend fun sendTreatments() {
-        val now = System.currentTimeMillis()
-        val startTimeWindow = now - (60000 * 60 * 5.5).toLong()
+    /** The basal of the watch graph: the profile's segments and the temp basals over them. */
+    internal class BasalData(val basals: ArrayList<EventData.TreatmentData.Basal>, val temps: ArrayList<EventData.TreatmentData.TempBasal>) {
+
+        /**
+         * The part up to [now], for `TreatmentData.basals` and `temps`. The code-based faces draw all of these
+         * two lists and their chart follows the data, and a watch with an older app has no cut at the chart
+         * end. So nothing in them is after [now]. A temp that still runs ends at [now] with its own rate as the
+         * rate after it: it has no riser there.
+         */
+        fun until(now: Long) = BasalData(
+            ArrayList(basals.filter { it.startTime < now }.map { if (it.endTime > now) it.copy(endTime = now) else it }),
+            ArrayList(temps.filter { it.startTime < now }.map { if (it.endTime > now) it.copy(endTime = now, endBasal = it.amount) else it })
+        )
+
+        /** The part after [now], for `TreatmentData.basalsAhead` and `tempsAhead`. Only the basal band reads it. */
+        fun after(now: Long) = BasalData(
+            ArrayList(basals.filter { it.endTime > now }.map { if (it.startTime < now) it.copy(startTime = now) else it }),
+            ArrayList(temps.filter { it.endTime > now }.map { if (it.startTime < now) it.copy(startTime = now, startBasal = it.amount) else it })
+        )
+    }
+
+    /**
+     * The basal for the watch graph, [WEAR_GRAPH_HOURS] back and [WEAR_BASAL_FUTURE_MINUTES] ahead of
+     * [now], walked in 5 min steps and at [now] itself. A `Basal` is one flat piece of the profile, the
+     * profile valid at that time, so a profile switch inside the window shows. A `TempBasal` is one
+     * flat piece of a temp basal in absolute units, with the rates before and after it for the
+     * risers of the code-based faces. A temp still running at [now] goes on to its planned end, a
+     * cancelled one ends at [now], and the profile reaches the end of the window: the band on the
+     * watch then runs out under the predictions as it does on the phone. Null without a profile.
+     *
+     * After [now] the profile is the one that runs at [now], as on the phone's graph: a temporary profile
+     * switch that ends inside the window is drawn on to the end of it.
+     */
+    internal suspend fun buildBasalData(now: Long): BasalData? {
+        val from = now - T.hours(WEAR_GRAPH_HOURS).msecs()
+        val to = now + T.mins(WEAR_BASAL_FUTURE_MINUTES).msecs()
+        val step = T.mins(5).msecs()
+        // One read for the whole window; the one running at now is in it with its planned end
+        val tempBasals = processedTbrEbData.getTempBasalsIncludingConvertedExtended(from, now)
         val basals = arrayListOf<EventData.TreatmentData.Basal>()
         val temps = arrayListOf<EventData.TreatmentData.TempBasal>()
-        val boluses = arrayListOf<EventData.TreatmentData.Treatment>()
-        val predictions = arrayListOf<EventData.SingleBg>()
+        var segmentStart = from
+        var segmentRate = Double.NaN
+        var temp: TB? = null
+        var tempStart = from
+        var tempBefore = 0.0
+        var tempRate = 0.0
+        var time = from
+        while (time < to) {
+            val profile = profileFunction.getProfile(time) ?: return null
+            val profileRate = profile.getBasal(time)
+            if (segmentRate.isNaN()) segmentRate = profileRate
+            if (profileRate != segmentRate) {
+                basals.add(EventData.TreatmentData.Basal(segmentStart, time, segmentRate))
+                segmentStart = time
+                segmentRate = profileRate
+            }
+            val running = tempBasals.at(time)
+            val runningRate = running?.convertedToAbsolute(time, profile)
+            when {
+                temp == null && running == null -> Unit
+                temp != null && running == null -> {
+                    temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, time, profileRate, tempRate))
+                    temp = null
+                }
+
+                temp == null && running != null -> {
+                    temp = running
+                    tempStart = time
+                    tempBefore = profileRate
+                    tempRate = runningRate!!
+                }
+
+                else                            -> if (runningRate != tempRate) {
+                    // One temp follows another, or a percent temp crosses a profile basal change
+                    temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, time, runningRate!!, tempRate))
+                    temp = running
+                    tempStart = time
+                    tempBefore = tempRate
+                    tempRate = runningRate
+                }
+            }
+            // The walk visits now itself, so a temp cancelled a moment ago ends at now and not up to 5 min later
+            val next = time + step
+            time = if (time < now && next > now) now else next
+        }
+        if (!segmentRate.isNaN()) basals.add(EventData.TreatmentData.Basal(segmentStart, to, segmentRate))
+        if (temp != null) temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, to, tempRate, tempRate))
+        return BasalData(basals, temps)
+    }
+
+    private suspend fun sendTreatments() {
+        val now = System.currentTimeMillis()
+        val startTimeWindow = now - T.hours(WEAR_GRAPH_HOURS).msecs()
         if (!config.appInitialized) return
         val profile = profileFunction.getProfile() ?: return
-        // One read for the whole window; the 5 min walk below asked the database at every step (66 of
-        // them), on every resend, every BG.
-        val tempBasals = processedTbrEbData.getTempBasalsIncludingConvertedExtended(startTimeWindow, now)
-        var beginBasalSegmentTime = startTimeWindow
-        var runningTime = startTimeWindow
-        var beginBasalValue = profile.getBasal(beginBasalSegmentTime)
-        var endBasalValue = beginBasalValue
-        var tb1 = tempBasals.at(runningTime)
-        var tb2: TB?
-        var tbBefore = beginBasalValue
-        var tbAmount = beginBasalValue
-        var tbStart = runningTime
-        if (tb1 != null) {
-            val profileTB = profileFunction.getProfile(runningTime)
-            if (profileTB != null) {
-                tbAmount = tb1.convertedToAbsolute(runningTime, profileTB)
-                tbStart = runningTime
-            }
-        }
-        while (runningTime < now) {
-            val profileTB = profileFunction.getProfile(runningTime) ?: return
-            //basal rate
-            endBasalValue = profile.getBasal(runningTime)
-            if (endBasalValue != beginBasalValue) {
-                //push the segment we recently left
-                basals.add(EventData.TreatmentData.Basal(beginBasalSegmentTime, runningTime, beginBasalValue))
-
-                //begin new Basal segment
-                beginBasalSegmentTime = runningTime
-                beginBasalValue = endBasalValue
-            }
-
-            //temps
-            tb2 = tempBasals.at(runningTime)
-            when {
-                tb1 == null && tb2 == null -> {
-                    //no temp stays no temp
-                }
-
-                tb1 != null && tb2 == null -> {
-                    //temp is over -> push it
-                    temps.add(EventData.TreatmentData.TempBasal(tbStart, tbBefore, runningTime, endBasalValue, tbAmount))
-                    tb1 = null
-                }
-
-                tb1 == null && tb2 != null -> {
-                    //temp begins
-                    tb1 = tb2
-                    tbStart = runningTime
-                    tbBefore = endBasalValue
-                    tbAmount = tb1.convertedToAbsolute(runningTime, profileTB)
-                }
-
-                tb1 != null && tb2 != null -> {
-                    val currentAmount = tb2.convertedToAbsolute(runningTime, profileTB)
-                    if (currentAmount != tbAmount) {
-                        temps.add(EventData.TreatmentData.TempBasal(tbStart, tbBefore, runningTime, currentAmount, tbAmount))
-                        tbStart = runningTime
-                        tbBefore = tbAmount
-                        tbAmount = currentAmount
-                        tb1 = tb2
-                    }
-                }
-            }
-            runningTime += (5 * 60 * 1000L)
-        }
-        if (beginBasalSegmentTime != runningTime) {
-            //push the remaining segment
-            basals.add(EventData.TreatmentData.Basal(beginBasalSegmentTime, runningTime, beginBasalValue))
-        }
-        if (tb1 != null) {
-            tb2 = tempBasals.at(now) //use "now" to express current situation
-            if (tb2 == null) {
-                //express the canceled temp by painting it down one minute early
-                temps.add(EventData.TreatmentData.TempBasal(tbStart, tbBefore, now - 60 * 1000, endBasalValue, tbAmount))
-            } else {
-                //express currently running temp by painting it a bit into the future
-                val profileNow = profileFunction.getProfile(now)
-                val currentAmount = tb2.convertedToAbsolute(now, profileNow!!)
-                if (currentAmount != tbAmount) {
-                    temps.add(EventData.TreatmentData.TempBasal(tbStart, tbBefore, now, tbAmount, tbAmount))
-                    temps.add(EventData.TreatmentData.TempBasal(now, tbAmount, runningTime + 5 * 60 * 1000, currentAmount, currentAmount))
-                } else {
-                    temps.add(EventData.TreatmentData.TempBasal(tbStart, tbBefore, runningTime + 5 * 60 * 1000, tbAmount, tbAmount))
-                }
-            }
-        } else {
-            tb2 = tempBasals.at(now) //use "now" to express current situation
-            if (tb2 != null) {
-                //onset at the end
-                val profileTB = profileFunction.getProfile(runningTime)
-                val currentAmount = tb2.convertedToAbsolute(runningTime, profileTB!!)
-                temps.add(EventData.TreatmentData.TempBasal(now - 60 * 1000, endBasalValue, runningTime + 5 * 60 * 1000, currentAmount, currentAmount))
-            }
-        }
+        val basalData = buildBasalData(now) ?: return
+        val basalUntilNow = basalData.until(now)
+        val basalAhead = basalData.after(now)
+        val boluses = arrayListOf<EventData.TreatmentData.Treatment>()
+        val predictions = arrayListOf<EventData.SingleBg>()
         // A day of boluses and carbs: the last hours go to the watch, the whole day sets the size
         // cuts, the same day the phone's graphs take them from
         val dayStart = now - T.hours(Constants.GRAPH_TIME_RANGE_HOURS.toLong()).msecs()
@@ -1769,8 +1772,10 @@ class DataHandlerMobile(
         )
         sendToWear(
             EventData.TreatmentData(
-                temps, basals, boluses, predictions,
+                basalUntilNow.temps, basalUntilNow.basals, boluses, predictions,
                 targets = targets,
+                basalsAhead = basalAhead.basals,
+                tempsAhead = basalAhead.temps,
                 smbSmallBelow = smbSizeClasses?.smallBelow ?: -1.0,
                 smbLargeFrom = smbSizeClasses?.largeFrom ?: -1.0,
                 bolusSmallBelow = bolusSizeClasses?.smallBelow ?: -1.0,

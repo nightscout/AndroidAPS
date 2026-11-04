@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -157,6 +158,59 @@ internal fun markerAnchorTime(time: Long, partners: List<Long>): Long {
     return if (partner != null && partner < time) partner else time
 }
 
+/** One step of the basal band: [rate] U/h from [start] to [end]. */
+internal data class BasalStep(val start: Long, val end: Long, val rate: Double)
+
+/**
+ * The basal as steps over [from]..[to], like the phone's IOB graph builds it: where a temp basal
+ * runs its rate counts, else the profile's. With [temps] empty it is the profile line alone.
+ * Steps with the same rate that touch are joined, so a step is one flat piece of the line. Where
+ * the phone sent neither a temp nor a profile segment there is no step and the band has a gap.
+ * The lists come from the phone's `TreatmentData`, cut at the window on the way in.
+ */
+internal fun basalSteps(basals: List<EventData.TreatmentData.Basal>, temps: List<EventData.TreatmentData.TempBasal>, from: Long, to: Long): List<BasalStep> {
+    if (to <= from) return emptyList()
+    val edges = (basals.flatMap { listOf(it.startTime, it.endTime) } + temps.flatMap { listOf(it.startTime, it.endTime) })
+        .filter { it in from..to }
+        .plus(listOf(from, to))
+        .distinct()
+        .sorted()
+    val steps = mutableListOf<BasalStep>()
+    for (i in 0 until edges.size - 1) {
+        val start = edges[i]
+        val end = edges[i + 1]
+        val rate = temps.firstOrNull { start >= it.startTime && start < it.endTime }?.amount
+            ?: basals.firstOrNull { start >= it.startTime && start < it.endTime }?.amount
+            ?: continue
+        val last = steps.lastOrNull()
+        if (last != null && last.end == start && last.rate == rate) steps[steps.size - 1] = last.copy(end = end)
+        else steps.add(BasalStep(start, end, rate))
+    }
+    return steps
+}
+
+/**
+ * Height of the basal band, as a share of the room between the bottom line and the low mark. The
+ * highest rate in the window reaches this share, so the band stays under the low line.
+ */
+private const val BASAL_SHARE_BELOW_LOW_MARK = 0.85f
+
+/**
+ * Bottom of the BG axis, in mg/dl. Readings do not go below about this value. The phone's BG graph
+ * starts at 0 to give the basal room; on the small graph here that pushed the low line too far up
+ * and made the BG curve too flat, so the axis is the same with and without the basal band.
+ */
+internal const val AXIS_BOTTOM_MGDL = 40f
+
+/**
+ * The top of the basal band, in mg/dl on the BG axis: [BASAL_SHARE_BELOW_LOW_MARK] of the way from
+ * the bottom line ([AXIS_BOTTOM_MGDL]) up to the low mark ([low]). 0 when there is no band to
+ * draw: no basal in the window ([maxBasalRate] is 0) or no low mark above the bottom line yet.
+ */
+internal fun basalBandTop(maxBasalRate: Double, low: Float): Float =
+    if (maxBasalRate > 0.0 && low > AXIS_BOTTOM_MGDL) AXIS_BOTTOM_MGDL + (low - AXIS_BOTTOM_MGDL) * BASAL_SHARE_BELOW_LOW_MARK
+    else 0f
+
 /** How far a prediction may lift the top of the BG axis above the real data, in mg/dl. The phone uses 54 (3 mmol/L). */
 internal const val PREDICTION_AXIS_HEADROOM_MGDL = 50f
 
@@ -180,14 +234,18 @@ internal fun bgAxisTop(actualMax: Float, predMax: Float, high: Float): Float {
 /**
  * [now] is the moment the graph is drawn for; a screen that ticks passes its own clock, so the drawing
  * follows it. [minutesText] writes the minutes left of the "time to eat" timer at its end line; null
- * leaves the minutes out, the line stays.
+ * leaves the minutes out, the line stays. [showTempBasal] draws the delivered basal as a faint band
+ * standing on the bottom line, [showBasal] the profile basal as a dashed line over it; the watch's
+ * graph settings for the code-based faces switch both.
  */
 internal fun DrawScope.renderBgGraph(
     data: ComplicationData,
     historyHours: Int,
     showNowLabel: Boolean = true,
     now: Long = System.currentTimeMillis(),
-    minutesText: ((Int) -> String)? = null
+    minutesText: ((Int) -> String)? = null,
+    showBasal: Boolean = true,
+    showTempBasal: Boolean = true
 ) {
     val historyMs = historyHours * 60 * 60 * 1000L
     // Cap predictions at the history span so short ranges (1h) aren't dominated by the prediction area
@@ -214,7 +272,8 @@ internal fun DrawScope.renderBgGraph(
     val predMax = predictions
         .filter { it.timeStamp in (now + 1)..endTime && it.sgv > 0 }
         .maxOfOrNull { it.sgv.toFloat() } ?: 0f
-    val yMin = 40f
+    val low = bgData.low.toFloat()
+    val yMin = AXIS_BOTTOM_MGDL
     val yMax = bgAxisTop(actualMax, predMax, bgData.high.toFloat())
     val ySpan = yMax - yMin
 
@@ -250,6 +309,61 @@ internal fun DrawScope.renderBgGraph(
         end = Offset(nowX, pad + graphH),
         strokeWidth = 1.dp.toPx()
     )
+
+    // The basal as on the phone's BG graph, standing on the bottom line: the delivered rate (a temp
+    // basal where one runs, else the profile) as a faint filled band with a thin step line along
+    // its top, the profile rate as a dashed step line. A temp above the profile is a bump, one
+    // below a notch, a zero temp leaves the dashed line alone over an empty bottom line. It is
+    // drawn on the BG axis: 0 U/h on the bottom line, the highest rate in the window at bandTop,
+    // under the low line. It is drawn here, before the high and low lines, the target, the
+    // readings and the markers, so it stays at the back and a very low reading is drawn over it.
+    // The SMBs stand on the same bottom line, so the two are one strip of insulin.
+    // The phone sends the basal up to now and the basal after now in two lists each. The steps of the two join
+    // at now where the rate is the same.
+    val basals = data.treatmentData.basals + data.treatmentData.basalsAhead
+    val temps = data.treatmentData.temps + data.treatmentData.tempsAhead
+    val deliveredSteps = if (showTempBasal) basalSteps(basals, temps, startTime, endTime) else emptyList()
+    val profileSteps = if (showBasal) basalSteps(basals, emptyList(), startTime, endTime) else emptyList()
+    val maxRate = (deliveredSteps + profileSteps).maxOfOrNull { it.rate } ?: 0.0
+    val bandTop = basalBandTop(maxRate, low)
+    if (bandTop > 0f) {
+        val bandBottom = pad + graphH
+        fun rateToY(rate: Double) = sgvToY(yMin + (bandTop - yMin) * (rate / maxRate).toFloat())
+
+        /** The steps split into runs: touching steps stay together, a gap in the data starts a new run. */
+        fun runs(steps: List<BasalStep>): List<List<BasalStep>> {
+            val runs = mutableListOf<MutableList<BasalStep>>()
+            for (step in steps) {
+                val run = runs.lastOrNull()
+                if (run != null && run.last().end == step.start) run.add(step) else runs.add(mutableListOf(step))
+            }
+            return runs
+        }
+
+        /** The step line through one run, with a riser where the rate changes. */
+        fun stepLine(run: List<BasalStep>) = Path().apply {
+            moveTo(timeToX(run.first().start), rateToY(run.first().rate))
+            for (step in run) {
+                lineTo(timeToX(step.start), rateToY(step.rate))
+                lineTo(timeToX(step.end), rateToY(step.rate))
+            }
+        }
+
+        for (run in runs(deliveredSteps)) {
+            val line = stepLine(run)
+            // The area between the line and the bottom line
+            val area = Path().apply {
+                addPath(line)
+                lineTo(timeToX(run.last().end), bandBottom)
+                lineTo(timeToX(run.first().start), bandBottom)
+                close()
+            }
+            drawPath(area, InsulinBlue.copy(alpha = 0.15f))
+            drawPath(line, InsulinBlue.copy(alpha = 0.4f), style = Stroke(width = 1.dp.toPx()))
+        }
+        val dashed = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())))
+        for (run in runs(profileSteps)) drawPath(stepLine(run), InsulinBlue.copy(alpha = 0.35f), style = dashed)
+    }
 
     val hourFormat = SimpleDateFormat("HH", Locale.getDefault())
     drawIntoCanvas { canvas ->
@@ -318,7 +432,6 @@ internal fun DrawScope.renderBgGraph(
         )
     }
 
-    val low = bgData.low.toFloat()
     if (low in yMin..yMax) {
         drawLine(
             color = BgLowColor.copy(alpha = 0.35f),
@@ -380,6 +493,7 @@ internal fun DrawScope.renderBgGraph(
     // halves. Where no reading is near (a sensor gap, or a future piece of extended carbs) the
     // marker waits on the bottom line until the readings catch up. SMBs stay on the bottom line,
     // pointing up as before: one every few minutes on the curve would turn it into a picket fence.
+    // There they stand on the basal band, as on the phone.
     val boluses = data.treatmentData.boluses
     val smbFactor = smbSizeFactor(data.treatmentData)
     val bolusFactor = bolusSizeFactor(data.treatmentData)

@@ -90,7 +90,10 @@ class BgGraphComplication : ModernBaseComplicationProviderService() {
             canvas = ComposeCanvas(Canvas(bitmap)),
             size = Size(widthPx.toFloat(), heightPx.toFloat())
         ) {
-            renderBgGraph(data, historyHours, showNowLabel = false, minutesText = { getString(R.string.action_minutes_format, it) })
+            renderBgGraph(
+                data, historyHours, showNowLabel = false, minutesText = { getString(R.string.action_minutes_format, it) },
+                showBasal = sp.getBoolean(R.string.key_show_graph_basal, true), showTempBasal = sp.getBoolean(R.string.key_show_graph_temp_basal, true)
+            )
         }
         return bitmap
     }

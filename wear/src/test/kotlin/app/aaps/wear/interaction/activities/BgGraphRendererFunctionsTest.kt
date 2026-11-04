@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 /**
  * Tests for the pure top-level helper functions in BgGraphRenderer.kt:
  * [bgColor], [formatTtDuration], [ageColor], [smbSizeFactor], [bolusSizeFactor], [carbsSizeFactor],
- * [interpolatedSgvAt], [markerAnchorTime] and [bgAxisTop].
+ * [interpolatedSgvAt], [markerAnchorTime], [bgAxisTop], [basalBandTop] and [basalSteps].
  *
  * These are `internal`, so the test lives in the same package to reach them and the module's
  * own color constants ([BgLowColor], [BgHighColor], [BgInRangeColor]). They take only Long/String
@@ -318,5 +318,107 @@ internal class BgGraphRendererFunctionsTest {
 
     @Test fun bgAxisTopNeverGoesBelowTheRealDataForALowPrediction() {
         assertThat(bgAxisTop(actualMax = 250f, predMax = 60f, high = 180f)).isEqualTo(250f + margin)
+    }
+
+    // --- basalBandTop --------------------------------------------------------
+
+    @Test fun basalBandTopIsAFixedShareOfTheWayFromTheBottomLineToTheLowMark() {
+        // Low mark 70 mg/dl (3.9 mmol/L), bottom line 40: the band ends at 40 + 0.85 * 30 = 65.5
+        assertThat(basalBandTop(maxBasalRate = 1.2, low = 70f)).isWithin(0.001f).of(65.5f)
+        // The rate does not change the top: the highest rate in the window always reaches it
+        assertThat(basalBandTop(maxBasalRate = 3.0, low = 70f)).isWithin(0.001f).of(65.5f)
+    }
+
+    @Test fun basalBandTopStaysBetweenTheBottomLineAndTheLowMark() {
+        for (low in listOf(60f, 70f, 80f, 100f)) {
+            val top = basalBandTop(maxBasalRate = 1.2, low = low)
+
+            assertThat(top).isGreaterThan(AXIS_BOTTOM_MGDL)
+            assertThat(top).isLessThan(low)
+        }
+    }
+
+    @Test fun basalBandTopIsZeroWithoutBasalOrWithoutALowMark() {
+        // Both switches off, or a phone that sends no basal
+        assertThat(basalBandTop(maxBasalRate = 0.0, low = 70f)).isEqualTo(0f)
+        // No BG data from the phone yet
+        assertThat(basalBandTop(maxBasalRate = 1.2, low = 0f)).isEqualTo(0f)
+        // A low mark on the bottom line leaves no room for a band
+        assertThat(basalBandTop(maxBasalRate = 1.2, low = AXIS_BOTTOM_MGDL)).isEqualTo(0f)
+    }
+
+    // --- basalSteps ----------------------------------------------------------
+
+    private val hour = 3_600_000L
+
+    private fun basal(start: Long, end: Long, rate: Double) = EventData.TreatmentData.Basal(start, end, rate)
+    private fun temp(start: Long, end: Long, rate: Double) = EventData.TreatmentData.TempBasal(start, 0.0, end, 0.0, rate)
+
+    @Test fun basalStepsFollowTheProfileSegmentsWithoutTemps() {
+        val basals = listOf(basal(0, hour, 1.0), basal(hour, 2 * hour, 0.8))
+
+        assertThat(basalSteps(basals, emptyList(), 0, 2 * hour)).containsExactly(
+            BasalStep(0, hour, 1.0), BasalStep(hour, 2 * hour, 0.8)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsTakeTheTempRateWhereOneRuns() {
+        val basals = listOf(basal(0, 2 * hour, 1.0))
+        val temps = listOf(temp(hour / 2, hour, 2.5))
+
+        assertThat(basalSteps(basals, temps, 0, 2 * hour)).containsExactly(
+            BasalStep(0, hour / 2, 1.0), BasalStep(hour / 2, hour, 2.5), BasalStep(hour, 2 * hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsKeepAZeroTempAsAStep() {
+        val basals = listOf(basal(0, hour, 1.0))
+        val temps = listOf(temp(0, hour / 2, 0.0))
+
+        assertThat(basalSteps(basals, temps, 0, hour)).containsExactly(
+            BasalStep(0, hour / 2, 0.0), BasalStep(hour / 2, hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsAreCutAtTheWindow() {
+        val basals = listOf(basal(0, 3 * hour, 1.0))
+        val temps = listOf(temp(2 * hour, 4 * hour, 0.5))
+
+        assertThat(basalSteps(basals, temps, hour, 3 * hour)).containsExactly(
+            BasalStep(hour, 2 * hour, 1.0), BasalStep(2 * hour, 3 * hour, 0.5)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsJoinTouchingStepsWithTheSameRate() {
+        // Two profile segments at the same rate, and a temp at the profile's rate, are one flat step
+        val basals = listOf(basal(0, hour, 1.0), basal(hour, 2 * hour, 1.0))
+        val temps = listOf(temp(hour / 2, hour, 1.0))
+
+        assertThat(basalSteps(basals, temps, 0, 2 * hour)).containsExactly(BasalStep(0, 2 * hour, 1.0))
+    }
+
+    @Test fun basalStepsJoinTheBasalUpToNowAndTheBasalAfterNow() {
+        // The phone sends the basal in two parts that meet at now (here: at 1 h). A temp that runs over now
+        // comes as one piece in each part.
+        val now = hour
+        val basals = listOf(basal(0, now, 1.0)) + listOf(basal(now, 2 * hour, 1.0))
+        val temps = listOf(temp(hour / 2, now, 2.5)) + listOf(temp(now, hour + hour / 2, 2.5))
+
+        assertThat(basalSteps(basals, temps, 0, 2 * hour)).containsExactly(
+            BasalStep(0, hour / 2, 1.0), BasalStep(hour / 2, hour + hour / 2, 2.5), BasalStep(hour + hour / 2, 2 * hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsLeaveAGapWhereNothingWasSent() {
+        val basals = listOf(basal(0, hour, 1.0), basal(2 * hour, 3 * hour, 1.0))
+
+        assertThat(basalSteps(basals, emptyList(), 0, 3 * hour)).containsExactly(
+            BasalStep(0, hour, 1.0), BasalStep(2 * hour, 3 * hour, 1.0)
+        ).inOrder()
+    }
+
+    @Test fun basalStepsAreEmptyWithoutDataOrWithAnEmptyWindow() {
+        assertThat(basalSteps(emptyList(), emptyList(), 0, hour)).isEmpty()
+        assertThat(basalSteps(listOf(basal(0, hour, 1.0)), emptyList(), hour, hour)).isEmpty()
     }
 }
