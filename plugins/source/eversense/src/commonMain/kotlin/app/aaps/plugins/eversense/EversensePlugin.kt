@@ -1,10 +1,14 @@
 package app.aaps.plugins.eversense
 
 import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
@@ -479,6 +483,27 @@ class EversensePlugin(
      */
     private fun onTransmitterAlarm(code: EversenseAlarm) {
         if (code.effect == DosingEffect.GLUCOSE) {
+            val type = when (code) {
+                EversenseAlarm.PREDICTIVE_LOW -> TE.Type.PREDICTED_LOW
+                EversenseAlarm.PREDICTIVE_HIGH -> TE.Type.PREDICTED_HIGH
+                EversenseAlarm.LOW_GLUCOSE -> TE.Type.LOW_GLUCOSE
+                EversenseAlarm.HIGH_GLUCOSE -> TE.Type.HIGH_GLUCOSE
+                else -> null
+            }
+            if (type != null) {
+                val timestamp = dateUtil.now()
+                val title = rh.gs(code.title)
+                running?.scope?.launch {
+                    persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
+                        therapyEvent = TE(
+                            timestamp = timestamp, type = type, duration = 0, note = title,
+                            enteredBy = "AAPS", glucoseUnit = GlucoseUnit.MGDL
+                        ),
+                        timestamp = timestamp, action = Action.CAREPORTAL, source = Sources.Eversense,
+                        note = title, listValues = listOf(ValueWithUnit.TEType(type))
+                    )
+                }
+            }
             aapsLogger.info(LTag.BGSOURCE, "Eversense glucose alarm ${code.name}: left to the BG alarms of AAPS")
             return
         }
