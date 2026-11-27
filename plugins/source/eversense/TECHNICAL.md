@@ -1,5 +1,8 @@
 # Eversense plugin: architecture and behavior
 
+The [historical Android screenshots](docs/screenshots/README.md) document the original Eversense UI on the master branch.
+
+
 How the Eversense E3 and 365 driver in this module works: who owns what, how data flows, what happens on a failure,
 and what is not known yet. It is not a claim that every transmitter and firmware works.
 
@@ -44,7 +47,7 @@ flowchart TD
     W --> S[EversensePlugin]
     S --> P[AAPS glucose storage]
     P --> Q[Cloud queue, with a login only]
-    Q --> D[Eversense DMS, at most once an hour]
+    Q --> D[Eversense DMS, at the selected interval]
 ```
 
 The communicators decode readings and update the driver state. The plugin turns them into `GV` with time, value,
@@ -215,15 +218,17 @@ a fault). Code 0 with a calibration overdue is shown as the calibration alarm. T
 
 ## Cloud upload
 
-`EversenseCloudUploader` keeps a queue and sends at most once an hour, when a new reading comes and the phone is
-online. It runs only with a login and the cloud setting on.
+`EversenseCloudUploader` checks the queue when readings arrive, when upload is enabled or when the interval changes.
+Delivery needs a login, cloud upload enabled and an internet connection. The default is 1 h, with Live, 3 h, 6 h,
+12 h and 24 h also available. Upload data now bypasses the interval for pending readings.
 
-- Batches per transmitter type and serial; readings deduplicated by time and sensor id.
-- 365 readings without raw data are not queued (they stay in AAPS).
-- Kept 7 days, at most 2016 readings. An attempt is reserved before the HTTP call, so a failure also waits an hour.
-- A 365 sends raw glucose, current values and device events; an E3 current values and device events.
+- The 365 queues numbered log records, including history that matches a live reading already stored in AAPS.
+- Batches are grouped by transmitter and deduplicated by time and sensor ID. The queue keeps up to 2016 readings for
+  seven days. The 365 keeps receipts to prevent a later history replay from sending the same readings again.
+- A scheduled attempt reserves the interval before the HTTP call. Live retries when the next reading arrives.
+- The 365 sends essential logs, current values and device events. The E3 sends current values and device events.
 
-The queue is one JSON text in the AAPS preferences (`eversense_cloud_queue_json`, not exported).
+The queue is stored in `eversense_cloud_queue_json` and is excluded from settings exports.
 
 ## Storage
 
@@ -231,7 +236,7 @@ The queue is one JSON text in the AAPS preferences (`eversense_cloud_queue_json`
 | --- | --- | --- |
 | Login, model, 365 identity, transmitter, tokens, state | `eversense_device_state_json` | No |
 | Cloud queue | `eversense_cloud_queue_json` | No |
-| Cloud upload on/off | AAPS setting | Yes |
+| Cloud upload on/off and interval | AAPS settings | Yes |
 | Glucose | AAPS database | As AAPS data |
 
 `EversenseStateStore` imports the store of older builds (`EversenseCGMManager`) once. The password is stored so the
