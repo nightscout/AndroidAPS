@@ -15,7 +15,6 @@ import app.aaps.plugins.eversense.packets.e365.utils.toInt
 import app.aaps.plugins.eversense.packets.e365.utils.toUnix
 import app.aaps.plugins.eversense.packets.e365.utils.toUnixOrNone
 import app.aaps.plugins.eversense.packets.e365.utils.toUtfString
-import app.aaps.plugins.eversense.protocol.BinaryFields
 import app.aaps.plugins.eversense.protocol.GlucoseDecoders
 import app.aaps.plugins.eversense.protocol.PacketSpec
 import kotlinx.serialization.Serializable

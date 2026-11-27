@@ -11,7 +11,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 internal actual val dmsHttpEngine: HttpClientEngineFactory<*> = OkHttp
 
 
-internal actual fun dmsAppValues(appVersion: String): String {
+internal actual fun dmsAppValues(appVersion: String): String? {
     val zone = TimeZone.getDefault()
     val offsetMinutes = zone.getOffset(System.currentTimeMillis()) / 60_000
     return buildJsonObject {
