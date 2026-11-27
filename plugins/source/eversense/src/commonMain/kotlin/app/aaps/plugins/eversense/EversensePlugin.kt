@@ -47,6 +47,7 @@ import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
+import app.aaps.plugins.eversense.keys.EversenseIntentKey
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
 import app.aaps.plugins.eversense.keys.EversenseUploadInterval.Interval
 import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
@@ -113,7 +114,7 @@ class EversensePlugin(
         .preferencesVisibleInSimpleMode(false)
         .description(EversenseStrings.description_source_eversense),
     // The login and the transmitter are not settings: the pairing wizard stores them with the driver, not exported
-    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow,
+    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow + EversenseIntentKey.Documentation,
     aapsLogger, rh, preferences, config, notificationManager
 ), CgmDriver, EversenseWatcher {
 
@@ -360,7 +361,8 @@ class EversensePlugin(
                     UploadNow.withClick(::requestCloudUpload),
                     Interval
                 )
-            )
+            ),
+            EversenseIntentKey.Documentation
         ),
         icon = pluginDescription.icon
     )

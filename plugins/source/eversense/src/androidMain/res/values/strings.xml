@@ -199,4 +199,5 @@
     <string name="eversense_cloud_upload_started">Cloud upload requested for pending readings</string>
     <string name="eversense_cloud_upload_failed">Eversense cloud upload failed — check credentials and internet</string>
     <string name="eversense_cloud_upload_disabled">Cloud upload is disabled</string>
+    <string name="eversense_documentation">Documentation for the original Android version</string>
 </resources>

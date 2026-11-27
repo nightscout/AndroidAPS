@@ -7,4 +7,5 @@
     <string name="eversense_cloud_upload_started">Cloud-Upload für ausstehende Messwerte angefordert</string>
     <string name="eversense_cloud_upload_failed">Eversense-Cloud-Upload fehlgeschlagen — prüfe Zugangsdaten und Internetverbindung</string>
     <string name="eversense_cloud_upload_disabled">Cloud-Upload ist deaktiviert</string>
+    <string name="eversense_documentation">Dokumentation zur ursprünglichen Android-Version</string>
 </resources>
