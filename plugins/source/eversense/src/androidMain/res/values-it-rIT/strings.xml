@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eversense_force_cloud_upload_title">Carica ora i dati nel cloud</string>
+    <string name="eversense_force_cloud_upload_summary">Forza l’invio immediato dei dati a Eversense DMS</string>
+    <string name="eversense_cloud_upload_started">Richiesto il caricamento nel cloud delle letture in sospeso</string>
+    <string name="eversense_cloud_upload_failed">Caricamento nel cloud Eversense non riuscito — verifica le credenziali e la connessione Internet</string>
+    <string name="eversense_cloud_upload_disabled">Il caricamento nel cloud è disattivato</string>
+</resources>

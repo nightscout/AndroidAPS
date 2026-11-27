@@ -22,6 +22,7 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.PreferenceType
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.eversense.alerts.EversenseAlertKind
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
@@ -30,6 +31,8 @@ import app.aaps.plugins.eversense.enums.EversenseTrendArrow
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
+import app.aaps.plugins.eversense.keys.EversenseUploadInterval.Interval
+import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
@@ -78,6 +81,8 @@ class EversensePluginTest {
     /** The preferences a started plugin reads: the switches it watches. The login is the driver's own. */
     private fun storedLogin(cloudUpload: Boolean = false): Preferences = mock<Preferences>().also {
         whenever(it.get(EversenseBooleanKey.EversenseCloudUploadEnabled)).thenReturn(cloudUpload)
+        whenever(it.observe(EversenseBooleanKey.EversenseCloudUploadEnabled)).thenReturn(MutableStateFlow(cloudUpload))
+        whenever(it.observe(Interval)).thenReturn(MutableStateFlow(Interval.defaultValue))
     }
 
     /** The driver, with its own store in memory. */
@@ -107,12 +112,14 @@ class EversensePluginTest {
     @Test fun registersItsSettingsButNoLogin() {
         val preferences: Preferences = mock()
         val plugin = plugin(preferences = preferences)
-        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries)
+        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow)
         assertThat(plugin.pluginDescription.mainType).isEqualTo(PluginType.BGSOURCE)
         assertThat(plugin.pluginDescription.composeContentProvider).isNotNull()
         assertThat(plugin.pluginDescription.defaultPlugin).isFalse()
         val screen = plugin.getPreferenceScreenContent()
-        assertThat(screen.items).containsExactly(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        assertThat(screen.items.first()).isEqualTo(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        val uploadSettings = screen.items.filterIsInstance<PreferenceSubScreenDef>().single()
+        assertThat(uploadSettings.items).contains(Interval)
         assertThat(EversenseBooleanKey.entries.all { it.preferenceType == PreferenceType.SWITCH }).isTrue()
     }
 
@@ -391,10 +398,10 @@ class EversensePluginTest {
         val plugin = plugin(backend = backend, preferences = storedLogin(cloudUpload = true), persistence = recordingPersistence(received))
         plugin.onStart()
         try {
-            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(123, 1_800_000_000_000L, EversenseTrendArrow.FLAT)))
+            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(123, 1_800_000_000_000L, EversenseTrendArrow.FLAT, sensorId = "sensor", recordNumber = 1)))
             assertThat(withTimeout(5_000) { received.receive() }.single().value).isEqualTo(123.0)
             withTimeout(5_000) { cloudFailed.await() }
-            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(124, 1_800_000_300_000L, EversenseTrendArrow.FLAT)))
+            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(124, 1_800_000_300_000L, EversenseTrendArrow.FLAT, sensorId = "sensor", recordNumber = 1)))
             assertThat(withTimeout(5_000) { received.receive() }.single().value).isEqualTo(124.0)
             verify(backend, never()).connect()
             verify(backend, never()).disconnect()

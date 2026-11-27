@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eversense_force_cloud_upload_title">Envoyer les données maintenant</string>
+    <string name="eversense_force_cloud_upload_summary">Forcer l’envoi immédiat des données vers Eversense DMS</string>
+    <string name="eversense_cloud_upload_started">Envoi des mesures en attente vers le cloud demandé</string>
+    <string name="eversense_cloud_upload_failed">Échec de l’envoi vers le cloud Eversense — vérifiez les identifiants et la connexion Internet</string>
+    <string name="eversense_cloud_upload_disabled">L’envoi vers le cloud est désactivé</string>
+</resources>

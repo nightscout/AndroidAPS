@@ -26,6 +26,9 @@ import kotlin.time.Instant
 /** The HTTP engine of the platform: OkHttp on Android, NSURLSession on iOS. */
 internal expect val dmsHttpEngine: HttpClientEngineFactory<*>
 
+// Metadata sent by the Android app when it registers for DMS notifications.
+internal expect fun dmsAppValues(appVersion: String): String?
+
 /** URL-safe Base64 with no padding, as the Eversense vault takes its query values. */
 internal val URL_BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
@@ -141,6 +144,13 @@ internal object DmsSignIn {
 
 /** Cache semantics are shared; the model-specific login still selects its own endpoint. */
 internal object DmsAccessTokens {
+
+    fun clear(preferences: EversenseStore) {
+        preferences.edit(commit = true) {
+            remove(StorageKeys.ACCESS_TOKEN)
+            remove(StorageKeys.ACCESS_TOKEN_EXPIRY)
+        }
+    }
 
     data class Login(val token: String, val expiresInSeconds: Int)
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eversense_force_cloud_upload_title">Gegevens nu uploaden</string>
+    <string name="eversense_force_cloud_upload_summary">Direct uploaden naar Eversense DMS afdwingen</string>
+    <string name="eversense_cloud_upload_started">Cloudupload voor wachtende metingen aangevraagd</string>
+    <string name="eversense_cloud_upload_failed">Uploaden naar de Eversense-cloud mislukt — controleer de inloggegevens en internetverbinding</string>
+    <string name="eversense_cloud_upload_disabled">Cloudupload is uitgeschakeld</string>
+</resources>

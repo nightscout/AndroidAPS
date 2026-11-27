@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eversense_cloud_upload_settings">Cloud-Upload</string>
+    <string name="eversense_cloud_upload_interval">Upload-Intervall</string>
+    <string name="eversense_force_cloud_upload_title">Daten jetzt hochladen</string>
+    <string name="eversense_force_cloud_upload_summary">Sofortigen Cloud-Upload zu Eversense DMS erzwingen</string>
+    <string name="eversense_cloud_upload_started">Cloud-Upload für ausstehende Messwerte angefordert</string>
+    <string name="eversense_cloud_upload_failed">Eversense-Cloud-Upload fehlgeschlagen — prüfe Zugangsdaten und Internetverbindung</string>
+    <string name="eversense_cloud_upload_disabled">Cloud-Upload ist deaktiviert</string>
+</resources>

@@ -209,7 +209,7 @@ class Eversense365Peripheral(
                 Eversense365Packets.WriteCalibration     -> {
                     // ts(sample) ts(now) glucose
                     transmitter.calibrate(BinaryFields.unsigned(plain.toUByteArray(), 18, 2).toInt())
-                    response(Eversense365Packets.WriteResponseId, type)
+                    response(Eversense365Packets.WriteResponseId, type, size = 3).also { it[2] = 1 }
                 }
 
                 // The app version and the disconnect timeout: taken, nothing to keep
