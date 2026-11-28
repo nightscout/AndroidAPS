@@ -105,7 +105,7 @@
     <!-- Omnipod - Pod Status -->
     <string name="omnipod_common_pod_status_no_active_pod">Ei aktiivista podia</string>
     <string name="omnipod_common_pod_status_waiting_for_activation">Käyttöönotto käynnissä (odotetaan podin aktivointia)</string>
-    <string name="omnipod_common_pod_status_waiting_for_cannula_insertion">Asennus käynnissä (odotetaan kanyylin asettamista)</string>
+    <string name="omnipod_common_pod_status_waiting_for_cannula_insertion">Käyttöönotto käynnissä (odotetaan kanyylin asettamista)</string>
     <string name="omnipod_common_pod_status_running">Käynnissä</string>
     <string name="omnipod_common_pod_status_suspended">Keskeytetty</string>
     <string name="omnipod_common_pod_status_pod_fault">Podin vika</string>
