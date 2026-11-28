@@ -1,7 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Omnipod Dash - Description -->
+    <string name="omnipod_dash_pump_description">Pumppuintegraatio Omnipod Dash -pumpulle (uusi Bluetooth-malli, jossa on sininen neulansuojus).</string>
     <!-- Omnipod Dash - Overview -->
+    <string name="omnipod_dash_overview_bluetooth_address">Bluetooth-osoite</string>
+    <string name="omnipod_dash_overview_firmware_version_value">Laiteohjelmisto %1$s / Bluetooth %2$s</string>
+    <string name="omnipod_dash_overview_bluetooth_connection_quality">Yhteyden laatu</string>
+    <string name="omnipod_dash_overview_delivery_status">Annostelun tila</string>
     <!-- Omnipod Dash - Pod Activation Wizard -->
+    <string name="omnipod_dash_pod_activation_wizard_start_pod_activation_text">Täytä uusi podi insuliinilla, joka riittää 3 päiväksi.\n\nKuuntele täytön aikana podin kahta piippausta. Ne kertovat, että vähimmäismäärä 80 U on täytetty. Tyhjennä täyttöruisku kokonaan, myös kahden piippauksen jälkeen.\n\nKun olet täyttänyt podin, paina <b>Seuraava</b>.\n\n<b>Huom.:</b> älä poista podin neulansuojusta vielä.</string>
+    <string name="omnipod_dash_pod_activation_wizard_initialize_pod_text">Yritetään yhdistää uusi podi pariksi ja esitäyttää se.\n\nKun alustus on onnistunut, voit painaa <b>Seuraava</b>.</string>
     <!-- Exceptions -->
+    <string name="omnipod_dash_failed_to_connect">Yhdistäminen epäonnistui</string>
+    <string name="omnipod_dash_found_too_many_pods">Löytyi liian monta podia</string>
+    <string name="omnipod_dash_scan_failed">Haku epäonnistui</string>
+    <string name="omnipod_dash_generic_error">Yleinen virhe: %1$s</string>
+    <string name="omnipod_dash_connection_lost">Yhteys katkesi</string>
+    <string name="omnipod_common_alert_delivery_suspended">Insuliinin annostelu on keskeytetty</string>
+    <string name="omnipod_dash_bolus_already_in_progress">Toinen bolus on käynnissä</string>
+    <string name="omnipod_dash_not_enough_insulin">Säiliössä ei ole tarpeeksi insuliinia</string>
+    <string name="unconfirmed_command" comment="26 characters max for translation">Vahvistamaton komento</string>
+    <string name="requested_by_user" comment="26 characters max for translation">Käyttäjän pyytämä</string>
+    <string name="suspend_delivery_is_unconfirmed">Annostelun keskeytystä ei ole vahvistettu! Päivitä podin tila käsin pumppunäkymässä ja jatka annostelua tarvittaessa.</string>
+    <string name="insulin_delivery_suspended">Insuliinin annostelu keskeytetty</string>
+    <string name="timezone_on_pod_is_different_from_the_timezone">Podin aikavyöhyke poikkeaa puhelimen aikavyöhykkeestä. Basaalitaso on väärä. Korjaa vaihtamalla profiili</string>
+    <string name="failed_to_set_the_new_basal_profile">Uuden basaaliprofiilin asettaminen epäonnistui. Annostelu keskeytetty</string>
+    <string name="setting_basal_profile_might_have_failed">Basaaliprofiilin asettaminen on ehkä epäonnistunut. Annostelu voi olla keskeytetty! Päivitä podin tila käsin pumppunäkymässä ja jatka annostelua tarvittaessa.</string>
+    <string name="bolus_delivery_status_uncertain">Boluksen annostelun tila on epävarma. Päivitä podin tila, niin näet, onnistuiko bolus.</string>
+    <string name="smb_delivery_status_uncertain" comment="%1$s=insulin amount with unit. Example: 0.35 U">SMB:n (%1$s) onnistumista ei voitu varmistaa. Päivitä podin tila, jotta komento vahvistetaan tai hylätään.</string>
+    <string name="temp_basal_out_of_sync">Tilapäisen basaalin tila ei ole odotettu! Jos tilapäinen basaali oli aiemmin käynnissä, se on peruttu. Tarkista annosteltu insuliini ja podin historia</string>
+    <string name="checking_delivery_status">Tarkistetaan annostelun tilaa</string>
+    <string name="setting_temp_basal_might_have_basal_failed">Tilapäisen basaalin asettaminen on ehkä epäonnistunut. Jos tilapäinen basaali oli jo käynnissä, se on peruttu. Päivitä podin tila käsin pumppunäkymässä.</string>
+    <string name="cancel_temp_basal_result_is_uncertain">Tilapäisen basaalin perumisen tulos on epävarma</string>
+    <string name="unconfirmed_resumedelivery_command_please_refresh_pod_status">Vahvistamaton resumeDelivery-komento. Päivitä podin tila</string>
+    <string name="cancelling_temp_basal_might_have_failed">Tilapäisen basaalin peruminen on ehkä epäonnistunut. Jos tilapäinen basaali oli jo käynnissä, se on ehkä peruttu. Päivitä podin tila käsin pumppunäkymässä.</string>
 </resources>
