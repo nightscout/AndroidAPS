@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Osparade ändringar</string>
     <string name="unsaved_changes_message">Du har osparade ändringar. Vad vill du göra?</string>
     <string name="discard">Kassera</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Kassera</string>
     <string name="ic_dynamic_label_warning">Din algoritm kan beräkna IC dynamiskt. Värdena nedan används endast som reserv om data saknas eller endast som referensvärde</string>
     <string name="isf_dynamic_label_warning">Din algoritm erbjuder dynamisk beräkning av ISF. Värden nedan används endast som reservlösning vid avsaknad av data eller som referensvärde</string>
     <string name="add_time_block">Lägg till tidsblock</string>
