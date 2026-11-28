@@ -1036,6 +1036,7 @@
     <string name="unsaved_changes">Nesačuvane izmene</string>
     <string name="unsaved_changes_message">Imate nesačuvane izmene. Šta želite da uradite?</string>
     <string name="discard">Odbaci</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Odbaci</string>
     <string name="ic_dynamic_label_warning">Vaš algoritam može dinamički da izračuna IC. Vrednosti ispod mogu da se koriste samo kao rezerva ako nedostaju podaci ili samo kao referentna vrednost</string>
     <string name="isf_dynamic_label_warning">Vaš algoritam može dinamički da izračuna ISF. Vrednosti ispod služe samo kao rezervna vrednost ako nedostaju podaci ili kao referenca.</string>
     <string name="add_time_block">Dodaj vremenski blok</string>
