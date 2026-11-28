@@ -12,7 +12,7 @@
     <!--    Widget-->
     <string name="configure">Säädä peittävyys</string>
     <string name="widget_description">AAPS-widget</string>
-    <string name="widget_bg_graph_description">AAPS-verensokerikäyrä</string>
+    <string name="widget_bg_graph_description">AAPS-VS-kuvaaja</string>
     <string name="widget_glucose_circle_description">AAPS-glukoosiympyrä</string>
     <string name="widget_compact_bg_description">AAPS VS + IOB + COB (tiivis)</string>
     <string name="widget_small_description">AAPS pieni</string>
@@ -307,7 +307,7 @@
     <string name="permission_directory_picker_error">Kansion valitsinta ei voitu avata. Syy on yleensä Androidissa tai Family Linkissä.</string>
     <string name="permission_nav_label">Käyttöoikeudet</string>
     <!--    TDD Cycle Pattern -->
-    <string name="stats_tab_cycle" comment="Short tab label on the Statistics screen. The tab shows daily insulin totals laid over 28-day cycles (TDD Cycle Pattern).">Sykli</string>
+    <string name="stats_tab_cycle" comment="Short tab label on the Statistics screen. The tab shows daily insulin totals laid over 28-day cycles (TDD Cycle Pattern).">Kierto</string>
     <string name="cycle_offset">Kierron siirtymä</string>
     <string name="raw_tdd">Raaka TDD</string>
     <string name="cleaned_tdd">Puhdistettu TDD</string>
