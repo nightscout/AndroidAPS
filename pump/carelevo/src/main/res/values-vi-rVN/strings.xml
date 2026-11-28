@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Tích hợp với bơm carelevo</string>
     <string name="carelevo_alarm_channel_name">Cảnh báo Carelevo</string>
     <string name="carelevo_alarm_channel_description">Thông báo về cảnh báo của miếng dán Carelevo</string>
     <string name="common_btn_ok">Đồng ý</string>
@@ -76,7 +75,6 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Cài đặt thông báo insulin sắp hết</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Cài đặt thông báo thời gian sử dụng miếng dán</string>
     <string name="carelevo_title_fill_insulin">Nạp insulin vào miếng dán</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Nạp insulin vào miếng dán (%1$d–%2$d U), dựa trên thời gian sử dụng (tối đa 168 giờ). Nhấn [Lượng nạp] để nhập lượng insulin đã nạp.</string>
     <string name="carelevo_patch_step_1">BƯỚC 1.</string>
     <string name="carelevo_patch_step_2">BƯỚC 2.</string>
     <string name="carelevo_patch_step_3">BƯỚC 3.</string>
@@ -94,7 +92,6 @@
     <string name="carelevo_patch_attach_step1_title">Sát khuẩn vị trí dán</string>
     <string name="carelevo_patch_attach_step1_desc">Làm sạch kỹ bằng miếng bông tẩm cồn.</string>
     <string name="carelevo_patch_attach_step2_title">Tháo lớp màng bảo vệ</string>
-    <string name="carelevo_patch_attach_step2_desc">Lấy miếng dán ra khỏi vỉ và tháo nắp kim.</string>
     <string name="carelevo_patch_attach_step3_title">Dán miếng dán</string>
     <string name="carelevo_patch_attach_step3_desc">Dán miếng dán lên da sao cho chấm đánh dấu hướng lên trên.</string>
     <string name="carelevo_patch_attach_step4_desc">Sau khi gắn miếng dán, nhấn Tiếp theo.</string>
@@ -111,7 +108,6 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Hủy kích hoạt miếng dán?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Nhấn nút [ĐỒNG Ý] sẽ hủy các thông tin bạn đã nhập.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Nếu miếng dán được phát hiện bên dưới là đúng, vui lòng nhấn nút Xác nhận.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Đã hoàn tất đưa kim vào và tháo dụng cụ</string>
     <string name="carelevo_dialog_connect_detached">Đã tháo dụng cụ</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Bóp các chốt ở hai bên dụng cụ đặt để tháo dụng cụ khỏi miếng dán,\n và sau đó nhấn nút \'Đã tháo dụng cụ đặt\'. Quá trình phân phối insulin sẽ bắt đầu.</string>
     <!-- Connection -->
