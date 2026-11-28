@@ -2,7 +2,7 @@
 <resources>
     <string name="carelevo">Carelevo</string>
     <string name="carelevo_description">Carelevo 泵集成</string>
-    <string name="carelevo_alarm_channel_name">Carelevo 报警</string>
+    <string name="carelevo_alarm_channel_name">Carelevo 警报</string>
     <string name="carelevo_alarm_channel_description">Carelevo 贴片警报通知</string>
     <string name="common_btn_ok">确定</string>
     <string name="carelevo_bluetooth_state_key">蓝牙状态</string>
@@ -70,9 +70,9 @@
     <string name="carelevo_connect_prepare_title">贴片已启动</string>
     <string name="carelevo_connect_patch_title">连接贴片</string>
     <string name="carelevo_connect_safety_check_title">安全检查</string>
-    <string name="carelevo_connect_patch_attach_title">应用贴片</string>
+    <string name="carelevo_connect_patch_attach_title">贴上贴片</string>
     <string name="carelevo_connect_needle_check_title">插入针头</string>
-    <string name="carelevo_patch_buzzer_alarm_title">贴片信息报警</string>
+    <string name="carelevo_patch_buzzer_alarm_title">贴片信息警报</string>
     <string name="carelevo_low_reservoir_reminders_title_value">胰岛素不足通知设置</string>
     <string name="carelevo_patch_expiration_reminders_title_value">贴片使用通知设置</string>
     <string name="carelevo_title_fill_insulin">向贴片注入胰岛素</string>
