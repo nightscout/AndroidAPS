@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
+    <string name="carelevo_description">Integracija pumpe Carelevo</string>
     <string name="carelevo_alarm_channel_name">Carelevo alarmi</string>
     <string name="carelevo_alarm_channel_description">Obavijesti za alarme Carelevo pumpe</string>
     <string name="common_btn_ok">U redu</string>
@@ -75,6 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Postavka obavijesti o niskoj razini inzulina</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Postavka obavijesti o vremenu korištenja pumpe</string>
     <string name="carelevo_title_fill_insulin">Punjenje pumpe inzulinom</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Napunite pumpu inzulinom (%1$d–%2$d J) prema razdoblju korištenja (najviše 168 sati). Zatim dodirnite [Sljedeći] i unesite količinu inzulina kojom ste napunili pumpu.</string>
     <string name="carelevo_patch_step_1">KORAK 1.</string>
     <string name="carelevo_patch_step_2">KORAK 2.</string>
     <string name="carelevo_patch_step_3">KORAK 3.</string>
@@ -92,6 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Dezinfekcija mjesta primjene</string>
     <string name="carelevo_patch_attach_step1_desc">Temeljito očistite alkoholnim tupferom.</string>
     <string name="carelevo_patch_attach_step2_title">Uklanjanje zaštitne trake</string>
+    <string name="carelevo_patch_attach_step2_desc">Odlijepite zaštitnu traku s ljepljive strane pumpe.</string>
     <string name="carelevo_patch_attach_step3_title">Lijepljenje pumpe</string>
     <string name="carelevo_patch_attach_step3_desc">Zalijepite pumpu na kožu tako da označena točka bude okrenuta prema gore.</string>
     <string name="carelevo_patch_attach_step4_desc">Nakon što zalijepite pumpu, pritisnite Sljedeći.</string>
@@ -108,6 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Otkazati aktivaciju pumpe?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Pritiskom na gumb [U redu] odbacit će se ono što ste unijeli.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Ako je dolje prikazana pronađena pumpa ispravna, dodirnite gumb Potvrdi.</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Igla je umetnuta. Uklonite aplikator.</string>
     <string name="carelevo_dialog_connect_detached">Aplikator uklonjen</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Pritisnite hvatišta s obje strane aplikatora kako biste ga odvojili od pumpe,\na zatim pritisnite gumb `Aplikator uklonjen`. Isporuka inzulina će započeti.</string>
     <!-- Connection -->
