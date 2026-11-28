@@ -104,7 +104,7 @@
     <string name="omnipod_dash_use_bonding_summary">Kokeile tätä vain, jos podi ei pysy vakaasti yhteydessä. Puhelin näyttää pariksi yhdistämisen pyyntöjä, jotka sinun pitää hyväksyä. Jätä pois päältä, jos podin yhteys toimii hyvin. Ei vaikutusta Android 15:tä vanhemmissa versioissa.</string>
     <!-- Omnipod - Pod Status -->
     <string name="omnipod_common_pod_status_no_active_pod">Ei aktiivista podia</string>
-    <string name="omnipod_common_pod_status_waiting_for_activation">Asennus käynnissä (odotetaan podin aktivointia)</string>
+    <string name="omnipod_common_pod_status_waiting_for_activation">Käyttöönotto käynnissä (odotetaan podin aktivointia)</string>
     <string name="omnipod_common_pod_status_waiting_for_cannula_insertion">Asennus käynnissä (odotetaan kanyylin asettamista)</string>
     <string name="omnipod_common_pod_status_running">Käynnissä</string>
     <string name="omnipod_common_pod_status_suspended">Keskeytetty</string>
