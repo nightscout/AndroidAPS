@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Integracja pompy Carelevo</string>
     <string name="carelevo_alarm_channel_name">Alarmy Carelevo</string>
     <string name="carelevo_alarm_channel_description">Powiadomienia o alarmach patcha Carelevo</string>
     <string name="common_btn_ok">OK</string>
@@ -76,7 +75,6 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Ustawienie powiadomienia o niskim poziomie insuliny</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Ustawienie powiadomienia o czasie użytkowania Patcha</string>
     <string name="carelevo_title_fill_insulin">Wypełnij Patch insuliną</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Wypełnij Patcha insuliną (%1$d–%2$d U), uwzględniając okres użytkowania (do 168 godzin). Naciśnij \"Ilość wypełnienia\", aby potwierdzić poziom wypełnienia insuliną.</string>
     <string name="carelevo_patch_step_1">KROK 1.</string>
     <string name="carelevo_patch_step_2">KROK 2.</string>
     <string name="carelevo_patch_step_3">KROK 3.</string>
@@ -94,7 +92,6 @@
     <string name="carelevo_patch_attach_step1_title">Zdezynfekuj miejsce wkłucia Patcha</string>
     <string name="carelevo_patch_attach_step1_desc">Dokładnie oczyść skórę wacikiem z alkoholem.</string>
     <string name="carelevo_patch_attach_step2_title">Usuń taśmę zabezpieczającą</string>
-    <string name="carelevo_patch_attach_step2_desc">Wyjmij Patch z blistra i zdejmij nasadkę igły.</string>
     <string name="carelevo_patch_attach_step3_title">Naklej Patcha</string>
     <string name="carelevo_patch_attach_step3_desc">Przyklej patch do skóry tak, aby kropka skierowana była do góry.</string>
     <string name="carelevo_patch_attach_step4_desc">Po przyklejeniu Patcha naciśnij Dalej.</string>
@@ -111,7 +108,6 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Anulować aktywację Patcha?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Naciśnięcie przycisku [OK] spowoduje odrzucenie wprowadzonych danych.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Jeśli wykryty poniżej Patch jest prawidłowy, naciśnij przycisk „Potwierdź”.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Wkłucie igły zakończone i usunięcie aplikatora</string>
     <string name="carelevo_dialog_connect_detached">Aplikator usunięty</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Naciśnij uchwyty po obu stronach aplikatora, aby oddzielić go od Patcha,\na następnie naciśnij przycisk „Aplikator usunięty”. Rozpocznie się podawanie insuliny.</string>
     <!-- Connection -->
