@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Integració de bomba per a Carelevo</string>
     <string name="carelevo_alarm_channel_name">Alarmes Carelevo</string>
     <string name="carelevo_alarm_channel_description">Notificacions de les alarmes del patch Carelevo</string>
     <string name="common_btn_ok">OK</string>
@@ -76,7 +75,6 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Avís d\'insulina baixa</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Avís de temps d\'ús del patch</string>
     <string name="carelevo_title_fill_insulin">Omplir el patch amb insulina</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Ompliu el patch amb insulina (%1$d–%2$d U) tenint en compte el temps d\'ús (fins a 168 hores). Toqueu [Quantitat omplerta] per indicar la insulina que hi heu posat.</string>
     <string name="carelevo_patch_step_1">PAS 1.</string>
     <string name="carelevo_patch_step_2">PAS 2.</string>
     <string name="carelevo_patch_step_3">PAS 3.</string>
@@ -94,7 +92,6 @@
     <string name="carelevo_patch_attach_step1_title">Desinfectar el lloc del patch</string>
     <string name="carelevo_patch_attach_step1_desc">Netegeu-lo bé amb un tovalló amb alcohol.</string>
     <string name="carelevo_patch_attach_step2_title">Treure la cinta protectora</string>
-    <string name="carelevo_patch_attach_step2_desc">Traieu el patch del blíster i traieu el tap de l\'agulla.</string>
     <string name="carelevo_patch_attach_step3_title">Col·locar patch</string>
     <string name="carelevo_patch_attach_step3_desc">Enganxeu el patch a la pell amb el punt marcat cap amunt.</string>
     <string name="carelevo_patch_attach_step4_desc">Després d\'enganxar el patch, premeu Següent.</string>
@@ -111,7 +108,6 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Voleu cancel·lar l\'activació del patch?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Si premeu el botó [OK], es descartarà el que heu introduït.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Si el patch detectat a continuació és el correcte, toqueu el botó Confirmar.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Inserció de l\'agulla completada i retirada de l\'aplicador</string>
     <string name="carelevo_dialog_connect_detached">Aplicador retirat</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Premeu les pestanyes dels dos costats de l\'aplicador per separar-lo del patch\ni després premeu el botó `Aplicador retirat`. Començarà el lliurament d\'insulina.</string>
     <!-- Connection -->
