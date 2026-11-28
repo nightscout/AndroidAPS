@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Kód beolvasása az AAPS OTP-kódok beállításához</string>
     <string name="smscommunicator_otp_step3_test_header">3. Egyszer használatos jelszó tesztelése</string>
     <string name="smscommunicator_otp_reset_header">Hitelesítő alkalmazások alaphelyzetbe állítása</string>
+    <string name="smscommunicator_otp_install_info">Minden követő telefonra telepítsen egy hitelesítő alkalmazást, amely támogatja az RFC 6238 TOTP tokeneket. Népszerű ingyenes alkalmazások:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">A hitelesítő kulcs visszaállításával minden már beállított hitelesítő alkalmazás érvénytelenné válik. Újra be kell állítania őket!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">ÉRVÉNYTELEN MÉRET!</string>
