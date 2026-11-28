@@ -237,7 +237,6 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. قم بمسح الرمز لإعداد الرموز المؤقتة لتطبيق AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. اختبار كلمة مرور المرة الواحدة</string>
     <string name="smscommunicator_otp_reset_header">إعادة تعيين تطبيقات المصادقة</string>
-    <string name="smscommunicator_otp_install_info">على كل هاتف متابع، قم بتثبيت تطبيق مصادقة يدعم رموز TOTP وفقا لمعيار RFC 6238. التطبيقات المجانية الشائعة هي:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">من خلال إعادة تعيين المصادقة، فإنك تجعل جميع تطبيقات المصادقة المهيأة مسبقا غير صالحة. ستحتاج إلى إعدادها مرة أخرى!</string>
     <string name="smscommunicator_otp_verification_ok">صحيح</string>
     <string name="smscommunicator_otp_verification_ivalid_size">حجم غير صالح!</string>
