@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Nem mentett módosítások</string>
     <string name="unsaved_changes_message">Vannak nem mentett módosítások. Mit szeretne tenni?</string>
     <string name="discard">Elvetés</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Elvetés</string>
     <string name="ic_dynamic_label_warning">Az algoritmusa képes dinamikusan számolni az IC-t. Az alábbi értékek csak tartalékként használhatók hiányzó adatok esetén, vagy csak referenciaértékként</string>
     <string name="isf_dynamic_label_warning">Az algoritmus képes az ISF dinamikus kiszámítására. Az alábbi értékek csak tartalékként használhatók, ha hiányoznak az adatok, vagy csak referenciaértékként</string>
     <string name="add_time_block">Időszak hozzáadása</string>
