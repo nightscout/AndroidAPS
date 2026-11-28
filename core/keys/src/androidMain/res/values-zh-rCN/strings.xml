@@ -160,8 +160,8 @@
     <string name="pref_title_carbs_button_increment_2">碳水按钮增量 2</string>
     <string name="pref_title_carbs_button_increment_3">碳水按钮增量 3</string>
     <string name="carb_increment_button_message">按下按钮时添加的碳水化合物数量</string>
-    <string name="pref_title_cage_warning">输注导管使用时间警告阈值</string>
-    <string name="pref_title_cage_critical">输注导管使用时间严重阈值</string>
+    <string name="pref_title_cage_warning">输注导管使用时长阈值提醒</string>
+    <string name="pref_title_cage_critical">输注导管使用时长临界阈值</string>
     <string name="pref_title_iage_warning">胰岛素使用时长阈值提醒</string>
     <string name="pref_title_iage_critical">胰岛素使用时长临界阈值</string>
     <string name="pref_title_sage_warning">传感器使用时长阈值提醒</string>
