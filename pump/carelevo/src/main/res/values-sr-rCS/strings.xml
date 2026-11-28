@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Integracija pumpe Carelevo</string>
     <string name="carelevo_alarm_channel_name">Carelevo alarmi</string>
     <string name="carelevo_alarm_channel_description">Obaveštenja za alarme Carelevo Patch-a</string>
     <string name="common_btn_ok">OK</string>
@@ -76,7 +75,6 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Podešavanje obaveštenja o niskom nivou insulina</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Podešavanje obaveštenja o korišćenju Patch-a</string>
     <string name="carelevo_title_fill_insulin">Punjenje Patch-a insulinom</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Napunite Patch insulinom (%1$d–%2$d J), u skladu sa periodom korišćenja (do 168 sati). Dodirnite [Količina punjenja] da unesete napunjeni insulin.</string>
     <string name="carelevo_patch_step_1">KORAK 1.</string>
     <string name="carelevo_patch_step_2">KORAK 2.</string>
     <string name="carelevo_patch_step_3">KORAK 3.</string>
@@ -94,7 +92,6 @@
     <string name="carelevo_patch_attach_step1_title">Dezinfikujte mesto za Patch</string>
     <string name="carelevo_patch_attach_step1_desc">Dobro očistite kožu tupferom sa alkoholom.</string>
     <string name="carelevo_patch_attach_step2_title">Skinite zaštitnu traku</string>
-    <string name="carelevo_patch_attach_step2_desc">Izvadite Patch iz blistera i skinite kapicu igle.</string>
     <string name="carelevo_patch_attach_step3_title">Zalepite Patch</string>
     <string name="carelevo_patch_attach_step3_desc">Zalepite Patch na kožu tako da označena tačka bude okrenuta nagore.</string>
     <string name="carelevo_patch_attach_step4_desc">Kada zalepite Patch, pritisnite Dalje.</string>
@@ -111,7 +108,6 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Da li želite da otkažete aktivaciju Patch-a?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Ako pritisnete dugme [OK], ono što ste uneli biće odbačeno.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Ako je Patch prikazan ispod pravi, dodirnite dugme Potvrdi.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Igla je ubačena i aplikator je skinut</string>
     <string name="carelevo_dialog_connect_detached">Aplikator je skinut</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Pritisnite hvataljke sa obe strane aplikatora da ga odvojite od Patch-a,\na zatim pritisnite dugme `Aplikator uklonjen`. Isporuka insulina će početi.</string>
     <!-- Connection -->
