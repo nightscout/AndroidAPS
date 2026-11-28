@@ -41,3 +41,25 @@ trusted data source = origine dati affidabile (CompatiblesCgms keeps "sorgenti d
 alarm volume = volume della sveglia; Sound / Volume / Vibration = Suono / Volume / Vibrazione
 Android path Apps > Notifications = App > Notifiche
 Android labels: DexcomG6/G7 keep them English, but SMSCommands @224891 uses "Consenti impostazioni con restrizioni" - not consistent yet
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+pump (in app labels) = micro (app: Storico micro, Disaccoppia micro); Pump History = Storico micro (app)
+personal certificate = certificato personale; Omnipod 5 controller = controller Omnipod 5
+grace period = periodo di tolleranza; two-factor authentication = autenticazione a due fattori
+Discarding a pod = Scartare un pod; Fields (DASH section) = Campi; Pod Error = Errore pod (app, DASH)
+Config Builder = Configurazione (app nav_configuration); hamburger menu = menu (☰)
+Pair (button) = Associa (app); Unpair = Disaccoppia (app); pair wizard = procedura guidata di associazione
+prompt (pump screen) = messaggio; overview screen (pump) = schermata panoramica; connection card = scheda della connessione
+infusion set = set di infusione; tubing = catetere; prime only = solo caricamento
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Importa certificato; Omnipod 5 certificate imported = Certificato Omnipod 5 importato; Error importing certificate = Errore durante l'importazione del certificato
+- Omnipod 5 faults: Blockage detected = Occlusione rilevata (as DASH Occlusion Detected); Pod Out of Insulin = Insulina del pod esaurita; Pod Expired = Pod scaduto; Pod Shut-Off = Pod spento
+- AP550: Insulin pump not bound = Micro non associato; Scan = Scansione; QR code scan = Scansione codice QR; Pump pair successes = Associazione micro riuscita
+- AP550: Stop / Resume pump Injection = Ferma infusione micro / Riprendi infusione micro; Connect Status = Stato connessione; Turn pump sound on/off = Attiva/disattiva suono micro
+- AP550: Visualize basal as percentage = Mostra basale in percentuale; Hypoglycemia risk alert = Avviso rischio ipoglicemia; 4-hour / Daily total bolus limit = Limite totale dei boli in 4 ore / Limite totale giornaliero dei boli
+
+To check:
+- conflict: Over 50.00 U left: page used "Oltre 50,00 U rimanenti" (marked "no app string yet"), but the app has overview_reservoir_concentration_value_over = "Oltre %1$s rimaste"; keep the app: "Oltre 50,00 U rimaste"
+- conflict: Pod Expired: page used "Pod scaduto", DASH app has "Pod Scaduto"; keep the app spelling when quoting the DASH label

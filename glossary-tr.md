@@ -43,3 +43,22 @@ Override Do Not Disturb = Rahatsız Etmeyin modunu geçersiz kıl; AAPS alarms =
 trend arrow = eğilim oku; Volume = Ses düzeyi; Sound = Ses; Vibration = Titreşim
 Android path Apps > AAPS > Notifications = Uygulamalar > AAPS > Bildirimler
 backfill = eksik verileri doldurma (backfill); xDrip follower mode names stay English
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+certificate = sertifika; personal certificate = kişisel sertifika; Omnipod 5 controller = Omnipod 5 kontrol cihazı
+grace period = ek süre (as DASH page); engineering mode builds = mühendislik modu sürümleri (as DASH page)
+Pod error = Pod hatası (app); Pump History = Pompa geçmişi (app); Over %1$s left = %1$s üzeri kaldı (app)
+infusion set = infüzyon seti; tubing = hortum; pump prompt (short info/confirm screen on the pump) = uyarı mesajı
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Sertifikayı içe aktar; Error importing certificate = Sertifika içe aktarılırken hata oluştu; Unable to connect. = Bağlanılamıyor.
+- Omnipod 5 alarms: Blockage detected = Tıkanma tespit edildi (as app "Occlusion Detected"); Pod Out of Insulin = Pod'da İnsülin Kalmadı; Pod Shut-Off = Pod Kapandı; Pod Error = Pod Hatası
+- AP550: Insulin pump not bound = İnsülin pompası bağlı değil; Scan = Tara; QR code scan = QR kod tarama; Connect Status = Bağlantı durumu
+- AP550: Stop / Resume pump Injection = Pompa enjeksiyonunu durdur / Pompa enjeksiyonuna devam et; Turn pump sound on/off = Pompa sesini aç/kapat; Visualize basal as percentage = Bazalı yüzde olarak göster
+- AP550: Hypoglycemia risk alert = Hipoglisemi riski uyarısı; 4-hour / Daily total bolus limit = 4 saatlik / Günlük toplam bolus sınırı; AAPS blood glucose data lost = AAPS kan şekeri verisi kayboldu
+- AP550: Communication error, please reconnect the pump = İletişim hatası, lütfen pompayı yeniden bağlayın
+
+To check:
+- (no conflicts with the glossary found)
+- Omnipod 5 alarm title "Pod Hatası" (capital H, as the other alarm titles) vs app "Pod hatası": choose one when the driver strings arrive

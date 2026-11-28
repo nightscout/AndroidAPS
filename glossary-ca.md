@@ -212,3 +212,19 @@ Set Basal Profile (Medtronic) = Establir perfil basal (app)
 Re-Sync = Resincronitzar (app menu_resync)
 Updating AAPS (section title) = Actualitzar AAPS
 Android system labels: localized Android wording first, English in brackets only when unsure (decided 2026-11-21)
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+prompt (pump screen message) = missatge de la bomba; pair wizard = assistent d'emparellament
+pipeline detachment (alarm) = tub desconnectat; occlusion = oclusió
+Timezone traveling with pumps (section) = Viatjar entre fusos horaris amb bombes
+personal certificate = certificat personal; Try again = Tornar-ho a provar (app pair_with_master_retry)
+grace period (pod) = període de gràcia; two-factor authentication = autenticació de dos factors; sign in = iniciar la sessió
+uncertain command = ordre dubtosa (app omnipod_common_uncertain "dubtós"); Bluetooth bonding = vinculació Bluetooth (bonding)
+AP550 pump display labels = English, Catalan in brackets or after the dash
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Importar certificat; Blockage detected = Bloqueig detectat; Pod Out of Insulin = Pod sense insulina; Pod Shut-Off = Pod apagat
+
+To check:
+- none

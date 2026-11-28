@@ -495,3 +495,25 @@ Android screen: Allow notification access = Povoliť prístup k upozorneniam (as
 trusted BG data source = dôveryhodný zdroj údajov glykémie
 Mute for 5 minutes / Silence alarm / Silence and close = Stíšiť na 5 minút / Stíšiť alarm / Stíšiť a zavrieť (app)
 AAPS alarms = AAPS alarmy; alarm volume = hlasitosť budíka; notification volume = hlasitosť upozornení
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+prompt (pump screen message) = hlásenie; pump screen = obrazovka pumpy; gear icon = ikona ozubeného kolieska
+infusion set = infúzna súprava; delivery line = cesta podávania; pipeline detachment (alarm) = odpojenie hadičky
+personal certificate = osobný certifikát; two-factor authentication = dvojfaktorové overenie
+uncertain command = neistý príkaz; pod fault = porucha Podu
+pump display labels (AP550) = English + Slovak in brackets; pump alarm names (H1-L4) = English bold, meaning in Slovak after the dash
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Insulin pump not bound = Inzulínová pumpa nie je spárovaná; Pair = Spárovať; Scan = Skenovať; QR code scan = Skenovať QR kód
+- AP550: Pump pair successes = Pumpa bola úspešne spárovaná; Pump History = História pumpy; Connect Status = Stav pripojenia
+- AP550: Stop / Resume pump Injection = Zastaviť podávanie / Obnoviť podávanie; Turn pump sound on/off = Zapnúť/vypnúť zvuk pumpy
+- AP550: Visualize basal as percentage = Zobraziť bazál v percentách; Hypoglycemia risk alert = Upozornenie na riziko hypoglykémie
+- AP550: Unpair = Zrušiť párovanie (app word); AAPS blood glucose data lost = AAPS stratil údaje glykémie
+- Omnipod 5: Import certificate = Importovať certifikát; Unable to connect. = Nedá sa pripojiť.; Omnipod 5 certificate imported = Certifikát Omnipod 5 bol importovaný; Error importing certificate = Chyba pri importe certifikátu
+- Omnipod 5: Over 50.00 U left = Zostáva viac ako 50,00 U (app template); Connect O5 to AAPS, Sign in with GitHub = web pages, stay English
+- Omnipod 5 faults: Blockage detected = Zistené upchatie; Pod Out of Insulin = V Pode došiel inzulín; Pod Shut-Off = Pod sa vypol; Pod Error = Chyba Podu (app); Pod Expired = Pod expiroval (app)
+- Omnipod 5 controller (Insulet handheld) = ovládač Omnipod 5; AAPS driver on the same page = ovládač pumpy (or plugin) (decided 2026-11-28)
+
+To check:
+- conflict: Timezone traveling (link text): page used "Cestovanie cez časové pásma s pumpami", glossary keeps "Cestovanie medzi časovými pásmami"

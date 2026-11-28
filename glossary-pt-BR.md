@@ -62,3 +62,26 @@ Bolus protection = Proteção do bólus; Settings protection = Proteção das co
 Resume Delivery = Retomar administração (app fixed 2026-11-21); Failed to resume delivery = Falha ao retomar a administração
 Average smoothing = Suavização por média (app fixed 2026-11-21); RileyLink Status = Status do RileyLink; RileyLink Stats = Estatísticas do RileyLink
 Next (wizard button) = Seguinte
+
+## Added 2026-11-28 (Omnipod 5, AP550, small pages)
+Pair (button) = Parear (app pump_pair); Unpair = Desfazer pareamento (app pump_unpair); Pump history = Histórico da Bomba (app pump_history)
+pair wizard = assistente de pareamento; infusion set = conjunto de infusão; tube-based pumps = bombas com tubo; pipeline detachment = tubo desconectado
+prompt (pump screen) = aviso; Disconnecting the pump (link text) = Desconectar a bomba
+personal certificate = certificado pessoal; Omnipod 5 certificate = certificado do Omnipod 5; Get your Omnipod 5 certificate = Obter o seu certificado do Omnipod 5
+Omnipod 5 controller or app (Insulet) = controlador ou app do Omnipod 5; uncertain command = comando incerto; pod fault = falha do pod; grace period = período de tolerância
+Pod Error = Erro do Pod (app omnipod_common_pdm_notification_header_pod_error); Over 50.00 U left = Restam mais de 50,00 U (app overview_reservoir_concentration_value_over)
+Unable to verify whether the SMB bolus succeeded... = as app smb_delivery_status_uncertain («Não foi possível verificar se o SMB (…) foi bem-sucedido. Atualize o status do pod…»)
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Insulin pump not bound = Bomba de insulina não pareada; Scan = Procurar; QR code scan = Ler código QR; Bluetooth is connecting... = Conectando o Bluetooth...; Pump pair successes = Bomba pareada com sucesso
+- AP550: Stop / Resume pump Injection = Parar / Retomar infusão da bomba; Connect Status = Status da conexão; Turn pump sound on/off = Ligar/desligar o som da bomba; Visualize basal as percentage = Mostrar basal em porcentagem
+- AP550: Hypoglycemia risk alert = Alerta de risco de hipoglicemia; 4-hour total bolus limit = Limite total de bólus em 4 horas; Daily total bolus limit = Limite diário total de bólus; AAPS blood glucose data lost = Dados de glicose do AAPS perdidos
+- Omnipod 5: Import certificate = Importar certificado; Unable to connect. = Não foi possível conectar.; Omnipod 5 certificate imported = Certificado do Omnipod 5 importado; Error importing certificate = Erro ao importar o certificado
+- Omnipod 5: Pump integration for Omnipod 5. = Integração da bomba para o Omnipod 5.; Blockage detected = Bloqueio detectado; Pod Out of Insulin = Pod sem insulina; Pod Shut-Off = Pod desligado
+
+To check:
+- AP550 "Stop/Resume pump Injection" was translated "infusão"; the glossary says insulin delivery = administração (Suspend/Resume Delivery = Suspender/Retomar administração). Keep administração in running text; decide the driver label when its strings reach Crowdin.
+- "Omnipod 5 controller" = controlador (Insulet handheld). pt-PT uses PDM Omnipod 5 because there controlador = driver; pt-BR wiki says "driver", so no clash now, but watch for it.
+
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+- AAPS Builder setup page (SettingUpAaps/BrowserBuildAapsBuilderSetup.md): its buttons are still English in all approved strings, so new strings kept them English for now (2026-11-28). To do later: translate the buttons in one pass over the whole page (about 10 approved strings, some raw HTML) and the texts that quote them.

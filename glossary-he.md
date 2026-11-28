@@ -51,3 +51,25 @@ Override Do Not Disturb = עקיפת מצב 'נא לא להפריע'; AAPS alarm
 backfill = השלמת נתונים בדיעבד (backfill); trend arrow = חץ מגמה; uploader = המעלה (uploader)
 Vibration = רטט; Volume = עוצמת קול; phone's alarm volume = עוצמת הקול של השעון המעורר בטלפון
 trusted source link text = מקור מהימן לערכי סוכר
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+personal certificate = תעודה אישית; certificate (Omnipod 5) = תעודה; engineering mode = מצב הנדסה
+pair with a pod = לבצע צימוד עם פוד; pair wizard = אשף הצימוד; Discarding a pod = השלכת פוד
+grace period = תקופת חסד; two-factor authentication = אימות דו-שלבי; prompt (pump screen) = הודעה
+infusion set = סט העירוי; tubing = צינור; cannula = צינורית (app)
+Pump History = היסטוריית המשאבה (app); Pod Error = שגיאת פוד (app); Occlusion Detected = זוהתה חסימה (app)
+Config Builder = הגדרות תצורה (app; the screen is now called Configuration)
+Timezone traveling with pumps (link text) = נסיעות בין אזורי זמן עם משאבות
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = ייבוא תעודה; Omnipod 5 certificate imported = תעודת Omnipod 5 יובאה; Error importing certificate = שגיאה בייבוא התעודה; Unable to connect. = לא ניתן להתחבר.
+- Omnipod 5 faults: Blockage detected = זוהתה חסימה; Pod Out of Insulin = נגמר האינסולין בפוד; Pod Shut-Off = הפוד כבה
+- AP550: Insulin pump not bound = משאבת האינסולין לא מצומדת; Scan = סריקה; QR code scan = סריקת קוד QR; Pump pair successes = צימוד המשאבה הצליח
+- AP550: Stop / Resume pump Injection = עצירת הזרקה במשאבה / חידוש הזרקה במשאבה; Connect Status = מצב חיבור; Pair a different pump = צימוד משאבה אחרת; Switching phone = החלפת טלפון
+- AP550: Turn pump sound on/off = הפעלה/כיבוי של צליל המשאבה; Visualize basal as percentage = הצגת בזאלי באחוזים; Hypoglycemia risk alert = התראת סיכון להיפוגליקמיה
+- AP550: 4-hour / Daily total bolus limit = מגבלת סך הבולוס ל-4 שעות / מגבלת סך הבולוס היומית; basal step / bolus step = צעד בזאלי / צעד בולוס
+
+To check:
+- conflict: Bluetooth: page used "בלוטות'" in AP550 driver labels (and "Bluetooth" in a link title), glossary keeps product names in Latin letters: Bluetooth
+- conflict: CGM (link text to Getting-Started/CompatiblesCgms.md): page used "מערכת לניטור רציף של גלוקוז (CGM)", glossary keeps CGM in Latin letters (the page title is not approved yet)

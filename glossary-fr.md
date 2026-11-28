@@ -72,3 +72,19 @@ Mute for 5 minutes = Muet pendant 5 minutes (app); Silence alarm = Arrêter l'al
 Gradually increase notification volume = Augmenter progressivement le volume des notifications (app)
 AAPS alarms (notification channel group) = Alarmes AAPS (app)
 alarm volume / notification volume (phone) = volume des alarmes / volume des notifications
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+driver (pump) = pilote; personal certificate = certificat personnel; bridge device = appareil relais
+pod fault = panne du pod; uncertain command = commande incertaine; two-factor authentication = authentification à deux facteurs
+engineering mode builds = versions en mode ingénierie (engineering mode); Profile Switch = Changement de profil
+infusion set = set de perfusion; tubing = tubulure; prime (infusion set) = amorçage; prompt (pump screen) = message (de la pompe)
+pair wizard = assistant d'appairage; Pair (pump) = Appairer (app); Unpair (AP550) = Dissocier (app)
+Pod History = Historique Pod (app); Patch pump = Pompe Patch (app)
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Import certificate (O5 screen) = Importer le certificat
+
+To check:
+- conflict: pair: page used "Appairer" (pump, app), glossary has "Associer au maître" (master/client, app). Both are app words for different things: Appairer for pumps and devices, Associer for master/client. Keep both.
+- conflict: unpair: page used "Dissocier", the app also has "Désappairer (la pompe)" for other pumps. Keep the label each driver shows; the app could be unified later.

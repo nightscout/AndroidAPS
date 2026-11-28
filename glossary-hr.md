@@ -221,3 +221,20 @@ Tubeless pumps (section/link) = OPEN: see report
 - tubeless pumps = pumpe bez katetera
 - Google Play Protect = Google Play zaštita
 - EOPatch device in the app = Patch (Patch-a ...), not "pumpa"
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+personal certificate = osobni certifikat; verified e-mail address = potvrđena adresa e-pošte
+two-factor authentication = dvofaktorska autentifikacija; Google Play Store = Trgovina Google Play
+Omnipod 5 controller = upravljač za Omnipod 5; engineering mode = inženjerski način rada (engineering mode)
+uncertain command = nesigurna naredba; pod fault = kvar Pod-a
+pair wizard = čarobnjak za uparivanje; prompt (pump screen) = poruka; occlusion = začepljenje (app)
+pipeline detachment (tubing) = odvajanje cijevi
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Import certificate (O5 screen) = Uvoz certifikata; Try again (button) = Pokušaj ponovno (as app Retry)
+
+To check:
+- conflict: zero TBR: page used "nulti TBR", glossary keeps "nulti privremeni bazal"
+- conflict: tube-based pumps: page used "pumpe s cijevi", glossary keeps "pumpe bez katetera" for tubeless, so "pumpe s kateterom"
+- conflict: Change the infusion set (AP550 pump button): page used "Zamijeni infuzijski set", glossary keeps pump display labels English (**Change the infusion set** + Croatian in brackets)

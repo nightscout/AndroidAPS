@@ -112,3 +112,23 @@ Link text that names another page must use that page's Russian title from <WORK>
 ## User decisions
 - Wiki: upload only (CROWDIN_NO_APPROVE=1); the user approves. App: translate missing strings + fix clear errors (app_fix.js approves).
 - Where the app and the wiki disagree, the app wins.
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+personal certificate = личный сертификат; GitHub account = учетная запись GitHub; verified e-mail address = подтвержденный адрес электронной почты
+two-factor authentication = двухфакторная аутентификация; engineering mode builds = сборки с режимом отладки
+Pod Error = Ошибка Pod (app); Pod History = Журнал Pod (app); Pump History = Журнал помпы (app); Over %1$s left = Осталось более %1$s (app)
+Uncertain commands = Неподтвержденные команды; Pod faults = Сбои Pod
+infusion set = инфузионный набор; pair wizard = мастер сопряжения; prompt (pump screen) = подсказка; Pair (button) = Выполнить сопряжение (app)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Импорт сертификата; Error importing certificate = Ошибка импорта сертификата; Unable to connect. = Не удалось подключиться.
+- Omnipod 5 alarms: Blockage detected = Обнаружена закупорка (= app occluded header); Pod Out of Insulin = В Pod закончился инсулин; Pod Shut-Off = Pod отключился; Check your BG. = Проверьте ГК.
+- Omnipod 5: SMB "unable to verify" message follows the app string smb_delivery_status_uncertain
+- AP550: Insulin pump not bound = Инсулиновая помпа не привязана; Scan = Сканировать; QR code scan = Сканировать QR-код; Connect Status = Статус подключения
+- AP550: Stop / Resume pump Injection = Остановить / Возобновить подачу инсулина; Turn pump sound on/off = Включить/выключить звук помпы; Visualize basal as percentage = Показывать базал в процентах
+- AP550: Hypoglycemia risk alert = Оповещение о риске гипогликемии; 4-hour / Daily total bolus limit = Лимит суммы болюсов за 4 часа / Суточный лимит суммы болюсов; AAPS blood glucose data lost = AAPS: данные глюкозы крови потеряны
+- AP550: Communication error, please reconnect the pump = Ошибка связи, подключите помпу снова
+
+To check:
+- (no conflicts with the glossary found)

@@ -46,3 +46,23 @@ alarm in body text = signalas; trusted BG data source = patikimas glikemijos duo
 backfill = trūkstamų duomenų užpildymas (backfill); trend arrow = tendencijos rodyklė; alarm volume (Android) = žadintuvo garsumas
 Android labels stay English with Lithuanian in brackets (Allow notification access, App info, Allow restricted settings)
 Open: app alarm_silence = "Nutildyti" (same as Mute); better "Nutildyti signalą"
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+driver (pump) = tvarkyklė; personal certificate = asmeninis sertifikatas; Omnipod 5 controller = Omnipod 5 valdiklis
+engineering mode = inžinerinis režimas (app); grace period (pod) = papildomas laikas; two-factor authentication = dviejų veiksnių autentifikavimas
+infusion set = infuzijos sistema (app); pump prompt (pump screen message) = raginimas; pair wizard = susiejimo vediklis
+Pod Error = Pod klaida (app); Pod Expired = Pod naudojimo pabaiga (app); Over %1$s left = Liko daugiau nei %1$s (app)
+link text "Timezone traveling with pumps" (section of the TimezoneTraveling page) = Kelionės per laiko juostas su pompomis
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+- Android system labels: the line in "Added 2026-11-08" ("Android labels stay English with Lithuanian in brackets") is replaced by the rule of 2026-11-21: Android system labels use the localized Android wording.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Importuoti sertifikatą; Error importing certificate = Klaida importuojant sertifikatą; Unable to connect. = Nepavyko prisijungti.
+- Omnipod 5 alarms: Blockage detected = Aptiktas užsikimšimas (as DASH "Occlusion Detected"); Pod Out of Insulin = Pod baigėsi insulinas; Pod Shut-Off = Pod išsijungė; Check your BG. = Pasitikrinkite glikemiją.
+- Omnipod 5: SMB "unable to verify" message follows the DASH app string smb_delivery_status_uncertain
+- AP550: Insulin pump not bound = Insulino pompa nesusieta; Scan = Skenuoti; QR code scan = Nuskaityti QR kodą (as app client_setup_scan_button); Connect Status = Ryšio būsena
+- AP550: Stop / Resume pump Injection = Sustabdyti / Atnaujinti pompos tiekimą; Turn pump sound on/off = Įjungti / išjungti pompos garsą; Visualize basal as percentage = Rodyti bazę procentais
+- AP550: Hypoglycemia risk alert = Hipoglikemijos rizikos įspėjimas; 4-hour / Daily total bolus limit = 4 valandų / Paros bendro boluso riba; AAPS blood glucose data lost = AAPS glikemijos duomenys prarasti
+
+To check:
+- (no conflicts with the glossary found)

@@ -119,3 +119,22 @@ Notification Reader = Odczyt powiadomień (app; in text "źródło BG Odczyt pow
 Permissions Required = panel Wymagane uprawnienia; Notification Access = Dostęp do powiadomień; Grant = Przyznaj (app)
 trend arrow = strzałka trendu; Vibration = Wibracje
 Android labels: Polish text + English in brackets, e.g. (Allow notification access), as on G7
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+infusion set = zestaw infuzyjny; pair wizard = kreator parowania; overview screen (pump driver) = ekran przeglądu
+prompt (pump screen message) = komunikat; Timezone traveling with pumps (section) = Podróże między strefami czasowymi z pompami
+personal certificate = certyfikat osobisty; Omnipod 5 controller (device) = kontroler Omnipod 5 (driver = sterownik)
+two-factor authentication = uwierzytelnianie dwuskładnikowe; grace period (Pod) = okres dodatkowy (as on the DASH page)
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Unpair = Rozparuj; Pair = Sparuj; Scan = Skanuj; QR code scan = Skanuj kod QR; Insulin pump not bound = Pompa insulinowa nie jest sparowana
+- AP550: Pump pair successes = Pompa sparowana pomyślnie; Pump History = Historia pompy; Connect Status = Stan połączenia
+- AP550: Stop / Resume pump Injection = Zatrzymaj podawanie / Wznów podawanie; Turn pump sound on/off = Włącz/wyłącz dźwięk pompy
+- AP550: Visualize basal as percentage = Pokaż bazę w procentach; Hypoglycemia risk alert = Alert ryzyka hipoglikemii; AAPS blood glucose data lost = AAPS utracił dane glikemii
+- Omnipod 5: Import certificate = Importuj certyfikat; Unable to connect. = Nie można się połączyć.; Omnipod 5 certificate imported = Certyfikat Omnipod 5 zaimportowany; Error importing certificate = Błąd importu certyfikatu
+- Omnipod 5: Over 50.00 U left = Pozostało ponad 50,00 U (app template); Pump integration for Omnipod 5. = Integracja dla pompy Omnipod 5.
+- Omnipod 5 faults: Blockage detected = Wykryto zatkanie; Pod Out of Insulin = Brak insuliny w Podzie; Pod Shut-Off = Pod wyłączony; Pod Error = Błąd Poda (app); Pod Expired = Pod wygasł (app)
+
+To check:
+- none

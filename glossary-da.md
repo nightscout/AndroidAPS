@@ -221,3 +221,21 @@ tubeless pumps (link to ExportImportSettings section) = Slangeløse pumper
 Start Activity TT / Start Hypo TT (carbs dialog) = Start "Aktivitet" mål / Start "Hypo" mål (app now)
 Omnipod overview: Pod-status, Pod-historik, RileyLink-status, Standardbasalrate, Pumpens serienummer, Pumpefrekvens (app now)
 GettingHelp/BluetoothTroubleshooting.md = Bluetooth-relaterede problemer (H1 as translated; titles_proposed had "Problemer med Bluetooth")
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+pair wizard = parringsguide; activation wizard = aktiveringsguide; connection card = forbindelseskort
+overview screen (pump) = oversigtsskærm; pump screen = pumpeskærm; prompt (pump screen message) = meddelelse; occlusion = okklusion
+personal certificate = personligt certifikat; two-factor authentication = totrinsgodkendelse
+grace period (pod) = ekstra periode; uncertain command = usikker kommando; Bluetooth bonding = Bluetooth-binding (bonding)
+pump display labels (AP550 menus, alarm names) = English, Danish in brackets
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Insulin pump not bound = Insulinpumpe ikke parret; Pump pair successes = Pumpen er parret; Connect Status = Forbindelsesstatus
+- AP550: Stop / Resume pump Injection = Stop insulintilførsel / Genoptag insulintilførsel; Turn pump sound on/off = Slå pumpelyd til/fra
+- AP550: Visualize basal as percentage = Vis basal som procent; Hypoglycemia risk alert = Advarsel om risiko for hypoglykæmi
+- AP550: 4-hour total bolus limit = Samlet bolusgrænse for 4 timer; Daily total bolus limit = Samlet daglig bolusgrænse
+- Omnipod 5: Import certificate = Importer certifikat; Blockage detected = Blokering registreret; Pod Out of Insulin = Pod tom for insulin; Pod Shut-Off = Pod slukket
+
+To check:
+- conflict: prompt (pump screen message): page used "meddelelse", glossary already has "meddelelse" for announcement; fine in context, check if a pump page needs another word

@@ -114,3 +114,22 @@ Send SMS to all numbers = Enviar SMS a todos los números (app); Alerts (automat
 Bolus will be recorded only (not delivered by pump) = El bolo sólo se anotará (no será entregado por la bomba) (app)
 Absorption max time = Tiempo máximo de absorción (app)
 Engineering Mode = Modo de ingeniería
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+personal certificate = certificado personal; two-factor authentication = autenticación en dos pasos
+uncertain command = comando incierto; pod fault = fallo del pod; grace period = periodo de gracia
+fill syringe = jeringa de llenado; needle cap = capuchón de la aguja; adhesive backing = papel del adhesivo
+infusion set = set de infusión; prime = cebado / cebar; prompt (pump screen) = aviso
+pair wizard = asistente de emparejamiento; pump screen = pantalla de la bomba
+Timezone traveling with pumps (section link text) = Viajar entre zonas horarias con bombas
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Import certificate (O5 screen) = Importar certificado
+- AP550: Pair = Emparejar; Unpair = Desemparejar; Scan = Escanear; QR code scan = Escanear código QR; Insulin pump not bound = Bomba de insulina no emparejada
+- AP550: Pump pair successes = Bomba emparejada correctamente; Pump History = Historial de la bomba (app); Connect Status = Estado de conexión
+- AP550: Stop / Resume pump Injection = Detener / Reanudar la infusión de la bomba; Turn pump sound on/off = Activar/desactivar el sonido de la bomba
+- AP550: Visualize basal as percentage = Mostrar la basal como porcentaje; Hypoglycemia risk alert = Alerta de riesgo de hipoglucemia; AAPS blood glucose data lost = AAPS perdió los datos de glucosa
+
+To check:
+- (no conflicts found)

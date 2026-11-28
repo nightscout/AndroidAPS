@@ -40,3 +40,23 @@ Mute for 5 minutes / Silence alarm / Silence and close = Tysta i 5 minuter / Tys
 Override Do Not Disturb = Ignorera Stör ej-läge; AAPS alarms = AAPS larm (app string alarm_channel_group; standard Swedish would be "AAPS-larm")
 trusted BG data source = pålitlig BG-källa; backfill = ifyllning av saknade data (backfill)
 xDrip follower mode names stay English
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+personal certificate = personligt certifikat; Omnipod 5 controller = Omnipod 5-kontroll; grace period = tidsfrist (as DASH page)
+TBR = tillfällig basal (first use "tillfällig basal (TBR)"), plural tillfälliga basaler; zero TBR = tillfällig basal på noll (as DASH page)
+Pod Expired = Podden har löpt ut (app); Over %1$s left = Mer än %1$s kvar (app); Pump History = Pumphistorik (app)
+infusion set = infusionsset (app); pair wizard = parkopplingsguiden; pump prompt (pump display message) = meddelande
+link text "Timezone traveling with pumps" = Resa över tidszoner med pumpar
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Importera certifikat; Error importing certificate = Fel vid import av certifikat; Unable to connect. = Det går inte att ansluta.
+- Omnipod 5 alarms: Blockage detected = Blockering upptäckt; Pod Out of Insulin = Podden har slut på insulin; Pod Shut-Off = Podden har stängts av; Pod Error = Podfel; Check your BG. = Kontrollera ditt BG.
+- Omnipod 5: SMB "unable to verify" message follows the DASH app string smb_delivery_status_uncertain
+- AP550: Insulin pump not bound = Insulinpumpen är inte parkopplad; Scan = Sök; QR code scan = Skanna QR-kod; Connect Status = Anslutningsstatus
+- AP550: Stop / Resume pump Injection = Stoppa / Återuppta insulintillförsel; Turn pump sound on/off = Slå på/av pumpljud; Visualize basal as percentage = Visa basal i procent
+- AP550: Hypoglycemia risk alert = Varning för risk för hypoglykemi; 4-hour / Daily total bolus limit = Total bolusgräns för 4 timmar / per dag; AAPS blood glucose data lost = AAPS har förlorat blodsockerdata
+- AP550: Communication error, please reconnect the pump = Kommunikationsfel, anslut pumpen igen
+
+To check:
+- (no conflicts with the glossary found)

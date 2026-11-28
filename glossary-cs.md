@@ -523,3 +523,22 @@ phone's alarm volume = hlasitost budíku v telefonu
 Mute for 5 minutes / Silence alarm / Silence and close = Ztlumit na 5 minut / Ztišit alarm / Ztišit a zavřít (app)
 Override Do Not Disturb = Přebít režim Nerušit; AAPS alarms = AAPS alarmy (app)
 xDrip follower mode names (Dexcom Share follower, Web follower, CareLink follower) stay English
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+prompt (pump screen message) = hlášení; connection card = karta připojení; delivery error code = chybový kód výdeje
+basal profile mismatch = nesoulad bazálního profilu; personal certificate = osobní certifikát
+two-factor authentication = dvoufázové ověření (same as 2-step verification); adhesive backing = ochranná fólie z lepicí vrstvy
+AP550 pump display labels = English bold + Czech in brackets
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Insulin pump not bound = Inzulínová pumpa není spárovaná; Pair = Spárovat; Unpair = Odpárovat; Scan = Skenovat; QR code scan = Skenovat QR kód
+- AP550: Pump pair successes = Pumpa byla úspěšně spárována; Pump History = Historie pumpy; Connect Status = Stav připojení
+- AP550: Stop / Resume pump Injection = Zastavit výdej pumpy / Obnovit výdej pumpy; Turn pump sound on/off = Zapnout/vypnout zvuk pumpy
+- AP550: Visualize basal as percentage = Zobrazit bazál v procentech; Hypoglycemia risk alert = Výstraha na riziko hypoglykémie; AAPS blood glucose data lost = AAPS ztratil data glykémie
+- Omnipod 5: Import certificate = Importovat certifikát; Unable to connect. = Nelze se připojit.; Omnipod 5 certificate imported = Certifikát pro Omnipod 5 byl importován; Error importing certificate = Chyba při importu certifikátu
+- Omnipod 5 faults: Blockage detected = Zjištěno ucpání; Pod Out of Insulin = V podu došel inzulín; Pod Shut-Off = Pod vypnut; Pod Error = Chyba Podu (app); Pod Expired = Pod vypršel (app)
+- Omnipod 5 controller (Insulet handheld) = ovladač Omnipod 5; AAPS driver on the same page = ovladač pumpy (or plugin) (decided 2026-11-28)
+
+To check:
+- (both 2026-11-28 conflicts resolved: controller wording above; driver messages translated)

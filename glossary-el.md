@@ -127,3 +127,20 @@ Run Autotune = Εκτέλεση Autotune (app)
 bolus protection = προστασία bolus; settings protection = προστασία ρυθμίσεων
 Comparison operators = Τελεστές σύγκρισης
 Expanded status panel = ανοιγμένη περιοχή κατάστασης
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+driver (pump driver) = οδηγός (driver); personal certificate = προσωπικό πιστοποιητικό
+activation wizard = οδηγός ενεργοποίησης; pair wizard = οδηγός σύζευξης; pairing code = κωδικός σύζευξης
+controller (Omnipod) = ελεγκτής; pod fault = σφάλμα του Pod; uncertain command = αβέβαιη εντολή
+grace period = περίοδος χάριτος; two-factor authentication = έλεγχος ταυτότητας δύο παραγόντων
+Bluetooth bonding = δέσμευση (bonding) Bluetooth; test builds = δοκιμαστικά builds
+infusion set = σετ έγχυσης (app); prime (infusion set) = πλήρωση; prompt (pump screen) = μήνυμα
+Patch pump (status row) = Αυτοκόλλητη αντλία (app)
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Import certificate (O5 screen) = Εισαγωγή πιστοποιητικού
+
+To check:
+- conflict: zero TBR: page used "μηδενικός TBR", glossary keeps temp basal = "προσωρινός βασικός ρυθμός (TBR)" (so "μηδενικός προσωρινός βασικός ρυθμός")
+- conflict: driver: page used "οδηγός (driver)", but glossary/app use "οδηγός" for wizard (Γρήγορος Οδηγός, οδηγός σύζευξης); keep "(driver)" in brackets so the reader can tell them apart

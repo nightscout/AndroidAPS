@@ -42,3 +42,23 @@ Override Do Not Disturb = Suprascrieți modul Nu Deranjați; AAPS alarms = Alarm
 Android: Allow notification access = Permiteți accesul la notificări; Allow restricted settings = Permiteți setările restricționate
 backfill = completarea datelor lipsă (backfill); follower modes = moduri de urmăritor; uploader = aplicația care încarcă datele (uploader)
 trusted BG data source = sursă de date de glicemie de încredere
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+pod = pompă (app, OmnipodDASH page); Omnipod 5 controller / PDM = telecomanda Omnipod 5 / telecomandă (app)
+personal certificate = certificat personal; engineering mode = mod inginer (app); grace period = perioadă de grație; two-factor authentication = autentificarea în doi pași
+log files = fișierele jurnal; Where can I get help = Unde pot primi ajutor; Bluetooth Troubleshooting (link text) = Depanarea Bluetooth
+Config Builder (renamed in v4) = Configurație (app); pair wizard = asistentul de asociere; overview screen (pump plugin) = ecranul de prezentare
+infusion set = set de perfuzie; prompts (pump screens) = mesaje; Pump History = Istoric pompă (app); Unpair = Dezasociați (app)
+link text "Timezone traveling with pumps" = Schimbarea fusului orar cu pompele
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Importați certificatul; Error importing certificate = Eroare la importul certificatului; Unable to connect. = Nu se poate conecta.
+- Omnipod 5 alarms: Blockage detected = Blocaj detectat; Pod Out of Insulin = Pompa nu mai are insulină; Pod Shut-Off = Pompă oprită; Check your BG. = Verificați glicemia.
+- Omnipod 5: Over 50.00 U left = Peste 50,00 U rămase; SMB "unable to verify" message follows the app string smb_delivery_status_uncertain
+- AP550: Insulin pump not bound = Pompa de insulină nu este asociată; Scan = Scanare; QR code scan = Scanare cod QR; Connect Status = Stare conexiune
+- AP550: Stop / Resume pump Injection = Opriți administrarea / Reluați administrarea; Turn pump sound on/off = Porniți/opriți sunetul pompei; Visualize basal as percentage = Afișați bazala ca procent
+- AP550: Hypoglycemia risk alert = Alertă de risc de hipoglicemie; 4-hour / Daily total bolus limit = Limita totală de bolus pe 4 ore / Limita totală zilnică de bolus; AAPS blood glucose data lost = Date de glicemie AAPS pierdute
+
+To check:
+- (no conflicts with the glossary found)

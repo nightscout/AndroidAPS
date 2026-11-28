@@ -43,3 +43,23 @@ websockets = 웹소켓 (approved @235007, @233881 still have English "websockets
 calibration pair = 짝; slope / offset = 기울기 / 오프셋; Config Builder (old name) = 구성 관리자; category = 분류
 macOS labels: 완료, 개인정보 보호 및 보안, 그래도 열기 (English in brackets); GitHub labels stay English
 Markdown italics: put a space after the closing `_` before a Korean particle (_x_ 값을)
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+personal certificate = 개인 인증서; certificate = 인증서; engineering mode build = 엔지니어링 모드 빌드
+two-factor authentication = 2단계 인증; grace period = 유예 기간
+infusion set = 주입 세트; prime = 프라이밍; AAA batteries = AAA 건전지; pump prompt (pump screen message) = 안내 메시지
+Unpair = 페어링 해제 (app); Pair a different pump = 다른 펌프 페어링; Switching phone = 휴대폰 교체
+link text "Timezone traveling with pumps" (anchor timezone-traveling-with-pumps) = 펌프 사용 중 시간대 이동
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = 인증서 가져오기; Error importing certificate = 인증서 가져오기 오류; Unable to connect. = 연결할 수 없습니다.
+- Omnipod 5 alarms: Blockage detected = 막힘 감지됨; Pod Out of Insulin = Pod 인슐린 소진; Pod Shut-Off = Pod 꺼짐; Pod Error = Pod 오류; Check your BG. = 혈당을 확인하십시오.
+- Omnipod 5: SMB "unable to verify" message follows the DASH app string; Over %1$s left = %1$s 이상 남음 (app pattern)
+- AP550: Insulin pump not bound = 인슐린 펌프가 연결되지 않음; pair wizard = 페어링 마법사; Scan = 스캔; QR code scan = QR 코드 스캔; Connect Status = 연결 상태
+- AP550: Stop / Resume pump Injection = 펌프 주입 정지 / 펌프 주입 재개; Turn pump sound on/off = 펌프 소리 켜기/끄기; Visualize basal as percentage = 기저를 퍼센트로 표시
+- AP550: Hypoglycemia risk alert = 저혈당 위험 경고; 4-hour / Daily total bolus limit = 4시간 / 하루 총 볼러스 한도; AAPS blood glucose data lost = AAPS 혈당 데이터 끊김
+- AP550 overview rows: basal step / bolus step = 기저 단위 / 볼러스 단위; daily units = 하루 주입량
+
+To check:
+- (no conflicts with the glossary found)

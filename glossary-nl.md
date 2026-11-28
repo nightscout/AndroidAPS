@@ -150,3 +150,29 @@ class is not.
   browser build steps ("Je GitHub-fork maken", "Google Drive autoriseren", "De APK bouwen").
 - H1 fixes: AapsScreens = "AAPS-schermen"; SensitivityDetectionAndCob = "Gevoeligheidsdetectie
   (Autosens)"; WearOsSmartwatch = "AAPS instellen op je Wear OS-horloge" (titles.js misses it).
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+personal certificate = persoonlijk certificaat; two-factor authentication = tweestapsverificatie; grace period = extra tijd (as OmnipodDASH page)
+Pod Error = Pod-fout (app has Pod-fout, fixed on Crowdin 2026-11-28); pod fault = Pod-fout; Pod status = Pod-status (hyphen: compound with a product name)
+uncertain command = onzekere opdracht; Check your BG. = Controleer de BG. (app)
+Pair = Koppelen (app pump_pair); Unpair = Ontkoppelen (app pump_unpair); pair wizard = koppelwizard; pairing code = koppelcode
+Pump History = Pompgeschiedenis (app); Config Builder (old name) = Configuratie (app nav_configuration)
+connection card = verbindingskaart; hamburger menu = hamburgermenu; prompt (pump screen) = bericht / berichtscherm
+- nl app aligned 2026-11-28: Pod compounds with hyphen, Pod with capital
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- Omnipod 5: Import certificate = Certificaat importeren; Error importing certificate = Fout bij het importeren van het certificaat; Unable to connect. = Kan geen verbinding maken.
+- Omnipod 5 alarms: Blockage detected = Verstopping gevonden (like app Occlusion Detected); Pod Out of Insulin = Pod heeft geen insuline meer; Pod Shut-Off = Pod uitgeschakeld
+- Omnipod 5: Over 50.00 U left = Meer dan 50,00 E over (DASH: Meer dan 50 E over); SMB "unable to verify" message: "… Vernieuw de Pod-status …"
+- AP550: Insulin pump not bound = Insulinepomp niet gekoppeld; Scan = Scannen; QR code scan = QR-code scannen; Pump pair successes = Pomp gekoppeld; Connect Status = Verbindingsstatus
+- AP550: Stop / Resume pump Injection = Stop pomptoediening / Hervat pomptoediening; Turn pump sound on/off = Zet pompgeluid aan/uit; Visualize basal as percentage = Toon basaal als percentage
+- AP550: Hypoglycemia risk alert = Waarschuwing hypoglykemierisico; 4-hour / Daily total bolus limit = Totale boluslimiet per 4 uur / per dag; AAPS blood glucose data lost = AAPS-bloedglucosegegevens verloren
+- AP550: Communication error, please reconnect the pump = Communicatiefout, verbind de pomp opnieuw; pump basal rate: %s U/h, please reset profile = basaalstand pomp: %s E/u, stel het profiel opnieuw in
+- Pod compounds take a hyphen (Pod-status, Pod-fout, Pod-geschiedenis, Pod-alarmen; decided 2026-11-28, glossary rule for product names; app labels without hyphen are app bugs)
+- Buttons use the imperative: Turn pump sound on/off = Zet pompgeluid aan/uit (decided 2026-11-28)
+
+To check:
+- conflict: pod fault / pod status: page used "Podfout" / "Podstatus", glossary keeps "Pod-fout" / "Pod-status" (app Pod-fout; hyphen rule for compounds with a product name) (resolved 2026-11-28: hyphen)
+- conflict: Turn pump sound on/off: page used "Pompgeluid aan/uit", glossary keeps the imperative "Zet pompgeluid aan/uit" (buttons use the imperative) (resolved 2026-11-28: imperative)
+- prime only (image alt on the AP550 page): page used "alleen vullen"; the phone button is "Prime/Vul" (prime_fill) - check that the alt text fits

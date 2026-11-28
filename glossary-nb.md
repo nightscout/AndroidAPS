@@ -145,3 +145,58 @@ standard. Not yet reviewed by a native speaker.
 - "master" appears untranslated in 91 approved strings next to "hovedenhet" (214); prefer hovedenhet.
 - App has both "Absorberingsinnstillinger" (app) and "Absorpsjonsinnstillinger" (approved wiki).
 - App "Log sensor change" has two forms: "Logg sensorskifte" and "Logg sensorbytte"; the wiki uses sensorbytte.
+
+## Added 2026-11-28 (Omnipod 5, AP550, small pages)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+- base plate = baseplate (baseplaten) - app Equil strings and approved wiki; not "bunnplate"
+- infusion set = infusjonssett
+- patch pump = patch-pumpe (status row label: Patch-pumpe)
+- Prime / Fill (app) = Prime / fylling; to prime = prime (primes, priming)
+- Disconnect pump = Koble fra pumpen
+- Pod Error = Pod-feil; Pod Expired = Podden er utløpt; Pod Hard End = Pod stopper helt; Pod Status = Pod-status (app)
+- Check your BG. = Kontroller blodsukkeret.
+- loop icon = loop-ikonet
+- expanded status panel (main screen) = det utvidede statuspanelet
+- Recent searches = Nylige søk
+- Pair = Koble sammen; Unpair = Opphev sammenkobling; Pump History = Pumpehistorikk (app)
+- pair wizard = veiviseren for sammenkobling; pairing code = sammenkoblingskode
+- connection card = tilkoblingskortet
+- base basal rate = profilens basaldose
+- basal step / bolus step = basaltrinn / bolustrinn
+- prompt (on the pump screen) = melding
+- personal certificate = personlig sertifikat
+- two-factor authentication = tofaktorautentisering
+- 3rd party NFC scanning device = NFC-skanner fra tredjepart
+- dimmed = nedtonet
+- test builds only = bare testbygg
+- Action bar = Handlingslinje
+- Timezone traveling with pumps (anchor timezone-traveling-with-pumps) = Reise på tvers av tidssoner med pumper
+
+### Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin
+- Omnipod 5: Import certificate = Importer sertifikat; Omnipod 5 certificate imported = Omnipod 5-sertifikatet er importert;
+  Unable to connect. = Kan ikke koble til.; Error importing certificate = Feil ved import av sertifikatet;
+  Could not import the certificate. Please try again. = Kunne ikke importere sertifikatet. Vennligst prøv igjen.;
+  Pump integration for Omnipod 5. = Pumpeintegrasjon for Omnipod 5.; Over 50.00 U left = Over 50,00 E igjen
+- Omnipod 5 PDM fault names: Blockage detected = Blokkering oppdaget; Pod Out of Insulin = Podden er tom for insulin;
+  Pod Shut-Off = Podden er slått av
+- Omnipod 5: An earlier dose could not be confirmed with the pod, so a new one was not sent. = En tidligere dose kunne
+  ikke bekreftes med poden, så en ny dose ble ikke sendt.; SMB uncertain message based on app smb_delivery_status_uncertain
+- Omnipod 5 web page (Connect O5 to AAPS, Sign in with GitHub, Sign in) = kept English
+- AP550: Insulin pump not bound = Insulinpumpen er ikke koblet sammen; Scan = Søk; QR code = QR-kode;
+  QR code scan = Skann QR-kode; Bluetooth is connecting... = Bluetooth kobler til ...;
+  Pump pair successes = Pumpen er sammenkoblet; Connect Status = Tilkoblingsstatus
+- AP550: Stop pump Injection / Resume pump Injection = Stopp insulintilførsel / Gjenoppta insulintilførsel;
+  Turn pump sound on/off = Slå pumpelyd på/av; Visualize basal as percentage = Vis basal i prosent
+- AP550: Hypoglycemia risk alert = Varsel om risiko for hypo; 4-hour total bolus limit = Grense for total bolus på 4 timer;
+  Daily total bolus limit = Daglig grense for total bolus; AAPS blood glucose data lost = AAPS har mistet blodsukkerdata
+- AP550: Please confirm that the pump is within searchable range. = Kontroller at pumpen er innenfor rekkevidde.;
+  Please confirm that the pump and phone bluetooth are enabled. = Kontroller at Bluetooth er slått på i både pumpen og
+  telefonen.; Communication error, please reconnect the pump = Kommunikasjonsfeil, koble til pumpen på nytt
+
+### To check
+- The nb Omnipod5 agent found that the approved DASH page differs from the app: Pod Hard End "Pod avslutter" (app "Pod
+  stopper helt"), Pod Status "Podstatus" (app "Pod-status"), Pod Expired "Pod-en er utløpt" (app "Podden er utløpt").
+  The app wins; the DASH page is not fixed yet.
+- prime: the AP550 page uses "fylling (priming)", Equil and the app use "Prime / fylling" and "prime/priming". Prefer
+  the app form; check whether the AP550 page should match.
+- base plate: "bunnplate" was used once (@244249, DailyLifeWithAaps/PumpsAndCannulas.md) and was corrected to "baseplaten" on 2026-11-28.

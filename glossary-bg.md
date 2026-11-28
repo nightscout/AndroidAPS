@@ -210,3 +210,20 @@ Override Do Not Disturb = Прескочи DND режима; AAPS alarms = AAPS 
 backfill = попълване на пропуските (backfill)
 Vibration (Android setting) = Вибриране (Vibration); Allow (Android dialog) = Разрешаване (Allow)
 alarm volume / notification volume = сила на звука за аларми / за известия
+
+## Added 2026-11-28 (Omnipod 5, AP550)
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+prompt (pump screen message) = съобщение; connection card = карта за връзка
+tubing = маркуч; cannula = игла; prime = пълнене (prime); delivery / infusion (pump) = подаване / инфузия
+personal certificate = личен сертификат; Omnipod 5 settings = Настройки на Omnipod 5; Omnipod 5 pump screen = екранът на помпата Omnipod 5
+two-factor authentication = двуфакторно удостоверяване; verified e-mail address = потвърден имейл адрес
+uncertain command = несигурна команда; grace period (pod) = допълнителен период
+pump display labels (buttons, alarm names H1-L4) = English label + Bulgarian meaning in brackets
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Pair = Сдвояване; Unpair = Раздвояване; pair wizard = съветник за сдвояване
+- Omnipod 5: Import certificate = Импорт на сертификат; Blockage detected = Открито запушване; Pod Out of Insulin = В Pod няма инсулин; Pod Shut-Off = Pod е изключен
+
+To check:
+- conflict: pair / pairing (pump): page used "сдвояване", glossary keeps "свързан / свързване" (paired; pairing secret = таен ключ за свързване, app)
+- conflict: overview screen (pump driver): page used "екран за преглед", glossary keeps "Общ преглед" (Overview screen) / "главния екран" (main screen)

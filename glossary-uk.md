@@ -81,3 +81,26 @@ Copy name = Копіювати назву; Copy secret = Копіювати се
 Connect Google Drive = Підключити Google Drive; Paste the copied address here = Вставте сюди скопійовану адресу; Get GDRIVE_OAUTH2 = Отримати GDRIVE_OAUTH2
 Open the newest workflow = Відкрити найновіший робочий процес; Open my workflow file = Відкрити мій файл робочого процесу
 Patch pump (app label patch_pump) = Патч-помпа
+
+## Added 2026-11-28 (Omnipod 5, AP550, small pages)
+Pump history = Історія помпи (app pump_history); pairing code = код спарювання; pair wizard = майстер спарювання (bolus wizard stays калькулятор)
+hamburger menu = меню-гамбургер; infusion set = інфузійний набір; prompt (pump screen) = підказка; 3rd party NFC scanning device = сторонній NFC-зчитувач
+discard (patch / pod) = викинути (app: Викинути патч, Викинути Pod); personal certificate = персональний сертифікат
+Pod Error = Помилка Pod (app omnipod_common_pdm_notification_header_pod_error); Pod faults = Помилки Pod; Uncertain commands = Невизначені команди
+Over 50.00 U left = Залишилось понад 50,00 Од (app overview_reservoir_concentration_value_over); Unable to verify whether the SMB bolus succeeded = as app smb_delivery_status_uncertain
+engineering mode builds = збірки з режимом інженера (as on DASH page)
+
+Driver labels with no app string yet (2026-11-28) - align when the driver strings reach Crowdin:
+- AP550: Insulin pump not bound = Інсулінову помпу не спарено; Scan = Сканування; QR code scan = Сканувати QR-код; Bluetooth is connecting... = Підключення Bluetooth...; Pump pair successes = Помпу успішно спарено
+- AP550: Stop / Resume pump Injection = Зупинити введення / Відновити введення; Connect Status = Статус зʼєднання; Turn pump sound on/off = Увімкнути/вимкнути звук помпи; Visualize basal as percentage = Показувати базал у відсотках
+- AP550: Hypoglycemia risk alert = Попередження про ризик гіпоглікемії; 4-hour / Daily total bolus limit = Ліміт болюсів за 4 години / Добовий ліміт болюсів; AAPS blood glucose data lost = AAPS: втрачено дані глюкози крові
+- Omnipod 5: Import certificate = Імпорт сертифіката; Unable to connect. = Не вдалося підключитися.; Omnipod 5 certificate imported = Сертифікат Omnipod 5 імпортовано; Error importing certificate = Помилка імпорту сертифіката
+- Omnipod 5: Pump integration for Omnipod 5. = Інтеграція помпи для Omnipod 5.; Blockage detected = Виявлено закупорку; Pod Out of Insulin = У Pod закінчився інсулін; Pod Shut-Off = Pod вимкнено
+
+To check:
+- GettingHelp/BluetoothTroubleshooting.md: Omnipod 5 link text used «Усунення несправностей Bluetooth», titles_proposed.txt has «Усунення проблем з Bluetooth». Keep the titles_proposed title; align the link text.
+- Pod fault and Pod Error both became «Помилка/Помилки Pod»; a separate word for fault (e.g. «збій») may be clearer. Keep the app word for Pod Error.
+- AP550 "Scan" button = «Сканування» (noun), but "QR code scan" = «Сканувати» (verb); a button should be a verb. Decide with the driver strings.
+
+- Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
+- remote control: app hardened_mode_info says "Дистанційне керування", glossary says віддалене керування - app inconsistency, to check.
