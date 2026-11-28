@@ -6,7 +6,31 @@ The [historical Android screenshots](docs/screenshots/README.md) document the or
 How the Eversense E3 and 365 driver in this module works: who owns what, how data flows, what happens on a failure,
 and what is not known yet. It is not a claim that every transmitter and firmware works.
 
-The user guide is the AndroidAPS wiki. Setup is the pairing wizard on the plugin's screen.
+See the [Eversense user guide](README.md) for the settings and status screens. The pairing wizard is on the plugin's screen.
+The [AAPS 4.1 screenshots](docs/screenshots/4.1/README.md) show account settings, status, glucose history, pairing, calibration, placement, and unpairing.
+
+## Status screen and related views
+
+**Manage → CGM → Eversense** opens `EversenseComposeContent`. Its Status tab displays the connection and transmitter rows supplied by `EversenseStatusViewModel`. **Sync now** refreshes the transmitter, and **Transmitter Placement** opens `EversensePlacementScreen`, which shows live signal quality and guidance. **Calibrate transmitter** routes to the shared AAPS calibration form. Pair and Unpair change the Bluetooth pairing. The second tab uses the shared `BgSourceScreen` to show recorded glucose readings and their source.
+
+The status, placement, pairing, and transmitter alarm text is defined in the Eversense string resources. Eversense also supplies the transmitter-specific calibration notices. Android and iOS use the shared `EversenseStrings` generated from those resources. Common controls and labels in the glucose and calibration views use the AAPS translations.
+
+The status screen labels the serial rows **Transmitter** and **Sensor**. The 365 reads both from the existing sensor information response. The linked sensor serial uses the manufacturer's display byte order and excludes the last two protocol bytes. For E3, the driver reads the linked sensor register and displays the lower three bytes as a decimal number. Firmware that rejects that read can still complete a sync. The driver associates each serial with the active Bluetooth device ID, which is used only to choose whether to show it or a dash. The E3 driver has no separate hardware serial for the transmitter.
+
+**Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs on its own schedule and has a separate manual action.
+
+The short labels follow these names in the manufacturer's localized materials.
+
+| Language | Manufacturer terminology |
+| --- | --- |
+| English | Smart transmitter, sensor ([365 user guide](https://global.eversensediabetes.com/wp-content/uploads/LBL-7702-01-001-Rev-A_Eversense-365-User-Guide_mgdL_R4_web.pdf)) |
+| German | Smart Transmitter, Sensor ([E3 user guide](https://global.eversensediabetes.com/wp-content/uploads/LBL-4202-04-001_REV_H_Eversense-E3-User-Guide_mgdL_R7_DE.pdf)) |
+| Spanish | Transmisor inteligente, sensor ([365 transmitter guide](https://www.eversensecgm.es/eversense-365/resources-365/smart-transmitter/)) |
+| French | Smart Transmetteur, capteur ([XL user guide](https://global.eversensediabetes.com/wp-content/uploads/LBL-1402-52-101_Rev_F_EversenseXL_User_Guide_mmol_FR.pdf)) |
+| Italian | Smart Transmitter, sensore ([E3 user guide](https://global.eversensediabetes.com/wp-content/uploads/LBL-4202-05-101-Rev-D_Eversense-E3-User-Guide_mmoL_IT.pdf)) |
+| Dutch | Smart-zender, sensor ([user guide](https://global.eversensediabetes.com/wp-content/uploads/LBL-1402-53-101_Rev_C_Eversense_User_Guide_mmol_nl-NL.pdf)) |
+| Polish | Inteligentny nadajnik, czujnik ([E3 user guide](https://global.eversensediabetes.com/wp-content/uploads/LBL-4202-22-001_REV_K_Eversense_E3_User_Guide_mgdL_R7_PL.pdf)) |
+| Portuguese | Transmissor inteligente, sensor ([Senseonics and Roche product announcement](https://www.prnewswire.com/news-releases/a-roche-diabetes-care-e-a-senseonics-anunciam-acordo-de-distribuicao-do-eversensecgm-system-que-apresenta-o-primeiro-sensor-de-glucose-de-longa-duracao-580801481.html)) |
 
 ## Module
 
@@ -19,7 +43,8 @@ and iOS; the platforms add only small parts.
 | Driver | Connection control, one session per Bluetooth link, packets, 365 authentication | `EversenseDriver`, `EversenseSession` |
 | Eversense cloud (DMS) | Sign-in, 365 registration, upload; ktor | `DmsHttpClient`, `EversenseHttp365Util`, `EversenseHttpE3Util` |
 | Pairing | The pairing wizard, what the user has to fix | `EversensePairing`, `EversensePairingViewModel`, `cgmAttention` |
-| Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (not paired, login refused, or the link), label and value rows, the picture, and the buttons at the bottom (Pair, Sign in, Unpair among them) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
+| Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (not paired, login refused, or the link), label and value rows, the picture, and the transmitter actions at the bottom (including Pair and Unpair) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
+| Account settings | Opened from the Eversense settings. Reuses the account form in account-only mode, with no Bluetooth scan. | `EversenseAccountSettings`, `EversensePairingViewModel` |
 | Shared AAPS code | Bluetooth, calibration routing and the CGM driver contract | `BleCentral`, `BgSource`, `CgmDriver`, `MasterRecordWriter` |
 
 | Platform part | Android | iOS |
@@ -106,12 +131,15 @@ The wizard asks for the model (E3, 365 USA, 365 other countries), checks the log
 for transmitters for 10 seconds and connects. The scan looks for the Eversense Bluetooth service, as Trio does, not
 for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A device with no name is left out. The
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
-Bluetooth is off or not allowed, with "Scan again". The login is stored by the driver: it is not a setting and is not
-exported, so a new phone pairs again. Unpair forgets the transmitter and keeps the login; sign out is only in the
-wizard.
+Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Unpair forgets the transmitter and keeps the login.
+
+**Settings → Eversense → Eversense account** opens the same account form without opening the pairing wizard.
+The model selects the DMS server, and the driver saves new credentials only after the server accepts them.
+The account page shows the stored username and sign-in or sign-out actions. The status tab shows transmitter
+data and actions. If the server has refused a stored login, its status banner directs the user to Settings.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,
-  and the cloud upload is off (the account row of the status tab says so, and a "Sign in" button is offered).
+  and the cloud upload stays off until an account is added in Settings.
 - **365:** registers this phone with the Eversense server on its first link, so it needs the login and internet then.
   A 365 found without a login records a refused login, which shows the "!" badge and asks for one.
 
@@ -215,6 +243,10 @@ A repeat of an active alarm keeps its time, so it does not ring again. A stop of
 alert of the transmitter. An unknown alarm code right after the placement guide closes is dropped (a mode change, not
 a fault). Code 0 with a calibration overdue is shown as the calibration alarm. The new firmware is still a plain card
 (`EVERSENSE_FIRMWARE`, once per version): information, not an event.
+
+## Transmitter alarm thresholds
+
+This settings screen uses the ready Bluetooth session and displays integer mg/dL values. The 365 reads patient settings (0x21) for both alarm thresholds, the target bounds, and whether the high alarm is enabled. E3 reads the corresponding flash registers. The driver checks the loaded settings again before writing, so a changed pairing or a change on the device cannot silently overwrite the settings the user opened. It sends only changed warning thresholds and the high alarm switch if edited, then verifies them by reading the device again. After a partially accepted update, the screen displays the values available from the transmitter. The thresholds are stored by the transmitter.
 
 ## Cloud upload
 

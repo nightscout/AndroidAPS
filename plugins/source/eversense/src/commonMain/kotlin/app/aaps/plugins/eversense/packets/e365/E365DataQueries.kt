@@ -305,6 +305,7 @@ class GetSensorInformationPacket : EversenseBasePacket(PacketSpec.v2(Eversense36
             return null
         }
         val sensorIdLength = receivedData[103].toInt()
+        val displaySerialLength = sensorIdLength - 2
         val sensorIdDoubleLength = 2 * sensorIdLength
         if (receivedData.size < 139 + sensorIdDoubleLength) {
             return null
@@ -312,6 +313,12 @@ class GetSensorInformationPacket : EversenseBasePacket(PacketSpec.v2(Eversense36
         return Response(
             serialNumber = receivedData.copyOfRange(2, 18).toUtfString(),
             transmitterName = receivedData.copyOfRange(18, 43).toUtfString(),
+            // The 365 app displays the linked ID as hexadecimal in reverse wire order, excluding its last two bytes.
+            sensorSerialNumber = if (displaySerialLength > 0) {
+                receivedData.copyOfRange(104, 104 + displaySerialLength).reversedArray()
+                    .takeUnless { bytes -> bytes.all { it == 0.toUByte() } }
+                    ?.toHexString(HexFormat.UpperCase)
+            } else null,
             transmitterDatetime = receivedData.copyOfRange(43, 51).toUnix(),
             insertionDate = receivedData.copyOfRange(104+sensorIdLength, 112+sensorIdLength).toUnixOrNone(),
             mmaFeatures = receivedData[95].toInt(),
@@ -325,6 +332,7 @@ class GetSensorInformationPacket : EversenseBasePacket(PacketSpec.v2(Eversense36
     data class Response(
         val serialNumber: String,
         val transmitterName: String,
+        val sensorSerialNumber: String?,
         val transmitterDatetime: Long,
         val insertionDate: Long,
         val mmaFeatures: Int,

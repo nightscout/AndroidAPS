@@ -52,8 +52,6 @@ class EversenseStatusViewModel(
         val banner: StatusBanner? = null,
         val rows: List<PumpInfoRow> = emptyList(),
         val attention: CgmAttention? = null,
-        /** False for an E3 used without an Eversense account */
-        val signedIn: Boolean = false,
         val transmitter: String? = null,
         val connected: Boolean = false
     )
@@ -64,7 +62,7 @@ class EversenseStatusViewModel(
     init {
         eversense.addWatcher(this)
         // Connected, ready and lost come as states, with no watcher call for each step; the pairing as its own flows
-        merge(eversense.connectionState, pairing.attention, pairing.account, pairing.transmitter, pairing.bondLeft)
+        merge(eversense.connectionState, pairing.attention, pairing.transmitter, pairing.bondLeft)
             .onEach { refresh() }
             .launchIn(viewModelScope)
     }
@@ -84,11 +82,10 @@ class EversenseStatusViewModel(
 
     private fun refresh() {
         val attention = pairing.attention.value
-        val account = pairing.account.value
         val transmitter = pairing.transmitter.value
         val banner = when (attention) {
             // A bond the phone could not remove (iOS) stops the next pairing of that transmitter here: say so
-            CgmAttention.NOT_PAIRED     -> StatusBanner(
+            CgmAttention.NOT_PAIRED     -> if (transmitter != null) StatusBanner(rh.gs(EversenseStrings.eversense_not_connected), StatusLevel.WARNING) else StatusBanner(
                 pairing.bondLeft.value?.let { rh.gs(EversenseStrings.eversense_not_paired_forget_bond, it) } ?: rh.gs(EversenseStrings.eversense_not_paired),
                 StatusLevel.WARNING
             )
@@ -100,20 +97,11 @@ class EversenseStatusViewModel(
             }
         }
         // What the transmitter reports means something only once one is paired
-        val rows = if (attention == CgmAttention.NOT_PAIRED) emptyList() else buildList {
-            transmitter?.let { add(PumpInfoRow(rh.gs(EversenseStrings.eversense_transmitter), it)) }
-            add(
-                if (account != null) PumpInfoRow(rh.gs(EversenseStrings.eversense_pair_account_title), account.username)
-                // An E3 used without a login: it works, but nothing goes to the Eversense cloud
-                else PumpInfoRow(rh.gs(EversenseStrings.eversense_pair_account_title), rh.gs(EversenseStrings.eversense_not_signed_in_no_cloud), StatusLevel.WARNING)
-            )
-            addAll(transmitterRows(eversense.getCurrentState()))
-        }
+        val rows = if (transmitter == null) emptyList() else transmitterRows(eversense.getCurrentState())
         _uiState.value = UiState(
             banner = banner,
             rows = rows,
             attention = attention,
-            signedIn = account != null,
             transmitter = transmitter,
             connected = eversense.isConnected()
         )
@@ -128,7 +116,16 @@ class EversenseStatusViewModel(
         fun row(label: String, value: String, level: StatusLevel = StatusLevel.UNSPECIFIED) = PumpInfoRow(label, value, level)
         val now = dateUtil.now()
         val signal = SignalStrength.from365(state.sensorSignalStrength)
+        val transmitterSerial = state.transmitterSerialNumber.takeIf {
+            synced && eversense.transmitterIs365() && it.isNotBlank() &&
+                state.transmitterSerialDeviceId != null && state.transmitterSerialDeviceId == eversense.pairedDeviceId
+        }
+        val sensorSerial = state.sensorSerialNumber.takeIf {
+            synced && state.sensorSerialDeviceId != null && state.sensorSerialDeviceId == eversense.pairedDeviceId
+        }
         return buildList {
+            add(row(rh.gs(EversenseStrings.eversense_transmitter), transmitterSerial ?: NO_VALUE))
+            add(row(rh.gs(EversenseStrings.eversense_sensor), sensorSerial ?: NO_VALUE))
             add(row(rh.gs(EversenseStrings.eversense_last_sync), date(state.lastSync)))
             val batteryKnown = synced && state.batteryPercentage >= 0
             add(

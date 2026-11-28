@@ -7,6 +7,7 @@ import app.aaps.plugins.eversense.packets.EversenseBasePacket
 interface EversenseLink {
 
     val aapsLogger: AAPSLogger
+    val deviceId: String? get() = null
 
     /**
      * Sends [packet] and waits for its answer, one packet at a time. Throws

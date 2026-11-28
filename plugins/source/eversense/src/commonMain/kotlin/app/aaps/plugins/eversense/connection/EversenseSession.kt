@@ -72,6 +72,8 @@ internal class EversenseSession(
     private val host: Host
 ) : EversenseLink {
 
+    override val deviceId: String get() = link.device.value
+
     /** What a session needs from the driver. */
     interface Host {
 

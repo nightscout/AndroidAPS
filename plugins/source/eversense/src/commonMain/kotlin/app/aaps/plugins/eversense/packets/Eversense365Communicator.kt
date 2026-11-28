@@ -206,7 +206,10 @@ class Eversense365Communicator {
                 state.firmwareVersion = sensorInformation.version
                 state.extFirmwareVersion = sensorInformation.extVersion
                 state.transmitterSerialNumber = sensorInformation.serialNumber
+                state.transmitterSerialDeviceId = gatt.deviceId
                 state.transmitterName = sensorInformation.transmitterName
+                state.sensorSerialNumber = sensorInformation.sensorSerialNumber
+                state.sensorSerialDeviceId = gatt.deviceId
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Transmitter serialNumber='${sensorInformation.serialNumber}' transmitterName='${sensorInformation.transmitterName}'" }
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Firmware version: ${sensorInformation.version} / ${sensorInformation.extVersion}" }
 

@@ -25,6 +25,10 @@ import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.packets.Eversense365Communicator
 import app.aaps.plugins.eversense.packets.EversenseE3Communicator
+import app.aaps.plugins.eversense.packets.GlucoseAlarmThresholds
+import app.aaps.plugins.eversense.packets.readGlucoseAlarmThresholds
+import app.aaps.plugins.eversense.packets.writeGlucoseAlarmThreshold
+import app.aaps.plugins.eversense.packets.writeHighAlarmEnabled
 import app.aaps.plugins.eversense.packets.e3.GetCalibrationReadinessPacket
 import app.aaps.plugins.eversense.packets.e3.GetSignalStrengthRawPacket
 import app.aaps.plugins.eversense.packets.e365.GetSignalStrengthPacket
@@ -158,6 +162,9 @@ class EversenseDriver internal constructor(
     fun hasInternet(): Boolean = receiverStatusStore.isConnected
 
     fun getCurrentState(): EversenseState = JSON.decodeFromString<EversenseState>(preferences.getString(StorageKeys.STATE, null) ?: "{}")
+
+    internal val pairedDeviceId: String?
+        get() = preferences.getString(StorageKeys.REMOTE_DEVICE_KEY, null)
 
     /** The store for the cloud upload: null while stopped or disconnected, and closed for the upload when either happens. */
     fun cloudStore(): EversenseStore? {
@@ -420,6 +427,38 @@ class EversenseDriver internal constructor(
                 EversenseE3Communicator.readGlucose(this, preferences, watchers.value)
             }
         }
+    }
+
+    internal suspend fun readAlarmThresholds(): GlucoseAlarmThresholds? = try {
+        withReadySession(ALARM_SETTINGS_TIMEOUT) { readGlucoseAlarmThresholds(is365) }
+    } catch (e: EversenseWriteException) {
+        aapsLogger.warn(LTag.BGSOURCE, "Could not read transmitter alarm thresholds: $e")
+        null
+    }
+
+    /** Returns the values read from the device, including after a partial write. */
+    internal suspend fun writeAlarmThresholds(
+        original: GlucoseAlarmThresholds,
+        low: Int,
+        high: Int,
+        highEnabled: Boolean
+    ): GlucoseAlarmThresholds? = try {
+        withReadySession(ALARM_SETTINGS_TIMEOUT) {
+            if (deviceId != original.deviceId) return@withReadySession null
+            val current = readGlucoseAlarmThresholds(is365)
+            if (current != original || !current.accepts(low, high)) return@withReadySession current
+            try {
+                if (low != current.low) writeGlucoseAlarmThreshold(is365, low = true, value = low)
+                if (high != current.high) writeGlucoseAlarmThreshold(is365, low = false, value = high)
+                if (highEnabled != current.highEnabled) writeHighAlarmEnabled(is365, highEnabled)
+            } catch (e: EversenseWriteException) {
+                aapsLogger.warn(LTag.BGSOURCE, "Transmitter alarm threshold write failed: $e")
+            }
+            readGlucoseAlarmThresholds(is365)
+        }
+    } catch (e: EversenseWriteException) {
+        aapsLogger.warn(LTag.BGSOURCE, "Could not verify transmitter alarm thresholds: $e")
+        null
     }
 
     /** The transmitter's signal from the sensor, 0-100 %, or null when it cannot be read now. Stored in the state. */
@@ -699,6 +738,7 @@ class EversenseDriver internal constructor(
 
         /** A calibration, a signal read or a mode change, with the wait for its turn on the link */
         val OPERATION_TIMEOUT = 20.seconds
+        val ALARM_SETTINGS_TIMEOUT = 65.seconds
 
         /** How long a sensor lasts, in days */
         const val LIFETIME_365_DAYS = 365

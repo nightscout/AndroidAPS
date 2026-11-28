@@ -191,6 +191,13 @@ class Eversense365Peripheral(
             Eversense365Packets.ReadCommandId      -> when (type) {
                 Eversense365Packets.ReadPing              -> response(Eversense365Packets.ReadResponseId, type)
                 Eversense365Packets.ReadSensorInformation -> sensorInformation()
+                Eversense365Packets.ReadPatientInformation -> response(Eversense365Packets.ReadResponseId, type, size = 68).also { body ->
+                    BinaryFields.littleEndian(90, 2).copyInto(body, 47)
+                    BinaryFields.littleEndian(180, 2).copyInto(body, 49)
+                    body[59] = if (transmitter.highGlucoseAlarmEnabled) 1 else 0
+                    BinaryFields.littleEndian(transmitter.highGlucoseAlarm.toLong(), 2).copyInto(body, 60)
+                    BinaryFields.littleEndian(transmitter.lowGlucoseAlarm.toLong(), 2).copyInto(body, 63)
+                }
                 Eversense365Packets.ReadCalibrationInfo   -> calibrationInfo()
                 Eversense365Packets.ReadActiveAlerts      -> activeAlarms()
                 Eversense365Packets.ReadGlucoseData       -> glucose()
@@ -210,6 +217,18 @@ class Eversense365Peripheral(
                     // ts(sample) ts(now) glucose
                     transmitter.calibrate(BinaryFields.unsigned(plain.toUByteArray(), 18, 2).toInt())
                     response(Eversense365Packets.WriteResponseId, type, size = 3).also { it[2] = 1 }
+                }
+
+                Eversense365Packets.WriteHighGlucoseAlarmEnable -> {
+                    transmitter.highGlucoseAlarmEnabled = plain[2].toInt() == 1
+                    response(Eversense365Packets.WriteResponseId, type)
+                }
+
+                Eversense365Packets.WriteLowGlucoseAlarm, Eversense365Packets.WriteHighGlucoseAlarm -> {
+                    val value = BinaryFields.unsigned(plain.toUByteArray(), 2, 2).toInt()
+                    if (type == Eversense365Packets.WriteLowGlucoseAlarm) transmitter.lowGlucoseAlarm = value
+                    else transmitter.highGlucoseAlarm = value
+                    response(Eversense365Packets.WriteResponseId, type)
                 }
 
                 // The app version and the disconnect timeout: taken, nothing to keep
@@ -244,6 +263,7 @@ class Eversense365Peripheral(
         text(transmitter.name, 25).copyInto(body, 18)
         BinaryFields.sensorTimestamp(transmitter.clock()).copyInto(body, 43)
         body[103] = SENSOR_ID_LENGTH.toByte()
+        BinaryFields.littleEndian(0xE0123456789ABCDEuL.toLong(), 8).copyInto(body, 104)
         BinaryFields.sensorTimestamp(transmitter.insertedAt).copyInto(body, 104 + SENSOR_ID_LENGTH)
         body[114 + 2 * SENSOR_ID_LENGTH] = transmitter.batteryPercent.toByte()
         text(VERSION, 16).copyInto(body, 115 + 2 * SENSOR_ID_LENGTH)

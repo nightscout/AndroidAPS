@@ -25,6 +25,10 @@ class EversenseState {
     var mmaFeatures: Int = 0
     var extFirmwareVersion: String = ""
     var transmitterSerialNumber: String = ""
+    // The paired device that reported this serial, so a previous transmitter's serial is not shown after pairing.
+    var transmitterSerialDeviceId: String? = null
+    var sensorSerialNumber: String? = null
+    var sensorSerialDeviceId: String? = null
     var transmitterName: String = ""
     var sensorId: String = ""
     var calibrationHistory: List<CalibrationHistoryItem> = emptyList()

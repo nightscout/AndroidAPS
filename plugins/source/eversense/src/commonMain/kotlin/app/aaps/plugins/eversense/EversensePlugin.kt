@@ -36,8 +36,11 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.withClick
+import app.aaps.core.keys.interfaces.withCompose
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.icons.IcPluginEversense
+import app.aaps.core.ui.compose.ComposeScreenContent
+import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.eversense.alerts.EversenseAlertKind
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
@@ -55,6 +58,8 @@ import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.pairing.EversensePairing
+import app.aaps.plugins.eversense.pairing.EversenseAccountSettings
+import app.aaps.plugins.eversense.ui.EversenseAlarmSettings
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.ui.EversenseComposeContent
@@ -113,8 +118,8 @@ class EversensePlugin(
         .pluginName(EversenseStrings.source_eversense)
         .preferencesVisibleInSimpleMode(false)
         .description(EversenseStrings.description_source_eversense),
-    // The login and the transmitter are not settings: the pairing wizard stores them with the driver, not exported
-    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow + EversenseIntentKey.Documentation,
+    // The account action opens a form; the login and transmitter are stored separately by the driver.
+    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow + EversenseIntentKey.entries,
     aapsLogger, rh, preferences, config, notificationManager
 ), CgmDriver, EversenseWatcher {
 
@@ -353,6 +358,12 @@ class EversensePlugin(
         key = "eversense_settings",
         title = EversenseStrings.source_eversense,
         items = listOf(
+            EversenseIntentKey.Account.withCompose(
+                ComposeScreenContent { onBack -> EversenseAccountSettings(viewModel = metroViewModel(), onBack = onBack) }
+            ),
+            EversenseIntentKey.AlarmThresholds.withCompose(
+                ComposeScreenContent { onBack -> EversenseAlarmSettings(eversense, onBack) }
+            ),
             EversenseBooleanKey.EversenseCloudUploadEnabled,
             PreferenceSubScreenDef(
                 key = "eversense_cloud_upload_settings",

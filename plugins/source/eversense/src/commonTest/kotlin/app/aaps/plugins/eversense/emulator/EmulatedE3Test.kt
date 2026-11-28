@@ -74,6 +74,7 @@ class EmulatedE3Test {
         // The full sync read what the transmitter knows
         val state = rig.driver.getCurrentState()
         assertEquals(85, state.batteryPercentage)
+        assertEquals("12345", state.sensorSerialNumber)
         assertTrue(state.firmwareVersion.isNotEmpty())
     }
 
@@ -96,6 +97,34 @@ class EmulatedE3Test {
 
         assertEquals(BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()).toLong(), rig.transmitter.zoneOffsetMillis())
         assertTrue(abs(rig.transmitter.clock() - PacketTime.nowMillis()) <= 2_000L, "clock ${rig.transmitter.clock()}, phone ${PacketTime.nowMillis()}")
+    }
+
+    @Test fun alarmThresholdsAreReadWrittenAndVerified() = run { rig ->
+        rig.driver.start()
+        advance(10_000)
+        val before = requireNotNull(rig.driver.readAlarmThresholds())
+        assertEquals(65, before.low)
+        assertEquals(250, before.high)
+
+        val rejected = rig.driver.writeAlarmThresholds(before, low = 100, high = 260, highEnabled = false)
+        assertEquals(before, rejected)
+        assertEquals(65, rig.transmitter.lowGlucoseAlarm)
+        assertEquals(250, rig.transmitter.highGlucoseAlarm)
+
+        val confirmed = requireNotNull(rig.driver.writeAlarmThresholds(before, low = 75, high = 260, highEnabled = false))
+        assertEquals(75, confirmed.low)
+        assertEquals(260, confirmed.high)
+        assertEquals(false, confirmed.highEnabled)
+
+        val stale = rig.driver.writeAlarmThresholds(before, low = 70, high = 250, highEnabled = true)
+        assertEquals(confirmed, stale)
+        assertEquals(75, rig.transmitter.lowGlucoseAlarm)
+        assertEquals(260, rig.transmitter.highGlucoseAlarm)
+        assertEquals(false, rig.transmitter.highGlucoseAlarmEnabled)
+
+        val enabled = requireNotNull(rig.driver.writeAlarmThresholds(confirmed, low = 75, high = 260, highEnabled = true))
+        assertEquals(confirmed.copy(highEnabled = true), enabled)
+        assertTrue(rig.transmitter.highGlucoseAlarmEnabled)
     }
 
     @Test fun aCalibrationReachesTheTransmitter() = run { rig ->

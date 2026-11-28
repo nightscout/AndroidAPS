@@ -50,6 +50,9 @@ class EversenseTransmitterEmulator(
     var inRange: Boolean = true
 
     var batteryPercent: Int = 85
+    var lowGlucoseAlarm: Int = 65
+    var highGlucoseAlarm: Int = 250
+    var highGlucoseAlarmEnabled: Boolean = true
 
     /** The raw placement signal of an E3; from 903 up the driver calls it excellent */
     var signalRaw: Int = 950

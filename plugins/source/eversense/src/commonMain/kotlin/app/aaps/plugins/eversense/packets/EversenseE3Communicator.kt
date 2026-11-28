@@ -26,6 +26,7 @@ import app.aaps.plugins.eversense.packets.e3.PingPacket
 import app.aaps.plugins.eversense.packets.e3.GetCurrentGlucosePacket
 import app.aaps.plugins.eversense.packets.e3.GetInsertionDatePacket
 import app.aaps.plugins.eversense.packets.e3.GetInsertionTimePacket
+import app.aaps.plugins.eversense.packets.e3.GetLinkedSensorSerialPacket
 import app.aaps.plugins.eversense.packets.e3.GetLastCalibrationDatePacket
 import app.aaps.plugins.eversense.packets.e3.GetLastCalibrationTimePacket
 import app.aaps.plugins.eversense.packets.e3.SendCalibrationPacket
@@ -163,6 +164,16 @@ class EversenseE3Communicator {
                 // Paolo's E3 firmware 6.04 rejects ReadTwoByte/ReadFourByte commands
                 // with InvalidMessageLength (error 5) - these must be non-fatal so
                 // fullSync completes and lastSync updates even if reads fail.
+
+                try {
+                    val sensor = gatt.writePacket<GetLinkedSensorSerialPacket.Response>(GetLinkedSensorSerialPacket())
+                    state.sensorSerialNumber = sensor.serialNumber
+                    state.sensorSerialDeviceId = gatt.deviceId
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    gatt.aapsLogger.warn(LTag.BGSOURCE, "Linked sensor serial read failed (non-fatal): $e")
+                }
 
                 try {
                     gatt.aapsLogger.debug(LTag.BGSOURCE) { "Reading insertion datetime..." }

@@ -56,9 +56,7 @@ class EversenseNavigationTest {
     private fun show(
         connected: Boolean = true,
         attention: CgmAttention? = null,
-        signedIn: Boolean = true,
         onPair: () -> Unit = {},
-        onSignInAgain: () -> Unit = {},
         onUnpair: () -> Unit = {},
         onCalibrate: () -> Unit = {}
     ) {
@@ -71,12 +69,10 @@ class EversenseNavigationTest {
                             banner = StatusBanner("Banner example"),
                             rows = if (attention == CgmAttention.NOT_PAIRED) emptyList() else listOf(PumpInfoRow("Label example", "Value example")),
                             attention = attention,
-                            signedIn = signedIn,
-                            transmitter = "T123456",
+                            transmitter = "T123456".takeUnless { attention == CgmAttention.NOT_PAIRED },
                             connected = connected
                         ),
                         onPair = onPair,
-                        onSignInAgain = onSignInAgain,
                         onUnpair = onUnpair,
                         onSync = {},
                         onCalibrate = onCalibrate,
@@ -112,19 +108,10 @@ class EversenseNavigationTest {
         compose.runOnIdle { assertEquals(true, pair) }
     }
 
-    @Test fun refusedLoginOffersSigningInAgain() {
-        var signIn = false
-        show(attention = CgmAttention.SIGN_IN_FAILED, onSignInAgain = { signIn = true })
-        compose.onNodeWithText(text(R.string.eversense_sign_in_again)).performClick()
-        compose.runOnIdle { assertEquals(true, signIn) }
-    }
-
-    /** An E3 used without a login can still sign in from here. */
-    @Test fun withoutALoginSignInIsOffered() {
-        var signIn = false
-        show(signedIn = false, onSignInAgain = { signIn = true })
-        compose.onNodeWithText(text(R.string.eversense_sign_in)).performClick()
-        compose.runOnIdle { assertEquals(true, signIn) }
+    @Test fun refusedLoginLeavesAccountManagementToSettings() {
+        show(attention = CgmAttention.SIGN_IN_FAILED)
+        compose.onNodeWithText(text(R.string.eversense_sign_in_again)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.eversense_unpair)).assertIsDisplayed()
     }
 
     /** Unpair forgets the transmitter: asked first. */

@@ -4,18 +4,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -26,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.clearFocusOnTap
 import app.aaps.core.ui.compose.pump.BleScanStep
@@ -36,6 +48,7 @@ import app.aaps.core.ui.compose.rememberSafeUriHandler
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.eversense.EversenseStrings
 import app.aaps.plugins.eversense.pairing.EversensePairingViewModel.Step
+import kotlinx.coroutines.flow.first
 
 /**
  * The pairing wizard: before you start, the account, the transmitter, the connection, done. The frame (progress, the
@@ -89,6 +102,46 @@ fun EversensePairingWizard(
 }
 
 @Composable
+internal fun EversenseAccountSettings(viewModel: EversensePairingViewModel, onBack: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf(false) }
+
+    val close by rememberUpdatedState(onBack)
+    LaunchedEffect(viewModel) {
+        viewModel.start(signInOnly = true)
+        viewModel.state.first { it.finished }
+        close()
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.setPassword("") }
+    }
+
+    Scaffold(
+        topBar = {
+            AapsTopAppBar(
+                title = { Text(stringResource(EversenseStrings.eversense_pair_account_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack, enabled = !state.busy) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(CoreUiStrings.close))
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        if (state.signInOnly && !state.finished) {
+            AccountStep(
+                state = state,
+                account = account.takeUnless { editing },
+                viewModel = viewModel,
+                modifier = Modifier.padding(padding),
+                onSignInAgain = { editing = true }
+            )
+        }
+    }
+}
+
+@Composable
 private fun BeforeYouStart(onNext: () -> Unit, onCancel: () -> Unit) {
     WizardStepLayout(
         primaryButton = WizardButton(stringResource(CoreUiStrings.next), onNext),
@@ -104,14 +157,22 @@ private fun BeforeYouStart(onNext: () -> Unit, onCancel: () -> Unit) {
 
 /** A stored login: continue with it, or sign out. None: the model, the username and the password, then sign in. */
 @Composable
-private fun AccountStep(state: EversensePairingViewModel.UiState, account: EversenseAccount?, viewModel: EversensePairingViewModel) {
+private fun AccountStep(
+    state: EversensePairingViewModel.UiState,
+    account: EversenseAccount?,
+    viewModel: EversensePairingViewModel,
+    modifier: Modifier = Modifier,
+    onSignInAgain: (() -> Unit)? = null
+) {
     val back = WizardButton(stringResource(CoreUiStrings.back), viewModel::back, enabled = !state.busy)
     if (account != null) {
         WizardStepLayout(
-            primaryButton = WizardButton(stringResource(CoreUiStrings.next), viewModel::continueSignedIn),
+            modifier = modifier,
+            primaryButton = if (onSignInAgain != null) WizardButton(stringResource(EversenseStrings.eversense_sign_in_again), onSignInAgain)
+            else WizardButton(stringResource(CoreUiStrings.next), viewModel::continueSignedIn),
             secondaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_out), viewModel::signOut)
         ) {
-            Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
+            if (onSignInAgain == null) Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(EversenseStrings.eversense_signed_in_as, account.username), style = MaterialTheme.typography.bodyLarge)
             account.model?.let { Text(stringResource(it.label()), style = MaterialTheme.typography.bodyMedium) }
         }
@@ -120,11 +181,11 @@ private fun AccountStep(state: EversensePairingViewModel.UiState, account: Evers
     val focusManager = LocalFocusManager.current
     val uriHandler = rememberSafeUriHandler()
     WizardStepLayout(
-        modifier = Modifier.clearFocusOnTap(focusManager),
+        modifier = modifier.clearFocusOnTap(focusManager),
         primaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_in), viewModel::signIn, enabled = state.canSignIn, loading = state.busy),
         secondaryButton = back
     ) {
-        Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
+        if (onSignInAgain == null) Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(EversenseStrings.eversense_pair_account_hint), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(EversenseStrings.eversense_pair_model), style = MaterialTheme.typography.bodyLarge)
         Column(Modifier.selectableGroup()) {

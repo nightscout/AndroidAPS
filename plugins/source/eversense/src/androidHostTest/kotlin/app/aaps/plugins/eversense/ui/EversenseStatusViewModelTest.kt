@@ -43,16 +43,18 @@ class EversenseStatusViewModelTest {
         whenever(it.getCurrentState()).thenAnswer { state }
         whenever(it.isConnected()).thenAnswer { connection.value == ConnectionState.READY }
         whenever(it.transmitterIs365()).thenReturn(true)
+        whenever(it.pairedDeviceId).thenReturn("device-1")
         whenever(it.sensorLifetimeDays()).thenReturn(365)
     }
     private val attention = MutableStateFlow<CgmAttention?>(null)
     private val account = MutableStateFlow<EversenseAccount?>(null)
     private val bondLeft = MutableStateFlow<String?>(null)
+    private val transmitter = MutableStateFlow<String?>("D313640")
     private val pairing: EversensePairing = mock<EversensePairing>().also {
         whenever(it.attention).thenReturn(attention)
         whenever(it.account).thenReturn(account)
         whenever(it.bondLeft).thenReturn(bondLeft)
-        whenever(it.transmitter).thenReturn(MutableStateFlow<String?>("D313640"))
+        whenever(it.transmitter).thenReturn(transmitter)
     }
     private val dateUtil: DateUtil = mock<DateUtil>().also {
         whenever(it.dateAndTimeString(any())).thenAnswer { call -> "time ${call.getArgument<Long>(0)}" }
@@ -70,8 +72,8 @@ class EversenseStatusViewModelTest {
     /** Before the first sync the stored values are defaults, not what the transmitter said: they show as a dash. */
     @Test fun beforeTheFirstSyncBatterySignalAndPhaseAreNotKnown() {
         assertThat(viewModel().rows()).containsExactly(
-            "eversense_transmitter=D313640",
-            "eversense_pair_account_title=eversense_not_signed_in_no_cloud",
+            "eversense_transmitter=–",
+            "eversense_sensor=–",
             "eversense_last_sync=eversense_status_never",
             "battery_label=–",
             "eversense_signal=–",
@@ -87,6 +89,10 @@ class EversenseStatusViewModelTest {
         account.value = EversenseAccount("user@example.com", EversenseModel.E365_OTHER)
         state = EversenseState().apply {
             lastSync = 1_000L
+            transmitterSerialNumber = "313640"
+            transmitterSerialDeviceId = "device-1"
+            sensorSerialNumber = "E0123456789ABCDE"
+            sensorSerialDeviceId = "device-1"
             batteryPercentage = 85
             sensorSignalStrength = 60
             calibrationPhase = CalibrationPhase.DAILY_CALIBRATION
@@ -97,8 +103,8 @@ class EversenseStatusViewModelTest {
             activeAlarms = listOf(ActiveAlarm(EversenseAlarm.LOW_GLUCOSE, EversenseAlarm.LOW_GLUCOSE.code, 0, 0))
         }
         assertThat(viewModel().rows()).containsExactly(
-            "eversense_transmitter=D313640",
-            "eversense_pair_account_title=user@example.com",
+            "eversense_transmitter=313640",
+            "eversense_sensor=E0123456789ABCDE",
             "eversense_last_sync=time 1000",
             "battery_label=units_format_percent(85)",
             "eversense_signal=eversense_signal_value(eversense_signal_good,units_format_percent(60))",
@@ -133,8 +139,10 @@ class EversenseStatusViewModelTest {
         connection.value = ConnectionState.READY
         val viewModel = viewModel()
         attention.value = CgmAttention.NOT_PAIRED
+        transmitter.value = null
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_not_paired")
         assertThat(viewModel.uiState.value.rows).isEmpty()
+        transmitter.value = "D313640"
         attention.value = CgmAttention.SIGN_IN_FAILED
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_sign_in_failed")
         assertThat(viewModel.uiState.value.banner?.level).isEqualTo(StatusLevel.CRITICAL)
@@ -145,6 +153,7 @@ class EversenseStatusViewModelTest {
     @Test fun anUnpairedTransmitterWithABondLeftAsksToForgetIt() {
         val viewModel = viewModel()
         attention.value = CgmAttention.NOT_PAIRED
+        transmitter.value = null
         bondLeft.value = "D313640"
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_not_paired_forget_bond(D313640)")
         assertThat(viewModel.uiState.value.banner?.level).isEqualTo(StatusLevel.WARNING)
