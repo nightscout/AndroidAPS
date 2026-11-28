@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Modifiche non salvate</string>
     <string name="unsaved_changes_message">Hai delle modifiche non salvate. Cosa vuoi fare?</string>
     <string name="discard">Scarta</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Scarta</string>
     <string name="ic_dynamic_label_warning">Il tuo algoritmo può fornire il calcolo dinamico dell\'IC. I valori qui sotto possono essere usati solo come fallback in caso di dati mancanti o solo come valore di riferimento</string>
     <string name="isf_dynamic_label_warning">Il tuo algoritmo può fornire il calcolo dinamico dell\'ISF. I valori qui sotto possono essere usati solo come fallback in caso di dati mancanti o solo come valore di riferimento</string>
     <string name="add_time_block">Aggiungi blocco orario</string>
