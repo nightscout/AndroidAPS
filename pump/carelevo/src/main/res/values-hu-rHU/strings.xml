@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Pumpakapcsolat Carelevo pumpához</string>
     <string name="carelevo_alarm_channel_name">Carelevo riasztások</string>
     <string name="carelevo_alarm_channel_description">Értesítések a Carelevo patch riasztásairól</string>
     <string name="common_btn_ok">OK</string>
@@ -76,7 +75,6 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Értesítés alacsony inzulinszintről – beállítás</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Értesítés a patch használati idejéről – beállítás</string>
     <string name="carelevo_title_fill_insulin">Patch feltöltése inzulinnal</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Töltse fel a patchet inzulinnal (%1$d–%2$d E) a használati idő figyelembevételével (legfeljebb 168 óra). A betöltött inzulinhoz koppintson a [Betöltött mennyiség] gombra.</string>
     <string name="carelevo_patch_step_1">1. LÉPÉS</string>
     <string name="carelevo_patch_step_2">2. LÉPÉS</string>
     <string name="carelevo_patch_step_3">3. LÉPÉS</string>
@@ -94,7 +92,6 @@
     <string name="carelevo_patch_attach_step1_title">A szúrási hely fertőtlenítése</string>
     <string name="carelevo_patch_attach_step1_desc">Tisztítsa meg alaposan alkoholos törlővel.</string>
     <string name="carelevo_patch_attach_step2_title">Védőfólia eltávolítása</string>
-    <string name="carelevo_patch_attach_step2_desc">Vegye ki a patchet a csomagolásból, és távolítsa el a tűvédő kupakot.</string>
     <string name="carelevo_patch_attach_step3_title">Patch felhelyezése</string>
     <string name="carelevo_patch_attach_step3_desc">Ragassza fel a patchet a bőrére úgy, hogy a jelölt pont felfelé nézzen.</string>
     <string name="carelevo_patch_attach_step4_desc">A patch felhelyezése után nyomja meg a Tovább gombot.</string>
@@ -111,7 +108,6 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Megszakítja a patch aktiválását?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Az [OK] gomb megnyomása elveti a megadott adatokat.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Ha az alább talált patch a helyes, koppintson a Megerősítés gombra.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">A tű behelyezése kész, az applikátor eltávolítása</string>
     <string name="carelevo_dialog_connect_detached">Applikátor eltávolítva</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Nyomja meg az applikátor két oldalán lévő fogókat, hogy leválassza a patchről,\nmajd nyomja meg az `Applicator removed` gombot. Az inzulinbeadás elindul.</string>
     <!-- Connection -->
