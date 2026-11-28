@@ -77,8 +77,6 @@
     <string name="pref_show_complication3">عرض عنصر واجهة الساعة 3</string>
     <string name="pref_show_complication4">عرض عنصر واجهة الساعة 4</string>
     <string name="pref_show_complication5">عرض عنصر واجهة الساعة 5</string>
-    <string name="default_custom_watchface_comment">واجهة الساعة الافتراضية، يمكنك النقر على زر تصدير واجهة الساعة لإنشاء قالب</string>
-    <string name="default_custom_watchface_external_comment">واجهة الساعة الافتراضية بما في ذلك العروض الخارجية للمتابعين، يمكنك النقر على زر تصدير واجهة الساعة لإنشاء قالب</string>
     <string name="wear_default_watchface">واجهة الساعة الافتراضية</string>
     <string name="wear_more_watchfaces">المزيد من واجهات الساعة</string>
     <string name="temp_basal_absolute_rate">%1$.2f وحدة/ساعة @%2$s %3$d/%4$d\'</string>
