@@ -16,7 +16,7 @@
     <string name="omnipod_common_error_unsupported_custom_command">不支持的自定义命令： %1$s</string>
     <string name="omnipod_common_error_failed_to_refresh_status">刷新状态失败</string>
     <string name="omnipod_common_error_failed_to_refresh_status_on_startup">启动时刷新状态失败</string>
-    <string name="omnipod_common_error_failed_to_silence_alerts">静音警报失败</string>
+    <string name="omnipod_common_error_failed_to_silence_alerts">静默警报失败</string>
     <string name="omnipod_common_error_failed_to_suspend_delivery">暂停输注失败</string>
     <string name="omnipod_common_error_failed_to_set_time">设置时间失败</string>
     <string name="omnipod_common_error_failed_to_resume_delivery">恢复输注失败</string>
@@ -46,7 +46,7 @@
     <string name="omnipod_common_overview_last_bolus">上次大剂量</string>
     <string name="omnipod_common_overview_temp_basal_rate">临时基础率</string>
     <string name="omnipod_common_overview_base_basal_rate">基础率</string>
-    <string name="omnipod_common_overview_pod_active_alerts">Pod活动提醒</string>
+    <string name="omnipod_common_overview_pod_active_alerts">当前 Pod 警报</string>
     <string name="omnipod_common_overview_firmware_version">固件版本</string>
     <string name="omnipod_common_overview_time_on_pod">Pod上的时间</string>
     <string name="omnipod_common_uncertain">不确定</string>
@@ -157,7 +157,7 @@
     <string name="omnipod_common_cmd_split_tbr">拆分 TBR</string>
     <string name="omnipod_common_cmd_play_test_beep">播放Beep测试音</string>
     <string name="omnipod_common_cmd_unknown_entry">未知条目</string>
-    <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">禁用暂停提醒</string>
+    <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">禁用暂停警报</string>
     <!-- Omnipod - Alerts -->
     <string name="omnipod_common_alert_finish_pairing_reminder">完成配对提醒</string>
     <string name="omnipod_common_alert_finish_setup_reminder_reminder">完成设置提醒</string>
