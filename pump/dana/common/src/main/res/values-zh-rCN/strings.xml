@@ -2,8 +2,8 @@
 <resources>
     <string name="danars_pairingtimedout">配对超时</string>
     <string name="danars_bonding_failed">与泵的蓝牙配对失败或被取消。请重试，并输入泵上显示的 PIN 码。</string>
-    <string name="danarspump">丹纳-i/RS</string>
-    <string name="description_pump_dana_rs">与丹纳-RS或丹纳-i泵集成。</string>
+    <string name="danarspump">Dana-i/RS</string>
+    <string name="description_pump_dana_rs">与 DANA Diabecare RS 和 Dana-i 泵集成</string>
     <string name="maxbolusviolation">超出最大大剂量的限制</string>
     <string name="commanderror">命令错误</string>
     <string name="speederror">速度错误</string>
@@ -58,7 +58,7 @@
     <string name="settingtempbasal">正在设定临时基础率</string>
     <string name="waitingfortimesynchronization">正在等待时间同步 (%1$d 秒)</string>
     <string name="wrongpumppassword">错误的泵密码</string>
-    <string name="danar_history_alarm">报警</string>
+    <string name="danar_history_alarm">警报</string>
     <string name="danar_history_basalhours">基础率 小时</string>
     <string name="danar_history_bolus">大剂量</string>
     <string name="danar_history_carbohydrates">碳水化合物</string>
@@ -66,7 +66,7 @@
     <string name="danar_history_glucose">血糖</string>
     <string name="danar_history_refill">充盈</string>
     <string name="danar_history_syspend">暂停</string>
-    <string name="danar_history_prime">输注Prime</string>
+    <string name="danar_history_prime">充盈</string>
     <string name="danar_user_options">用户选项</string>
     <string name="danar_time_display">时间显示的格式</string>
     <string name="danar_button_scroll">按钮滚动</string>
@@ -80,18 +80,18 @@
     <string name="danar_shutdown">关机 [hours]</string>
     <string name="danar_low_reservoir">储药器药量低 [Units]</string>
     <string name="danar_save_user_options">保存选项到泵上</string>
-    <string name="description_pump_dana_r">与丹纳R泵集成</string>
-    <string name="description_pump_dana_r_korean">与韩版丹纳R泵集成</string>
-    <string name="description_pump_dana_r_v2">与升级了固件的丹纳Rv2泵集成</string>
+    <string name="description_pump_dana_r">与 DANA Diabecare R 泵集成</string>
+    <string name="description_pump_dana_r_korean">与韩版 DANA Diabecare R 泵集成</string>
+    <string name="description_pump_dana_r_v2">与升级了固件的 DANA Diabecare R 泵集成</string>
     <string name="devicenotfound">找不到所选设备</string>
     <string name="danar_switchtouhmode">在泵上更改模式，从U/d 改为 U/h</string>
-    <string name="danarkoreanpump">丹纳R 韩版</string>
-    <string name="danarpump">丹纳R</string>
+    <string name="danarkoreanpump">DanaR 韩版</string>
+    <string name="danarpump">DanaR</string>
     <string name="pumpdrivercorrected">泵驱动程序已更正</string>
-    <string name="danarv2pump">丹纳Rv2</string>
+    <string name="danarv2pump">DanaRv2</string>
     <string name="danar_disableeasymode">禁用泵中的 EasyUI 模式</string>
     <string name="profile_set_failed">设定基础率配置文件失败</string>
-    <string name="danar_pump_settings">DanaR 泵设置</string>
+    <string name="danar_pump_settings">Dana 泵设置</string>
     <string name="time_format_12h">12小时制</string>
     <string name="time_format_24h">24小时制</string>
     <string name="option_on">开启</string>
@@ -104,9 +104,9 @@
     <string name="bolus_speed_60">60 s/U</string>
     <string name="selectedpump">已选择的泵</string>
     <string name="rs_loginsulinchange_title">记录储药器更换</string>
-    <string name="rs_loginsulinchange_summary">在历史记录中检测到时，在护理中添加\"胰岛素更换\" 事件</string>
+    <string name="rs_loginsulinchange_summary">在历史记录中检测到时，向护理记录添加“胰岛素更换”事件</string>
     <string name="rs_logcanulachange_title">记录输注导管更换</string>
-    <string name="rs_logcanulachange_summary">在历史记录中检测到时，在护理中添加\"输注位置变更\" 事件</string>
+    <string name="rs_logcanulachange_summary">在历史记录中检测到时，向护理记录添加“输注位置变更”事件</string>
     <string name="press_ok_on_the_pump">在泵上按确定键\n并输入 2 个显示的数字\n保持泵处于显示状态，按减号键直到您完成输入代码。</string>
     <string name="num1pin">1: (12位数字)</string>
     <string name="num2pin">2: (8位数字)</string>
