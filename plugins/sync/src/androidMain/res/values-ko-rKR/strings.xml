@@ -237,7 +237,6 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. 코드를 스캔하여 AAPS OTP 코드 설정</string>
     <string name="smscommunicator_otp_step3_test_header">3. 일회성 비밀번호 테스트</string>
     <string name="smscommunicator_otp_reset_header">인증 초기화</string>
-    <string name="smscommunicator_otp_install_info">각 팔로워 휴대폰에 RFC 6238 TOTP 토큰을 지원하는 인증 앱을 설치하십시오. 많이 쓰는 무료 앱은 다음과 같습니다:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">인증 키를 초기화하면 이미 설정된 모든 인증 앱이 무효가 됩니다. 다시 설정해야 합니다!</string>
     <string name="smscommunicator_otp_verification_ok">확인</string>
     <string name="smscommunicator_otp_verification_ivalid_size">잘못된 크기!</string>
