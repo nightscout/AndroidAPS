@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Carelevo pompos integracija</string>
     <string name="carelevo_alarm_channel_name">Carelevo įspėjimai</string>
     <string name="carelevo_alarm_channel_description">Pranešimai apie Carelevo pompos įspėjimus</string>
     <string name="common_btn_ok">OK</string>
@@ -76,7 +75,6 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Pranešimo apie senkantį insuliną nustatymas</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Pranešimo apie pompos naudojimo laiką nustatymas</string>
     <string name="carelevo_title_fill_insulin">Pripildyti pompą insulinu</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Pripildykite pompą insulinu (%1$d–%2$d V), atsižvelgdami į numatomą naudojimo trukmę (iki 168 val.). Paspauskite [Užpildymo kiekis] ir nurodykite pripildyto insulino kiekį.</string>
     <string name="carelevo_patch_step_1">1 ŽINGSNIS.</string>
     <string name="carelevo_patch_step_2">2 ŽINGSNIS.</string>
     <string name="carelevo_patch_step_3">3 ŽINGSNIS.</string>
@@ -94,7 +92,6 @@
     <string name="carelevo_patch_attach_step1_title">Dezinfekuokite pompos tvirtinimo vietą</string>
     <string name="carelevo_patch_attach_step1_desc">Kruopščiai nuvalykite spiritiniu tamponu.</string>
     <string name="carelevo_patch_attach_step2_title">Nuimkite apsauginį popierių</string>
-    <string name="carelevo_patch_attach_step2_desc">Išimkite pompą iš lizdinės pakuotės ir nuimkite adatos dangtelį.</string>
     <string name="carelevo_patch_attach_step3_title">Priklijuokite pompą</string>
     <string name="carelevo_patch_attach_step3_desc">Priklijuokite pompos modulį prie odos taip, kad pažymėtas taškas būtų nukreiptas į viršų.</string>
     <string name="carelevo_patch_attach_step4_desc">Priklijavę pompą, spauskite „Toliau“.</string>
@@ -111,7 +108,6 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Atšaukti aktyvavimą?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Paspaudus [OK], įvesti duomenys bus panaikinti.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Jei žemiau aptikta pompa yra tinkama, paspauskite mygtuką Patvirtinti.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Adata įvesta, galima nuimti aplikatorių</string>
     <string name="carelevo_dialog_connect_detached">Aplikatorius nuimtas</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Suspauskite aplikatoriaus laikiklius abiejose pusėse, kad atskirtumėte jį nuo pompos,\ntada paspauskite mygtuką `Aplikatorius nuimtas`. Prasidės insulino tiekimas.</string>
     <!-- Connection -->
