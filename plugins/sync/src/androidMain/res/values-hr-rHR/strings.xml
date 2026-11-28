@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Skenirajte kod za postavljanje AAPS OTP kodova</string>
     <string name="smscommunicator_otp_step3_test_header">3. Testirajte jednokratnu lozinku</string>
     <string name="smscommunicator_otp_reset_header">Resetiranje Authenticatora</string>
+    <string name="smscommunicator_otp_install_info">Na svaki telefon pratitelja instalirajte aplikaciju Authenticator koja podržava RFC 6238 TOTP tokene. Popularne besplatne aplikacije su:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Resetiranjem Authenticatora svi već postavljeni Authenticatori postaju nevažeći. Morat ćete ih ponovno postaviti!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">NEISPRAVNA DULJINA!</string>
