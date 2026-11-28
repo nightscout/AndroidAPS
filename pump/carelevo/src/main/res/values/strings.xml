@@ -1,6 +1,6 @@
 <resources>
     <string name="carelevo">Carelevo</string>
-    <string name="carelevo_description">Pump integration for carelevo</string>
+    <string name="carelevo_description">Pump integration for Carelevo</string>
 
     <string name="carelevo_alarm_channel_name">Carelevo alarms</string>
     <string name="carelevo_alarm_channel_description">Notifications for Carelevo patch alarms</string>
@@ -91,7 +91,7 @@
 
 
     <string name="carelevo_title_fill_insulin">Fill Patch with Insulin</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Fill the patch with insulin (%1$d–%2$d U), considering the usage period (up to 168 hours). Tap the [Fill Amount] for insulin filled.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Fill the patch with insulin (%1$d–%2$d U), considering the usage period (up to 168 hours). Then tap [Next] and set the amount of insulin you filled.</string>
 
     <string name="carelevo_patch_step_1">STEP 1.</string>
     <string name="carelevo_patch_step_2">STEP 2.</string>
@@ -113,7 +113,7 @@
     <string name="carelevo_patch_attach_step1_title">Disinfect Patch Site</string>
     <string name="carelevo_patch_attach_step1_desc">Clean thoroughly with an alcohol swab.</string>
     <string name="carelevo_patch_attach_step2_title">Remove Backing Tape</string>
-    <string name="carelevo_patch_attach_step2_desc">Take out patch from blister and remove needle cap.</string>
+    <string name="carelevo_patch_attach_step2_desc">Peel the backing tape off the adhesive side of the patch.</string>
     <string name="carelevo_patch_attach_step3_title">Apply Patch</string>
     <string name="carelevo_patch_attach_step3_desc">Attach the patch to your skin with the marked dot facing upward.</string>
     <string name="carelevo_patch_attach_step4_desc">After attaching the patch, press Next.</string>
@@ -133,7 +133,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_desc">Pressing the [OK] button will discard what you entered.</string>
     <string name="carelevo_dialog_patch_connect_message_title">If the patch detected below is correct, please tap the Confirm button.</string>
 
-    <string name="carelevo_dialog_patch_connect_needle_injected">Needle insertion complete and applicator removal</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Needle inserted. Remove the applicator.</string>
 
     <string name="carelevo_dialog_connect_detached">Applicator Removed</string>
 
