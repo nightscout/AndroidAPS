@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Skanna koden för att ställa in OTP-koder för AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Testa engångslösenord</string>
     <string name="smscommunicator_otp_reset_header">Återställ autentiseringsfunktioner</string>
+    <string name="smscommunicator_otp_install_info">Installera en autentiseringsapp som stöder RFC 6238 TOTP-tokens på varje följartelefon. Populära gratisappar är:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">När du återställer autentiseringen blir alla redan konfigurerade autentiserare ogiltiga. Du måste konfigurera dem igen!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">OGILTIG STORLEK!</string>
