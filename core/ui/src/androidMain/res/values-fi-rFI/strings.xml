@@ -765,8 +765,8 @@
     <string name="algorithm_long">Autosens algoritmissa: %.0f %%</string>
     <!-- Autotune -->
     <string name="autotune">Autotune</string>
-    <string name="autotune_tune_days">Viritettävät päivät:</string>
-    <string name="autotune_select_profile">Valitse viritettävä profiili</string>
+    <string name="autotune_tune_days">Säätöpäivät:</string>
+    <string name="autotune_select_profile">Valitse säädettävä profiili</string>
     <!-- Alerts -->
     <string name="urgent_alarm">Kiireellinen hälytys</string>
     <string name="info">INFO</string>
@@ -800,7 +800,7 @@
     <string name="wizard_include_trend">Huomioi trendi</string>
     <string name="wizard_include_iob">Huomioi IOB</string>
     <string name="wizard_include_cob">Huomioi COB</string>
-    <string name="wizard_calculation">Laskenta</string>
+    <string name="wizard_calculation">Laskelma</string>
     <string name="no_action_selected">Toimintoa ei ole valittu, mitään ei tapahdu.</string>
     <string name="carbs_removal_cob_limit" comment="Shown under the carbs field when removing carbs (a negative value). %1$d = grams of carbs currently on board, the maximum removable. Example: Max removal: 30 g (carbs on board)">Enintään poistettavissa: %1$d g (aktiiviset hiilihydraatit)</string>
     <string name="wizard_no_insulin_required">Insuliinia ei tarvita</string>
@@ -957,7 +957,7 @@
     <!-- Navigation -->
     <string name="nav_about">Tietoja</string>
     <string name="nav_about_desc">Näytä sovelluksen versio ja tiedot</string>
-    <string name="nav_exit">Lopeta</string>
+    <string name="nav_exit">Poistu</string>
     <string name="open_navigation">Avaa navigointi</string>
     <string name="nav_history_browser">Historiaselain</string>
     <string name="nav_history_browser_desc">Selaa aiempia kuvaajia</string>
