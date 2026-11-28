@@ -43,7 +43,7 @@
     <string name="diaconn_g8_pumpalarm_intensity_high">korkea</string>
     <string name="diaconn_g8_screentimeout">LCD-näytön päälläoloaika [sekuntia]</string>
     <string name="diaconn_g8_language">Kieli</string>
-    <string name="diaconn_g8_bolus_speed">Boluksen nopeus</string>
+    <string name="diaconn_g8_bolus_speed">Bolusnopeus</string>
     <string name="diaconn_g8_pumplang_chiness">Kiina</string>
     <string name="diaconn_g8_pumplang_korean">Korea</string>
     <string name="diaconn_g8_pumplang_english">Englanti</string>
