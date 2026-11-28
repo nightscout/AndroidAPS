@@ -1,2 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="alert_r1_code">Muistutus R1</string>
+    <string name="alert_r2_code">Muistutus R2</string>
+    <string name="alert_r3_code">Muistutus R3</string>
+    <string name="alert_r4_code">Muistutus R4</string>
+    <string name="alert_r7_code">Muistutus R7</string>
+    <string name="alert_w31_code">Varoitus W31</string>
+    <string name="alert_w32_code">Varoitus W32</string>
+    <string name="alert_w33_code">Varoitus W33</string>
+    <string name="alert_w34_code">Varoitus W34</string>
+    <string name="alert_w36_code">Varoitus W36</string>
+    <string name="alert_w38_code">Varoitus W38</string>
+    <string name="alert_w39_code">Varoitus W39</string>
+    <string name="alert_m20_code">Huolto M20</string>
+    <string name="alert_m21_code">Huolto M21</string>
+    <string name="alert_m22_code">Huolto M22</string>
+    <string name="alert_m23_code">Huolto M23</string>
+    <string name="alert_m24_code">Huolto M24</string>
+    <string name="alert_m25_code">Huolto M25</string>
+    <string name="alert_m26_code">Huolto M26</string>
+    <string name="alert_m27_code">Huolto M27</string>
+    <string name="alert_m28_code">Huolto M28</string>
+    <string name="alert_m29_code">Huolto M29</string>
+    <string name="alert_m30_code">Huolto M30</string>
+    <string name="alert_e6_code">Virhe E6</string>
+    <string name="alert_e10_code">Virhe E10</string>
+    <string name="alert_e13_code">Virhe E13</string>
+</resources>
