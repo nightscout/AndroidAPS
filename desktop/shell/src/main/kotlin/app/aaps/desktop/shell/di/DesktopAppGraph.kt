@@ -74,8 +74,9 @@ import java.io.File
  * ## Where this stands
  *
  * The shell depends on the same 26 modules `:ios:shell` does, so every plugin that registers itself
- * with `@ContributesBinding` is already in the graph, and the classes in `app.aaps.desktop.shell.platform`
- * answer the platform half. Measured at **0**, down from 32. The last one was `Autotune`: its plugin
+ * with `@ContributesBinding` is already in the graph. The platform half is answered by the desktop
+ * classes in the `jvmMain` source sets, and by `app.aaps.desktop.shell.platform` for the parts that
+ * need a window. Measured at **0**, down from 32. The last one was `Autotune`: its plugin
  * is common code now, checked against golden files made by the Android code before the move, and the
  * desktop supplies only where its files go (`DesktopAutotuneFileStore`, `~/AAPS/autotune`).
  *

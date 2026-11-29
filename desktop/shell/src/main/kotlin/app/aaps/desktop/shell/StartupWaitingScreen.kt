@@ -55,7 +55,7 @@ internal fun StartupWaitingScreen(openingKeyStore: Boolean) {
 
 /**
  * What the key store may be asking, and where to find its dialog. By the same operating system names that
- * [app.aaps.desktop.shell.secure.KeyVaults.osVaultFor] picks the key store by.
+ * [app.aaps.implementation.desktop.secure.KeyVaults.osVaultFor] picks the key store by.
  */
 internal fun keyStoreWaitExplanation(osName: String): List<String> {
     val os = osName.lowercase()

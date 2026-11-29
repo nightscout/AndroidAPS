@@ -59,6 +59,13 @@ kotlin {
             }
         }
 
+        // The desktop implementations in jvmMain (`DesktopAutomationInputs`).
+        jvmTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
         androidMain {
             dependencies {
                 api(libs.com.google.android.gms.playservices.location)

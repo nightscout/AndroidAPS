@@ -80,6 +80,14 @@ kotlin {
                 // brings OkHttp to this target for the Nightscout client, so this adds a binding for
                 // an HTTP stack the desktop ships anyway instead of a second one.
                 implementation(libs.io.ktor.client.okhttp)
+
+                // The desktop platform code in `app.aaps.implementation.desktop`: the encrypted
+                // settings store from :shared:impl, and the OS key stores reached through JNA - DPAPI
+                // (jna-platform's Crypt32Util), the macOS Keychain and libsecret.
+                implementation(project(":shared:impl"))
+                implementation(project(":core:utils"))
+                implementation(libs.jna)
+                implementation(libs.jna.platform)
             }
         }
 
@@ -162,3 +170,17 @@ kotlin {
     }
 }
 
+
+tasks.named<Test>("jvmTest") {
+    // Where the desktop tests see the home directory. `DesktopFolders` puts the log, the settings store
+    // and the database under `user.home`, and the desktop logger writes there as soon as a test logs. Without
+    // this a test run writes into the developer's own `~/.aaps`, the folder a desktop client uses.
+    // Emptied before each run, so one run cannot leave state behind for the next. The same setup as
+    // `:desktop:shell`.
+    val testHome = project.layout.buildDirectory.dir("test-home").get().asFile
+    systemProperty("user.home", testHome.absolutePath)
+    // Keys in files under that home, never in the real Keychain or keyring of whoever runs the tests.
+    // `OsKeyVaultTest` builds the OS key stores directly, and only when asked to.
+    systemProperty("aaps.desktop.keyVault", "file")
+    doFirst { testHome.deleteRecursively() }
+}

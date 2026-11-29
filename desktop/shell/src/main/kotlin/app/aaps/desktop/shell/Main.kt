@@ -46,8 +46,8 @@ import app.aaps.desktop.shell.config.DesktopClientConfig
 import app.aaps.desktop.shell.config.GeneratedBuildInfo
 import app.aaps.desktop.shell.di.DesktopAppGraph
 import app.aaps.desktop.shell.di.GeneratedStringOwners
-import app.aaps.desktop.shell.secure.DesktopStorage
-import app.aaps.desktop.shell.secure.KeyVaultUnavailableException
+import app.aaps.implementation.desktop.secure.DesktopStorage
+import app.aaps.implementation.desktop.secure.KeyVaultUnavailableException
 import app.aaps.implementation.logging.AAPSLoggerDesktop
 import app.aaps.desktop.shell.platform.openFolder
 import app.aaps.implementation.maintenance.DesktopFolders

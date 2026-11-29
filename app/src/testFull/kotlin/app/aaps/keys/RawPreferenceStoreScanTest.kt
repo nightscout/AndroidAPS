@@ -97,7 +97,7 @@ class RawPreferenceStoreScanTest {
         "app/src/main/kotlin/app/aaps/di/metro/AppRootGraph.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/MetroGraphs.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/SharedImplBindings.kt" to "DI wiring",
-        "desktop/shell/src/main/kotlin/app/aaps/desktop/shell/di/DesktopPlatformBindings.kt" to "DI wiring, desktop",
+        "implementation/src/jvmMain/kotlin/app/aaps/implementation/desktop/DesktopJvmBindings.kt" to "DI wiring, desktop",
         "ios/shell/src/iosMain/kotlin/app/aaps/ios/shell/di/IosPlatformBindings.kt" to "DI wiring, iOS",
         "shared/clientbindings/src/commonMain/kotlin/app/aaps/shared/clientbindings/ClientGraphBindings.kt" to "DI wiring, shared client bindings",
     )

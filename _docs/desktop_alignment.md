@@ -20,7 +20,9 @@ than no comment, because the next reader believes it.
 
 ## What refuses today
 
-`DesktopNotPortedYet.kt` and `DesktopNotYet.kt` hold the stubs. Each logs rather than pretending, so
+`DesktopNotPortedYet.kt` and `DesktopNotYet.kt` hold the stubs. They are in `:implementation`'s
+`jvmMain` (package `app.aaps.implementation.desktop`), with the rest of the desktop platform code that
+needs no window. Each logs rather than pretending, so
 nothing is silently half-done:
 
 | Stub | Status |
