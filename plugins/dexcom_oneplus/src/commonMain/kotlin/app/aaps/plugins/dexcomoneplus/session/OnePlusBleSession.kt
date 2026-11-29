@@ -975,6 +975,18 @@ class OnePlusBleSessionSkeleton(
     }
 
     /**
+     * The link of this cycle is proven healthy (Control traffic or glucose): a broken bond or a
+     * repair is over now. Said at once, not at the end of the cycle, which can come tens of seconds
+     * later (backfill), while the glucose already shows. The end of the cycle comes to the same
+     * state, see [noteBondAfterCycle].
+     */
+    private fun noteHealthyLink() {
+        if (bondRepairState == OnePlusBondRepairState.NONE) return
+        staleBondCycles = 0
+        setBondRepairState(OnePlusBondRepairState.NONE)
+    }
+
+    /**
      * Removes the bond when the user asked for it. Called between two links only: removing a bond
      * during a link may drop it. The next pairing then asks for a new bond.
      *
@@ -1224,12 +1236,14 @@ class OnePlusBleSessionSkeleton(
                     if (OnePlusBleSessionCyclePolicy.controlTrafficProvesSession(state.phase)) {
                         sessionProvedHealthy = true
                         everProvedControlChannel = true
+                        noteHealthyLink()
                     }
                     setWarmup(state)
                 },
                 onGlucose = { sample ->
                     sessionProvedHealthy = true
                     everProvedControlChannel = true
+                    noteHealthyLink()
                     noteReading(sample.timestampMs)
                     onGlucose(sample)
                 },
