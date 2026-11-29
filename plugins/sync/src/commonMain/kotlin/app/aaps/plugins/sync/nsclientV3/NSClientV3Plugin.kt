@@ -55,6 +55,7 @@ import app.aaps.core.ui.compose.icons.IcPluginNsClient
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.sync.SyncStrings
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.AuthorizedClientsRepository
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlKeyMigration
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlReceiver
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlRoundTrip
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
@@ -164,6 +165,7 @@ class NSClientV3Plugin(
     private val nsConnection: NsConnection,
     private val nsLoadExecutor: NsLoadExecutor,
     notificationManager: NotificationManager,
+    private val clientControlKeyMigration: ClientControlKeyMigration,
 ) : NsClient, Sync, PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.SYNC)
@@ -282,6 +284,11 @@ class NSClientV3Plugin(
         if (!config.AAPSCLIENT) scope.launch {
             runCatching { storeClientControlSwitchForPairedClients() }
                 .onFailure { aapsLogger.error(LTag.NSCLIENT, "Storing the client-control switch failed: ${it.message}", it) }
+        }
+        // The client-control secrets move to the new key (#5674). Like the line above, it must never stop the start.
+        scope.launch {
+            runCatching { clientControlKeyMigration.run() }
+                .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl: moving the secrets to the new key failed: ${it.message}", it) }
         }
         // Client: probe the master the moment the WS (re)connects — the pong clears the offline banner
         // fast, and the bundled config re-fetch picks up anything missed while disconnected.

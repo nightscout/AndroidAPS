@@ -108,7 +108,7 @@ internal class ClientControlReceiverTest {
     // so the persisted form does not contain the original plaintext.
     private val secureEncrypt = object : SecureEncrypt {
         override fun encrypt(plaintextSecret: String, keystoreAlias: String): String = "ENC:$keystoreAlias:${plaintextSecret.reversed()}"
-        override fun decrypt(encryptedSecret: String): String = encryptedSecret.removePrefix("ENC:NsClientControlSecret:").reversed()
+        override fun decrypt(encryptedSecret: String): String = encryptedSecret.substringAfter("ENC:").substringAfter(":").reversed()
         override fun isValidDataString(data: String?): Boolean = data != null && data.startsWith("ENC:")
         override fun deleteKey(keystoreAlias: String) {}
     }
@@ -198,7 +198,7 @@ internal class ClientControlReceiverTest {
 
     /** Adds a pending client with [role] and returns (clientId, secretBytes). */
     private suspend fun pair(name: String = "phone", role: ClientRole = ClientRole.Admin): Pair<String, ByteArray> {
-        val (entry, secretHex) = authorizedRepository.addPending(name, role, pairTtlMs = 60_000L, now = now - 10_000L)
+        val (entry, secretHex) = authorizedRepository.addPending(name, role, pairTtlMs = 60_000L, now = now - 10_000L)!!
         val secretBytes = secretHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         return entry.clientId to secretBytes
     }
@@ -208,7 +208,7 @@ internal class ClientControlReceiverTest {
      * Created 2h ago with a 5-min TTL, so pairExpiresAt is well in the past.
      */
     private suspend fun pairExpired(name: String = "phone"): Pair<String, ByteArray> {
-        val (entry, secretHex) = authorizedRepository.addPending(name, ClientRole.Admin, pairTtlMs = 5 * 60_000L, now = now - 2 * 60 * 60 * 1000L)
+        val (entry, secretHex) = authorizedRepository.addPending(name, ClientRole.Admin, pairTtlMs = 5 * 60_000L, now = now - 2 * 60 * 60 * 1000L)!!
         val secretBytes = secretHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         return entry.clientId to secretBytes
     }

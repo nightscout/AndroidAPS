@@ -47,6 +47,8 @@ Then:
 3. **Revocation:** delete on the master removes the entry; later envelopes from that `clientId` get an "unknown clientId" log. The docs are not deleted (a soft delete would block the identifier with HTTP 410). The client's own Nightscout token is deleted too (2.11), so the phone loses Nightscout as well.
 4. **Orphan detection:** the master publishes an `authorizedClients.clientIds` roster (Active entries only) in the cold config doc; a client checks itself in, guarded by a race window (`docSrvModified ≥ pairedAt + 60s`, so a doc in flight from before `Hello` isn't mistaken for an orphan signal).
 
+**Where the secrets are kept.** Every secret of this channel, on the master and on a client, is encrypted with `SecureEncrypt` under `AuthorizedClientsRepository.SECURE_ENCRYPT_ALIAS` (`NsClientControlSecretV2`). On Android that key is in the normal Keystore (TEE), not in StrongBox. 4.0.0 used `NsClientControlSecret`, made in StrongBox where the phone had one, and on some phones every use of that key failed, so no pairing could work (#5674). `ClientControlKeyMigration` moves the secrets to the new key at each start and deletes the old key once no secret uses it. When the secret of a new client cannot be stored, the master adds no client and shows no PIN or QR code. Each message the master refuses gets a `◄ CLIENTCTL` line in the NSClient log.
+
 ### 2.2 Signed envelope, counter, validity
 
 The wire doc carries a `SignedEnvelope` + the NSv3 required fields (`date = 946684800001` constant, `utcOffset`, `app = "AAPS"`, `schemaVersion = 1`).
