@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
+    <string name="carelevo_description">Интеграция с помпата Carelevo</string>
     <string name="carelevo_alarm_channel_name">Аларми на Carelevo</string>
     <string name="carelevo_alarm_channel_description">Известия за аларми на пача Carelevo</string>
     <string name="common_btn_ok">OK</string>
@@ -75,6 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Настройка на известие за малко инсулин</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Настройка на известие за употреба на пача</string>
     <string name="carelevo_title_fill_insulin">Пълнене на пача с инсулин</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Напълнете пача с инсулин (%1$d–%2$d Ед) в зависимост от периода на използване (до 168 часа). След това натиснете [Напред] и въведете количеството инсулин, което сте напълнили.</string>
     <string name="carelevo_patch_step_1">СТЪПКА 1.</string>
     <string name="carelevo_patch_step_2">СТЪПКА 2.</string>
     <string name="carelevo_patch_step_3">СТЪПКА 3.</string>
@@ -92,6 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Дезинфекция на мястото за пача</string>
     <string name="carelevo_patch_attach_step1_desc">Почистете добре с алкохолен тампон.</string>
     <string name="carelevo_patch_attach_step2_title">Отлепете защитната лента</string>
+    <string name="carelevo_patch_attach_step2_desc">Отлепете защитната лента от лепящата страна на пача.</string>
     <string name="carelevo_patch_attach_step3_title">Поставяне на пача</string>
     <string name="carelevo_patch_attach_step3_desc">Залепете пача към кожата с маркираната точка нагоре.</string>
     <string name="carelevo_patch_attach_step4_desc">След като поставите пача, натиснете Напред.</string>
@@ -108,6 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Отказ от активиране на пача?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Натискането на бутона [OK] ще изтрие въведеното от вас.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Ако откритият по-долу пач е правилен, моля, натиснете бутона Потвърди.</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Иглата е поставена. Премахнете апликатора.</string>
     <string name="carelevo_dialog_connect_detached">Апликаторът е премахнат</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Натиснете дръжките от двете страни на апликатора, за да го отделите от пача,\nи след това натиснете бутона `Апликаторът е премахнат`. Подаването на инсулин ще започне.</string>
     <!-- Connection -->
