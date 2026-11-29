@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. 扫描二维码以安装AAPS随机验证码密钥</string>
     <string name="smscommunicator_otp_step3_test_header">3. 测试一次性验证码</string>
     <string name="smscommunicator_otp_reset_header">重置身份验证器</string>
+    <string name="smscommunicator_otp_install_info">在每部关注者手机上安装支持 RFC 6238 TOTP 令牌的身份验证器（Authenticator）应用。常用的免费应用有：\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">通过重置身份验证器，可以使所有已设置的OTP随机验证码生成配置无效，您需要再重新设置！</string>
     <string name="smscommunicator_otp_verification_ok">确定</string>
     <string name="smscommunicator_otp_verification_ivalid_size">无效大小！</string>
