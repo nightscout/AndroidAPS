@@ -228,7 +228,12 @@ class AuthorizedClientsViewModel(
                     clientId = null
                 )
             } else {
-                val result = repository.addPending(clientName, role, PAIR_TTL_MS, dateUtil.now(), nsSubject = subject.name)
+                val result = repository.addPending(clientName, role, PAIR_TTL_MS, dateUtil.now(), nsSubject = subject.name) ?: run {
+                    // The token is made already: it stays, listed under "Read Nightscout only".
+                    _qrDialog.value = QrDialog.Problem(TokenProblem.SecretNotStored)
+                    refreshTokens()
+                    return@launch
+                }
                 val pairing = PairingPayload(
                     masterInstallId = ownInstallId(),
                     clientId = result.entry.clientId,
@@ -305,7 +310,10 @@ class AuthorizedClientsViewModel(
                 return@launch
             }
             val now = dateUtil.now()
-            val result = repository.addPending(name.trim(), role, PAIR_TTL_MS, now)
+            val result = repository.addPending(name.trim(), role, PAIR_TTL_MS, now) ?: run {
+                _qrDialog.value = QrDialog.Problem(TokenProblem.SecretNotStored)
+                return@launch
+            }
             val payload = PairingPayload(
                 masterInstallId = ownInstallId(),
                 clientId = result.entry.clientId,
@@ -538,6 +546,9 @@ class AuthorizedClientsViewModel(
 
         /** A client with this name is in the list already. */
         NameInUse,
+
+        /** This phone cannot store the pairing secret (its key store refuses it), so the client is not added. */
+        SecretNotStored,
         Failed
     }
 

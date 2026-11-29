@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Visa komplikation 3</string>
     <string name="pref_show_complication4">Visa komplikation 4</string>
     <string name="pref_show_complication5">Visa komplikation 5</string>
-    <string name="default_custom_watchface_comment">Standard-urtavla - du kan klicka på EXPORTERA URTAVLA för att generera en mall</string>
-    <string name="default_custom_watchface_external_comment">Standard-urtavla inklusive externa vyer för följare, du kan klicka på EXPORTERA URTAVLA för att generera en mall</string>
+    <string name="default_custom_watchface_comment">Standard-urtavla, tryck på knappen EXPORTERA MALL för att generera en mall</string>
+    <string name="default_custom_watchface_external_comment">Standard-urtavla inklusive externa vyer för följare, tryck på knappen EXPORTERA MALL för att generera en mall</string>
     <string name="wear_default_watchface">Standard-urtavla</string>
     <string name="wear_more_watchfaces">Fler urtavlor</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

@@ -28,8 +28,8 @@
     <string name="patch_change_confirm_temp_basal_is_active_desc">Сейчас идет подача временного базала. Вы действительно хотите отменить подачу инсулина и завершить пользование патчем?</string>
     <string name="patch_change_confirm_bolus_and_temp_basal_are_active_desc">Подается болюс и временный базал. Отменить подачу инсулина и завершить пользование патчем?</string>
     <string name="patch_change_confirm_desc">Вы уверены, что хотите завершить пользование патчем?</string>
-    <string name="patch_forced_discard">Завершить пользование</string>
-    <string name="patch_comm_error_during_discard_desc_2">Для односторонней деактивации нажмите \'Завершить пользование\'.</string>
+    <string name="patch_forced_discard">Утилизировать</string>
+    <string name="patch_comm_error_during_discard_desc_2">Для односторонней деактивации нажмите «Утилизировать».</string>
     <string name="patch_manually_turning_off_alarm_title">Принудительное выключение сигнала патча</string>
     <string name="patch_manually_turning_off_alarm_desc_1">Если при ошибке связи патч деактивирован только со стороны телефона, сигнал патча может не прекратиться.</string>
     <string name="patch_manually_turning_off_alarm_desc_2">В этом случае сигнал можно полностью остановить, проткнув порт ручного отключения сигнала на патче, как показано ниже:</string>
@@ -44,8 +44,8 @@
     <string name="patch_connect_new_desc">Выполняется сопряжение с новым патчем.\nДержите патч как можно ближе к смарт-устройству.</string>
     <string name="patch_remove_needle_cap">Подготовьтесь к установке патча</string>
     <string name="patch_remove_needle_cap_desc_1">Удалите клеевую ленту и нажмите «Далее».</string>
-    <string name="patch_remove_needle_cap_desc_2">Если игла выступает, нажмите «Завершить пользование».</string>
-    <string name="patch_remove_needle_cap_desc_3">Если патч мокрый или грязный или его клеевая лента загнулась, нажмите «Завершить пользование».</string>
+    <string name="patch_remove_needle_cap_desc_2">Если игла выступает, нажмите «Утилизировать».</string>
+    <string name="patch_remove_needle_cap_desc_3">Если патч мокрый или грязный или его клеевая лента загнулась, нажмите «Утилизировать».</string>
     <string name="patch_remove_protection_tape">Установка патча</string>
     <string name="patch_remove_protection_tape_desc_1">Очистите и просушите место применения, затем прикрепите патч к коже.</string>
     <string name="patch_remove_protection_tape_desc_2">Проверьте место ввода катетера и нажмите «Начать проверку безопасности».</string>
@@ -74,12 +74,12 @@
     <string name="insulin_suspend_msg3">При приостановке текущая подача временного базала будет отменена.\n\nСкорость: %1$s ед/ч\nОставшееся время: %2$s</string>
     <string name="insulin_suspend_msg4">Введение инсулина будет приостановлено.</string>
     <string name="string_activate_patch">Активировать патч</string>
-    <string name="string_discard_patch">Завершить пользование патчем</string>
+    <string name="string_discard_patch">Утилизировать патч</string>
     <string name="string_running">Выполняется</string>
     <string name="retry">Повторить попытку</string>
     <string name="string_are_you_sure_to_discard_current_patch">Вы уверены, что хотите завершить пользование текущим патчем?</string>
     <string name="needle_insertion_error_1">Ошибка ввода иглы.</string>
-    <string name="needle_insertion_error_3">Нажмите «Завершить пользование», чтобы деактивировать патч.</string>
+    <string name="needle_insertion_error_3">Нажмите «Утилизировать», чтобы деактивировать патч.</string>
     <string name="string_suspend_time_insulin_delivery_title">Время приостановки базала</string>
     <string name="string_resume_insulin_delivery_title">Возобновить подачу инсулина</string>
     <string name="string_resume_insulin_delivery_message">Приостановка подачи инсулина завершена.\nНажмите «Подтвердить», чтобы возобновить подачу инсулина.\n\nПодача инсулина не возобновится, пока вы не нажмете «Подтвердить».\nЕсли вы не нажмете «Подтвердить», может развиться гипергликемия.</string>

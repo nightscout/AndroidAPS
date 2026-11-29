@@ -86,8 +86,8 @@
     <string name="pref_show_complication3">컴플리케이션 3 표시</string>
     <string name="pref_show_complication4">컴플리케이션 4 표시</string>
     <string name="pref_show_complication5">컴플리케이션 5 표시</string>
-    <string name="default_custom_watchface_comment">기본 워치 페이스입니다. 워치 페이스 내보내기 버튼을 눌러 템플릿을 만들 수 있습니다.</string>
-    <string name="default_custom_watchface_external_comment">팔로워용 외부 뷰가 포함된 기본 워치 페이스입니다. 워치 페이스 내보내기 버튼을 눌러 템플릿을 만들 수 있습니다.</string>
+    <string name="default_custom_watchface_comment">기본 워치 페이스입니다. 템플릿 내보내기 버튼을 눌러 템플릿을 만드십시오.</string>
+    <string name="default_custom_watchface_external_comment">팔로워용 외부 뷰가 포함된 기본 워치 페이스입니다. 템플릿 내보내기 버튼을 눌러 템플릿을 만드십시오.</string>
     <string name="wear_default_watchface">기본 워치 페이스</string>
     <string name="wear_more_watchfaces">더 많은 워치 페이스</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

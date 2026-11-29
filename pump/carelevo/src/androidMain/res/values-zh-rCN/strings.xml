@@ -2,7 +2,7 @@
 <resources>
     <string name="carelevo">Carelevo</string>
     <string name="carelevo_description">Carelevo 泵集成</string>
-    <string name="carelevo_alarm_channel_name">Carelevo 报警</string>
+    <string name="carelevo_alarm_channel_name">Carelevo 警报</string>
     <string name="carelevo_alarm_channel_description">Carelevo 贴片警报通知</string>
     <string name="common_btn_ok">确定</string>
     <string name="carelevo_bluetooth_state_key">蓝牙状态</string>
@@ -70,13 +70,13 @@
     <string name="carelevo_connect_prepare_title">贴片已启动</string>
     <string name="carelevo_connect_patch_title">连接贴片</string>
     <string name="carelevo_connect_safety_check_title">安全检查</string>
-    <string name="carelevo_connect_patch_attach_title">应用贴片</string>
+    <string name="carelevo_connect_patch_attach_title">贴上贴片</string>
     <string name="carelevo_connect_needle_check_title">插入针头</string>
-    <string name="carelevo_patch_buzzer_alarm_title">贴片信息报警</string>
+    <string name="carelevo_patch_buzzer_alarm_title">贴片信息警报</string>
     <string name="carelevo_low_reservoir_reminders_title_value">胰岛素不足通知设置</string>
     <string name="carelevo_patch_expiration_reminders_title_value">贴片使用通知设置</string>
     <string name="carelevo_title_fill_insulin">向贴片注入胰岛素</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">向贴片中注入胰岛素（%1$d–%2$d U），并考虑使用时长（最长 168 小时）。点击 [填充量] 以填写已注入的胰岛素量。</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">向贴片中注入胰岛素（%1$d–%2$d U），并考虑使用时长（最长 168 小时）。然后点击 [下一步]，并设置已注入的胰岛素量。</string>
     <string name="carelevo_patch_step_1">步骤 1</string>
     <string name="carelevo_patch_step_2">步骤 2</string>
     <string name="carelevo_patch_step_3">步骤 3</string>
@@ -94,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">消毒贴片部位</string>
     <string name="carelevo_patch_attach_step1_desc">使用酒精棉片彻底清洁。</string>
     <string name="carelevo_patch_attach_step2_title">撕下背胶</string>
-    <string name="carelevo_patch_attach_step2_desc">从吸塑包装中取出贴片，并取下针帽。</string>
+    <string name="carelevo_patch_attach_step2_desc">撕下贴片粘贴面上的保护膜。</string>
     <string name="carelevo_patch_attach_step3_title">贴上贴片</string>
     <string name="carelevo_patch_attach_step3_desc">将贴片贴到皮肤上，使标记点朝上。</string>
     <string name="carelevo_patch_attach_step4_desc">贴附贴片后，请按下‘下一步’。</string>
@@ -111,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">取消贴片激活？</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">按下 [确定] 按钮将丢弃您输入的内容。</string>
     <string name="carelevo_dialog_patch_connect_message_title">如果下方检测到的贴片正确，请点击确认按钮。</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">置针完成并移除敷贴器</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">置针完成。请移除敷贴器。</string>
     <string name="carelevo_dialog_connect_detached">已移除敷贴器</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">按下敷贴器两侧的卡扣，使其与贴片分离，\n然后按下\"已移除敷贴器\"按钮。胰岛素输注将开始。</string>
     <!-- Connection -->

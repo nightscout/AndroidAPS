@@ -192,4 +192,5 @@
     <string name="eversense_alarm_sensor_sync_confirmed">Sensor sync confirmed</string>
     <string name="eversense_alarm_sensor_stability">Sensor stability</string>
     <string name="eversense_alarm_unknown">Unknown transmitter error</string>
+    <string name="eversense_alarm_transmitter_only" comment="A glucose alarm of the transmitter on the status screen. Only the transmitter alerts for it (it vibrates on the body); the phone rings by the BG alarms of AAPS. %1$s=the alarm, for example High glucose">%1$s (transmitter only)</string>
 </resources>

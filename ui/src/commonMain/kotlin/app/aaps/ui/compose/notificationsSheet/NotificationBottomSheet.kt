@@ -21,6 +21,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.NotificationCategory
 import app.aaps.core.interfaces.notifications.NotificationLevel
@@ -61,6 +63,8 @@ fun NotificationBottomSheet(
      * a pause of 7 kinds read as 7 changed settings (2026-11-27).
      */
     bgAlarmsPausedUntil: Long? = null,
+    /** Ends that pause now: the Resume on its line, so undoing a pause is one tap. Null: no button. */
+    onResumeBgAlarms: (() -> Unit)? = null,
     /** Opens the list of alert kinds. Null where the platform has no alerts: then the lines are not shown. */
     onOpenAlertKinds: (() -> Unit)? = null
 ) {
@@ -98,8 +102,13 @@ fun NotificationBottomSheet(
             if (bgAlarmsPausedUntil != null && onOpenAlertKinds != null) {
                 item(key = "bg_alarms_paused") {
                     ListItem(
-                        headlineContent = { Text(stringResource(UiStrings.bg_alarms_paused_until, dateUtil.timeString(bgAlarmsPausedUntil))) },
+                        // Two lines, so the time is never split next to Resume ("…until 10:04" / "PM" on a phone, 2026-11-27)
+                        overlineContent = { Text(stringResource(InterfacesStrings.alert_kinds_group_bg)) },
+                        headlineContent = { Text(stringResource(UiStrings.bg_alarm_paused_until, dateUtil.timeString(bgAlarmsPausedUntil))) },
                         leadingContent = { Icon(Icons.Filled.NotificationsPaused, contentDescription = null) },
+                        trailingContent = onResumeBgAlarms?.let { resume ->
+                            { TextButton(onClick = resume) { Text(stringResource(UiStrings.bg_alarm_resume)) } }
+                        },
                         modifier = Modifier.clickable {
                             onDismissSheet()
                             onOpenAlertKinds()

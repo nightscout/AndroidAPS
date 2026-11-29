@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Mostrar complicação 3</string>
     <string name="pref_show_complication4">Mostrar complicação 4</string>
     <string name="pref_show_complication5">Mostrar complicação 5</string>
-    <string name="default_custom_watchface_comment">Watchface padrão, você pode clicar no botão EXPORTAR WATCHFACE para gerar um modelo</string>
-    <string name="default_custom_watchface_external_comment">Mostrador padrão incluindo visualizações externas para seguidores; você pode clicar no botão EXPORT WATCHFACE para gerar um modelo.</string>
+    <string name="default_custom_watchface_comment">Watchface padrão, toque no botão EXPORTAR MODELO para gerar um modelo</string>
+    <string name="default_custom_watchface_external_comment">Watchface padrão com visualizações externas para seguidores, toque no botão EXPORTAR MODELO para gerar um modelo</string>
     <string name="wear_default_watchface">Watchface padrão</string>
     <string name="wear_more_watchfaces">Mais mostradores</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

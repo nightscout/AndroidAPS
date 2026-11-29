@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Escanejar el codi per configurar els codis OTP d\'AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Provar clau d\'un sol ús</string>
     <string name="smscommunicator_otp_reset_header">Restablir autenticadors</string>
-    <string name="smscommunicator_otp_install_info">Instal·leu a cada telèfon seguidor una app d\'autenticació compatible amb tokens RFC 6238 TOTP. Apps gratuites populars:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Instal·leu a cada telèfon seguidor una app d\'autenticació compatible amb tokens RFC 6238 TOTP. Apps gratuïtes populars:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">En restablir l\'autenticador, tots els autenticadors ja configurats deixen de ser vàlids. Els haureu de tornar a configurar!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">MIDA NO VÀLIDA!</string>

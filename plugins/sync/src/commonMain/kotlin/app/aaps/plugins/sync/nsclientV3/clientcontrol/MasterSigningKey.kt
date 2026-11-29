@@ -56,6 +56,18 @@ class MasterSigningKey(
 
     class Signed(val text: String, val signature: String?)
 
+    /**
+     * Encrypts the private key again with the current key when the old key encrypted it, see
+     * [AuthorizedClientsRepository.moveToCurrentKey]. Returns true when it is not kept with the old key any more.
+     */
+    suspend fun moveToCurrentKey(): Boolean = mutex.withLock {
+        val stored = preferences.get(StringNonKey.NsClientControlSigningPrivateEnc)
+        if (stored.isEmpty()) return@withLock true
+        val moved = secureEncrypt.withCurrentKey(stored) ?: return@withLock false
+        if (moved != stored) preferences.put(StringNonKey.NsClientControlSigningPrivateEnc, moved)
+        true
+    }
+
     private fun keyLocked(): ByteArray? {
         privateKey?.let { return it }
         val stored = preferences.get(StringNonKey.NsClientControlSigningPrivateEnc)

@@ -151,7 +151,10 @@ Glucose limits: E3 takes 20 to 450 mg/dL; a 365 reading and a 365 history entry 
 "glucose unavailable" reason (byte 24 after the sensor id) is not 0 is not taken; that field's place comes from the
 frame layout and still has to be confirmed on a transmitter.
 
-The transmitter's alarm settings are neither read nor written: nothing in AAPS showed or changed them.
+The transmitter's alarm settings are neither read nor written: nothing in AAPS showed or changed them. The
+transmitter still vibrates on the body at its own glucose limits; AAPS never raises those alarms (`CGM_DESIGN.md`,
+section 5, decided 2026-11-29). A glucose alarm in a 365's active list shows on the status tab as "(transmitter
+only)", with no colour; a device alarm there stays red.
 
 ## Synchronization
 
@@ -179,6 +182,8 @@ The master hands the value to `EversensePlugin.calibrate` (calibration mode `SOU
 - Not connected: the confirmation says so; the plugin reconnects first and waits up to 30 seconds.
 - After a calibration the overview shows a 15-minute countdown (`EversenseCalibrationBanner`). It shows that a
   calibration was sent; it is not a clinical rule.
+- A calibration the transmitter took is also stored as a BG check (through `insertCgmSourceData`, as a source that
+  reports its calibrations does), so it shows on the graph and in the treatments and syncs to Nightscout (2026-11-29).
 
 The calibration time sent is the time of sending, not of the finger stick; an SMS confirmation can make that some
 minutes later.
@@ -203,6 +208,7 @@ A protected kind cannot be set Silent or Off. How each one ends:
 | Alert | Key | Ends |
 | --- | --- | --- |
 | Transmitter alarm | `alarm.<code>` | 365: when its list of active alarms drops it; one that stops dosing rings until then (CONDITION). E3: the user's answer (it only pushes) |
+| No sensor detected | `alarm.SENSOR_AWOL` | As a transmitter alarm, and also at the first live reading (at most 10 minutes old): the sensor is seen again. A 365 list that still has it does not raise it again |
 | Transmitter not placed | `placement` | When the signal is back (three readings without signal raise it) |
 | Battery low | `battery_low` | The user's answer; 10 % or less, once per discharge, armed again above 20 % |
 | Calibration due | `calibration_due` | The user's answer; once per calibration day |
@@ -234,14 +240,16 @@ The queue is one JSON text in the AAPS preferences (`eversense_cloud_queue_json`
 | Cloud upload on/off | AAPS setting | Yes |
 | Glucose | AAPS database | As AAPS data |
 
-`EversenseStateStore` imports the store of older builds (`EversenseCGMManager`) once. The password is stored so the
-driver can log in again; it is not hashed.
+`EversenseStateStore` imports the store of older builds (`EversenseCGMManager`) once, and deletes it at the next start,
+when the import is saved: it held the password and the private key in plain text a second time (kept until 2026-11-27).
+The password is stored so the driver can log in again; it is not hashed.
 
 ## Logging
 
 Everything logs through `AAPSLogger` with `LTag.BGSOURCE` into the AAPS log, so it is in the log export and is
 switched with the other tags in the AAPS log settings. Packet details are debug lines. No session key and no decrypted
-frame is logged; logs can still hold glucose and device data.
+frame is logged; logs can still hold glucose and device data. (Two debug lines broke this until 2026-11-27: the 365
+data answer in hex after decryption, and the hex of an error answer. Both log only the length now.)
 
 ## Tests
 
