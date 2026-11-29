@@ -1394,6 +1394,13 @@ class DexcomOnePlusPlugin @Inject constructor(
         )
     }
 
+    /**
+     * When the warm-up of the pre-soak sensor ends, or null: no pre-soak sensor, warm-up over, or the
+     * sensor has not said yet. Read from the pre-soak driver, which keeps it between two connections.
+     */
+    fun stagingWarmupEndsAtMs(): Long? =
+        if (stagingPresent && !stagingWarmupDone) stagingDriver.warmupState().endsAtEpochMs else null
+
     /** Latch (and persist) "this staging sensor has left warm-up" — see [handleStagingWarmup]. */
     private fun markStagingWarmupDone() {
         if (stagingWarmupDone) return

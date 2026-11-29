@@ -50,6 +50,8 @@ data class DexcomOnePlusStatusInput(
     val warmupEndsAtMs: Long? = null,
     /** The phone's Bluetooth is switched off, so nothing the driver says about the sensor counts. */
     val bluetoothOff: Boolean = false,
+    /** End of the warm-up of the pre-soak sensor, or null when it is not warming up or has not said yet. */
+    val stagingWarmupEndsAtMs: Long? = null,
 )
 
 /** What the plugin knows about the sensor in use. Plain data, read from the slot store. */
@@ -123,6 +125,8 @@ data class DexcomOnePlusStagingCard(
      * The time of that reading is [lastValueAtMs].
      */
     val needsReconnect: Boolean = false,
+    /** When the warm-up ends. Set only while [state] is [StagingState.WARMUP] and the sensor has said it. */
+    val warmupEndsAtMs: Long? = null,
 )
 
 /**
@@ -539,6 +543,7 @@ object DexcomOnePlusStatusState {
             lastValueAtMs = evidence?.lastValueAtEpochMs,
             promote = promote,
             needsReconnect = needsReconnect,
+            warmupEndsAtMs = input.stagingWarmupEndsAtMs.takeIf { input.stagingState == StagingState.WARMUP },
         )
     }
 

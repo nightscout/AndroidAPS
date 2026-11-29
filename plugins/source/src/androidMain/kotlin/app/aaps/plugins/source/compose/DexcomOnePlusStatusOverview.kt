@@ -239,6 +239,14 @@ private fun ColumnScope.StagingDetails(
             StagingState.READY    -> 2
         },
     )
+    // The same row as for the sensor in use. A time of day, not a countdown: the pre-soak sensor is
+    // connected for a few seconds every five minutes, and a countdown would stand still in between.
+    card.warmupEndsAtMs?.let { end ->
+        CgmKeyValueRow(
+            label = stringResource(SourceStrings.dexcom_oneplus_row_warmup_ends),
+            value = formatTime(end),
+        )
+    }
     // Evidence the staging sensor is really alive: without it the user only sees a state label
     // and cannot tell "settling with data" from "settling with a dead radio".
     CgmKeyValueRow(

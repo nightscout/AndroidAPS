@@ -72,6 +72,7 @@ class DexcomOnePlusStatusViewModel(
         val nowMs: Long,
         val sensor: DexcomOnePlusSensorFacts,
         val bluetoothOff: Boolean,
+        val stagingWarmupEndsAtMs: Long?,
     )
 
     init {
@@ -95,6 +96,7 @@ class DexcomOnePlusStatusViewModel(
                     nowMs = dateUtil.now(),
                     sensor = plugin.sensorFacts(),
                     bluetoothOff = !host.bluetoothOn(),
+                    stagingWarmupEndsAtMs = plugin.stagingWarmupEndsAtMs(),
                 ),
             )
             delay(DRIVER_REFRESH_MILLIS)
@@ -130,6 +132,7 @@ class DexcomOnePlusStatusViewModel(
             sensor = driver.sensor,
             warmupEndsAtMs = driver.state.endsAtEpochMs,
             bluetoothOff = driver.bluetoothOff,
+            stagingWarmupEndsAtMs = driver.stagingWarmupEndsAtMs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
