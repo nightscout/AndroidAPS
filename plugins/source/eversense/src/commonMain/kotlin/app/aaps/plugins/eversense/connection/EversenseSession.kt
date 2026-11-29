@@ -476,18 +476,23 @@ internal class EversenseSession(
             try {
                 // Keep-alives also cover iOS suspension, when this timer cannot run.
                 // The transmitter's keep-alive cadence can drift relative to the glucose timestamps.
-                for (offset in listOf(2_000L, 6_000L)) {
+                // A sample can become available between keep-alives. Bound the polling window to about a minute.
+                for (offset in 2_000L..66_000L step 4_000L) {
                     val pollAt = expected + offset
                     delay((pollAt - PacketTime.nowMillis()).coerceAtLeast(0L))
-                    val reading = task {
-                        if (scheduled365Timestamp != timestamp || link.state.value != LinkState.Up || host.positioningMode ||
-                            PacketTime.nowMillis() !in pollAt..(pollAt + 3_000L)
-                        ) return@task null
-                        aapsLogger.debug(LTag.BGSOURCE) { "365 scheduled live glucose read (expected timestamp: $expected)" }
-                        Eversense365Communicator.readGlucose(this, store, host.watchers(), syncHistory = false)
-                            ?.also(::schedule365Read)
+                    if (PacketTime.nowMillis() > pollAt + 3_000L) continue
+                    val finished = task {
+                        if (scheduled365Timestamp != timestamp || link.state.value != LinkState.Up) return@task true
+                        if (host.positioningMode || PacketTime.nowMillis() !in pollAt..(pollAt + 3_000L)) return@task false
+                        val reading = Eversense365Communicator.readGlucose(this, store, host.watchers(), syncHistory = false)
+                        aapsLogger.debug(LTag.BGSOURCE) {
+                            "365 scheduled live glucose read (expected timestamp: $expected, offset: ${offset / 1_000}s, new sample: ${reading != null && reading != timestamp})"
+                        }
+                        if (reading == null || reading == timestamp) return@task false
+                        schedule365Read(reading)
+                        true
                     }
-                    if (reading != null && reading != timestamp) break
+                    if (finished) break
                 }
             } catch (e: CancellationException) {
                 throw e

@@ -199,10 +199,10 @@ A 365 sets its Bluetooth disconnect timeout to 300 seconds ("this firmware rejec
 Another implementation sets 0 on US firmware; which one is right is open.
 
 An authenticated 365 session schedules a live glucose read two seconds after the next expected five-minute sample.
-If the first read yields no new value, it retries at six seconds. Each attempt must start within nine seconds of the
-expected sample. The schedule follows the transmitter's measurement timestamp, since its keep-alive cadence can drift
-relative to the measurements. These reads use the existing serialized Bluetooth session and only request current
-glucose. Keep-alives continue to drive the regular glucose read, history backfill and status sync.
+Until a new reading arrives, it retries every four seconds through the attempt at 66 seconds. Each attempt must start
+within three seconds of its planned time. The schedule follows the transmitter's measurement timestamp, since its
+keep-alive cadence can drift relative to the measurements. These reads use the serialized Bluetooth session and only
+request current glucose. Keep-alives still handle live readings, history and status, including when timers are suspended.
 
 ## Calibration
 

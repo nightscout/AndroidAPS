@@ -89,18 +89,35 @@ class Emulated365Test {
         assertEquals("E0123456789ABCDE", state.sensorSerialNumber)
     }
 
-    @Test fun theKeepAliveBringsTheNextReadingWhenEarlyReadsMissIt() = run { rig ->
+    @Test fun theKeepAliveBringsTheNextReadingWhenThePollingWindowEnds() = run { rig ->
+        rig.peripheral.keepAliveInterval = 375.seconds
+        rig.driver.start()
+        advance(10_000)
+        val first = readings().maxOf { it.datetime }
+        rig.transmitter.setClock(PacketTime.nowMillis() - 72_000L, 0)
+
+        advance(357_000)
+        assertEquals(first, readings().maxOf { it.datetime })
+
+        advance(20_000)
+        assertEquals(first + 300_000L, readings().maxOf { it.datetime })
+        assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
+    }
+
+    @Test fun theLiveReadKeepsPollingAfterSixSeconds() = run { rig ->
         rig.peripheral.keepAliveInterval = 345.seconds
         rig.driver.start()
         advance(10_000)
         val first = readings().maxOf { it.datetime }
-        rig.transmitter.setClock(PacketTime.nowMillis() - 12_000L, 0)
+        rig.transmitter.setClock(PacketTime.nowMillis() - 23_000L, 0)
 
-        advance(300_000)
+        advance(313_000)
         assertEquals(first, readings().maxOf { it.datetime })
+        advance(4_000)
+        assertEquals(listOf(first + 300_000L), readings().filter { it.datetime > first }.map { it.datetime })
 
         advance(40_000)
-        assertEquals(first + 300_000L, readings().maxOf { it.datetime })
+        assertEquals(1, readings().count { it.datetime == first + 300_000L })
         assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
     }
 
