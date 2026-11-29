@@ -137,4 +137,5 @@
     <string name="eversense_alarm_thresholds_read_failed">Nie udało się odczytać progów alarmowych.</string>
     <string name="eversense_alarm_thresholds_saved">Nadajnik potwierdził ustawienia alarmów.</string>
     <string name="eversense_alarm_thresholds_write_failed">Nie udało się potwierdzić wszystkich zmian. Sprawdź wyświetlane wartości.</string>
+    <string name="eversense_documentation_open">Otwórz dokumentację</string>
 </resources>

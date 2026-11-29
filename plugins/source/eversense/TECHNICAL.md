@@ -44,7 +44,7 @@ and iOS; the platforms add only small parts.
 | Eversense cloud (DMS) | Sign-in, 365 registration, upload; ktor | `DmsHttpClient`, `EversenseHttp365Util`, `EversenseHttpE3Util` |
 | Pairing | The pairing wizard, what the user has to fix | `EversensePairing`, `EversensePairingViewModel`, `cgmAttention` |
 | Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (not paired, login refused, or the link), label and value rows, the picture, and the transmitter actions at the bottom (including Pair and Unpair) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
-| Account settings | Opened from the Eversense settings. Reuses the account form in account-only mode, with no Bluetooth scan. | `EversenseAccountSettings`, `EversensePairingViewModel` |
+| Account settings | Expands inline in Eversense settings. Reuses the pairing account form in account-only mode without a Bluetooth scan. | `EversenseAccountSettings`, `EversensePairingViewModel` |
 | Shared AAPS code | Bluetooth, calibration routing and the CGM driver contract | `BleCentral`, `BgSource`, `CgmDriver`, `MasterRecordWriter` |
 
 | Platform part | Android | iOS |
@@ -133,9 +133,9 @@ for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A 
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
 Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Unpair forgets the transmitter and keeps the login.
 
-**Settings → Eversense → Eversense account** opens the same account form without opening the pairing wizard.
+**Settings → Eversense** shows four collapsible sections in order: Eversense account, Cloud upload, Transmitter alarm thresholds, and Documentation. The account and threshold forms render inline through the same preference renderer as the upload controls. The upload switch stays visible in its expanded section and controls whether the interval and manual action appear.
 The model selects the DMS server, and the driver saves new credentials only after the server accepts them.
-The account page shows the stored username and sign-in or sign-out actions. The status tab shows transmitter
+The expanded account section shows the stored username and sign-in or sign-out actions. The status tab shows transmitter
 data and actions. If the server has refused a stored login, its status banner directs the user to Settings.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,

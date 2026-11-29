@@ -118,9 +118,15 @@ class EversensePluginTest {
         assertThat(plugin.pluginDescription.composeContentProvider).isNotNull()
         assertThat(plugin.pluginDescription.defaultPlugin).isFalse()
         val screen = plugin.getPreferenceScreenContent()
-        assertThat(screen.items).contains(EversenseBooleanKey.EversenseCloudUploadEnabled)
-        val uploadSettings = screen.items.filterIsInstance<PreferenceSubScreenDef>().single()
-        assertThat(uploadSettings.items).contains(Interval)
+        val sections = screen.items.filterIsInstance<PreferenceSubScreenDef>()
+        assertThat(sections.map { it.key }).containsExactly(
+            "eversense_dms_account", "eversense_cloud_upload_settings", "eversense_alarm_thresholds", "eversense_documentation_settings"
+        ).inOrder()
+        assertThat(sections[0].content).isNotNull()
+        assertThat(sections[1].items).contains(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        assertThat(sections[1].items).contains(Interval)
+        assertThat(sections[2].content).isNotNull()
+        assertThat(sections[3].items).containsExactly(EversenseIntentKey.Documentation)
         assertThat(EversenseBooleanKey.entries.all { it.preferenceType == PreferenceType.SWITCH }).isTrue()
     }
 

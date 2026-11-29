@@ -5,18 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,15 +28,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseStrings
 import app.aaps.plugins.eversense.packets.GlucoseAlarmThresholds
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-internal fun EversenseAlarmSettings(driver: EversenseDriver, onBack: () -> Unit) {
+internal fun EversenseAlarmSettings(driver: EversenseDriver) {
     val connection by driver.connectionState.collectAsStateWithLifecycle()
     val connected = connection == EversenseDriver.ConnectionState.READY
     val scope = rememberCoroutineScope()
@@ -77,82 +71,72 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver, onBack: () -> Unit)
         reading = false
     }
 
-    Scaffold(
-        topBar = {
-            AapsTopAppBar(
-                title = { Text(stringResource(EversenseStrings.eversense_alarm_thresholds)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, enabled = !saving) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(CoreUiStrings.close))
-                    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val current = snapshot
+        when {
+            !connected -> Text(stringResource(EversenseStrings.eversense_not_connected))
+            reading    -> CircularProgressIndicator()
+            current != null -> {
+                val requestedLow = low.toIntOrNull()
+                val requestedHigh = high.toIntOrNull()
+                val valid = requestedLow != null && requestedHigh != null && current.accepts(requestedLow, requestedHigh)
+                val changed = requestedLow != current.low || requestedHigh != current.high || highEnabled != current.highEnabled
+                val mgdl = stringResource(CoreUiStrings.units_mgdl)
+                ThresholdField(
+                    EversenseStrings.eversense_alarm_threshold_low, low, current.lowRange, mgdl,
+                    requestedLow != current.low && (requestedLow == null || requestedLow !in current.lowRange), !saving
+                ) { low = it; message = null }
+                ThresholdField(
+                    EversenseStrings.eversense_alarm_threshold_high, high, current.highRange, mgdl,
+                    requestedHigh != current.high && (requestedHigh == null || requestedHigh !in current.highRange), !saving
+                ) { high = it; message = null }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(EversenseStrings.eversense_alarm_high_enabled), modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = highEnabled,
+                        onCheckedChange = { highEnabled = it; message = null },
+                        enabled = !saving
+                    )
                 }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val current = snapshot
-            when {
-                !connected -> Text(stringResource(EversenseStrings.eversense_not_connected))
-                reading    -> CircularProgressIndicator()
-                current != null -> {
-                    val requestedLow = low.toIntOrNull()
-                    val requestedHigh = high.toIntOrNull()
-                    val valid = requestedLow != null && requestedHigh != null && current.accepts(requestedLow, requestedHigh)
-                    val changed = requestedLow != current.low || requestedHigh != current.high || highEnabled != current.highEnabled
-                    val mgdl = stringResource(CoreUiStrings.units_mgdl)
-                    ThresholdField(
-                        EversenseStrings.eversense_alarm_threshold_low, low, current.lowRange, mgdl,
-                        requestedLow != current.low && (requestedLow == null || requestedLow !in current.lowRange), !saving
-                    ) { low = it; message = null }
-                    ThresholdField(
-                        EversenseStrings.eversense_alarm_threshold_high, high, current.highRange, mgdl,
-                        requestedHigh != current.high && (requestedHigh == null || requestedHigh !in current.highRange), !saving
-                    ) { high = it; message = null }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(EversenseStrings.eversense_alarm_high_enabled), modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = highEnabled,
-                            onCheckedChange = { highEnabled = it; message = null },
-                            enabled = !saving
-                        )
-                    }
-                    Button(
-                        enabled = valid && changed && !saving,
-                        onClick = {
-                            if (requestedLow == null || requestedHigh == null) return@Button
-                            val requestedHighEnabled = highEnabled
-                            saving = true
-                            message = null
-                            scope.launch {
-                                try {
-                                    val result = driver.writeAlarmThresholds(current, requestedLow, requestedHigh, requestedHighEnabled)
-                                    show(result)
-                                    message = if (
-                                        result != null && result.low == requestedLow && result.high == requestedHigh &&
-                                        result.highEnabled == requestedHighEnabled
-                                    )
-                                        EversenseStrings.eversense_alarm_thresholds_saved
-                                    else EversenseStrings.eversense_alarm_thresholds_write_failed
-                                } finally {
-                                    saving = false
+                Button(
+                    enabled = valid && changed && !saving,
+                    onClick = {
+                        if (requestedLow == null || requestedHigh == null) return@Button
+                        val requestedHighEnabled = highEnabled
+                        saving = true
+                        message = null
+                        scope.launch {
+                            try {
+                                // An explicit save finishes even if the user collapses this section meanwhile.
+                                val result = withContext(NonCancellable) {
+                                    driver.writeAlarmThresholds(current, requestedLow, requestedHigh, requestedHighEnabled)
                                 }
+                                show(result)
+                                message = if (
+                                    result != null && result.low == requestedLow && result.high == requestedHigh &&
+                                    result.highEnabled == requestedHighEnabled
+                                )
+                                    EversenseStrings.eversense_alarm_thresholds_saved
+                                else EversenseStrings.eversense_alarm_thresholds_write_failed
+                            } finally {
+                                saving = false
                             }
                         }
-                    ) { Text(stringResource(CoreUiStrings.save)) }
-                    if (saving) CircularProgressIndicator()
-                }
+                    }
+                ) { Text(stringResource(CoreUiStrings.save)) }
+                if (saving) CircularProgressIndicator()
             }
-            message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-            if (connected && !reading && current == null && !saving) {
-                TextButton(onClick = { retry++ }) { Text(stringResource(CoreUiStrings.retry)) }
-            }
+        }
+        message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+        if (connected && !reading && current == null && !saving) {
+            TextButton(onClick = { retry++ }) { Text(stringResource(CoreUiStrings.retry)) }
         }
     }
 }

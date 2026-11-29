@@ -9,14 +9,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
-import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.clearFocusOnTap
 import app.aaps.core.ui.compose.pump.BleScanStep
@@ -102,42 +95,31 @@ fun EversensePairingWizard(
 }
 
 @Composable
-internal fun EversenseAccountSettings(viewModel: EversensePairingViewModel, onBack: () -> Unit) {
+internal fun EversenseAccountSettings(viewModel: EversensePairingViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
 
-    val close by rememberUpdatedState(onBack)
-    LaunchedEffect(viewModel) {
-        viewModel.start(signInOnly = true)
-        viewModel.state.first { it.finished }
-        close()
+    LaunchedEffect(viewModel, state.finished) {
+        if (!state.signInOnly || state.finished) {
+            editing = false
+            viewModel.start(signInOnly = true)
+        }
     }
     DisposableEffect(viewModel) {
         onDispose { viewModel.setPassword("") }
     }
 
-    Scaffold(
-        topBar = {
-            AapsTopAppBar(
-                title = { Text(stringResource(EversenseStrings.eversense_pair_account_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, enabled = !state.busy) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(CoreUiStrings.close))
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        if (state.signInOnly && !state.finished) {
-            AccountStep(
-                state = state,
-                account = account.takeUnless { editing },
-                viewModel = viewModel,
-                modifier = Modifier.padding(padding),
-                onSignInAgain = { editing = true }
-            )
-        }
+    if (state.signInOnly) {
+        AccountStep(
+            state = state,
+            account = account.takeUnless { editing },
+            viewModel = viewModel,
+            onSignInAgain = { editing = true },
+            onCancelEdit = if (editing) {
+                { editing = false; viewModel.start(signInOnly = true) }
+            } else null
+        )
     }
 }
 
@@ -162,12 +144,16 @@ private fun AccountStep(
     account: EversenseAccount?,
     viewModel: EversensePairingViewModel,
     modifier: Modifier = Modifier,
-    onSignInAgain: (() -> Unit)? = null
+    onSignInAgain: (() -> Unit)? = null,
+    onCancelEdit: (() -> Unit)? = null
 ) {
-    val back = WizardButton(stringResource(CoreUiStrings.back), viewModel::back, enabled = !state.busy)
+    val inline = onSignInAgain != null
+    val back = if (!inline) WizardButton(stringResource(CoreUiStrings.back), viewModel::back, enabled = !state.busy)
+    else onCancelEdit?.let { WizardButton(stringResource(CoreUiStrings.cancel), it, enabled = !state.busy) }
     if (account != null) {
         WizardStepLayout(
             modifier = modifier,
+            inline = inline,
             primaryButton = if (onSignInAgain != null) WizardButton(stringResource(EversenseStrings.eversense_sign_in_again), onSignInAgain)
             else WizardButton(stringResource(CoreUiStrings.next), viewModel::continueSignedIn),
             secondaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_out), viewModel::signOut)
@@ -182,6 +168,7 @@ private fun AccountStep(
     val uriHandler = rememberSafeUriHandler()
     WizardStepLayout(
         modifier = modifier.clearFocusOnTap(focusManager),
+        inline = inline,
         primaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_in), viewModel::signIn, enabled = state.canSignIn, loading = state.busy),
         secondaryButton = back
     ) {

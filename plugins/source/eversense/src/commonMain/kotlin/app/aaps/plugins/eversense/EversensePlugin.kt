@@ -36,10 +36,8 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.withClick
-import app.aaps.core.keys.interfaces.withCompose
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.icons.IcPluginEversense
-import app.aaps.core.ui.compose.ComposeScreenContent
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.eversense.alerts.EversenseAlertKind
@@ -358,22 +356,30 @@ class EversensePlugin(
         key = "eversense_settings",
         title = EversenseStrings.source_eversense,
         items = listOf(
-            EversenseIntentKey.Account.withCompose(
-                ComposeScreenContent { onBack -> EversenseAccountSettings(viewModel = metroViewModel(), onBack = onBack) }
+            PreferenceSubScreenDef(
+                key = "eversense_dms_account",
+                title = EversenseStrings.eversense_pair_account_title,
+                content = { EversenseAccountSettings(viewModel = metroViewModel(key = "eversense_dms_account")) }
             ),
-            EversenseIntentKey.AlarmThresholds.withCompose(
-                ComposeScreenContent { onBack -> EversenseAlarmSettings(eversense, onBack) }
-            ),
-            EversenseBooleanKey.EversenseCloudUploadEnabled,
             PreferenceSubScreenDef(
                 key = "eversense_cloud_upload_settings",
                 title = EversenseStrings.eversense_cloud_upload_settings,
                 items = listOf(
+                    EversenseBooleanKey.EversenseCloudUploadEnabled,
                     UploadNow.withClick(::requestCloudUpload),
                     Interval
                 )
             ),
-            EversenseIntentKey.Documentation
+            PreferenceSubScreenDef(
+                key = "eversense_alarm_thresholds",
+                title = EversenseStrings.eversense_alarm_thresholds,
+                content = { EversenseAlarmSettings(eversense) }
+            ),
+            PreferenceSubScreenDef(
+                key = "eversense_documentation_settings",
+                title = EversenseStrings.eversense_documentation,
+                items = listOf(EversenseIntentKey.Documentation)
+            )
         ),
         icon = pluginDescription.icon
     )

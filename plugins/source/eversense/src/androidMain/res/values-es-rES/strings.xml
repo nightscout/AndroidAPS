@@ -137,4 +137,5 @@
     <string name="eversense_alarm_thresholds_read_failed">No se pudieron leer los umbrales de alarma.</string>
     <string name="eversense_alarm_thresholds_saved">El transmisor confirmó los ajustes de alarma.</string>
     <string name="eversense_alarm_thresholds_write_failed">No se pudieron confirmar todos los cambios. Revisa los valores mostrados.</string>
+    <string name="eversense_documentation_open">Abrir la documentación</string>
 </resources>

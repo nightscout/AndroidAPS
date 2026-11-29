@@ -58,6 +58,7 @@ fun PreferenceSheetContent(
                     collapsible = false
                 ) {
                     AdaptivePreferenceList(items = settingsDef.items, visibilityContext = visibilityContext)
+                    settingsDef.content?.invoke()
                 }
             } else {
                 // Mixed defs: render any loose keys first (no card), then a collapsible card per group.
@@ -73,6 +74,7 @@ fun PreferenceSheetContent(
                         icon = group.icon
                     ) {
                         AdaptivePreferenceList(items = group.items, visibilityContext = visibilityContext)
+                        group.content?.invoke()
                     }
                 }
             }

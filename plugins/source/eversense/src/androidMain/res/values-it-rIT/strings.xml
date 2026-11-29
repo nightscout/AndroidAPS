@@ -137,4 +137,5 @@
     <string name="eversense_alarm_thresholds_read_failed">Impossibile leggere le soglie di allarme.</string>
     <string name="eversense_alarm_thresholds_saved">Il trasmettitore ha confermato le impostazioni di allarme.</string>
     <string name="eversense_alarm_thresholds_write_failed">Impossibile confermare tutte le modifiche. Controlla i valori visualizzati.</string>
+    <string name="eversense_documentation_open">Apri la documentazione</string>
 </resources>

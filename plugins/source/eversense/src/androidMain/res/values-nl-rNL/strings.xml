@@ -137,4 +137,5 @@
     <string name="eversense_alarm_thresholds_read_failed">De alarmdrempels konden niet worden uitgelezen.</string>
     <string name="eversense_alarm_thresholds_saved">De zender heeft de alarminstellingen bevestigd.</string>
     <string name="eversense_alarm_thresholds_write_failed">Niet alle wijzigingen zijn bevestigd. Controleer de weergegeven waarden.</string>
+    <string name="eversense_documentation_open">Documentatie openen</string>
 </resources>

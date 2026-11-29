@@ -17,7 +17,6 @@ internal enum class EversenseUploadInterval : IntPreferenceKey {
     override val preferenceType = PreferenceType.LIST
     override val useDropdown = true
     override val dependency = EversenseBooleanKey.EversenseCloudUploadEnabled
-    override val hideParentScreenIfHidden = true
     override val entries: Map<Int, TextRef> = mapOf(
         0 to TextRef.Literal("Live"),
         1 to TextRef.Literal("1 h"),

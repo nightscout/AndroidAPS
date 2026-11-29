@@ -4,9 +4,10 @@ English Android screenshots from a Pixel 6a emulator. The DMS sign-in and calibr
 
 | Screenshot | Screen |
 | --- | --- |
-| [settings.png](settings.png) | Eversense settings with the account and transmitter alarm entries |
-| [dms-account.png](dms-account.png) | Eversense account form opened from settings |
-| [alarm-thresholds.png](alarm-thresholds.png) | Glucose warning thresholds and the high alarm switch on an emulated E3 |
+| [settings.png](settings.png) | Eversense settings with the four collapsible sections |
+| [dms-account.png](dms-account.png) | Eversense account form expanded in settings |
+| [cloud-upload.png](cloud-upload.png) | Expanded cloud upload settings |
+| [alarm-thresholds.png](alarm-thresholds.png) | Expanded transmitter alarm settings on an emulated E3 |
 | [status-unpaired.png](status-unpaired.png) | Plugin status before pairing |
 | [status-365.png](status-365.png) | Plugin status with the emulated Eversense 365 and both serial numbers |
 | [glucose.png](glucose.png) | Glucose history and the source of each reading |

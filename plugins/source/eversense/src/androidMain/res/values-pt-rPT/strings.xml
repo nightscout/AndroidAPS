@@ -137,4 +137,5 @@
     <string name="eversense_alarm_thresholds_read_failed">Não foi possível ler os limites de alerta.</string>
     <string name="eversense_alarm_thresholds_saved">O transmissor confirmou as definições de alerta.</string>
     <string name="eversense_alarm_thresholds_write_failed">Não foi possível confirmar todas as alterações. Verifique os valores apresentados.</string>
+    <string name="eversense_documentation_open">Abrir a documentação</string>
 </resources>

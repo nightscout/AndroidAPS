@@ -139,4 +139,5 @@
     <string name="eversense_alarm_thresholds_read_failed">Die Warnschwellen konnten nicht gelesen werden.</string>
     <string name="eversense_alarm_thresholds_saved">Der Transmitter hat die Alarmeinstellungen bestätigt.</string>
     <string name="eversense_alarm_thresholds_write_failed">Die Änderungen konnten nicht vollständig bestätigt werden. Prüfe die angezeigten Werte.</string>
+    <string name="eversense_documentation_open">Dokumentation öffnen</string>
 </resources>
