@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Ulagrede endringer</string>
     <string name="unsaved_changes_message">Du har ulagrede endringer. Hva vil du gjøre?</string>
     <string name="discard">Forkast</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Forkast</string>
     <string name="ic_dynamic_label_warning">Algoritmen din kan gi dynamisk beregning av IK. Verdiene nedenfor kan bare brukes som reserveløsning ved manglende data, eller bare som referanseverdi</string>
     <string name="isf_dynamic_label_warning">Algoritmen din kan gi dynamisk beregning av ISF. Verdiene nedenfor kan bare brukes som reserveløsning ved manglende data, eller bare som referanseverdi</string>
     <string name="add_time_block">Legg til tidsblokk</string>

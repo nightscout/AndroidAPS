@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Scannez le code pour configurer les codes OTP AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Test Mot-de-Passe-Unique (OTP)</string>
     <string name="smscommunicator_otp_reset_header">Réinitialiser les authentificateurs</string>
-    <string name="smscommunicator_otp_install_info">Sur chaque téléphone suiveur, installez une appli. Authentificateur qui prend en charge les jetons RFC 6238 TOTP. Les applications libres populaires sont:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Sur chaque téléphone suiveur, installez une application d\'authentification qui prend en charge les jetons RFC 6238 TOTP. Les applications gratuites populaires sont :\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">En réinitialisant l\'Authentificateur, vous invalidez tous les authentificateurs déjà configurés. Vous devrez les configurer à nouveau !</string>
     <string name="smscommunicator_otp_verification_ok">Ok</string>
     <string name="smscommunicator_otp_verification_ivalid_size">TAILLE INVALIDE !</string>

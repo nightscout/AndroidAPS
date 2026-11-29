@@ -24,7 +24,7 @@ fun RemoveNeedleCapStep(viewModel: EopatchPatchViewModel) {
             }
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.discard),
+            text = stringResource(app.aaps.core.ui.R.string.discard_device),
             onClick = { viewModel.discardPatchWithCommCheck() }
         )
     ) {

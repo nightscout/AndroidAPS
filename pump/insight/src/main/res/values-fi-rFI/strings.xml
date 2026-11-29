@@ -1,2 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="enable_tbr_over_notification">Ota TBR:n päättymisilmoitus käyttöön\n(pumpun asetus)</string>
+    <string name="disable_tbr_over_notification">Poista TBR:n päättymisilmoitus käytöstä\n(pumpun asetus)</string>
+    <string name="not_paired">Ei yhdistetty pariksi</string>
+    <string name="recovering">Palautetaan yhteyttä</string>
+    <string name="insight_status">Tila</string>
+    <string name="recovery_duration">Palautuksen kesto</string>
+    <string name="last_connected">Viimeksi yhdistetty</string>
+    <string name="start_pump">Käynnistä pumppu</string>
+    <string name="stop_pump">Pysäytä pumppu</string>
+    <string name="started">Käynnistetty</string>
+    <string name="stopped">Pysäytetty</string>
+    <string name="operating_mode">Käyttötila</string>
+    <string name="description_pump_insight_local">Pumppuintegraatio Accu-Chek Insight -pumpuille</string>
+    <string name="not_inserted">Ei asetettu</string>
+    <string name="tdd_bolus">TDD-bolus</string>
+    <string name="tdd_basal">TDD-basaali</string>
+    <string name="multiwave_bolus">Monivaiheinen bolus</string>
+    <string name="searching_for_devices">Etsitään laitteita…</string>
+    <string name="pairing_completed">Pariksi yhdistäminen valmis</string>
+    <string name="code_compare">Täsmäävätkö tässä laitteessa ja pumpussasi näkyvät koodit?</string>
+    <string name="insight_pairing">Insightin pariksi yhdistäminen</string>
+    <string name="insight_local">Accu-Chek Insight</string>
+    <string name="insight_alert_formatter">%1$s: %2$s</string>
+    <string name="tube_changed">Letku vaihdettu</string>
+    <string name="insight_alert_notification_channel">Insight-pumpun hälytykset</string>
+    <string name="disable_vibration">Poista värinä käytöstä manuaalisen boluksen annostelussa</string>
+    <string name="disable_vibration_summary">Bolukselle ja jatketulle bolukselle (vain Insightin laiteohjelmistossa 3.x)</string>
+    <string name="disable_vibration_auto">Poista värinä käytöstä automaattisen boluksen annostelussa</string>
+    <string name="disable_vibration_auto_summary">SMB:lle ja tilapäiselle basaalille TBR-emuloinnin kanssa (vain Insightin laiteohjelmistossa 3.x)</string>
+    <string name="timeout_during_handshake">Aikakatkaisu kättelyn aikana - nollaa Bluetooth</string>
+    <string name="pump_stopped">Pumppu pysäytetty</string>
+    <string name="pump_started">Pumppu käynnistetty</string>
+    <string name="release_software_version">Julkaisuohjelmiston versio</string>
+    <string name="bluetooth_address">Bluetooth-osoite</string>
+    <string name="manufacturing_date">Valmistuspäivä</string>
+    <string name="log_site_changes">Kirjaa kanyylin vaihdot</string>
+    <string name="log_reservoir_changes">Kirjaa säiliön vaihdot</string>
+    <string name="log_tube_changes">Kirjaa letkun vaihdot</string>
+    <string name="log_battery_changes">Kirjaa pariston vaihdot</string>
+    <string name="log_operating_mode_changes">Kirjaa käyttötilan muutokset</string>
+    <string name="log_alerts">Kirjaa hälytykset</string>
+    <string name="enable_tbr_emulation">Ota TBR-emulointi käyttöön</string>
+    <string name="enable_tbr_emulation_summary">Käytä jatkettuja boluksia TBR:ien sijaan, jotta 250 %%:n raja voidaan ohittaa</string>
+    <string name="disconnect_delay">Yhteyden katkaisun viive [s]</string>
+    <string name="max_recovery_duration">Palautuksen enimmäiskesto [s]</string>
+    <string name="min_recovery_duration">Palautuksen vähimmäiskesto [s]</string>
+    <string name="pump_alert">Pumpun hälytys</string>
+    <string name="last_connection">%1$s (%2$s)</string>
+    <string name="unpair">Pura pariliitos</string>
+    <string name="reset_pairing">Nollataanko pariliitoksen tiedot?</string>
+    <string name="reservoir_level">Säiliön taso</string>
+</resources>

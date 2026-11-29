@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Снимите защитную бумагу с блистера патча.</string>
     <string name="carelevo_insulin_refill_step2">2. Протрите резиновую пробку флакона с инсулином спиртовой салфеткой.</string>
     <string name="carelevo_insulin_refill_step3">3. Снимите защитный колпачок с иглы шприца, потянув его прямо.</string>
+    <string name="carelevo_insulin_refill_step4">4. Оттяните поршень шприца назад, чтобы набрать в него примерно 1 мл воздуха.</string>
     <string name="carelevo_insulin_refill_step5">5. Введите шприц с воздухом во флакон с инсулином и выпустите воздух во флакон.</string>
+    <string name="carelevo_insulin_refill_step6">6. Не снимая шприц, переверните флакон и шприц вверх дном и под давлением наполните шприц примерно 1 мл инсулина.</string>
     <string name="carelevo_insulin_refill_step7">7. Введите иглу шприца вертикально в порт заполнения патча (①) до упора. Вытяните поршень до конца вверх, затем отпустите его. Извлеките шприц из порта заполнения.</string>
     <string name="carelevo_insulin_refill_step8">8. Держите шприц вертикально и слегка постучите по нему сбоку, чтобы все пузырьки воздуха собрались вверху.</string>
     <string name="carelevo_insulin_refill_step9">9. Снова введите иглу во флакон с инсулином, выпустите весь воздух во флакон, затем наберите нужное количество инсулина на весь срок использования патча.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Уведомление о малом остатке инсулина</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Уведомление о сроке использования патча</string>
     <string name="carelevo_title_fill_insulin">Заполнение патча инсулином</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Заполните патч инсулином (%1$d–%2$d ед) с учетом срока использования (до 168 часов). Нажмите [Объем заполнения] и укажите заполненный объем.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Заполните патч инсулином (%1$d–%2$d ед) с учетом срока использования (до 168 часов). Затем нажмите [Далее] и укажите объем заполненного инсулина.</string>
     <string name="carelevo_patch_step_1">ШАГ 1.</string>
     <string name="carelevo_patch_step_2">ШАГ 2.</string>
     <string name="carelevo_patch_step_3">ШАГ 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Обработайте место установки</string>
     <string name="carelevo_patch_attach_step1_desc">Тщательно протрите спиртовой салфеткой.</string>
     <string name="carelevo_patch_attach_step2_title">Снимите защитную пленку</string>
-    <string name="carelevo_patch_attach_step2_desc">Извлеките патч из блистера и снимите колпачок иглы.</string>
+    <string name="carelevo_patch_attach_step2_desc">Снимите защитную пленку с клейкой стороны патча.</string>
     <string name="carelevo_patch_attach_step3_title">Прикрепите патч</string>
     <string name="carelevo_patch_attach_step3_desc">Прикрепите патч к коже отмеченной точкой вверх.</string>
     <string name="carelevo_patch_attach_step4_desc">Прикрепив патч, нажмите «Далее».</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Отменить активацию патча?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">При нажатии кнопки [OK] введенные данные будут удалены.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Если найденный ниже патч правильный, нажмите кнопку «Подтвердить».</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Игла введена, аппликатор снят</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Игла введена. Снимите аппликатор.</string>
     <string name="carelevo_dialog_connect_detached">Аппликатор снят</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Нажмите на захваты с обеих сторон аппликатора, чтобы отсоединить его от патча,\nзатем нажмите кнопку `Аппликатор снят`. Начнется подача инсулина.</string>
     <!-- Connection -->

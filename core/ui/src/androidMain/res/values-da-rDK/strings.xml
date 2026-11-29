@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Ikke-gemte ændringer</string>
     <string name="unsaved_changes_message">Du har ændringer, der ikke er gemt. Hvad vil du gøre?</string>
     <string name="discard">Kassér</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Kassér</string>
     <string name="ic_dynamic_label_warning">Din algoritme kan beregne IC dynamisk. Værdierne nedenfor bruges kun som reserve, hvis data mangler, eller kun som referenceværdi</string>
     <string name="isf_dynamic_label_warning">Din algoritme kan beregne ISF dynamisk. Værdierne nedenfor bruges kun som reserve, hvis der mangler data, eller kun som referenceværdi</string>
     <string name="add_time_block">Tilføj tidsblok</string>

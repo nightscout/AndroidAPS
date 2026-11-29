@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Αφαιρέστε το προστατευτικό χαρτί από τη συσκευασία (blister) του Patch.</string>
     <string name="carelevo_insulin_refill_step2">2. Απολυμάνετε το λαστιχένιο καπάκι του φιαλιδίου ινσουλίνης με μαντηλάκι οινοπνεύματος.</string>
     <string name="carelevo_insulin_refill_step3">3. Αφαιρέστε το προστατευτικό καπάκι της βελόνας από τη σύριγγα ινσουλίνης, τραβώντας το ευθεία προς τα έξω.</string>
+    <string name="carelevo_insulin_refill_step4">4. Τραβήξτε προς τα πίσω το έμβολο της σύριγγας για να τη γεμίσετε με περίπου 1 ml αέρα.</string>
     <string name="carelevo_insulin_refill_step5">5. Βάλτε τη σύριγγα με τον αέρα στο φιαλίδιο ινσουλίνης και εγχύστε τον αέρα μέσα στο φιαλίδιο.</string>
+    <string name="carelevo_insulin_refill_step6">6. Με τη σύριγγα ακόμα μέσα, γυρίστε ανάποδα το φιαλίδιο και τη σύριγγα μαζί και χρησιμοποιήστε την πίεση για να γεμίσετε τη σύριγγα με περίπου 1 ml ινσουλίνης.</string>
     <string name="carelevo_insulin_refill_step7">7. Βάλτε τη βελόνα της σύριγγας κάθετα στη θύρα πλήρωσης ινσουλίνης του Patch (①), μέχρι να φτάσει στον πάτο. Τραβήξτε το έμβολο τελείως προς τα πάνω και μετά αφήστε το. Βγάλτε τη σύριγγα από τη θύρα πλήρωσης.</string>
     <string name="carelevo_insulin_refill_step8">8. Κρατήστε τη σύριγγα όρθια και χτυπήστε ελαφρά το πλάι της, ώστε όλες οι φυσαλίδες αέρα να μαζευτούν στην κορυφή.</string>
     <string name="carelevo_insulin_refill_step9">9. Βάλτε ξανά τη βελόνα στο φιαλίδιο ινσουλίνης, σπρώξτε όλο τον αέρα μέσα στο φιαλίδιο και μετά τραβήξτε την ακριβή ποσότητα ινσουλίνης που θα χρησιμοποιήσετε για όλη τη διάρκεια χρήσης του Patch.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Ρύθμιση ειδοποίησης χαμηλής ινσουλίνης</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Ρύθμιση ειδοποίησης χρήσης Patch</string>
     <string name="carelevo_title_fill_insulin">Γέμισμα Patch με ινσουλίνη</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Γεμίστε το Patch με ινσουλίνη (%1$d–%2$d U), με βάση τη διάρκεια χρήσης (έως 168 ώρες). Πατήστε [Ποσότητα πλήρωσης] για την ινσουλίνη που γεμίσατε.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Γεμίστε το Patch με ινσουλίνη (%1$d–%2$d U), με βάση τη διάρκεια χρήσης (έως 168 ώρες). Στη συνέχεια πατήστε [Επόμενο] και ορίστε την ποσότητα ινσουλίνης που γεμίσατε.</string>
     <string name="carelevo_patch_step_1">ΒΗΜΑ 1.</string>
     <string name="carelevo_patch_step_2">ΒΗΜΑ 2.</string>
     <string name="carelevo_patch_step_3">ΒΗΜΑ 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Απολύμανση σημείου Patch</string>
     <string name="carelevo_patch_attach_step1_desc">Καθαρίστε καλά με ένα μαντηλάκι οινοπνεύματος.</string>
     <string name="carelevo_patch_attach_step2_title">Αφαίρεση προστατευτικής ταινίας</string>
-    <string name="carelevo_patch_attach_step2_desc">Βγάλτε το Patch από τη συσκευασία και αφαιρέστε το καπάκι της βελόνας.</string>
+    <string name="carelevo_patch_attach_step2_desc">Αφαιρέστε την προστατευτική ταινία από την κολλητική πλευρά του Patch.</string>
     <string name="carelevo_patch_attach_step3_title">Τοποθέτηση Patch</string>
     <string name="carelevo_patch_attach_step3_desc">Κολλήστε το Patch στο δέρμα σας με τη σημειωμένη κουκκίδα προς τα πάνω.</string>
     <string name="carelevo_patch_attach_step4_desc">Μετά την τοποθέτηση του Patch, πατήστε Επόμενο.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Ακύρωση ενεργοποίησης του Patch;</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Πατώντας το κουμπί [OK] θα απορριφθούν όσα εισαγάγατε.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Αν το Patch που εντοπίστηκε παρακάτω είναι το σωστό, πατήστε το κουμπί Επιβεβαίωση.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Η εισαγωγή της βελόνας και η αφαίρεση του εφαρμογέα ολοκληρώθηκαν</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Η βελόνα εισήχθη. Αφαιρέστε τον εφαρμογέα.</string>
     <string name="carelevo_dialog_connect_detached">Ο εφαρμογέας αφαιρέθηκε</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Πιέστε τις λαβές και στις δύο πλευρές του εφαρμογέα για να τον αποσπάσετε από το Patch,\nκαι μετά πατήστε το κουμπί `Ο εφαρμογέας αφαιρέθηκε`. Θα ξεκινήσει η χορήγηση ινσουλίνης.</string>
     <!-- Connection -->

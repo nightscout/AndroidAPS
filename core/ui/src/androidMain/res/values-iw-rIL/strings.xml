@@ -1051,6 +1051,7 @@
     <string name="unsaved_changes">שינויים שלא נשמרו</string>
     <string name="unsaved_changes_message">יש שינויים שלא נשמרו. מה ברצונכם לעשות?</string>
     <string name="discard">השלכה</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">השלכה</string>
     <string name="ic_dynamic_label_warning">האלגוריתם יכול לחשב IC באופן דינמי. הערכים שלמטה ישמשו רק כגיבוי כאשר חסרים נתונים, או כערכי ייחוס בלבד</string>
     <string name="isf_dynamic_label_warning">האלגוריתם יכול לחשב ISF באופן דינמי. הערכים שלמטה ישמשו רק כגיבוי כאשר חסרים נתונים או כערכי ייחוס</string>
     <string name="add_time_block">הוספת מקטע זמן</string>

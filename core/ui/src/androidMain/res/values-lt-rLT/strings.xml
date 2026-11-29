@@ -1054,6 +1054,7 @@
     <string name="unsaved_changes">Neišsaugoti pakeitimai</string>
     <string name="unsaved_changes_message">Turite neišsaugotų pakeitimų. Ką norėtumėte daryti?</string>
     <string name="discard">Pašalinti</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Pašalinti</string>
     <string name="ic_dynamic_label_warning">Algoritmas gali dinamiškai apskaičiuoti IA. Žemiau esančios reikšmės naudojamos tik kaip atsarginės, jei trūksta duomenų, arba tik kaip orientacinės reikšmės</string>
     <string name="isf_dynamic_label_warning">Algoritmas gali dinamiškai apskaičiuoti JIF reikšmę. Pateiktos reikšmės naudojamos tik kaip atsarginis variantas, jei trūksta duomenų</string>
     <string name="add_time_block">Pridėti laiko intervalą</string>

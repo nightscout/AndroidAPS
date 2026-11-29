@@ -21,7 +21,7 @@ internal fun RemoveNeedleCapStepPreview() {
 private fun RemoveNeedleCapStep_Content() {
     WizardStepLayout(
         primaryButton = WizardButton(text = stringResource(app.aaps.core.ui.R.string.next), onClick = {}),
-        secondaryButton = WizardButton(text = stringResource(app.aaps.core.ui.R.string.discard), onClick = {})
+        secondaryButton = WizardButton(text = stringResource(app.aaps.core.ui.R.string.discard_device), onClick = {})
     ) {
         Text(text = stringResource(R.string.patch_remove_needle_cap), style = MaterialTheme.typography.titleLarge)
         Text(text = stringResource(R.string.patch_remove_needle_cap_desc_1), style = MaterialTheme.typography.bodyMedium)

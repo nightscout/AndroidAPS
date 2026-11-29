@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Kaydedilmemiş değişiklikler</string>
     <string name="unsaved_changes_message">Kaydedilmemiş değişiklikleriniz var. Ne yapmak istersiniz?</string>
     <string name="discard">Çıkar</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Çıkar</string>
     <string name="ic_dynamic_label_warning">Algoritmanız IC\'yi dinamik olarak hesaplayabilir. Aşağıdaki değerler yalnızca eksik veri durumunda yedek olarak veya yalnızca referans değeri olarak kullanılabilir</string>
     <string name="isf_dynamic_label_warning">Algoritmanız İDF\'nizi dinamik olarak hesaplayabilir. Aşağıdaki değerler yalnızca eksik veri olması durumunda bir geri dönüş olarak veya yalnızca bir referans değeri olarak kullanılabilir</string>
     <string name="add_time_block">Zaman bloğu ekle</string>
