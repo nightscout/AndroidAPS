@@ -319,7 +319,8 @@ class EversenseHttp365Util {
                 return UploadOutcome(success = false, error = "no valid access token")
             }
             return try {
-                val sensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId ?: ""
+                val rawSensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId.orEmpty()
+                val sensorId = if (rawSensorId.length >= 16) rawSensorId.chunked(2).take(8).reversed().joinToString("").uppercase() else rawSensorId
                 val tzOffsetSec = BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()) / 1000
                 val offsetBytes = Base64.encode(EversenseDmsBinaryCodec.int32LE(tzOffsetSec))
                 val sgBytes = EversenseDmsBinaryCodec.buildSgBytes(readings)
@@ -333,13 +334,14 @@ class EversenseHttp365Util {
 
                 val reply = DmsHttpClient.post("${effectiveCareBaseUrl(getState(preferences))}api/care/PutDeviceEvents", jsonBody, token, tolerantBody = true)
                 val responseCode = reply.status
-                if (responseCode >= 400) {
-                    val error = reply.body
-                    aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed — status: $responseCode")
-                    aapsLogger.debug(LTag.BGSOURCE) { "Cloud response body: $error" }
-                    UploadOutcome(success = false, httpStatus = responseCode, responseBody = error)
+                val responseBody = reply.body
+                val rejected = responseBody.contains("[-1") || responseBody.contains("-1,")
+                if (responseCode >= 400 || rejected) {
+                    if (responseCode == 401) DmsAccessTokens.clear(preferences)
+                    val error = if (rejected) "DMS rejected device events" else "HTTP $responseCode"
+                    aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed: $error")
+                    UploadOutcome(success = false, httpStatus = responseCode, responseBody = responseBody, error = error)
                 } else {
-                    val responseBody = reply.body
                     aapsLogger.info(LTag.BGSOURCE, "PutDeviceEvents success — status: $responseCode, readings: ${readings.size}")
                     aapsLogger.debug(LTag.BGSOURCE) { "Cloud response body: $responseBody" }
                     UploadOutcome(
@@ -355,6 +357,20 @@ class EversenseHttp365Util {
             } catch (e: Exception) {
                 aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents exception: $e")
                 UploadOutcome(success = false, error = e.toString())
+            }
+        }
+
+
+        suspend fun putAppValues(aapsLogger: AAPSLogger, preferences: EversenseStore, appVersion: String) {
+            val body = dmsAppValues(appVersion) ?: return
+            try {
+                val token = getOrRefreshToken(aapsLogger, preferences) ?: return
+                val reply = DmsHttpClient.post("${effectiveCareBaseUrl(getState(preferences))}api/care/PutAppValues", body, token, readBody = false)
+                if (reply.status !in 200..299) aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: HTTP ${reply.status}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: ${e::class.simpleName}")
             }
         }
 

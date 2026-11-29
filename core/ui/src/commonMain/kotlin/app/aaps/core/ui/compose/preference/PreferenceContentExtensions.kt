@@ -72,6 +72,7 @@ fun LazyListScope.addPreferenceSubScreenDef(
                 sectionState = sectionState,
                 visibilityContext = visibilityContext
             )
+            def.content?.invoke()
         }
     }
 }
@@ -100,7 +101,7 @@ private fun RenderPreferenceItems(
             }
 
             is PreferenceSubScreenDef -> {
-                val shouldShow = shouldShowSubScreenInline(
+                val shouldShow = shouldShowPreferenceSubScreen(
                     subScreen = item,
                     visibilityContext = visibilityContext
                 )
@@ -119,20 +120,15 @@ private fun RenderPreferenceItems(
                         insideCard = true
                     )
 
-                    // Content without card wrapper
                     if (isSubExpanded) {
-                        if (item.items.isNotEmpty()) {
-                            val theme = LocalPreferenceTheme.current
-                            Column(
-                                modifier = Modifier.padding(start = theme.nestedContentIndent)
-                            ) {
-                                AdaptivePreferenceList(
-                                    items = item.items,
-                                    onShowMessage = onShowMessage,
-                                    visibilityContext = visibilityContext,
-                                    onNavigateToSubScreen = null // Nested subscreens not supported here
-                                )
-                            }
+                        val theme = LocalPreferenceTheme.current
+                        Column(Modifier.padding(start = theme.nestedContentIndent)) {
+                            AdaptivePreferenceList(
+                                items = item.items,
+                                onShowMessage = onShowMessage,
+                                visibilityContext = visibilityContext
+                            )
+                            item.content?.invoke()
                         }
                     }
                 }
@@ -146,7 +142,7 @@ private fun RenderPreferenceItems(
  * Used in inline rendering context (AllPreferencesScreen).
  */
 @Composable
-private fun shouldShowSubScreenInline(
+internal fun shouldShowPreferenceSubScreen(
     subScreen: PreferenceSubScreenDef,
     visibilityContext: VisibilityContext?
 ): Boolean {

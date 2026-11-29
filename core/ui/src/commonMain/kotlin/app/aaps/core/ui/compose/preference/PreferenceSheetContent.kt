@@ -58,12 +58,14 @@ fun PreferenceSheetContent(
                     collapsible = false
                 ) {
                     AdaptivePreferenceList(items = settingsDef.items, visibilityContext = visibilityContext)
+                    settingsDef.content?.invoke()
                 }
             } else {
                 // Mixed defs: render any loose keys first (no card), then a collapsible card per group.
                 val looseKeys = settingsDef.items.filterNot { it is PreferenceSubScreenDef }
                 if (looseKeys.isNotEmpty()) AdaptivePreferenceList(items = looseKeys, visibilityContext = visibilityContext)
                 groups.forEach { group ->
+                    if (!shouldShowPreferenceSubScreen(group, visibilityContext)) return@forEach
                     var expanded by remember(group.key) { mutableStateOf(false) }
                     CollapsibleCardSectionContent(
                         title = group.title,
@@ -72,6 +74,7 @@ fun PreferenceSheetContent(
                         icon = group.icon
                     ) {
                         AdaptivePreferenceList(items = group.items, visibilityContext = visibilityContext)
+                        group.content?.invoke()
                     }
                 }
             }

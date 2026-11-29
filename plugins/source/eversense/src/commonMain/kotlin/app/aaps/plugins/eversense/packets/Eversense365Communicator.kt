@@ -2,6 +2,7 @@ package app.aaps.plugins.eversense.packets
 
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.connection.EversenseLink
+import app.aaps.plugins.eversense.protocol.GlucoseDecoders
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.storage.EversenseStore
 import kotlinx.coroutines.CancellationException
@@ -9,6 +10,8 @@ import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseType
+import app.aaps.plugins.eversense.models.E365GlucoseSync
+import app.aaps.plugins.eversense.models.E365LiveReading
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.packets.e365.GetActiveAlarmsPacket
@@ -33,107 +36,145 @@ class Eversense365Communicator {
 
         private var sensorIdLength = 10
 
-        // The transmitter's history log and its "current glucose" characteristic timestamp the
-        // same physical measurement a few seconds apart (log entry first, live characteristic a
-        // moment later) - on a fast, already-connected keep-alive round trip that gap is usually
-        // too small for the log to have caught up yet, but after a slower full reconnect (BLE
-        // connect + service discovery + auth) there's enough elapsed time for the log to already
-        // contain it. The backfill filter below excludes any history entry within this tolerance
-        // of the live reading's timestamp so it isn't double-counted as a distinct reading -
-        // comfortably under the ~5-minute reading cadence, so a real gap still backfills correctly.
-        //
-        // The same slip happens at the OTHER end too: the history log can timestamp a reading we
-        // already stored last cycle (previousGlucoseDatetime) a second or two later than the live
-        // characteristic did back then. A bare ">" comparison against previousGlucoseDatetime has
-        // zero tolerance for that, so the already-seen reading re-backfills as "new" the moment the
-        // log catches up to it. Apply the same tolerance on this end too.
-        private val BACKFILL_DEDUP_TOLERANCE_MS = 90_000L
+        private const val LOG_PAGE_SIZE = 20
+        private const val MAX_PENDING_LIVE_READINGS = 288
+        private const val liveMaxAgeMs = 6 * 60_000L
+        private const val futureToleranceMs = PacketTime.MAX_AHEAD_MS
+        private const val logMatchToleranceMs = 90_000L
+        private const val samplingIntervalMs = 5 * 60_000L
 
         suspend fun readGlucose(gatt: EversenseLink, preferences: EversenseStore, watchers: List<EversenseWatcher>) {
-            val stateJson = preferences.getString(StorageKeys.STATE, null) ?: "{}"
-            val state = JSON.decodeFromString<EversenseState>(stateJson)
-            // A last reading dated in the future (stored before this check existed) would refuse every real one
-            if (PacketTime.isAhead(state.recentGlucoseDatetime)) state.recentGlucoseDatetime = 0L
-
-            val glucoseData = gatt.writePacket<GetGlucoseDataPacket.Response>(GetGlucoseDataPacket(sensorIdLength))
-            if (PacketTime.isAhead(glucoseData.datetime)) {
-                gatt.aapsLogger.warn(LTag.BGSOURCE, "Glucose reading dated in the future, not taken - reading: ${glucoseData.datetime}, now: ${PacketTime.nowMillis()}")
-                return
+            val state = JSON.decodeFromString<EversenseState>(preferences.getString(StorageKeys.STATE, null) ?: "{}")
+            val now = PacketTime.nowMillis()
+            val savedSync = state.e365GlucoseSync
+            val sameTransmitter = savedSync.transmitter == state.transmitterSerialNumber
+            var sync = if (sameTransmitter) savedSync else E365GlucoseSync(transmitter = state.transmitterSerialNumber)
+            val previousTime = state.recentGlucoseDatetime.takeIf {
+                (sameTransmitter || savedSync.transmitter.isEmpty()) && it in 1..(now + futureToleranceMs)
+            } ?: 0L
+            if (savedSync.transmitter.isEmpty() && sync.lastRecord == null && sync.initialGlucoseDatetime == null &&
+                previousTime > 0 && state.sensorId.isNotEmpty()
+            ) {
+                sync = sync.copy(liveReadings = listOf(E365LiveReading(previousTime, state.recentGlucoseValue, state.sensorId)))
             }
-            if (glucoseData.datetime <= state.recentGlucoseDatetime) {
-                gatt.aapsLogger.warn(LTag.BGSOURCE, "Glucose data is still recent after reading - currentReading: ${glucoseData.datetime}, lastReading: ${state.recentGlucoseDatetime}")
-                return
+            if (sync.lastRecord == null && sync.initialGlucoseDatetime == null) {
+                sync = sync.copy(initialGlucoseDatetime = previousTime)
+                state.e365GlucoseSync = sync
+                saveState(preferences, state)
             }
 
-            var currentGlucose = glucoseData.glucoseInMgDl
+            val live = try {
+                gatt.writePacket<GetGlucoseDataPacket.Response>(GetGlucoseDataPacket(sensorIdLength))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                gatt.aapsLogger.warn(LTag.BGSOURCE, "Could not read current glucose: $e")
+                null
+            }
+            if (live != null && live.glucoseInMgDl in GlucoseDecoders.MIN_GLUCOSE..449 &&
+                live.datetime in (now - liveMaxAgeMs)..(now + futureToleranceMs) &&
+                (live.datetime > previousTime || (previousTime > now && live.datetime <= now) ||
+                    (state.sensorId.isNotEmpty() && live.sensorId != state.sensorId))
+            ) {
+                state.recentGlucoseDatetime = live.datetime
+                state.recentGlucoseValue = live.glucoseInMgDl
+                state.lastGlucoseRaw = live.glucoseInMgDl
+                state.sensorSignalStrength = live.signalStrength
+                state.sensorId = live.sensorId
+                val marker = E365LiveReading(live.datetime, live.glucoseInMgDl, live.sensorId)
+                sync = sync.copy(liveReadings = (sync.liveReadings + marker).takeLast(MAX_PENDING_LIVE_READINGS))
+                // Hand off the usable value before any optional log command can end this link.
+                state.e365GlucoseSync = sync
+                saveState(preferences, state)
+                watchers.forEach {
+                    it.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(live.glucoseInMgDl, live.datetime, live.trend, live.sensorId)))
+                }
+            }
 
-            val result = mutableListOf<EversenseCGMResult>()
-            val previousGlucoseDatetime = state.recentGlucoseDatetime
-            state.recentGlucoseDatetime = glucoseData.datetime
-            state.recentGlucoseValue = currentGlucose
-            state.lastGlucoseRaw = glucoseData.glucoseInMgDl
-            state.sensorSignalStrength = glucoseData.signalStrength
-            gatt.aapsLogger.debug(LTag.BGSOURCE) { "Sensor signal strength from glucose packet: ${glucoseData.signalStrength}" }
+            try {
+                syncGlucoseLog(gatt, preferences, watchers, state, sync, previousTime, now)
+                syncCalibrationLog(gatt, preferences, state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                gatt.aapsLogger.warn(LTag.BGSOURCE, "Could not sync transmitter logs: $e")
+            }
 
-            state.sensorId = glucoseData.sensorId
+            watchers.forEach { it.onStateChanged(state) }
+        }
 
-            result += EversenseCGMResult(
-                glucoseInMgDl = currentGlucose,
-                datetime = glucoseData.datetime,
-                trend = glucoseData.trend,
-                sensorId = glucoseData.sensorId,
-                rawResponseHex = glucoseData.rawResponseHex
+        private suspend fun syncGlucoseLog(
+            gatt: EversenseLink,
+            preferences: EversenseStore,
+            watchers: List<EversenseWatcher>,
+            state: EversenseState,
+            sync: E365GlucoseSync,
+            previousTime: Long,
+            now: Long
+        ) {
+            val range = gatt.writePacket<GetLogRangePacket365.Response>(GetLogRangePacket365(LogType.GLUCOSE))
+            if (range.rangeFrom < 0 || range.rangeTo < range.rangeFrom) return
+
+            val cursor = sync.lastRecord?.takeIf { it <= range.rangeTo }
+            if (cursor == range.rangeTo) return
+            val initialTime = sync.initialGlucoseDatetime ?: previousTime
+            val initialLookback = if (initialTime > 0) {
+                ((now - initialTime).coerceAtLeast(0) / samplingIntervalMs + 2).coerceAtMost(range.rangeTo.toLong())
+            } else (LOG_PAGE_SIZE - 1).toLong()
+            val from = maxOf(range.rangeFrom, cursor?.plus(1) ?: (range.rangeTo - initialLookback).toInt())
+            val to = minOf(range.rangeTo.toLong(), from.toLong() + LOG_PAGE_SIZE - 1).toInt()
+            if (cursor == null) {
+                // Keep the initial position even if the first page times out.
+                state.e365GlucoseSync = sync.copy(lastRecord = from - 1, initialGlucoseDatetime = null)
+                saveState(preferences, state)
+            }
+            val page = gatt.writePacket<GetGlucoseLogValuesPacket.Response>(
+                GetGlucoseLogValuesPacket(from, to, sensorIdLength)
             )
 
-            // Read last calibration entry for DMS upload (must run while GATT is connected)
-            try {
-                val calibLogRange = gatt.writePacket<GetLogRangePacket365.Response>(
-                    GetLogRangePacket365(LogType.CALIBRATIONS)
-                )
-                if (calibLogRange.rangeTo > calibLogRange.rangeFrom) {
-                    val calibFrom = maxOf(calibLogRange.rangeTo - 1, calibLogRange.rangeFrom)
-                    val calibHistory = gatt.writePacket<GetCalibrationLogValuesPacket.Response>(
-                        GetCalibrationLogValuesPacket(from = calibFrom, to = calibLogRange.rangeTo)
+            // Only acknowledge consecutive records. A missing or truncated response leaves the
+            // next record eligible for the next sync, even after a newer live reading arrives.
+            val received = page.recordNumbers.toSet()
+            val lastRecord = (from..to).takeWhile { it in received }.lastOrNull() ?: return
+            val remainingMarkers = sync.liveReadings.toMutableList()
+            val readings = page.glucoseHistory
+                .filter { (it.recordNumber ?: -1) in from..lastRecord && it.valueInMgDl in GlucoseDecoders.MIN_GLUCOSE..449 && it.datetime in 1..(now + futureToleranceMs) }
+                .distinctBy { it.recordNumber }
+                .sortedBy { it.recordNumber }
+                .map { item ->
+                    val matchingLive = remainingMarkers.singleOrNull {
+                        it.sensorId.equals(item.sensorId, ignoreCase = true) && it.glucoseInMgDl == item.valueInMgDl &&
+                            abs(it.datetime - item.datetime) <= logMatchToleranceMs
+                    }
+                    if (matchingLive != null) remainingMarkers.remove(matchingLive)
+                    EversenseCGMResult(
+                        glucoseInMgDl = item.valueInMgDl,
+                        datetime = item.datetime,
+                        trend = item.trend,
+                        sensorId = item.sensorId,
+                        rawResponseHex = item.rawResponseHex,
+                        recordNumber = item.recordNumber,
+                        cloudOnly = matchingLive != null
                     )
-                    state.calibrationHistory = calibHistory.calibrationHistory
-                    gatt.aapsLogger.debug(LTag.BGSOURCE) { "Calibration: ${calibHistory.count} entries read (range $calibFrom..${calibLogRange.rangeTo})" }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                gatt.aapsLogger.warn(LTag.BGSOURCE, "Could not read calibration history: $e")
-            }
+            if (readings.isNotEmpty()) watchers.forEach { it.onCGMRead(EversenseType.EVERSENSE_365, readings) }
 
-            // Read glucose history for backfill — use previousGlucoseDatetime so gap readings are included
-            try {
-                val logRange = gatt.writePacket<GetLogRangePacket365.Response>(GetLogRangePacket365(LogType.GLUCOSE))
-                val range = app.aaps.plugins.eversense.util.RangeCalculator.calculateGlucoseRange(
-                    logRange.rangeFrom, logRange.rangeTo, previousGlucoseDatetime
-                )
-                val history = gatt.writePacket<GetGlucoseLogValuesPacket.Response>(
-                    GetGlucoseLogValuesPacket(from = range.from, to = range.to, sensorIdLength = sensorIdLength)
-                )
-                val backfill = history.glucoseHistory
-                    .filter { it.datetime > previousGlucoseDatetime + BACKFILL_DEDUP_TOLERANCE_MS && it.datetime < glucoseData.datetime - BACKFILL_DEDUP_TOLERANCE_MS }
-                    .map { item -> EversenseCGMResult(glucoseInMgDl = item.valueInMgDl, datetime = item.datetime, trend = item.trend, rawResponseHex = item.rawResponseHex) }
-                if (backfill.isNotEmpty()) {
-                    result.addAll(0, backfill)
-                    gatt.aapsLogger.debug(LTag.BGSOURCE) { "Backfill: added ${backfill.size} historical readings" }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                gatt.aapsLogger.warn(LTag.BGSOURCE, "Could not read glucose history: $e")
-            }
+            state.e365GlucoseSync = sync.copy(lastRecord = lastRecord, initialGlucoseDatetime = null, liveReadings = remainingMarkers)
+            saveState(preferences, state)
+        }
 
-            preferences.edit(commit = true) {
-                putString(StorageKeys.STATE, JSON.encodeToString(state))
-            }
+        private suspend fun syncCalibrationLog(gatt: EversenseLink, preferences: EversenseStore, state: EversenseState) {
+            val range = gatt.writePacket<GetLogRangePacket365.Response>(GetLogRangePacket365(LogType.CALIBRATIONS))
+            if (range.rangeTo <= range.rangeFrom) return
+            val history = gatt.writePacket<GetCalibrationLogValuesPacket.Response>(
+                GetCalibrationLogValuesPacket(from = maxOf(range.rangeTo - 1, range.rangeFrom), to = range.rangeTo)
+            )
+            state.calibrationHistory = history.calibrationHistory
+            saveState(preferences, state)
+        }
 
-            run {
-                watchers.forEach { it.onCGMRead(EversenseType.EVERSENSE_365, result) }
-                watchers.forEach { it.onStateChanged(state) }
-            }
+        private fun saveState(preferences: EversenseStore, state: EversenseState) {
+            preferences.edit(commit = true) { putString(StorageKeys.STATE, JSON.encodeToString(state)) }
         }
 
         suspend fun fullSync(gatt: EversenseLink, preferences: EversenseStore, watchers: List<EversenseWatcher>, force: Boolean = false) {
@@ -165,7 +206,10 @@ class Eversense365Communicator {
                 state.firmwareVersion = sensorInformation.version
                 state.extFirmwareVersion = sensorInformation.extVersion
                 state.transmitterSerialNumber = sensorInformation.serialNumber
+                state.transmitterSerialDeviceId = gatt.deviceId
                 state.transmitterName = sensorInformation.transmitterName
+                state.sensorSerialNumber = sensorInformation.sensorSerialNumber
+                state.sensorSerialDeviceId = gatt.deviceId
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Transmitter serialNumber='${sensorInformation.serialNumber}' transmitterName='${sensorInformation.transmitterName}'" }
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Firmware version: ${sensorInformation.version} / ${sensorInformation.extVersion}" }
 

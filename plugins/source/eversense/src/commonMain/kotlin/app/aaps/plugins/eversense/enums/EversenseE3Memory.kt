@@ -4,6 +4,7 @@ enum class EversenseE3Memory(private val address: Long) {
     BatteryPercentage(0x0000_0406),
     CalibrationReadiness(0x0000_0137),
     IsOneCalibration(0x0000_0496),
+    LinkedSensorId(0x0000_088C),
     SensorInsertionDate(0x0000_0890),
     CalibrationPhase(0x0000_089C),
     SensorInsertionTime(0x0000_0892),
@@ -14,6 +15,11 @@ enum class EversenseE3Memory(private val address: Long) {
     TransmitterSoftwareVersionExt(0x0000_00A2),
     MmaFeatures(0x0000_040C),
     AppVersion(0x0000_0B4B),
+    HighGlucoseAlarmEnabled(0x0000_1029),
+    LowGlucoseTarget(0x0000_1102),
+    HighGlucoseTarget(0x0000_1104),
+    LowGlucoseAlarm(0x0000_110A),
+    HighGlucoseAlarm(0x0000_110C),
     BleDisconnect(0x0000_08B2);
 
     fun getRequestData(): ByteArray {

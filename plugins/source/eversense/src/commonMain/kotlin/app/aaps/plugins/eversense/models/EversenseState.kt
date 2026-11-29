@@ -25,8 +25,23 @@ class EversenseState {
     var mmaFeatures: Int = 0
     var extFirmwareVersion: String = ""
     var transmitterSerialNumber: String = ""
+    // The paired device that reported this serial, so a previous transmitter's serial is not shown after pairing.
+    var transmitterSerialDeviceId: String? = null
+    var sensorSerialNumber: String? = null
+    var sensorSerialDeviceId: String? = null
     var transmitterName: String = ""
     var sensorId: String = ""
     var calibrationHistory: List<CalibrationHistoryItem> = emptyList()
+    var e365GlucoseSync: E365GlucoseSync = E365GlucoseSync()
 }
 
+@Serializable
+data class E365GlucoseSync(
+    val transmitter: String = "",
+    val lastRecord: Int? = null,
+    val initialGlucoseDatetime: Long? = null,
+    val liveReadings: List<E365LiveReading> = emptyList()
+)
+
+@Serializable
+data class E365LiveReading(val datetime: Long, val glucoseInMgDl: Int, val sensorId: String)

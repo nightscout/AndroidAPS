@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.PluginTab
@@ -56,8 +55,8 @@ internal class EversenseComposeContent(private val title: String) : ComposablePl
         var wizardOpen by remember { mutableStateOf(false) }
         var placementOpen by remember { mutableStateOf(false) }
         // start() before the wizard is shown, so it never sees the "finished" of the last run
-        val openWizard = { signInOnly: Boolean ->
-            pairingViewModel.start(signInOnly)
+        val openWizard = {
+            pairingViewModel.start(signInOnly = false)
             wizardOpen = true
         }
 
@@ -83,8 +82,7 @@ internal class EversenseComposeContent(private val title: String) : ComposablePl
                         setToolbarConfig = setToolbarConfig,
                         onNavigateBack = onNavigateBack,
                         onSettings = onSettings,
-                        onPair = { openWizard(false) },
-                        onSignInAgain = { openWizard(true) },
+                        onPair = openWizard,
                         onPlacement = { placementOpen = true }
                     )
                 },
@@ -110,7 +108,6 @@ private fun EversenseStatusTab(
     onNavigateBack: () -> Unit,
     onSettings: (() -> Unit)?,
     onPair: () -> Unit,
-    onSignInAgain: () -> Unit,
     onPlacement: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -134,7 +131,6 @@ private fun EversenseStatusTab(
     EversenseStatusContent(
         state = state,
         onPair = onPair,
-        onSignInAgain = onSignInAgain,
         onUnpair = viewModel::unpair,
         onSync = viewModel::onSyncClick,
         // The AAPS calibration dialog: the master hands the value to EversensePlugin.calibrate()
@@ -145,21 +141,19 @@ private fun EversenseStatusTab(
 
 /**
  * The status tab without its view model, so that a test can show it. The pumps' own layout: the banner, the value
- * rows, the picture, and the buttons at the bottom. The pairing (pair, sign in, unpair) is in the buttons, as a pump's
- * "Pair" and "Unpair" are.
+ * rows, the picture, and the buttons at the bottom. Pairing and unpairing manage the transmitter.
  */
 @Composable
 internal fun EversenseStatusContent(
     state: EversenseStatusViewModel.UiState,
     onPair: () -> Unit,
-    onSignInAgain: () -> Unit,
     onUnpair: () -> Unit,
     onSync: () -> Unit,
     onCalibrate: () -> Unit,
     onPlacement: () -> Unit
 ) {
     var confirmUnpair by remember { mutableStateOf(false) }
-    val paired = state.attention != CgmAttention.NOT_PAIRED
+    val paired = state.transmitter != null
     val unpair = ScreenAction(stringResource(EversenseStrings.eversense_unpair), onClick = { confirmUnpair = true })
     val primaryActions =
         if (paired) listOf(
@@ -169,15 +163,8 @@ internal fun EversenseStatusContent(
             ScreenAction(stringResource(EversenseStrings.eversense_calibration_action), onClick = onCalibrate),
             ScreenAction(stringResource(EversenseStrings.eversense_placement_title), onClick = onPlacement)
         ) else emptyList()
-    val managementActions = when (state.attention) {
-        CgmAttention.NOT_PAIRED     -> listOf(ScreenAction(stringResource(EversenseStrings.eversense_pair_title), onClick = onPair))
-        CgmAttention.SIGN_IN_FAILED -> listOf(ScreenAction(stringResource(EversenseStrings.eversense_sign_in_again), onClick = onSignInAgain), unpair)
-        // An E3 used without a login can still sign in
-        null                        -> listOfNotNull(
-            if (!state.signedIn) ScreenAction(stringResource(EversenseStrings.eversense_sign_in), onClick = onSignInAgain) else null,
-            unpair
-        )
-    }
+    val managementActions = if (paired) listOf(unpair)
+    else listOf(ScreenAction(stringResource(EversenseStrings.eversense_pair_title), onClick = onPair))
 
     PumpOverviewScreen(
         state = PumpOverviewUiState(

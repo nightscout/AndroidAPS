@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The Eversense pairing wizard, as a pump's: before you start, the account, the transmitter, the connection. Opened
- * at the account step alone to sign in again after the server refused the stored login.
+ * at the account step alone from the Eversense settings.
  */
 // Registered in EversenseRegistration. Unscoped, so each wizard gets its own.
 @Stable
@@ -67,6 +67,7 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
         _state.value = UiState(
             step = if (signInOnly) Step.ACCOUNT else Step.BEFORE,
             signInOnly = signInOnly,
+            username = if (signInOnly) account.value?.username.orEmpty() else "",
             model = account.value?.model ?: EversenseModel.E3.takeIf { pairing.withoutSignIn.value }
         )
     }
