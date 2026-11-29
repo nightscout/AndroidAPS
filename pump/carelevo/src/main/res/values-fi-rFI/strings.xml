@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
+    <string name="carelevo_description">Carelevo-pumpun integrointi</string>
     <string name="carelevo_alarm_channel_name">Carelevo-hälytykset</string>
     <string name="carelevo_alarm_channel_description">Ilmoitukset Carelevo-patchin hälytyksistä</string>
     <string name="common_btn_ok">OK</string>
@@ -75,6 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Insuliini vähissä -ilmoituksen asetus</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Patchin käyttöajan ilmoituksen asetus</string>
     <string name="carelevo_title_fill_insulin">Täytä patch insuliinilla</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Täytä patch insuliinilla (%1$d–%2$d U) käyttöajan mukaan (enintään 168 tuntia). Napauta sitten [Seuraava] ja aseta täyttämäsi insuliinimäärä.</string>
     <string name="carelevo_patch_step_1">VAIHE 1.</string>
     <string name="carelevo_patch_step_2">VAIHE 2.</string>
     <string name="carelevo_patch_step_3">VAIHE 3.</string>
@@ -92,6 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Desinfioi patchin paikka</string>
     <string name="carelevo_patch_attach_step1_desc">Puhdista huolellisesti alkoholipyyhkeellä.</string>
     <string name="carelevo_patch_attach_step2_title">Poista suojateippi</string>
+    <string name="carelevo_patch_attach_step2_desc">Irrota suojateippi patchin liimapuolelta.</string>
     <string name="carelevo_patch_attach_step3_title">Kiinnitä patch</string>
     <string name="carelevo_patch_attach_step3_desc">Kiinnitä patch ihoon niin, että merkitty piste on ylöspäin.</string>
     <string name="carelevo_patch_attach_step4_desc">Kun olet kiinnittänyt patchin, paina Seuraava.</string>
@@ -108,6 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Perutaanko patchin käyttöönotto?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">[OK]-painikkeen painaminen hylkää syöttämäsi tiedot.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Jos alla näkyvä patch on oikea, napauta Vahvista-painiketta.</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Neula asetettu. Irrota asetin.</string>
     <string name="carelevo_dialog_connect_detached">Asetin irrotettu</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Irrota asetin patchista painamalla asettimen molemmilla puolilla olevia tarttumakohtia,\nja paina sitten `Asetin irrotettu` -painiketta. Insuliinin annostelu alkaa.</string>
     <!-- Connection -->
