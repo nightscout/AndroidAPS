@@ -44,6 +44,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -126,6 +127,7 @@ internal class EversenseSession(
     private var pending: Exchange? = null
     private val writeLock = Mutex()
     private val taskLock = Mutex()
+    private var scheduled365Timestamp: Long? = null
 
     /** Runs [block] when no other task runs; tasks run one at a time, in the order they came. */
     suspend fun <T> task(block: suspend EversenseSession.() -> T): T = taskLock.withLock { block() }
@@ -258,7 +260,7 @@ internal class EversenseSession(
             host.dataReceived()
             val fourHalfMinAgo = PacketTime.nowMillis() - 270_000L
             if (keepAlive.glucoseDatetime > fourHalfMinAgo) launchTask {
-                Eversense365Communicator.readGlucose(this, store, host.watchers())
+                read365Glucose()
                 Eversense365Communicator.fullSync(this, store, host.watchers())
             }
             return
@@ -441,7 +443,7 @@ internal class EversenseSession(
             Eversense365Communicator.fullSync(this, store, host.watchers(), force = true)
             // Read the glucose now, so readings do not wait for the next keep alive after a reconnect
             try {
-                Eversense365Communicator.readGlucose(this, store, host.watchers())
+                read365Glucose()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -458,6 +460,39 @@ internal class EversenseSession(
             host.authenticationFailed(shortcutAttempt)
             aapsLogger.error(LTag.BGSOURCE, "[365] authV2 failed", e)
             host.closeLink("sign-in failed")
+        }
+    }
+
+    /** Reads glucose and arms the next live read. Call it inside a [task]. */
+    suspend fun read365Glucose() {
+        Eversense365Communicator.readGlucose(this, store, host.watchers())?.let(::schedule365Read)
+    }
+
+    private fun schedule365Read(timestamp: Long) {
+        if (timestamp == scheduled365Timestamp) return
+        scheduled365Timestamp = timestamp
+        val expected = timestamp + Eversense365Communicator.SAMPLING_INTERVAL_MS
+        scope.launch {
+            try {
+                // The transmitter's keep-alive cadence can drift relative to the glucose timestamps.
+                for (offset in listOf(2_000L, 6_000L)) {
+                    val pollAt = expected + offset
+                    delay((pollAt - PacketTime.nowMillis()).coerceAtLeast(0L))
+                    val reading = task {
+                        if (scheduled365Timestamp != timestamp || link.state.value != LinkState.Up || host.positioningMode ||
+                            PacketTime.nowMillis() !in pollAt..(pollAt + 3_000L)
+                        ) return@task null
+                        aapsLogger.debug(LTag.BGSOURCE) { "365 scheduled live glucose read (expected timestamp: $expected)" }
+                        Eversense365Communicator.readGlucose(this, store, host.watchers(), syncHistory = false)
+                            ?.also(::schedule365Read)
+                    }
+                    if (reading != null && reading != timestamp) break
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.warn(LTag.BGSOURCE, "365 scheduled live glucose read failed: $e")
+            }
         }
     }
 

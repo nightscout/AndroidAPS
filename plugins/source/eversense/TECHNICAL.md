@@ -17,6 +17,8 @@ The status, placement, pairing, and transmitter alarm text is defined in the Eve
 
 The status screen labels the serial rows **Transmitter** and **Sensor**. The 365 reads both from the existing sensor information response. The linked sensor serial uses the manufacturer's display byte order and excludes the last two protocol bytes. For E3, the driver reads the linked sensor register and displays the lower three bytes as a decimal number. Firmware that rejects that read can still complete a sync. The driver associates each serial with the active Bluetooth device ID, which is used only to choose whether to show it or a dash. The E3 driver has no separate hardware serial for the transmitter.
 
+The placement guide's diagnostic signal reading is already scaled to 0–100%. In the status row, the stored signal can also come from an Eversense 365 glucose packet. The status view model clamps that value to 0–100% before formatting it and selecting the signal label.
+
 **Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs on its own schedule and has a separate manual action.
 
 The short labels follow these names in the manufacturer's localized materials.
@@ -195,6 +197,12 @@ starts clean.
 
 A 365 sets its Bluetooth disconnect timeout to 300 seconds ("this firmware rejects zero", from an EU transmitter).
 Another implementation sets 0 on US firmware; which one is right is open.
+
+An authenticated 365 session schedules a live glucose read two seconds after the next expected five-minute sample.
+If the first read yields no new value, it retries at six seconds. Each attempt must start within nine seconds of the
+expected sample. The schedule follows the transmitter's measurement timestamp, since its keep-alive cadence can drift
+relative to the measurements. These reads use the existing serialized Bluetooth session and only request current
+glucose. Keep-alives continue to drive the regular glucose read, history backfill and status sync.
 
 ## Calibration
 

@@ -115,7 +115,8 @@ class EversenseStatusViewModel(
         fun percent(value: Int) = rh.gs(CoreUiStrings.units_format_percent, value)
         fun row(label: String, value: String, level: StatusLevel = StatusLevel.UNSPECIFIED) = PumpInfoRow(label, value, level)
         val now = dateUtil.now()
-        val signal = SignalStrength.from365(state.sensorSignalStrength)
+        val signalPercent = state.sensorSignalStrength.coerceIn(0, 100)
+        val signal = SignalStrength.from365(signalPercent)
         val transmitterSerial = state.transmitterSerialNumber.takeIf {
             synced && eversense.transmitterIs365() && it.isNotBlank() &&
                 state.transmitterSerialDeviceId != null && state.transmitterSerialDeviceId == eversense.pairedDeviceId
@@ -139,7 +140,7 @@ class EversenseStatusViewModel(
             add(
                 row(
                     rh.gs(EversenseStrings.eversense_signal),
-                    if (synced) rh.gs(EversenseStrings.eversense_signal_value, rh.gs(signal.label), percent(state.sensorSignalStrength)) else NO_VALUE,
+                    if (synced) rh.gs(EversenseStrings.eversense_signal_value, rh.gs(signal.label), percent(signalPercent)) else NO_VALUE,
                     if (synced) signal.level else StatusLevel.UNSPECIFIED
                 )
             )
