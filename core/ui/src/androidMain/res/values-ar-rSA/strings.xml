@@ -1036,6 +1036,7 @@
     <string name="unsaved_changes">تغييرات غير محفوظة</string>
     <string name="unsaved_changes_message">لديك تغييرات غير محفوظة. ماذا تريد أن تفعل؟</string>
     <string name="discard">تجاهل</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">التخلص</string>
     <string name="ic_dynamic_label_warning">يمكن للخوارزمية تقديم حساب ديناميكي لنسبة الأنسولين إلى الكربوهيدرات (IC). يمكن استخدام القيم أدناه فقط كبديل عند نقص البيانات أو كقيمة مرجعية فقط</string>
     <string name="isf_dynamic_label_warning">يمكن للخوارزمية تقديم حساب ديناميكي لـ ISF. يمكن استخدام القيم أدناه فقط كبديل عند فقدان البيانات أو كقيمة مرجعية فقط</string>
     <string name="add_time_block">إضافة فترة زمنية</string>
