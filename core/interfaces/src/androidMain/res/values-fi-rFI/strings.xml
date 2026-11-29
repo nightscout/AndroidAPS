@@ -89,6 +89,8 @@
     <string name="pref_show_complication3">Näytä komplikaatio 3</string>
     <string name="pref_show_complication4">Näytä komplikaatio 4</string>
     <string name="pref_show_complication5">Näytä komplikaatio 5</string>
+    <string name="default_custom_watchface_comment">Oletuskellotaulu. Luo pohja napauttamalla VIE POHJA -painiketta</string>
+    <string name="default_custom_watchface_external_comment">Oletuskellotaulu, jossa on ulkoiset näkymät seuraajille. Luo pohja napauttamalla VIE POHJA -painiketta</string>
     <string name="wear_default_watchface">Oletuskellotaulu</string>
     <string name="wear_more_watchfaces">Lisää kellotauluja</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>
