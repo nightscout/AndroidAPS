@@ -1,5 +1,7 @@
 package app.aaps.plugins.eversense.util
 
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
@@ -56,6 +58,23 @@ internal object DmsHttpClient {
         url: String, body: String, token: String? = null, form: Boolean = false,
         tolerantBody: Boolean = false, readBody: Boolean = true
     ): Reply = exchange(url, HttpMethod.Post, body, token, if (form) "application/x-www-form-urlencoded" else "application/json", POST_TIMEOUT_MS, tolerantBody, readBody)
+
+    suspend fun putAppValues(
+        aapsLogger: AAPSLogger,
+        appVersion: String,
+        careBaseUrl: () -> String,
+        getToken: suspend () -> String?
+    ) {
+        try {
+            val token = getToken() ?: return
+            val reply = post("${careBaseUrl()}api/care/PutAppValues", dmsAppValues(appVersion), token, readBody = false)
+            if (reply.status !in 200..299) aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: HTTP ${reply.status}")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: ${error::class.simpleName}")
+        }
+    }
 
     /** No time limit of its own: the caller limits the whole registration. */
     suspend fun get(url: String, token: String): Reply = exchange(url, HttpMethod.Get, null, token, null, null, false, true)

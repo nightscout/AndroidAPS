@@ -6,6 +6,7 @@ import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.packets.e365.LogType
 import app.aaps.plugins.eversense.storage.EversenseStore
+import app.aaps.plugins.eversense.util.DmsHttpClient
 import app.aaps.plugins.eversense.util.EversenseHttp365Util
 import app.aaps.plugins.eversense.util.StorageKeys
 import kotlinx.coroutines.CancellationException
@@ -38,7 +39,12 @@ internal class Eversense365CloudSync(
                 state.sensorSignalStrength, state.batteryPercentage
             )
         }
-        EversenseHttp365Util.putAppValues(logger, store, appVersion)
+        DmsHttpClient.putAppValues(
+            logger,
+            appVersion,
+            careBaseUrl = { EversenseHttp365Util.appValuesCareBaseUrl(store) },
+            getToken = { EversenseHttp365Util.getOrRefreshToken(logger, store) }
+        )
     }
 ) {
 

@@ -147,21 +147,6 @@ class EversenseHttpE3Util {
                 false
             }
         }
-
-
-        suspend fun putAppValues(aapsLogger: AAPSLogger, preferences: EversenseStore, appVersion: String) {
-            val body = dmsAppValues(appVersion)
-            try {
-                val token = getOrRefreshToken(aapsLogger, preferences) ?: return
-                val reply = DmsHttpClient.post("${careBaseUrl}api/care/PutAppValues", body, token, readBody = false)
-                if (reply.status !in 200..299) aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: HTTP ${reply.status}")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: ${e::class.simpleName}")
-            }
-        }
-
         private fun getState(preferences: EversenseStore): EversenseSecureState {
             val json = preferences.getString(StorageKeys.SECURE_STATE, null) ?: "{}"
             return JSON.decodeFromString<EversenseSecureState>(json)

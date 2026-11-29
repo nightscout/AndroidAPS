@@ -53,6 +53,7 @@ import app.aaps.plugins.eversense.pairing.EversensePairing
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.ui.EversenseComposeContent
+import app.aaps.plugins.eversense.util.DmsHttpClient
 import app.aaps.plugins.eversense.util.EversenseHttpE3Util
 import app.aaps.plugins.eversense.util.StorageKeys
 import app.aaps.plugins.source.AbstractBgSourcePlugin
@@ -660,7 +661,12 @@ class EversensePlugin(
             aapsLogger, prefs, readings, txId, alerts = state.activeAlarms)
         aapsLogger.info(LTag.BGSOURCE, "Eversense batch upload (E3 device events): success=$deviceEvents")
         if (deviceEvents && cloudUploadEnabled()) {
-            EversenseHttpE3Util.putAppValues(aapsLogger, prefs, config.VERSION_NAME)
+            DmsHttpClient.putAppValues(
+                aapsLogger,
+                config.VERSION_NAME,
+                careBaseUrl = { EversenseHttpE3Util.careBaseUrl },
+                getToken = { EversenseHttpE3Util.getOrRefreshToken(aapsLogger, prefs) }
+            )
         }
         return deviceEvents
     }
