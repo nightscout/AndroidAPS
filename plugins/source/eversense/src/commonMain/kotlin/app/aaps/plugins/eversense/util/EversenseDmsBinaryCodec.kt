@@ -50,7 +50,7 @@ internal object EversenseDmsBinaryCodec {
         number(calibrations.size)
         bytes(0)
         calibrations.forEachIndexed { index, calibration ->
-            number(index + 1)
+            number(calibration.recordNumber ?: (index + 1))
             timestamp(calibration.datetime)
             number(calibration.glucoseInMgDl)
             zeros(2)

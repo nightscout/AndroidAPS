@@ -75,6 +75,7 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Text(stringResource(EversenseStrings.eversense_alarm_thresholds_explanation), style = MaterialTheme.typography.bodyMedium)
         val current = snapshot
         when {
             !connected -> Text(stringResource(EversenseStrings.eversense_not_connected))

@@ -18,7 +18,9 @@ import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.PreferenceType
 import app.aaps.core.keys.interfaces.Preferences
@@ -31,10 +33,7 @@ import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
-import app.aaps.plugins.eversense.keys.EversenseIntentKey
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
-import app.aaps.plugins.eversense.keys.EversenseUploadInterval.Interval
-import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
@@ -84,12 +83,12 @@ class EversensePluginTest {
     private fun storedLogin(cloudUpload: Boolean = false): Preferences = mock<Preferences>().also {
         whenever(it.get(EversenseBooleanKey.EversenseCloudUploadEnabled)).thenReturn(cloudUpload)
         whenever(it.observe(EversenseBooleanKey.EversenseCloudUploadEnabled)).thenReturn(MutableStateFlow(cloudUpload))
-        whenever(it.observe(Interval)).thenReturn(MutableStateFlow(Interval.defaultValue))
     }
 
     /** The driver, with its own store in memory. */
     private fun backend(): EversenseDriver = mock<EversenseDriver>().also {
         whenever(it.preferences).thenReturn(MemoryStore())
+        whenever(it.cloudUploadStatus).thenReturn(MutableStateFlow(EversenseCloudUploadStatus()))
         whenever(it.getCurrentState()).thenReturn(EversenseState())
     }
 
@@ -106,7 +105,7 @@ class EversensePluginTest {
         persistence: PersistenceLayer = mock(),
         pairing: EversensePairing = this.pairing,
         notifications: NotificationManager = this.notifications
-    ) = EversensePlugin(texts, mock(), preferences, mock(), notifications, { backend }, dateUtil, persistence, bleCentral, pairing, { alerts })
+    ) = EversensePlugin(texts, mock(), preferences, mock<Config>().also { whenever(it.VERSION_NAME).thenReturn("test") }, notifications, { backend }, dateUtil, persistence, bleCentral, pairing, { alerts })
 
     private fun text(ref: TextRef) = texts.gs(ref)
 
@@ -114,21 +113,12 @@ class EversensePluginTest {
     @Test fun registersItsSettingsButNoLogin() {
         val preferences: Preferences = mock()
         val plugin = plugin(preferences = preferences)
-        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow + EversenseIntentKey.entries)
+        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries)
         assertThat(plugin.pluginDescription.mainType).isEqualTo(PluginType.BGSOURCE)
         assertThat(plugin.pluginDescription.composeContentProvider).isNotNull()
         assertThat(plugin.pluginDescription.defaultPlugin).isFalse()
-        val screen = plugin.getPreferenceScreenContent()
-        val sections = screen.items.filterIsInstance<PreferenceSubScreenDef>()
-        assertThat(sections.map { it.key }).containsExactly(
-            "eversense_dms_account", "eversense_cloud_upload_settings", "eversense_alarm_thresholds", "eversense_documentation_settings"
-        ).inOrder()
-        assertThat(sections[0].content).isNotNull()
-        assertThat(sections[1].items).contains(EversenseBooleanKey.EversenseCloudUploadEnabled)
-        assertThat(sections[1].items).contains(Interval)
-        assertThat(sections[2].content).isNotNull()
-        assertThat(sections[3].items).containsExactly(EversenseIntentKey.Documentation)
-        assertThat(EversenseBooleanKey.entries.all { it.preferenceType == PreferenceType.SWITCH }).isTrue()
+        assertThat(plugin.getPreferenceScreenContent().items)
+            .containsExactly(EversenseBooleanKey.EversenseCloudUploadEnabled)
     }
 
     /** What the bottom bar's "!" shows is the pairing's: not paired, or the login refused. */
@@ -295,7 +285,7 @@ class EversensePluginTest {
 
     @Test fun settingsImportHooksDoNotRewindLiveDeviceState() {
         val preferences: Preferences = mock()
-        val plugin = EversensePlugin(texts, mock(), preferences, mock(), notifications, { error("Bluetooth must stay closed") }, dateUtil, mock(), bleCentral, pairing, { alerts })
+        val plugin = EversensePlugin(texts, mock(), preferences, mock<Config>().also { whenever(it.VERSION_NAME).thenReturn("test") }, notifications, { error("Bluetooth must stay closed") }, dateUtil, mock(), bleCentral, pairing, { alerts })
         plugin.beforeImport()
         plugin.afterImport()
         verify(preferences, never()).put(eq(EversenseRuntimeKey.DeviceState), any<String>())
@@ -407,14 +397,15 @@ class EversensePluginTest {
         val backend = backend()
         val cloudFailed = CompletableDeferred<Unit>()
         whenever(backend.cloudStore()).thenAnswer { cloudFailed.complete(Unit); throw IllegalStateException("cloud unavailable") }
+        whenever(backend.hasInternet()).thenReturn(true)
         val received = Channel<List<GV>>(Channel.UNLIMITED)
         val plugin = plugin(backend = backend, preferences = storedLogin(cloudUpload = true), persistence = recordingPersistence(received))
         plugin.onStart()
         try {
-            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(123, 1_800_000_000_000L, EversenseTrendArrow.FLAT, sensorId = "sensor", recordNumber = 1)))
+            plugin.onCGMRead(EversenseType.EVERSENSE_E3, listOf(EversenseCGMResult(123, 1_800_000_000_000L, EversenseTrendArrow.FLAT)))
             assertThat(withTimeout(5_000) { received.receive() }.single().value).isEqualTo(123.0)
             withTimeout(5_000) { cloudFailed.await() }
-            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(124, 1_800_000_300_000L, EversenseTrendArrow.FLAT, sensorId = "sensor", recordNumber = 1)))
+            plugin.onCGMRead(EversenseType.EVERSENSE_E3, listOf(EversenseCGMResult(124, 1_800_000_300_000L, EversenseTrendArrow.FLAT)))
             assertThat(withTimeout(5_000) { received.receive() }.single().value).isEqualTo(124.0)
             verify(backend, never()).connect()
             verify(backend, never()).disconnect()

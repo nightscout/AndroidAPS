@@ -259,6 +259,7 @@ class EversenseE3Communicator {
                 // Set BLE disconnect timeout - 10s
                 try { gatt.writePacket<SetBleDisconnectPacket.Response>(SetBleDisconnectPacket(10)) } catch (e: CancellationException) { throw e } catch (e: Exception) { gatt.aapsLogger.warn(LTag.BGSOURCE, "SetBleDisconnect E3 failed: $e") }
 
+                state.transmitterAlarms = gatt.readAlarmStatus(is365 = false)
                 state.lastSync = PacketTime.nowMillis()
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Completed full sync - datetime: ${state.lastSync}" }
                 preferences.edit(commit = true) {

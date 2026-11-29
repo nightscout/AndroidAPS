@@ -24,6 +24,9 @@ import app.aaps.plugins.eversense.exceptions.EversenseWriteException
 import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.packets.Eversense365Communicator
+import app.aaps.plugins.eversense.cloud.Eversense365UploadPage
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
+import app.aaps.plugins.eversense.packets.e365.LogType
 import app.aaps.plugins.eversense.packets.EversenseE3Communicator
 import app.aaps.plugins.eversense.packets.GlucoseAlarmThresholds
 import app.aaps.plugins.eversense.packets.readGlucoseAlarmThresholds
@@ -161,6 +164,15 @@ class EversenseDriver internal constructor(
 
     fun hasInternet(): Boolean = receiverStatusStore.isConnected
 
+    internal val cloudUploadStatus = MutableStateFlow(EversenseCloudUploadStatus())
+
+    internal suspend fun read365UploadPage(serial: String, type: LogType, cursor: Int?, limit: Int?): Eversense365UploadPage =
+        withReadySession(ALARM_SETTINGS_TIMEOUT) {
+            if (!is365 || getCurrentState().transmitterSerialNumber != serial)
+                throw EversenseWriteException("The transmitter changed during the cloud upload")
+            Eversense365Communicator.readUploadPage(this, type, cursor, limit)
+        }
+
     fun getCurrentState(): EversenseState = JSON.decodeFromString<EversenseState>(preferences.getString(StorageKeys.STATE, null) ?: "{}")
 
     internal val pairedDeviceId: String?
@@ -292,6 +304,7 @@ class EversenseDriver internal constructor(
                 remove(StorageKeys.ACCESS_TOKEN_EXPIRY)
                 remove(StorageKeys.CLOUD_QUEUE)
                 remove(StorageKeys.CLOUD_REPLAY_HISTORY)
+                remove(StorageKeys.CLOUD_365_CURSORS)
                 // A new login has not been refused yet
                 remove(StorageKeys.LOGIN_REFUSED)
             }
@@ -317,6 +330,7 @@ class EversenseDriver internal constructor(
             remove(StorageKeys.ACCESS_TOKEN_EXPIRY)
             remove(StorageKeys.CLOUD_QUEUE)
             remove(StorageKeys.CLOUD_REPLAY_HISTORY)
+            remove(StorageKeys.CLOUD_365_CURSORS)
             remove(StorageKeys.LOGIN_REFUSED)
         }
     }
@@ -446,7 +460,7 @@ class EversenseDriver internal constructor(
         withReadySession(ALARM_SETTINGS_TIMEOUT) {
             if (deviceId != original.deviceId) return@withReadySession null
             val current = readGlucoseAlarmThresholds(is365)
-            if (current != original || !current.accepts(low, high)) return@withReadySession current
+            if (current != original || !current.accepts(low, high)) return@withReadySession current.also(::publishAlarmThresholds)
             try {
                 if (low != current.low) writeGlucoseAlarmThreshold(is365, low = true, value = low)
                 if (high != current.high) writeGlucoseAlarmThreshold(is365, low = false, value = high)
@@ -454,11 +468,18 @@ class EversenseDriver internal constructor(
             } catch (e: EversenseWriteException) {
                 aapsLogger.warn(LTag.BGSOURCE, "Transmitter alarm threshold write failed: $e")
             }
-            readGlucoseAlarmThresholds(is365)
+            readGlucoseAlarmThresholds(is365).also(::publishAlarmThresholds)
         }
     } catch (e: EversenseWriteException) {
         aapsLogger.warn(LTag.BGSOURCE, "Could not verify transmitter alarm thresholds: $e")
         null
+    }
+
+    private fun publishAlarmThresholds(values: GlucoseAlarmThresholds) {
+        val state = getCurrentState()
+        state.transmitterAlarms = values.asStatus()
+        preferences.edit(commit = true) { putString(StorageKeys.STATE, JSON.encodeToString(state)) }
+        watchers.value.forEach { it.onStateChanged(state) }
     }
 
     /** The transmitter's signal from the sensor, 0-100 %, or null when it cannot be read now. Stored in the state. */

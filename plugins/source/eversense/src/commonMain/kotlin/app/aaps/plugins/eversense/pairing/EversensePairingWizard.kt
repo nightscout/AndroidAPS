@@ -15,12 +15,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -95,35 +91,6 @@ fun EversensePairingWizard(
 }
 
 @Composable
-internal fun EversenseAccountSettings(viewModel: EversensePairingViewModel) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val account by viewModel.account.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(viewModel, state.finished) {
-        if (!state.signInOnly || state.finished) {
-            editing = false
-            viewModel.start(signInOnly = true)
-        }
-    }
-    DisposableEffect(viewModel) {
-        onDispose { viewModel.setPassword("") }
-    }
-
-    if (state.signInOnly) {
-        AccountStep(
-            state = state,
-            account = account.takeUnless { editing },
-            viewModel = viewModel,
-            onSignInAgain = { editing = true },
-            onCancelEdit = if (editing) {
-                { editing = false; viewModel.start(signInOnly = true) }
-            } else null
-        )
-    }
-}
-
-@Composable
 private fun BeforeYouStart(onNext: () -> Unit, onCancel: () -> Unit) {
     WizardStepLayout(
         primaryButton = WizardButton(stringResource(CoreUiStrings.next), onNext),
@@ -143,22 +110,16 @@ private fun AccountStep(
     state: EversensePairingViewModel.UiState,
     account: EversenseAccount?,
     viewModel: EversensePairingViewModel,
-    modifier: Modifier = Modifier,
-    onSignInAgain: (() -> Unit)? = null,
-    onCancelEdit: (() -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
-    val inline = onSignInAgain != null
-    val back = if (!inline) WizardButton(stringResource(CoreUiStrings.back), viewModel::back, enabled = !state.busy)
-    else onCancelEdit?.let { WizardButton(stringResource(CoreUiStrings.cancel), it, enabled = !state.busy) }
+    val back = WizardButton(stringResource(CoreUiStrings.back), viewModel::back, enabled = !state.busy)
     if (account != null) {
         WizardStepLayout(
             modifier = modifier,
-            inline = inline,
-            primaryButton = if (onSignInAgain != null) WizardButton(stringResource(EversenseStrings.eversense_sign_in_again), onSignInAgain)
-            else WizardButton(stringResource(CoreUiStrings.next), viewModel::continueSignedIn),
+            primaryButton = WizardButton(stringResource(CoreUiStrings.next), viewModel::continueSignedIn),
             secondaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_out), viewModel::signOut)
         ) {
-            if (onSignInAgain == null) Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(EversenseStrings.eversense_signed_in_as, account.username), style = MaterialTheme.typography.bodyLarge)
             account.model?.let { Text(stringResource(it.label()), style = MaterialTheme.typography.bodyMedium) }
         }
@@ -168,11 +129,10 @@ private fun AccountStep(
     val uriHandler = rememberSafeUriHandler()
     WizardStepLayout(
         modifier = modifier.clearFocusOnTap(focusManager),
-        inline = inline,
         primaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_in), viewModel::signIn, enabled = state.canSignIn, loading = state.busy),
         secondaryButton = back
     ) {
-        if (onSignInAgain == null) Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(EversenseStrings.eversense_pair_account_hint), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(EversenseStrings.eversense_pair_model), style = MaterialTheme.typography.bodyLarge)
         Column(Modifier.selectableGroup()) {

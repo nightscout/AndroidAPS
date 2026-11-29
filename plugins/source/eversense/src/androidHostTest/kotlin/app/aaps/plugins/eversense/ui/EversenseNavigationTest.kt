@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -58,7 +59,9 @@ class EversenseNavigationTest {
         attention: CgmAttention? = null,
         onPair: () -> Unit = {},
         onUnpair: () -> Unit = {},
-        onCalibrate: () -> Unit = {}
+        onCalibrate: () -> Unit = {},
+        onAccount: (() -> Unit)? = null,
+        onAlarms: (() -> Unit)? = null
     ) {
         whenever(preferences.observe(StringKey.GeneralDarkMode)).thenReturn(mode)
         compose.setContent {
@@ -76,7 +79,9 @@ class EversenseNavigationTest {
                         onUnpair = onUnpair,
                         onSync = {},
                         onCalibrate = onCalibrate,
-                        onPlacement = {}
+                        onPlacement = {},
+                        onAccount = onAccount,
+                        onEditAlarms = onAlarms
                     )
                 }
             }
@@ -108,10 +113,17 @@ class EversenseNavigationTest {
         compose.runOnIdle { assertEquals(true, pair) }
     }
 
-    @Test fun refusedLoginLeavesAccountManagementToSettings() {
-        show(attention = CgmAttention.SIGN_IN_FAILED)
-        compose.onNodeWithText(text(R.string.eversense_sign_in_again)).assertDoesNotExist()
+    @Test fun refusedLoginOffersTheAccountRow() {
+        var opened = false
+        show(attention = CgmAttention.SIGN_IN_FAILED, onAccount = { opened = true })
+        compose.onNodeWithText(text(R.string.eversense_pair_account_title)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
         compose.onNodeWithText(text(R.string.eversense_unpair)).assertIsDisplayed()
+    }
+
+    @Test fun disconnectedTransmitterDoesNotOfferTheAlarmEditor() {
+        show(connected = false, onAlarms = { error("Alarm editor opened") })
+        compose.onNodeWithText(text(R.string.eversense_alarm_thresholds)).performScrollTo().assertHasNoClickAction()
     }
 
     /** Unpair forgets the transmitter: asked first. */

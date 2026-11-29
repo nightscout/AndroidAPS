@@ -1,6 +1,5 @@
 package app.aaps.core.ui.compose.preference
 
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.keys.interfaces.PreferenceItem
 import app.aaps.core.keys.interfaces.PreferenceKey
@@ -25,7 +24,6 @@ import app.aaps.core.keys.interfaces.TextRef
  * @param items List of preference items (keys and/or nested subscreens)
  * @param summary Optional summary shown in the parent list
  * @param icon Optional Compose ImageVector icon shown next to the title
- * @param content Optional inline content shown after the preference items when expanded
  */
 data class PreferenceSubScreenDef(
     val key: String,
@@ -34,8 +32,7 @@ data class PreferenceSubScreenDef(
     val items: List<PreferenceItem> = emptyList(),
     /** Optional summary, in the same form as [PreferenceKey.summary]. */
     val summary: TextRef? = null,
-    val icon: ImageVector? = null,
-    val content: (@Composable () -> Unit)? = null
+    val icon: ImageVector? = null
 ) : PreferenceItem {
 
     /**

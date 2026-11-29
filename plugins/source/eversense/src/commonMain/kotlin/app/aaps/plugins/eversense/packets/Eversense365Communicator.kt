@@ -1,6 +1,8 @@
 package app.aaps.plugins.eversense.packets
 
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.plugins.eversense.cloud.Eversense365UploadPage
+import app.aaps.plugins.eversense.exceptions.EversenseWriteException
 import app.aaps.plugins.eversense.connection.EversenseLink
 import app.aaps.plugins.eversense.protocol.GlucoseDecoders
 import app.aaps.plugins.eversense.protocol.PacketTime
@@ -16,7 +18,6 @@ import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.packets.e365.GetActiveAlarmsPacket
 import app.aaps.plugins.eversense.packets.e365.Ping365Packet
-import app.aaps.plugins.eversense.packets.e365.SetAppVersion365Packet
 import app.aaps.plugins.eversense.packets.e365.SetBleDisconnect365Packet
 import app.aaps.plugins.eversense.packets.e365.GetCalibrationLogValuesPacket
 import app.aaps.plugins.eversense.packets.e365.GetGlucoseLogValuesPacket
@@ -87,6 +88,7 @@ class Eversense365Communicator {
             ) {
                 state.recentGlucoseDatetime = live.datetime
                 state.recentGlucoseValue = live.glucoseInMgDl
+                state.recentGlucoseTrend = live.trend
                 state.lastGlucoseRaw = live.glucoseInMgDl
                 state.sensorSignalStrength = live.signalStrength
                 state.sensorId = live.sensorId
@@ -103,7 +105,6 @@ class Eversense365Communicator {
 
             if (syncHistory) try {
                 syncGlucoseLog(gatt, preferences, watchers, state, sync, previousTime, now)
-                syncCalibrationLog(gatt, preferences, state)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -152,20 +153,20 @@ class Eversense365Communicator {
                 .filter { (it.recordNumber ?: -1) in from..lastRecord && it.valueInMgDl in GlucoseDecoders.MIN_GLUCOSE..449 && it.datetime in 1..(now + futureToleranceMs) }
                 .distinctBy { it.recordNumber }
                 .sortedBy { it.recordNumber }
-                .map { item ->
+                .mapNotNull { item ->
                     val matchingLive = remainingMarkers.singleOrNull {
                         it.sensorId.equals(item.sensorId, ignoreCase = true) && it.glucoseInMgDl == item.valueInMgDl &&
                             abs(it.datetime - item.datetime) <= logMatchToleranceMs
                     }
-                    if (matchingLive != null) remainingMarkers.remove(matchingLive)
+                    if (matchingLive != null) {
+                        remainingMarkers.remove(matchingLive)
+                        return@mapNotNull null
+                    }
                     EversenseCGMResult(
                         glucoseInMgDl = item.valueInMgDl,
                         datetime = item.datetime,
                         trend = item.trend,
-                        sensorId = item.sensorId,
-                        rawResponseHex = item.rawResponseHex,
-                        recordNumber = item.recordNumber,
-                        cloudOnly = matchingLive != null
+                        sensorId = item.sensorId
                     )
                 }
             if (readings.isNotEmpty()) watchers.forEach { it.onCGMRead(EversenseType.EVERSENSE_365, readings) }
@@ -174,18 +175,45 @@ class Eversense365Communicator {
             saveState(preferences, state)
         }
 
-        private suspend fun syncCalibrationLog(gatt: EversenseLink, preferences: EversenseStore, state: EversenseState) {
-            val range = gatt.writePacket<GetLogRangePacket365.Response>(GetLogRangePacket365(LogType.CALIBRATIONS))
-            if (range.rangeTo <= range.rangeFrom) return
-            val history = gatt.writePacket<GetCalibrationLogValuesPacket.Response>(
-                GetCalibrationLogValuesPacket(from = maxOf(range.rangeTo - 1, range.rangeFrom), to = range.rangeTo)
-            )
-            state.calibrationHistory = history.calibrationHistory
-            saveState(preferences, state)
-        }
-
         private fun saveState(preferences: EversenseStore, state: EversenseState) {
             preferences.edit(commit = true) { putString(StorageKeys.STATE, JSON.encodeToString(state)) }
+        }
+
+        internal suspend fun readUploadPage(
+            link: EversenseLink,
+            type: LogType,
+            cursor: Int?,
+            limit: Int?
+        ): Eversense365UploadPage {
+            val range = link.writePacket<GetLogRangePacket365.Response>(GetLogRangePacket365(type))
+            if (range.rangeFrom < 0 || range.rangeTo < range.rangeFrom) throw EversenseWriteException("Invalid transmitter log range")
+            if (limit == null) link.aapsLogger.debug(LTag.BGSOURCE) {
+                "365 DMS ${type.name} log retained record range: ${range.rangeFrom}–${range.rangeTo}"
+            }
+            val lastAvailable = minOf(range.rangeTo, limit ?: range.rangeTo)
+            val first = maxOf(range.rangeFrom.toLong(), (cursor?.toLong() ?: -1L) + 1)
+            if (lastAvailable == 0 || first > lastAvailable) return Eversense365UploadPage(lastAvailable)
+            val end = minOf(lastAvailable.toLong(), first + LOG_PAGE_SIZE - 1).toInt()
+            val start = first.toInt()
+            if (type == LogType.CALIBRATIONS) {
+                val page = link.writePacket<GetCalibrationLogValuesPacket.Response>(GetCalibrationLogValuesPacket(start, end))
+                val records = page.calibrationHistory.associateBy { it.recordNumber }
+                val last = (start..end).takeWhile { records.containsKey(it) }.lastOrNull()
+                    ?: throw EversenseWriteException("Missing transmitter calibration log record")
+                return Eversense365UploadPage(lastAvailable, last, calibrations = (start..last).map { records.getValue(it) })
+            }
+            val page = link.writePacket<GetGlucoseLogValuesPacket.Response>(GetGlucoseLogValuesPacket(start, end, sensorIdLength))
+            val received = page.recordNumbers.toSet()
+            val last = (start..end).takeWhile { it in received }.lastOrNull()
+                ?: throw EversenseWriteException("Missing transmitter glucose log record")
+            val records = page.glucoseHistory.filter { (it.recordNumber ?: -1) in start..last }
+            val latestAllowed = PacketTime.nowMillis() + futureToleranceMs
+            if (records.any { it.sensorId.isBlank() || it.datetime !in 1..latestAllowed })
+                throw EversenseWriteException("Transmitter log record is missing an upload identity or timestamp")
+            val readings = records.distinctBy { it.recordNumber }.sortedBy { it.recordNumber }.map {
+                EversenseCGMResult(it.valueInMgDl, it.datetime, it.trend, it.sensorId, it.rawResponseHex, it.recordNumber)
+            }
+            return Eversense365UploadPage(lastAvailable, last, glucose = readings)
         }
 
         suspend fun fullSync(gatt: EversenseLink, preferences: EversenseStore, watchers: List<EversenseWatcher>, force: Boolean = false) {
@@ -231,9 +259,6 @@ class Eversense365Communicator {
                 state.nextCalibrationDate = calibrationInfo.nextCalibration
                 state.lastCalibrationDate = calibrationInfo.lastCalibration
 
-                // Send app version — iOS sends "8.0.4" in every fullSync
-                try { gatt.writePacket<SetAppVersion365Packet.Response>(SetAppVersion365Packet()) } catch (e: CancellationException) { throw e } catch (e: Exception) { gatt.aapsLogger.warn(LTag.BGSOURCE, "SetAppVersion failed: $e") }
-
                 // Test the packet's standard five-minute interval; this firmware rejects zero.
                 try {
                     gatt.writePacket<SetBleDisconnect365Packet.Response>(SetBleDisconnect365Packet(300))
@@ -258,6 +283,7 @@ class Eversense365Communicator {
                     gatt.aapsLogger.warn(LTag.BGSOURCE, "Could not read active alarms: $e")
                 }
 
+                state.transmitterAlarms = gatt.readAlarmStatus(is365 = true)
                 state.lastSync = PacketTime.nowMillis()
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Completed full sync - datetime: ${state.lastSync}" }
                 preferences.edit(commit = true) {

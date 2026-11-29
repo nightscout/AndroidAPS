@@ -20,14 +20,18 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.io.IOException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 /** The HTTP engine of the platform: OkHttp on Android, NSURLSession on iOS. */
 internal expect val dmsHttpEngine: HttpClientEngineFactory<*>
 
-// Metadata sent by the Android app when it registers for DMS notifications.
-internal expect fun dmsAppValues(appVersion: String): String?
+internal fun dmsAppValues(appVersion: String): String = buildJsonObject {
+    put("AppName", "AAPS")
+    put("AppVersion", appVersion)
+}.toString()
 
 /** URL-safe Base64 with no padding, as the Eversense vault takes its query values. */
 internal val URL_BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)

@@ -7,6 +7,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
 import app.aaps.plugins.eversense.NameTextResolver
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.enums.CalibrationPhase
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.models.ActiveAlarm
@@ -36,10 +37,12 @@ import org.mockito.kotlin.whenever
 class EversenseStatusViewModelTest {
 
     private val connection = MutableStateFlow(ConnectionState.DISCONNECTED)
+    private val cloudStatus = MutableStateFlow(EversenseCloudUploadStatus())
     private var state = EversenseState()
     private var now = 0L
     private val driver: EversenseDriver = mock<EversenseDriver>().also {
         whenever(it.connectionState).thenReturn(connection)
+        whenever(it.cloudUploadStatus).thenReturn(cloudStatus)
         whenever(it.getCurrentState()).thenAnswer { state }
         whenever(it.isConnected()).thenAnswer { connection.value == ConnectionState.READY }
         whenever(it.transmitterIs365()).thenReturn(true)
@@ -68,6 +71,13 @@ class EversenseStatusViewModelTest {
     private fun viewModel() = EversenseStatusViewModel(driver, pairing, NameTextResolver(), dateUtil)
     private fun EversenseStatusViewModel.rows(): List<String> = uiState.value.rows.map { "${it.label}=${it.value}" }
     private fun EversenseStatusViewModel.row(label: String): PumpInfoRow = uiState.value.rows.single { it.label == label }
+
+    @Test fun cloudStatusShowsTheLastSuccessAndTheReasonTheNextAttemptWasSkipped() {
+        val viewModel = viewModel()
+        cloudStatus.value = EversenseCloudUploadStatus(1_000L, EversenseCloudUploadStatus.Issue.OFFLINE)
+        assertThat(viewModel.uiState.value.lastCloudUpload)
+            .isEqualTo("eversense_upload_time_and_status(time 1000,eversense_upload_offline)")
+    }
 
     /** Before the first sync the stored values are defaults, not what the transmitter said: they show as a dash. */
     @Test fun beforeTheFirstSyncBatterySignalAndPhaseAreNotKnown() {

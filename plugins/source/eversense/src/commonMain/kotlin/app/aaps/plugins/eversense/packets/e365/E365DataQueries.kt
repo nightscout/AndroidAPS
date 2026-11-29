@@ -101,7 +101,8 @@ class GetCalibrationInfoPacket : EversenseBasePacket(PacketSpec.v2(Eversense365P
 data class CalibrationHistoryItem(
     val datetime: Long,
     val glucoseInMgDl: Int,
-    val flag: CalibrationFlag
+    val flag: CalibrationFlag,
+    val recordNumber: Int? = null
 )
 
 class GetCalibrationLogValuesPacket(
@@ -120,14 +121,14 @@ class GetCalibrationLogValuesPacket(
     }
 
     override fun parseResponse(): Response? {
-        if (receivedData.isEmpty()) return null
+        if (receivedData.size < 7) return null
         if (receivedData[6].toInt() != Eversense365Packets.LogTypeCalibrations.toInt()) {
             log?.error(LTag.BGSOURCE, "Invalid log type: ${receivedData[6]}")
             return Response(count = 0, calibrationHistory = emptyList())
         }
         val actualData = receivedData.drop(7).toUByteArray()
         val recordLength = 56
-        // Offset: recordLength(4) + datetime(8) + FsStartEndFlag(2) + ProcessingDatetime(8)
+        // Offset: record number (4) + datetime(8) + FsStartEndFlag(2) + ProcessingDatetime(8)
         //         + SampleDatetime(8) + MmaFSDatetime(8) + DecisionDatetime(8) = 46
         val offsetGlucose = 4 + 8 + 2 + 8 + 8 + 8 + 8
         val offsetFlag = offsetGlucose + 2
@@ -138,7 +139,7 @@ class GetCalibrationLogValuesPacket(
             val datetime = chunk.copyOfRange(4, 12).toUnix()
             val glucose = (chunk[offsetGlucose].toInt() and 0xFF) or ((chunk[offsetGlucose + 1].toInt() and 0xFF) shl 8)
             val flag = CalibrationFlag.from(chunk[offsetFlag].toInt() and 0xFF)
-            history.add(CalibrationHistoryItem(datetime = datetime, glucoseInMgDl = glucose, flag = flag))
+            history.add(CalibrationHistoryItem(datetime, glucose, flag, BinaryFields.unsigned(chunk, 0, 4).toInt()))
             i += recordLength
         }
         return Response(count = history.size, calibrationHistory = history)

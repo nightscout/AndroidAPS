@@ -34,8 +34,6 @@ import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.icons.IcActivity
 import app.aaps.core.ui.compose.icons.IcAnnouncement
-import app.aaps.core.ui.compose.icons.IcArrowFortyfiveDown
-import app.aaps.core.ui.compose.icons.IcArrowFortyfiveUp
 import app.aaps.core.ui.compose.icons.IcBgCheck
 import app.aaps.core.ui.compose.icons.IcClinicalNotes
 import app.aaps.core.ui.compose.icons.IcNote
@@ -153,9 +151,6 @@ fun TreatmentBeltGraphCompose(
     val activityPainter = rememberVectorPainter(TherapyEventType.EXERCISE.beltIcon())
     val notePainter = rememberVectorPainter(TherapyEventType.GENERAL.beltIcon())
     val clinicalNotesPainter = rememberVectorPainter(TherapyEventType.SETTINGS_EXPORT.beltIcon())
-    val predictedLowPainter = rememberVectorPainter(TherapyEventType.PREDICTED_LOW.beltIcon())
-    val predictedHighPainter = rememberVectorPainter(TherapyEventType.PREDICTED_HIGH.beltIcon())
-    val glucoseAlarmPainter = rememberVectorPainter(TherapyEventType.LOW_GLUCOSE.beltIcon())
 
     val minX = 0.0
     val maxX = remember(minTimestamp, maxTimestamp) {
@@ -375,14 +370,10 @@ fun TreatmentBeltGraphCompose(
     val carbsColor = elementColors.carbs
     // In the carbs colour of the second tier, like the basal on BG
     val cobFailoverBar = remember(carbsColor) { CobFailoverBar(carbsColor.copy(alpha = SECOND_TIER_ALPHA)) }
-    val beltIcons = remember(eventIconColor, announcementPainter, clinicalNotesPainter, notePainter, predictedLowPainter, predictedHighPainter, glucoseAlarmPainter) {
+    val beltIcons = remember(eventIconColor, announcementPainter, clinicalNotesPainter, notePainter) {
         BeltIcons(
             icons = mapOf(
                 TherapyEventType.ANNOUNCEMENT to PainterComponent(announcementPainter, tint = eventIconColor),
-                TherapyEventType.PREDICTED_LOW to PainterComponent(predictedLowPainter, tint = eventIconColor),
-                TherapyEventType.PREDICTED_HIGH to PainterComponent(predictedHighPainter, tint = eventIconColor),
-                TherapyEventType.LOW_GLUCOSE to PainterComponent(glucoseAlarmPainter, tint = eventIconColor),
-                TherapyEventType.HIGH_GLUCOSE to PainterComponent(glucoseAlarmPainter, tint = eventIconColor),
                 TherapyEventType.SETTINGS_EXPORT to PainterComponent(clinicalNotesPainter, tint = eventIconColor),
                 TherapyEventType.GENERAL to PainterComponent(notePainter, tint = eventIconColor)
             ),
@@ -461,10 +452,6 @@ internal fun TherapyEventGraphPoint.isOnBelt(): Boolean =
 /** The belt's icon for an event, also used in the inspect pill. */
 internal fun TherapyEventType.beltIcon(): ImageVector = when (this) {
     TherapyEventType.ANNOUNCEMENT          -> IcAnnouncement
-    TherapyEventType.PREDICTED_LOW         -> IcArrowFortyfiveDown
-    TherapyEventType.PREDICTED_HIGH        -> IcArrowFortyfiveUp
-    TherapyEventType.LOW_GLUCOSE,
-    TherapyEventType.HIGH_GLUCOSE          -> IcAnnouncement
     TherapyEventType.SETTINGS_EXPORT       -> IcClinicalNotes
     TherapyEventType.EXERCISE              -> IcActivity
     TherapyEventType.GENERAL,
@@ -475,8 +462,6 @@ internal fun TherapyEventType.beltIcon(): ImageVector = when (this) {
 
 /** The belt's colour for an event, also used in the inspect pill. */
 internal fun TherapyEventType.beltColor(colors: ElementColors): Color = when (this) {
-    TherapyEventType.PREDICTED_LOW, TherapyEventType.PREDICTED_HIGH,
-    TherapyEventType.LOW_GLUCOSE, TherapyEventType.HIGH_GLUCOSE -> colors.announcement
     TherapyEventType.ANNOUNCEMENT          -> colors.announcement
     TherapyEventType.EXERCISE              -> colors.exercise
     TherapyEventType.SETTINGS_EXPORT,
@@ -565,10 +550,7 @@ private class CobFailoverBar(private val color: Color) : Decoration {
 }
 
 /** The event types [BeltIcons] draws: the ones with one moment and no duration. */
-private val BELT_ICON_TYPES = setOf(
-    TherapyEventType.ANNOUNCEMENT, TherapyEventType.SETTINGS_EXPORT, TherapyEventType.GENERAL,
-    TherapyEventType.PREDICTED_LOW, TherapyEventType.PREDICTED_HIGH, TherapyEventType.LOW_GLUCOSE, TherapyEventType.HIGH_GLUCOSE
-)
+private val BELT_ICON_TYPES = setOf(TherapyEventType.ANNOUNCEMENT, TherapyEventType.SETTINGS_EXPORT, TherapyEventType.GENERAL)
 
 /**
  * Which of the [events] (x, sorted by x) are drawn, as (index of the event drawn, how many events it

@@ -6,23 +6,19 @@ Use the Eversense plugin to read glucose from an E3 or 365 transmitter over Blue
 
 Select **Eversense** as your CGM source in the AAPS Config Builder. Open the plugin through **Manage → CGM → Eversense** to see **Status & Connection** and **Glucose**. The gear in the upper right opens the same Eversense settings as **Settings → Eversense**.
 
-<img src="docs/screenshots/4.1/settings.png" width="360" alt="Eversense settings with four collapsed sections">
-
-Tap a section's heading to expand it. **Eversense account** and **Cloud upload** are next to each other because they use the same DMS account. **Transmitter alarm thresholds** is below them. Expand **Documentation**, the last section, and tap **Open documentation** to come back to this guide.
+The gear contains **Enable cloud upload**. The account, transmitter alarms, last upload and documentation are on **Status & Connection**.
 
 ## Sign in to Eversense DMS
 
-Expand **Eversense account**. Choose **Eversense E3**, **Eversense 365 (USA)**, or **Eversense 365 (other countries)**, then enter your Eversense username and password and tap **Sign in**. The model and region determine which Eversense server AAPS uses.
+Tap **Eversense account** on **Status & Connection** to open the account step of the pairing wizard. Choose **Eversense E3**, **Eversense 365 (USA)**, or **Eversense 365 (other countries)**. Enter your Eversense username and password and tap **Sign in**. The model and region determine which Eversense server AAPS uses.
 
-<img src="docs/screenshots/4.1/dms-account.png" width="360" alt="The Eversense account form expanded below its settings heading">
-
-An E3 can connect without a DMS account. A 365 needs an account and internet access for its initial registration. After signing in, expand the same section to check the stored username, sign in again, or sign out. A failed sign-in leaves the stored account available. AAPS excludes your credentials from settings exports.
+An E3 can connect without a DMS account. A 365 needs an account and internet access for its initial registration. Tap the same row to view the stored username or sign out. AAPS excludes your credentials from settings exports.
 
 ## Pair your phone with the transmitter
 
 Use the official Eversense app to link a newly inserted sensor to the transmitter. With the sensor already linked, open **Status & Connection** in AAPS and tap **Pair transmitter**. The preparation screen tells you when to close the official app, put your transmitter into pairing mode, and keep it near the phone.
 
-<img src="docs/screenshots/4.1/status-unpaired.png" width="280" alt="Unpaired Eversense status with the Pair transmitter action"> <img src="docs/screenshots/4.1/pairing.png" width="280" alt="Preparation checklist in the transmitter pairing wizard">
+<img src="docs/screenshots/4.1/pairing.png" width="280" alt="Preparation checklist in the transmitter pairing wizard">
 
 Continue through the account step and select your transmitter in the scan results. The number in the list helps identify the device if several are nearby. Wait for the connection to finish, then check the banner at the top of **Status & Connection**.
 
@@ -50,19 +46,17 @@ Tap **Transmitter placement** to see the live signal from the sensor. Watch how 
 
 ## Upload readings to Eversense DMS
 
-In **Settings → Eversense**, expand **Cloud upload** and turn on **Enable cloud upload**. With an account and an internet connection, AAPS can send pending readings to DMS. The two controls below the switch appear once upload is enabled.
+Turn on **Enable cloud upload** under **Settings → Eversense**. AAPS checks once an hour when the phone is online. The 365 also needs an active Bluetooth connection. On the next hourly check, AAPS can recover readings and calibrations still in the transmitter history, including records from when upload was off.
 
-<img src="docs/screenshots/4.1/cloud-upload.png" width="360" alt="Cloud upload expanded with the enable switch, manual upload action and interval">
-
-The default **Upload interval** is **1 h**. Choose **Live** to try sending as new readings arrive, or select **3 h**, **6 h**, **12 h**, or **24 h**. Use **Upload data now** when you want AAPS to try sending pending readings immediately. Use **Sync now** on the status screen when you want to refresh the Bluetooth connection's data instead.
+Check **Last cloud upload** on **Status & Connection** for the latest successful upload and any problem with the current attempt. **Sync now** refreshes transmitter data over Bluetooth.
 
 ## Set the transmitter's glucose warning thresholds
 
-While the transmitter is connected, expand **Transmitter alarm thresholds** in settings. AAPS reads the lower and upper warning thresholds from the transmitter and shows them in mg/dL. The range under each field shows the values you can enter.
+**Transmitter alarms (vibration)** on **Status & Connection** shows the limits read from the transmitter. Tap the row while connected to edit the lower or upper limit in mg/dL or switch the high alarm on or off. The range under each field shows which values the transmitter accepts. Tap **Save** and check the values AAPS reads back.
 
-<img src="docs/screenshots/4.1/alarm-thresholds.png" width="360" alt="Expanded transmitter settings with lower and upper glucose thresholds and the high alarm switch">
+These settings control the transmitter's vibration. The phone uses the AAPS glucose alarm settings.
 
-Edit either value or switch **High glucose alarm on the transmitter** on or off, then tap **Save**. AAPS reads the settings back and shows the values it could confirm. This section controls the warnings on the transmitter. AAPS's own glucose alarms are configured separately.
+<img src="docs/screenshots/4.1/alarm-thresholds.png" width="360" alt="Transmitter alarm editor with low and high limits and the high alarm switch">
 
 ## Replace or unpair a transmitter
 

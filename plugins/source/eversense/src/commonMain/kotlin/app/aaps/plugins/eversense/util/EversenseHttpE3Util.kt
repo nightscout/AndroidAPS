@@ -118,8 +118,7 @@ class EversenseHttpE3Util {
                 return false
             }
             return try {
-                val rawSensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId.orEmpty()
-                val sensorId = if (rawSensorId.length >= 16) rawSensorId.chunked(2).take(8).reversed().joinToString("").uppercase() else rawSensorId
+                val sensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId.orEmpty()
                 val tzOffsetSec = BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()) / 1000
                 val offsetBytes = Base64.encode(EversenseDmsBinaryCodec.int32LE(tzOffsetSec))
                 val sgBytes     = EversenseDmsBinaryCodec.buildSgBytes(readings)
@@ -151,7 +150,7 @@ class EversenseHttpE3Util {
 
 
         suspend fun putAppValues(aapsLogger: AAPSLogger, preferences: EversenseStore, appVersion: String) {
-            val body = dmsAppValues(appVersion) ?: return
+            val body = dmsAppValues(appVersion)
             try {
                 val token = getOrRefreshToken(aapsLogger, preferences) ?: return
                 val reply = DmsHttpClient.post("${careBaseUrl}api/care/PutAppValues", body, token, readBody = false)

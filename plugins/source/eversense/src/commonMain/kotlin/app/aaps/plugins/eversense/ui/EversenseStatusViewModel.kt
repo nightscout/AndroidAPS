@@ -16,6 +16,7 @@ import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
 import app.aaps.plugins.eversense.EversensePlugin.Companion.BATTERY_LOW_PERCENT
 import app.aaps.plugins.eversense.EversenseStrings
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.enums.SignalStrength
@@ -54,7 +55,10 @@ class EversenseStatusViewModel(
         val rows: List<PumpInfoRow> = emptyList(),
         val attention: CgmAttention? = null,
         val transmitter: String? = null,
-        val connected: Boolean = false
+        val connected: Boolean = false,
+        val username: String? = null,
+        val transmitterAlarmSummary: String = NO_VALUE,
+        val lastCloudUpload: String = NO_VALUE
     )
 
     private val _uiState = MutableStateFlow(UiState())
@@ -63,7 +67,7 @@ class EversenseStatusViewModel(
     init {
         eversense.addWatcher(this)
         // Connected, ready and lost come as states, with no watcher call for each step; the pairing as its own flows
-        merge(eversense.connectionState, pairing.attention, pairing.transmitter, pairing.bondLeft)
+        merge(eversense.connectionState, pairing.attention, pairing.transmitter, pairing.bondLeft, pairing.account, eversense.cloudUploadStatus)
             .onEach { refresh() }
             .launchIn(viewModelScope)
     }
@@ -98,14 +102,38 @@ class EversenseStatusViewModel(
             }
         }
         // What the transmitter reports means something only once one is paired
-        val rows = if (transmitter == null) emptyList() else transmitterRows(eversense.getCurrentState())
+        val state = if (transmitter == null) null else eversense.getCurrentState()
+        val alarms = state?.transmitterAlarms?.takeIf { it.deviceId == eversense.pairedDeviceId }
         _uiState.value = UiState(
             banner = banner,
-            rows = rows,
+            rows = state?.let(::transmitterRows).orEmpty(),
             attention = attention,
             transmitter = transmitter,
-            connected = eversense.isConnected()
+            connected = eversense.isConnected(),
+            username = pairing.account.value?.username,
+            transmitterAlarmSummary = alarms?.let {
+                if (it.highEnabled) rh.gs(EversenseStrings.eversense_alarm_thresholds_values, it.low, it.high)
+                else rh.gs(EversenseStrings.eversense_alarm_thresholds_high_off, it.low, it.high)
+            } ?: NO_VALUE,
+            lastCloudUpload = cloudStatus()
         )
+    }
+
+    private fun cloudStatus(): String {
+        val status = eversense.cloudUploadStatus.value
+        val issue = when (status.issue) {
+            EversenseCloudUploadStatus.Issue.DISABLED     -> EversenseStrings.eversense_upload_off
+            EversenseCloudUploadStatus.Issue.OFFLINE      -> EversenseStrings.eversense_upload_offline
+            EversenseCloudUploadStatus.Issue.DISCONNECTED -> EversenseStrings.eversense_not_connected
+            EversenseCloudUploadStatus.Issue.REJECTED     -> EversenseStrings.eversense_upload_unconfirmed
+            null                                        -> null
+        }
+        val lastSuccess = status.lastSuccess.takeIf { it > 0 }?.let(dateUtil::dateAndTimeString)
+        return when {
+            lastSuccess != null && issue != null -> rh.gs(EversenseStrings.eversense_upload_time_and_status, lastSuccess, rh.gs(issue))
+            issue != null                        -> rh.gs(issue)
+            else                                 -> lastSuccess ?: rh.gs(EversenseStrings.eversense_status_never)
+        }
     }
 
     private fun transmitterRows(state: EversenseState): List<PumpInfoRow> {

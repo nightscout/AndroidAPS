@@ -11,6 +11,7 @@ class StorageKeys {
         const val CLOUD_QUEUE = "eversense_cloud_queue"
         const val CLOUD_REPLAY_HISTORY = "eversense_cloud_replay_history"
         const val CLOUD_LAST_ATTEMPT = "eversense_cloud_last_attempt"
+        const val CLOUD_365_CURSORS = "eversense_cloud_365_cursors"
         const val ACCESS_TOKEN = "eversense_access_token"
         const val ACCESS_TOKEN_EXPIRY = "eversense_access_token_expiry"
 

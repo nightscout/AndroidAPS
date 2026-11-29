@@ -7,7 +7,7 @@ How the Eversense E3 and 365 driver in this module works: who owns what, how dat
 and what is not known yet. It is not a claim that every transmitter and firmware works.
 
 See the [Eversense user guide](README.md) for the settings and status screens. The pairing wizard is on the plugin's screen.
-The [AAPS 4.1 screenshots](docs/screenshots/4.1/README.md) show account settings, status, glucose history, pairing, calibration, placement, and unpairing.
+The [AAPS 4.1 screenshots](docs/screenshots/4.1/README.md) show the connected status, transmitter alarm editor, glucose history, pairing, calibration, placement, and unpairing.
 
 ## Status screen and related views
 
@@ -19,7 +19,7 @@ The status screen labels the serial rows **Transmitter** and **Sensor**. The 365
 
 The placement guide's diagnostic signal reading is already scaled to 0–100%. In the status row, the stored signal can also come from an Eversense 365 glucose packet. The status view model clamps that value to 0–100% before formatting it and selecting the signal label.
 
-**Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs on its own schedule and has a separate manual action.
+**Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs on its hourly schedule.
 
 The short labels follow these names in the manufacturer's localized materials.
 
@@ -135,13 +135,10 @@ for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A 
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
 Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Unpair forgets the transmitter and keeps the login.
 
-**Settings → Eversense** shows four collapsible sections in order: Eversense account, Cloud upload, Transmitter alarm thresholds, and Documentation. The account and threshold forms render inline through the same preference renderer as the upload controls. The upload switch stays visible in its expanded section and controls whether the interval and manual action appear.
-The model selects the DMS server, and the driver saves new credentials only after the server accepts them.
-The expanded account section shows the stored username and sign-in or sign-out actions. The status tab shows transmitter
-data and actions. If the server has refused a stored login, its status banner directs the user to Settings.
+**Settings → Eversense** contains the cloud upload switch. The **Eversense account** status row opens the account step of the pairing wizard. The status tab also shows the transmitter alarm limits and the last cloud upload. A refused login points to the account row.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,
-  and the cloud upload stays off until an account is added in Settings.
+  and the cloud upload stays off until an account is added.
 - **365:** registers this phone with the Eversense server on its first link, so it needs the login and internet then.
   A 365 found without a login records a refused login, which shows the "!" badge and asks for one.
 
@@ -260,29 +257,34 @@ a fault). Code 0 with a calibration overdue is shown as the calibration alarm. T
 
 ## Transmitter alarm thresholds
 
-This settings screen uses the ready Bluetooth session and displays integer mg/dL values. The 365 reads patient settings (0x21) for both alarm thresholds, the target bounds, and whether the high alarm is enabled. E3 reads the corresponding flash registers. The driver checks the loaded settings again before writing, so a changed pairing or a change on the device cannot silently overwrite the settings the user opened. It sends only changed warning thresholds and the high alarm switch if edited, then verifies them by reading the device again. After a partially accepted update, the screen displays the values available from the transmitter. The thresholds are stored by the transmitter.
+The status row is refreshed at each full sync. Its editor uses the ready Bluetooth session and displays integer mg/dL values. The 365 reads patient settings (0x21) for both alarm thresholds, the target bounds, and whether the high alarm is enabled. E3 reads the corresponding flash registers. The driver checks the loaded settings again before writing, so a changed pairing or a change on the device cannot silently overwrite the settings the user opened. It sends only changed warning thresholds and the high alarm switch if edited, then verifies them by reading the device again. After a partially accepted update, the screen displays the values available from the transmitter. The thresholds are stored by the transmitter.
 
 ## Cloud upload
 
-`EversenseCloudUploader` checks the queue when readings arrive, when upload is enabled or when the interval changes.
-Delivery needs a login, cloud upload enabled and an internet connection. The default is 1 h, with Live, 3 h, 6 h,
-12 h and 24 h also available. Upload data now bypasses the interval for pending readings.
+The plugin checks every hour. The 365 reads its retained glucose and calibration ranges when online and connected.
+Each request takes up to 20 records. The range reported at the start of each pass bounds that pass.
+DMS receives the raw glucose record and the sensor ID from the transmitter. Glucose and calibration streams keep
+separate acknowledged record positions per transmitter. Each position advances only after DMS accepts a page.
+A failed request leaves the page eligible for the next hour. No 365 payload queue or sent-reading history is stored.
 
-- The 365 queues numbered log records, including history that matches a live reading already stored in AAPS.
-- Batches are grouped by transmitter and deduplicated by time and sensor ID. The queue keeps up to 2016 readings for
-  seven days. The 365 keeps receipts to prevent a later history replay from sending the same readings again.
-- A scheduled attempt reserves the interval before the HTTP call. Live retries when the next reading arrives.
-- The 365 sends essential logs, current values and device events. The E3 sends current values and device events.
+Glucose recovered for the local AAPS graph uses its own record position and deduplicates against recent live readings.
+Cloud uploads do not insert anything into the local glucose database. AAPS sends only its name and version as app metadata.
 
-The queue is stored in `eversense_cloud_queue_json` and is excluded from settings exports.
+The E3 still queues live readings because the driver does not read its history. Its queue is bounded to seven days
+and 2,016 entries and is excluded from settings exports.
+
+On one Eversense 365, a log from 29 November 2026 reported glucose records 1 through 6,488. At five-minute intervals
+that is about 22.5 days of samples. The retained range depends on the transmitter. The driver reads the range rather
+than assuming a fixed storage capacity.
 
 ## Storage
 
 | Data | Where | Exported |
 | --- | --- | --- |
 | Login, model, 365 identity, transmitter, tokens, state | `eversense_device_state_json` | No |
-| Cloud queue | `eversense_cloud_queue_json` | No |
-| Cloud upload on/off and interval | AAPS settings | Yes |
+| 365 cloud record positions and last success | Eversense device store | No |
+| E3 cloud queue | `eversense_cloud_queue_json` | No |
+| Cloud upload on/off | AAPS settings | Yes |
 | Glucose | AAPS database | As AAPS data |
 
 `EversenseStateStore` imports the store of older builds (`EversenseCGMManager`) once, and deletes it at the next start,

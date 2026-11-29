@@ -474,6 +474,7 @@ internal class EversenseSession(
         val expected = timestamp + Eversense365Communicator.SAMPLING_INTERVAL_MS
         scope.launch {
             try {
+                // Keep-alives also cover iOS suspension, when this timer cannot run.
                 // The transmitter's keep-alive cadence can drift relative to the glucose timestamps.
                 for (offset in listOf(2_000L, 6_000L)) {
                     val pollAt = expected + offset

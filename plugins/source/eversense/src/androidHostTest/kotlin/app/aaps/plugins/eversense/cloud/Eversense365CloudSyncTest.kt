@@ -1,0 +1,108 @@
+package app.aaps.plugins.eversense.cloud
+
+import app.aaps.plugins.eversense.EversenseDriver
+import app.aaps.plugins.eversense.MemoryStore
+import app.aaps.plugins.eversense.enums.CalibrationFlag
+import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.models.EversenseCGMResult
+import app.aaps.plugins.eversense.models.EversenseState
+import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
+import app.aaps.plugins.eversense.packets.e365.LogType
+import app.aaps.plugins.eversense.util.StorageKeys
+import app.aaps.shared.tests.AAPSLoggerTest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+class Eversense365CloudSyncTest {
+
+    private val prefs = MemoryStore()
+    private val state = EversenseState().apply { transmitterSerialNumber = "365001" }
+    private val status = MutableStateFlow(EversenseCloudUploadStatus())
+    private val driver: EversenseDriver = mock()
+    private var now = 1_800_000_000_000L
+
+    private fun driverReady() {
+        whenever(driver.getCurrentState()).thenReturn(state)
+        whenever(driver.cloudStore()).thenReturn(prefs)
+        whenever(driver.cloudUploadStatus).thenReturn(status)
+        whenever(driver.hasInternet()).thenReturn(true)
+        whenever(driver.isConnected()).thenReturn(true)
+    }
+
+    private fun cursor() = Json.decodeFromString<Map<String, Eversense365UploadCursor>>(
+        prefs.getString(StorageKeys.CLOUD_365_CURSORS, "{}") ?: "{}"
+    )[state.transmitterSerialNumber]
+
+    private fun page(record: Int) = Eversense365UploadPage(
+        lastAvailable = 42,
+        lastRecord = record,
+        glucose = listOf(EversenseCGMResult(100, now, EversenseTrendArrow.FLAT, "00112233445566778899", "0102", record))
+    )
+
+    @Test fun pagesResumeFromTheLastAcceptedRecord() = runTest {
+        driverReady()
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null)).thenReturn(page(40))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, 42)).thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, null)).thenReturn(page(42))
+        val calibration = CalibrationHistoryItem(now, 110, CalibrationFlag.ACTUALLY_USED_FOR_CALIBRATION, 12)
+        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null))
+            .thenReturn(Eversense365UploadPage(12, 12, calibrations = listOf(calibration)))
+        var acceptSecond = false
+        val attempts = mutableListOf<Int?>()
+        val sync = Eversense365CloudSync(
+            driver, AAPSLoggerTest(), { true }, { now }, "test",
+            uploadPage = { _, _, page ->
+                attempts += page.lastRecord
+                page.lastRecord == 40 || acceptSecond
+            },
+            publishMetadata = { _, _ -> }
+        )
+
+        sync.syncHour()
+        assertEquals(listOf(40, 42), attempts)
+        assertEquals(40, cursor()?.glucose)
+        assertNull(cursor()?.calibration)
+        assertEquals(EversenseCloudUploadStatus.Issue.REJECTED, status.value.issue)
+        assertFalse(prefs.contains(StorageKeys.CLOUD_QUEUE))
+
+        sync.syncHour()
+        assertEquals(listOf(40, 42), attempts)
+        now += EversenseCloudUploader.HOUR_MS
+        acceptSecond = true
+        sync.syncHour()
+        assertEquals(listOf(40, 42, 42, 12), attempts)
+        assertEquals(42, cursor()?.glucose)
+        assertEquals(12, cursor()?.calibration)
+        assertNull(status.value.issue)
+    }
+
+    @Test fun offlineOrDisconnectedDoesNotReadTheTransmitterLog() = runTest {
+        driverReady()
+        val sync = Eversense365CloudSync(
+            driver, AAPSLoggerTest(), { true }, { now }, "test",
+            uploadPage = { _, _, _ -> error("No upload expected") },
+            publishMetadata = { _, _ -> error("No metadata upload expected") }
+        )
+
+        whenever(driver.hasInternet()).thenReturn(false)
+        sync.syncHour()
+        assertEquals(EversenseCloudUploadStatus.Issue.OFFLINE, status.value.issue)
+        whenever(driver.hasInternet()).thenReturn(true)
+        whenever(driver.isConnected()).thenReturn(false)
+        sync.syncHour()
+        assertEquals(EversenseCloudUploadStatus.Issue.DISCONNECTED, status.value.issue)
+        verify(driver, never()).read365UploadPage(eq("365001"), eq(LogType.GLUCOSE), anyOrNull(), anyOrNull())
+        assertNull(cursor())
+    }
+}

@@ -2,13 +2,10 @@ package app.aaps.plugins.eversense
 
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
-import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
@@ -35,33 +32,27 @@ import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.keys.interfaces.withClick
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.icons.IcPluginEversense
-import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.eversense.alerts.EversenseAlertKind
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
+import app.aaps.plugins.eversense.cloud.Eversense365CloudSync
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.cloud.EversenseCloudUploader
 import app.aaps.plugins.eversense.di.EversenseCentral
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
-import app.aaps.plugins.eversense.keys.EversenseIntentKey
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
-import app.aaps.plugins.eversense.keys.EversenseUploadInterval.Interval
-import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.pairing.EversensePairing
-import app.aaps.plugins.eversense.pairing.EversenseAccountSettings
-import app.aaps.plugins.eversense.ui.EversenseAlarmSettings
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.ui.EversenseComposeContent
-import app.aaps.plugins.eversense.util.EversenseHttp365Util
 import app.aaps.plugins.eversense.util.EversenseHttpE3Util
 import app.aaps.plugins.eversense.util.StorageKeys
 import app.aaps.plugins.source.AbstractBgSourcePlugin
@@ -75,6 +66,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -111,13 +104,13 @@ class EversensePlugin(
 ) : AbstractBgSourcePlugin(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
-        .composeContent { _ -> EversenseComposeContent(title = rh.gs(EversenseStrings.source_eversense)) }
+        .composeContent { _ -> EversenseComposeContent(title = rh.gs(EversenseStrings.source_eversense), driver = eversenseProvider()) }
         .icon(IcPluginEversense)
         .pluginName(EversenseStrings.source_eversense)
         .preferencesVisibleInSimpleMode(false)
         .description(EversenseStrings.description_source_eversense),
     // The account action opens a form; the login and transmitter are stored separately by the driver.
-    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + Interval + UploadNow + EversenseIntentKey.entries,
+    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries,
     aapsLogger, rh, preferences, config, notificationManager
 ), CgmDriver, EversenseWatcher {
 
@@ -216,15 +209,41 @@ class EversensePlugin(
     override suspend fun onStart() {
         super.onStart()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        running = Running(scope, newCloudUploader(scope))
+        val e3Uploader = newCloudUploader(scope)
+        running = Running(scope, e3Uploader)
+        val upload365 = Eversense365CloudSync(eversense, aapsLogger, ::cloudUploadEnabled, dateUtil::now, config.VERSION_NAME)
         eversense.addWatcher(this)
         eversense.start()
+        scope.launch {
+            try {
+                e3Uploader.removeLegacy365Data(securePrefs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logCloudError("Could not remove old Eversense 365 upload data", e)
+            }
+            while (isActive) {
+                val cycleStarted = TimeSource.Monotonic.markNow()
+                if (eversense.transmitterIs365()) {
+                    try {
+                        upload365.syncHour()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logCloudError("Eversense 365 cloud sync failed", e)
+                    }
+                } else if (cloudUploadEnabled()) e3Uploader.flush()
+                delay((EversenseCloudUploader.HOUR_MS - cycleStarted.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L))
+            }
+        }
         combine(
             preferences.observe(EversenseBooleanKey.EversenseCloudUploadEnabled),
-            preferences.observe(Interval),
             pairing.account
-        ) { enabled, _, account -> enabled && account != null }
-            .onEach { if (it) running?.cloudUploader?.flush() }
+        ) { enabled, account -> enabled && account != null }
+            .onEach { enabled ->
+                if (!enabled) eversense.cloudUploadStatus.value = EversenseCloudUploadStatus(issue = EversenseCloudUploadStatus.Issue.DISABLED)
+                else if (!eversense.transmitterIs365()) e3Uploader.flush()
+            }
             .launchIn(scope)
         // Unpaired: the transmitter's alerts are of a transmitter that is gone
         pairing.attention.filter { it == CgmAttention.NOT_PAIRED }
@@ -243,7 +262,7 @@ class EversensePlugin(
     /**
      * Drops everything [onStart] built: the coroutines with the cloud upload in progress, the link and its retries
      * (the driver's stop), the counters, and the transmitter's alerts - once stopped, nothing could end them. Readings
-     * and the upload queue are stored and stay.
+     * and the acknowledged upload positions are stored and stay.
      */
     override suspend fun onStop() {
         super.onStop()
@@ -344,51 +363,10 @@ class EversensePlugin(
     }
 
     // Pairing, status, calibration and placement are on the plugin's own screen (EversenseComposeContent), opened from
-    // Manage as a pump's screen is. The login is the pairing wizard's, not a setting.
-    private fun requestCloudUpload() {
-        val current = running ?: return
-        current.scope.launch {
-            val message = when {
-                !cloudUploadEnabled() -> EversenseStrings.eversense_cloud_upload_disabled
-                !eversense.hasInternet() -> EversenseStrings.eversense_cloud_upload_failed
-                else -> {
-                    current.cloudUploader.flush(force = true)
-                    EversenseStrings.eversense_cloud_upload_started
-                }
-            }
-            notificationManager.post(NotificationId.EVERSENSE_CLOUD_UPLOAD, rh.gs(message), level = NotificationLevel.INFO)
-        }
-    }
-
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "eversense_settings",
         title = EversenseStrings.source_eversense,
-        items = listOf(
-            PreferenceSubScreenDef(
-                key = "eversense_dms_account",
-                title = EversenseStrings.eversense_pair_account_title,
-                content = { EversenseAccountSettings(viewModel = metroViewModel(key = "eversense_dms_account")) }
-            ),
-            PreferenceSubScreenDef(
-                key = "eversense_cloud_upload_settings",
-                title = EversenseStrings.eversense_cloud_upload_settings,
-                items = listOf(
-                    EversenseBooleanKey.EversenseCloudUploadEnabled,
-                    UploadNow.withClick(::requestCloudUpload),
-                    Interval
-                )
-            ),
-            PreferenceSubScreenDef(
-                key = "eversense_alarm_thresholds",
-                title = EversenseStrings.eversense_alarm_thresholds,
-                content = { EversenseAlarmSettings(eversense) }
-            ),
-            PreferenceSubScreenDef(
-                key = "eversense_documentation_settings",
-                title = EversenseStrings.eversense_documentation,
-                items = listOf(EversenseIntentKey.Documentation)
-            )
-        ),
+        items = listOf(EversenseBooleanKey.EversenseCloudUploadEnabled),
         icon = pluginDescription.icon
     )
 
@@ -544,27 +522,6 @@ class EversensePlugin(
      */
     private fun onTransmitterAlarm(code: EversenseAlarm) {
         if (code.effect == DosingEffect.GLUCOSE) {
-            val type = when (code) {
-                EversenseAlarm.PREDICTIVE_LOW -> TE.Type.PREDICTED_LOW
-                EversenseAlarm.PREDICTIVE_HIGH -> TE.Type.PREDICTED_HIGH
-                EversenseAlarm.LOW_GLUCOSE -> TE.Type.LOW_GLUCOSE
-                EversenseAlarm.HIGH_GLUCOSE -> TE.Type.HIGH_GLUCOSE
-                else -> null
-            }
-            if (type != null) {
-                val timestamp = dateUtil.now()
-                val title = rh.gs(code.title)
-                running?.scope?.launch {
-                    persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
-                        therapyEvent = TE(
-                            timestamp = timestamp, type = type, duration = 0, note = title,
-                            enteredBy = "AAPS", glucoseUnit = GlucoseUnit.MGDL
-                        ),
-                        timestamp = timestamp, action = Action.CAREPORTAL, source = Sources.Eversense,
-                        note = title, listValues = listOf(ValueWithUnit.TEType(type))
-                    )
-                }
-            }
             aapsLogger.info(LTag.BGSOURCE, "Eversense glucose alarm ${code.name}: left to the BG alarms of AAPS")
             return
         }
@@ -622,8 +579,8 @@ class EversensePlugin(
         // A fresh reading means the transmitter sees the sensor again: "No sensor detected" ends now, not at the next
         // list of the 365 (up to 5 minutes later) or with the user's answer (E3). A 365 still listing it does not raise
         // it again, because it stays in `running.activeAlarms` until the list drops it. A backfill reading proves nothing.
-        if (readings.any { !it.cloudOnly && dateUtil.now() - it.datetime in 0..FRESH_READING_MS }) resolve(keyOf(EversenseAlarm.SENSOR_AWOL))
-        val glucoseValues = readings.filterNot { it.cloudOnly }.map { reading ->
+        if (readings.any { dateUtil.now() - it.datetime in 0..FRESH_READING_MS }) resolve(keyOf(EversenseAlarm.SENSOR_AWOL))
+        val glucoseValues = readings.map { reading ->
             GV(
                 timestamp = reading.datetime,
                 value = reading.glucoseInMgDl.toDouble(),
@@ -646,12 +603,9 @@ class EversensePlugin(
                 aapsLogger.debug(LTag.BGSOURCE) { "CGM insert complete — inserted: ${result.inserted}, updated: ${result.updated}" }
             }
 
-            if (cloudUploadEnabled() || (type == EversenseType.EVERSENSE_365 && !emulated && pairing.account.value != null)) {
+            if (type == EversenseType.EVERSENSE_E3 && cloudUploadEnabled()) {
                 try {
-                    val uploadable = if (type == EversenseType.EVERSENSE_365)
-                        readings.filter { it.recordNumber != null && it.sensorId.isNotEmpty() }.map { it.copy(cloudOnly = false) }
-                    else readings
-                    if (uploadable.isNotEmpty()) running.cloudUploader.enqueue(type, uploadable, state)
+                    running.cloudUploader.enqueue(type, readings, state)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -667,15 +621,16 @@ class EversensePlugin(
             scope = { scope },
             store = { eversense.cloudStore() },
             enabled = ::cloudUploadEnabled,
-            intervalMs = {
-                val hours = preferences.get(Interval)
-                (hours.takeIf { it in Interval.entries } ?: Interval.defaultValue) * EversenseCloudUploader.HOUR_MS
-            },
             online = { eversense.hasInternet() },
             now = dateUtil::now,
             elapsed = { monotonicStart.elapsedNow().inWholeMilliseconds },
             upload = ::uploadCloudBatch,
-            onError = { logCloudError("Eversense cloud upload failed; local readings are stored", it) }
+            onError = { logCloudError("Eversense cloud upload failed; local readings are stored", it) },
+            onStatus = { issue ->
+                val previous = eversense.cloudUploadStatus.value
+                eversense.cloudUploadStatus.value = if (issue == null) EversenseCloudUploadStatus(dateUtil.now())
+                else previous.copy(issue = issue)
+            }
         )
 
     private fun logCloudError(message: String, error: Exception) {
@@ -696,74 +651,17 @@ class EversensePlugin(
         }
 
         val latest = readings.maxByOrNull { it.datetime } ?: return true
-        val rawCalibrations = liveState.calibrationHistory.takeIf { liveState.transmitterSerialNumber == state.transmitterSerialNumber }
-            .orEmpty().ifEmpty { state.calibrationHistory }
-        val calibrations = rawCalibrations.sortedBy { it.datetime }
-            .fold(mutableListOf<app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem>()) { acc, item ->
-                if (acc.isEmpty() || (item.datetime - acc.last().datetime) >= 20 * 60_000L) {
-                    acc.add(item)
-                }
-                acc
-            }
+        val txId = state.transmitterSerialNumber
+        val portal = EversenseHttpE3Util.putCurrentValues(
+            aapsLogger, prefs, latest.glucoseInMgDl, latest.datetime, latest.trend, state.sensorSignalStrength, state.batteryPercentage)
+        if (!portal) return false
 
-        return if (batch.type == EversenseType.EVERSENSE_365) {
-            // The official E365 app identifies DMS records by the hardware serial, not the BLE name.
-            val txId = state.transmitterSerialNumber
-            if (txId.isBlank()) {
-                aapsLogger.warn(LTag.BGSOURCE, "Eversense 365 DMS upload deferred: transmitter serial number unavailable")
-                return false
-            }
-            if (!cloudUploadEnabled()) return false
-            val glucose = EversenseHttp365Util.uploadGlucoseReadings(
-                aapsLogger, prefs, readings, txId, state.firmwareVersion)
-            aapsLogger.info(LTag.BGSOURCE, "Eversense batch upload (365 essential logs): success=${glucose.success} sent=${glucose.sentCount} status=${glucose.httpStatus}")
-            aapsLogger.debug(LTag.BGSOURCE) { "Eversense batch upload details: ${glucose.describe()}" }
-            if (!glucose.success && (glucose.httpStatus ?: 0) >= 400) return false
-
-            if (!cloudUploadEnabled()) return false
-            val portal = EversenseHttp365Util.putCurrentValues(
-                aapsLogger, prefs, latest.glucoseInMgDl, latest.datetime, latest.trend, state.sensorSignalStrength, state.batteryPercentage)
-            if (!portal.success) return false
-
-            val dmsReadings = readings.map { r ->
-                if (r.sensorId.length >= 16) {
-                    val rev = r.sensorId.chunked(2).take(8).reversed().joinToString("").uppercase()
-                    r.copy(sensorId = rev)
-                } else r
-            }
-            if (!cloudUploadEnabled()) return false
-            val deviceEvents = EversenseHttp365Util.putDeviceEvents(
-                aapsLogger, prefs,
-                dmsReadings,
-                txId,
-                calibrations,
-                state.activeAlarms
-            )
-            aapsLogger.info(LTag.BGSOURCE, "Eversense batch upload (365 device events): success=${deviceEvents.success} sent=${deviceEvents.sentCount} status=${deviceEvents.httpStatus}")
-
-            if (deviceEvents.success && cloudUploadEnabled()) {
-                EversenseHttp365Util.putAppValues(aapsLogger, prefs, config.VERSION_NAME)
-            }
-            deviceEvents.success
-        } else {
-            val txId = state.transmitterName.ifEmpty { state.transmitterSerialNumber }
-            val portal = EversenseHttpE3Util.putCurrentValues(
-                aapsLogger, prefs, latest.glucoseInMgDl, latest.datetime, latest.trend, state.sensorSignalStrength, state.batteryPercentage)
-            if (!portal) return false
-
-            val dmsReadings = readings.map { r ->
-                if (r.sensorId.length >= 16) {
-                    val rev = r.sensorId.chunked(2).take(8).reversed().joinToString("").uppercase()
-                    r.copy(sensorId = rev)
-                } else r
-            }
-            val deviceEvents = EversenseHttpE3Util.putDeviceEvents(
-                aapsLogger, prefs, dmsReadings, txId, calibrations, state.activeAlarms)
-            aapsLogger.info(LTag.BGSOURCE, "Eversense batch upload (E3 device events): success=$deviceEvents")
-            if (deviceEvents && cloudUploadEnabled()) {
-                EversenseHttpE3Util.putAppValues(aapsLogger, prefs, config.VERSION_NAME)
-            }
-            deviceEvents
+        val deviceEvents = EversenseHttpE3Util.putDeviceEvents(
+            aapsLogger, prefs, readings, txId, alerts = state.activeAlarms)
+        aapsLogger.info(LTag.BGSOURCE, "Eversense batch upload (E3 device events): success=$deviceEvents")
+        if (deviceEvents && cloudUploadEnabled()) {
+            EversenseHttpE3Util.putAppValues(aapsLogger, prefs, config.VERSION_NAME)
         }
+        return deviceEvents
     }
 }

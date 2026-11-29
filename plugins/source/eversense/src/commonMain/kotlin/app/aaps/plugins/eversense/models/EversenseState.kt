@@ -1,7 +1,7 @@
 package app.aaps.plugins.eversense.models
 
 import app.aaps.plugins.eversense.enums.CalibrationMode
-import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
+import app.aaps.plugins.eversense.enums.EversenseTrendArrow
 import app.aaps.plugins.eversense.enums.CalibrationPhase
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import kotlinx.serialization.Serializable
@@ -18,6 +18,7 @@ class EversenseState {
     var batteryPercentage: Int = 0
     var recentGlucoseDatetime: Long = 0
     var recentGlucoseValue: Int = 0
+    var recentGlucoseTrend: EversenseTrendArrow = EversenseTrendArrow.NONE
     var lastGlucoseRaw: Int = 0
     var sensorSignalStrength: Int = 0
     var activeAlarms: List<ActiveAlarm> = emptyList()
@@ -31,9 +32,12 @@ class EversenseState {
     var sensorSerialDeviceId: String? = null
     var transmitterName: String = ""
     var sensorId: String = ""
-    var calibrationHistory: List<CalibrationHistoryItem> = emptyList()
     var e365GlucoseSync: E365GlucoseSync = E365GlucoseSync()
+    internal var transmitterAlarms: TransmitterAlarmState? = null
 }
+
+@Serializable
+internal data class TransmitterAlarmState(val deviceId: String, val low: Int, val high: Int, val highEnabled: Boolean)
 
 @Serializable
 data class E365GlucoseSync(

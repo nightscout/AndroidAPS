@@ -44,17 +44,18 @@ fun WizardStepLayout(
     secondaryButton: WizardButton? = null,
     scrollable: Boolean = true,
     modifier: Modifier = Modifier,
-    inline: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
-        modifier = if (inline) modifier.fillMaxWidth().padding(horizontal = AapsSpacing.medium)
-        else modifier.fillMaxSize().padding(horizontal = AapsSpacing.extraLarge)
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = AapsSpacing.extraLarge)
     ) {
         // Content area (scrollable by default, non-scrollable for content using weight)
         Column(
-            modifier = (if (inline) Modifier else Modifier.weight(1f))
-                .then(if (scrollable && !inline) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            modifier = Modifier
+                .weight(1f)
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(vertical = AapsSpacing.extraLarge),
             verticalArrangement = Arrangement.spacedBy(AapsSpacing.large),
             content = content

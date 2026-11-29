@@ -28,5 +28,5 @@ expect fun platformMetroViewModelFactory(): MetroViewModelFactory
  * be added to a graph. Asking for one that has neither fails here, when the screen opens.
  */
 @Composable
-inline fun <reified VM : ViewModel> metroViewModel(key: String? = null): VM =
-    viewModel(key = key, factory = LocalMetroViewModelFactory.current ?: platformMetroViewModelFactory())
+inline fun <reified VM : ViewModel> metroViewModel(): VM =
+    viewModel(factory = LocalMetroViewModelFactory.current ?: platformMetroViewModelFactory())

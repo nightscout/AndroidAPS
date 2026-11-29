@@ -366,14 +366,21 @@ class EversenseSessionTest {
     /** The glucose read after a 365 keep alive is refused: logged, and the link goes on. */
     @Test fun a365KeepAliveWhoseReadIsRefusedKeepsTheLink(): Unit = sessionTest(is365 = true) { setup ->
         with(setup) {
+            store.values[StorageKeys.STATE] = """{"lastSync":${PacketTime.nowMillis()}}"""
             val keepAlive = byteArrayOf(Eversense365Packets.NotificationResponseId, Eversense365Packets.NotificationKeepAlive) + ByteArray(9) +
                 PacketTime.nowMillis().toUnixArray()
-            session.cryptoUtil = crypto(listOf(keepAlive, byteArrayOf(EversenseE3Packets.ErrorResponseId, 1, 2)))
+            session.cryptoUtil = crypto(listOf(
+                keepAlive,
+                byteArrayOf(0xff.toByte(), Eversense365Packets.ReadGlucoseData, 5),
+                byteArrayOf(0xff.toByte(), Eversense365Packets.ReadLogRange, 5)
+            ))
             receiveOnly()
-            link.onWrite = { send(byteArrayOf(1, 1, 1, 0x44, 2)) }
+            var counter = 1
+            link.onWrite = { send(byteArrayOf(1, 1, 1, 0x44, (++counter).toByte())) }
             link.send(byteArrayOf(1, 1, 1, 0x44, 1))
             runCurrent()
-            assertEquals(1, link.writes.size)
+            // The current reading was refused. The driver still tries to recover history.
+            assertEquals(2, link.writes.size)
             assertTrue(linkScope.isActive)
             assertEquals(emptyList(), host.closes)
         }

@@ -1,13 +1,20 @@
 package app.aaps.plugins.eversense.protocol
 
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.models.EversenseCGMResult
+import app.aaps.plugins.eversense.util.EversenseHttp365Util
 import app.aaps.plugins.eversense.util.StorageKeys
 import app.aaps.shared.tests.AAPSLoggerTest
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.mockito.Answers
 import org.mockito.Mockito
@@ -15,6 +22,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.TimeZone
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
@@ -47,18 +55,26 @@ class DmsHttpGoldenTest {
         init {
             val editorType = Class.forName("$prefix.storage.EversenseStore\$Editor")
             val pending = mutableMapOf<String, Any?>()
+            fun applyPending() {
+                pending.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
+                pending.clear()
+            }
             val editor = Mockito.mock(editorType) { call ->
                 when {
                     call.method.name.startsWith("put") -> {
                         pending[call.getArgument(0)] = call.getArgument<Any?>(1); call.mock
                     }
 
+                    call.method.name == "remove"        -> {
+                        pending[call.getArgument(0)] = null; call.mock
+                    }
+
                     call.method.name == "commit"        -> {
-                        values.putAll(pending); true
+                        applyPending(); true
                     }
 
                     call.method.name == "apply"         -> {
-                        values.putAll(pending); null
+                        applyPending(); null
                     }
 
                     else                                -> Answers.RETURNS_DEFAULTS.answer(call)
@@ -91,9 +107,8 @@ class DmsHttpGoldenTest {
         fun close() = restore.asReversed().forEach { it() }
 
         private fun trend(): Any = Class.forName("$prefix.enums.EversenseTrendArrow").enumConstants!!.single { (it as Enum<*>).name == "FLAT" }
-        private fun readings(): List<Any> = listOf(
-            Class.forName("$prefix.models.EversenseCGMResult").constructors.single { !it.isSynthetic && it.parameterCount == 5 }
-                .newInstance(123, 1_735_689_610_000L, trend(), "00112233445566778899", "01020304")
+        private fun readings() = listOf(
+            EversenseCGMResult(123, 1_735_689_610_000L, EversenseTrendArrow.FLAT, "00112233445566778899", "01020304")
         )
 
         fun invoke(operation: String): Any? {
@@ -156,6 +171,7 @@ class DmsHttpGoldenTest {
         val server = MockWebServer()
         server.start()
         val gateway = Gateway(generation, eu)
+        val check365Events = generation == "365" && operation == "putDeviceEvents"
         val oldZone = TimeZone.getDefault()
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
@@ -170,17 +186,33 @@ class DmsHttpGoldenTest {
             }
             server.enqueue(MockResponse.Builder().code(status).body(body).addHeader("Content-Type", "application/json; charset=utf-8").build())
             PacketTime.withClock(Clock.fixed(Instant.ofEpochMilli(fixedTime), ZoneOffset.UTC)) {
-                golden.add(group, "HTTP$status malformed=$malformed result=${gateway.invoke(operation)}")
+                val outcome = gateway.invoke(operation)
+                if (check365Events) {
+                    val upload = outcome as EversenseHttp365Util.UploadOutcome
+                    assertEquals(status == 200, upload.success)
+                    assertEquals(status, upload.httpStatus)
+                    if (status == 401) assertFalse(gateway.values.containsKey("eversense_access_token"))
+                } else golden.add(group, "HTTP$status malformed=$malformed result=$outcome")
                 // The one change on purpose from the first driver: a login the server refuses (401) is recorded, for
                 // the user's "sign in again"; the rest of the store is as the first driver left it
                 val refusedLogin = status == 401 && (operation == "login" || (operation == "getOrRefreshToken" && expired))
                 assertEquals(refusedLogin, gateway.values.remove(StorageKeys.LOGIN_REFUSED) == true, "login refusal recorded")
-                golden.add(group, gateway.values.toSortedMap())
+                if (!check365Events) golden.add(group, gateway.values.toSortedMap())
             }
             val request = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull(request)
             // null for a request without a body (a GET), as mockwebserver3 reports it
-            golden.add(group, listOf(request!!.method, request.target, request.headers["Content-Type"], request.headers["Authorization"], request.body?.utf8()))
+            if (check365Events) {
+                assertEquals("POST", request!!.method)
+                assertEquals("/${if (eu) "eu" else "us"}/api/care/PutDeviceEvents", request.target)
+                assertEquals("Bearer cached-token", request.headers["Authorization"])
+                val json = Json.parseToJsonElement(requireNotNull(request.body).utf8()).jsonObject
+                assertEquals("T123", json.getValue("deviceID").jsonPrimitive.content)
+                val glucose = Base64.getDecoder().decode(json.getValue("sgBytes").jsonPrimitive.content)
+                assertEquals("00112233445566778899", glucose.copyOfRange(18, 28).toHexString())
+                val alerts = Base64.getDecoder().decode(json.getValue("alertBytes").jsonPrimitive.content)
+                assertEquals("7766554433221100", alerts.copyOfRange(5, 13).toHexString())
+            } else golden.add(group, listOf(request!!.method, request.target, request.headers["Content-Type"], request.headers["Authorization"], request.body?.utf8()))
         } finally {
             gateway.close()
             TimeZone.setDefault(oldZone)

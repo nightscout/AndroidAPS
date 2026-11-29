@@ -294,6 +294,7 @@ class Eversense365Peripheral(
         val reading = transmitter.latestReading()
         val body = response(Eversense365Packets.ReadResponseId, Eversense365Packets.ReadGlucoseData, size = 165 + SENSOR_ID_LENGTH)
         body[11] = SENSOR_ID_LENGTH.toByte()
+        SENSOR_ID.copyInto(body, 12)
         BinaryFields.sensorTimestamp(reading.timestamp).copyInto(body, 12 + SENSOR_ID_LENGTH)
         BinaryFields.littleEndian(reading.glucoseMgDl.toLong(), 2).copyInto(body, 20 + SENSOR_ID_LENGTH)
         BinaryFields.littleEndian(SIGNAL_PERCENT.toLong(), 2).copyInto(body, 22 + SENSOR_ID_LENGTH)
@@ -329,7 +330,9 @@ class Eversense365Peripheral(
         val records = (from..to).map { number ->
             val time = number * interval
             ByteArray(GLUCOSE_RECORD).also { record ->
+                BinaryFields.littleEndian(number, 4).copyInto(record)
                 BinaryFields.sensorTimestamp(time).copyInto(record, 4)
+                SENSOR_ID.copyInto(record, 12)
                 BinaryFields.littleEndian(transmitter.glucoseAt(time).toLong(), 2).copyInto(record, 12 + SENSOR_ID_LENGTH)
                 record[18 + SENSOR_ID_LENGTH] = TREND_FLAT
             }
@@ -425,6 +428,7 @@ class Eversense365Peripheral(
     private companion object {
 
         const val SENSOR_ID_LENGTH = 10
+        val SENSOR_ID = byteArrayOf(0x0f, 0x23, 0x45, 0x67, 0x89.toByte(), 0xab.toByte(), 0xcd.toByte(), 0xe0.toByte(), 0, 0)
         const val START_SIZE = 172
         const val GLUCOSE_RECORD = 193
         const val LOG_SIZE = 288L
