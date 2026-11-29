@@ -63,3 +63,7 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 To check:
 - conflict: Over 50.00 U left: page used "Oltre 50,00 U rimanenti" (marked "no app string yet"), but the app has overview_reservoir_concentration_value_over = "Oltre %1$s rimaste"; keep the app: "Oltre 50,00 U rimaste"
 - conflict: Pod Expired: page used "Pod scaduto", DASH app has "Pod Scaduto"; keep the app spelling when quoting the DASH label
+
+## Added 2026-11-29
+- device discard = Scarta (Scarta patch, Scarta pod); already one word in the app.
+- CareLevo titles and buttons use normal Italian case, not Title Case: "Rimuovi il nastro di sostegno", "Insulina bassa", "Avvia insulina", "BLE non connesso". Only the first word and names start with a capital letter.

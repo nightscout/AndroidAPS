@@ -63,3 +63,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - (no conflicts with the glossary found)
+
+## Added 2026-11-29
+- device discard = 폐기 (one word for all buttons that throw away a used patch or pod): 폐기, 패치 폐기, Pod 폐기. CareLevo buttons were 패치 종료 / 강제 종료.

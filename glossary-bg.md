@@ -227,3 +227,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 To check:
 - conflict: pair / pairing (pump): page used "сдвояване", glossary keeps "свързан / свързване" (paired; pairing secret = таен ключ за свързване, app)
 - conflict: overview screen (pump driver): page used "екран за преглед", glossary keeps "Общ преглед" (Overview screen) / "главния екран" (main screen)
+
+## Added 2026-11-29
+- device discard = Изхвърли (one word for all buttons that throw away a used patch or pod): Изхвърли Pod, Изхвърли Patch (EOPatch), Изхвърли пача (CareLevo); Pod Discarded = Pod е изхвърлен. Texts that quote the button say „Изхвърли“. Not Премахни / Отхвърляне / Откажи.

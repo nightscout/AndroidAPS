@@ -542,3 +542,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - (both 2026-11-28 conflicts resolved: controller wording above; driver messages translated)
+
+## Added 2026-11-29
+- device discard = Zahodit (one word for all buttons that throw away a used patch or pod): Zahodit Pod, Zahodit patch; Pod Discarded = Pod zahozen. This replaces the older "discard a pod = vyřadit pod" for app labels.

@@ -238,3 +238,7 @@ To check:
 - conflict: zero TBR: page used "nulti TBR", glossary keeps "nulti privremeni bazal"
 - conflict: tube-based pumps: page used "pumpe s cijevi", glossary keeps "pumpe bez katetera" for tubeless, so "pumpe s kateterom"
 - conflict: Change the infusion set (AP550 pump button): page used "Zamijeni infuzijski set", glossary keeps pump display labels English (**Change the infusion set** + Croatian in brackets)
+
+## Added 2026-11-29
+- device discard = Odbaci (one word for all buttons that throw away a used patch or pod): Odbaci Pod, Odbaci Patch (EOPatch), Odbaci patch (CareLevo).
+- CareLevo device in the app = patch (lowercase as the English; patch-a, patch-u, patch-em), masculine: "Patch je istekao", "Nijedan patch nije spojen". Not "pumpa" (about 70 CareLevo strings changed from pumpa). "Pump integration" in carelevo_description stays pumpa.

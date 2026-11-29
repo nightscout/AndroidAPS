@@ -88,3 +88,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 To check:
 - conflict: pair: page used "Appairer" (pump, app), glossary has "Associer au maître" (master/client, app). Both are app words for different things: Appairer for pumps and devices, Associer for master/client. Keep both.
 - conflict: unpair: page used "Dissocier", the app also has "Désappairer (la pompe)" for other pumps. Keep the label each driver shows; the app could be unified later.
+
+## Added 2026-11-29
+- device discard = Jeter (one word for all buttons that throw away a used patch or pod): Jeter, Jeter le Patch, Jeter le patch (CareLevo), Jeter le Pod. Texts that quote the button say « Jeter ». Not Retirer / Supprimer / Abandonner. Discarding unsaved changes (discard) stays Supprimer / Ignorer.

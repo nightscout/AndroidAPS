@@ -62,3 +62,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - (no conflicts with the glossary found)
+
+## Added 2026-11-29
+- device discard = Eliminați (one word for all buttons that throw away a used patch or pod): Eliminați pompa (Omnipod), Eliminați plasturele (patch). Not "Renunțați" (= give up); "Renunțați" stays for discarding unsaved changes.
