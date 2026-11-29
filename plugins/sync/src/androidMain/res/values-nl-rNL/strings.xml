@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Scan de code om AAPS-OTP-codes in te stellen</string>
     <string name="smscommunicator_otp_step3_test_header">3. Test eenmalig wachtwoord (One Time Password)</string>
     <string name="smscommunicator_otp_reset_header">Reset authenticatie</string>
+    <string name="smscommunicator_otp_install_info">Installeer op elke volgertelefoon een Authenticator-app die RFC 6238 TOTP-tokens ondersteunt. Populaire gratis apps zijn:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Door de authenticator te resetten, worden alle ingestelde authenticators ongeldig. Deze moeten daarna opnieuw worden ingesteld!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">ONGELDIGE LENGTE!</string>
