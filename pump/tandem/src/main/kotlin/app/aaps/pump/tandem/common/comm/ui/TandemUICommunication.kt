@@ -7,16 +7,19 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.ui.UiInteraction
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.connector.response.HomeScreenMirrorDto
+import app.aaps.pump.tandem.common.keys.TandemIntNonPreferenceKey
 
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.models.NotificationBundle
 import com.jwoglom.pumpx2.pump.messages.models.StatusMessage
+import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpAlertSnoozeRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.DismissNotificationResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.EnterChangeCartridgeModeResponse
@@ -35,6 +38,8 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ApiVersionRespons
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusResponse
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LoadStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.PumpGlobalsRequest
+import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpAlertSnoozeResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HomeScreenMirrorResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.InsulinStatusResponse
@@ -53,10 +58,13 @@ import dev.zacsweers.metro.SingleIn
 class TandemUICommunication(
     var dataStore: TandemUIDataStore,
     var pumpStatus: TandemPumpStatus,
+    var preferences: Preferences,
     var aapsLogger: AAPSLogger,
     var uiInteraction: UiInteraction,
     var notificationManager: NotificationManager
 ): CommunicationListener {
+
+    var setPumpAlertSnoozeRequest : SetPumpAlertSnoozeRequest? = null
 
     companion object {
         var TAG = LTag.PUMPCOMM
@@ -103,6 +111,15 @@ class TandemUICommunication(
         if (!tandemPumpCommunicationManager!!.isPumpFullyConnected()) {
             aapsLogger.warn(TAG, "Command ${request::class.simpleName} couldn't be executed because pump is not fully connected yet.")
             return false
+        }
+
+        if (request is SetPumpAlertSnoozeRequest) {
+            if (setPumpAlertSnoozeRequest != null) {
+                aapsLogger.warn(TAG, "Alert Snooze request already pending")
+                return false
+            }
+
+            setPumpAlertSnoozeRequest = request
         }
 
         tandemPumpCommunicationManager!!.sendCommandWithListener(request)
@@ -235,12 +252,58 @@ class TandemUICommunication(
                 }
             }
             is PumpGlobalsResponse      -> {
+                aapsLogger.info(
+                    TAG,
+                    "PumpGlobals sounds: " +
+                        "button=${message.buttonAnnun}, " +
+                        "quickBolus=${message.quickBolusAnnun}, " +
+                        "bolus=${message.bolusAnnun}, " +
+                        "reminder=${message.reminderAnnun}, " +
+                        "alert=${message.alertAnnun}, " +
+                        "alarm=${message.alarmAnnun}, " +
+                        "fillTubing=${message.fillTubingAnnun}"
+                )
                 dataStore.pumpGlobalResponse.value = message
             }
-            is SetPumpSoundsResponse -> {
+            is SetPumpSoundsResponse      -> {
                 dataStore.setPumpSoundsResponse.value = message
+
+                if (!message.isStatusOK) {
+                    unsuccessfulAlert(message.messageName())
+                } else {
+                    aapsLogger.debug(TAG, "Set Pump Sounds successful")
+                    sendCommand(PumpGlobalsRequest())
+                }
             }
-            is HistoryLogStatusResponse -> {
+            is SetPumpAlertSnoozeResponse -> {
+                val request = this.setPumpAlertSnoozeRequest
+                this.setPumpAlertSnoozeRequest = null
+
+                if (!message.isStatusOK) {
+                    unsuccessfulAlert(message.messageName())
+                } else if (request != null) {
+                    aapsLogger.debug(TAG, "Set Pump Alert Snooze successful")
+
+                    val value = if (request.snoozeEnabled) {
+                        request.snoozeDurationMins
+                    } else {
+                        0
+                    }
+
+                    preferences.put(
+                        TandemIntNonPreferenceKey.AlertSnooze,
+                        value
+                    )
+                } else {
+                    aapsLogger.warn(
+                        TAG,
+                        "SetPumpAlertSnoozeResponse received without pending request"
+                    )
+                }
+
+                dataStore.setPumpAlertSnoozeResponse.value = message
+            }
+            is HistoryLogStatusResponse   -> {
                 dataStore.historyLogStatus.value = message
 
                 if (::historyRetriever.isInitialized) {

@@ -52,6 +52,7 @@ class TandemUiController(
                                                       pumpStatus = tandemPumpStatus,
                                                       aapsLogger= aapsLogger,
                                                       uiInteraction = uiInteraction,
+                                                      preferences = preferences,
                                                       notificationManager = notificationManager)
 
         this.tandemUICommunication.tandemPumpCommunicationManager = tandemPumpConnector.getCommunicationManager()
@@ -92,18 +93,16 @@ class TandemUiController(
 
     fun sendPumpCommands(messages: List<Message>): Boolean {
 
-        if (tandemUiDataStore.pumpConnected.value==false) {
+        if (tandemUiDataStore.pumpConnected.value != true) {
             aapsLogger.warn(TAG, "sendPumpCommands not possible, because pump is not yet connected")
             return false
         }
 
-        val sb = StringBuilder()
+        if (messages.isEmpty()) return false
 
-        for (msg in messages) {
-            sb.append(", ${msg.javaClass.name}")
+        val listText = messages.joinToString(", ") {
+            it.javaClass.name
         }
-
-        val listText = sb.substring(2)
 
         aapsLogger.warn(TAG, "PumpCommands to Send [commands=${listText}]")
 

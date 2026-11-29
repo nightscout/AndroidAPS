@@ -20,8 +20,6 @@ class MobiSemaphorePumpInfoRow(
 ) : PumpInfoComposable {
 
 
-
-
     override fun composableContent(): @Composable (() -> Unit) = {
 
         Box(

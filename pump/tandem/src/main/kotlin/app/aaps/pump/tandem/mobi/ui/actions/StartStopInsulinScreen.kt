@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package app.aaps.pump.tandem.mobi.ui.actions
 
 import androidx.compose.foundation.layout.Box
@@ -17,7 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -78,8 +75,6 @@ fun StartStopInsulinScreen(
     refreshMainAppData: (RefreshData) -> Unit
 ) {
     val ds = LocalTandemDataStore.current
-    @Suppress("PropertyName")
-    val TAG = LTag.PUMP
 
     val refreshScope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(true) }
@@ -94,7 +89,7 @@ fun StartStopInsulinScreen(
     }
 
     fun refresh() = refreshScope.launch {
-        aapsLogger.info(TAG, "reloading StartStopInsulinScreen with force")
+        aapsLogger.info(LTag.PUMP, "reloading StartStopInsulinScreen with force")
         refreshing = true
 
         fetchData()
@@ -109,19 +104,19 @@ fun StartStopInsulinScreen(
     val pullRefreshState = rememberPullToRefreshState()
 
     LaunchedEffect(intervalOf(60)) {
-        aapsLogger.info(TAG, "reloading StartStopInsulinScreen from interval")
+        aapsLogger.info(LTag.PUMP, "reloading StartStopInsulinScreen from interval")
         refresh()
     }
 
     // Poll for alerts and alarms immediately on screen open
     LaunchedEffect(Unit) {
-        aapsLogger.info(TAG, "Initial alert/alarm poll on StartStopInsulinScreen")
+        aapsLogger.info(LTag.PUMP, "Initial alert/alarm poll on StartStopInsulinScreen")
         sendPumpCommands(listOf(AlertStatusRequest(), AlarmStatusRequest()))
     }
 
     // Poll for alerts and alarms every 10 seconds
     LaunchedEffect(intervalOf(10)) {
-        aapsLogger.info(TAG, "Periodic alert/alarm poll on StartStopInsulinScreen")
+        aapsLogger.info(LTag.PUMP, "Periodic alert/alarm poll on StartStopInsulinScreen")
         sendPumpCommands(listOf(AlertStatusRequest(), AlarmStatusRequest()))
     }
 
@@ -228,7 +223,7 @@ fun StartStopInsulinScreen(
                                         var progress = ResumeProgress.WAITING
                                         var attempt = 0
                                         while (progress == ResumeProgress.WAITING && attempt < 5) {
-                                            delay(1000)
+                                            delay(timeMillis = 1000)
                                             // Only an answer newer than our request counts
                                             val result = ds.resumePumpingResult.value?.takeIf { it !== before }
                                             progress = evaluateResume(result, ds.pumpRunningState.value == PumpRunningState.Running)

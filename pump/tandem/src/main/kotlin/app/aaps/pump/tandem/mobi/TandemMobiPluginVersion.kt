@@ -7,6 +7,6 @@ class TandemMobiPluginVersion {
     val devVersion = "4.0.1-dev-a (24.11.2026)"
 
     val pumpX2Version = BuildConfig.PUMPX2_VERSION
-    val tandemModuleVersion = "v0.10.2.1"
+    val tandemModuleVersion = "v0.10.3.9"
 
 }

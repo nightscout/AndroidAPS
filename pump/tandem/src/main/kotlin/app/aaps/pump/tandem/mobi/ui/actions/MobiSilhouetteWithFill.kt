@@ -14,7 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import app.aaps.pump.tandem.R
 
-private const val VIEWBOX = 128f
+private const val VIEW_BOX = 128f
 private const val WINDOW_LEFT = 46.17f
 private const val WINDOW_TOP = 69.7f
 private const val WINDOW_WIDTH = 33.23f
@@ -31,10 +31,10 @@ fun MobiSilhouetteWithFill(
     val clamped = fillFraction.coerceIn(0f, 1f)
     Box(modifier = modifier.aspectRatio(1f)) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val winLeft = size.width * (WINDOW_LEFT / VIEWBOX)
-            val winTop = size.height * (WINDOW_TOP / VIEWBOX)
-            val winWidth = size.width * (WINDOW_WIDTH / VIEWBOX)
-            val winHeight = size.height * (WINDOW_HEIGHT / VIEWBOX)
+            val winLeft = size.width * (WINDOW_LEFT / VIEW_BOX)
+            val winTop = size.height * (WINDOW_TOP / VIEW_BOX)
+            val winWidth = size.width * (WINDOW_WIDTH / VIEW_BOX)
+            val winHeight = size.height * (WINDOW_HEIGHT / VIEW_BOX)
             val fillHeight = winHeight * clamped
             drawRect(
                 color = fillColor,

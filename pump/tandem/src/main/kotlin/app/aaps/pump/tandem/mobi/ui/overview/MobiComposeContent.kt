@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
@@ -77,6 +79,7 @@ class MobiComposeContent(
     private val resourceHelper: ResourceHelper,
     private val tandemUiController: TandemUiController,
     private val tandemPumpUtil: TandemPumpUtil,
+    private val preferences: Preferences,
     private val blePreCheck: BlePreCheck
 ) : ComposablePluginContent {
 
@@ -93,22 +96,7 @@ class MobiComposeContent(
         // Navigation state
         var currentScreen by remember { mutableStateOf(MobiScreen.OVERVIEW) }
 
-        var currentWizardStep by remember { mutableStateOf(1) }
-
-
-        // Dialogs
-        var showUnpairDialog by remember { mutableStateOf(false) }
-        var errorMessage by remember { mutableStateOf<String?>(null) }
-
-        // errorMessage?.let { msg ->
-        //     OkDialog(
-        //         title = stringResource(R.string.pumperror),
-        //         message = msg,
-        //         onDismiss = { errorMessage = null }
-        //     )
-        // }
-
-        //val iconBack = Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Rco.string.back))
+        var currentWizardStep by remember { mutableIntStateOf(1) }
 
 
         val overviewNavIcon: @Composable () -> Unit = {
@@ -235,12 +223,11 @@ class MobiComposeContent(
 
                         MobiScreen.ACTIONS_SOUND_CONFIGURATION -> ToolbarConfig(
                             title = resourceHelper.gs(R.string.sc_title),
-                            navigationIcon = navIconBackToCartridgeActions, actions = {})
+                            navigationIcon = navIconBackToActions, actions = {})
 
                         MobiScreen.PAIR_WIZARD     -> ToolbarConfig(
                             title = resourceHelper.gs(R.string.tandem_wizard_title),
                             navigationIcon = navIconBackToCartridgeActions, actions = {})
-
 
                     }
                 )
@@ -279,7 +266,10 @@ class MobiComposeContent(
             MobiScreen.ACTIONS_DEBUG_COMMANDS,
             MobiScreen.ACTIONS_SITE_REMINDER
         )
-        val dataScreens = setOf(MobiScreen.DATA, MobiScreen.DATA_NOTIFICATIONS, MobiScreen.DATA_EVENTS, MobiScreen.DATA_HISTORY)
+        val dataScreens = setOf(MobiScreen.DATA,
+                                MobiScreen.DATA_NOTIFICATIONS,
+                                MobiScreen.DATA_EVENTS,
+                                MobiScreen.DATA_HISTORY)
         var lastScreen by remember { mutableStateOf<MobiScreen?>(null) }
         LaunchedEffect(currentScreen) {
             val leftActions = lastScreen in actionsScreens && currentScreen !in actionsScreens
@@ -301,7 +291,6 @@ class MobiComposeContent(
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, _ ->
-                //aapsLogger.error(LTag.PUMP, "QQ Prevent Queue Execution reset on Mobi Tab dispose")
                 tandemPumpStatus.preventQueueExecution = false
             }
             lifecycle.addObserver(observer)
@@ -500,8 +489,8 @@ class MobiComposeContent(
             MobiScreen.ACTIONS_SOUND_CONFIGURATION -> {
                 SoundConfiguration(
                     sendPumpCommands = { messages -> tandemUiController.sendPumpCommands(messages) },
-                    tandemPumpStatus = tandemPumpStatus,
                     resourceHelper = resourceHelper,
+                    preferences = preferences,
                     aapsLogger = aapsLogger
                 )
             }
@@ -527,7 +516,6 @@ class MobiComposeContent(
                     }
                 )
             }
-
 
         }
     }

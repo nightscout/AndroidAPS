@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package app.aaps.pump.tandem.mobi.ui.data
 
 import androidx.compose.foundation.clickable
@@ -13,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -65,6 +62,7 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ReminderStatusRes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun Notifications(
@@ -82,12 +80,10 @@ fun Notifications(
     val refreshScope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
 
-    @Suppress("PropertyName")
-    val TAG = LTag.PUMPCOMM
 
 
     fun refresh() = refreshScope.launch {
-        aapsLogger.info(TAG, "Reloading Notifications")
+        aapsLogger.info(LTag.PUMPCOMM, "Reloading Notifications")
         refreshing = true
 
         sendPumpCommands(notificationsCommands)
@@ -105,7 +101,7 @@ fun Notifications(
 
 
     LaunchedEffect(intervalOf(60)) {
-        aapsLogger.info(TAG, "Reloading Notifications from interval")
+        aapsLogger.info(LTag.PUMPCOMM, "Reloading Notifications from interval")
         refreshMainAppData(RefreshData.SEMAPHORE_NOTIFICATIONS)
         refresh()
     }
@@ -149,7 +145,7 @@ fun Notifications(
                     }
                 }
 
-                aapsLogger.info(TAG, "Notifications fetched: $notifications")
+                aapsLogger.info(LTag.PUMPCOMM, "Notifications fetched: $notifications")
                 notifications.forEach {
                     item {
                         Box(
@@ -166,7 +162,7 @@ fun Notifications(
                                             is AlarmStatusResponse.AlarmResponseType -> resourceHelper.gs(R.string.notif_alarm) + ": ${it.name}"
                                             is CGMAlertStatusResponse.CGMAlert -> resourceHelper.gs(R.string.notif_cgm_alert) + ": ${it.name}"
                                             is MalfunctionBitmaskStatusResponse -> resourceHelper.gs(R.string.notif_malfunction_big) +
-                                                ": " + String.format("%d-%#x", it.codeA, it.codeB)
+                                                ": " + String.format(Locale.ROOT, "%d-%#x", it.codeA, it.codeB)
                                             else -> "$it"
                                         }
                                     )

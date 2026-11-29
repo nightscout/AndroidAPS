@@ -293,6 +293,7 @@ class TandemPumpUtil(
 
     companion object {
         @JvmStatic val MAX_BOLUS_SEGMENTS: Int = 16
+        @JvmStatic val MAX_BOLUS: Double = 25.0
 
         var PAIRING_CODE_TYPE = PairingCodeType.SHORT_6CHAR  // defaults to 6char for Mobi (if we would implement tslim, we could set this differently from main pumpPlugin class
 

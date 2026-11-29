@@ -13,7 +13,6 @@ import android.os.Looper
 import android.os.ParcelUuid
 import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.Stable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -113,6 +112,7 @@ class TandemMobiConnectionWizardViewModel(
     }
 
     // Start BLE device scanning
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     fun startDeviceScan() {
         aapsLogger.info(LTag.PUMP, "Starting BLE device scan")
         // Clear previous results
@@ -121,10 +121,13 @@ class TandemMobiConnectionWizardViewModel(
 
         // Setup scan callback
         val callback = object : ScanCallback() {
+
+            @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 handleScanResult(result)
             }
 
+            @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
             override fun onBatchScanResults(results: List<ScanResult>) {
                 results.forEach { handleScanResult(it) }
             }

@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package app.aaps.pump.tandem.mobi.ui.data
 
 import androidx.compose.foundation.clickable
@@ -16,11 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -75,8 +73,6 @@ fun History(
 ) {
 
     val ds = LocalTandemDataStore.current
-    @Suppress("PropertyName")
-    val TAG: LTag = LTag.PUMPCOMM
 
     val refreshScope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(true) }
@@ -91,7 +87,7 @@ fun History(
     fun doDatabaseRefresh() = refreshScope.launch {
         refreshing = true
         ds.dataHistoryLoaded.value = false
-        aapsLogger.debug(TAG, "Database Refresh: Group: $selectedGroup  Time: $selectedTimeRange")
+        aapsLogger.debug(LTag.PUMPCOMM, "Database Refresh: Group: $selectedGroup  Time: $selectedTimeRange")
 
         refreshDatabase(
             DatabaseTarget.PUMP_HISTORY, DatabaseQueryParameters(
@@ -111,7 +107,7 @@ fun History(
 
 
     LaunchedEffect(Unit) {
-        aapsLogger.info(TAG, "LaunchedEffect (Unit) Reloading History")
+        aapsLogger.info(LTag.PUMPCOMM, "LaunchedEffect (Unit) Reloading History")
         refreshMainAppData(RefreshData.SEMAPHORE_HISTORY)
         doDatabaseRefresh()
     }
@@ -173,7 +169,7 @@ fun History(
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded1) },
                                     modifier = Modifier
                                         .menuAnchor(
-                                            type = MenuAnchorType.PrimaryNotEditable,
+                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                             enabled = true
                                         )
                                         .fillMaxWidth()
@@ -214,7 +210,7 @@ fun History(
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded2) },
                                     modifier = Modifier
                                         .menuAnchor(
-                                            type = MenuAnchorType.PrimaryNotEditable,
+                                            type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                             enabled = true
                                         )
                                         .fillMaxWidth()
@@ -318,7 +314,7 @@ fun HistoryEventRow(historyRecordDto: TandemHistoryRecordDto, resourceHelper: Re
 @Preview(showBackground = true)
 @Composable
 private fun DefaultPreview_History() {
-    MaterialTheme() {
+    MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color.White,

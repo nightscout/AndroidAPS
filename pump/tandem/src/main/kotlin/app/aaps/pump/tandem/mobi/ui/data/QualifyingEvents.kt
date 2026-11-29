@@ -58,15 +58,13 @@ fun QualifyingEvents(
 ) {
 
     val ds = LocalTandemDataStore.current
-    @Suppress("PropertyName")
-    val TAG = LTag.PUMPCOMM
 
     val refreshScope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     val pullToRefreshState = rememberPullToRefreshState()
 
     fun refresh() = refreshScope.launch {
-        aapsLogger.info(TAG, "Reloading Qualifying events")
+        aapsLogger.info(LTag.PUMPCOMM, "Reloading Qualifying events")
         refreshing = true
 
         ds.dataQELoaded.value = false
@@ -83,7 +81,7 @@ fun QualifyingEvents(
 
 
     LaunchedEffect(intervalOf(60)) {
-        aapsLogger.debug(TAG, "Reloading Qualifying events from interval")
+        aapsLogger.debug(LTag.PUMPCOMM, "Reloading Qualifying events from interval")
         refreshMainAppData(RefreshData.SEMAPHORE_EVENTS)
         refresh()
     }

@@ -131,6 +131,14 @@
     <string name="sc_type_alert">Alert</string>
     <string name="sc_type_alarm">Alarm</string>
     <string name="sc_type_fill_tub">Fill Tubing</string>
+    <string name="sc_config_unknown">Current pump snooze configuration is unknown.</string>
+    <string name="sc_showing_last_saved">Showing last saved snooze configuration. The current snooze configuration cannot be read from the pump.</string>
+    <string name="sc_duration_min">%1$d min</string>
+    <string name="sc_snooze_duration">Snooze Duration</string>
+    <string name="sc_alert_snooze">Alert Snooze</string>
+    <string name="sc_alert_snooze_desc">Allow snoozing alert via triple-press on pump button</string>
+
+
 
 
     <!-- UI Actions::Cartridge Actions -->
@@ -314,6 +322,7 @@
     <string name="tandem_pump_configuration_subtitle">Connect to and pair AAPS with a Mobi pump</string>
     <string name="tandem_pump_max_bolus">Max Bolus on Pump (U) [Max 25]</string>
     <string name="tandem_pump_max_basal">Max Basal on Pump (U/h) [Max 15]</string>
+    <string name="tandem_pump_alert_snooze">Alert Snooze</string>
     <string name="tandem_cfg_display_driver_version">Display Driver Version</string>
     <string name="tandem_cfg_display_driver_version_summary">Shows driver version</string>
     <string name="tandem_cfg_use_shared_connection">Use Shared Connection</string>

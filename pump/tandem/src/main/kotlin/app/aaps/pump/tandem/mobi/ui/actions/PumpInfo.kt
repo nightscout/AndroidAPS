@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalFoundationApi::class)
-
 package app.aaps.pump.tandem.mobi.ui.actions
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,7 +27,6 @@ import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.mobi.ui.util.DottedDivider
-import app.aaps.pump.tandem.mobi.ui.util.HeaderLineWithBackButton
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpVersionResponse
 
 @Composable
@@ -43,7 +38,7 @@ fun PumpInfo(innerPadding: PaddingValues = PaddingValues(),
 
     val pumpInfo = LocalTandemDataStore.current.pumpVersionResponse.value
     val apiVersion = LocalTandemDataStore.current.apiVersionResponse.value
-    val isMobi = if (tandemPumpStatus==null) true else tandemPumpStatus.tandemPumpFirmware.isMobi()
+    val isMobi = tandemPumpStatus?.tandemPumpFirmware?.isMobi() ?: true
 
 
     LazyColumn(
@@ -108,7 +103,7 @@ fun PumpInfo(innerPadding: PaddingValues = PaddingValues(),
             item {
                 PumpInfoRow(label= resourceHelper.gs(R.string.debug_commands_title),
                             value="",
-                            rowModifier = Modifier.combinedClickable(
+                            modifier = Modifier.combinedClickable(
                                 onClick = {},
                                 onDoubleClick = { navigateToDebugCommands() },
                                 indication = null,
@@ -122,13 +117,13 @@ fun PumpInfo(innerPadding: PaddingValues = PaddingValues(),
 
 
 @Composable
-fun PumpInfoRow(label: String, value: String, rowModifier: Modifier = Modifier) {
+fun PumpInfoRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
             .padding(horizontal = 20.dp)
-            .then(rowModifier),
+            .then(modifier),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -164,7 +159,7 @@ private fun DefaultPreview_PumpInfo() {
             color = Color.White,
         ) {
             setUpPreviewState(LocalTandemDataStore.current)
-            var pumpVersion = PumpVersionResponse(3628697757L, 0L, 0L, 0L, 1226976L, 1013045L, "0", 232700077L, "0", 1004000L)
+            val pumpVersion = PumpVersionResponse(3628697757L, 0L, 0L, 0L, 1226976L, 1013045L, "0", 232700077L, "0", 1004000L)
             LocalTandemDataStore.current.pumpVersionResponse.value = pumpVersion
             PumpInfo(
                 innerPadding = PaddingValues(),

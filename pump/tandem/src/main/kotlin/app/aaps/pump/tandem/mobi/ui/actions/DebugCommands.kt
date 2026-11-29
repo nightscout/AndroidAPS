@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -27,10 +24,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +48,6 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
 import app.aaps.pump.tandem.mobi.ui.util.HeaderLineWithBackButton
-import com.jwoglom.pumpx2.pump.TandemError
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.response.ErrorResponse
 import com.jwoglom.pumpx2.pump.messages.util.MessageHelpers
@@ -79,7 +78,7 @@ fun DebugCommands(
     var argDialogConstructor by remember { mutableStateOf<Constructor<out Message>?>(null) }
 
     var awaitingRequest by remember { mutableStateOf<Message?>(null) }
-    var awaitingSince by remember { mutableStateOf(0L) }
+    var awaitingSince by remember { mutableLongStateOf(0L) }
     var capturedResponse by remember { mutableStateOf<Message?>(null) }
     var awaitingTimedOut by remember { mutableStateOf(false) }
 
@@ -99,7 +98,7 @@ fun DebugCommands(
     LaunchedEffect(awaitingRequest) {
         if (awaitingRequest != null) {
             awaitingTimedOut = false
-            delay(10_000)
+            delay(timeMillis = 10_000)
             if (capturedResponse == null) awaitingTimedOut = true
         }
     }
@@ -173,7 +172,7 @@ fun DebugCommands(
                 return
             }
 
-            val choices = buildList<Constructor<out Message>> {
+            val choices = buildList {
                 if (noArg != null) add(noArg)
                 addAll(argCtors)
             }
@@ -219,7 +218,9 @@ fun DebugCommands(
                     headlineContent = { Text("$group  (${messages.size})") },
                     leadingContent = {
                         Icon(
-                            if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
+                            if (expanded) Icons.Filled.KeyboardArrowDown
+                            else
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
                         )
                     },

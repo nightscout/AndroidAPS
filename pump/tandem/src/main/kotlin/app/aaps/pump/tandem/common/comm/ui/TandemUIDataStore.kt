@@ -24,6 +24,7 @@ import com.jwoglom.pumpx2.pump.messages.response.controlStream.FillCannulaStateS
 import com.jwoglom.pumpx2.pump.messages.response.controlStream.FillTubingStateStreamResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LoadStatusResponse
 import app.aaps.pump.tandem.mobi.ui.actions.cartridge.CompletedCartridgeAction
+import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpAlertSnoozeResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ApiVersionResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
@@ -129,6 +130,7 @@ class TandemUIDataStore : TandemUiState, TandemUiStateWriter {
 
     val pumpGlobalResponse = MutableLiveData<PumpGlobalsResponse>()
     val setPumpSoundsResponse = MutableLiveData<SetPumpSoundsResponse>()
+    val setPumpAlertSnoozeResponse = MutableLiveData<SetPumpAlertSnoozeResponse>()
 
 
     // --- TandemUiStateWriter (backend write surface; thread-safe) ---

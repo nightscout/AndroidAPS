@@ -55,7 +55,6 @@ import app.aaps.pump.tandem.common.comm.ui.TandemUIDataStore
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.core.ui.R as Rco
-import app.aaps.pump.tandem.mobi.ui.util.HeaderLine
 import app.aaps.pump.tandem.mobi.ui.util.LifecycleStateObserver
 import app.aaps.pump.tandem.mobi.ui.util.intervalOf
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
@@ -80,7 +79,7 @@ import java.time.Instant
 fun Actions(
     innerPadding: PaddingValues = PaddingValues(),
     sendPumpCommands: (List<Message>) -> Boolean,
-    _stopTempRateMenuState: Boolean = false,
+    stopTempRateMenuState: Boolean = false,
     aapsLogger: AAPSLogger,
     resourceHelper: ResourceHelper,
     navigateToCartridgeActions: () -> Unit,
@@ -90,11 +89,12 @@ fun Actions(
 ) {
 
     var showStartStopInsulinSheet by remember { mutableStateOf(false) }
-    var showStopTempRateMenu by remember { mutableStateOf(_stopTempRateMenuState) }
+    var showStopTempRateMenu by remember { mutableStateOf(stopTempRateMenuState) }
 
     val ds = LocalTandemDataStore.current
     @Suppress("LocalVariable")
-    val TAG = LTag.PUMPCOMM
+    //val TAG = LTag.PUMPCOMM
+
 
     val tempRateActive = ds.tempRateActive.observeAsState()
     val tempRateDetails = ds.tempRateDetails.observeAsState()
@@ -128,13 +128,12 @@ fun Actions(
             }
             sinceLastFetchTime += 250
         }
-        aapsLogger.debug(TAG, "Actions loading done: ${actionsFields.map { it.value }}")
+        aapsLogger.debug(LTag.PUMPCOMM, "Actions loading done: ${actionsFields.map { it.value }}")
         refreshing = false
     }
 
     fun refresh() = refreshScope.launch {
-
-        aapsLogger.debug(TAG, "reloading Actions with force")
+        aapsLogger.debug(LTag.PUMPCOMM, "reloading Actions with force")
         refreshing = true
 
         actionsFields.forEach { field -> field.value = null }
@@ -148,7 +147,7 @@ fun Actions(
     LifecycleStateObserver(lifecycleOwner = LocalLifecycleOwner.current, onStop = {
         refreshScope.cancel()
     }) {
-        aapsLogger.debug(TAG, "reloading Actions from onStart lifecyclestate")
+        aapsLogger.debug(LTag.PUMPCOMM, "reloading Actions from onStart lifecycleOwner")
         fetchDataStoreFields()
         refreshMainAppData(RefreshData.START_ACTIONS)
         ds.requestInsulinLoadData.value = true
@@ -156,7 +155,7 @@ fun Actions(
 
 
     LaunchedEffect(intervalOf(60)) {
-        aapsLogger.debug(TAG, "reloading Actions from interval")
+        aapsLogger.debug(LTag.PUMPCOMM, "reloading Actions from interval")
         fetchDataStoreFields()
     }
 
@@ -259,10 +258,9 @@ fun Actions(
                                     }
                                 )},
                                 supportingContent =  {
-                                    when (tempRateActive.value) {
-                                        true -> Text(resourceHelper.gs(R.string.ca_active,
+                                    if (tempRateActive.value==true) {
+                                        Text(resourceHelper.gs(R.string.ca_active,
                                                                        compactTBRDisplay(tempRateResponse = tempRateDetails.value, resourceHelper = resourceHelper)))
-                                        else -> null
                                     }
                                 },
                                 leadingContent = {
@@ -432,6 +430,7 @@ val actionsFields = listOf(
     tandemUiDataStore.tempRateActive,
     tandemUiDataStore.tempRateDetails,
 )
+
 
 @Preview(showBackground = true)
 @Composable

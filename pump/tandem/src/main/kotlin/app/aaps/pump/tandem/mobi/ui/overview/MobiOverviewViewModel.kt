@@ -82,13 +82,13 @@ class MobiOverviewViewModel(
     private val aapsLogger: AAPSLogger,
     private val rh: ResourceHelper,
     private val commandQueue: CommandQueue,
-    private val rxBus: RxBus,
+    rxBus: RxBus,
     private val dateUtil: DateUtil,
     private val tandemPlugin: TandemMobiPumpPlugin,
     val tandemPumpStatus: TandemPumpStatus,
     private val ch: ConcentrationHelper,
     private val tandemUtil: TandemPumpUtil,
-    protected val preferences: Preferences
+    val preferences: Preferences
 ) : ViewModel() {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -103,14 +103,14 @@ class MobiOverviewViewModel(
     var hidePumpPairButton = true
 
 
-    val buttonsEnabledFlow = MutableStateFlow<Boolean>(true)
+    val buttonsEnabledFlow = MutableStateFlow(true)
     var buttonsEnabled: Boolean
         get() = buttonsEnabledFlow.value
         set(value) {
             buttonsEnabledFlow.value = value
         }
 
-    val pairButtonEnabledFlow = MutableStateFlow<Boolean>(false)
+    val pairButtonEnabledFlow = MutableStateFlow(false)
     var pairButtonEnabled: Boolean
         get() = pairButtonEnabledFlow.value
         set(value) {
@@ -139,8 +139,6 @@ class MobiOverviewViewModel(
 
     val reservoirText = mutableStateOf(PLACEHOLDER)
     val reservoirLevel = mutableStateOf(StatusLevel.NORMAL)
-
-    protected val rxTrigger = MutableStateFlow(0L)
 
 
     val pumpErrorFlow = MutableStateFlow<String?>(null)
@@ -210,7 +208,6 @@ class MobiOverviewViewModel(
 
 
     override fun onCleared() {
-        super.onCleared()
         scope.cancel()
     }
 
@@ -243,16 +240,11 @@ class MobiOverviewViewModel(
     }
 
     private fun setPairButtonStatus() {
-        aapsLogger.info(
+        aapsLogger.debug(
             LTag.PUMP,
             "setPairButtonStatus: useSharedConnection=$useSharedConnection, hidePumpPairButton=$hidePumpPairButton"
         )
-        if (useSharedConnection) {
-            pairButtonEnabled = false
-        } else {
-            pairButtonEnabled = !hidePumpPairButton
-        }
-        aapsLogger.info(LTag.PUMP, "setPairButtonStatus: pairButtonEnabled=$pairButtonEnabled")
+        pairButtonEnabled = !useSharedConnection && !hidePumpPairButton
     }
 
 
@@ -261,17 +253,16 @@ class MobiOverviewViewModel(
         commandQueue.readStatus(rh.gs(Rc.string.requested_by_user))
     }
 
-    private fun setButtonState(enabled: Boolean) {
-        this.buttonsEnabled = enabled
-    }
 
     fun onDataClick() {
         _events.tryEmit(MobiOverviewEvent.StartData)
     }
 
+
     fun onActionClick() {
         _events.tryEmit(MobiOverviewEvent.StartActions)
     }
+
 
     fun onPairingClick() {
         aapsLogger.info(LTag.PUMP, "onPairingClick: emitting StartPairing (pairButtonEnabled=$pairButtonEnabled)")
@@ -344,7 +335,7 @@ class MobiOverviewViewModel(
         } else null
 
 
-        var pumpRows: ArrayList<PumpInfoInterface> = arrayListOf()
+        val pumpRows: ArrayList<PumpInfoInterface> = arrayListOf()
 
         var infoGroup = PumpInfoGroup()
 
@@ -555,7 +546,7 @@ class MobiOverviewViewModel(
         if (primaryActionsEnabled==null || primaryActionsEnabled.isEmpty()) {
             primaryActionsEnabled = listOf(
                 ScreenAction(
-                    label = rh.gs(app.aaps.core.ui.R.string.refresh),
+                    label = rh.gs(Rco.string.refresh),
                     icon = Icons.Filled.Refresh,
                     enabled = true,
                     visible = true,
@@ -585,7 +576,7 @@ class MobiOverviewViewModel(
         if (primaryActionsDisabled==null || primaryActionsDisabled.isEmpty()) {
             primaryActionsDisabled = listOf(
                 ScreenAction(
-                    label = rh.gs(app.aaps.core.ui.R.string.refresh),
+                    label = rh.gs(Rco.string.refresh),
                     icon = Icons.Filled.Refresh,
                     enabled = false,
                     visible = true,
@@ -622,24 +613,11 @@ class MobiOverviewViewModel(
         }
         else
             primaryActionsDisabled
-
-
-        // return when(pumpRunningState) {
-        //     PumpRunningState.Unknown   -> primaryActionsDisabled
-        //     PumpRunningState.Suspended -> primaryActionsEnabled
-        //     PumpRunningState.Running   -> {
-        //         if (buttonsEnabledLocal)
-        //             primaryActionsEnabled
-        //         else
-        //             primaryActionsDisabled
-        //     }
-        // }
     }
 
     private var lastPairButtonLogged: Boolean? = null
 
     private fun buildManagementActions(statusBanner: StatusBanner?, pairButtonEnabledLocal: Boolean): List<ScreenAction> {
-
         if (lastPairButtonLogged != pairButtonEnabledLocal) {
             val buttonText = if (pairButtonEnabledLocal) "showing Pair Pump button" else "Pair Pump button HIDDEN"
             aapsLogger.info(

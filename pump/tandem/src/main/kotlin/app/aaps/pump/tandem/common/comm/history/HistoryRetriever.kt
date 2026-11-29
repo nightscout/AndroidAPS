@@ -118,6 +118,7 @@ class HistoryRetriever(
                                               pumpStatus = pumpStatus,
                                               aapsLogger= aapsLogger,
                                               uiInteraction = uiInteraction,
+                                              preferences = preferences,
                                               notificationManager = notificationManager)
 
         communication.historyRetriever = this
@@ -215,6 +216,7 @@ class HistoryRetriever(
                                               pumpStatus = pumpStatus,
                                               aapsLogger= aapsLogger,
                                               uiInteraction = uiInteraction,
+                                              preferences = preferences,
                                               notificationManager = notificationManager)
 
         communication.historyRetriever = this

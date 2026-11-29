@@ -1,4 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
 package app.aaps.pump.tandem.mobi.ui.data
 
 import androidx.compose.foundation.clickable
@@ -14,7 +13,6 @@ import androidx.compose.material.icons.filled.BackupTable
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -78,9 +76,6 @@ fun DataDisplayMain(
 ) {
 
     val ds = LocalTandemDataStore.current
-    @Suppress("PropertyName")
-    val TAG = LTag.PUMPCOMM
-
 
     val refreshScope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(true) }
@@ -88,7 +83,7 @@ fun DataDisplayMain(
 
 
     fun refresh() = refreshScope.launch {
-        aapsLogger.info(TAG, "Reloading Main Data display")
+        aapsLogger.info(LTag.PUMPCOMM, "Reloading Main Data display")
         refreshing = true
 
         sendPumpCommands(dataCommands)
@@ -106,18 +101,16 @@ fun DataDisplayMain(
     LifecycleStateObserver(lifecycleOwner = LocalLifecycleOwner.current, onStop = {
         refreshScope.cancel()
     }) {
-        aapsLogger.debug(TAG, "reloading Actions from onStart lifecyclestate")
+        aapsLogger.debug(LTag.PUMPCOMM, "reloading Actions from onStart lifecycleOwner")
         refreshMainAppData(RefreshData.START_DATA)
         refresh()
     }
 
 
     LaunchedEffect(intervalOf(60)) {
-        aapsLogger.info(TAG, "reloading Actions from interval")
+        aapsLogger.info(LTag.PUMPCOMM, "reloading Actions from interval")
         refresh()
     }
-
-
 
 
     Box(
@@ -126,7 +119,6 @@ fun DataDisplayMain(
             .pullToRefresh(isRefreshing = refreshing,
                            state= pullRefreshState,
                            onRefresh = { refresh() })
-        // .pullRefresh(state)
     ) {
         PullToRefreshDefaults.Indicator(
             isRefreshing = refreshing,
@@ -228,8 +220,8 @@ fun DataDisplayMain(
         )
     }
 }
+
 val dataCommands = listOf(
-    //*NotificationBundle.allRequests().toTypedArray()
     AlertStatusRequest(),
     AlarmStatusRequest(),
     MalfunctionStatusRequest(),
@@ -280,55 +272,6 @@ private fun DataDisplayPreview_WithNotification() {
         }
     }
 }
-
-
-
-//
-//@Preview(showBackground = true)
-//@Composable
-//private fun DefaultPreviewInsulinActive_StopMenuOpen() {
-//    MaterialTheme() {
-//        Surface(
-//            modifier = Modifier.fillMaxSize(),
-//            color = Color.White,
-//        ) {
-//            setUpPreviewState(LocalTandemDataStore.current)
-//            Actions(
-//                sendMessage = { _, _ -> },
-//                sendPumpCommands = { _ -> true},
-//                _suspendInsulinMenuState = true,
-//                //openTempRateWindow = {},
-//                //navigateToCgmActions = {},
-//                aapsLogger = AAPSLoggerTest(),
-//                navigateToCartridgeActions = {},
-//                navigateToPumpInfo = {}
-//            )
-//        }
-//    }
-//}
-//
-//@Preview(showBackground = true)
-//@Composable
-//private fun DefaultPreviewInsulinSuspended() {
-//    MaterialTheme() {
-//        Surface(
-//            modifier = Modifier.fillMaxSize(),
-//            color = Color.White,
-//        ) {
-//            setUpPreviewState(LocalTandemDataStore.current)
-//            LocalTandemDataStore.current.basalStatus.value = BasalStatus.PUMP_SUSPENDED
-//            Actions(
-//                sendMessage = { _, _ -> },
-//                sendPumpCommands = { _ -> true},
-//                //openTempRateWindow = {},
-//                //navigateToCgmActions = {},
-//                aapsLogger = AAPSLoggerTest(),
-//                navigateToCartridgeActions = {},
-//                navigateToPumpInfo = {}
-//            )
-//        }
-//    }
-//}
 
 
 fun setUpPreviewState(ds: TandemUIDataStore) {

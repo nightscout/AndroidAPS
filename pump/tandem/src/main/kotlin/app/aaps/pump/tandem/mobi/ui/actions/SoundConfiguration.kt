@@ -1,28 +1,22 @@
-@file:OptIn(ExperimentalFoundationApi::class)
-
 package app.aaps.pump.tandem.mobi.ui.actions
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +36,6 @@ import app.aaps.pump.common.test.PreviewAAPSLogger
 import app.aaps.pump.common.test.PreviewResourceHelper
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
-import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.mobi.ui.util.DottedDivider
 import app.aaps.pump.tandem.mobi.ui.util.Line2
 import com.jwoglom.pumpx2.pump.messages.Message
@@ -52,6 +45,11 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsRespon
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableIntStateOf
+import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.compose.preference.PreviewPreferences
+import app.aaps.pump.tandem.common.keys.TandemIntNonPreferenceKey
+import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpAlertSnoozeRequest
 
 import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest.ChangeBitmask
@@ -59,13 +57,11 @@ import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest.Cha
 
 @Composable
 fun SoundConfiguration(innerPadding: PaddingValues = PaddingValues(),
-             sendPumpCommands: (List<Message>) -> Boolean,
-             aapsLogger: AAPSLogger,
-             tandemPumpStatus: TandemPumpStatus? = null,
-             resourceHelper: ResourceHelper
+                       sendPumpCommands: (List<Message>) -> Boolean,
+                       aapsLogger: AAPSLogger,
+                       preferences: Preferences,
+                       resourceHelper: ResourceHelper
              ) {
-
-
 
     val pumpGlobalsResponse by LocalTandemDataStore.current
         .pumpGlobalResponse
@@ -75,54 +71,297 @@ fun SoundConfiguration(innerPadding: PaddingValues = PaddingValues(),
         .setPumpSoundsResponse
         .observeAsState()
 
-    @Suppress("LocalVariable")
-    val TAG = LTag.PUMPCOMM
+    val setPumpAlertSnoozeResponse by LocalTandemDataStore.current
+        .setPumpAlertSnoozeResponse
+        .observeAsState()
 
-    var savePending by remember {
-        mutableStateOf(false)
-    }
+    var savePending by remember { mutableStateOf(false) }
+    var originalSettings by remember { mutableStateOf<SoundSettings?>(null) }
+    var soundSettings by remember { mutableStateOf<SoundSettings?>(null) }
+    var originalSnooze by remember { mutableIntStateOf( preferences.getIfExists(TandemIntNonPreferenceKey.AlertSnooze) ?: -1  ) }
+    var snoozeEnabled by remember { mutableStateOf(originalSnooze > 0) }
+    var snoozeDuration by remember { mutableIntStateOf(if (originalSnooze == 20) 20 else 10) }
+    var snoozeEdited by remember { mutableStateOf(false) }
+    var snoozeSavePending by remember { mutableStateOf(false) }
 
-    var originalSettings by remember {
-        mutableStateOf<SoundSettings?>(null)
-    }
-
-    var soundSettings by remember {
-        mutableStateOf<SoundSettings?>(null)
-    }
+    val hasSoundChanges = soundSettings != null && soundSettings != originalSettings
+    val updatedSnooze = if (snoozeEnabled) snoozeDuration else 0
+    val hasSnoozeChanges = snoozeEdited && updatedSnooze != originalSnooze
+    val hasChanges = hasSoundChanges || hasSnoozeChanges
+    val isSavePending = savePending || snoozeSavePending
 
 
     LaunchedEffect(Unit) {
-        aapsLogger.info(TAG, "Get PumpGlobalsRequest on Start")
+        aapsLogger.info(LTag.PUMPCOMM, "Get PumpGlobalsRequest on Start")
         sendPumpCommands(listOf(PumpGlobalsRequest()))
     }
 
 
     LaunchedEffect(pumpGlobalsResponse) {
-        pumpGlobalsResponse?.let {
-            val settings = it.toSoundSettings()
-            originalSettings = settings
-            soundSettings = settings
+        pumpGlobalsResponse?.let { response ->
+            val settings = response.toSoundSettings()
+
+            if (settings == null) {
+                aapsLogger.error(LTag.PUMPCOMM, "Invalid pump sound settings")
+            } else {
+                originalSettings = settings
+                soundSettings = settings
+                savePending = false
+            }
         }
     }
 
 
     LaunchedEffect(setPumpSoundsResponse) {
-        if (setPumpSoundsResponse?.isStatusOK() == true) {
-            sendPumpCommands(listOf(PumpGlobalsRequest()))
+        if (savePending && setPumpSoundsResponse?.isStatusOK == false) {
+            savePending = false
         }
     }
 
 
-    val hasChanges = soundSettings != null &&
-        soundSettings != originalSettings
+    LaunchedEffect(setPumpAlertSnoozeResponse) {
+        val response = setPumpAlertSnoozeResponse
 
-    LazyColumn(
-        contentPadding = innerPadding,
-        verticalArrangement = Arrangement.spacedBy(0.dp),
+        if (snoozeSavePending && response != null) {
+            if (response.isStatusOK) {
+
+                originalSnooze = preferences.getIfExists(
+                    TandemIntNonPreferenceKey.AlertSnooze
+                ) ?: -1
+
+                // originalSnooze = preferences.get(
+                //     TandemIntNonPreferenceKey.AlertSnooze
+                // )
+
+                snoozeEnabled = originalSnooze > 0
+
+                if (originalSnooze > 0) {
+                    snoozeDuration = originalSnooze
+                }
+
+                snoozeEdited = false
+            }
+
+            snoozeSavePending = false
+        }
+    }
+
+
+    // LazyColumn(
+    //     contentPadding = innerPadding,
+    //     verticalArrangement = Arrangement.spacedBy(0.dp),
+    //     modifier = Modifier
+    //         .fillMaxSize()
+    //         .padding(horizontal = 0.dp),
+    //     content = {
+    //
+    //         item {
+    //             SoundConfigurationRow(
+    //                 label = resourceHelper.gs(R.string.sc_type_general),
+    //                 value = soundSettings?.general,
+    //                 onValueChange = { newValue ->
+    //                     soundSettings = soundSettings?.copy(general = newValue)
+    //                 }
+    //             )
+    //         }
+    //
+    //         item {
+    //             SoundConfigurationRow(
+    //                 label = resourceHelper.gs(R.string.sc_type_quick_bolus),
+    //                 value = soundSettings?.quickBolus,
+    //                 onValueChange = { newValue ->
+    //                     soundSettings = soundSettings?.copy(quickBolus = newValue)
+    //                 }
+    //             )
+    //         }
+    //
+    //         item {
+    //             SoundConfigurationRow(
+    //                 label = resourceHelper.gs(R.string.sc_type_reminder),
+    //                 value = soundSettings?.reminder,
+    //                 onValueChange = { newValue ->
+    //                     soundSettings = soundSettings?.copy(reminder = newValue)
+    //                 }
+    //             )
+    //         }
+    //
+    //         item {
+    //             SoundConfigurationRow(
+    //                 label = resourceHelper.gs(R.string.sc_type_alert),
+    //                 value = soundSettings?.alert,
+    //                 onValueChange = { newValue ->
+    //                     soundSettings = soundSettings?.copy(alert = newValue)
+    //                 }
+    //             )
+    //         }
+    //
+    //         item {
+    //             SoundConfigurationRow(
+    //                 label = resourceHelper.gs(R.string.sc_type_alarm),
+    //                 value = soundSettings?.alarm,
+    //                 onValueChange = { newValue ->
+    //                     soundSettings = soundSettings?.copy(alarm = newValue)
+    //                 }
+    //             )
+    //         }
+    //
+    //         item {
+    //             Line2(text2 = "\n")
+    //         }
+    //
+    //
+    //         item {
+    //             Row(
+    //                 modifier = Modifier
+    //                     .fillMaxWidth()
+    //                     .padding(horizontal = 16.dp, vertical = 8.dp),
+    //                 verticalAlignment = Alignment.CenterVertically
+    //             ) {
+    //                 Column(modifier = Modifier.weight(1f)) {
+    //                     Text("Alert Snooze", fontSize = 18.sp)
+    //
+    //                     Text(
+    //                         "Allow snoozing alert via triple-press on pump button",
+    //                         fontSize = 12.sp
+    //                     )
+    //                 }
+    //
+    //                 Switch(
+    //                     checked = snoozeEnabled,
+    //                     enabled = !isSavePending,
+    //                     onCheckedChange = {
+    //                         snoozeEnabled = it
+    //                         snoozeEdited = true
+    //                     }
+    //                 )
+    //             }
+    //         }
+    //
+    //
+    //         item {
+    //             var expanded by remember {
+    //                 mutableStateOf(false)
+    //             }
+    //
+    //             Row(
+    //                 modifier = Modifier
+    //                     .fillMaxWidth()
+    //                     .padding(horizontal = 16.dp, vertical = 8.dp),
+    //                 verticalAlignment = Alignment.CenterVertically
+    //             ) {
+    //                 Text(
+    //                     text = "Snooze Duration",
+    //                     fontSize = 18.sp,
+    //                     modifier = Modifier.weight(1f)
+    //                 )
+    //
+    //                 Box {
+    //                     Text(
+    //                         text = "$snoozeDuration min",
+    //                         fontSize = 18.sp,
+    //                         modifier = Modifier.clickable(
+    //                             enabled = snoozeEnabled && !isSavePending
+    //                         ) {
+    //                             expanded = true
+    //                         },
+    //                         color = if (snoozeEnabled) {
+    //                             MaterialTheme.colorScheme.onSurface
+    //                         } else {
+    //                             Color.Gray
+    //                         }
+    //                     )
+    //
+    //                     DropdownMenu(
+    //                         expanded = expanded,
+    //                         onDismissRequest = { expanded = false }
+    //                     ) {
+    //                         listOf(10, 20).forEach { duration ->
+    //                             DropdownMenuItem(
+    //                                 text = { Text("$duration min") },
+    //                                 onClick = {
+    //                                     snoozeDuration = duration
+    //                                     snoozeEdited = true
+    //                                     expanded = false
+    //                                 }
+    //                             )
+    //                         }
+    //                     }
+    //                 }
+    //             }
+    //         }
+    //
+    //
+    //         item {
+    //             Text(
+    //                 text = if (originalSnooze == -1) {
+    //                     "Current pump snooze configuration is unknown."
+    //                 } else {
+    //                     "Showing last saved snooze configuration. " +
+    //                         "Current pump settings cannot be read."
+    //                 },
+    //                 fontSize = 12.sp,
+    //                 color = Color.Gray,
+    //                 modifier = Modifier.padding(horizontal = 16.dp)
+    //             )
+    //         }
+    //
+    //
+    //         // item {
+    //         //     Spacer(modifier = Modifier.height(25.dp))
+    //         //
+    //         //     Button(
+    //         //         enabled = hasChanges && !isSavePending,
+    //         //         onClick = {
+    //         //             if (hasSoundChanges) {
+    //         //                 val original = originalSettings
+    //         //                 val updated = soundSettings
+    //         //
+    //         //                 if (original != null && updated != null) {
+    //         //                     val request = buildSetPumpSoundsRequest(
+    //         //                         original,
+    //         //                         updated,
+    //         //                         originalCgmAlertA = 0,
+    //         //                         originalCgmAlertB = 0
+    //         //                     )
+    //         //
+    //         //                     request?.let {
+    //         //                         savePending = sendPumpCommands(listOf(it))
+    //         //                     }
+    //         //                 }
+    //         //             }
+    //         //
+    //         //             if (hasSnoozeChanges) {
+    //         //                 val request = SetPumpAlertSnoozeRequest(
+    //         //                     snoozeEnabled,
+    //         //                     updatedSnooze
+    //         //                 )
+    //         //
+    //         //                 snoozeSavePending = sendPumpCommands(listOf(request))
+    //         //             }
+    //         //         }
+    //         //     ) {
+    //         //         Text(resourceHelper.gs(R.string.sr_save))
+    //         //     }
+    //         // }
+    //         //
+    //         //
+    //
+    //
+    //
+    //     }
+    // )
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 0.dp),
-        content = {
+            .padding(innerPadding)
+    ) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
 
             item {
                 SoundConfigurationRow(
@@ -178,64 +417,143 @@ fun SoundConfiguration(innerPadding: PaddingValues = PaddingValues(),
                 Line2(text2 = "\n")
             }
 
-            // item {
-            //     Text("Alert Snooze", fontSize = 18.sp)
-            //     Text("Allow snoozing alert via triple-press on pump button", fontSize = 12.sp)
-            //     // toggle
-            //
-            // }
 
-            // item {
-            //     Text("Snooze Duration", fontSize = 18.sp)
-            //
-            //     // comboBox
-            //
-            // }
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(resourceHelper.gs(R.string.sc_alert_snooze), fontSize = 18.sp)
+                        Text(resourceHelper.gs(R.string.sc_alert_snooze_desc), fontSize = 12.sp)
+                    }
+
+                    Switch(
+                        checked = snoozeEnabled,
+                        enabled = !isSavePending,
+                        onCheckedChange = {
+                            snoozeEnabled = it
+                            snoozeEdited = true
+                        }
+                    )
+                }
+            }
 
 
             item {
-                Spacer(modifier = Modifier.height(25.dp))
+                var expanded by remember {
+                    mutableStateOf(false)
+                }
 
-                Button(
-                    enabled = hasChanges,
-                    onClick = {
-                        val original = originalSettings ?: return@Button
-                        val updated = soundSettings ?: return@Button
-                        val globals = pumpGlobalsResponse ?: return@Button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = resourceHelper.gs(R.string.sc_snooze_duration),
+                        fontSize = 18.sp,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                        val request = buildSetPumpSoundsRequest(
-                            original,
-                            updated,
-                            originalCgmAlertA = 0,
-                            originalCgmAlertB = 0
+                    Box {
+                        Text(
+                            text = resourceHelper.gs(R.string.sc_duration_min, snoozeDuration),
+                            fontSize = 18.sp,
+                            modifier = Modifier.clickable(
+                                enabled = snoozeEnabled && !isSavePending
+                            ) {
+                                expanded = true
+                            },
+                            color = if (snoozeEnabled) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                Color.Gray
+                            }
                         )
 
-                        request?.let {
-                            sendPumpCommands(listOf(it))
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+                            listOf(10, 20).forEach { duration ->
+                                DropdownMenuItem(
+                                    text = { Text(resourceHelper.gs(R.string.sc_duration_min, duration)) },
+                                    onClick = {
+                                        snoozeDuration = duration
+                                        snoozeEdited = true
+                                        expanded = false
+                                    }
+                                )
+                            }
                         }
                     }
-                ) {
-                    Text(resourceHelper.gs(R.string.sr_save))
                 }
+            }
+
+
+            item {
+                Text(
+                    text = if (originalSnooze == -1) {
+                        resourceHelper.gs(R.string.sc_config_unknown)
+                    } else {
+                        resourceHelper.gs(R.string.sc_showing_last_saved)
+                    },
+                    fontSize = 12.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
         }
 
-    )
-}
 
+        Button(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            enabled = hasChanges && !isSavePending,
+            onClick = {
 
-enum class SoundSaveState {
-    IDLE,
-    WAITING_ACK,
-    VERIFYING
+                    if (hasSoundChanges) {
+                        val original = originalSettings
+                        val updated = soundSettings
+
+                        if (original != null && updated != null) {
+                            val request = buildSetPumpSoundsRequest(
+                                original,
+                                updated
+                            )
+
+                            request?.let {
+                                savePending = sendPumpCommands(listOf(it))
+                            }
+                        }
+                    }
+
+                    if (hasSnoozeChanges) {
+                        val request = SetPumpAlertSnoozeRequest(
+                            snoozeEnabled,
+                            updatedSnooze
+                        )
+
+                        snoozeSavePending = sendPumpCommands(listOf(request))
+                    }
+
+            }
+        ) {
+            Text(resourceHelper.gs(R.string.sr_save))
+        }
+    }
+
 }
 
 
 private fun buildSetPumpSoundsRequest(
     original: SoundSettings,
-    updated: SoundSettings,
-    originalCgmAlertA: Int,
-    originalCgmAlertB: Int
+    updated: SoundSettings
 ): SetPumpSoundsRequest? {
     val changes = mutableListOf<ChangeBitmask>()
 
@@ -262,12 +580,11 @@ private fun buildSetPumpSoundsRequest(
         updated.reminder.id(),
         updated.alert.id(),
         updated.alarm.id(),
-        originalCgmAlertA,
-        originalCgmAlertB,
+        0,
+        0,
         ChangeBitmask.toBitmask(*changes.toTypedArray())
     )
 }
-
 
 
 @Composable
@@ -275,7 +592,7 @@ fun SoundConfigurationRow(
     label: String,
     value: AnnunciationEnum?,
     onValueChange: (AnnunciationEnum) -> Unit,
-    rowModifier: Modifier = Modifier
+    modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -284,7 +601,7 @@ fun SoundConfigurationRow(
             .fillMaxWidth()
             .height(46.dp)
             .padding(horizontal = 20.dp)
-            .then(rowModifier),
+            .then(modifier),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -329,30 +646,33 @@ data class SoundSettings(
     val alarm: AnnunciationEnum,
 )
 
-fun PumpGlobalsResponse.toSoundSettings() = SoundSettings(
-    general = buttonAnnun,
-    quickBolus = quickBolusAnnun,
-    reminder = reminderAnnun,
-    alert = alertAnnun,
-    alarm = alarmAnnun
-)
+
+fun PumpGlobalsResponse.toSoundSettings(): SoundSettings? {
+    return SoundSettings(
+        general = buttonAnnun ?: return null,
+        quickBolus = quickBolusAnnun ?: return null,
+        reminder = reminderAnnun ?: return null,
+        alert = alertAnnun ?: return null,
+        alarm = alarmAnnun ?: return null
+    )
+}
 
 
 @Preview(showBackground = true)
 @Composable
-private fun DefaultPreview_SounConfiguration() {
+private fun DefaultPreview_SoundConfiguration() {
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color.White,
         ) {
             setUpPreviewState(LocalTandemDataStore.current)
-            var soundConfig = PumpGlobalsResponse(0, 0, 0, 0, 0, 3, 3, 0, 1, 2, 3, 3)
+            val soundConfig = PumpGlobalsResponse(0, 0, 0, 0, 0, 3, 3, 0, 1, 2, 3, 3)
             LocalTandemDataStore.current.pumpGlobalResponse.value = soundConfig
             SoundConfiguration(
                 innerPadding = PaddingValues(),
                 sendPumpCommands = { _ -> true },
-                tandemPumpStatus = null,
+                preferences = PreviewPreferences,
                 resourceHelper = PreviewResourceHelper(),
                 aapsLogger = PreviewAAPSLogger()
             )
