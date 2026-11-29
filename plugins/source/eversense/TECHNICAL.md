@@ -182,6 +182,8 @@ The master hands the value to `EversensePlugin.calibrate` (calibration mode `SOU
 - Not connected: the confirmation says so; the plugin reconnects first and waits up to 30 seconds.
 - After a calibration the overview shows a 15-minute countdown (`EversenseCalibrationBanner`). It shows that a
   calibration was sent; it is not a clinical rule.
+- A calibration the transmitter took is also stored as a BG check (through `insertCgmSourceData`, as a source that
+  reports its calibrations does), so it shows on the graph and in the treatments and syncs to Nightscout (2026-11-29).
 
 The calibration time sent is the time of sending, not of the finger stick; an SMS confirmation can make that some
 minutes later.
@@ -206,6 +208,7 @@ A protected kind cannot be set Silent or Off. How each one ends:
 | Alert | Key | Ends |
 | --- | --- | --- |
 | Transmitter alarm | `alarm.<code>` | 365: when its list of active alarms drops it; one that stops dosing rings until then (CONDITION). E3: the user's answer (it only pushes) |
+| No sensor detected | `alarm.SENSOR_AWOL` | As a transmitter alarm, and also at the first live reading (at most 10 minutes old): the sensor is seen again. A 365 list that still has it does not raise it again |
 | Transmitter not placed | `placement` | When the signal is back (three readings without signal raise it) |
 | Battery low | `battery_low` | The user's answer; 10 % or less, once per discharge, armed again above 20 % |
 | Calibration due | `calibration_due` | The user's answer; once per calibration day |
