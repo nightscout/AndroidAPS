@@ -562,13 +562,12 @@ class EversensePluginTest {
      */
     @Test fun anUnknownAlarmIsDroppedOnlyRightAfterThePlacementGuide(): Unit = runBlocking {
         val backend = backend()
+        whenever(backend.lastPositioningModeExitAt).thenReturn(NOW - 2_000, NOW - 60_000)
         val plugin = plugin(backend = backend)
         plugin.onStart()
         try {
-            whenever(backend.lastPositioningModeExitAt).thenReturn(NOW - 2_000)
             plugin.onAlarmReceived(alarm(EversenseAlarm.UNKNOWN))
             assertThat(alerts.raised).isEmpty()
-            whenever(backend.lastPositioningModeExitAt).thenReturn(NOW - 60_000)
             plugin.onAlarmReceived(alarm(EversenseAlarm.UNKNOWN))
             assertThat(alerts.raised.single().title).isEqualTo(EversenseAlarm.UNKNOWN.title)
             assertThat(alerts.raised.single().severity).isEqualTo(AlertSeverity.CRITICAL)
