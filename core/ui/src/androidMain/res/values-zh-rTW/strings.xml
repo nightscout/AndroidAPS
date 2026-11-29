@@ -1047,6 +1047,7 @@
     <string name="unsaved_changes">未儲存的變更</string>
     <string name="unsaved_changes_message">你有未儲存的變更。要如何處理？</string>
     <string name="discard">捨棄</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">丟棄</string>
     <string name="ic_dynamic_label_warning">你的演算法可以動態計算 IC。以下數值僅可在資料遺失時作為備用值，或僅供參考。</string>
     <string name="isf_dynamic_label_warning">你的演算法可提供 ISF 的動態計算。以下數值僅能在缺少資料時作為備援，或僅供參考</string>
     <string name="add_time_block">新增時段</string>
