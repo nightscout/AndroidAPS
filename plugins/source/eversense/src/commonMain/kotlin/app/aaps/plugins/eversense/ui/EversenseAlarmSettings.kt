@@ -159,7 +159,7 @@ private fun ThresholdField(
         label = { Text(stringResource(label)) },
         suffix = { Text(unit) },
         supportingText = if (range.isEmpty()) null else {
-            { Text("${range.first}–${range.last} $unit") }
+            { Text(stringResource(EversenseStrings.eversense_alarm_threshold_range, range.first, range.last, unit)) }
         },
         isError = invalid,
         enabled = enabled && !range.isEmpty(),
