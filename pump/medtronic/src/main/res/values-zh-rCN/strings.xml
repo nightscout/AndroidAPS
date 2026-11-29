@@ -6,7 +6,7 @@
     <string name="medtronic_serial_number">泵序列号</string>
     <string name="medtronic_pump_type">泵类型</string>
     <string name="medtronic_pump_frequency">泵频率</string>
-    <string name="medtronic_pump_bolus_delay">启动大剂量之前的延迟。</string>
+    <string name="medtronic_pump_bolus_delay">启动大剂量之前的延迟（秒）</string>
     <string name="medtronic_pump_max_bolus">泵上的最大大剂量（U）</string>
     <string name="medtronic_pump_max_basal">泵上的最大基础率(U/h)</string>
     <string name="medtronic_custom_action_wake_and_tune">唤醒和调整</string>
@@ -16,7 +16,7 @@
     <string name="medtronic_pump_battery_no">未选择 (简单视图)</string>
     <string name="medtronic_pump_battery_alkaline">Alkaline (扩展视图)</string>
     <string name="medtronic_pump_battery_lithium">锂(扩展视图)</string>
-    <string name="medtronic_pump_battery_nizn">锂(扩展视图)</string>
+    <string name="medtronic_pump_battery_nizn">镍锌(扩展视图)</string>
     <string name="medtronic_pump_battery_nimh">镍氢电池 (扩展视图)</string>
     <!-- Pump type entries -->
     <string name="medtronic_pump_type_unsupported">其他 (不支持)</string>
@@ -48,7 +48,7 @@
     <string name="medtronic_error_pump_incorrect_basal_profile_selected">泵上设置的基础率配置文件不正确 (必须为 STD)。</string>
     <string name="medtronic_error_pump_wrong_tbr_type_set">在泵上设置了错误的 TBR 类型 (必须是绝对 ) 。</string>
     <string name="medtronic_error_pump_wrong_max_bolus_set">Pump 上设置的错误的最大大剂量数 (必须为 %1$.2f)。</string>
-    <string name="medtronic_error_pump_wrong_max_basal_set">泵上设置的错误的最大大剂量数 (必须为 %1$.2f)。</string>
+    <string name="medtronic_error_pump_wrong_max_basal_set">泵上设置的最大基础率错误（必须为 %1$.2f）。</string>
     <string name="medtronic_error_operation_not_possible_no_configuration">操作是不可能的。\n\n 您首先需要配置美敦力泵 ，然后才能使用此操作。</string>
     <string name="medtronic_error_pump_24h_time_change_requested">请求了超过 24 小时的时间更改。</string>
     <!-- MDT History -->
@@ -76,8 +76,8 @@
     <string name="medtronic_cmd_desc_get_battery_status">获取电池状态</string>
     <string name="medtronic_cmd_desc_get_settings">获取设置</string>
     <string name="medtronic_cmd_desc_get_model">获取泵模式</string>
-    <string name="medtronic_cmd_desc_get_basal_profile">获得基础率</string>
-    <string name="medtronic_cmd_desc_set_basal_profile">获得基础率配置文件</string>
+    <string name="medtronic_cmd_desc_get_basal_profile">获取基础率配置文件</string>
+    <string name="medtronic_cmd_desc_set_basal_profile">设置基础率配置文件</string>
     <string name="medtronic_cmd_desc_get_tbr">获取临时基础率</string>
     <string name="medtronic_cmd_desc_set_tbr">设置临时基础率</string>
     <string name="medtronic_cmd_desc_cancel_tbr">取消临时基础率</string>

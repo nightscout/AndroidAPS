@@ -1,27 +1,359 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="cancel_action_with_details" comment="%1$s=the word Cancel, %2$s=the active item being cancelled (e.g. a running temp basal or extended bolus description). Example: 'Cancel 150% 30min'">%1$s %2$s</string>
+    <string name="no_temp_basal_running">Tilapäistä basaalia ei ole käynnissä</string>
+    <string name="start_activity_tt">Aloita Aktiivisuus-TT</string>
+    <string name="start_eating_soon_tt">Aloita Ateria pian -TT</string>
+    <string name="start_hypo_tt">Aloita Hypo-TT</string>
+    <string name="time_offset">Aikasiirtymä</string>
+    <string name="values_with_plus" comment="Two items with a plus between them. Example: Bolus + Carbs, or 20 g + eCarbs 10 g / 3 h (+60 min)">%1$s + %2$s</string>
+    <string name="status_age_short" comment="Age of a sensor, cannula or battery, short. d=days, h=hours. %1$d=days, %2$d=hours. Example: 2d5h">%1$dpv %2$dh</string>
+    <string name="status_age_short_hours" comment="Age of a sensor, cannula or battery, short, used on the first day when there are no full days yet. h=hours. %1$d=hours. Example: 5h">%1$dh</string>
     <!--    Widget-->
+    <string name="configure">Säädä peittävyys</string>
+    <string name="widget_description">AAPS-widget</string>
+    <string name="widget_bg_graph_description">AAPS-VS-kuvaaja</string>
+    <string name="widget_glucose_circle_description">AAPS-glukoosiympyrä</string>
+    <string name="widget_compact_bg_description">AAPS VS + IOB + COB (tiivis)</string>
+    <string name="widget_small_description">AAPS pieni</string>
     <!--     Activities-->
+    <string name="dexcom_tir">Dexcom TIR</string>
+    <string name="agp" comment="Section title: Ambulatory Glucose Profile">AGP</string>
+    <string name="agp_title">Ambulatorinen glukoosiprofiili</string>
+    <string name="agp_glycemic_overview">Glukoositasapainon yhteenveto</string>
+    <string name="agp_today">Tänään</string>
+    <string name="agp_hours" comment="%1$d=number of hours. Example: 24h">%1$d h</string>
+    <string name="agp_days" comment="%1$d=number of days. Example: 7d">%1$d pv</string>
+    <string name="agp_no_data">Tälle aikavälille ei ole glukoositietoja.</string>
+    <string name="agp_load_failed">AGP-tilastoja ei voitu ladata. Yritä uudelleen.</string>
+    <string name="agp_chart_description">Glukoosin persentiilikaavio</string>
+    <string name="agp_tir_chart">Aika tavoitealueella -kaavio</string>
+    <string name="agp_percentile_10_90" comment="Glucose percentile band from the 10th to the 90th percentile">10–90 %</string>
+    <string name="agp_percentile_25_75" comment="Glucose percentile band from the 25th to the 75th percentile">25–75 %</string>
+    <string name="agp_percent" comment="%1$.1f=percentage value. Example: 72.4%">%1$.1f %%</string>
+    <string name="agp_range" comment="%1$s=lower glucose value, %2$s=upper glucose value. Example: 3.9–10.0">%1$s–%2$s</string>
+    <string name="agp_above" comment="%1$s=upper glucose limit. Example: &gt; 10.0">&gt; %1$s</string>
+    <string name="agp_below" comment="%1$s=lower glucose limit. Example: &lt; 3.9">&lt; %1$s</string>
+    <string name="agp_average">Keskiarvo</string>
+    <string name="agp_median">Mediaani</string>
+    <string name="agp_ea1c" comment="Estimated HbA1c">eA1c</string>
+    <string name="agp_gmi" comment="Glucose management indicator">GMI</string>
+    <string name="agp_standard_deviation" comment="Standard deviation of glucose values">SD</string>
+    <string name="agp_cv" comment="Coefficient of variation of glucose values">CV</string>
+    <string name="agp_available_days">Päivät</string>
+    <string name="agp_decimal" comment="%1$.1f=numeric AGP value without units, such as days of glucose data. Example: 13.8">%1$.1f</string>
+    <string name="hba1c_mmol_mol" comment="%1$d=HbA1c (or eA1c, GMI) in the IFCC unit mmol/mol, a whole number. Shown under the same value in percent. Example: 48 mmol/mol">%1$d mmol/mol</string>
+    <string name="cgp_title">Glukoosiviisikulmio (CGP) — 14 päivää</string>
+    <string name="cgp_tor" comment="Glucose Pentagon axis: Time out of Range">ToR</string>
+    <string name="cgp_cv" comment="Glucose Pentagon axis: Coefficient of Variation">\%CV</string>
+    <string name="cgp_hypo" comment="Glucose Pentagon axis: Hypoglycemia">Hypo</string>
+    <string name="cgp_hyper" comment="Glucose Pentagon axis: Hyperglycemia">Hyper</string>
+    <string name="cgp_mean_glucose" comment="Glucose Pentagon axis: Mean glucose">Keskiarvo</string>
+    <string name="cgp_reference">Terve henkilö</string>
+    <string name="cgp_patient">Potilas</string>
+    <string name="cgp_pgr" comment="Prognostic Glycemic Risk score label">PGR</string>
+    <string name="cgp_pgr_very_low">Hyvin pieni riski</string>
+    <string name="cgp_pgr_low">Pieni riski</string>
+    <string name="cgp_pgr_moderate">Kohtalainen riski</string>
+    <string name="cgp_pgr_high">Suuri riski</string>
+    <string name="cgp_pgr_extremely_high">Erittäin suuri riski</string>
+    <string name="do_you_want_recalculate_tdd_stats">Haluatko laskea TDD-tilastot uudelleen?</string>
+    <string name="calculation_in_progress">Laskenta käynnissä</string>
+    <string name="age">Ikä</string>
+    <string name="weight_label">Paino</string>
+    <string name="glucose_type">Glukoosin mittaustapa</string>
+    <string name="bg_other">Muu</string>
+    <string name="bg_meter">Mittari</string>
+    <string name="bg_sensor">Sensori</string>
     <!-- WizardDialog -->
     <!-- SiteRotationDialog -->
+    <string name="edit_site">Muokkaa</string>
+    <string name="record_site_location">Pistokohdan sijainti: %1$s</string>
+    <string name="record_site_arrow">Pistokohdan nuoli: %1$s</string>
+    <string name="record_site_note">Muistiinpano: %1$s</string>
+    <string name="delete_site_note">Muistiinpano poistettu</string>
     <!-- FillDialog -->
+    <string name="fill_warning">Varmista, että määrä vastaa infuusiosettisi tietoja!</string>
+    <string name="record_pump_site_change">Kirjaa kanyylin vaihto</string>
+    <string name="record_insulin_cartridge_change">Kirjaa insuliinisäiliön vaihto</string>
+    <string name="fill_prime_amount">Esitäyttömäärä</string>
+    <string name="fill_pump_units_note">Esitäyttömäärä on pumpun yksiköissä</string>
+    <string name="fill_insulin_change">Vaihda insuliiniksi: %1$s (profiilin vaihto tehdään)</string>
     <!-- Scene -->
+    <string name="scene_cat_aaps">AAPS</string>
+    <string name="scene_cat_activity">Aktiivisuus</string>
+    <string name="scene_cat_health">Terveys</string>
+    <string name="scene_cat_food">Ruoka</string>
+    <string name="scene_cat_sleep">Uni</string>
+    <string name="scene_cat_dailylife">Arki</string>
+    <string name="scene_cat_wellness">Hyvinvointi</string>
+    <string name="scene_cat_general">Yleinen</string>
+    <string name="aaps_tt_high_icon_label">Tilapäinen tavoite</string>
+    <string name="aaps_tt_activity_icon_label">TT Aktiivisuus</string>
+    <string name="aaps_tt_eating_icon_label">TT Ateria pian</string>
+    <string name="aaps_tt_hypo_icon_label">TT Hypo</string>
+    <string name="aaps_tt_manual_icon_label">TT Manuaalinen</string>
+    <string name="aaps_profile_icon_label">Profiili</string>
+    <string name="aaps_loop_icon_label">Loop</string>
+    <string name="aaps_smb_icon_label">SMB</string>
+    <string name="aaps_bolus_icon_label">Bolus</string>
+    <string name="aaps_carbs_icon_label">Hiilihydraatit</string>
+    <string name="aaps_tbr_icon_label">Tilapäinen basaali</string>
+    <string name="aaps_note_icon_label">Muistiinpano</string>
+    <string name="aaps_automation_icon_label">Automaatio</string>
+    <string name="aaps_calibration_icon_label">Kalibrointi</string>
+    <string name="exercise_icon_label">Juoksu</string>
+    <string name="fitness_icon_label">Kuntoilu</string>
+    <string name="swim_icon_label">Uinti</string>
+    <string name="hiking_icon_label">Vaellus</string>
+    <string name="bike_icon_label">Pyöräily</string>
+    <string name="skateboard_icon_label">Rullalauta</string>
+    <string name="tennis_icon_label">Tennis</string>
+    <string name="soccer_icon_label">Jalkapallo</string>
+    <string name="baseball_icon_label">Rugby</string>
+    <string name="basketball_icon_label">Käsipallo</string>
+    <string name="volleyball_icon_label">Voimistelu</string>
+    <string name="golf_icon_label">Golf</string>
+    <string name="scubadiving_icon_label">Laitesukellus</string>
+    <string name="rowing_icon_label">Soutu</string>
+    <string name="surfing_icon_label">Surffaus</string>
+    <string name="hospital_icon_label">Sairaala</string>
+    <string name="medication_icon_label">Lääkitys</string>
+    <string name="monitor_heart_icon_label">Monitori</string>
+    <string name="thermostat_icon_label">Termostaatti</string>
+    <string name="blood_type_icon_label">Veri</string>
+    <string name="health_safety_icon_label">Terveys</string>
+    <string name="healing_icon_label">Paraneminen</string>
+    <string name="meal_icon_label">Ravintola</string>
+    <string name="cafe_icon_label">Kahvi</string>
+    <string name="lunch_icon_label">Lounas</string>
+    <string name="bakery_icon_label">Leipomo</string>
+    <string name="sleep_icon_label">Uni</string>
+    <string name="night_icon_label">Yö</string>
+    <string name="nights_stay_icon_label">Yöpyminen</string>
+    <string name="hotel_icon_label">Hotelli</string>
+    <string name="seat_flat_icon_label">Lepo</string>
+    <string name="work_icon_label">Työ</string>
+    <string name="school_icon_label">Koulu</string>
+    <string name="home_icon_label">Koti</string>
+    <string name="car_icon_label">Autoilu</string>
+    <string name="flight_icon_label">Lento</string>
+    <string name="shopping_icon_label">Ostokset</string>
+    <string name="relax_icon_label">Meditointi</string>
+    <string name="spa_icon_label">Kylpylä</string>
+    <string name="heart_icon_label">Sydän</string>
+    <string name="psychology_icon_label">Mieli</string>
+    <string name="star_icon_label">Tähti</string>
+    <string name="speed_icon_label">Nopeus</string>
+    <string name="alarm_icon_label">Hälytys</string>
+    <string name="event_icon_label">Tapahtuma</string>
+    <string name="flag_icon_label">Lippu</string>
+    <string name="bookmark_icon_label">Kirjanmerkki</string>
+    <string name="label_icon_label">Tunniste</string>
     <!-- Insulin Management -->
+    <string name="missing_insulin_name">Insuliinin nimi puuttuu</string>
+    <string name="insulin_name_exists">Insuliinin nimi %1$s on jo olemassa, valitse uusi nimi</string>
+    <string name="insulin_external_update_title">Insuliinin määritys muuttui</string>
+    <string name="insulin_external_update_message">Pariksi yhdistetty client muutti insuliinin määritystä. Napauta OK, niin sen muutokset ladataan ja tallentamattomat muokkauksesi hylätään, tai Peruuta, niin voit jatkaa muokkaamista (seuraava tallennuksesi korvaa sen muutokset).</string>
+    <string name="insulin_edit_target_gone">Tämä insuliini poistettiin muualla, joten muokkaustasi ei voitu tallentaa. Luettelo on ladattu uudelleen.</string>
+    <string name="insulin_activation_applied">Insuliinin aktivointi tehty</string>
     <!-- Client→master round-trip pending dialog -->
+    <string name="clientcontrol_pending_working_title">Toteutetaan…</string>
+    <string name="clientcontrol_pending_working_text">Odotetaan masterin vahvistusta…</string>
+    <string name="clientcontrol_pending_rejected_title">Ei toteutettu</string>
+    <string name="clientcontrol_pending_failed_format">Toiminto ”%1$s” ei onnistunut.\n%2$s</string>
     <!-- Partial success (e.g. a scene chained but some of the target\'s actions failed) — not a rejection -->
+    <string name="clientcontrol_pending_partial_title">Osittain toteutettu</string>
     <!-- %1$s = action label -->
+    <string name="clientcontrol_pending_partial_format">Toiminto ”%1$s” toteutettiin, mutta osa siitä epäonnistui.\nTarkista nykyinen tila.</string>
+    <string name="clientcontrol_pending_unconfirmed_title">Vahvistusta ei saatu</string>
     <!-- %1$s = action label, %2$s = reason. Sent but unconfirmed → will reconcile via sync-back -->
+    <string name="clientcontrol_pending_unconfirmed_format">Toiminto ”%1$s” lähetettiin, mutta vahvistusta ei tullut.\n%2$s\nSe näkyy tässä, jos ja kun master toteuttaa sen.</string>
+    <string name="clientcontrol_pending_stop_waiting">Lopeta odotus</string>
+    <string name="a11y_add_new_insulin">Lisää uusi insuliini</string>
+    <string name="a11y_delete_current_insulin">Poista nykyinen insuliini</string>
+    <string name="load_peak_from">Lataa huippuaika lähteestä</string>
+    <string name="cannot_delete_last_insulin">Viimeistä insuliinia ei voi poistaa</string>
+    <string name="cannot_delete_active_insulin">Käytössä olevaa insuliinia ei voi poistaa</string>
+    <string name="reuse_profile_pct_hours">Käytä uudelleen %1$d %% %2$d h</string>
+    <string name="percentage_label">Prosenttiosuus</string>
     <!-- LoopDialog -->
+    <string name="disconnectpump">Irrota pumppu</string>
+    <string name="resume">Jatka</string>
+    <string name="reconnect">Yhdistä pumppu uudelleen</string>
+    <string name="duration15m">15 min</string>
+    <string name="duration30m">30 min</string>
+    <string name="duration1h">1 tunti</string>
+    <string name="duration2h">2 tuntia</string>
+    <string name="duration3h">3 tuntia</string>
+    <string name="duration10h">10 tuntia</string>
     <!-- WizardDialog -->
+    <string name="missing_carbs">Puuttuu %1$d g</string>
+    <string name="wizard_percentage_and_correction" comment="Bolus wizard result, shown after the amounts when both are changed. %1$s=percentage, %2$s=correction with its sign and unit. Example: 71% +1.00 U">%1$s %2$s</string>
+    <string name="wizard_calc_with_isf" comment="Line of the bolus wizard calculation. %1$s=what the insulin is for, %2$s=insulin sensitivity factor used. Example: BG (ISF: 3.0)">%1$s (ISF: %2$s)</string>
+    <string name="wizard_calc_with_ic" comment="Line of the bolus wizard calculation. %1$s=what the insulin is for, %2$s=insulin to carb ratio used. Example: COB (IC: 10.0)">%1$s (IC: %2$s)</string>
+    <string name="wizard_calc_carbs_with_ic" comment="Line of the bolus wizard calculation for the carbs eaten now. %1$s=Carbs, %2$s=amount with unit, %3$s=insulin to carb ratio used. Example: Carbs 20 g (IC: 10.0)">%1$s %2$s (IC: %3$s)</string>
+    <string name="wizard_carbs_type_bread_desc">100 % heti imeytyviä hiilihydraatteja, ei jatkettuja hiilihydraatteja</string>
+    <string name="wizard_carbs_type_desc" comment="What the cake or pizza carb type does. %1$d=percent the carbs are reduced by, %2$d=percent added as eCarbs, %3$d=minutes until the eCarbs start, %4$d=hours they are spread over. Example: Carbs reduced by 10%, added eCarbs 20% delayed 60 min for 2 h">Hiilihydraatteja vähennetty %1$d %%, lisätty eCarbs %2$d %% viiveellä %3$d min, kesto %4$d h</string>
+    <string name="wizard_include_info">Napauta ottaaksesi mukaan laskentaan tai jättääksesi pois:\n• VS — verensokeri (PÄÄLLÄ alussa)\n• TT — tilapäinen tavoite (PÄÄLLÄ alussa)\n• Trendi — verensokerin trendi (viimeisin tila muistetaan)\n• IOB — aktiivinen insuliini (PÄÄLLÄ alussa)\n• COB — aktiiviset hiilihydraatit (viimeisin tila muistetaan)</string>
     <!-- Treatments -->
+    <string name="no_records_available">Ei tietueita</string>
+    <string name="treatments_iob_label_string">IOB:</string>
+    <string name="carbs_and_bolus">Hiilihydraatit ja bolus</string>
+    <string name="show_invalidated">Näytä mitätöidyt</string>
+    <string name="hide_invalidated">Piilota mitätöidyt</string>
+    <string name="careportal_remove_started_events">Poista AAPS:n aloittamat merkinnät</string>
+    <string name="user_entry">Käyttäjän merkintä</string>
+    <string name="clone_label">Kloonaa</string>
+    <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Glukoosikuvaaja. Viimeisimmät arvot %1$s. %2$s. %3$s</string>
+    <string name="a11y_show_controls" comment="Screen-reader action of the overview that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Näytä säätimet</string>
+    <string name="a11y_notifications" comment="Screen-reader name of the notification button on the main screen. %1$d=number of notifications. Example: Notifications: 3">Ilmoitukset: %1$d</string>
+    <string name="a11y_tt_none" comment="Screen-reader state of the temp target chip when no temp target is running; the chip then shows the profile target.">ei tilapäistä tavoitetta, profiilin tavoite</string>
+    <string name="a11y_tt_adjusted" comment="Screen-reader state of the temp target chip when the loop has changed the target; on screen this is only a colour.">loopin säätämä</string>
+    <string name="a11y_profile_entry" comment="Screen-reader name of one value field in the profile editor. %1$s=the list it belongs to, with its unit (e.g. Basal [U/h]), %2$s=the start time of that entry. Example: Basal [U/h] at 08:00">%1$s klo %2$s</string>
+    <string name="a11y_bg_delta" comment="Screen-reader text for the change since the previous glucose reading. %1$s=the change with its sign and unit. Example: delta +0.3">delta %1$s</string>
+    <string name="a11y_bg_old_reading" comment="Screen-reader word added to a glucose reading that is too old to trust. On screen the value is struck through.">vanha lukema</string>
+    <string name="a11y_bg_age_old" comment="Screen-reader text for the age of a glucose reading that is too old to trust. %1$s=the age, %2$s=a11y_bg_old_reading. Example: (12 min), old reading">%1$s, %2$s</string>
+    <string name="a11y_bg_graph_summary_values_only" comment="Same as a11y_bg_graph_summary but for the history browser, where insulin and carbs on board are current values and would be wrong beside a past day. %1$s=the glucose values newest first, already joined and carrying their unit.">Glukoosikuvaaja. Viimeisimmät arvot %1$s</string>
+    <string name="a11y_predictions" comment="Screen-reader description of the predicted glucose curves, which are drawn on the graph and cannot be read otherwise. %1$s=one sentence per prediction, already joined. Example: Predictions. COB prediction rises to 11.2 mmol/l. IOB prediction falls to 4.8 mmol/l.">Ennusteet. %1$s</string>
+    <string name="a11y_prediction_rises" comment="One predicted curve that ends higher than the current glucose. %1$s=the name of the prediction, %2$s=the highest value it reaches, with its unit. Example: COB prediction rises to 11.2 mmol/l">%1$s nousee arvoon %2$s.</string>
+    <string name="a11y_prediction_falls" comment="One predicted curve that ends lower than the current glucose. %1$s=the name of the prediction, %2$s=the lowest value it reaches, with its unit. Example: IOB prediction falls to 4.8 mmol/l">%1$s laskee arvoon %2$s.</string>
+    <string name="a11y_prediction_flat" comment="One predicted curve that stays level. %1$s=the name of the prediction, %2$s=the value it holds, with its unit. Example: Zero temp prediction stays at 6.1 mmol/l">%1$s pysyy arvossa %2$s.</string>
+    <string name="a11y_prediction_name_iob" comment="Spoken name of the prediction from insulin on board. IOB is the term AAPS users know.">IOB-ennuste</string>
+    <string name="a11y_prediction_name_cob" comment="Spoken name of the prediction from carbs on board. COB is the term AAPS users know.">COB-ennuste</string>
+    <string name="a11y_prediction_name_acob" comment="Spoken name of the prediction from already absorbed carbs, shown by the AMA algorithm only.">Imeytyneen COB:n ennuste</string>
+    <string name="a11y_prediction_name_uam" comment="Spoken name of the prediction for a meal the user did not enter. UAM is the term AAPS users know.">UAM-ennuste</string>
+    <string name="a11y_prediction_name_zt" comment="Spoken name of the prediction for what happens with no insulin at all, the zero-temp curve.">Nollabasaalin ennuste</string>
+    <string name="a11y_badge_attention" comment="Screen-reader state of a navigation button that carries a warning badge. On screen the badge is a dot or an exclamation mark, which a screen reader cannot see at all.">toimenpiteitä tarvitaan</string>
+    <string name="a11y_objectives_progress" comment="Screen-reader state of the Objectives navigation button, whose badge shows progress. %1$d=objectives finished, %2$d=objectives in total. Example: 9 of 10 done">%1$d/%2$d valmiina</string>
+    <string name="execute_label" comment="Button that runs the selected quick wizard, which delivers its bolus.">Suorita</string>
+    <string name="add_new_profile">Lisää uusi profiili</string>
+    <string name="edit_label">Muokkaa</string>
+    <string name="activate_label">Aktivoi</string>
+    <string name="activate_profile">Aktivoi profiili</string>
+    <string name="remove_label">Poista</string>
+    <string name="active_profile_indicator">AKTIIVINEN</string>
+    <string name="confirm_remove_profile">Poistetaanko profiili \"%1$s\"?</string>
+    <string name="confirm_clone_profile">Kloonataanko profiili \"%1$s\"?</string>
+    <string name="profile_no_longer_exists">Profiililuettelo muuttui sillä välin — yritä uudelleen</string>
+    <string name="tbr_type_flag_extended">E</string>
+    <string name="tbr_type_flag_suspended">S</string>
+    <string name="tbr_type_flag_emulated_suspended">ES</string>
+    <string name="tbr_type_flag_superbolus">SB</string>
     <!-- ProfileHelperActivity -->
+    <string name="profile_type">Profiilin tyyppi</string>
+    <string name="profile_parameters">Profiilin parametrit</string>
+    <string name="active_profile">Aktiivinen profiili</string>
+    <string name="available_profiles">Käytettävissä olevat profiilit</string>
+    <string name="profile_switches">Profiilin vaihdot</string>
+    <string name="basal_pct_from_tdd_label">% basaalista</string>
+    <string name="selected_profile">Valittu:</string>
+    <string name="comparation">Vertailu</string>
+    <string name="profile_tab_1">Profiili 1</string>
+    <string name="profile_tab_2">Profiili 2</string>
+    <string name="motol_default_profile">Oletusprofiili</string>
+    <string name="current_profile">Nykyinen profiili</string>
+    <string name="available_profile">Käytettävissä oleva profiili</string>
+    <string name="format_with_tdd">Ikä: %1$d TDD: %2$.0f U</string>
+    <string name="format_with_tdd_and_pct">Ikä: %1$d TDD: %2$.0f U %3$d %%</string>
+    <string name="format_with_weight">Ikä: %1$d Paino: %2$.0f kg</string>
+    <string name="dpv_default_profile">DPV-oletusprofiili</string>
     <!-- Other dialogs -->
     <!--QuickWizard-->
+    <string name="overview_edit_quickwizard_button_text">Painikkeen teksti</string>
+    <string name="quick_wizard_mode_wizard">Laskuri</string>
+    <string name="quick_wizard_mode_insulin">Insuliini</string>
+    <string name="quick_wizard_mode_carbs">Hiilihydraatit</string>
+    <string name="overview_edit_quickwizard_use_positive_iob_only">Vain positiivinen IOB</string>
+    <string name="overview_edit_quickwizard_superbolus">Superbolus</string>
     <!--    History browser-->
+    <string name="history_now">Nyt</string>
+    <string name="a11y_history_previous_window">Edellinen jakso</string>
+    <string name="a11y_history_next_window">Seuraava jakso</string>
+    <string name="additional_ecarbs">Lisää eCarbs</string>
+    <string name="calculator_options">Laskurin asetukset</string>
+    <string name="use_bg">Käytä VS:ää</string>
+    <string name="use_cob">Käytä COB:tä</string>
+    <string name="use_iob">Käytä IOB:tä</string>
+    <string name="use_trend">Käytä trendiä</string>
+    <string name="trend_all">Kaikki</string>
+    <string name="trend_positive_only">Vain positiivinen</string>
+    <string name="trend_negative_only">Vain negatiivinen</string>
+    <string name="use_temp_target">Käytä tilapäistä tavoitetta</string>
+    <string name="use_alarm">Käytä hälytystä</string>
+    <string name="device_selection">Laitteen valinta</string>
+    <string name="show_on_phone">Näytä puhelimessa</string>
+    <string name="show_on_watch">Näytä kellossa</string>
+    <string name="ecarbs_additional">Lisähiilihydraatit</string>
+    <string name="valid_from_to">Voimassaoloaika</string>
+    <string name="carb_time">Hiilihydraattien aika</string>
+    <string name="save_changes_question">Tallennetaanko tämän merkinnän muutokset?</string>
+    <string name="wizard_no_insulin_required">Insuliinia ei tarvita</string>
+    <string name="carbs_constraint_violation">Hiilihydraatit rajoitettu rajoitusten takia</string>
+    <string name="insulin_constraint_violation">Insuliini rajoitettu rajoitusten takia</string>
+    <string name="confirm_treatment">Vahvista hoito</string>
+    <string name="recalculate">Laske uudelleen</string>
     <!--    Widget-->
+    <string name="use_black_color">Käytä mustaa väriä</string>
+    <string name="widget_configuration">Widgetin asetukset</string>
+    <string name="until_changed">Kunnes muutetaan</string>
     <!--    Permissions-->
+    <string name="permission_sheet_title">Käyttöoikeuksia tarvitaan</string>
+    <string name="permission_sheet_subtitle">Sovellus tarvitsee joitakin käyttöoikeuksia toimiakseen oikein</string>
+    <string name="permission_grant">Myönnä</string>
+    <string name="permission_change">Muuta</string>
+    <string name="permission_denied_go_to_settings">Käyttöoikeus on estetty pysyvästi. Ota se käyttöön sovelluksen asetuksissa.</string>
+    <string name="permission_open_settings">Asetukset</string>
+    <string name="permission_directory_picker_error">Kansion valitsinta ei voitu avata. Syy on yleensä Androidissa tai Family Linkissä.</string>
+    <string name="permission_nav_label">Käyttöoikeudet</string>
     <!--    TDD Cycle Pattern -->
+    <string name="stats_tab_cycle" comment="Short tab label on the Statistics screen. The tab shows daily insulin totals laid over 28-day cycles (TDD Cycle Pattern).">Kierto</string>
+    <string name="cycle_offset">Kierron siirtymä</string>
+    <string name="raw_tdd">Raaka TDD</string>
+    <string name="cleaned_tdd">Puhdistettu TDD</string>
+    <string name="cleaned_tdd_explanation">TDD ilman hiilihydraateille annettua insuliinia.</string>
+    <string name="cycle_lines_legend">Yksittäiset kierrot</string>
+    <string name="cycles_found">%1$d kiertoa (%2$d päivää)</string>
+    <string name="cycle_day1_date">Päivä 1 = %1$s</string>
+    <string name="calculation_in_progress_percent">Lasketaan… %1$d %%</string>
+    <string name="not_enough_data_for_cycles">Ei tarpeeksi tietoja (2 kiertoon tarvitaan vähintään 56 päivää)</string>
+    <string-array name="yes_no_positiveonly_negativeonly">
+        <item>Molemmat</item>
+        <item>Vain positiivinen</item>
+        <item>Vain negatiivinen</item>
+    </string-array>
     <!-- Toolbar configuration -->
+    <string name="quick_launch_selected_actions">Valitut toiminnot</string>
+    <string name="a11y_quick_launch_add" comment="Screen-reader label of the button that adds an action to the QuickLaunch bar. %1$s=the action name. Example: Add Bolus wizard">Lisää %1$s</string>
+    <string name="a11y_quick_launch_remove" comment="Screen-reader label of the button that removes an action from the QuickLaunch bar. %1$s=the action name. Example: Remove Bolus wizard">Poista %1$s</string>
+    <string name="quick_launch_no_dynamic_items">Ei kohteita saatavilla</string>
+    <string name="quick_launch_category_treatment">Hoito</string>
+    <string name="quick_launch_category_care">Careportal</string>
+    <string name="quick_launch_category_profile">Profiili</string>
+    <string name="quick_launch_category_temp_target">Tilapäisten tavoitteiden esiasetukset</string>
+    <string name="quick_launch_category_quick_wizard">Pikalaskuri</string>
+    <string name="quick_launch_category_automation">Automaatio</string>
+    <string name="quick_launch_all_selected">Kaikki kohteet valittu</string>
+    <string name="quick_launch_no_quick_wizard">Lisää Pikalaskurin merkintöjä, niin voit käyttää niitä tässä</string>
+    <string name="quick_launch_no_automation">Luo käyttäjän automaatiotoimintoja, niin voit käyttää niitä tässä</string>
+    <string name="quick_launch_no_tt_presets">Lisää tilapäisten tavoitteiden esiasetuksia, niin voit käyttää niitä tässä</string>
+    <string name="quick_launch_no_profiles">Luo profiileja Paikallinen profiili -lisäosassa, niin voit käyttää niitä tässä</string>
+    <string name="quick_launch_edit_profile_preset">Muokkaa profiilin esiasetusta</string>
+    <string name="quick_launch_profile_permanent">Pysyvä</string>
+    <string name="select_arrow">Valitse nuoli</string>
+    <string name="loop_accept_nav_label">Loop</string>
+    <string name="loop_accept_set_basal_question">Hyväksy uusi tilapäinen basaali:</string>
+    <string name="loop_accept_perform">Suorita</string>
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
+    <string name="widget_rm_lgs">LGS</string>
+    <string name="widget_rm_disabled">Ei käytössä</string>
+    <string name="widget_rm_suspended">Keskeytetty</string>
+    <string name="widget_rm_resume">Jatka</string>
     <!-- Calibration preflight messages shown in the dialog before submit -->
+    <string name="cal_precheck_warmup">Sensori on vielä lämpenemisvaiheessa. Kalibrointi on mahdollista %1$s alkaen.</string>
+    <string name="cal_precheck_no_session">Mikään sensori-istunto ei ole käynnissä.</string>
+    <string name="cal_precheck_no_pair">Ei CGM-lukemaa viimeisen 10 minuutin aikana. Tarkista sensorin yhteys.</string>
+    <string name="cal_precheck_delta_too_high">Glukoosi muuttuu liian nopeasti (Δ %1$s %3$s / 5 min, raja %2$s). Odota, että arvo vakautuu.</string>
+    <string name="cal_precheck_mark_sensor_change">Merkitse sensorin vaihto</string>
+    <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
 </resources>

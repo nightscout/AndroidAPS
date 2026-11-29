@@ -1054,6 +1054,7 @@
     <string name="unsaved_changes">Niezapisane zmiany</string>
     <string name="unsaved_changes_message">Masz niezapisane zmiany. Co chcesz zrobić?</string>
     <string name="discard">Odrzuć</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Usuń</string>
     <string name="ic_dynamic_label_warning">Twój algorytm może dynamicznie obliczać IC. Wartości poniżej mogą być używane tylko awaryjnie w przypadku braku danych lub tylko jako wartości referencyjne</string>
     <string name="isf_dynamic_label_warning">Twój algorytm potrafi dostarczyć dynamiczne obliczenia ISF. Wartości poniżej są używane tylko awaryjnie w przypadku braku danych lub wyłącznie jako wartości referencyjne</string>
     <string name="add_time_block">Dodaj przedział czasowy</string>

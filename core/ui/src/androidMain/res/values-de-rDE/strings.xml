@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Ungespeicherte Änderungen</string>
     <string name="unsaved_changes_message">Du hast ungespeicherte Änderungen. Was möchtest du tun?</string>
     <string name="discard">Verwerfen</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Verwerfen</string>
     <string name="ic_dynamic_label_warning">Dein Algorithmus kann den Kohlenhydratfaktor (IC) dynamisch berechnen. Die folgenden Werte dienen nur als Ersatz bei fehlenden Daten oder als Referenzwerte</string>
     <string name="isf_dynamic_label_warning">Dein Algorithmus kann den Insulinempfindlichkeitsfaktor (ISF) dynamisch berechnen. Die folgenden Werte dienen nur als Ersatzwerte bei fehlenden Daten oder als Referenzwerte.</string>
     <string name="add_time_block">Zeitblock hinzufügen</string>

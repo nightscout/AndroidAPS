@@ -50,7 +50,7 @@
     <string name="carelevo_state_disconnected_value">Nicht verbunden</string>
     <string name="carelevo_state_connected_value">Verbunden</string>
     <string name="carelevo_overview_connect_btn_label">Patch aktivieren</string>
-    <string name="carelevo_overview_pump_discard_btn_label">Pod verwerfen</string>
+    <string name="carelevo_overview_pump_discard_btn_label">Patch verwerfen</string>
     <string name="carelevo_overview_pump_suspend_btn_label">Abgabe unterbrechen</string>
     <string name="carelevo_overview_pump_resume_btn_label">Abgabe fortsetzen</string>
     <string name="patch_prepare_dialog_title_insulin_amount">Füllmenge auswählen.</string>
@@ -76,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Benachrichtigungseinstellung - Wenig Insulin</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Benachrichtigungseinstellung - Patchnutzung</string>
     <string name="carelevo_title_fill_insulin">Patch mit Insulin füllen</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Fülle den Patch mit Insulin (%1$d–%2$d IE) und berücksichtige dabei die Nutzungsdauer (bis zu 168 Stunden). Tippe auf [Füllmenge], um die eingefüllte Insulinmenge anzugeben.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Fülle den Patch mit Insulin (%1$d–%2$d IE) und berücksichtige dabei die Nutzungsdauer (bis zu 168 Stunden). Tippe dann auf [Weiter] und gib die eingefüllte Insulinmenge an.</string>
     <string name="carelevo_patch_step_1">Schritt 1.</string>
     <string name="carelevo_patch_step_2">Schritt 2.</string>
     <string name="carelevo_patch_step_3">Schritt 3.</string>
@@ -94,14 +94,14 @@
     <string name="carelevo_patch_attach_step1_title">Setzstelle desinfizieren</string>
     <string name="carelevo_patch_attach_step1_desc">Gründlich mit einem Alkoholtuch reinigen.</string>
     <string name="carelevo_patch_attach_step2_title">Trägerfolie entfernen</string>
-    <string name="carelevo_patch_attach_step2_desc">Nimm den Patch aus der Verpackung und entferne die Nadelkappe.</string>
+    <string name="carelevo_patch_attach_step2_desc">Ziehe die Trägerfolie von der Klebeseite des Patches ab.</string>
     <string name="carelevo_patch_attach_step3_title">Patch setzen</string>
-    <string name="carelevo_patch_attach_step3_desc">Bringen Sie den Patch so auf Ihrer Haut an, dass der markierte Punkt nach oben zeigt.</string>
+    <string name="carelevo_patch_attach_step3_desc">Bringe den Patch so auf deiner Haut an, dass der markierte Punkt nach oben zeigt.</string>
     <string name="carelevo_patch_attach_step4_desc">Tippe nach dem Anbringen des Patches auf „Weiter“.</string>
     <string name="carelevo_patch_needle_insertion_step1_title">Sicherheitskappe entfernen</string>
     <string name="carelevo_patch_needle_insertion_step1_desc">Sicherheitskappe in Pfeilrichtung drehen und entfernen.</string>
     <string name="carelevo_patch_needle_insertion_step2_title">Nadel einführen</string>
-    <string name="carelevo_patch_needle_insertion_step2_desc">Drücken Sie den Applikatorknopf ganz nach unten. Bei erfolgreichem Einstechen ertönt ein Signalton.</string>
+    <string name="carelevo_patch_needle_insertion_step2_desc">Drücke den Applikatorknopf ganz nach unten. Bei erfolgreichem Einstechen ertönt ein Signalton.</string>
     <string name="carelevo_patch_needle_insertion_desc_warning">10 Sekunden lang gedrückt halten.</string>
     <string name="carelevo_dialog_patch_needle_retry_count">%d Wiederholungsversuch(e) für das Einstechen der Nadel verbleiben.</string>
     <string name="carelevo_dialog_patch_discard_message_title">Patch deaktivieren und neuen Patch starten?</string>
@@ -111,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Patch-Aktivierung abbrechen?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Durch Drücken der [OK]-Taste werden Ihre Eingaben verworfen.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Wenn der unten erkannte Patch korrekt ist, tippen Sie bitte auf die Schaltfläche Bestätigen.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Nadelstich abgeschlossen und Applikator entfernt</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Nadel eingestochen. Entferne den Applikator.</string>
     <string name="carelevo_dialog_connect_detached">Applikator entfernt</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Drücken Sie auf die Griffflächen an beiden Seiten des Applikators, um ihn vom Pflaster zu lösen,\nund drücken Sie anschließend die Taste „Applikator entfernt“. Die Insulinabgabe beginnt.</string>
     <!-- Connection -->

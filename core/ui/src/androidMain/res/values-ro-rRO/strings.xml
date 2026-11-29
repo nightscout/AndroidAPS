@@ -1051,6 +1051,7 @@
     <string name="unsaved_changes">Modificări nesalvate</string>
     <string name="unsaved_changes_message">Aveți modificări nesalvate. Ce doriți să faceți?</string>
     <string name="discard">Eliminați</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Eliminați</string>
     <string name="ic_dynamic_label_warning">Algoritmul poate oferi un calcul dinamic al IC. Valorile de mai jos pot fi utilizate doar ca soluție de rezervă în cazul lipsei datelor sau doar ca valoare de referință</string>
     <string name="isf_dynamic_label_warning">Algoritmul poate oferi un calcul dinamic al ISF. Valorile de mai jos pot fi utilizate doar ca soluție de rezervă în cazul lipsei datelor sau doar ca valoare de referință</string>
     <string name="add_time_block">Adăugați bloc de timp</string>

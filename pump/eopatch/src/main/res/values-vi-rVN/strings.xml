@@ -28,8 +28,8 @@
     <string name="patch_change_confirm_temp_basal_is_active_desc">Liều nền tạm thời đang được phân phối. Bạn có thực sự muốn hủy quá trình phân phối insulin và loại bỏ miếng dán không?</string>
     <string name="patch_change_confirm_bolus_and_temp_basal_are_active_desc">Hiện tại đang tiêm liều bolus và liều nền tạm thời. Bạn có thực sự muốn hủy việc tiêm insulin và bỏ Patch không?</string>
     <string name="patch_change_confirm_desc">Bạn có chắc chắn muốn bỏ Miếng dán không?</string>
-    <string name="patch_forced_discard">Bỏ qua</string>
-    <string name="patch_comm_error_during_discard_desc_2">Để hủy kích hoạt một bên, hãy nhấn ‘Bỏ qua’.</string>
+    <string name="patch_forced_discard">Loại bỏ</string>
+    <string name="patch_comm_error_during_discard_desc_2">Để hủy kích hoạt một bên, hãy nhấn ‘Loại bỏ’.</string>
     <string name="patch_manually_turning_off_alarm_title">Tắt thủ công báo động của Patch</string>
     <string name="patch_manually_turning_off_alarm_desc_1">Nếu bị hủy kích hoạt một bên trong khi xảy ra lỗi kết nối, tiếng bíp cảnh báo từ Patch có thể không dừng lại.</string>
     <string name="patch_manually_turning_off_alarm_desc_2">Trong trường hợp này, bạn có thể dừng hoàn toàn tiếng cảnh báo bằng cách chọc vào cổng tắt cảnh báo thủ công trên Patch như hình dưới đây:</string>
@@ -44,8 +44,8 @@
     <string name="patch_connect_new_desc">Đang ghép nối miếng dán mới.\nGiữ miếng dán và thiết bị thông minh càng gần nhau càng tốt.</string>
     <string name="patch_remove_needle_cap">Chuẩn bị gắn Patch</string>
     <string name="patch_remove_needle_cap_desc_1">Tháo băng dính y tế, sau đó nhấn ‘Tiếp theo’.</string>
-    <string name="patch_remove_needle_cap_desc_2">Nếu kim lộ ra ngoài, nhấn ‘Hủy bỏ’.</string>
-    <string name="patch_remove_needle_cap_desc_3">Nếu Patch bị ướt hoặc bẩn, hoặc băng dính bị gập, nhấn ‘Hủy bỏ\'.</string>
+    <string name="patch_remove_needle_cap_desc_2">Nếu kim lộ ra ngoài, nhấn ‘Loại bỏ’.</string>
+    <string name="patch_remove_needle_cap_desc_3">Nếu Patch bị ướt hoặc bẩn, hoặc băng dính bị gập, nhấn ‘Loại bỏ’.</string>
     <string name="patch_remove_protection_tape">Gắn Patch</string>
     <string name="patch_remove_protection_tape_desc_1">Làm sạch và lau khô vị trí dán, sau đó gắn Patch lên da.</string>
     <string name="patch_remove_protection_tape_desc_2">Kiểm tra vị trí truyền và sau đó nhấn \'Bắt đầu kiểm tra an toàn\'.</string>
@@ -74,12 +74,12 @@
     <string name="insulin_suspend_msg3">Khi tạm ngừng, liều nền tạm thời đang được phân phối sẽ bị hủy.\n\nTốc độ: %1$s U/giờ\nThời gian còn lại: %2$s</string>
     <string name="insulin_suspend_msg4">Việc truyền insulin sẽ bị tạm dừng.</string>
     <string name="string_activate_patch">Kích hoạt Patch</string>
-    <string name="string_discard_patch">Hủy Patch</string>
+    <string name="string_discard_patch">Loại bỏ Patch</string>
     <string name="string_running">Đang chạy</string>
     <string name="retry">Thử lại</string>
     <string name="string_are_you_sure_to_discard_current_patch">Bạn có chắc chắn muốn loại bỏ miếng dán hiện tại không?</string>
     <string name="needle_insertion_error_1">Lỗi khi đưa kim vào.</string>
-    <string name="needle_insertion_error_3">Nhấn ‘Hủy bỏ’ để hủy kích hoạt Patch.</string>
+    <string name="needle_insertion_error_3">Nhấn ‘Loại bỏ’ để hủy kích hoạt Patch.</string>
     <string name="string_suspend_time_insulin_delivery_title">Thời gian tạm dừng liều nền</string>
     <string name="string_resume_insulin_delivery_title">Phục hồi liều insulin</string>
     <string name="string_resume_insulin_delivery_message">Kết thúc tạm ngừng tiêm insulin.\nNhấn \'Xác nhận\' để tiếp tục tiêm insulin.\n\n[Cảnh báo]\nViệc tiêm insulin sẽ không tiếp tục cho đến khi bạn nhấn \'Xác nhận\'.\nNếu bạn không nhấn \'Xác nhận\', bạn có thể bị tăng đường huyết.</string>

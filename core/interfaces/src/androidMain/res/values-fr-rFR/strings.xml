@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Afficher Complication 3</string>
     <string name="pref_show_complication4">Afficher Complication 4</string>
     <string name="pref_show_complication5">Afficher Complication 5</string>
-    <string name="default_custom_watchface_comment">Cadran par défaut, vous pouvez cliquer sur le bouton EXPORTER WATCHFACE pour générer un modèle</string>
-    <string name="default_custom_watchface_external_comment">Cadran par défaut incluant les vues externes pour les suiveurs, vous pouvez cliquer sur le bouton EXPORTER LE MODÈLE pour générer un modèle</string>
+    <string name="default_custom_watchface_comment">Cadran par défaut, appuyez sur le bouton EXPORTER LE MODÈLE pour générer un modèle</string>
+    <string name="default_custom_watchface_external_comment">Cadran par défaut incluant les vues externes pour les suiveurs, appuyez sur le bouton EXPORTER LE MODÈLE pour générer un modèle</string>
     <string name="wear_default_watchface">Cadran par défaut</string>
     <string name="wear_more_watchfaces">Plus de cadrans</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

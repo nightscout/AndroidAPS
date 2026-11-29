@@ -28,8 +28,8 @@
     <string name="patch_change_confirm_temp_basal_is_active_desc">Trwa podawanie bazy tymczasowej. Czy na pewno chcesz anulować podawanie insuliny i odrzucić Patch?</string>
     <string name="patch_change_confirm_bolus_and_temp_basal_are_active_desc">Trwa dostarczanie tymczasowej dawki bazowej i bolusa. Czy na pewno chcesz anulować podawanie insuliny i odrzucić Patch?</string>
     <string name="patch_change_confirm_desc">Czy na pewno chcesz odrzucić Patch?</string>
-    <string name="patch_forced_discard">Odrzuć</string>
-    <string name="patch_comm_error_during_discard_desc_2">Aby dezaktywować jednostronnie, kliknij \'Odrzuć\'.</string>
+    <string name="patch_forced_discard">Usuń</string>
+    <string name="patch_comm_error_during_discard_desc_2">Aby dezaktywować jednostronnie, kliknij \'Usuń\'.</string>
     <string name="patch_manually_turning_off_alarm_title">Ręczne wyłączenie alarmu Patcha</string>
     <string name="patch_manually_turning_off_alarm_desc_1">Jeśli z powodu błędu komunikacji pompa zostanie wyłączona jednostronnie, sygnał alarmu na Patchu może nie zostać zatrzymany.</string>
     <string name="patch_manually_turning_off_alarm_desc_2">W takim przypadku można go całkowicie zatrzymać naciskając przycisk awaryjnego ręcznego pominięcia alarmu na pompie Patch, jak poniżej:</string>
@@ -44,8 +44,8 @@
     <string name="patch_connect_new_desc">Nowy Patch jest parowany.\nTrzymaj Patch i urządzenie tak blisko siebie, jak to tylko możliwe.</string>
     <string name="patch_remove_needle_cap">Przygotuj się do założenia Patcha</string>
     <string name="patch_remove_needle_cap_desc_1">Usuń taśmę samoprzylepną, a następnie naciśnij \"Dalej\".</string>
-    <string name="patch_remove_needle_cap_desc_2">Jeśli igła wystaje, naciśnij \"Odrzuć\".</string>
-    <string name="patch_remove_needle_cap_desc_3">Jeśli Patch jest mokry lub brudny albo jego taśma klejąca jest zagięta, naciśnij \"Odrzuć\".</string>
+    <string name="patch_remove_needle_cap_desc_2">Jeśli igła wystaje, naciśnij \"Usuń\".</string>
+    <string name="patch_remove_needle_cap_desc_3">Jeśli Patch jest mokry lub brudny albo jego taśma klejąca jest zagięta, naciśnij \"Usuń\".</string>
     <string name="patch_remove_protection_tape">Zakładanie Patcha</string>
     <string name="patch_remove_protection_tape_desc_1">Oczyść i wysusz miejsce naklejenia, a następnie przymocuj Patch do skóry.</string>
     <string name="patch_remove_protection_tape_desc_2">Sprawdź miejsce wkłucia, a następnie kliknij \"Rozpocznij kontrolę bezpieczeństwa\".</string>
@@ -74,12 +74,12 @@
     <string name="insulin_suspend_msg3">Po zawieszeniu aktualnie podawana baza tymczasowa zostanie anulowana.\n\nDawka: %1$s U/h\nPozostały czas: %2$s</string>
     <string name="insulin_suspend_msg4">Podawanie insuliny zostanie wstrzymane.</string>
     <string name="string_activate_patch">Aktywuj Patch</string>
-    <string name="string_discard_patch">Odrzuć Patch</string>
+    <string name="string_discard_patch">Usuń Patch</string>
     <string name="string_running">W działaniu</string>
     <string name="retry">Ponów</string>
     <string name="string_are_you_sure_to_discard_current_patch">Czy na pewno chcesz odrzucić bieżący Patch?</string>
     <string name="needle_insertion_error_1">Błąd wkłuwania igły.</string>
-    <string name="needle_insertion_error_3">Naciśnij \"Odrzuć\", aby dezaktywować Patch.</string>
+    <string name="needle_insertion_error_3">Naciśnij \"Usuń\", aby dezaktywować Patch.</string>
     <string name="string_suspend_time_insulin_delivery_title">Czas zawieszenia bazy</string>
     <string name="string_resume_insulin_delivery_title">Wznów podawanie insuliny</string>
     <string name="string_resume_insulin_delivery_message">Koniec zawieszenia insuliny.\nNaciśnij „Potwierdź”, aby wznowić podawanie insuliny.\n\nPodawanie insuliny nie wznowi się, dopóki nie naciśniesz „Potwierdź”.\nJeśli nie naciśniesz „Potwierdź”, możesz doświadczyć hiperglikemii.</string>

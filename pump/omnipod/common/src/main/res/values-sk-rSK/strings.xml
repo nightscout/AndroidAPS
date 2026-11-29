@@ -3,8 +3,8 @@
     <!-- Omnipod - Pod Management -->
     <string name="omnipod_common_pod_management_button_activate_pod">Aktivovať Pod</string>
     <string name="omnipod_common_pod_management_button_deactivate_pod">Deaktivovať Pod</string>
-    <string name="omnipod_common_pod_management_button_discard_pod">Vyradiť Pod</string>
-    <string name="omnipod_common_pod_management_discard_pod_confirmation">Ak Pod vyradíte, už s ním nebudete môcť komunikovať. Urobte to iba vtedy, ak komunikácia s Podom trvalo zlyháva. Ak s Podom stále môžete komunikovať, použite možnosť <b>Deaktivovať Pod</b>.\n\nAk chcete pokračovať, nezabudnite odstrániť Pod z tela!</string>
+    <string name="omnipod_common_pod_management_button_discard_pod">Zahodiť Pod</string>
+    <string name="omnipod_common_pod_management_discard_pod_confirmation">Ak Pod zahodíte, už s ním nebudete môcť komunikovať. Urobte to iba vtedy, ak komunikácia s Podom trvalo zlyháva. Ak s Podom stále môžete komunikovať, použite možnosť <b>Deaktivovať Pod</b>.\n\nAk chcete pokračovať, nezabudnite odstrániť Pod z tela!</string>
     <string name="omnipod_common_pod_management_button_play_test_beep">Prehrať testovacie pípnutie</string>
     <string name="omnipod_common_pod_management_button_pod_history">História Podu</string>
     <!-- Omnipod - Error -->
@@ -72,10 +72,10 @@
     <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_text">Deaktivácia Podu.\n\nPo úspešnom dokončení deaktivácie môžete stlačiť <b>Ďalej</b>.</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_title">Pod deaktivovaný</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_text">Váš Pod bol deaktivovaný.\n\nOdstráňte Pod z tela a recyklujte ho.</string>
-    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pod vyradený</string>
-    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Stav Podu bol vyradený. Podávanie inzulínu nebolo pozastavené, pretože Pod nebol riadne deaktivovaný!\n\nOdstráňte Pod z tela a recyklujte ho.</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Ak tento Pod vyradíte, už s ním nebudete môcť komunikovať. Urobte to iba vtedy, ak komunikácia s týmto Podom trvalo zlyháva. Naozaj chcete vyradiť Pod?</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Vyradiť Pod</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pod zahodený</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Stav Podu bol zahodený. Podávanie inzulínu nebolo pozastavené, pretože Pod nebol riadne deaktivovaný!\n\nOdstráňte Pod z tela a recyklujte ho.</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Ak tento Pod zahodíte, už s ním nebudete môcť komunikovať. Urobte to iba vtedy, ak komunikácia s týmto Podom trvalo zlyháva. Naozaj chcete zahodiť Pod?</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Zahodiť Pod</string>
     <!-- Omnipod - Preferences -->
     <string name="omnipod_common_preferences_bolus_beeps_enabled">Pípnutie pri boluse povolené</string>
     <string name="omnipod_common_preferences_basal_beeps_enabled">Pípnutie pri bazále povolené</string>
@@ -142,7 +142,7 @@
     <string name="omnipod_common_cmd_cancel_bolus">Zrušiť bolus</string>
     <string name="omnipod_common_cmd_set_tbr">Nastaviť dočasný bazál</string>
     <string name="omnipod_common_cmd_cancel_tbr_by_driver">Zrušiť dočasný bazál</string>
-    <string name="omnipod_common_cmd_discard_pod">Vyradiť Pod</string>
+    <string name="omnipod_common_cmd_discard_pod">Zahodiť Pod</string>
     <string name="omnipod_common_cmd_get_pod_status">Zistiť stav Podu</string>
     <string name="omnipod_common_cmd_set_time">Nastaviť čas</string>
     <string name="omnipod_common_cmd_configure_alerts">Nastaviť výstrahy</string>

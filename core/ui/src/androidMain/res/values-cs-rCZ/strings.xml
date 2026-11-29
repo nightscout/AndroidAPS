@@ -1054,6 +1054,7 @@
     <string name="unsaved_changes">Neuložené změny</string>
     <string name="unsaved_changes_message">Máte neuložené změny. Co chcete udělat?</string>
     <string name="discard">Zahodit</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Zahodit</string>
     <string name="ic_dynamic_label_warning">Váš algoritmus umí dynamický výpočet IC. Níže uvedené hodnoty lze použít pouze jako záloha v případě chybějících dat nebo jen jako referenční hodnotu</string>
     <string name="isf_dynamic_label_warning">Váš algoritmus umí dynamický výpočet ISF. Níže uvedené hodnoty lze použít pouze jako záloha v případě chybějících dat nebo jako referenční hodnota</string>
     <string name="add_time_block">Přidat časový blok</string>

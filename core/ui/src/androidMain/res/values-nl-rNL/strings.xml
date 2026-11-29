@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Niet-opgeslagen wijzigingen</string>
     <string name="unsaved_changes_message">Er zijn niet-opgeslagen wijzigingen. Wat moet ermee gebeuren?</string>
     <string name="discard">Verwijderen</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Verwijderen</string>
     <string name="ic_dynamic_label_warning">Het algoritme kan de koolhydraatratio (IC) dynamisch bepalen. De onderstaande waarden worden alleen gebruikt wanneer gegevens ontbreken of als referentiewaarde</string>
     <string name="isf_dynamic_label_warning">Het algoritme kan de ISF dynamisch bepalen. De onderstaande waarden worden alleen gebruikt wanneer gegevens ontbreken of als referentiewaarde</string>
     <string name="add_time_block">Tijdblok toevoegen</string>
