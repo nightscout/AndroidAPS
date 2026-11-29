@@ -24,10 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseStrings
@@ -72,8 +72,8 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxWidth().padding(AapsSpacing.extraLarge),
+        verticalArrangement = Arrangement.spacedBy(AapsSpacing.large)
     ) {
         Text(stringResource(EversenseStrings.eversense_alarm_thresholds_explanation), style = MaterialTheme.typography.bodyMedium)
         val current = snapshot
@@ -96,7 +96,7 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
                 ) { high = it; message = null }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(stringResource(EversenseStrings.eversense_alarm_high_enabled), modifier = Modifier.weight(1f))
