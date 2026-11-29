@@ -982,12 +982,16 @@ class OnePlusBleSessionSkeleton(
      * been healthy, and removing a working bond would make the user pair again for nothing. The link
      * of the cycle is closed first: after the stale case the sensor already closed it, but after
      * other failed cycles it can still be up here.
+     *
+     * The app already shows REPAIRING from the tap. When the bond is not removed, the state is
+     * reported again so that the screen shows the truth.
      */
     private fun runRequestedBondRepair() {
         if (!bondRepairRequested) return
         bondRepairRequested = false
         if (bondRepairState != OnePlusBondRepairState.BROKEN) {
             OnePlusLog.i("${OnePlusLogMarkers.SESSION}: [$slot] bond repair not done: the state is now $bondRepairState")
+            onBondRepair(bondRepairState)
             return
         }
         if (gatt.isConnected()) {
@@ -1004,7 +1008,10 @@ class OnePlusBleSessionSkeleton(
             false
         }
         OnePlusLog.i("${OnePlusLogMarkers.SESSION}: [$slot] bond repair: removeBond ok=$removed")
-        if (!removed) return
+        if (!removed) {
+            onBondRepair(bondRepairState)
+            return
+        }
         staleBondCycles = 0
         setBondRepairState(OnePlusBondRepairState.REPAIRING)
     }
