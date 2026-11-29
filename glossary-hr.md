@@ -242,3 +242,5 @@ To check:
 ## Added 2026-11-29
 - device discard = Odbaci (one word for all buttons that throw away a used patch or pod): Odbaci Pod, Odbaci Patch (EOPatch), Odbaci patch (CareLevo).
 - CareLevo device in the app = patch (lowercase as the English; patch-a, patch-u, patch-em), masculine: "Patch je istekao", "Nijedan patch nije spojen". Not "pumpa" (about 70 CareLevo strings changed from pumpa). "Pump integration" in carelevo_description stays pumpa.
+- xDrip bridge (bridge device like MiaoMiao, table column) = xDrip most
+- The patch could not be reached (CareLevo warning) = Veza s patch-em nije uspostavljena (app carelevo_discarded_not_reached)

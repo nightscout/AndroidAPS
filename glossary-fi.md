@@ -322,3 +322,96 @@ decisions of the consistency pass after that. They win over older lines above.
 - Creating and restoring back-ups = Varmuuskopioiden luominen ja palauttaminen
 - For Clinicians – ... = Terveydenhuollon ammattilaisille – ... (not Lääkäreille)
 - A link text may be short only where the English link text is short.
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+Pairing, alert/warning, site, upload, prime, discard, patch activation, main screen, build (verb),
+caregiver and clock times were already above; only new details are listed here.
+
+### Devices and pairing
+- pairing (Android / phone Bluetooth, ADB wireless debugging) = pariliitos; pairing request = pariliitospyyntö; Bluetooth pairing request = Bluetooth-pariliitospyyntö; pairing code = pariliitoskoodi (parts differed: one used "pyyntö yhdistää laitteet pariksi"; chose pariliitospyyntö, the Android word). AAPS pump pairing stays pariksi yhdistäminen.
+- Silence (pod alerts) = hiljentää / hiljentäminen (app "Hiljennä hälytykset"); not vaientaa
+- Reset alarms (Medtrum) = Nollaa hälytykset (app); prose hälytysten nollaaminen; not kuittaaminen
+- Deactivate patch (heading) = Patchin käytöstä poistaminen; Deactivation complete = Käytöstä poisto valmis
+- Fill/Prime standard insulin amounts (old v3) = Esitäytön/täytön vakiomäärät
+- cartridge (Accu-Chek Combo) = ampulli (Roche's word); driver text keeps säiliö
+- Combo screen: alert (W) = hälytys; warning (Wx) = varoitus; error (Ex) = virhe; alert dialog = hälytysikkuna; error state = virhetila
+- applicator (CGM sensor) = asetin
+- uncertain (Omnipod marker) = (epävarma) (app omnipod_common_uncertain)
+- Simple view (Medtronic battery type) = yksinkertainen näkymä (app medtronic_pump_battery_no)
+- Min. / Max. recovery duration [s] (Insight) = Palautuksen vähimmäiskesto / enimmäiskesto [s] (app)
+- State or Action (Omnipod history column) = Tila tai toiminto (no app label)
+- Pump unreachable (alert) = Pumppu ei ole tavoitettavissa (app pump_unreachable); limit setting = Pumpun yhteyskatkon raja; prose: pumpun yhteyskatkon hälytys
+- Virtual pump = Virtuaalipumppu (app); Random BG = Satunnainen verensokeri (app)
+- Notification Reader (BG source) = Ilmoitusten lukija (app notification_reader)
+- Advanced Settings (DASH) = Lisäasetukset (app)
+
+### Upload
+- upload to Nightscout / Tidepool / the cloud = lähettää (lähettää pilvipalveluun); upload to Google Drive = ladata Driveen (Google Drive's own Finnish word)
+
+### Build
+- build (noun) = rakentaminen; one build run = rakennuskerta; build error = rakennusvirhe; docs build = dokumentaation rakentaminen; "full AAPS build" (the app) = versio; self-built app = itse rakennettu sovellus
+- Parts differed on one GitHub run: "build-ajo" (kept on some AAPS Builder pages) vs "rakennuskerta"; chose rakennuskerta (glossary uses rakentaa). Pages with build-ajo: fix in the consistency pass.
+
+### Screens and labels
+- Communication (Config Builder / setup wizard) = Viestintä (app configbuilder_sync)
+- Full synchronization = Täysi synkronointi (app full_sync)
+- Receive options (NSClient) = Vastaanota-asetukset; Receive … from NS = Vastaanota … NS:stä (app); Alarm options = Hälytysasetukset (app); Connection settings = Yhteysasetukset (app)
+- Data Choices = Tietovalinnat (app)
+- About (main menu) = Tietoja (app nav_about); About dialog = Tietoja-ikkuna
+- Profile screen = profiilinäkymä; Activate screen (profile) = Aktivoi profiili -näkymä
+- Revert (TT preset button) = Palauta; Activity TT / Eating soon TT = Aktiivisuus-TT / Ateria pian -TT
+- hypo temp target = hypon tilapäinen tavoite (app hypott_label)
+- Default profile (Profile helper) = oletusprofiili (app); TDD Total = TDD yhteensä (app)
+- Carbs required (heading) = Hiilihydraattitarve (app: Hiilihydraattitarpeen raja); Carb time = Hiilihydraattien aika (app)
+- Set alarm (heading) = Hälytyksen asettaminen (button: Aseta hälytys)
+- LOW / HIGH marks = alaraja / yläraja (app low_mark, high_mark)
+- Glucose Pentagon (CGP) = Glukoosiviisikulmio (CGP) (app cgp_title)
+- Missing (Autotune column) = Puuttuu (app); Engineering mode = Engineering-tila (app)
+- Bolus Progress = Boluksen eteneminen (app); Insulin settings = Insuliiniasetukset (app); Insulin nickname (label) = Insuliinin lempinimi
+- Smoothing table columns: Exponential / Average = Eksponentiaalinen / Keskiarvo
+- Permissions Required = Käyttöoikeuksia tarvitaan; Notification Access = Ilmoitusten käyttöoikeus (app)
+- DynISF: Insulin Divisor = Insuliinijakaja; Adjustment Factor = säätökerroin (app: DynamicISF-säätökerroin); Static ISF = Kiinteä ISF; Future ISF = Future ISF (tuleva ISF)
+- AutoISF Weights = Painokertoimet (app titles use "-paino")
+- SMB "always" settings = SMB:n ”aina”-asetukset
+- Pregnant (patient type) = Raskaus (app pregnant)
+- Global search result types: Preference category = Asetusluokka; Preference = Asetus; Plugin = Lisäosa
+- Power-user shortcuts = Oikoteitä kokeneille käyttäjille
+- Unattended settings exports = Asetusten automaattinen vienti (app label; parts used "Automaattiset (asetusten) viennit", chose the app label)
+- treatment note = hoidon muistiinpano
+- Site rotation: View mode / Edit mode = katselutila / muokkaustila (no app label)
+- Master unreachable banner = Masteriin ei saada yhteyttä. (app master_offline_banner)
+- Running dev version = Käytössä dev-versio (app)
+- Ongoing status (notification channel) = Jatkuva tila (app); All AAPS notifications (Android) = Kaikki AAPS-ilmoitukset
+- Not an admin token = Ei admin-käyttötunniste; Nightscout only (QR way) = QR-koodi: vain Nightscout (app)
+- Authenticator labels: Reset Authenticators = Nollaa todennussovellukset; Test One-Time-Password = Testaa kertakäyttöistä salasanaa; Scan code to setup AAPS OTP codes = Skannaa koodi AAPS:n OTP-koodien määrittämiseksi; authenticator code = todennussovelluksen koodi
+- External Companion Apps = Ulkoiset kumppanisovellukset (app); companion app (watch, prose) = oheissovellus
+- widgets (prose): glucose circle = glukoosiympyrä; AAPS Small = pieni widget; Compact = tiivis widget; BG graph = VS-kuvaaja-widget
+- watchface slots: Left / Centre / Right / Bottom / Top-left / Top-right = Vasemmalla / Keskellä / Oikealla / Alhaalla / Ylhäällä vasemmalla / Ylhäällä oikealla
+- Open Humans: WiFi only = Vain WiFi; Charging only = Vain latauksen aikana; Welcome = Tervetuloa; Consent = Suostumus
+- old v3: Skin = Teema; Treatment safety = Hoidon turvallisuus (no app label); v3 tabs Overview, Actions, Treatments, Food = Yleisnäkymä, Toiminnot, Hoidot, Ruoka
+- "Basal rate is not compatible with the current pump" = ”Basaalitaso ei sovi nykyiselle pumpulle” (app)
+
+### Objectives
+- Objective N in prose = tehtävä N with case endings (tehtävässä 6, tehtävän 7, tehtävää 3); not "Objective 6 -tehtävässä"
+- Objective headings = the app objectives_*_objective text with "Tehtävä N:" in front
+- tasks inside an objective = osatehtävät (Tehtävän 2 osatehtävät)
+
+### Android and other tools
+- Do Not Disturb = Älä häiritse (Älä häiritse -tilassa); USB debugging = USB-virheenkorjaus
+- Android system labels in steps with English screenshots (Apps, See all apps, Install anyway ...) = kept English
+- SMS replies quoted in the wiki = the Finnish app text (the reply comes in the phone language)
+- "cleaning" apps = ”siivous”-sovellukset
+
+### Page titles and style
+- Release notes (H1) = Julkaisutiedot; toctree "AAPS Release Notes" = AAPS:n julkaisutiedot
+- Where can I get help? = Mistä saan apua?
+- Remote control of AAPS = AAPS:n etäohjaus; Following AAPS = AAPS:n seuranta
+- About AAPSClient, AAPSClient2 and AAPSClient3 = Tietoa AAPSClient-, AAPSClient2- ja AAPSClient3-sovelluksista
+- quoted multi-word label + word = space + hyphen: ”Edit file” -välilehti, ”Edit in GitHub” -linkki
+
+Open (native speaker to check):
+- one build run: rakennuskerta (chosen) vs build-ajo (some AAPS Builder pages)
+- companion app: oheissovellus (wiki prose) vs kumppanisovellus (app label) - two words for one thing
+- input profile (Autotune): syöteprofiili in prose, but the app button is "Päivitä lähtöprofiili"
+- target chip (main screen) = tavoitepainike (no app label, best effort)
+- activity (Wear main menu entry) = näkymä; the glossary uses näkymä for "screen"

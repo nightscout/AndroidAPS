@@ -135,3 +135,4 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Утилизировать (one word for all buttons that throw away a used patch or pod, as discard_device): Утилизировать, Утилизировать патч, Утилизировать Pod. Texts that quote the button say «Утилизировать». Was "Завершить пользование" for EOPatch and Omnipod. Discarding unsaved changes (discard) stays Сбросить.
+- Using M8 with Ottai app (heading) = Использование M8 с приложением Ottai

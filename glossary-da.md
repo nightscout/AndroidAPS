@@ -239,3 +239,11 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - conflict: prompt (pump screen message): page used "meddelelse", glossary already has "meddelelse" for announcement; fine in context, check if a pump page needs another word
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- CarePortal entries = Careportal-poster (app "Careportal-poster bliver ikke fortrudt")
+- Show Suspend Delivery button on the pump screen = Vis knappen Pause tilførsel på pumpeskærmen (app label)
+- Custom (temp target preset) = Brugerdefineret (app label)
+
+Open (native speaker to check):
+- Suspend (Omnipod pump screen button) = Suspendér: the wiki kept the accent as on screen (app SUSPENDÉR); the rule above says imperative labels without accent (Suspender)

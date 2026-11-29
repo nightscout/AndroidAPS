@@ -141,3 +141,5 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Usuń (one word for all buttons that throw away a used patch or pod, as discard_device): Usuń, Usuń Patch, Usuń Poda. Texts that quote the button say "Usuń". Was Odrzuć for EOPatch and CareLevo. Discarding unsaved changes (discard) stays Odrzuć.
+- sensor-augmented pump = pompa zintegrowana z sensorem
+- retrospective analysis = analiza retrospektywna

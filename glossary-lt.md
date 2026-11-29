@@ -66,3 +66,13 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - (no conflicts with the glossary found)
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- patch pump = patch pompa (app patch_pump; not "pompa be vamzdelio (patch)" or "pleistrinė pompa")
+- set change = infuzijos sistemos keitimas (not "infuzijos rinkinys")
+- on / off (xDrip toggle value) = įjungta / išjungta
+- native (Combo) driver = integruota tvarkyklė
+- Maintenance (app tab) = Servisas (app)
+- firewall = ugniasienė
+- App info / Force stop (Android) = Programos informacija / Priverstinai sustabdyti (in brackets after the English label)
+- Explanation (Diataxis doc type) = Paaiškinimas

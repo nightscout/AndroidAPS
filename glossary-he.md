@@ -73,3 +73,18 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 To check:
 - conflict: Bluetooth: page used "בלוטות'" in AP550 driver labels (and "Bluetooth" in a link title), glossary keeps product names in Latin letters: Bluetooth
 - conflict: CGM (link text to Getting-Started/CompatiblesCgms.md): page used "מערכת לניטור רציף של גלוקוז (CGM)", glossary keeps CGM in Latin letters (the page title is not approved yet)
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- build variant = וריאנט בנייה (singular); variant (link text) = וריאנט
+- Extended bolus = בולוס ממושך (app; not "בולוס מושהה" or "בולוס מורחב")
+- Average smoothing = החלקת ממוצע (app)
+- Low reservoir alarm = התראת כמות אינסולין נמוכה (app)
+- Disconnect pump = ניתוק המשאבה (app); Suspend = השהיה (app)
+- Profile Helper = עוזר הפרופילים (app); Enable SMB after carbs = הפעלת SMB אחרי פחמימות (app)
+- Objective 1 title = משימה 1: הגדרת תצוגה וניטור (app wording)
+- hypo temp target (prose) = יעד זמני להיפוגליקמיה
+- Glucose targets (profile heading) = יעדי סוכר
+- Password and PIN retention (heading) = משך שמירת הסיסמה וה-PIN (app label without [s])
+- pills (Nightscout) = תגיות מידע
+- pull request = בקשת משיכה (PR)
+- complication (Wear OS) = complication (kept in Latin letters, as the wiki has it)

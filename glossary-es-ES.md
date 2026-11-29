@@ -133,3 +133,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - (no conflicts found)
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- Clone (profile button) = Clonar (app: CLONAR PERFIL)

@@ -144,3 +144,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 To check:
 - conflict: zero TBR: page used "μηδενικός TBR", glossary keeps temp basal = "προσωρινός βασικός ρυθμός (TBR)" (so "μηδενικός προσωρινός βασικός ρυθμός")
 - conflict: driver: page used "οδηγός (driver)", but glossary/app use "οδηγός" for wizard (Γρήγορος Οδηγός, οδηγός σύζευξης); keep "(driver)" in brackets so the reader can tell them apart
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- Clone (profile button) = Κλωνοποίηση (app: ΚΛΩΝΟΠΟΙΗΣΗ ΠΡΟΦΙΛ)

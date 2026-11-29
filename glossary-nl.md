@@ -176,3 +176,7 @@ To check:
 - conflict: pod fault / pod status: page used "Podfout" / "Podstatus", glossary keeps "Pod-fout" / "Pod-status" (app Pod-fout; hyphen rule for compounds with a product name) (resolved 2026-11-28: hyphen)
 - conflict: Turn pump sound on/off: page used "Pompgeluid aan/uit", glossary keeps the imperative "Zet pompgeluid aan/uit" (buttons use the imperative) (resolved 2026-11-28: imperative)
 - prime only (image alt on the AP550 page): page used "alleen vullen"; the phone button is "Prime/Vul" (prime_fill) - check that the alt text fits
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- Discard (patch) = verwijderen (app: Patch verwijderen)
+- Cancel running mode override = Tijdelijke loopmodus annuleren (app)

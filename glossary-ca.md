@@ -228,3 +228,6 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - none
+
+## Added 2026-11-29 (review of unapproved wiki strings)
+- QuickLaunch (bar) = barra d'accés ràpid (app quick_launch_configure "Configurar l'accés ràpid")
