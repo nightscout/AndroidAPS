@@ -151,7 +151,10 @@ Glucose limits: E3 takes 20 to 450 mg/dL; a 365 reading and a 365 history entry 
 "glucose unavailable" reason (byte 24 after the sensor id) is not 0 is not taken; that field's place comes from the
 frame layout and still has to be confirmed on a transmitter.
 
-The transmitter's alarm settings are neither read nor written: nothing in AAPS showed or changed them.
+The transmitter's alarm settings are neither read nor written: nothing in AAPS showed or changed them. The
+transmitter still vibrates on the body at its own glucose limits; AAPS never raises those alarms (`CGM_DESIGN.md`,
+section 5, decided 2026-11-29). A glucose alarm in a 365's active list shows on the status tab as "(transmitter
+only)", with no colour; a device alarm there stays red.
 
 ## Synchronization
 
