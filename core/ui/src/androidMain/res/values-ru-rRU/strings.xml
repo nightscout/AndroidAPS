@@ -1054,6 +1054,7 @@
     <string name="unsaved_changes">Несохраненные изменения</string>
     <string name="unsaved_changes_message">У вас есть несохраненные изменения. Что вы хотите сделать?</string>
     <string name="discard">Сбросить</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Утилизировать</string>
     <string name="ic_dynamic_label_warning">Ваш алгоритм может рассчитывать IC динамически. Значения ниже используются только как запасные при отсутствии данных или только как справочные</string>
     <string name="isf_dynamic_label_warning">Алгоритм может обеспечить динамический расчет ISF. Значения ниже можно использовать только в качестве запасного варианта в случае отсутствия данных или только в качестве эталонного значения</string>
     <string name="add_time_block">Добавить временной интервал</string>

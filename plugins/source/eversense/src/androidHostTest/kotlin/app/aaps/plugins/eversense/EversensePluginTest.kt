@@ -2,6 +2,7 @@ package app.aaps.plugins.eversense
 
 import android.Manifest
 import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
@@ -142,23 +143,28 @@ class EversensePluginTest {
         assertThat(plugin.calibrationMode).isEqualTo(CalibrationMode.SOURCE)
     }
 
+    /** A calibration the transmitter took is also a BG check: on the graph, in the treatments and in Nightscout. */
     @Test fun successfulCalibrationUpdatesCountdownAndRequestsSync(): Unit = runBlocking {
         val preferences: Preferences = mock()
         val backend = connectedBackend()
-        val plugin = plugin(backend = backend, preferences = preferences)
+        val persistence = recordingPersistence(Channel(Channel.UNLIMITED))
+        val plugin = plugin(backend = backend, preferences = preferences, persistence = persistence)
         assertThat(plugin.calibrate(100.0)).isNull()
         verify(backend).sendCalibration(eq(100), any())
         verify(backend).triggerFullSync(force = true)
         verify(preferences).put(LongNonKey.EversenseLastCalibrationSubmittedAt, NOW)
+        verify(persistence).insertCgmSourceData(Sources.Eversense, emptyList(), listOf(PersistenceLayer.Calibration(NOW, 100.0, GlucoseUnit.MGDL)), null)
     }
 
     @Test fun failedCalibrationSaysSoAndDoesNotStartCountdown(): Unit = runBlocking {
         val preferences: Preferences = mock()
         val backend = connectedBackend(accepts = false)
-        val plugin = plugin(backend = backend, preferences = preferences)
+        val persistence: PersistenceLayer = mock()
+        val plugin = plugin(backend = backend, preferences = preferences, persistence = persistence)
         assertThat(plugin.calibrate(100.0)).isEqualTo(text(EversenseStrings.eversense_calibration_failed))
         verify(preferences, never()).put(eq(LongNonKey.EversenseLastCalibrationSubmittedAt), any())
         verify(backend, never()).triggerFullSync(any())
+        verify(persistence, never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
     }
 
     /** 2.2 mmol/L is 39.6 mg/dL: rounded to 40, not cut to 39, which the transmitter would refuse. */
@@ -513,6 +519,32 @@ class EversensePluginTest {
             plugin.onStateChanged(synced())
             assertThat(alerts.resolved).contains("alarm.SENSOR_TEMPERATURE")
             assertThat(alerts.active.value).isEmpty()
+        } finally {
+            plugin.onStop()
+        }
+    }
+
+    /**
+     * "No sensor detected" ends at the first live reading, not at the next list (up to 5 minutes later). The list that
+     * still has it does not raise it again; a backfill reading does not end it (tester report 2026-11-29).
+     */
+    @Test fun noSensorDetectedEndsAtTheFirstLiveReading(): Unit = runBlocking {
+        val backend = backend()
+        whenever(backend.is365()).thenReturn(true)
+        val plugin = plugin(backend = backend, persistence = recordingPersistence(Channel(Channel.UNLIMITED)))
+        plugin.onStart()
+        try {
+            plugin.onStateChanged(synced(EversenseAlarm.SENSOR_AWOL))
+            assertThat(alerts.active.value.map { it.key }).containsExactly("alarm.SENSOR_AWOL")
+
+            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(120, NOW - 60 * 60_000L, EversenseTrendArrow.FLAT)))
+            assertThat(alerts.active.value.map { it.key }).containsExactly("alarm.SENSOR_AWOL")
+
+            plugin.onCGMRead(EversenseType.EVERSENSE_365, listOf(EversenseCGMResult(120, NOW - 30_000L, EversenseTrendArrow.FLAT)))
+            assertThat(alerts.active.value).isEmpty()
+
+            plugin.onStateChanged(synced(EversenseAlarm.SENSOR_AWOL))
+            assertThat(raisedKeys()).containsExactly("alarm.SENSOR_AWOL")
         } finally {
             plugin.onStop()
         }

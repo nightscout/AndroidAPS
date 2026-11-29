@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. הסירו את נייר המגן מאריזת הפאץ\'.</string>
     <string name="carelevo_insulin_refill_step2">2. חטאו את פקק הגומי של בקבוקון האינסולין באמצעות פד אלכוהול.</string>
     <string name="carelevo_insulin_refill_step3">3. הסירו את מכסה ההגנה מהמחט של מזרק האינסולין במשיכה ישרה.</string>
+    <string name="carelevo_insulin_refill_step4">4. משכו את בוכנת המזרק לאחור כדי למלא אותו בכ-1 מ״ל אוויר.</string>
     <string name="carelevo_insulin_refill_step5">5. הכניסו את המזרק המלא באוויר לבקבוקון האינסולין והזריקו את האוויר לתוכו.</string>
+    <string name="carelevo_insulin_refill_step6">6. כשהמזרק עדיין בתוך הבקבוקון, הפכו את הבקבוקון ואת המזרק יחד, והשתמשו בלחץ כדי למלא את המזרק בכ-1 מ״ל אינסולין.</string>
     <string name="carelevo_insulin_refill_step7">7. הכניסו את מחט המזרק בצורה אנכית לפתח מילוי האינסולין של הפאץ\' (①) עד לתחתית. משכו את הבוכנה עד הסוף למעלה ואז שחררו אותה. הוציאו את המזרק מפתח המילוי.</string>
     <string name="carelevo_insulin_refill_step8">8. החזיקו את המזרק זקוף וטפחו בעדינות על צדו כדי לרכז את בועות האוויר בחלק העליון.</string>
     <string name="carelevo_insulin_refill_step9">9. הכניסו שוב את המחט לבקבוקון האינסולין, דחפו את כל האוויר לתוכו ולאחר מכן שאבו את כמות האינסולין הדרושה למשך השימוש בפאץ\'.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">הגדרת התראת אינסולין נמוך</string>
     <string name="carelevo_patch_expiration_reminders_title_value">הגדרת התראת זמן שימוש בפאץ\'</string>
     <string name="carelevo_title_fill_insulin">מילוי הפאץ\' באינסולין</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">מלאו את הפאץ\' באינסולין (%1$d–%2$d יח\'), בהתאם למשך השימוש (עד 168 שעות). הקישו על [כמות מילוי] כדי להזין את כמות האינסולין שמולאה.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">מלאו את הפאץ\' באינסולין (%1$d–%2$d יח\'), בהתאם למשך השימוש (עד 168 שעות). לאחר מכן הקישו על [הבא] והזינו את כמות האינסולין שמולאה.</string>
     <string name="carelevo_patch_step_1">שלב 1.</string>
     <string name="carelevo_patch_step_2">שלב 2.</string>
     <string name="carelevo_patch_step_3">שלב 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">חיטוי מקום ההדבקה</string>
     <string name="carelevo_patch_attach_step1_desc">נקו היטב באמצעות פד אלכוהול.</string>
     <string name="carelevo_patch_attach_step2_title">הסרת נייר ההדבקה</string>
-    <string name="carelevo_patch_attach_step2_desc">הוציאו את הפאץ\' מהאריזה והסירו את מכסה המחט.</string>
+    <string name="carelevo_patch_attach_step2_desc">קלפו את נייר ההדבקה מהצד הדביק של הפאץ\'.</string>
     <string name="carelevo_patch_attach_step3_title">הדבקת הפאץ\'</string>
     <string name="carelevo_patch_attach_step3_desc">הדביקו את הפאץ\' לעור כשהנקודה המסומנת פונה כלפי מעלה.</string>
     <string name="carelevo_patch_attach_step4_desc">לאחר הדבקת הפאץ׳, לחצו על הבא.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">לבטל את הפעלת הפאץ\'?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">לחיצה על [אישור] תבטל את הנתונים שהוזנו.</string>
     <string name="carelevo_dialog_patch_connect_message_title">אם הפאץ\' שזוהה למטה הוא הנכון, לחצו על אישור.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">החדרת המחט הושלמה ומתקן ההחדרה הוסר</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">המחט הוחדרה. הסירו את מתקן ההחדרה.</string>
     <string name="carelevo_dialog_connect_detached">מתקן ההחדרה הוסר</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">לחצו על האחיזות משני צדי מתקן ההחדרה כדי לנתק אותו מהפאץ\',\nולאחר מכן לחצו על `מתקן ההחדרה הוסר`. מתן האינסולין יתחיל.</string>
     <!-- Connection -->

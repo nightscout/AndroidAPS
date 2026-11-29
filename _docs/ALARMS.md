@@ -386,7 +386,7 @@ rings because of it (decided 2026-11-21: acceptable).
 | Source | Raises | Lifetime | Severity |
 |---|---|---|---|
 | A pump driver (`"carelevo"`, ...) | Its pump's alerts (`PUMP_DRIVER_ACCEPTANCE.md`, A1-A10) | CONDITION, or EVENT for a message only to read | From the pump's `DosingEffect` |
-| A CGM driver (`"eversense"`, ...) | **Device and error states only**: sensor failed or expired, battery, calibration, transmitter off the sensor. **Never** a glucose or a missed-readings alarm | CONDITION, or EVENT when the transmitter never says an alarm ended | From the transmitter |
+| A CGM driver (`"eversense"`, ...) | **Device and error states only**: sensor failed or expired, battery, calibration, transmitter off the sensor. **Never** a glucose or a missed-readings alarm, also not the transmitter's own (below) | CONDITION, or EVENT when the transmitter never says an alarm ended | From the transmitter |
 | `"bg"`: AAPS's own BG alarms | Urgent low, low, high, urgent high, stale data, falling or rising fast, predictive low | CONDITION, with a margin so it does not flap | Urgent low always CRITICAL; the others as the user sets them; never INFO |
 | `"aaps"`: the core | Pump unreachable, the pump driver not responding, zero delivery not set | CONDITION | CRITICAL or WARNING |
 | `"aaps"`: the core | Bolus delivery failed (master and client), carbs not saved after a bolus (`CARBS_STORE_FAILED`, a silent URGENT card today), profile update failed, basal far from the profile, a hard limit hit, a plugin that failed to start or work | EVENT | CRITICAL or WARNING |
@@ -532,6 +532,12 @@ stale-data rule.
 
 **No gap:** a driver stops its transmitter's glucose alarms only in the same change that brings the core BG alarms,
 or after it. Until then they are the only glucose alarm its user has.
+
+**The transmitter's own body alerts** (decided 2026-11-29, `CGM_DESIGN.md`, section 5). The Eversense transmitter
+vibrates on the body at its own glucose limits, also with AAPS; no other CGM in AAPS does this. AAPS never raises
+those alarms: the phone rings by the BG alarms only. The driver's status shows them as the transmitter's only, and
+the transmitter's limits, if the driver offers them, are on the driver's own screen, labelled as the vibration on the
+body, not in the alert settings.
 
 ### Nightscout
 

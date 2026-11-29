@@ -1054,6 +1054,7 @@
     <string name="unsaved_changes">Незбережені зміни</string>
     <string name="unsaved_changes_message">У вас є незбережені зміни. Що ви хочете зробити?</string>
     <string name="discard">Відкинути</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Викинути</string>
     <string name="ic_dynamic_label_warning">Ваш алгоритм може динамічно розраховувати IC. Значення нижче можна використовувати лише як резервні, коли даних немає, або лише як довідкові</string>
     <string name="isf_dynamic_label_warning">Ваш алгоритм може динамічно розраховувати ISF. Значення нижче можуть бути використані лише як резервні або довідкові.</string>
     <string name="add_time_block">Додати часовий блок</string>

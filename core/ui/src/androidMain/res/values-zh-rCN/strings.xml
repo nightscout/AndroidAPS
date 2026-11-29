@@ -44,10 +44,10 @@
     <string name="save">保存</string>
     <string name="skip">跳过</string>
     <string name="switch_to_edit">编辑</string>
-    <string name="snooze">稍后再响</string>
-    <string name="snooze_15m">延迟 15分钟</string>
-    <string name="snooze_30m">延迟 30分钟</string>
-    <string name="snooze_60m">延迟 60分钟</string>
+    <string name="snooze">延后</string>
+    <string name="snooze_15m">延后 15 分钟</string>
+    <string name="snooze_30m">延后 30 分钟</string>
+    <string name="snooze_60m">延后 60 分钟</string>
     <string name="virtual_pump">虚拟泵</string>
     <string name="constraints">约束条件</string>
     <string name="superbolus">超级大剂量Superbolus</string>
@@ -80,7 +80,7 @@
     <string name="configbuilder_sensitivity">灵敏度检测</string>
     <string name="configbuilder_aps">APS</string>
     <string name="configbuilder_loop">闭环</string>
-    <string name="configbuilder_sync">通迅</string>
+    <string name="configbuilder_sync">通讯</string>
     <string name="configbuilder_general">一般</string>
     <string name="protection">保护</string>
     <string name="value_unavailable_short">无可用</string>
@@ -104,7 +104,7 @@
     <string name="extended_bolus">扩展大剂量(方波)</string>
     <string name="paused">已暂停</string>
     <string name="running">运行中</string>
-    <string name="tdd_total">胰岛素输注日总量</string>
+    <string name="tdd_total">TDD 总量</string>
     <string name="tdd_old_data">旧的数据</string>
     <string name="goingtodeliver">将要输注 %1$.2f U</string>
     <string name="carbs_not_saved_after_bolus">大剂量已输注，但碳水化合物未能保存。请重新输入碳水化合物。</string>
@@ -143,12 +143,12 @@
     <string name="concentration_label">浓度</string>
     <string name="peak_label">峰值</string>
     <string name="dia_label">DIA</string>
-    <string name="ic_label">IC碳水系数</string>
+    <string name="ic_label">碳水系数（IC）</string>
     <string name="isf_label">ISF胰岛素敏感系数</string>
     <string name="basal_label">基础率</string>
     <string name="target_label">血糖控制目标值</string>
     <string name="dia_long_label">胰岛素作用持续时间DIA</string>
-    <string name="ic_long_label">碳水化合物系数（ICR）</string>
+    <string name="ic_long_label">碳水系数（IC）</string>
     <string name="isf_long_label">胰岛素敏感系数ISF</string>
     <string name="basal_long_label">基础率</string>
     <string name="target_long_label">血糖目标</string>
@@ -159,7 +159,7 @@
     <string name="exit">退出</string>
     <string name="removerecord">删除记录</string>
     <string name="loopisdisabled">闭环被禁用</string>
-    <string name="alarm">报警</string>
+    <string name="alarm">警报</string>
     <string name="exportsettings">导出设置</string>
     <string name="disableloop">禁用闭环</string>
     <string name="disabled_loop">禁用闭环</string>
@@ -189,7 +189,7 @@
     <string name="cal_reject_no_session">校准未保存：当前无活动传感器会话。请先标记传感器更换。</string>
     <string name="cgm">CGM</string>
     <string name="treatmentdeliveryerror">大剂量输注报告了一个错误。请手动检查实际输送的胰岛素和碳水化合物量</string>
-    <string name="bolus_reminder">当血糖恢复时提醒推注</string>
+    <string name="bolus_reminder">血糖恢复时提醒输注大剂量</string>
     <string name="duration_label">持续时间</string>
     <string name="shortgramm">克</string>
     <string name="pump_running">泵运行中</string>
@@ -221,7 +221,7 @@
     <string name="a11y_low">低</string>
     <string name="remove_label">删除</string>
     <string name="activate_profile">激活配置文件</string>
-    <string name="activate_insulin">启用胰岛素</string>
+    <string name="activate_insulin">激活胰岛素</string>
     <string name="pump_wizard_profile_gate_title">需要配置文件</string>
     <string name="pump_wizard_profile_gate_pick">选择激活时应用的配置文件。</string>
     <string name="pump_wizard_profile_gate_no_store">未定义任何配置文件。请打开配置文件管理创建一个，然后重新开始激活。</string>
@@ -241,10 +241,10 @@
     <string name="login">登录</string>
     <string name="logout">登出</string>
     <string name="prime_fill">充盈/填充</string>
-    <string name="prime_not_available">此泵在激活期间会自行完成加注和预充。AAPS 中的‘预充/加注’功能不可用。</string>
+    <string name="prime_not_available">此泵在激活时会自行充盈和填充。AAPS 中的“充盈/填充”不可用。</string>
     <string name="btn_status_cannula_change" comment="Button on the Cannula row of the overview status section. Opens the Prime/Fill dialog.">更改</string>
     <string name="btn_status_insulin_fill" comment="Button on the Insulin row of the overview status section. Opens the Prime/Fill dialog.">填充</string>
-    <string name="site_rotation">部位轮替</string>
+    <string name="site_rotation">部位轮换</string>
     <string name="edit_site">编辑</string>
     <string name="select_arrow">选择箭头</string>
     <string name="site_filter_info">选择要查看的治疗事件类型：管路更换和/或传感器更换</string>
@@ -257,7 +257,7 @@
     <string name="stoptemptarget">停止临时目标</string>
     <string name="closedloop">闭环</string>
     <string name="openloop">开环</string>
-    <string name="lowglucosesuspend">低血糖维持模式</string>
+    <string name="lowglucosesuspend">低血糖暂停</string>
     <string name="pump_suspended">泵已暂停</string>
     <string name="pump_suspend">暂停泵</string>
     <string name="pump_resume">恢复泵</string>
@@ -278,7 +278,7 @@
     <string name="temp_basal_tsf_percent">%1$.0f%% @%2$s</string>
     <string name="extended_bolus_full">E %1$.2f U/h @%2$s %3$s/%4$s min</string>
     <string name="extended_bolus_medium">%1$.2f U/h %2$s/%3$s\'</string>
-    <string name="nav_export">导出配置</string>
+    <string name="nav_export">导出设置</string>
     <string name="location_permission_not_granted">未授予位置权限。请在 Android 设置中允许。</string>
     <string name="configbuilder_nightscoutversion_label">Nightscout 版本：</string>
     <string name="not_available_full">不可用</string>
@@ -309,7 +309,7 @@
     <string name="current_insulin">当前已激活</string>
     <string name="insulin_will_be_activated" comment="Small caption above the name of an insulin the user picked that is not active yet. It becomes active when the user goes on.">将被激活</string>
     <string name="change_insulin">更改</string>
-    <string name="select_insulin_description">选择您要注入泵中的胰岛素。激活/启动后，将应用配置切换。</string>
+    <string name="select_insulin_description">选择您要装入泵中的胰岛素。激活/充盈后，将应用配置文件切换。</string>
     <string name="pump_insulin_cu">%1$.2f\u00a0CU</string>
     <string name="pump_insulin_cu1">%1$.1f\u00a0CU</string>
     <string name="selected_insulin">已选择的胰岛素：%1$s</string>
@@ -385,13 +385,13 @@
     <string name="scene_confirm_activate">激活情景 \"%1$s\"？</string>
     <string name="scene_confirm_deactivate">结束情景 \"%1$s\" 并恢复更改？</string>
     <string name="scene_conflict_active_tt">当前启用的临时目标将被替换</string>
-    <string name="scene_conflict_active_profile">当前启用的配置切换将被替换</string>
+    <string name="scene_conflict_active_profile">当前的配置文件切换将被替换</string>
     <string name="scene_conflict_active_running_mode">当前运行模式将被替换</string>
     <string name="scene_conflict_active_scene">当前已激活的情景 \"%1$s\" 将先结束</string>
     <string name="scene_action_tt">临时目标：%1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">配置文件：%1$s%2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">配置文件：%1$d%%</string>
-    <string name="scene_action_smb_on">启用微型大剂量</string>
+    <string name="scene_action_smb_on">启用 SMB</string>
     <string name="scene_action_smb_off">禁用微型大剂量</string>
     <string name="scene_action_running_mode">运行模式：%1$s</string>
     <string name="scene_action_careportal">日志：%1$s</string>
@@ -435,7 +435,7 @@
     <string name="client_role_title">角色</string>
     <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">角色：%1$s</string>
     <string name="client_roles_info_open">关于角色</string>
-    <string name="client_roles_info">每台已配对手机都有一个角色。主机手机会针对每条命令检查其角色，而手机端仅显示其角色所允许的内容。新角色会立即生效，无需重新配对。\n\n只读：手机保持配对，但仅显示数据。\n\n餐食：大剂量、大剂量向导、快速向导和碳水化合物。它还可以停止正在运行的大剂量。在此处输入的碳水化合物可使闭环输送更多胰岛素。\n\n照护者：用户在 AAPS 中执行的所有操作，例如临时目标、配置文件和胰岛素切换、闭环模式、临时基础率、扩展大剂量、情景模式、CarePortal 事件、校准和删除记录。它无法更改设置或预设。\n\n管理员：全部权限，包括设置和预设（快速向导、临时目标预设、情景模式、配置文件、自动化、胰岛素）。</string>
+    <string name="client_roles_info">每台已配对手机都有一个角色。主手机会针对每条命令检查其角色，而手机端仅显示其角色所允许的内容。新角色会立即生效，无需重新配对。\n\n只读：手机保持配对，但仅显示数据。\n\n餐食：大剂量、大剂量向导、快速向导和碳水化合物。它还可以停止正在运行的大剂量。在此处输入的碳水化合物可使闭环输注更多胰岛素。\n\n照护者：用户在 AAPS 中执行的所有操作，例如临时目标、配置文件和胰岛素切换、闭环模式、临时基础率、扩展大剂量、情景模式、护理记录事件、校准和删除记录。它无法更改设置或预设。\n\n管理员：全部权限，包括设置和预设（快速向导、临时目标预设、情景模式、配置文件、自动化、胰岛素）。</string>
     <string name="client_read_only_banner">此手机在主机手机上处于只读模式。</string>
     <string name="hardened_mode_info">主机手机仅接受来自已配对客户端的更改。它不接受直接在 Nightscout 中（例如在网站或其他应用中）做出的治疗、临时目标、配置文件更改、运行模式更改或删除操作。强化模式开启期间，接受来自 Nightscout 数据的设置会被隐藏。短信命令不受影响。\n\n主机手机仍会将所有数据上传至 Nightscout，包括血糖。如果它从 Nightscout 获取血糖，则仍会从那里接收血糖。\n\n要在新的主机手机上加载历史记录，请使用 NSClient 中的‘完全同步’。完全同步会获取 Nightscout 中的所有内容，包括配置文件。\n\n来自客户端的远程控制需要在主机手机和已配对客户端上均具备可用的 Nightscout WebSocket 连接。简单模式始终会开启强化模式。要将其关闭，请退出简单模式，并在主机手机上关闭客户端控制。</string>
     <string name="scene_lock_reason_master_offline">主机已断开连接</string>
@@ -479,8 +479,8 @@
     <string name="clientcontrol_bolus_progress_stalled_title">连接已断开——输注状态未知</string>
     <string name="clientcontrol_bolus_progress_stalled_body">此手机已停止接收来自主机的更新。大剂量可能仍在输注中，也可能已经完成。关闭此提示仅在此处隐藏该信息——不会停止泵。请查看主机手机了解实际已输注的剂量。</string>
     <string name="scene_revert_tt">取消临时目标</string>
-    <string name="scene_revert_profile">撤销配置更改</string>
-    <string name="scene_revert_smb_on">重新启用微型大剂量</string>
+    <string name="scene_revert_profile">撤销配置文件更改</string>
+    <string name="scene_revert_smb_on">重新启用 SMB</string>
     <string name="scene_revert_smb_off">禁用微型大剂量</string>
     <string name="scene_revert_loop_mode">取消运行模式强制覆盖</string>
     <string name="scene_careportal_no_revert">护理记录不会被还原</string>
@@ -497,17 +497,17 @@
     <string name="careportal_temporarytargetcancel">临时目标取消</string>
     <string name="boluswizard">大剂量向导</string>
     <string name="treatment_desc">同时记录胰岛素与碳水化合物</string>
-    <string name="treatment_insulin_desc">手动执行推注</string>
+    <string name="treatment_insulin_desc">手动输注大剂量</string>
     <string name="treatment_carbs_desc">仅记录碳水化合物</string>
-    <string name="treatment_calculator_desc">计算推注剂量</string>
+    <string name="treatment_calculator_desc">计算大剂量</string>
     <string name="insulin_management" comment="Name of the screen for editing insulin types (DIA, peak). Must NOT translate to the same word as overview_insulin_label, which names the bolus action - both can sit next to each other on the quick launch toolbar, and one of them delivers insulin.">胰岛素设置</string>
-    <string name="manage_insulin_desc">管理并启用胰岛素配置</string>
+    <string name="manage_insulin_desc">管理并激活胰岛素配置</string>
     <string name="concentration_disable_blocked">如果系统中存在非 U100 胰岛素，则无法禁用浓度支持。请先移除所有非 U100 胰岛素配置，然后切换到 U100 胰岛素配置文件。</string>
     <string name="simple_mode_blocked_by_concentration">使用非 U100 胰岛素时无法启用简易模式。请先切换至 U100 胰岛素。</string>
     <string name="manage_profile_desc">管理和激活配置文件</string>
     <string name="manage_temp_target_desc">管理和设置临时目标</string>
     <string name="manage_temp_basal_desc">开始临时基本率</string>
-    <string name="manage_extended_bolus_desc">开始输注方波大剂量</string>
+    <string name="manage_extended_bolus_desc">开始输注扩展大剂量</string>
     <string name="manage_site_rotation_desc">跟踪并轮换输注部位</string>
     <string name="manage_quickwizard_desc">管理快速向导预设</string>
     <string name="treatment_note_desc">在您的记录中添加备注</string>
@@ -531,11 +531,11 @@
     <string name="glucosetype_sensor">传感器</string>
     <string name="manual">手动</string>
     <string name="unknown">未知</string>
-    <string name="eatingsoon">很快吃饭</string>
-    <string name="hypo">低</string>
+    <string name="eatingsoon">马上吃饭</string>
+    <string name="hypo">低血糖</string>
     <string name="activity">活动</string>
     <string name="wear">手表</string>
-    <string name="automation">自动操作</string>
+    <string name="automation">自动化</string>
     <string name="automation_management_desc">创建基于触发器自动执行操作的规则</string>
     <string name="settingsexport">设置导出</string>
     <string name="custom">自定义</string>
@@ -613,7 +613,7 @@
     <string name="uel_profile_switch">配置文件切换</string>
     <string name="uel_profile_switch_cloned">配置文件克隆</string>
     <string name="uel_closed_loop_mode">闭环模式</string>
-    <string name="uel_lgs_loop_mode">低血糖模式</string>
+    <string name="uel_lgs_loop_mode">低血糖暂停（LGS）模式</string>
     <string name="uel_open_loop_mode">开环模式</string>
     <string name="uel_loop_disabled">闭环禁用</string>
     <string name="uel_loop_resumed">闭环恢复</string>
@@ -627,9 +627,9 @@
     <string name="uel_accepts_temp_basal">接受临时基础率</string>
     <string name="uel_cancel_temp_basal">取消临时基础率</string>
     <string name="uel_cancel_bolus">取消大剂量</string>
-    <string name="uel_cancel_extended_bolus">取消扩展剂量</string>
+    <string name="uel_cancel_extended_bolus">取消扩展大剂量</string>
     <string name="uel_cancel_tt">取消临时目标</string>
-    <string name="uel_careportal">护理功能</string>
+    <string name="uel_careportal">护理记录</string>
     <string name="uel_sensor_location">传感器位置</string>
     <string name="uel_site_change">位置变更</string>
     <string name="uel_site_location">部位位置</string>
@@ -637,14 +637,14 @@
     <string name="uel_calibration">校准</string>
     <string name="uel_prime_bolus">注射胰岛素</string>
     <string name="uel_treatment">治疗</string>
-    <string name="uel_careportal_ns_refresh">从NS刷新护理数据</string>
+    <string name="uel_careportal_ns_refresh">从 NS 刷新护理记录</string>
     <string name="uel_profile_switch_ns_refresh">从NS刷新配置文件切换</string>
     <string name="uel_treatments_ns_refresh">从NS刷新治疗数据</string>
     <string name="uel_tt_ns_refresh">从NS刷新临时目标</string>
-    <string name="uel_automation_removed">删除自动操作</string>
+    <string name="uel_automation_removed">删除自动化</string>
     <string name="uel_bg_removed">删除血糖数据</string>
     <string name="uel_calibration_removed">校准已移除</string>
-    <string name="uel_careportal_removed">删除护理数据</string>
+    <string name="uel_careportal_removed">删除护理记录</string>
     <string name="uel_bolus_removed">删除大剂量</string>
     <string name="uel_carbs_removed">删除碳水</string>
     <string name="uel_temp_basal_removed">删除临时基础率</string>
@@ -734,7 +734,7 @@
     <string name="carbs_g">碳水 %1$d 克</string>
     <string name="extended_bolus_u_min">扩展大剂量 %1$.2f U 持续 %2$d分</string>
     <string name="load_events">加载事件</string>
-    <string name="clear_alarms">清除报警</string>
+    <string name="clear_alarms">清除警报</string>
     <string name="deactivate">停用</string>
     <string name="update_time">更新时间</string>
     <string name="load_history">加载历史记录 %1$d</string>
@@ -755,24 +755,24 @@
     <string name="basal">基础率</string>
     <string name="basalpct">基础率 %</string>
     <string name="sensitivity">灵敏度</string>
-    <string name="autosens_state_off" comment="Spoken state of the sensitivity chip when autosens is switched off. The chip still shows a percentage, so without this a screen reader cannot tell that the figure is not being applied. Said after the chip name: Sensitivity, autosens off, 112%.">自动敏感度调整 已关闭</string>
+    <string name="autosens_state_off" comment="Spoken state of the sensitivity chip when autosens is switched off. The chip still shows a percentage, so without this a screen reader cannot tell that the figure is not being applied. Said after the chip name: Sensitivity, autosens off, 112%.">Autosens 已关闭</string>
     <string name="isf_for_carbs">计算器和碳水吸收的平均 ISF：%1$.1f</string>
     <string name="isf_profile">配置文件 ISF: %1$.1f</string>
     <string name="isf_variable">变量 ISF: %1$.1f</string>
     <string name="isf_effective">有效 ISF: %1$.1f</string>
-    <string name="autosens_long">Autosens 自动敏感度值：%.0f%%</string>
+    <string name="autosens_long">Autosens 值：%.0f%%</string>
     <string name="autosens_short">%.0f%%</string>
-    <string name="algorithm_long">算法中自动敏感度：%.0f%%</string>
+    <string name="algorithm_long">算法中的 Autosens：%.0f%%</string>
     <!-- Autotune -->
-    <string name="autotune">自动调整</string>
+    <string name="autotune">Autotune</string>
     <string name="autotune_tune_days">调整天数</string>
-    <string name="autotune_select_profile">选择配置文件去协调</string>
+    <string name="autotune_select_profile">选择要调整的配置文件</string>
     <!-- Alerts -->
-    <string name="urgent_alarm">紧急报警</string>
+    <string name="urgent_alarm">紧急警报</string>
     <string name="info">信息</string>
     <!-- BolusWizard -->
-    <string name="bolus_advisor">大剂量向导</string>
-    <string name="bolus_advisor_message">您当前血糖偏高。建议暂时不要进食，等待血糖降至正常。是否现在进行校正推注，并在适宜进食时提醒您？此操作将不会记录碳水化合物，收到提醒后您必须再次使用向导。</string>
+    <string name="bolus_advisor">大剂量顾问</string>
+    <string name="bolus_advisor_message">您当前血糖偏高。建议先不要进食，等待血糖改善。是否现在输注矫正大剂量，并在适合进食时提醒您？这时不会记录碳水化合物，收到提醒后您必须再次使用大剂量向导。</string>
     <string name="wizard_bg_label">血糖</string>
     <string name="wizard_correction">修正</string>
     <string name="wizard_subtotal">小计</string>
@@ -810,7 +810,7 @@
     <string name="wizard_trend_detail">15分钟趋势(%1$s %2$s)</string>
     <string name="wizard_constraint_bolus_size">胰岛素剂量违法约束！\n无法输注 %1$.2fU</string>
     <string name="wizard_pump_not_available">没有可用的泵！</string>
-    <string name="quick_wizard_not_available">所选快速向导已不可用，请刷新您的磁贴</string>
+    <string name="quick_wizard_not_available">所选快速向导已不可用，请刷新您的卡片</string>
     <string name="quickwizard_managemnt">快速向导</string>
     <!--    Preferences-->
     <string name="child">儿童</string>
@@ -847,7 +847,7 @@
     <string name="connection_error">泵连接错误</string>
     <string name="reading_pump_history">读取泵历史记录</string>
     <string name="password_cleared">密码已清除！</string>
-    <string name="pairing">配对中</string>
+    <string name="pairing">配对</string>
     <string name="initializing">初始化…</string>
     <string name="secs" comment="second short">%1$d s</string>
     <string name="warning" comment="Generic warning dialog title">警告</string>
@@ -885,7 +885,7 @@
     <string name="export_alert">提醒</string>
     <!-- Export dialog strings -->
     <string name="master_password_missing">主密码未设置！\n\n请先设置主密码，然后重试。</string>
-    <string name="export_to">导出配置</string>
+    <string name="export_to">导出设置到</string>
     <string name="password_preferences_encrypt_prompt">请您输入主密码，该密码将用于加密导出的首选项配置。</string>
     <string name="preferences_export_canceled">导出已取消！首选项未导出！</string>
     <!-- <unattended_export result messages> -->
@@ -971,9 +971,9 @@
     <string name="tdd_cycle_pattern">TDD 周期模式</string>
     <string name="tdd_cycle_pattern_desc">在28天的周期内叠加每日胰岛素总量，以发现复发模式</string>
     <string name="nav_profile_helper">配置文件助手</string>
-    <string name="nav_profile_helper_desc">基于体重或 TDD 构建您的个人资料</string>
+    <string name="nav_profile_helper_desc">基于体重或 TDD 创建您的配置文件</string>
     <string name="quick_launch_configure">配置快速启动器</string>
-    <string name="quick_launch_configure_desc">自定义概览上的快速操作按钮</string>
+    <string name="quick_launch_configure_desc">自定义主界面上的快速操作按钮</string>
     <!-- Alerts -->
     <string name="localalertsettings_title">本地警报</string>
     <!-- Actions Screen -->
@@ -1045,6 +1045,7 @@
     <string name="unsaved_changes">未保存更改</string>
     <string name="unsaved_changes_message">您有未保存的更改。您想做什么？</string>
     <string name="discard">丢弃</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">丢弃</string>
     <string name="ic_dynamic_label_warning">您的算法可以提供动态的 IC。 下面的数值只能用作缺失数据时的回退或仅作为参考值</string>
     <string name="isf_dynamic_label_warning">您的算法可以提供ISF动态计算。 下面的值只能用作缺失数据时的回退或仅作为参考值</string>
     <string name="add_time_block">添加时间段</string>
@@ -1067,7 +1068,7 @@
     <!--    Food Management -->
     <string name="food_management">食物</string>
     <string name="food_deleted">食物已删除</string>
-    <string name="edit_food">编辑食品</string>
+    <string name="edit_food">编辑食物</string>
     <string name="add_food">添加食物</string>
     <string name="name">名称</string>
     <string name="category">类别</string>
@@ -1077,7 +1078,7 @@
     <string name="undo">撤销</string>
     <string name="no_data">没有数据</string>
     <string name="manage_food_desc">管理食物数据库条目</string>
-    <string name="label_carbs_g">碳水 ( g)</string>
+    <string name="label_carbs_g">碳水 (g)</string>
     <string name="label_fat_g">脂肪（g）</string>
     <string name="label_protein_g">蛋白质 (g)</string>
     <string name="label_energy_kj">能量（kJ）</string>
@@ -1091,7 +1092,7 @@
     <string name="delete_logs">删除日志</string>
     <string name="logs_deleted">已删除日志</string>
     <string name="aaps_directory">AAPS目录</string>
-    <string name="import_setting">导入配置</string>
+    <string name="import_setting">导入设置</string>
     <!-- Import settings screen -->
     <string name="import_decrypt_review">解密和审查</string>
     <string name="import_decrypt">解密</string>

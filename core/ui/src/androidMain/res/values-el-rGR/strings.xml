@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Μη αποθηκευμένες αλλαγές</string>
     <string name="unsaved_changes_message">Έχετε αλλαγές που δεν αποθηκεύτηκαν. Τι θέλετε να κάνετε;</string>
     <string name="discard">Απόρριψη</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Απόρριψη</string>
     <string name="ic_dynamic_label_warning">Ο αλγόριθμός σας μπορεί να υπολογίζει δυναμικά το IC. Οι παρακάτω τιμές μπορούν να χρησιμοποιηθούν μόνο ως εφεδρικές, αν λείπουν δεδομένα, ή μόνο ως τιμή αναφοράς</string>
     <string name="isf_dynamic_label_warning">Ο αλγόριθμός σας μπορεί να υπολογίζει δυναμικά το ISF. Οι παρακάτω τιμές μπορούν να χρησιμοποιηθούν μόνο ως εφεδρικές, αν λείπουν δεδομένα, ή μόνο ως τιμή αναφοράς</string>
     <string name="add_time_block">Προσθήκη χρονικού διαστήματος</string>

@@ -3,6 +3,7 @@ package app.aaps.plugins.eversense.ui
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.SensorLifetime
@@ -162,7 +163,14 @@ class EversenseStatusViewModel(
             val calibrationDue = state.nextCalibrationDate > 0 && now >= state.nextCalibrationDate
             add(row(rh.gs(EversenseStrings.eversense_next_calibration), date(state.nextCalibrationDate), if (calibrationDue) StatusLevel.WARNING else StatusLevel.UNSPECIFIED))
             if (state.firmwareVersion.isNotEmpty()) add(row(rh.gs(CoreUiStrings.firmware), state.firmwareVersion))
-            state.activeAlarms.forEach { add(row(rh.gs(CoreUiStrings.alarm), rh.gs(it.code.title), StatusLevel.CRITICAL)) }
+            state.activeAlarms.forEach {
+                // A glucose alarm is the transmitter's own: it vibrates on the body, but the phone rings by the BG alarms
+                // of AAPS, so it is not shown as an alarm that needs the user (decided 2026-11-29, `_docs/CGM_DESIGN.md`)
+                if (it.code.effect == DosingEffect.GLUCOSE)
+                    add(row(rh.gs(CoreUiStrings.alarm), rh.gs(EversenseStrings.eversense_alarm_transmitter_only, rh.gs(it.code.title))))
+                else
+                    add(row(rh.gs(CoreUiStrings.alarm), rh.gs(it.code.title), StatusLevel.CRITICAL))
+            }
         }
     }
 

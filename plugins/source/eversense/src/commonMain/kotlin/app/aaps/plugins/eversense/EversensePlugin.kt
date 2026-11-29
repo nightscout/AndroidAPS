@@ -145,6 +145,9 @@ class EversensePlugin(
         internal const val KEY_CALIBRATION_DUE = "calibration_due"
         internal const val KEY_SENSOR_EXPIRY = "sensor_expiry"
 
+        /** A reading at most this old is a live one (the sensor is seen now), not a backfill from the log. */
+        private const val FRESH_READING_MS = 10 * 60_000L
+
     }
 
 
@@ -305,6 +308,11 @@ class EversensePlugin(
         val success = eversense.sendCalibration(value)
         aapsLogger.info(LTag.BGSOURCE, "Eversense calibration result: $success")
         if (!success) return@withContext rh.gs(EversenseStrings.eversense_calibration_failed)
+        // A BG check at the time of sending, as a source that reports its calibrations stores them: it shows on the
+        // graph and in the treatments, and syncs to Nightscout. Before, only the user entry log had it.
+        persistenceLayer.insertCgmSourceData(
+            Sources.Eversense, emptyList(), listOf(PersistenceLayer.Calibration(dateUtil.now(), value.toDouble(), GlucoseUnit.MGDL)), null
+        )
         eversense.triggerFullSync(force = true)
         // Drives the home-screen "Calibration in progress" countdown banner.
         preferences.put(LongNonKey.EversenseLastCalibrationSubmittedAt, dateUtil.now())
@@ -611,6 +619,10 @@ class EversensePlugin(
                     "rawHexBytes=${r.rawResponseHex.length / 2} sensorId=${if (r.sensorId.isEmpty()) "EMPTY" else r.sensorId}"
             }
         }
+        // A fresh reading means the transmitter sees the sensor again: "No sensor detected" ends now, not at the next
+        // list of the 365 (up to 5 minutes later) or with the user's answer (E3). A 365 still listing it does not raise
+        // it again, because it stays in `running.activeAlarms` until the list drops it. A backfill reading proves nothing.
+        if (readings.any { !it.cloudOnly && dateUtil.now() - it.datetime in 0..FRESH_READING_MS }) resolve(keyOf(EversenseAlarm.SENSOR_AWOL))
         val glucoseValues = readings.filterNot { it.cloudOnly }.map { reading ->
             GV(
                 timestamp = reading.datetime,

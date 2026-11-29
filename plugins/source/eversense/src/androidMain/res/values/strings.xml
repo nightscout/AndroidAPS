@@ -209,4 +209,5 @@
     <string name="eversense_alarm_thresholds_saved">The transmitter confirmed the alarm settings.</string>
     <string name="eversense_alarm_thresholds_write_failed">Could not confirm all changes. Recheck the values shown.</string>
     <string name="eversense_documentation_open">Open documentation</string>
+    <string name="eversense_alarm_transmitter_only" comment="A glucose alarm of the transmitter on the status screen. Only the transmitter alerts for it (it vibrates on the body); the phone rings by the BG alarms of AAPS. %1$s=the alarm, for example High glucose">%1$s (transmitter only)</string>
 </resources>

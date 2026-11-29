@@ -134,9 +134,19 @@ missed-readings alarm.** AAPS's own BG alarms raise those in the core, from the 
 (`ALARMS.md`, section 6). Where the two overlap (the transmitter says there is no glucose), the driver's alert says
 why, and the core's stale-data rule rings for the missing readings.
 
-**No gap.** Today AAPS has no glucose alarm of its own, and the vendor app is stopped while AAPS holds the link. So a
-driver drops its transmitter's glucose alarms only in the same change that brings the core BG alarms, or after it.
-Until then they ring as they do now.
+**No gap.** The vendor app is stopped while AAPS holds the link. So a driver dropped its transmitter's glucose alarms
+only in the same change that brought the core BG alarms, or after it (both done 2026-11-24).
+
+**The transmitter's own body alerts (decided 2026-11-29).** A transmitter that alerts on the body by itself keeps
+doing so: Eversense vibrates at its own glucose limits, also with AAPS. Eversense is the only CGM in AAPS with this.
+These are the transmitter's, not AAPS's:
+
+- AAPS never raises them. The phone rings by the BG alarms only, with the same rules for every source.
+- The driver's status shows such an alarm as the transmitter's only, with no colour: nothing on the phone rings for
+  it.
+- The driver may offer the transmitter's limits on its own screen, not in the alert settings. It labels them as the
+  transmitter's vibration on the body, and shows what the transmitter holds (read back after a write), so a change in
+  the vendor app shows too.
 
 - **Severity, by what the event does to dosing** (`DosingEffect`, decided 2026-11-24, the rule for every driver):
   - NOW, CRITICAL: no reading, or a reading that cannot be trusted, now (sensor failed, battery empty, temperature,

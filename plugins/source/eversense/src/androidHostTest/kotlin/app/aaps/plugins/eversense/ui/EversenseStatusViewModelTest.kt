@@ -114,7 +114,7 @@ class EversenseStatusViewModelTest {
             "eversense_last_calibration=time 3000",
             "eversense_next_calibration=time 4000",
             "firmware=1.2.3",
-            "alarm=${NameTextResolver.name(EversenseAlarm.LOW_GLUCOSE.title)}"
+            "alarm=eversense_alarm_transmitter_only(${NameTextResolver.name(EversenseAlarm.LOW_GLUCOSE.title)})"
         ).inOrder()
     }
 
@@ -128,6 +128,25 @@ class EversenseStatusViewModelTest {
         state.sensorSignalStrength = -1
         assertThat(viewModel().row("eversense_signal").value)
             .isEqualTo("eversense_signal_value(eversense_signal_none,units_format_percent(0))")
+    }
+
+    /**
+     * A glucose alarm is the transmitter's own (it vibrates on the body); the phone rings by the BG alarms of AAPS. So it
+     * says "transmitter only" and is not coloured, while a device alarm, which AAPS raises, stays red.
+     */
+    @Test fun aGlucoseAlarmIsTheTransmittersOnlyADeviceAlarmIsRed() {
+        state = EversenseState().apply {
+            activeAlarms = listOf(
+                ActiveAlarm(EversenseAlarm.HIGH_GLUCOSE, EversenseAlarm.HIGH_GLUCOSE.code, 0, 0),
+                ActiveAlarm(EversenseAlarm.BATTERY_ERROR, EversenseAlarm.BATTERY_ERROR.code, 0, 0)
+            )
+        }
+        val alarms = viewModel().uiState.value.rows.filter { it.label == "alarm" }
+        assertThat(alarms.map { it.value }).containsExactly(
+            "eversense_alarm_transmitter_only(${NameTextResolver.name(EversenseAlarm.HIGH_GLUCOSE.title)})",
+            NameTextResolver.name(EversenseAlarm.BATTERY_ERROR.title)
+        ).inOrder()
+        assertThat(alarms.map { it.level }).containsExactly(StatusLevel.UNSPECIFIED, StatusLevel.CRITICAL).inOrder()
     }
 
     /** The banner follows the link, in words every language has, and no emoji. */
@@ -194,7 +213,7 @@ class EversenseStatusViewModelTest {
             sensorSignalStrength = 28
             insertionDate = now - 366 * DAY
             nextCalibrationDate = now - 1
-            activeAlarms = listOf(ActiveAlarm(EversenseAlarm.LOW_GLUCOSE, EversenseAlarm.LOW_GLUCOSE.code, 0, 0))
+            activeAlarms = listOf(ActiveAlarm(EversenseAlarm.BATTERY_ERROR, EversenseAlarm.BATTERY_ERROR.code, 0, 0))
         }
         val viewModel = viewModel()
         assertThat(viewModel.row("battery_label").level).isEqualTo(StatusLevel.CRITICAL)

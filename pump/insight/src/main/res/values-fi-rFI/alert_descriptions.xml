@@ -1,2 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="alert_r7_description"><![CDATA[Määrä: <b>%1$d %%</b>\nKesto: <b>%2$s h</b>]]></string>
+    <string name="alert_w31_description"><![CDATA[Säiliön sisältö: <b>%1$s U</b>]]></string>
+    <string name="alert_w32_description">Vaihda paristo.</string>
+    <string name="alert_w33_description">Aseta aika/päivämäärä.</string>
+    <string name="alert_w34_description">Ota yhteyttä Accu-Chekin tukeen.</string>
+    <string name="alert_w36_description"><![CDATA[Määrä: <b>%1$d %%</b><br/>Kesto: <b>%2$s h</b>]]></string>
+    <string name="alert_w38_description"><![CDATA[Ohjelmoitu: <b>%1$s U</b><br/>Annosteltu: <b>%2$s U</b>]]></string>
+    <string name="alert_m20_description">Aseta säiliö paikalleen.</string>
+    <string name="alert_m21_description">Vaihda säiliö.</string>
+    <string name="alert_m22_description">Vaihda paristo.</string>
+    <string name="alert_m23_description">Tarkista pumpun tila.</string>
+    <string name="alert_m24_description">Vaihda infuusiosetti.</string>
+    <string name="alert_m25_description">Ota yhteyttä Accu-Chekin tukeen.</string>
+    <string name="alert_m26_description">Vaihda säiliö.</string>
+    <string name="alert_m27_description">Käynnistä tietojen lataus uudelleen.</string>
+    <string name="alert_m28_description">Tarkista pumpun tila.</string>
+    <string name="alert_m29_description">Aseta paristotyyppi.</string>
+    <string name="alert_m30_description">Aseta säiliötyyppi.</string>
+    <string name="alert_e6_description">Vaihda paristo ja säiliö.</string>
+    <string name="alert_e10_description">Vaihda säiliö.</string>
+    <string name="alert_e13_description">Vaihda kieli.</string>
+</resources>

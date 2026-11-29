@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Modifications non enregistrées</string>
     <string name="unsaved_changes_message">Vous avez des modifications non enregistrées. Que voulez-vous faire ?</string>
     <string name="discard">Supprimer</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Jeter</string>
     <string name="ic_dynamic_label_warning">Votre algorithme peut calculer le G/I de façon dynamique. Les valeurs ci-dessous ne peuvent être utilisées que comme solution de secours en cas de données manquantes ou comme valeur de référence</string>
     <string name="isf_dynamic_label_warning">Votre algorithme peut fournir le calcul dynamique de la SI. Les valeurs ci-dessous sont utilisées comme solution de secours en cas de données manquantes ou comme valeur de référence</string>
     <string name="add_time_block">Ajouter un bloc horaire</string>

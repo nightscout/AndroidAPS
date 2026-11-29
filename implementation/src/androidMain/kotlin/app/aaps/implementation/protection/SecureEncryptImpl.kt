@@ -1,11 +1,8 @@
 package app.aaps.implementation.protection
 
-// Core
-
-// Android KeyStore
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.protection.SecureEncrypt
@@ -15,376 +12,134 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.IOException
-import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.KeyStoreException
-import java.security.NoSuchAlgorithmException
-import java.security.NoSuchProviderException
-import java.security.UnrecoverableKeyException
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
-/***
- * Implementation for class SecureEncrypt
+/**
+ * Encrypts short secrets with an AES/GCM key in the Android Keystore. The key never leaves the phone.
  *
- * This provides functions for encrypting/decrypting plain text strings using the Android KeyStore.
- * The Android Keystore system stores cryptographic keys in a container to make them more difficult to extract
- * from the device. Once keys are in the keystore, they can be used cryptographic operations, with the key material
- * remaining non-exportable.
+ * The encrypted string is `<sha256>:<alias>:<iv>:<cipher>`, see [SecureEncrypt].
+ *
+ * Keys are made in the normal Keystore (the TEE), not in StrongBox. Up to 4.0.0 a new key was made in StrongBox when the
+ * phone had one. StrongBox is slower and allows fewer operations at a time, and on some phones every use of a key made
+ * there failed with "Keystore operation failed" (#5674). The callers moved to new aliases, so their keys are made again.
  */
-
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
 class SecureEncryptImpl(
-    private var log: AAPSLogger,
-    private var cryptoUtil: CryptoUtil
-    ) : SecureEncrypt {
+    private val log: AAPSLogger,
+    private val cryptoUtil: CryptoUtil
+) : SecureEncrypt {
 
-    companion object {
-        // Internal "constant" stings
-        const val MODULE = "ENCRYPT"
-        const val HEX_STRING_SEPARATOR = ":"
-    }
+    /** The aliases whose key was logged already in this process, so the log says once where each key is. */
+    private val keysLogged: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /***
-     * Encrypt plaintext secret
-     * - plaintextSecret: Plain text string to be encrypted
-     * - keystoreAlias: KeyStore alias name for encryption/decryption
-     * Returns: encrypted or empty string
-     */
+    @OptIn(ExperimentalStdlibApi::class)
     override fun encrypt(plaintextSecret: String, keystoreAlias: String): String {
-        //
-        if (!plaintextSecret.isEmpty()) {
-            // Encrypt plaintextSecret string
-            val classEncryptedData = keyStoreEncrypt(keystoreAlias, plaintextSecret)
-            val secret = classEncryptedDataToString(classEncryptedData)
-            log.info(LTag.CORE, "$MODULE: encrypt() stored encryption secret.")
-            return secret
+        if (plaintextSecret.isEmpty()) return ""
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, existingKey(keystoreAlias) ?: newKey(keystoreAlias))
+            val encrypted = cipher.doFinal(plaintextSecret.toByteArray())
+            val data = listOf(keystoreAlias, cipher.iv.toHexString(), encrypted.toHexString()).joinToString(SEPARATOR)
+            cryptoUtil.sha256(data) + SEPARATOR + data
+        } catch (e: Exception) {
+            // Empty, never a string without cipher text: that one looked like a stored secret, so a PIN or a QR code was
+            // shown that could never work (#5674).
+            log.error(LTag.CORE, "$MODULE: encrypt with alias=$keystoreAlias failed: $e")
+            ""
         }
-        else {
-            log.debug(LTag.CORE, "$MODULE: encrypt() not encrypting empty secret.")
-        }
-        return ""
     }
 
-    /***
-     * Decrypt plaintext string
-     * - encryptedSecret: encrypted text string
-     * Returns: decrypted text string
-     */
     override fun decrypt(encryptedSecret: String): String {
-        if (!encryptedSecret.isEmpty()) {
-            // Prepare for decryption
-            val classEncryptedData = stringToClassEncryptedData(encryptedSecret)
-            // Decrypt string
-            val decryptedSecret = keyStoreDecrypt(classEncryptedData)
-            log.info(LTag.CORE, "$MODULE: decrypt() secret decrypted.")
-            return decryptedSecret
+        val parts = encryptedSecret.split(SEPARATOR)
+        if (parts.size != 4 || !isValidDataString(encryptedSecret)) return ""
+        val (_, alias, ivHex, cipherHex) = parts
+        // Written by a version that stored a failed encrypt like this: there is nothing to decrypt.
+        if (cipherHex.isEmpty()) return ""
+        return try {
+            val key = existingKey(alias) ?: throw KeyStoreException("no key for alias=$alias")
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, ivHex.hexStringToByteArray()))
+            String(cipher.doFinal(cipherHex.hexStringToByteArray()))
+        } catch (e: Exception) {
+            log.error(LTag.CORE, "$MODULE: decrypt with alias=$alias failed: $e")
+            ""
         }
-        else
-            log.debug(LTag.CORE, "$MODULE: decrypt() empty not decrypting empty secret.")
-
-        return ""
     }
 
-    /***
-     * Delete a key from the Android KeyStore by alias. No-op if alias is absent.
-     */
     override fun deleteKey(keystoreAlias: String) {
         try {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore")
-            keyStore.load(null)
+            val keyStore = keyStore()
+            // containsAlias answers "no" when the Keystore fails: then the key stays, which is the safe side.
             if (keyStore.containsAlias(keystoreAlias)) {
                 keyStore.deleteEntry(keystoreAlias)
-                log.info(LTag.CORE, "$MODULE: deleted KeyStore alias=$keystoreAlias")
+                keysLogged.remove(keystoreAlias)
+                log.info(LTag.CORE, "$MODULE: deleted the key of alias=$keystoreAlias")
             }
         } catch (e: Exception) {
-            log.error(LTag.CORE, "$MODULE: deleteKey, alias=$keystoreAlias, msg=${e.message}, $e")
+            log.error(LTag.CORE, "$MODULE: deleting the key of alias=$keystoreAlias failed: $e")
         }
     }
+
+    /** True when the first part of [data] is the hash of the rest. */
+    override fun isValidDataString(data: String?): Boolean {
+        if (data.isNullOrEmpty() || data.split(SEPARATOR).size <= 1) return false
+        return data.substringBefore(SEPARATOR) == cryptoUtil.sha256(data.substringAfter(SEPARATOR))
+    }
+
+    private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     /**
-     * Check if header part of the DataString is valid hash
+     * The key of [alias], or null when there is none. A failing Keystore throws. `getKey`, not `containsAlias` or
+     * `getEntry`: those answer "no key" when the Keystore fails, and a new key made then replaced the one that made
+     * every stored secret (the same trap as #5412).
      */
-    override fun isValidDataString(data: String?): Boolean {
-        with(data) {
-            if (!isNullOrEmpty() && split(HEX_STRING_SEPARATOR).size > 1) {
-                val dataContent = substringAfter(HEX_STRING_SEPARATOR)
-                return (substringBefore(HEX_STRING_SEPARATOR) == cryptoUtil.sha256(dataContent))
-            }
-        }
-        return false
-    }
+    private fun existingKey(alias: String): SecretKey? =
+        (keyStore().getKey(alias, null) as? SecretKey)?.also { logKey(alias, it) }
 
-    /*************************************************************************
-     * Private functions
-    *************************************************************************/
-
-    /***
-     * getKeyFromKeyStore() generates new or gets existing alias key from local phones KeyStore
-     * - keyAlias: KeyStore alias name to use
-     * - forceNew: Force generate new key
-     * Returns: New or existing KeyStore key for alias
-     *
-     * Note getKeyFromKeyStore runtime can throw the following exceptions:
-     *  is KeyStoreException,
-     *  is NoSuchAlgorithmException,
-     *  is InvalidKeyException
-     *  is UnrecoverableKeyException
-     *  is NoSuchProviderException
-     *  is IOException
-     *
-     */
-    private fun getKeyFromKeyStore(keyAlias: String, forceNew: Boolean = false): SecretKey {
-        // Get KeyStore instance
-        val keyStore = KeyStore.getInstance("AndroidKeyStore")
-        keyStore.load(null)
-        val keyStoreIsAvailable = keyStore.containsAlias(keyAlias)
-
-        // Create new KeyStore alias or reuse existing key generation or retrieval
-        if (!keyStoreIsAvailable || forceNew) {
-            // Prefer StrongBox-backed key (separate secure chip) when available, fall back to TEE-backed
-            return generateAesKey(keyAlias, strongBox = true) ?: generateAesKey(keyAlias, strongBox = false)!!
-        }
-        // Else: Alias exists in KeyStore: retrieve existing key
-        return retrieveSecretKeyFromKeyStore(keyAlias)
-    }
-
-    private fun generateAesKey(keyAlias: String, strongBox: Boolean): SecretKey? = try {
-        val keyGenParameterSpec = KeyGenParameterSpec.Builder(
-            keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-        )
+    private fun newKey(alias: String): SecretKey {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .apply { if (strongBox) setIsStrongBoxBacked(true) }
             .build()
-        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        keyGenerator.init(keyGenParameterSpec)
-        keyGenerator.generateKey()
-    } catch (e: StrongBoxUnavailableException) {
-        if (strongBox) {
-            log.info(LTag.CORE, "$MODULE: StrongBox unavailable, falling back to TEE-backed key for alias=$keyAlias")
-            null
-        } else throw e
+        val key = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply { init(spec) }.generateKey()
+        log.info(LTag.CORE, "$MODULE: made a new key for alias=$alias")
+        logKey(alias, key)
+        return key
     }
 
-    /***
-     * Get secret key from local phones alias KeyStore
-     * - keyAlias: KeyStore alias name to use
-     * Returns: Existing KeyStore key for alias
-     */
-    private fun retrieveSecretKeyFromKeyStore(keyAlias: String): SecretKey {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore")
-        keyStore.load(null)
-        val secretKeyEntry = keyStore.getEntry(keyAlias, null) as KeyStore.SecretKeyEntry
-        val secretKey = secretKeyEntry.secretKey
-        return secretKey
-    }
-
-    /***
-     * Convert hex string to ByteArray
-     * - Hex formatted string
-     * Returns ByteArray
-     */
-    private fun hexStringToByteArray(hexString: String): ByteArray {
-        val len = hexString.length
-        val data = ByteArray(len / 2)
-        for (i in 0 until len step 2) {
-            data[i / 2] = ((Character.digit(hexString[i], 16) shl 4) + Character.digit(hexString[i + 1], 16)).toByte()
-        }
-        return data
-    }
-
-    /***
-     * Data class holding encryption attributes
-     * - ivHexString: Hex formatted KeyStore iv parameter
-     * - encryptedDataHexString: Hex formatted, encrypted data string
-     */
-    data class ClassEncryptedData (
-        var isValid: Boolean,
-        var keyStoreAlias: String,
-        var ivHexString: String,
-        var encryptedDataHexString: String
-    )
-
-    /**
-     * Get classEncryptedData into one single String formatted "<keyStoreAlis><separator><ivHexString><separator><encryptedDataHexString>" for easy storing.
-     * - ClassEncryptedData object containing encryption data
-     * Returns: plaintext String formatted "<hash><separator><keyStoreAlias><separator><ivHexString><separator><encryptedDataHexString>"
-     */
-    private fun classEncryptedDataToString(classEncryptedData: ClassEncryptedData): String
-    {
-        // Construct data string
-        val data = buildString {
-            append(classEncryptedData.keyStoreAlias)
-            append(HEX_STRING_SEPARATOR)
-            append(classEncryptedData.ivHexString)
-            append(HEX_STRING_SEPARATOR)
-            append(classEncryptedData.encryptedDataHexString)
-        }
-        // Return data string with header hash value
-        return buildString {
-            append(cryptoUtil.sha256(data)) // Hash to be able to validate
-            append(HEX_STRING_SEPARATOR)    // <separator>
-            append(data)                    // Data...
-        }
-    }
-
-    /**
-     * Input plaintext string formatted "<ivHexString><separator><encryptedDataHexString>"
-     * Returns initialized ClassEncryptedData object
-     */
-    private fun stringToClassEncryptedData(dataString: String): ClassEncryptedData
-    {
-        var classEncryptedData = ClassEncryptedData(isValid = false, keyStoreAlias = "", ivHexString = "", encryptedDataHexString = "")
-        if (isValidDataString(dataString)) {
-            val data = dataString.split(HEX_STRING_SEPARATOR)
-            if (data.size == 4)
-                classEncryptedData = ClassEncryptedData(isValid = true, keyStoreAlias = data[1], ivHexString = data[2], encryptedDataHexString = data[3])
-        }
-        return classEncryptedData
-    }
-
-    /***
-     * Encrypt plaintext data string using KeyStore alias
-     * Returns: ClassEncryptedData
-     */
-    @OptIn(ExperimentalStdlibApi::class)
-    private fun keyStoreEncrypt(keyAlias: String, originalDataString: String): ClassEncryptedData {
-        // Initialize data class
-        var classEncryptedData = ClassEncryptedData(isValid = false, keyStoreAlias = keyAlias, ivHexString = "", encryptedDataHexString = "")
-
+    /** Once per alias and process: where the key is kept. A key in StrongBox was made by 4.0.0 or older (#5674). */
+    private fun logKey(alias: String, key: SecretKey) {
+        if (!keysLogged.add(alias)) return
         try {
-            // Get secret key
-            val secretKey = getKeyFromKeyStore(keyAlias)
-
-            // Initialize Cipher for encryption & get iv
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-            val ivHex = cipher.iv.toHexString()
-
-            // Encrypt Data
-            val originalData = originalDataString.toByteArray()
-            val encryptedData = cipher.doFinal(originalData)
-
-            classEncryptedData = ClassEncryptedData (
-                isValid = true,
-                keyStoreAlias = keyAlias,
-                ivHexString = ivHex,
-                encryptedDataHexString = encryptedData.toHexString()
-            )
-            println("Encryption, isValid      : $classEncryptedData.isValid")
-            println("Encryption, keyStoreAlias: $classEncryptedData.keyStoreAlias")
-            println("Encryption, iv(hex)      : $classEncryptedData.ivHex")
-            println("Encryption, Text(hex)    : $classEncryptedData.encryptedDataHexString")
-        }
-        catch (e: Exception) {
-            when (e) {
-                is KeyStoreException,
-                is NoSuchAlgorithmException,
-                is InvalidKeyException,
-                is UnrecoverableKeyException,
-                is NoSuchProviderException,
-                is IOException -> {
-                    log.error(LTag.CORE, "$MODULE: keyStoreEncrypt, msg=${e.message}, $e")
-                }
-            }
-        }
-        return classEncryptedData
-    }
-
-    /***
-     * Decrypt plaintext data string using KeyStore alias
-     * - keyAlias: KeyStore alias to use
-     * - classEncryptedData: initialized ClassEncryptedData object
-     * Returns: Decrypted plaintext string or empty string when error or no encrypted data
-     */
-    private fun keyStoreDecrypt(classEncryptedData: ClassEncryptedData): String {
-        with (classEncryptedData) {
-            if (!isValid || encryptedDataHexString.isEmpty()) {
-                // There is no valid or encrypted data: return empty string
-                return ""
-            }
-        }
-
-        // Initialise
-        var decryptedDataString = ""
-
-        try {
-            // Get decryption parameters
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            val iv: ByteArray = classEncryptedData.ivHexString.hexStringToByteArray()
-            val secretKey: SecretKey = retrieveSecretKeyFromKeyStore(classEncryptedData.keyStoreAlias)
-
-            // Initialize Cipher instance we already have?
-            val ivParameterSpec = GCMParameterSpec(128, iv) // Use GCMParameterSpec
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, ivParameterSpec)
-
-            // Decrypt
-            val dataToDecrypt = hexStringToByteArray(classEncryptedData.encryptedDataHexString)
-            val decryptedData = cipher.doFinal(dataToDecrypt)
-            decryptedDataString = String(decryptedData)
-
-            // Check the result:
-            println("Encryption, decrypted text OK")
-        }
-        catch (e: Exception) {
-            when (e) {
-                is KeyStoreException,
-                is NoSuchAlgorithmException,
-                is InvalidKeyException,
-                is UnrecoverableKeyException,
-                is NoSuchProviderException,
-                is IOException -> {
-                    log.error(LTag.CORE, "$MODULE: keyStoreDecrypt, msg: ${e.message}, $e")
-                }
-            }
-        }
-        return decryptedDataString
-    }
-
-    /***
-    * TESTING: Test/Debyg example code using Android KeyStore
-    private fun doTest(): Boolean {
-        val originalDataString = "My sensitive data"
-
-        // Encrypt original data string
-        var classEncryptedData = keyStoreEncrypt(keyAlias, originalDataString)
-        /**
-        Data class classEncryptedData object now holds keystore parameter iv (bytes) and encrypted data (bytes) as Hex String
-        Function keyStoreDecrypt uses the key alias to retrieve the secret key and decipher the encrypted data using
-        the secret key and iv
-        **/
-        // Make it one string for easy storing
-        var testdata:String = getDataStringFromClassEncryptedData(classEncryptedData)
-
-        // Try to get some encrypted data from elsewhere
-        val decryptDebug = false
-        if (decryptDebug) {
-            // Debug: using fixed iv and encrypted string from previous encryption run (see logcat?)
-            val testDataClass = ClassEncryptedData (
-                ivHexString = "833fb80226e34b7289b3cad5",
-                encryptedDataHexString = "f81583199a30642ec9c32ca2fd1d6e23ed15c874c42f2acde9b2b6774b1175fad6"
-            )
-            testdata = getDataStringFromClassEncryptedData(testDataClass)
-        }
-
-        // Now decrypt encryption result in decrypted data to original data string
-        classEncryptedData = putDataStringToClassEncryptedData(testdata)
-        val decryptedDataString = keyStoreDecrypt(keyAlias, classEncryptedData)
-
-        if (originalDataString == decryptedDataString) {
-            println("Encryption, OK!")
-            return true
-        } else {
-            println("EncryptionERROR!")
-            return false
+            val info = SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE).getKeySpec(key, KeyInfo::class.java) as KeyInfo
+            log.info(LTag.CORE, "$MODULE: the key of alias=$alias is kept in ${securityLevelName(info.securityLevel)}")
+        } catch (e: Exception) {
+            log.error(LTag.CORE, "$MODULE: where the key of alias=$alias is kept is not known: $e")
         }
     }
-    */
 
+    private fun securityLevelName(level: Int): String = when (level) {
+        KeyProperties.SECURITY_LEVEL_STRONGBOX           -> "StrongBox"
+        KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE"
+        KeyProperties.SECURITY_LEVEL_SOFTWARE            -> "software"
+        else                                             -> "unknown ($level)"
+    }
+
+    private companion object {
+
+        const val MODULE = "ENCRYPT"
+        const val SEPARATOR = ":"
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val TAG_BITS = 128
+    }
 }

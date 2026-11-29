@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Komplikasyon 3\'ü göster</string>
     <string name="pref_show_complication4">Komplikasyon 4\'ü göster</string>
     <string name="pref_show_complication5">Komplikasyon 5\'i göster</string>
-    <string name="default_custom_watchface_comment">Varsayılan saat arayüzü; bir şablon oluşturmak için SAAT ARAYÜZÜNÜ DIŞA AKTAR butonuna tıklayabilirsiniz</string>
-    <string name="default_custom_watchface_external_comment">Takipçiler için harici görünümler içeren varsayılan saat arayüzü, bir şablon oluşturmak için SAAT ARAYÜZÜNÜ DIŞA AKTAR düğmesine tıklayabilirsiniz</string>
+    <string name="default_custom_watchface_comment">Varsayılan saat arayüzü; bir şablon oluşturmak için ŞABLONU DIŞARI AKTAR düğmesine dokunun</string>
+    <string name="default_custom_watchface_external_comment">Takipçiler için harici görünümler içeren varsayılan saat arayüzü; bir şablon oluşturmak için ŞABLONU DIŞARI AKTAR düğmesine dokunun</string>
     <string name="wear_default_watchface">Varsayılan saat arayüzü</string>
     <string name="wear_more_watchfaces">Diğer saat arayüzleri</string>
     <string name="temp_basal_absolute_rate">%1$.2f Ü/sa @%2$s %3$d/%4$d\'</string>

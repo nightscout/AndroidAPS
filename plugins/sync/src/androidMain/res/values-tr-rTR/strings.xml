@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. AAPS OTP kod kurulumu için QR kodu tarayın</string>
     <string name="smscommunicator_otp_step3_test_header">3. Tek Kullanımlık Parolayı (OTP) Test Edin</string>
     <string name="smscommunicator_otp_reset_header">Kimlik Doğrulayıcıları (OTP) Sıfırla</string>
-    <string name="smscommunicator_otp_install_info">Her takipçi telefonuna, RFC 6238 TOTP belirteçlerini destekleyen Kimlik Doğrulayıcı uygulamasını yükleyin. Popüler ücretsiz uygulamalar şunlardır:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Her takipçi telefonuna, RFC 6238 TOTP belirteçlerini destekleyen bir Kimlik Doğrulayıcı uygulaması yükleyin. Popüler ücretsiz uygulamalar şunlardır:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Kimlik doğrulayıcıyı sıfırlarsanız, önceden kurulmuş tüm kimlik doğrulayıcılar geçersiz olur. Onları yeniden kurmanız gerekecek!</string>
     <string name="smscommunicator_otp_verification_ok">Tamam</string>
     <string name="smscommunicator_otp_verification_ivalid_size">GEÇERSİZ BOYUT!</string>
