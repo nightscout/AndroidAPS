@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Відскануйте код, щоб налаштувати OTP-коди AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Перевірте одноразовий пароль</string>
     <string name="smscommunicator_otp_reset_header">Скидання Authenticators</string>
+    <string name="smscommunicator_otp_install_info">На кожному телефоні послідовника встановіть застосунок Authenticator, що підтримує TOTP-токени згідно з RFC 6238. Популярні безкоштовні застосунки:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Скидаючи Authenticator, ви робите недійсними всі вже налаштовані Authenticators. Їх потрібно буде налаштувати знову!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">НЕПРАВИЛЬНА ДОВЖИНА!</string>
