@@ -50,7 +50,7 @@
     <string name="carelevo_state_disconnected_value">연결 끊김</string>
     <string name="carelevo_state_connected_value">연결됨</string>
     <string name="carelevo_overview_connect_btn_label">패치 연결</string>
-    <string name="carelevo_overview_pump_discard_btn_label">패치 종료</string>
+    <string name="carelevo_overview_pump_discard_btn_label">패치 폐기</string>
     <string name="carelevo_overview_pump_suspend_btn_label">주입 정지</string>
     <string name="carelevo_overview_pump_resume_btn_label">주입 재개</string>
     <string name="patch_prepare_dialog_title_insulin_amount">채운 인슐린 양 입력</string>
@@ -171,7 +171,7 @@
     <string name="alarm_feat_desc_unknown">알 수 없는 패치 오류입니다.</string>
     <!-- Action Buttons -->
     <string name="alarm_feat_btn_patch_discard">사용 종료</string>
-    <string name="alarm_feat_btn_patch_force_discard">강제 종료</string>
+    <string name="alarm_feat_btn_patch_force_discard">패치 폐기</string>
     <string name="alarm_feat_btn_resume_infusion">주입 재개</string>
     <!-- General Messages -->
     <string name="alarm_feat_msg_check_patch_connect">패치 연결 상태를 확인해 주세요.</string>
@@ -180,7 +180,7 @@
     <!--    notification -->
     <string name="alarm_notification_desc_warning_low_insulin">패치에 인슐린이 10 U 미만으로, 주입이 중단되었습니다. 사용 종료를 눌러 즉시 패치를 교체해 주세요.</string>
     <string name="alarm_notification_desc_warning_expired_patch">패치 사용 및 인슐린 주입이 중단되었습니다. 사용 종료를 눌러 즉시 패치를 교체해 주세요.</string>
-    <string name="alarm_notification_desc_warning_low_battery">패치 배터리가 부족하여 인슐린 주입이 중단되었습니다. 강제 종료를 눌러 즉시 패치를 교체해 주세요.</string>
+    <string name="alarm_notification_desc_warning_low_battery">패치 배터리가 부족하여 인슐린 주입이 중단되었습니다. [패치 폐기] 버튼을 눌러 즉시 패치를 교체해 주세요.</string>
     <string name="alarm_notification_desc_warning_invalid_temperature">인슐린 주입이 중단되었습니다. 즉시 적합한 온도(40℉–99℉, 약 4.4℃–37℃)로 이동하십시오.</string>
     <string name="alarm_notification_desc_warning_not_used_app">인슐린 주입이 중단되었습니다. 주입 재개 버튼을 눌러 기저 주입을 다시 시작해 보세요.</string>
     <string name="alarm_notification_desc_warning_incomplete_patch_setting">패치 적용 시간이 만료되었습니다. 사용 종료를 눌러 즉시 패치를 교체해 주세요.</string>
