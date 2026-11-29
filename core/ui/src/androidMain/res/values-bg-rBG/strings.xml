@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Незаписани промени</string>
     <string name="unsaved_changes_message">Има незаписани промени. Какво правим?</string>
     <string name="discard">Изхвърли</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Изхвърли</string>
     <string name="ic_dynamic_label_warning">Вашият алгоритъм може да изчислява IC динамично. Стойностите по-долу могат да се използват само като резерва при липсващи данни или само като отправна стойност</string>
     <string name="isf_dynamic_label_warning">Алгоритъмът може да направи динамична калкулация на ISF. /стойностите долу ще се използват като резерва при липсващи данни или само като рефентни</string>
     <string name="add_time_block">Добави времева част</string>
