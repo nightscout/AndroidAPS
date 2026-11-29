@@ -238,6 +238,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. 掃描代碼以設定 AAPS 的 OTP 代碼</string>
     <string name="smscommunicator_otp_step3_test_header">3. 測試一次性密碼</string>
     <string name="smscommunicator_otp_reset_header">重設驗證器</string>
+    <string name="smscommunicator_otp_install_info">在每台追蹤者智慧型手機上安裝支援 RFC 6238 TOTP 權杖的驗證器應用程式。常見的免費應用程式有：\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">重設驗證器後，所有已設定的驗證器都會失效。你必須重新設定！</string>
     <string name="smscommunicator_otp_verification_ok">確定</string>
     <string name="smscommunicator_otp_verification_ivalid_size">無效的大小！</string>
