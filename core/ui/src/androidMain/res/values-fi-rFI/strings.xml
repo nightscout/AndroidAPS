@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Tallentamattomia muutoksia</string>
     <string name="unsaved_changes_message">Sinulla on tallentamattomia muutoksia. Mitä haluat tehdä?</string>
     <string name="discard">Hylkää</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Hävitä</string>
     <string name="ic_dynamic_label_warning">Algoritmisi voi laskea IC:n dynaamisesti. Alla olevia arvoja voidaan käyttää vain varalla, jos tietoja puuttuu, tai pelkkänä vertailuarvona</string>
     <string name="isf_dynamic_label_warning">Algoritmisi voi laskea ISF:n dynaamisesti. Alla olevia arvoja käytetään vain varalla, jos tietoja puuttuu, tai pelkkänä viitearvona</string>
     <string name="add_time_block">Lisää aikajakso</string>
