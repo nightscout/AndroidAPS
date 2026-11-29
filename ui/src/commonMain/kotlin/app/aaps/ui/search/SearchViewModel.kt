@@ -5,8 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
+import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.ClientRole
@@ -55,7 +58,8 @@ class SearchViewModel(
     private val activePlugin: ActivePlugin,
     private val configBuilder: ConfigBuilder,
     private val config: Config,
-    private val preferences: Preferences
+    private val preferences: Preferences,
+    private val protectionCheck: ProtectionCheck
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState(history = loadHistory()))
@@ -87,13 +91,27 @@ class SearchViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** Toggle a plugin found in the search results. Single-select enabling raises the swap confirmation. */
+    /**
+     * Toggle a plugin found in the search results, both from its switch and from a tap on the row of a
+     * disabled plugin. Single-select enabling raises the swap confirmation.
+     *
+     * Switching a plugin is a settings change, so it asks for the settings password first, the same as
+     * the category screen in Configuration does before anything can be switched there.
+     */
     fun togglePlugin(plugin: PluginBase) {
         // Defense-in-depth for the SearchResults UI gate: a client must not change a synced single-select
         // selection (APS/Sensitivity/Smoothing/Calibration) while the master is offline, or below the admin role.
         if (config.AAPSCLIENT && plugin.getType().selectionSyncs && (!nsClient.masterReachable.value || !nsClient.clientRole.value.allows(ClientRole.Admin))) return
-        switchHandler.toggle(plugin, plugin.getType(), !plugin.isEnabled())
-        syncSwitchDialogs(switchHandler.dialogs.value)
+        // What the tap asked for, read now. The password prompt can stay open while the selection changes
+        // somewhere else, and the state read after it could then mean the opposite of the tap.
+        val enable = !plugin.isEnabled()
+        protectionCheck.requestProtection(ElementType.SETTINGS.protection) { result ->
+            if (result != ProtectionResult.GRANTED) return@requestProtection
+            // Already as the tap wanted, changed elsewhere during the prompt: nothing to switch.
+            if (plugin.isEnabled() == enable) return@requestProtection
+            switchHandler.toggle(plugin, plugin.getType(), enable)
+            syncSwitchDialogs(switchHandler.dialogs.value)
+        }
     }
 
     fun confirmPluginSwitch() {
