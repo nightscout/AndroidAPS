@@ -81,7 +81,17 @@ internal class FakeOnePlusGatt(
 
     override fun awaitNotify(timeoutMs: Long): ByteArray? = null
 
-    override fun awaitControlNotify(timeoutMs: Long): ByteArray? = null
+    /** What the sensor sends on Control, in order. */
+    val controlPackets = ArrayDeque<ByteArray>()
+
+    /** The sensor closes the link once [controlPackets] is empty, as at the end of a real cycle. */
+    var closeLinkWhenControlRunsOut = false
+
+    override fun awaitControlNotify(timeoutMs: Long): ByteArray? {
+        val packet = controlPackets.removeFirstOrNull()
+        if (packet == null && closeLinkWhenControlRunsOut) connected = false
+        return packet
+    }
 
     override fun awaitBackfillNotify(timeoutMs: Long): ByteArray? {
         val packet = backfillPackets.removeFirstOrNull()

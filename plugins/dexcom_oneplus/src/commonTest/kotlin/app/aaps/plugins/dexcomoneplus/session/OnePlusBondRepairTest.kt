@@ -2,6 +2,8 @@ package app.aaps.plugins.dexcomoneplus.session
 
 import app.aaps.plugins.dexcomoneplus.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomoneplus.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomoneplus.parse.OnePlusByteWriter
+import app.aaps.plugins.dexcomoneplus.parse.OnePlusFastCrc16
 import app.aaps.plugins.dexcomoneplus.reconnect.OnePlusReconnectPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -196,6 +198,65 @@ class OnePlusBondRepairTest {
 
         assertEquals(listOf(false), gatt.bondRemovalsWhileConnected)
         assertEquals(OnePlusBondRepairState.REPAIRING, session.bondRepairState())
+    }
+
+    /** A handshake with the saved key, accepted, with the link kept up; the session stops at call [stopAt]. */
+    private class AcceptedLinkUp(private val stopAt: Int) : OnePlusSessionAuth {
+
+        var calls = 0
+        lateinit var session: OnePlusBleSession
+
+        override fun authenticate(pairingCode: String, savedSharedKey: ByteArray?): AuthResult {
+            calls++
+            if (calls >= stopAt) session.stop("test done")
+            return AuthResult(ok = true, message = "keks_ok", sharedKey = ByteArray(16) { 1 })
+        }
+    }
+
+    /** One usable glucose packet on Control, as after the repair. */
+    private fun glucosePacket(): ByteArray {
+        val writer = OnePlusByteWriter(16)
+        writer.put(0x4f)
+        writer.put(0x00) // status
+        writer.putInt(1) // sequence
+        writer.putInt(100) // transmitter time
+        writer.putShort(120) // glucose, not display only
+        writer.put(0x06) // Ok
+        writer.put(0) // trend
+        writer.putShort(0) // predicted
+        val raw = writer.array()
+        val crc = OnePlusFastCrc16.calculate(raw, raw.size - 2)
+        raw[raw.size - 2] = crc[0]
+        raw[raw.size - 1] = crc[1]
+        return raw
+    }
+
+    @Test
+    fun `the repair notice goes as soon as the link is healthy, not at the end of the cycle`() {
+        val gatt = FakeOnePlusGatt().apply {
+            controlPackets.add(glucosePacket())
+            closeLinkWhenControlRunsOut = true
+        }
+        val auth = AcceptedLinkUp(stopAt = 2)
+        // Each reported state, with whether the link of the cycle was still up at that moment.
+        val reports = mutableListOf<Pair<OnePlusBondRepairState, Boolean>>()
+        val session = OnePlusBleSessionSkeleton(
+            gatt = gatt,
+            auth = auth,
+            reconnectPolicy = NoRetryPause,
+            profile = DeviceProfileRegistry.GenericFallback,
+            requestNewSensorStart = false,
+            beforeConnect = { _, _, _ -> OnePlusConnectPrep(advFresh = true) },
+            postCycleAdvGuardMs = 1L,
+            onBondRepair = { reports += it to gatt.connected },
+            initialBondRepair = OnePlusBondRepairState.REPAIRING,
+        )
+        auth.session = session
+
+        session.startWithPairingCode("AA:BB:CC:DD:EE:FF", "1234")
+
+        assertEquals(listOf(OnePlusBondRepairState.REPAIRING to false, OnePlusBondRepairState.NONE to true), reports)
+        assertEquals(OnePlusBondRepairState.NONE, session.bondRepairState())
     }
 
     private fun session(
