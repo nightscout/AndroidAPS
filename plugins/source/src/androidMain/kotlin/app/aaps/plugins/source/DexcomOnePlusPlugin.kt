@@ -929,11 +929,17 @@ class DexcomOnePlusPlugin @Inject constructor(
      * The user asks to repair a stale bond. The production session removes the bond after its
      * current link. Android then shows a pairing request at the next pairing, which the user must
      * accept.
+     *
+     * For the user the repair starts with the tap, so the screen and the notice say REPAIRING at
+     * once, even if the bond goes only up to one sensor cycle later. If the session does not remove
+     * the bond after all, it reports its state again and the button comes back.
      */
     fun requestBondRepair() {
         val driver = host.existingProductionDriver()
-        aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_BOND: repair asked driver=${driver != null}")
-        driver?.requestBondRepair()
+        aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_BOND: repair asked driver=${driver != null} state=${_bondRepair.value}")
+        if (driver == null || _bondRepair.value != OnePlusBondRepairState.BROKEN) return
+        driver.requestBondRepair()
+        onBondRepair(OnePlusBondRepairState.REPAIRING)
     }
 
     /**

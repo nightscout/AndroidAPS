@@ -19,6 +19,7 @@ import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorPrefs
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScanner
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScannerStub
+import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -259,6 +260,37 @@ class DexcomOnePlusPluginLifetimeTest : TestBase() {
 
         assertThat(asking.isReconnectWatchdogArmed()).isFalse()
         asking.onStop()
+    }
+
+    @Test
+    fun `a repair tap says REPAIRING at once, before the session removes the bond`() {
+        val asked = AtomicInteger(0)
+        val repairing = pluginWith(FakeHost(object : OnePlusCgmDriver by OnePlusCgmDriverStub() {
+            override fun requestBondRepair() {
+                asked.incrementAndGet()
+            }
+        }))
+        repairing.onBondRepair(OnePlusBondRepairState.BROKEN)
+
+        repairing.requestBondRepair()
+
+        assertThat(asked.get()).isEqualTo(1)
+        assertThat(repairing.bondRepair.value).isEqualTo(OnePlusBondRepairState.REPAIRING)
+    }
+
+    @Test
+    fun `a repair tap does nothing when the bond is not broken`() {
+        val asked = AtomicInteger(0)
+        val repairing = pluginWith(FakeHost(object : OnePlusCgmDriver by OnePlusCgmDriverStub() {
+            override fun requestBondRepair() {
+                asked.incrementAndGet()
+            }
+        }))
+
+        repairing.requestBondRepair()
+
+        assertThat(asked.get()).isEqualTo(0)
+        assertThat(repairing.bondRepair.value).isEqualTo(OnePlusBondRepairState.NONE)
     }
 
     /** A driver whose session never comes up, and which counts how often it was asked to resume. */
