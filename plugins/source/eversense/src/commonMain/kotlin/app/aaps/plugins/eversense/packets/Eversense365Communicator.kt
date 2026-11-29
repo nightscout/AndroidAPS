@@ -183,7 +183,8 @@ class Eversense365Communicator {
             link: EversenseLink,
             type: LogType,
             cursor: Int?,
-            limit: Int?
+            limit: Int?,
+            initialSince: Long?
         ): Eversense365UploadPage {
             val range = link.writePacket<GetLogRangePacket365.Response>(GetLogRangePacket365(type))
             if (range.rangeFrom < 0 || range.rangeTo < range.rangeFrom) throw EversenseWriteException("Invalid transmitter log range")
@@ -191,8 +192,18 @@ class Eversense365Communicator {
                 "365 DMS ${type.name} log retained record range: ${range.rangeFrom}–${range.rangeTo}"
             }
             val lastAvailable = minOf(range.rangeTo, limit ?: range.rangeTo)
-            val first = maxOf(range.rangeFrom.toLong(), (cursor?.toLong() ?: -1L) + 1)
-            if (lastAvailable == 0 || first > lastAvailable) return Eversense365UploadPage(lastAvailable)
+            if (lastAvailable == 0 || lastAvailable < range.rangeFrom) return Eversense365UploadPage(lastAvailable)
+            val first = when {
+                cursor != null                   -> maxOf(range.rangeFrom.toLong(), cursor.toLong() + 1)
+                initialSince == null             -> error("Missing initial DMS upload cutoff")
+                type == LogType.GLUCOSE          -> {
+                    // At most one glucose record per sampling interval. The uploader also checks each timestamp.
+                    val intervals = (PacketTime.nowMillis() - initialSince).coerceAtLeast(0) / SAMPLING_INTERVAL_MS
+                    maxOf(range.rangeFrom.toLong(), lastAvailable - intervals)
+                }
+                else                             -> firstCalibrationAtOrAfter(link, range.rangeFrom, lastAvailable, initialSince)
+            }
+            if (first > lastAvailable) return Eversense365UploadPage(lastAvailable)
             val end = minOf(lastAvailable.toLong(), first + LOG_PAGE_SIZE - 1).toInt()
             val start = first.toInt()
             if (type == LogType.CALIBRATIONS) {
@@ -214,6 +225,21 @@ class Eversense365Communicator {
                 EversenseCGMResult(it.valueInMgDl, it.datetime, it.trend, it.sensorId, it.rawResponseHex, it.recordNumber)
             }
             return Eversense365UploadPage(lastAvailable, last, glucose = readings)
+        }
+
+        // Calibration log entries follow record order but have no fixed cadence.
+        private suspend fun firstCalibrationAtOrAfter(link: EversenseLink, start: Int, end: Int, cutoff: Long): Long {
+            var low = start.toLong()
+            var high = end.toLong() + 1
+            while (low < high) {
+                val index = ((low + high) / 2).toInt()
+                val page = link.writePacket<GetCalibrationLogValuesPacket.Response>(GetCalibrationLogValuesPacket(index, index))
+                val record = page.calibrationHistory.firstOrNull { it.recordNumber == index }
+                    ?: throw EversenseWriteException("Missing transmitter calibration log record")
+                if (record.datetime < cutoff) low = index.toLong() + 1
+                else high = index.toLong()
+            }
+            return low
         }
 
         suspend fun fullSync(gatt: EversenseLink, preferences: EversenseStore, watchers: List<EversenseWatcher>, force: Boolean = false) {

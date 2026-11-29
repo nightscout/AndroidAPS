@@ -16,7 +16,8 @@ internal data class Eversense365UploadCursor(
     val glucose: Int? = null,
     val calibration: Int? = null,
     val lastSuccess: Long = 0,
-    val lastAttempt: Long = 0
+    val lastAttempt: Long = 0,
+    val initialSince: Long? = null
 )
 
 internal data class EversenseCloudUploadStatus(

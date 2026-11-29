@@ -73,7 +73,8 @@ internal class Eversense365CloudSync(
         if (store == null || serial.isBlank() || !driver.isConnected()) return report(EversenseCloudUploadStatus.Issue.DISCONNECTED)
         val wall = now()
         if (cursor.lastAttempt != 0L && wall - cursor.lastAttempt in 0 until EversenseCloudUploader.HOUR_MS) return report()
-        if (!persist(cursor.copy(lastAttempt = wall))) return
+        val initialSince = cursor.initialSince ?: (wall - 6 * EversenseCloudUploader.HOUR_MS)
+        if (!persist(cursor.copy(lastAttempt = wall, initialSince = initialSince))) return
 
         try {
             var sent = false
@@ -81,15 +82,20 @@ internal class Eversense365CloudSync(
                 for (type in listOf(LogType.GLUCOSE, LogType.CALIBRATIONS)) {
                     var limit: Int? = null
                     var record = if (type == LogType.GLUCOSE) cursor.glucose else cursor.calibration
+                    val since = initialSince.takeIf { record == null }
                     do {
                         currentCoroutineContext().ensureActive()
                         if (!enabled()) return@withTimeout EversenseCloudUploadStatus.Issue.DISABLED
                         if (!driver.hasInternet()) return@withTimeout EversenseCloudUploadStatus.Issue.OFFLINE
                         if (!driver.isConnected() || driver.getCurrentState().transmitterSerialNumber != serial)
                             return@withTimeout EversenseCloudUploadStatus.Issue.DISCONNECTED
-                        val page = driver.read365UploadPage(serial, type, record, limit)
-                        limit = page.lastAvailable
-                        val end = page.lastRecord ?: break
+                        val rawPage = driver.read365UploadPage(serial, type, record, limit, since)
+                        limit = rawPage.lastAvailable
+                        val end = rawPage.lastRecord ?: break
+                        val page = if (since == null) rawPage else rawPage.copy(
+                            glucose = rawPage.glucose.filter { it.datetime >= since },
+                            calibrations = rawPage.calibrations.filter { it.datetime >= since }
+                        )
                         val hasData = page.glucose.isNotEmpty() || page.calibrations.isNotEmpty()
                         if (hasData) {
                             if (!uploadPage(store, state, page)) return@withTimeout EversenseCloudUploadStatus.Issue.REJECTED

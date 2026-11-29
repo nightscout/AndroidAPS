@@ -32,6 +32,8 @@ class Eversense365CloudSyncTest {
     private val driver: EversenseDriver = mock()
     private var now = 1_800_000_000_000L
 
+    private val initialSince = now - 6 * EversenseCloudUploader.HOUR_MS
+
     private fun driverReady() {
         whenever(driver.getCurrentState()).thenReturn(state)
         whenever(driver.cloudStore()).thenReturn(prefs)
@@ -52,11 +54,11 @@ class Eversense365CloudSyncTest {
 
     @Test fun pagesResumeFromTheLastAcceptedRecord() = runTest {
         driverReady()
-        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null)).thenReturn(page(40))
-        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, 42)).thenReturn(page(42))
-        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, null)).thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince)).thenReturn(page(40))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, 42, initialSince)).thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, null, null)).thenReturn(page(42))
         val calibration = CalibrationHistoryItem(now, 110, CalibrationFlag.ACTUALLY_USED_FOR_CALIBRATION, 12)
-        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null))
+        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince))
             .thenReturn(Eversense365UploadPage(12, 12, calibrations = listOf(calibration)))
         var acceptSecond = false
         val attempts = mutableListOf<Int?>()
@@ -87,6 +89,37 @@ class Eversense365CloudSyncTest {
         assertNull(status.value.issue)
     }
 
+    @Test fun theFirstUploadFiltersOldRecordsAndKeepsItsCutoffForRetries() = runTest {
+        driverReady()
+        val glucose = page(42).glucose.single()
+        val calibration = CalibrationHistoryItem(initialSince, 110, CalibrationFlag.ACTUALLY_USED_FOR_CALIBRATION, 12)
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince))
+            .thenReturn(page(42).copy(glucose = listOf(glucose.copy(datetime = initialSince - 1, recordNumber = 41), glucose)))
+        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince))
+            .thenReturn(Eversense365UploadPage(12, 12, calibrations = listOf(calibration.copy(datetime = initialSince - 1, recordNumber = 11), calibration)))
+
+        var accept = false
+        val uploads = mutableListOf<Eversense365UploadPage>()
+        val sync = Eversense365CloudSync(
+            driver, AAPSLoggerTest(), { true }, { now }, "test",
+            uploadPage = { _, _, upload ->
+                uploads.add(upload)
+                accept
+            },
+            publishMetadata = { _, _ -> }
+        )
+        sync.syncHour()
+        assertNull(cursor()?.glucose)
+        assertEquals(initialSince, cursor()?.initialSince)
+        now += EversenseCloudUploader.HOUR_MS
+        accept = true
+        sync.syncHour()
+        assertEquals(listOf(glucose, glucose), uploads.flatMap { it.glucose })
+        assertEquals(listOf(calibration), uploads.flatMap { it.calibrations })
+        assertEquals(42, cursor()?.glucose)
+        assertEquals(12, cursor()?.calibration)
+    }
+
     @Test fun offlineOrDisconnectedDoesNotReadTheTransmitterLog() = runTest {
         driverReady()
         val sync = Eversense365CloudSync(
@@ -102,7 +135,7 @@ class Eversense365CloudSyncTest {
         whenever(driver.isConnected()).thenReturn(false)
         sync.syncHour()
         assertEquals(EversenseCloudUploadStatus.Issue.DISCONNECTED, status.value.issue)
-        verify(driver, never()).read365UploadPage(eq("365001"), eq(LogType.GLUCOSE), anyOrNull(), anyOrNull())
+        verify(driver, never()).read365UploadPage(eq("365001"), eq(LogType.GLUCOSE), anyOrNull(), anyOrNull(), anyOrNull())
         assertNull(cursor())
     }
 }

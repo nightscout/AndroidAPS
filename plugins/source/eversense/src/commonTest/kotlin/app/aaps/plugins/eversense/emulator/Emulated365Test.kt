@@ -9,6 +9,7 @@ import app.aaps.plugins.eversense.RecordingWatcher
 import app.aaps.plugins.eversense.advance
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.models.EversenseSecureState
+import app.aaps.plugins.eversense.packets.e365.LogType
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.util.EversenseCrypto365Util
 import app.aaps.plugins.eversense.util.StorageKeys
@@ -22,6 +23,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -87,6 +89,21 @@ class Emulated365Test {
         assertEquals(85, state.batteryPercentage)
         assertEquals("D3650001", state.transmitterName)
         assertEquals("E0123456789ABCDE", state.sensorSerialNumber)
+    }
+
+    @Test fun theFirst365UploadStartsInTheLastSixHoursOfTheGlucoseLog() = run { rig ->
+        rig.driver.start()
+        advance(10_000)
+        val serial = rig.driver.getCurrentState().transmitterSerialNumber
+        val cutoff = START - 6.hours.inWholeMilliseconds
+        val first = rig.driver.read365UploadPage(serial, LogType.GLUCOSE, null, null, cutoff)
+
+        assertEquals(first.lastAvailable - 72, first.glucose.first().recordNumber)
+        assertEquals(20, first.glucose.size)
+        assertTrue(first.glucose.all { it.datetime >= cutoff })
+
+        val resumed = rig.driver.read365UploadPage(serial, LogType.GLUCOSE, first.lastAvailable - 100, null, null)
+        assertEquals(first.lastAvailable - 99, resumed.glucose.first().recordNumber)
     }
 
     @Test fun theKeepAliveBringsTheNextReadingWhenThePollingWindowEnds() = run { rig ->

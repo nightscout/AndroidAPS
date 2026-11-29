@@ -166,11 +166,17 @@ class EversenseDriver internal constructor(
 
     internal val cloudUploadStatus = MutableStateFlow(EversenseCloudUploadStatus())
 
-    internal suspend fun read365UploadPage(serial: String, type: LogType, cursor: Int?, limit: Int?): Eversense365UploadPage =
+    internal suspend fun read365UploadPage(
+        serial: String,
+        type: LogType,
+        cursor: Int?,
+        limit: Int?,
+        initialSince: Long?
+    ): Eversense365UploadPage =
         withReadySession(ALARM_SETTINGS_TIMEOUT) {
             if (!is365 || getCurrentState().transmitterSerialNumber != serial)
                 throw EversenseWriteException("The transmitter changed during the cloud upload")
-            Eversense365Communicator.readUploadPage(this, type, cursor, limit)
+            Eversense365Communicator.readUploadPage(this, type, cursor, limit, initialSince)
         }
 
     fun getCurrentState(): EversenseState = JSON.decodeFromString<EversenseState>(preferences.getString(StorageKeys.STATE, null) ?: "{}")

@@ -218,7 +218,7 @@ internal fun EversenseStatusContent(
         )
         if (paired && onAccount != null) add(EversenseActionRow(lastUpload, state.lastCloudUpload, null))
         if (onAccount != null) add(EversenseActionRow(documentation, "") {
-            uriHandler.openUri("https://github.com/nightscout/AndroidAPS/blob/dev41/plugins/source/eversense/README.md")
+            uriHandler.openUri("https://github.com/nightscout/AndroidAPS/blob/dev/plugins/source/eversense/README.md")
         })
     }
 

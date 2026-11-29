@@ -1,7 +1,5 @@
 # Eversense plugin: architecture and behavior
 
-The [historical Android screenshots](docs/screenshots/README.md) document the original Eversense UI on the master branch.
-
 
 How the Eversense E3 and 365 driver in this module works: who owns what, how data flows, what happens on a failure,
 and what is not known yet. It is not a claim that every transmitter and firmware works.
@@ -263,6 +261,9 @@ The status row is refreshed at each full sync. Its editor uses the ready Bluetoo
 
 The plugin checks every hour. The 365 reads its retained glucose and calibration ranges when online and connected.
 Each request takes up to 20 records. The range reported at the start of each pass bounds that pass.
+Without an acknowledged position, each stream starts six hours before the first eligible upload attempt.
+The cutoff is kept for retries. Signing out clears the account's positions and cutoff. This avoids replaying
+the full transmitter log without relying on DMS to deduplicate the initial upload.
 DMS receives the raw glucose record and the sensor ID from the transmitter. Glucose and calibration streams keep
 separate acknowledged record positions per transmitter. Each position advances only after DMS accepts a page.
 A failed request leaves the page eligible for the next hour. No 365 payload queue or sent-reading history is stored.
@@ -271,7 +272,8 @@ Glucose recovered for the local AAPS graph uses its own record position and dedu
 Cloud uploads do not insert anything into the local glucose database. AAPS sends only its name and version as app metadata.
 
 The E3 still queues live readings because the driver does not read its history. Its queue is bounded to seven days
-and 2,016 entries and is excluded from settings exports.
+and 2,016 entries and is excluded from settings exports. E3 sends live readings in PutDeviceEvents.
+The previous upload code passed a calibration list for E3, but only 365 populated that list from its transmitter log.
 
 On one Eversense 365, a log from 29 November 2026 reported glucose records 1 through 6,488. At five-minute intervals
 that is about 22.5 days of samples. The retained range depends on the transmitter. The driver reads the range rather
