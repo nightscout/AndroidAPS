@@ -118,6 +118,18 @@ class EversenseStatusViewModelTest {
         ).inOrder()
     }
 
+    @Test fun placementSignalDisplayStaysWithinPercentRange() {
+        connection.value = ConnectionState.READY
+        state.lastSync = 1_000L
+        state.sensorSignalStrength = 153
+        assertThat(viewModel().row("eversense_signal").value)
+            .isEqualTo("eversense_signal_value(eversense_signal_excellent,units_format_percent(100))")
+
+        state.sensorSignalStrength = -1
+        assertThat(viewModel().row("eversense_signal").value)
+            .isEqualTo("eversense_signal_value(eversense_signal_none,units_format_percent(0))")
+    }
+
     /** The banner follows the link, in words every language has, and no emoji. */
     @Test fun theBannerFollowsTheLink() {
         val viewModel = viewModel()

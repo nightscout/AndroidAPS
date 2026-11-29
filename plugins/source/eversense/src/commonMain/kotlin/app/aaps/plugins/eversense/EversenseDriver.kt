@@ -421,7 +421,7 @@ class EversenseDriver internal constructor(
             aapsLogger.info(LTag.BGSOURCE, "Triggering full sync on user request")
             if (is365) {
                 Eversense365Communicator.fullSync(this, preferences, watchers.value, force)
-                Eversense365Communicator.readGlucose(this, preferences, watchers.value)
+                read365Glucose()
             } else {
                 EversenseE3Communicator.fullSync(this, preferences, watchers.value, force)
                 EversenseE3Communicator.readGlucose(this, preferences, watchers.value)
