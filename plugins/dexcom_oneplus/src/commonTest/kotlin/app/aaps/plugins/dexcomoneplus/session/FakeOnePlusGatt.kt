@@ -65,8 +65,12 @@ internal class FakeOnePlusGatt(
 
     override fun createBond(): Boolean = true
 
+    /** What [removeBond] answers. When false, the bond stays. */
+    var removeBondWorks = true
+
     override fun removeBond(): Boolean {
         bondRemovalsWhileConnected += connected
+        if (!removeBondWorks) return false
         bonded = false
         return true
     }

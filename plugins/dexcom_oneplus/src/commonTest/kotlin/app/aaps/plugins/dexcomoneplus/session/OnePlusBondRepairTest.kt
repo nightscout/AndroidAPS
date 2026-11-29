@@ -128,7 +128,8 @@ class OnePlusBondRepairTest {
         val gatt = FakeOnePlusGatt()
         // Asked during the first cycle: after it the state is still NONE (one stale cycle only).
         val auth = AcceptedThenDropped(gatt, repairAt = 1, stopAt = 3)
-        val session = session(gatt, auth)
+        val states = mutableListOf<OnePlusBondRepairState>()
+        val session = session(gatt, auth, states = states)
         auth.session = session
 
         session.startWithPairingCode("AA:BB:CC:DD:EE:FF", "1234")
@@ -136,6 +137,23 @@ class OnePlusBondRepairTest {
         // The request was dropped, not kept for later: BROKEN came after it, and still no removal.
         assertEquals(OnePlusBondRepairState.BROKEN, session.bondRepairState())
         assertEquals(emptyList(), gatt.bondRemovalsWhileConnected)
+        // NONE was said again when the request was dropped: the app showed REPAIRING from the tap.
+        assertEquals(listOf(OnePlusBondRepairState.NONE, OnePlusBondRepairState.NONE, OnePlusBondRepairState.BROKEN), states)
+    }
+
+    @Test
+    fun `a bond that could not be removed is reported broken again`() {
+        val gatt = FakeOnePlusGatt().apply { removeBondWorks = false }
+        val auth = RefusedLinkUp(repairAt = 1, stopAt = 2)
+        val states = mutableListOf<OnePlusBondRepairState>()
+        val session = session(gatt, auth, initial = OnePlusBondRepairState.BROKEN, states = states)
+        auth.session = session
+
+        session.startWithPairingCode("AA:BB:CC:DD:EE:FF", "1234")
+
+        // Once at start, once after the failed removal, so the Repair button comes back.
+        assertEquals(listOf(OnePlusBondRepairState.BROKEN, OnePlusBondRepairState.BROKEN), states)
+        assertEquals(OnePlusBondRepairState.BROKEN, session.bondRepairState())
     }
 
     /** Every handshake fails while the link stays up, as after a failed cycle that is not the stale case. */
