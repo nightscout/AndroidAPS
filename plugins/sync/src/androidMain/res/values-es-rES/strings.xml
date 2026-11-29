@@ -237,6 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Escanea el código para configurar los códigos OTP de AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Probar la contraseña de un solo uso (OTP)</string>
     <string name="smscommunicator_otp_reset_header">Restablecer autenticadores</string>
+    <string name="smscommunicator_otp_install_info">En cada teléfono de seguidor (follower), instala una aplicación de autenticación que admita tokens TOTP RFC 6238. Las aplicaciones gratuitas más populares son:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Al restablecer el autenticador, todos los autenticadores ya aprovisionados dejarán de ser válidos. ¡Tendrá que configurarlos de nuevo!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">¡TAMAÑO INVÁLIDO!</string>
