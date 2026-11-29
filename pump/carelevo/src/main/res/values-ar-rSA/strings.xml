@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">Carelevo</string>
+    <string name="carelevo_description">دمج المضخة لمضخة Carelevo</string>
     <string name="carelevo_alarm_channel_name">تنبيهات Carelevo</string>
     <string name="carelevo_alarm_channel_description">إشعارات تنبيهات المضخة اللاصقة Carelevo</string>
     <string name="common_btn_ok">موافق</string>
@@ -75,6 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">إعداد إشعار انخفاض الأنسولين</string>
     <string name="carelevo_patch_expiration_reminders_title_value">إعداد إشعار استخدام المضخة اللاصقة</string>
     <string name="carelevo_title_fill_insulin">تعبئة المضخة اللاصقة بالأنسولين</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">قم بتعبئة المضخة اللاصقة بالأنسولين (%1$d–%2$d وحدة) مع مراعاة مدة الاستخدام (حتى 168 ساعة). ثم انقر فوق [التالي] وأدخل كمية الأنسولين التي قمت بتعبئتها.</string>
     <string name="carelevo_patch_step_1">الخطوة 1.</string>
     <string name="carelevo_patch_step_2">الخطوة 2.</string>
     <string name="carelevo_patch_step_3">الخطوة 3.</string>
@@ -92,6 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">تطهير موقع تركيب المضخة اللاصقة</string>
     <string name="carelevo_patch_attach_step1_desc">قم بالتنظيف جيداً باستخدام مسحة كحولية.</string>
     <string name="carelevo_patch_attach_step2_title">إزالة شريط الحماية الخلفي</string>
+    <string name="carelevo_patch_attach_step2_desc">انزع شريط الحماية الخلفي عن الجهة اللاصقة من المضخة اللاصقة.</string>
     <string name="carelevo_patch_attach_step3_title">تركيب المضخة اللاصقة</string>
     <string name="carelevo_patch_attach_step3_desc">الصق المضخة اللاصقة على بشرتك مع جعل النقطة المحددة متجهة لأعلى.</string>
     <string name="carelevo_patch_attach_step4_desc">بعد لصق المضخة اللاصقة، اضغط على التالي.</string>
@@ -108,6 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">إلغاء عملية تفعيل المضخة اللاصقة؟</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">الضغط على زر [موافق] سيؤدي إلى تجاهل ما قمت بإدخاله.</string>
     <string name="carelevo_dialog_patch_connect_message_title">إذا كانت المضخة اللاصقة المكتشفة أدناه صحيحة، يرجى النقر فوق زر \"تأكيد\".</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">تم إدخال الإبرة. قم بإزالة أداة التركيب.</string>
     <string name="carelevo_dialog_connect_detached">تمت إزالة أداة التركيب</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">اضغط على المقابض الموجودة على جانبي أداة التركيب لفصلها عن المضخة اللاصقة،\nثم اضغط على زر `تمت إزالة أداة التركيب`. سيبدأ ضخ الأنسولين.</string>
     <!-- Connection -->
