@@ -95,12 +95,12 @@
     <string name="medtrum_deactivate_pump_confirm">Bạn có chắc chắn không? Hành động này không thể hoàn tác!!</string>
     <string name="press_next_or_cancel">Nhấn <b>Tiếp theo</b> để hủy kích hoạt hoặc <b>Hủy</b> để quay về màn hình chính.</string>
     <string name="deactivating_pump">Đang hủy kích hoạt Patch. Vui lòng chờ.</string>
-    <string name="deactivating_error">Hủy kích hoạt thất bại, nhấn <b>Bỏ qua</b> để quên Patch.</string>
+    <string name="deactivating_error">Hủy kích hoạt thất bại, nhấn <b>Loại bỏ</b> để quên Patch.</string>
     <string name="retract_needle">Rút kim. Tháo Patch khỏi cơ thể.</string>
     <string name="remove_base_discard_patch">Tháo pump base và xử lý Patch đã dùng đúng cách.</string>
     <string name="press_next_or_OK">Nhấn <b>ĐỒNG Ý</b> để quay về màn hình chính. Nhấn <b>Tiếp theo</b> để bắt đầu kích hoạt Patch mới.</string>
     <string name="activation_in_progress">Rất tiếc! Đã xảy ra lỗi, có vẻ như một quá trình kích hoạt khác đang diễn ra.</string>
-    <string name="press_retry_or_discard">Nhấn <b>Tiếp theo</b> để tiếp tục kích hoạt hoặc <b>Bỏ qua</b> để đặt lại trạng thái kích hoạt.</string>
+    <string name="press_retry_or_discard">Nhấn <b>Tiếp theo</b> để tiếp tục kích hoạt hoặc <b>Loại bỏ</b> để đặt lại trạng thái kích hoạt.</string>
     <string name="reading_activation_status">Vui lòng chờ, đang đọc trạng thái kích hoạt từ Bơm.</string>
     <!-- settings-->
     <string name="alarm_setting_title">Cài đặt cảnh báo</string>

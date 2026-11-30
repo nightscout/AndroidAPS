@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Toon complicatie 3</string>
     <string name="pref_show_complication4">Toon complicatie 4</string>
     <string name="pref_show_complication5">Toon complicatie 5</string>
-    <string name="default_custom_watchface_comment">Standaardwijzerplaat, druk op EXPORT WATCHFACE om een sjabloon te genereren</string>
-    <string name="default_custom_watchface_external_comment">Standaardwijzerplaat inclusief externe weergaven voor volgers, druk op EXPORT WATCHFACE om een sjabloon te genereren</string>
+    <string name="default_custom_watchface_comment">Standaardwijzerplaat, tik op EXPORTEER SJABLOON om een sjabloon te genereren</string>
+    <string name="default_custom_watchface_external_comment">Standaardwijzerplaat inclusief externe weergaven voor volgers, tik op EXPORTEER SJABLOON om een sjabloon te genereren</string>
     <string name="wear_default_watchface">Standaardwijzerplaat</string>
     <string name="wear_more_watchfaces">Meer wijzerplaten</string>
     <string name="temp_basal_absolute_rate">%1$.2f E/u @%2$s %3$d/%4$d\'</string>

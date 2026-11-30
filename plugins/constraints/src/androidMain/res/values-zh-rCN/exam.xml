@@ -26,7 +26,7 @@
     <string name="objectives_notesettings">你不需要导出你的设置，只要你对它们做了记录。</string>
     <string name="objectives_afterobjective">在实现一个目标后导出您的设置。</string>
     <string name="objectives_afterchange">在更改您的任何设置后导出您的设置。</string>
-    <string name="objectives_afterinitialsetup">在您完成初始化并设置了您的偏好选项后导出您的设置。</string>
+    <string name="objectives_afterinitialsetup">在您完成初始设置并设置好首选项后，导出您的设置。</string>
     <string name="objectives2_maintenance">使用维护菜单导出您的本地设置。</string>
     <string name="objectives2_internalstorage">您的设置文件保存在手机上所选的 AAPS 文件夹内的 \"preferences\" 文件夹中。</string>
     <string name="objectives2_cloud">将您的首选项文件复制到手机以外的安全位置(如使用云盘，用数据线传到计算机，电子邮箱等等)</string>
@@ -54,7 +54,7 @@
     <string name="exercise_setunchanged">让你的血糖目标保持不变。</string>
     <string name="exercise_15g">等血糖值低于你的低血糖警戒线之后，吃15克速升的活性碳水合物。</string>
     <string name="exercise_hint1">https://wiki.aaps.app/zh-cn/latest/DailyLifeWithAaps/TempTargets.html</string>
-    <string name="basaltest_label">Basal基础率，ISF胰岛素敏感系数，I:C或ICR碳水化合物系数的测试</string>
+    <string name="basaltest_label">基础率、ISF 和碳水系数（I:C）测试</string>
     <string name="basaltest_when">什么时候需要修订这些值？</string>
     <string name="basaltest_beforeloop">在开始闭环之前。</string>
     <string name="basaltest_havingregularhighlow">当经常出现高血糖或低血糖时。</string>
@@ -70,7 +70,7 @@
     <string name="prerequisites_hint1">https://wiki.aaps.app/zh-cn/latest/Getting-Started/ComponentOverview.html</string>
     <string name="prerequisites2_label">先决条件</string>
     <string name="prerequisites2_what">搭建并使用 AAPS 必不可少的条件是什么？</string>
-    <string name="prerequisites2_profile">经过验证的配置文件数值（基础率、ISF、I:C 比值）以及胰岛素数值（DIA）。</string>
+    <string name="prerequisites2_profile">经过验证的配置文件数值（基础率、ISF、I:C 碳水系数）以及胰岛素数值（DIA）。</string>
     <string name="prerequisites2_device">兼容的Android 设备 (例如：手机、安卓原生系统手表，或平板电脑)。</string>
     <string name="prerequisites2_internet">AAPS需要互联网连接才能启用闭环功能。</string>
     <string name="prerequisites2_supportedcgm">一台安装了动态血糖监测应用或兼容软件的手机/设备，用于接收血糖数据。</string>
@@ -99,9 +99,9 @@
     <string name="insulin_humalog">优泌乐®赖脯胰岛素</string>
     <string name="insulin_actrapid">诺和灵®/优泌林 R®/\"常规\"人胰岛素。</string>
     <string name="insulin_hint1">https://wiki.aaps.app/zh-cn/latest/SettingUpAaps/ConfigBuilder.html#config-builder-insulin</string>
-    <string name="sensitivity_label">敏感度插件</string>
+    <string name="sensitivity_label">灵敏度插件</string>
     <string name="sensitivity_adjust">灵敏度插件允许AAPS临时调整胰岛素敏感度的短暂变化(例如激素变化或与输液部位吸收相关的问题)。</string>
-    <string name="sensitivity_edit">灵敏度插件为用户提供basal基础率，I:C碳水化合物系数和ISF胰岛素敏感系数的更改建议，可用来编辑配置文件。</string>
+    <string name="sensitivity_edit">灵敏度插件会向用户建议基础率、碳水系数（I:C）和 ISF 的修改，可用于编辑配置文件。</string>
     <string name="sensitivity_cannula">记录输注导管更换会将Autosens比率重置回100%。</string>
     <string name="sensitivity_time">一些插件选项具有可配置的时间范围，可由用户设置。</string>
     <string name="sensitivity_hint1">https://wiki.aaps.app/zh-cn/latest/DailyLifeWithAaps/SensitivityDetectionAndCob.html</string>
@@ -109,12 +109,12 @@
     <string name="wrongcarbs_label">碳水化合物输入错误</string>
     <string name="wrongcarbs_whattodo">如果您输入了不正确的碳水化合物，该怎么办?</string>
     <string name="wrongcarbs_treatmentstab">在治疗历史中删除错误的条目，并输入正确的碳水化合物数值。</string>
-    <string name="wrongcarbs_addinsulin">使用‘预充/加注’菜单进行胰岛素大剂量输注。</string>
+    <string name="wrongcarbs_addinsulin">使用“充盈/填充”菜单输注胰岛素大剂量。</string>
     <string name="wrongcarbs_donothing">什么都不做-AAPS将进行适当的调整。</string>
     <string name="wrongcarbs_bolus">使用‘治疗’菜单中的‘胰岛素’按钮进行胰岛素大剂量输注。</string>
     <string name="wronginsulin_label">胰岛素输注/记录错误</string>
     <string name="wronginsulin_whattodo">如果实际输注的胰岛素少于泵历史记录显示的量（例如因管路堵塞、套管失效或淋浴后忘记重新连接泵），您应该怎么做？</string>
-    <string name="wronginsulin_careportal">从Nightscout护理门户删除胰岛素数据，将其从泵的历史记录中删除。</string>
+    <string name="wronginsulin_careportal">从 Nightscout 护理记录中删除胰岛素数据，以将其从泵历史记录中移除。</string>
     <string name="wronginsulin_compare">比较AAPS和泵历史记录中的值(如果泵支持此功能)。</string>
     <string name="wronginsulin_prime">通过注射器或胰岛素笔输注你计算出的“遗漏”胰岛素的一部分。</string>
     <string name="cob_label">活性碳水化合物 (COB)</string>
@@ -143,7 +143,7 @@
     <string name="breadgrams_hint1">https://wiki.aaps.app/zh-cn/latest/DailyLifeWithAaps/AapsScreens.html#aaps-screens-bolus-wizard</string>
     <string name="breadgrams_hint2">https://wiki.aaps.app/zh-cn/latest/SettingUpAaps/YourAapsProfile.html</string>
     <string name="extendedcarbs_label">扩展碳水化合物</string>
-    <string name="extendedcarbs_handling">你能使用碳水时间偏移功能 (扩展碳水化合物) 做什么？</string>
+    <string name="extendedcarbs_handling">扩展碳水（eCarbs）可以用来做什么？</string>
     <string name="extendedcarbs_future">计划今后的碳水化合物，可以在未来一段时间内分布碳水值(类似于在一段时间内分配胰岛素的扩展大剂量功能)。</string>
     <string name="extendedcarbs_free">用于记录你希望对 AAPS 隐藏的‘自由’运动碳水（不计入计算）。</string>
     <string name="extendedcarbs_fat">通过扩展碳水化合物(将来分发统计) 可以帮助AAPS 处理高脂肪/蛋白质的饮食。</string>
@@ -161,20 +161,20 @@
     <string name="isf_increasingvalue">提高ISF值将导致更多的胰岛素输注，以消化特定数量的碳水化合物。</string>
     <string name="isf_decreasingvalue">降低ISF值会导致更多的胰岛素输注，用于纠正高于目标的血糖值。</string>
     <string name="isf_noeffect">当血糖水平低于目标值时，提高或降低ISF对胰岛素输注没有影响。</string>
-    <string name="isf_preferences">胰岛素敏感系数ISF应该在AAPS 首选项配置中输入。</string>
+    <string name="isf_preferences">ISF 应在 AAPS 首选项中输入。</string>
     <string name="isf_hint1">https://wiki.aaps.app/zh-cn/latest/SettingUpAaps/YourAapsProfile.html</string>
-    <string name="ic_multiple">在个人配置文件中可以使用一个以上的I:C比率。</string>
-    <string name="ic_isf">如果你在个人配置文件中修改了你的胰岛素敏感系数ISF，你也应该经常改变你的I:C比率。</string>
+    <string name="ic_multiple">配置文件中的碳水系数（I:C）可以使用多个值。</string>
+    <string name="ic_isf">如果您修改了配置文件中的 ISF，也应该始终同时修改碳水系数（I:C）。</string>
     <string name="ic_label_exam">胰岛素与碳水化合物的比率(I:C比率)</string>
-    <string name="ic_increasingvalue">对于定量的碳水化合物，更高的I:C比率会导致胰岛素输注减少。</string>
-    <string name="ic_decreasingvalue">对于定量的碳水化合物，更低的I:C比率会导致胰岛素输注减少。</string>
+    <string name="ic_increasingvalue">碳水化合物量相同时，碳水系数（I:C）越高，输注的胰岛素越少。</string>
+    <string name="ic_decreasingvalue">碳水化合物量相同时，碳水系数（I:C）越低，输注的胰岛素越少。</string>
     <string name="ic_hint1">https://wiki.aaps.app/zh-cn/latest/SettingUpAaps/YourAapsProfile.html</string>
     <string name="profileswitch_label">配置文件切换</string>
     <string name="profileswitch_pctwillchange">当指定一个90%的配置文件切换时，哪些答案是正确的？</string>
     <string name="profileswitch_basallower">基础率会降低10%。</string>
     <string name="profileswitch_isfhigher">胰岛素敏感系数ISF值将提高10%。</string>
-    <string name="profileswitch_iclower">胰岛素与碳水化合物的比率I:C比率的值将降低10%。</string>
-    <string name="profileswitch_unchanged">胰岛素敏感系数ISF和胰岛素碳水比率I:C将保持不变。</string>
+    <string name="profileswitch_iclower">碳水系数（I:C）的值将降低 10%。</string>
+    <string name="profileswitch_unchanged">ISF 和碳水系数（I:C）将保持不变。</string>
     <string name="profileswitch_hint1" formatted="false">https://wiki.aaps.app/zh-cn/latest/DailyLifeWithAaps/ProfileSwitch-ProfilePercentage.html</string>
     <string name="profileswitch2_label">配置文件切换</string>
     <string name="profileswitch2_pctwillchange">当指定一个120%的配置文件切换时，哪些答案是正确的？</string>
@@ -190,15 +190,14 @@
     <string name="profileswitchtime_100">请执行高于100%的配置文件切换。</string>
     <string name="profileswitchtime_hint1">https://wiki.aaps.app/zh-cn/latest/DailyLifeWithAaps/ProfileSwitch-ProfilePercentage.html</string>
     <string name="profileswitch4_label">修改配置文件</string>
-    <string name="profileswitch4_rates">Basal基础率，ISF胰岛素敏感系数，I:C碳水化合物系数等，应该在配置文件中设定。</string>
+    <string name="profileswitch4_rates">基础率、ISF、碳水系数（I:C）等应在配置文件中设置。</string>
     <string name="profileswitch4_internet">激活对Nightscout配置文件的更改，需要您的AAPS 手机启用互联网连接。</string>
     <string name="profileswitch4_sufficient">编辑配置文件进行参数的修改，足以适应任何变化。</string>
     <string name="profileswitch4_multi">可以设置和选择多个配置文件，以适应不断变化的环境(例如激素变化、轮班工作、工作日/周末生活方式)。</string>
     <string name="other_medication_label">其他药物。请阅读下面的声明，然后勾选接受声明。</string>
     <string name="other_medication_text">AAPS通过降低基础率或暂停胰岛素泵来提高血糖值。而SGLT2抑制剂类药物(格列氟嗪) 可防止血糖升高，因此可能会导致危险的胰岛素缺乏DKA症状。\n常见的品牌包括: Invokana卡格列净®, Forxiga达格列净®, Jardiance恩格列净®, Steglatro埃格列净®, Suglat伊格列净L-脯氨酸®, Apleway®, Deberza托格列净®, Synjardy恩格列净/二甲双胍®, Vokanamet卡格列净/速释二甲双胍®, Xigduo达格列净/缓释型盐酸二甲双胍®.\n\n我在此承诺，不会在使用AAPS 时服用此类药物，保证在使用此类药物前停用闭环。</string>
     <string name="concentration_feature_label">胰岛素浓度管理</string>
-    <string name="u200_with_profile">在 AAPS 支持胰岛素浓度设置之前，用户通过将配置设为 50% 来让所有数值减半，从而使用 U200 胰岛素。
-在这种设置下，哪些说法是正确的？</string>
+    <string name="u200_with_profile">在 AAPS 支持胰岛素浓度之前，用户通过设置 50% 的配置文件让所有数值减半，以使用 U200 胰岛素。在这种设置下，哪些说法是正确的？</string>
     <string name="u200_with_profile_reports">我的 AAPS 数据库和 NS 报告会变得不正确。所有数值（大剂量、速率、TDD）都必须乘以 2 才能看到真实值，尤其是对医生和医疗团队而言。</string>
     <string name="u200_with_profile_pens">如果我使用 U200 注射笔进行外部大剂量，则无需在 AAPS 与注射笔之间进行任何换算。</string>
     <string name="u200_with_profile_pens2">无论我使用哪种注射笔进行外部大剂量（U100 或 U200），每次外部大剂量时，我都必须在 AAPS 计算出的剂量与注射笔上选择的剂量之间进行换算。</string>
@@ -206,11 +205,11 @@
     <string name="switch_u200_profile">您一直使用 U200 配合 50% 配置文件的变通方案，现在想切换到‘胰岛素浓度’功能。以下哪些说法是正确的？</string>
     <string name="switch_u200_profile_any_time">我可以随时切换，因为我的泵中已经装有正确的 U200 胰岛素。</string>
     <string name="switch_u200_profile_ps">我需要准备一份强度翻倍的配置方案（相较于当前默认配置的 200%），并在选择 U200 胰岛素后、下次更换贴片 / 储药器时同步这份新配置。</string>
-    <string name="switch_u200_profile_dynisf">我必须禁用 DynISF 功能至少一周，才能让每日总胰岛素量（TDD）与以国际单位计算的实际 TDD 值完全一致。</string>
-    <string name="switch_u200_profile_mental">切换之后，我需要在数周内格外小心，让自己习惯以  国际单位（IU） 来思考大剂量、基础率和每日总胰岛素量（TDD）数值。</string>
+    <string name="switch_u200_profile_dynisf">我必须禁用 DynISF 功能至少一周，才能让每日总剂量（TDD）与以国际单位计算的实际 TDD 值完全一致。</string>
+    <string name="switch_u200_profile_mental">切换之后，我需要在数周内格外小心，让自己习惯以国际单位（IU）来思考大剂量、基础率和每日总剂量（TDD）数值。</string>
     <string name="switch_u100_u200">您当前使用 U100，并计划通过‘胰岛素浓度’功能切换到其他浓度。以下哪些说法是正确的？</string>
     <string name="switch_u100_u200_profile">我必须修改我的配置文件。</string>
-    <string name="switch_u100_u200_tube">我绝不应该通过泵的用户界面（针对导管式泵）来推注大剂量。</string>
+    <string name="switch_u100_u200_tube">我绝不应该通过泵的用户界面（针对导管式泵）来输注大剂量。</string>
     <string name="switch_u100_u200_pen">切换之后，我仍然需要在 AAPS 与使用笔进行的外部大剂量注射之间进行换算。</string>
     <string name="switch_u100_u200_change">只有在更换储药器内胰岛素或更换贴片 / Pod时，才能切换胰岛素浓度。</string>
 </resources>

@@ -1,8 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="units">Yksiköt</string>
+    <string name="setupwizard_units_prompt">Valitse yksiköt, joissa arvot näytetään</string>
+    <string name="next_button">Seuraava</string>
+    <string name="previous_button">Edellinen</string>
+    <string name="setupwizard_finish">VALMIS</string>
+    <string name="welcome">Tervetuloa</string>
+    <string name="welcometosetupwizard">Tervetuloa ohjattuun käyttöönottoon. Se opastaa sinut käyttöönoton läpi.</string>
+    <string name="end_user_license_agreement">Käyttöoikeussopimus</string>
+    <string name="end_user_license_agreement_text">EI SAA KÄYTTÄÄ LÄÄKETIETEELLISTEN PÄÄTÖSTEN TEKEMISEEN. OHJELMALLA EI OLE TAKUUTA SOVELLETTAVAN LAIN SALLIMASSA LAAJUUDESSA. ELLEI KIRJALLISESTI TOISIN MAINITA, TEKIJÄNOIKEUDEN HALTIJAT JA/TAI MUUT OSAPUOLET TARJOAVAT OHJELMAN ”SELLAISENAAN” ILMAN MINKÄÄNLAISTA NIMENOMAISTA TAI OLETETTUA TAKUUTA, MUKAAN LUKIEN MUTTA EI RAJOITTUEN OLETETTUIHIN TAKUISIIN MYYNTIKELPOISUUDESTA JA SOPIVUUDESTA TIETTYYN TARKOITUKSEEN. KOKO RISKI OHJELMAN LAADUSTA JA TOIMIVUUDESTA ON SINULLA. JOS OHJELMA OSOITTAUTUU VIALLISEKSI, VASTAAT KAIKKIEN TARPEELLISTEN HUOLTO-, KORJAUS- JA OIKAISUTOIMIEN KUSTANNUKSISTA.</string>
+    <string name="end_user_license_agreement_i_understand">YMMÄRRÄN JA HYVÄKSYN</string>
+    <string name="display_settings">Näyttöasetukset</string>
+    <string name="low_mark">ALARAJA</string>
+    <string name="high_mark">YLÄRAJA</string>
+    <string name="low_mark_comment">Tavoitealueen alempi arvo (vain näyttöä varten)</string>
+    <string name="high_mark_comment">Tavoitealueen ylempi arvo (vain näyttöä varten)</string>
+    <string name="storedsettingsfound">Tallennettuja asetuksia löytyi</string>
+    <string name="master_password_summary">Pääsalasanaa käytetään varmuuskopioiden salaukseen ja sovelluksen suojauksen ohittamiseen. Muista se tai säilytä se turvallisessa paikassa.</string>
     <!-- current_master_password moved to core/ui/protection.xml -->
+    <string name="common_values">Käytä suurimman tavallisesti syömäsi aterian arvoja\n</string>
+    <string name="syncinfotext">Synkronoi tiedot pilveen. Voit ohittaa tämän osan nyt, mutta et voi suorittaa tehtäviä ennen kuin määrität Nightscout- tai Tidepool-clientin.</string>
+    <string name="status_label">Tila:</string>
+    <string name="diawarning">Muista: uudet insuliiniprofiilit vaativat vähintään 5 h:n DIA:n. DIA 5–6 h uudessa profiilissa vastaa DIA:ta 3 h vanhoissa insuliiniprofiileissa.</string>
+    <string name="profile">Profiili</string>
+    <string name="doprofileswitch">Vaihda profiili</string>
+    <string name="exitwizard">Ohita ohjattu käyttöönotto</string>
+    <string name="setupwizard_sensitivity_description">Herkkyyslisäosaa käytetään herkkyyden tunnistukseen ja COB:n laskentaan. Lisätietoja:</string>
+    <string name="setupwizard_sensitivity_url">https://wiki.aaps.app/en/latest/DailyLifeWithAaps/SensitivityDetectionAndCob.html</string>
+    <string name="setupwizard_aps_description">Valitse yksi käytettävissä olevista algoritmeista. Ne on järjestetty vanhimmasta uusimpaan. Uudempi algoritmi on yleensä tehokkaampi. Muista lukea OpenAPS-dokumentaatio ja määrittää algoritmi ennen käyttöä.</string>
+    <string name="setupwizard_pump_waiting_for_riley_link_connection">Määritä RileyLink alla. Kun olet valinnut RileyLinkin, voit jatkaa käyttöönottoa, kun RileyLinkin tila on \"Yhdistetty\". Tämä voi kestää minuutin.\n</string>
+    <string name="setupwizard_pump_pump_not_initialized"><b>Huom.:</b> Voit jatkaa käyttöönottoa, kun pumppu on määritetty.\n</string>
+    <string name="startobjective">Aloita ensimmäinen tehtävä</string>
+    <string name="open_objectives">Avaa Tehtävät</string>
+    <string name="setupwizard_permissions">Käyttöoikeudet</string>
+    <string name="setupwizard_profile_info">Luo profiili, jossa ovat basaalitasosi, IC, ISF ja tavoitearvot. Voit lisätä useita profiileja myöhemmin.</string>
+    <string name="setupwizard_permissions_info">AAPS tarvitsee pääsyn tallennustilaan ja käyttöoikeuksia toimiakseen oikein. Myönnä tarvittavat käyttöoikeudet alla.</string>
+    <string name="setupwizard_pump_riley_link_status">RileyLinkin tila:</string>
+    <string name="setupwizard_client_control_title">Client-ohjaus</string>
+    <string name="setupwizard_client_control_info">Yhdistä client-laitteet pariksi, jotta ne voivat lähettää allekirjoitettuja komentoja tälle masterille Nightscoutin kautta. Tämä on uusi suositeltu tapa ohjata AAPS:ää etänä.</string>
+    <string name="setupwizard_ns_receive_info">Hoitojen ja tietojen vastaanotto suoraan Nightscoutista (vähemmän turvallinen tapa) on nyt oletuksena poistettu käytöstä. Avaa alla olevat asetukset vain, jos tarvitset sitä edelleen. Tarpeen, jos syötät tietoja NS:n tai muiden valmistajien sovellusten kautta.</string>
+    <string name="setupwizard_open_ns_receive_settings">Tietojen vastaanotto Nightscoutista</string>
+    <string name="setupwizard_pair_with_master_info">Yhdistä tämä client pariksi master-AAPS:n kanssa, jotta se voi lähettää komentoja suojatun kanavan kautta. Pariksi yhdistämisen jälkeen käyttöönotto on valmis.</string>
+    <string name="setupwizard_setup_from_master_title">Määritä masterista</string>
+    <string name="setupwizard_setup_from_master_info">Avaa masterissa Valtuutetut clientit ja lisää tämä puhelin QR-koodilla. Skannaus määrittää Nightscoutin omalla käyttötunnisteella ja voi myös yhdistää puhelimen pariksi. Skannauksen jälkeen käyttöönotto on valmis. Jos sinulla ei ole QR-koodia, ohita tämä vaihe ja määritä Nightscout itse.</string>
+    <string name="setupwizard_scan_master_qr">Skannaa QR-koodi</string>
+    <string name="setupwizard_pairing_ws_warning">Pariksi yhdistämiseen tarvitaan Nightscoutin WebSocket-yhteys. Palaa edelliseen vaiheeseen ja ota se ensin käyttöön.</string>
+    <string name="setupwizard_pairing_status_master">Pariksi yhdistetyt clientit: %1$d</string>
+    <string name="setupwizard_pairing_status_master_none">Ei vielä pariksi yhdistettyjä clienteja</string>
+    <string name="setupwizard_pairing_status_client_paired">Yhdistetty pariksi masterin kanssa</string>
+    <string name="setupwizard_pairing_status_client_not_paired">Ei vielä yhdistetty pariksi</string>
+    <string name="setupwizard_instance_name_title">Kuka käyttää tätä puhelinta?</string>
+    <string name="readstatus">Lue tila</string>
     <!-- Provider-agnostic cloud export/import strings -->
+    <string name="alert_dialog_permission_battery_optimization_failed">Tämä laite ei näytä tukevan akun optimoinnin poikkeuksia - suorituskyvyssä voi olla ongelmia.</string>
     <!--    ConfigBuilder-->
+    <string name="configbuilder_pump_description">Mitä pumppua haluat käyttää AAPS:n kanssa?</string>
+    <string name="configbuilder_aps_description">Minkä APS-algoritmin pitäisi säätää hoitoa?</string>
+    <string name="configbuilder_sync_description">Tietojen lähetyksen, synkronoinnin ja viestinnän lisäosat.</string>
+    <string name="configbuilder_bgsource_description">Mistä AAPS:n pitäisi saada tietonsa?</string>
+    <string name="configbuilder_sensitivity_description">Mitä herkkyysalgoritmia käytetään?</string>
+    <string name="allow_hardware_pump_text">Huomio: Jos otat käyttöön fyysisen pumpun ja yhdistät siihen, AAPS kopioi profiilin basaaliasetukset pumppuun ja korvaa pumppuun tallennetun basaalitason. Varmista, että AAPS:ssä on oikeat basaaliasetukset. Jos et ole varma tai et halua korvata pumpun basaaliasetuksia, paina Peruuta ja vaihda pumppuun myöhemmin uudelleen.</string>
+    <string name="nsclient_version_does_not_match">AAPSClientin versio ei vastaa AAPS:n versiota. Päivitä.</string>
     <!--ImportExport-->
     <!-- password_preferences_encrypt_prompt moved to core:ui -->
     <!-- preferences_export_canceled moved to core:ui -->
@@ -13,6 +71,9 @@
     <!-- maintenance_email moved to core:keys module -->
     <!-- Google Drive Storage -->
     <!-- Import source selection dialog -->
+    <string name="loading">Ladataan…</string>
+    <string name="warning_wrong_directory_selected">Väärä kansio valittu</string>
+    <string name="warning_wrong_directory_message">Olet valinnut alikansion \"%1$s\" AAPS-pääkansion sijaan. Valitse ylempi AAPS-kansio. Sovellus luo ja hallitsee alikansiot automaattisesti.</string>
     <!-- Google Drive error messages (used by GoogleDriveManager) -->
     <!-- Provider-agnostic cloud storage strings -->
     <!-- Authorization status strings -->

@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Retire o papel protetor da embalagem blister do patch.</string>
     <string name="carelevo_insulin_refill_step2">2. Desinfete a tampa de borracha do frasco de insulina com um toalhete com álcool.</string>
     <string name="carelevo_insulin_refill_step3">3. Retire a tampa de proteção da agulha da seringa de insulina, puxando-a a direito.</string>
+    <string name="carelevo_insulin_refill_step4">4. Puxe o êmbolo da seringa para trás para a encher com aproximadamente 1 ml de ar.</string>
     <string name="carelevo_insulin_refill_step5">5. Insira a seringa cheia de ar no frasco de insulina e injete o ar no frasco.</string>
+    <string name="carelevo_insulin_refill_step6">6. Com a seringa ainda inserida, vire o frasco e a seringa ao contrário e use a pressão para encher a seringa com aproximadamente 1 ml de insulina.</string>
     <string name="carelevo_insulin_refill_step7">7. Insira a agulha da seringa na vertical na porta de enchimento de insulina do patch (①) até chegar ao fundo. Puxe o êmbolo até ao fim e depois solte-o. Retire a seringa da porta de enchimento.</string>
     <string name="carelevo_insulin_refill_step8">8. Segure a seringa na vertical e dê pequenos toques no lado para juntar todas as bolhas de ar no topo.</string>
     <string name="carelevo_insulin_refill_step9">9. Volte a inserir a agulha no frasco de insulina, empurre todo o ar para dentro do frasco e depois retire a quantidade exata de insulina que vai usar durante o tempo de uso do patch.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Definição do aviso de insulina baixa</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Definição do aviso de tempo de uso do patch</string>
     <string name="carelevo_title_fill_insulin">Encher o patch com insulina</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Encha o patch com insulina (%1$d–%2$d U), tendo em conta o tempo de uso (até 168 horas). Toque em [Quantidade de enchimento] para indicar a insulina colocada.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Encha o patch com insulina (%1$d–%2$d U), tendo em conta o tempo de uso (até 168 horas). Depois toque em [Seguinte] e indique a quantidade de insulina colocada.</string>
     <string name="carelevo_patch_step_1">PASSO 1.</string>
     <string name="carelevo_patch_step_2">PASSO 2.</string>
     <string name="carelevo_patch_step_3">PASSO 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Desinfetar o local do patch</string>
     <string name="carelevo_patch_attach_step1_desc">Limpe bem com um toalhete com álcool.</string>
     <string name="carelevo_patch_attach_step2_title">Retirar a película protetora</string>
-    <string name="carelevo_patch_attach_step2_desc">Retire o patch da embalagem blister e retire a tampa da agulha.</string>
+    <string name="carelevo_patch_attach_step2_desc">Retire a película protetora do lado adesivo do patch.</string>
     <string name="carelevo_patch_attach_step3_title">Aplicar patch</string>
     <string name="carelevo_patch_attach_step3_desc">Cole o patch na pele com o ponto marcado virado para cima.</string>
     <string name="carelevo_patch_attach_step4_desc">Depois de colar o patch, pressione Seguinte.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Cancelar a ativação do patch?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Ao pressionar o botão [OK], o que introduziu será descartado.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Se o patch encontrado abaixo estiver correto, toque no botão Confirmar.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Inserção da agulha concluída e aplicador removido</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Agulha inserida. Retire o aplicador.</string>
     <string name="carelevo_dialog_connect_detached">Aplicador removido</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Pressione as pegas dos dois lados do aplicador para o separar do patch,\ne depois pressione o botão `Aplicador removido`. A administração de insulina vai começar.</string>
     <!-- Connection -->

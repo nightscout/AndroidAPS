@@ -6,7 +6,7 @@
     <string name="description_ns_client_v3">使用 v3 API 与 Nightscout 同步数据</string>
     <string name="blocked_by_charging">被充电选项阻止</string>
     <string name="blocked_by_connectivity">被连接选项阻止</string>
-    <string name="no_connectivity">没有连线</string>
+    <string name="no_connectivity">无网络连接</string>
     <string name="unsupported_ns_version">不支持的 Nightscout 版本</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
@@ -36,11 +36,11 @@
     <string name="authorized_clients_method_title">此手机是如何设置的？</string>
     <string name="authorized_clients_method_qr_pair">二维码：Nightscout 和配对</string>
     <string name="authorized_clients_method_qr_pair_summary">在新手机上扫描一次即可。它会获得自己的 Nightscout 令牌并完成配对。</string>
-    <string name="authorized_clients_method_qr_ns">二维码：仅Nightscout</string>
+    <string name="authorized_clients_method_qr_ns">二维码：仅 Nightscout</string>
     <string name="authorized_clients_method_qr_ns_summary">此手机会获得自己的 Nightscout 令牌并可读取数据。它未配对，因此无法发送命令。</string>
     <string name="authorized_clients_method_pin">PIN</string>
     <string name="authorized_clients_method_pin_summary">适用于没有摄像头的手机。该手机必须已连接到 Nightscout。</string>
-    <string name="authorized_clients_qr_working">制作Nightscout 令牌…</string>
+    <string name="authorized_clients_qr_working">正在生成 Nightscout 令牌…</string>
     <string name="authorized_clients_qr_title" comment="%1$s = the name of the new client, for example Tablet">设置 %1$s</string>
     <string name="authorized_clients_qr_pair_instructions">在新手机上扫描此代码，可在设置向导中或‘与主机配对’中进行。它会配置 Nightscout 并完成手机配对。</string>
     <string name="authorized_clients_qr_ns_instructions">在新手机上扫描此代码，可在设置向导中或‘与主机配对’中进行。它会配置 Nightscout。此手机尚未配对。</string>
@@ -79,14 +79,14 @@
     <string name="pair_with_master_error_expired">此配对已过期。请在主机上生成新的 PIN 码。</string>
     <string name="pair_with_master_error_network">无法访问 Nightscout。请检查连接后重试。</string>
     <string name="pair_with_master_error_secret_store">配对密钥无法存储，因此配对已取消。未做任何更改。请重试；若持续失败，请重启应用。</string>
-    <string name="pair_with_master_retry">请重试</string>
+    <string name="pair_with_master_retry">重试</string>
     <string name="pair_with_master_already_paired_title">已配对</string>
     <string name="pair_with_master_already_paired_master">当前已与主机 %1$s 配对。请先取消配对再输入新 PIN 码。</string>
     <string name="pair_with_master_unpair">取消配对</string>
     <string name="pair_with_master_sending">正在发送配对消息…</string>
     <!-- Client set-up from the master's QR code -->
     <string name="client_setup_scan_button">扫描二维码</string>
-    <string name="client_setup_scan_title">扫描主机的 QR 码</string>
+    <string name="client_setup_scan_title">扫描主机的二维码</string>
     <string name="client_setup_scan_instructions">在主机上，打开‘已授权的客户端’，并使用二维码添加此手机。将摄像头对准二维码。</string>
     <string name="client_setup_scan_camera_refused">需要摄像头来读取二维码。请允许使用摄像头，或通过 PIN 码配对。</string>
     <string name="client_setup_scan_camera_denied">AAPS 的摄像头访问权限已关闭。请在系统设置中开启，或通过 PIN 码配对。</string>
@@ -117,7 +117,7 @@
     <string name="full_sync">完全同步</string>
     <string name="full_sync_comment">完全同步数据? 这可能需要很长时间，在完成以前你将无法在NS中看到新数据。</string>
     <string name="ns_sync_options">同步</string>
-    <string name="ns_alarm_options">报警选项</string>
+    <string name="ns_alarm_options">警报选项</string>
     <string name="ns_remote_control_options">远程控制</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">如果启用，上传将转到测试服务器而不是常规服务器</string>
@@ -157,12 +157,12 @@
     <string name="garmin_carbs_not_on_client" comment="%1$s=carbs with unit, example: 20 g. A client is a phone that follows and controls the main AAPS phone (the master).">Garmin 手表发送了 %1$s 的碳水化合物。此手机是客户端，因此未录入。请在 AAPS 中录入。”</string>
     <string name="garmin_pump_not_on_client" comment="A client is a phone that follows and controls the main AAPS phone (the master).">Garmin 手表请求连接或断开泵。此手机是客户端，因此未做任何更改。请在 AAPS 中操作。</string>
     <!--    Wear-->
-    <string name="description_wear">使用您的WearOS 监视器监控AAPS。</string>
+    <string name="description_wear">使用您的 Wear OS 手表监控和控制 AAPS。</string>
     <string name="no_watch_connected">(无手表连接)</string>
     <string name="pump_status">泵状态</string>
     <string name="loop_status">闭环状态</string>
-    <string name="user_action_not_available">所选用户动作 %1$s 已不可用，请刷新您的面板</string>
-    <string name="scene_not_available">情景 %1$s 已失效，请刷新磁贴</string>
+    <string name="user_action_not_available">所选用户动作 %1$s 已不可用，请刷新您的卡片</string>
+    <string name="scene_not_available">情景 %1$s 已失效，请刷新卡片</string>
     <string name="wear_remote_insulin_not_allowed_in_client">客户端模式下已禁用远程胰岛素指令</string>
     <string name="wear_phone_not_ready">手机仍在启动或应用设置中。请稍后重试。</string>
     <string name="wear_control_disabled">手机上的 Wear 设置中已关闭 Wear 控制。</string>
@@ -196,7 +196,7 @@
     <string name="pump_old_data">TDD：仍然是旧数据！无法从泵加载。</string>
     <string name="units_short">单位</string>
     <string name="hour_short">时</string>
-    <string name="no_active_profile">没有激活的个人配置切换！</string>
+    <string name="no_active_profile">没有激活的配置文件切换！</string>
     <string name="target_only_aps_mode">目标仅适用于APS模式！</string>
     <string name="no_history">无历史数据！</string>
     <string name="temp_target">临时目标</string>
@@ -226,7 +226,7 @@
     <string name="smscommunicator">SMS短信通讯器</string>
     <string name="description_sms_communicator">使用SMS短信命令远程控制 AAPS。</string>
     <string name="smscommunicator_code_from_authenticator_for" comment="This is continuation of sentence: To [ACTION] reply with code">从验证码生成器应用获取%1$s的随机码，并附加PIN码</string>
-    <string name="smscommunicator_tab_otp_label">验证码生成器设置</string>
+    <string name="smscommunicator_tab_otp_label">身份验证器设置</string>
     <string name="smscommunicator_code_verify_label">验证码检查：</string>
     <string name="smscommunicator_code_verify_hint">OTP + PIN</string>
     <string name="smscommunicator_code_verify_info">验证码包含6位数字，由验证器应用程序生成（称为OTP），然后至少3位以上的必填数字PIN码。</string>
@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. 扫描二维码以安装AAPS随机验证码密钥</string>
     <string name="smscommunicator_otp_step3_test_header">3. 测试一次性验证码</string>
     <string name="smscommunicator_otp_reset_header">重置身份验证器</string>
-    <string name="smscommunicator_otp_install_info">在其他遥控手机上安装支持RFC 6238 TOTP令牌协议的应用程序。常用的免费应用有:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">在每部关注者手机上安装支持 RFC 6238 TOTP 令牌的身份验证器（Authenticator）应用。常用的免费应用有：\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">通过重置身份验证器，可以使所有已设置的OTP随机验证码生成配置无效，您需要再重新设置！</string>
     <string name="smscommunicator_otp_verification_ok">确定</string>
     <string name="smscommunicator_otp_verification_ivalid_size">无效大小！</string>
@@ -252,7 +252,7 @@
     <string name="smscommunicator_stops_ns_with_code">要停用短信远程服务，请回复代码 %1$s。\n\n请注意，您只能通过 AAPS 主机智能手机直接重新启用该服务。</string>
     <string name="smscommunicator_stopped_sms">短信遥控服务已禁用。要重新激活它，请使用AAPS闭环手机。</string>
     <string name="smscommunicator_calibration_reply_with_code">要发送校准值 %1$.2f 回复如下代码 %2$s</string>
-    <string name="smscommunicator_bolus_failed">注射失败，送出下一个指令前请先确认实际状态！</string>
+    <string name="smscommunicator_bolus_failed">大剂量输注失败。发送下一个指令前，请先确认实际状态！</string>
     <string name="smscommunicator_bolus_delivered">成功输注大剂量 %1$.2f U</string>
     <string name="smscommunicator_meal_bolus_delivered">成功输注餐时大剂量%1$.2fU</string>
     <string name="smscommunicator_meal_bolus_delivered_tt">目标 %1$s 执行 %2$d 分钟</string>
@@ -295,12 +295,12 @@
     <string name="smscommunicator_another_bolus_in_queue">队列中在执行另一个大剂量命令，请稍后再试。</string>
     <string name="smscommunicator_wrong_duration">错误的持续时间</string>
     <string name="smscommunicator_loop_suspended">闭环暂停了</string>
-    <string name="smscommunicator_loop_resumed">闭环恢复了</string>
+    <string name="smscommunicator_loop_resumed">闭环已恢复</string>
     <string name="smscommunicator_invalid_phone_number">无效的SMS手机号码</string>
     <string name="smscommunicator_calibration_sent">校准已发送。必须在 xDrip+ 中启用接收功能。</string>
     <string name="smscommunicator_calibration_failed">xDrip+未接收校准</string>
     <string name="smscommunicator_message_body">无效消息</string>
-    <string name="smscommunicator_set_lgs_reply_with_code">请回复代码 %1$s 以将运行模式切换为LGS(低血糖维持)</string>
+    <string name="smscommunicator_set_lgs_reply_with_code">请回复代码 %1$s 以将闭环模式切换为 LGS（低血糖暂停）</string>
     <string name="smscommunicator_set_closed_loop_reply_with_code">请回复代码 %1$s 以将运行模式切换为闭环</string>
     <string name="smscommunicator_current_loop_mode">当前运行模式： %1$s</string>
     <string name="wrong_format">格式错误</string>

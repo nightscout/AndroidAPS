@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="automation">自动操作</string>
+    <string name="automation">自动化</string>
     <string name="automation_enabled">已启用</string>
     <string name="automation_read_only">只读</string>
     <string name="automation_new_rule">新规则</string>
@@ -42,9 +42,9 @@
     <string name="exportsettings_message">设置导出：%1$s</string>
     <string name="export_settings_short">治疗中的文字：</string>
     <string name="alarm_message">警告: %1$s</string>
-    <string name="alarm_short">报警:</string>
+    <string name="alarm_short">警报:</string>
     <string name="message_short">消息:</string>
-    <string name="notification_message">通知 %s</string>
+    <string name="notification_message">通知：%1$s</string>
     <string name="profilename">更改配置文件</string>
     <string name="changengetoprofilename">更改配置文件为 %1$s</string>
     <string name="automation_trigger_pump_last_connection_label">最后一次连接泵</string>
@@ -71,7 +71,7 @@
     <string name="percentagecompared">配置文件pct %1$s %2$d</string>
     <string name="iobcompared">IOB %1$s %2$.1f</string>
     <string name="or">或</string>
-    <string name="xor">唯一的</string>
+    <string name="xor">异或</string>
     <string name="atspecifiedtime">在 %1$s</string>
     <string name="onconnect">连接时</string>
     <string name="ondisconnect">断开时</string>
@@ -90,8 +90,8 @@
     <string name="btdevicecompared">蓝牙连接设备 %1$s %2$s</string>
     <string name="btdevice">连接到蓝牙设备</string>
     <string name="wifissidcompared">WiFi SSID %1$s %2$s</string>
-    <string name="autosenscompared">自动传感器 %1$s %2$s %%</string>
-    <string name="autosenslabel">自动传感器 %</string>
+    <string name="autosenscompared">Autosens %1$s %2$s %%</string>
+    <string name="autosenslabel">Autosens %</string>
     <string name="deltacompared">%3$s %1$s (%2$s</string>
     <string name="deltalabel">BG 差异</string>
     <string name="currentlocation">当前位置</string>
@@ -136,12 +136,12 @@
     <string name="time_to_bolus">输注胰岛素时间到了！\n请运行大剂量向导，然后再次进行计算。</string>
     <string name="error_setting_reminder">设置未来提醒时出错</string>
     <!--    Autotune-->
-    <string name="autotune_profile_name">自动调整配置文件 %1$s</string>
-    <string name="autotune_run">运行自动协调</string>
-    <string name="autotune_run_without_autoswitch">无需切换配置文件即可运行自动调谐</string>
+    <string name="autotune_profile_name">Autotune 配置文件 %1$s</string>
+    <string name="autotune_run">运行 Autotune</string>
+    <string name="autotune_run_without_autoswitch">Autotune 已运行，未切换配置文件</string>
     <string name="autotune_run_with_autoswitch">运行 Autotune 并自动切换配置文件</string>
     <string name="autotune_run_with_error">上次 Autotune 运行期间出错</string>
-    <string name="autotune_run_cancelled">检测到另一次自动调试运行，本次运行已取消</string>
+    <string name="autotune_run_cancelled">检测到另一个 Autotune 正在运行，本次运行已取消</string>
     <!--    Steps count-->
     <string name="triggerStepsCountLabel">步数统计</string>
     <string name="triggerStepsCountDesc">每 %1$s 分钟 %2$s %3$.0f 的步数</string>
@@ -154,8 +154,8 @@
     <string name="on">开</string>
     <string name="off">关</string>
     <!--    Smoothing-->
-    <string name="change_smoothing">变化平滑</string>
-    <string name="change_smoothing_to" comment="%1$s=name of the smoothing plugin. Example: Change smoothing to Average smoothing">变化平滑到 %1$s</string>
+    <string name="change_smoothing">更改平滑方法</string>
+    <string name="change_smoothing_to" comment="%1$s=name of the smoothing plugin. Example: Change smoothing to Average smoothing">将平滑方法更改为 %1$s</string>
     <string name="smoothing_label">平滑</string>
     <string name="precondition_smoothing_not_active_name">平滑未启用</string>
     <string name="precondition_smoothing_not_active" comment="%1$s=name of the smoothing plugin. Shown as a precondition. Example: Smoothing Average smoothing is not active">平滑 %1$s 未激活</string>

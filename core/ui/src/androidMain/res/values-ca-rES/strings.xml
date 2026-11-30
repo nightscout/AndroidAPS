@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Canvis no desats</string>
     <string name="unsaved_changes_message">Teniu canvis no desats. Què voleu fer?</string>
     <string name="discard">Descartar</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Descartar</string>
     <string name="ic_dynamic_label_warning">El vostre algoritme pot calcular la ràtio IC de manera dinàmica. Els valors de sota només es poden fer servir com a reserva si falten dades o només com a valor de referència</string>
     <string name="isf_dynamic_label_warning">El vostre algoritme pot calcular l\'ISF de manera dinàmica. Els valors següents només es poden fer servir com a alternativa si falten dades o només com a valor de referència</string>
     <string name="add_time_block">Afegir franja horària</string>
@@ -1144,7 +1145,6 @@
     <string name="graph_bg">Gràfic de glucèmia</string>
     <string name="graph_height">Alçada del gràfic [dp]</string>
     <string name="predictions_shortname" comment="Short label for Predictions graph series">PRED</string>
-    <string name="basal_shortname" comment="Short label for Basal, used in graph labels">BAS</string>
     <!-- Graph series short names (used as graph labels, keep very short) -->
     <string name="deviation_shortname" comment="Short label for Deviations graph series">DESV</string>
     <string name="activity_shortname" comment="Short label for Activity graph series">ACT</string>

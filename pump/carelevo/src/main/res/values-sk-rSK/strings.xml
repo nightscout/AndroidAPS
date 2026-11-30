@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="carelevo">CareLevo</string>
-    <string name="carelevo_description">Integrácia pumpy pre CareLevo</string>
+    <string name="carelevo_description">Integrácia pumpy pre Carelevo</string>
     <string name="carelevo_alarm_channel_name">Alarmy CareLevo</string>
     <string name="carelevo_alarm_channel_description">Upozornenia na alarmy náplasťovej pumpy CareLevo</string>
     <string name="common_btn_ok">OK</string>
@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Z blistra náplasťovej pumpy odlepte krycí papier.</string>
     <string name="carelevo_insulin_refill_step2">2. Dezinfikujte gumenú zátku liekovky s inzulínom alkoholovým tampónom.</string>
     <string name="carelevo_insulin_refill_step3">3. Odstráňte ochranný kryt ihly inzulínovej striekačky.</string>
+    <string name="carelevo_insulin_refill_step4">4. Potiahnite piest striekačky dozadu, aby ste ju naplnili približne 1 ml vzduchu.</string>
     <string name="carelevo_insulin_refill_step5">5. Zaveďte striekačku naplnenú vzduchom do liekovky s inzulínom a vstreknite vzduch do liekovky.</string>
+    <string name="carelevo_insulin_refill_step6">6. Kým je striekačka stále zasunutá v injekčnej liekovke, otočte liekovku aj striekačku hore dnom a pomocou vzniknutého tlaku naplňte striekačku približne 1 ml inzulínu.</string>
     <string name="carelevo_insulin_refill_step7">7. Zaveďte ihlu striekačky zvislo do plniaceho otvoru na inzulín na náplasťovej pumpe (①), až kým nedosiahne dno. Vytiahnite piest úplne nahor a potom ho uvoľnite. Vytiahnite striekačku z plniaceho otvoru.</string>
     <string name="carelevo_insulin_refill_step8">8. Držte striekačku vo zvislej polohe a jemne poklepte po jej boku, aby sa všetky vzduchové bubliny zhromaždili v hornej časti.</string>
     <string name="carelevo_insulin_refill_step9">9. Zaveďte ihlu späť do liekovky s inzulínom, vytlačte všetok vzduch do liekovky a potom natiahnite presné množstvo inzulínu, ktoré budete používať počas doby používania náplasťovej pumpy.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Nastavenie upozornenia na nízku hladinu inzulínu</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Nastavenie upozornení na dobu používania náplasťovej pumpy</string>
     <string name="carelevo_title_fill_insulin">Naplňte náplasťovú pumpu inzulínom</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Naplňte náplasťovú pumpu inzulínom (%1$d – %2$d U) s ohľadom na dobu používania (až 168 hodín). Ťuknite na položku [Množstvo náplne] a zadajte množstvo naplneného inzulínu.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Naplňte náplasťovú pumpu inzulínom (%1$d – %2$d U) s ohľadom na dobu používania (až 168 hodín). Potom ťuknite na [Ďalej] a nastavte množstvo naplneného inzulínu.</string>
     <string name="carelevo_patch_step_1">KROK 1.</string>
     <string name="carelevo_patch_step_2">KROK 2.</string>
     <string name="carelevo_patch_step_3">KROK 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Vydezinfikujte miesto aplikácie náplasťovej pumpy</string>
     <string name="carelevo_patch_attach_step1_desc">Dôkladne očistite alkoholovým tampónom.</string>
     <string name="carelevo_patch_attach_step2_title">Odstráňte kryciu pásku</string>
-    <string name="carelevo_patch_attach_step2_desc">Vyberte náplasťovú pumpu z blistra a odstráňte kryt ihly.</string>
+    <string name="carelevo_patch_attach_step2_desc">Odlepte ochrannú pásku z lepiacej strany náplasťovej pumpy.</string>
     <string name="carelevo_patch_attach_step3_title">Aplikovať náplasťovú pumpu</string>
     <string name="carelevo_patch_attach_step3_desc">Pripevnite náplasťovú pumpu na pokožku tak, aby označená bodka smerovala nahor.</string>
     <string name="carelevo_patch_attach_step4_desc">Po pripojení náplasťovej pumpy stlačte Ďalej.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Zrušiť aktiváciu náplasťovej pumpy?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Stlačením tlačidla [OK] sa zahodí to, čo ste zadali.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Ak je nižšie uvedená náplasťová pumpa správna, klepnite na tlačidlo Potvrdiť.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Zavedenie ihly dokončené a aplikátor odstránený</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Ihla je zavedená. Odstráňte aplikátor.</string>
     <string name="carelevo_dialog_connect_detached">Aplikátor odstránený</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Stlačte úchytky na oboch stranách aplikátora, aby ste ho oddelili od náplasťovej pumpy,\na potom stlačte tlačidlo `Aplikátor odstránený`. Spustí sa podávanie inzulínu.</string>
     <!-- Connection -->

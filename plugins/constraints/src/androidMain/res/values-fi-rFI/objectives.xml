@@ -1,2 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="objectives_button_start">Aloita</string>
+    <string name="objectives_button_verify">Tarkista</string>
+    <string name="nth_objective">%1$d. tehtävä</string>
+    <string name="objectivenotstarted">Tehtävää %1$d ei ole aloitettu</string>
+    <string name="objectivenotfinished">Tehtävää %1$d ei ole suoritettu</string>
+    <string name="objectives_0_objective">Visualisoinnin ja seurannan määrittäminen sekä basaalien ja suhteiden analysointi</string>
+    <string name="objectives_0_gate">Tarkista, että verensokeri näkyy Nightscoutissa ja pumpun insuliinitietoja lähetetään</string>
+    <string name="objectives_0_learned">Olet tehnyt AAPS-ympäristön perusmäärityksen. Nightscout ei ole välttämätön AAPS:n toiminnalle, mutta se on hyvin hyödyllinen raportointiin tai muiden potilaiden seurantaan. Jos käytät NS:ää vain itsellesi, yhteyden NS:ään ei tarvitse olla jatkuvasti päällä. Voit esimerkiksi asettaa lähetyksen tapahtumaan vain kodin wifissä ja säästää akkua.</string>
+    <string name="objectives_openloop_objective">Aloitus open loopilla</string>
+    <string name="objectives_openloop_gate">Käytä Open Loop -tilaa muutaman päivän ajan ja ota käyttöön paljon tilapäisiä basaaleja käsin. Määritä ja käytä tilapäisiä tavoitteita ja oletusarvoisia tilapäisiä tavoitteita (esim. aktiivisuutta tai hypon hoitohiilihydraatteja varten)</string>
+    <string name="objectives_openloop_learned">Open loopia voi käyttää suosituksiin, jos sinulla ei ole yhteensopivaa pumppua tai et ole vielä valmis closed loopiin.</string>
+    <string name="objectives_maxbasal_objective">Open loopin ymmärtäminen, mukaan lukien sen tilapäisten basaalien suositukset</string>
+    <string name="objectives_maxbasal_gate">Päätä kokemuksesi perusteella, mikä maksimibasaalitason pitäisi olla, ja aseta se pumppuun ja asetuksiin. Yksinkertaisessa tilassa tämä arvo lasketaan wikin suosituksen mukaan, eikä sitä tarvitse asettaa.</string>
+    <string name="objectives_maxbasal">Tee toiminto suosituksen toteuttamiseksi</string>
+    <string name="objectives_maxbasal_learned">Huolehdi turvallisuusominaisuuksista ja säädä turvallisuusparametreja tarvittaessa.</string>
+    <string name="objectives_maxiobzero_objective">Loopin sulkemisen aloittaminen Low Glucose Suspend -tilassa</string>
+    <string name="objectives_maxiobzero_gate">Käytä closed loopia Low Glucose Suspend -tilassa (eli max IOB = 0 asetetaan automaattisesti) muutaman päivän ajan ilman liian monta LGS-tapahtumaa.</string>
+    <string name="objectives_maxiobzero_learned">Kun MaxIOB asetetaan nollaan, se auttaa estämään hypoja eikä lisää insuliinia basaalitason yli (paitsi kun IOB on negatiivinen)</string>
+    <string name="objectives_maxiob_objective">Closed loopin hienosäätö, max IOB:n nostaminen yli 0:n ja verensokeritavoitteiden asteittainen laskeminen</string>
+    <string name="objectives_maxiob_gate">Käytä muutama päivä ja vähintään yksi yö ilman matalan verensokerin hälytyksiä, ennen kuin lasket verensokerin tavoitetta</string>
+    <string name="objectives_maxiob_learned">Päivitä MaxIOB lapsen kasvaessa. Älä anna järjestelmän antaa enemmän insuliinia kuin pystyt kattamaan ruoalla = todella suuri arvo on huono ajatus. Max IOB lasketaan automaattisesti yksinkertaisessa tilassa</string>
+    <string name="maxiobset">Suurin sallittu IOB asetettu oikein (ei tarpeen yksinkertaisessa tilassa)</string>
+    <string name="objectives_autosens_objective">Säädä basaaleja ja suhteita tarvittaessa ja ota sitten Autosens käyttöön</string>
+    <string name="objectives_autosens_gate">1 viikko onnistunutta loopin käyttöä päiväsaikaan, hiilihydraatit syötetään säännöllisesti. Yksinkertaisessa tilassa Autosens on oletuksena käytössä.</string>
+    <string name="objectives_autosens_learned">Jos Autosens-tuloksesi ei vaihtele 100 prosentin molemmin puolin, profiilisi on luultavasti väärä.</string>
+    <string name="objectives_smb_objective">Lisäominaisuuksien, kuten SMB:n, ottaminen käyttöön päiväsaikaan</string>
+    <string name="objectives_smb_gate">Sinun täytyy lukea wiki ja nostaa maxIOB:tä, jotta SMB:t toimivat hyvin! Hyvä alku on maxIOB=keskimääräinen ateriabolus + 3 x suurin päivän basaalitaso. Yksinkertaisessa tilassa tämä arvo lasketaan wikin suosituksen mukaan, eikä sitä tarvitse asettaa.</string>
+    <string name="objectives_smb_learned">SMB:n käyttö on tavoitteesi. Oref1-algoritmi on suunniteltu auttamaan myös boluksissasi. Sinun ei pitäisi antaa ruoalle täyttä bolusta vaan vain osa siitä, ja antaa AAPS:n antaa loput tarvittaessa. Näin sinulla on enemmän liikkumavaraa väärin arvioiduille hiilihydraateille. Tiesitkö, että voit asettaa boluslaskurin tulokselle prosenttiosuuden boluksen koon pienentämiseksi?</string>
+    <string name="objectives_auto_objective">Automaation käyttöönotto</string>
+    <string name="objectives_auto_gate">Lue dokumentaatiosta, miten automaatio toimii. Määritä ensimmäiset yksinkertaiset sääntösi. Anna AAPS:n aluksi näyttää toiminnon sijaan vain ilmoitus. Kun olet varma, että automaatio laukeaa oikeaan aikaan, korvaa ilmoitus oikealla toiminnolla. (https://wiki.aaps.app/en/latest/DailyLifeWithAaps/Automations.html)</string>
+    <string name="objectives_auto_learned">Automaatio voi olla hyvä renki mutta huono isäntä. Älä käytä sitä liikaa. Älä yritä korvata taustalla olevaa algoritmia. Testaa sääntöä ensin pelkällä viestillä. Järjestyksellä on merkitystä.</string>
+    <string name="objectives_bgavailableinns">Verensokeri saatavilla NS:ssä tai Tidepoolissa</string>
+    <string name="objectives_pumpstatusavailableinns">Pumpun tila saatavilla NS:ssä tai Tidepoolissa</string>
+    <string name="objectives_manualenacts">Käsin toteutetut toiminnot</string>
+    <string name="accomplished">Suoritettu: %1$s</string>
+    <string name="objectives_usage_objective">Opi ohjaamaan AAPS:ää</string>
+    <string name="objectives_usage_gate">Tee erilaisia toimintoja AAPS:ssä</string>
+    <string name="objectives_usage_learned">Opit AAPS:n perusteet. Useimmat säätimet ovat Yleisnäkymässä. Lisää toimintoja on näytön alareunan Hoidot- ja Hallinta-valikoissa sekä sivuvalikossa.</string>
+    <string name="objectives_useprofileswitch">Aseta profiiliksi 90 % 10 minuutiksi</string>
+    <string name="objectives_usedisconnectpump">Simuloi suihkua. Irrota pumppu 1 tunniksi</string>
+    <string name="objectives_usereconnectpump">... ja yhdistä se uudelleen samalla tavalla</string>
+    <string name="objectives_usetemptarget">Luo oma tilapäinen tavoite, jonka kesto on 10 min</string>
+    <string name="objectives_useloop">Näytä Loop-lisäosan sisältö</string>
+    <string name="objectives_usescale">Vieritä tai zoomaa verensokerikuvaajaa</string>
+    <string name="objectives_exam_objective">Osoita tietosi</string>
+    <string name="objectives_exam_gate">Tutustu kysymyksiin. Jokaisessa kysymyksessä on useita vastausvaihtoehtoja, ja useampi kuin yksi vastaus voi olla oikein. Valitse kaikki oikeat vastaukset ja valitse TARKISTA.</string>
+    <string name="objectives_exam_learned_prerequisites">Sinun ei tarvitse olla ohjelmistokehittäjä. Tarvitset Nightscoutin tai Tidepoolin Tehtävien suorittamiseen, yhteensopivan pumpun ja tavan rakentaa AAPS (verkkoselaimessa tai Android Studiolla) ensiasennusta ja jokaista päivitystä varten.</string>
+    <string name="objectives_exam_learned_prerequisites2">AAPS:ää voi käyttää ilman verkkoyhteyttä.</string>
+    <string name="objectives_exam_learned_basaltest">Profiili pitää tarkistaa ja päivittää. Parempi profiili = paremmat tulokset.</string>
+    <string name="objectives_exam_learned_dia">DIA:lla on loopissa eri merkitys (aika, kunnes kaikki insuliini on imeytynyt) kuin perinteisessä pumppuhoidossa (aika, kunnes suurin osa insuliinista on imeytynyt).</string>
+    <string name="objectives_exam_learned_isf">Opit ISF-arvon merkityksen ja sen, miten se vaikuttaa verensokerin korjaamiseen käytettävän insuliinin määrään.</string>
+    <string name="objectives_exam_learned_ic">Opit IC-arvon merkityksen ja sen, miten se vaikuttaa hiilihydraattien kattamiseen tarvittavan insuliinin määrään.</string>
+    <string name="objectives_exam_learned_hypott">Hypon tilapäistä tavoitetta käytetään vain estämään ylikorjaus hypon jälkeen, kun negatiivista IOB:tä on yleensä kertynyt. Lisätoimia kannattaa harkita, jotta tilanne ei toistuisi tulevaisuudessa.</string>
+    <string name="objectives_exam_learned_profileswitch" formatted="false">Prosenttiosuuden käyttö ei vaikuta verensokerin tavoitteisiin, mutta basaalia, ISF:ää ja IC:tä säädetään niin, että insuliinia annetaan enemmän (yli 100 %) tai vähemmän (alle 100 %).</string>
+    <string name="objectives_exam_learned_profileswitchtime">Käyttämällä ajansiirtoa profiilin vaihdossa voit sovittaa vuorokausirytmin mukaisen profiilin poikkeamiin, kuten myöhäiseen heräämiseen.</string>
+    <string name="objectives_exam_learned_profileswitch4">Pelkkä profiilin muokkaaminen ei riitä muutoksen tekemiseen. Sinun on silti tehtävä profiilin vaihto, jotta muutokset tulevat voimaan.</string>
+    <string name="objectives_exam_learned_exercise">Sinun pitäisi vähentää elimistön insuliinin määrää vähintään 1 tunti ennen liikunnan aloittamista valitsemalla alle 100 %:n profiili.</string>
+    <string name="objectives_exam_learned_exercise2">Korkeamman tilapäisen tavoitteen asettaminen vähintään 1 tunti ennen liikuntaa auttaa myös vähentämään elimistön insuliinin määrää.</string>
+    <string name="objectives_exam_learned_noisycgm">Kun et voi luottaa CGM-arvoihin, loopia ei pitäisi käyttää ilman valvontaa.</string>
+    <string name="objectives_exam_learned_pumpdisconnect">AAPS:n täytyy tietää, että pumppu ei ole kiinni, jotta se laskee IOB:n oikein.</string>
+    <string name="objectives_exam_learned_insulin">AAPS:n pitää tietää, mitä insuliinia pumpussa on, koska se vaikuttaa IOB-laskentaan.</string>
+    <string name="objectives_exam_learned_sensitivity">Herkkyyden tunnistus on osa algoritmia, jonka avulla insuliinin annostus mukautuu erilaisiin tilanteisiin.</string>
+    <string name="objectives_exam_learned_objectives">Edistymisesi Tehtävissä tallennetaan muiden asetusten mukana, ja se pitää varmuuskopioida.</string>
+    <string name="objectives_exam_learned_objectives2">Säilytä viedyt asetukset ja rakennettu APK aina myös puhelimen ulkopuolella. Puhelin voi kadota, rikkoutua jne. Hyvä paikka on mikä tahansa puhelimesta käytettävä pilvi. Silloin voit palauttaa AAPS:n toiseen laitteeseen muutamassa minuutissa. Hyvä käytäntö on säilyttää myös käytetty pääsalasana turvallisessa paikassa. Ilman sitä varmuuskopiosi on hyödytön. Sama koskee allekirjoitusavaimia (.jks-tiedosto) ja AAPS:n rakentamiseen käytettyjä salasanoja. Muu ei ole tärkeää – sen voi milloin tahansa ladata uudelleen internetistä.</string>
+    <string name="objectives_exam_learned_wrongcarbs">Jos syötit AAPS:ään väärän tiedon tai se ei vastaa todellisuutta, korjaa se mahdollisimman pian. Se voi johtaa yliannostukseen. AAPS:lle pitää aina kertoa hiilihydraateista, insuliinista ym. mahdollisimman hyvin.</string>
+    <string name="objectives_exam_learned_iob">Jos haluat tarkistaa, toimiiko AAPS hyvin sinulle, IOB-kuvaajan seuraaminen voi antaa paljon hyödyllistä tietoa.</string>
+    <string name="objectives_exam_learned_cob">COB-laskenta riippuu ISF:n ja IC:n suhteesta. ISF:n suurentaminen tai IC:n pienentäminen pidentää imeytymisaikoja. Prosenttiosuudella tehty profiilin vaihto muuttaa kuitenkin molempia arvoja samaan aikaan, eikä se vaikuta imeytymisaikaan.</string>
+    <string name="objectives_exam_learned_breadgrams">Hiilihydraatit saa syöttää vain grammoina.</string>
+    <string name="objectives_exam_learned_ecarbs">Jatketut hiilihydraatit (e-carbs) korvaavat pumppumaailman jatketun boluksen.</string>
+    <string name="objectives_exam_learned_nsclient">Voit seurata AAPS:ää etänä AAPSClientilla tai Nightscoutilla. Kun AAPSClient on yhdistetty pariksi master-puhelimen kanssa, voit myös ohjata AAPS:ää etänä.</string>
+    <string name="objectives_exam_learned_concentration1">U200-insuliinin käyttö 50 prosentin profiililla vaatii jatkuvaa muuntamista: ulkoisissa kynäboluksissa, ja kaikki AAPS:n tai NS:n tavalliset raportit menevät vääriksi, ja ne pitää muuntaa yksiköiksi (IU) hoitotiimiä varten.</string>
+    <string name="objectives_exam_learned_concentration2" formatted="false">Kun siirryt U200-insuliinista ja 50 %:n profiilista U200-insuliiniin insuliinin pitoisuus -ominaisuuden kanssa, sinun täytyy luoda uusi, vahvempi profiili, poistaa DynISF käytöstä viikoksi ja opetella ajattelemaan kansainvälisinä yksikköinä.</string>
+    <string name="objectives_exam_learned_concentration3">Insuliinin pitoisuuden voi vaihtaa vain, kun insuliini tai patch vaihdetaan. Tärkeintä on kuitenkin, erityisesti letkupumpuissa, ettei boluksia koskaan anneta suoraan pumpun käyttöliittymästä.</string>
+    <string name="answerdisabledto">Vastaaminen estetty tähän asti: %1$s</string>
+    <string name="wronganswer">Väärä vastaus!</string>
+    <string name="unfinshed_button">Seuraava keskeneräinen</string>
+    <string name="requestcode">Pyyntökoodi: %1$s</string>
+    <string name="objectives_hint">(valitse kaikki oikeat vastaukset)</string>
+    <string name="disconnectpump_hint" formatted="false">https://wiki.aaps.app/en/latest/UsefulLinks/FAQ.html#faq-disconnect-pump</string>
+    <string name="usetemptarget_hint" formatted="false">https://wiki.aaps.app/en/latest/DailyLifeWithAaps/AapsScreens.html#aapsscreens-the-homescreen</string>
+    <string name="useaction_hint" formatted="false">https://wiki.aaps.app/en/latest/SettingUpAaps/ConfigBuilder.html</string>
+    <string name="usescale_hint" formatted="false">https://wiki.aaps.app/en/latest/DailyLifeWithAaps/AapsScreens.html#aapsscreens-the-homescreen</string>
+    <string name="notconnected">Ei internetyhteyttä</string>
+    <string name="failedretrievetime">Ajan hakeminen epäonnistui</string>
+    <string name="requirementnotmet">Tehtävän vaatimukset eivät täyty</string>
+    <string name="what_i_ve_learned">Mitä olen oppinut:</string>
+    <string name="verify_master_password">Varmista, että tiedät pääsalasanan</string>
+    <string name="objectives_collapse">Näytä vähemmän</string>
+    <string name="objectives_expand">Näytä lisää</string>
+    <string name="objectives_no_learned">Tälle tehtävälle ei ole kirjattu oppeja.</string>
+    <string name="objectives_open_exam">Avaa koe</string>
+    <string name="objectives_exam_question_progress">Kysymys %1$d / %2$d</string>
+    <string name="objectives_exam_reset">Nollaa</string>
+    <string name="objectives_state_done" comment="Screen-reader state of an objective in the list; on screen it is a filled circle with a tick.">Valmis</string>
+    <string name="objectives_state_in_progress" comment="Screen-reader state of the objective that is started but not done; on screen only a coloured circle.">Käynnissä</string>
+    <string name="objectives_state_not_started" comment="Screen-reader state of an objective that can be started; on screen only a grey circle.">Ei aloitettu</string>
+    <string name="objectives_state_locked" comment="Screen-reader state of an objective that cannot be started until the ones before it are done.">Lukittu</string>
+    <string name="objectives_exam_correct_answer" comment="Screen-reader state of an exam answer after the answers are checked. On screen the correct answers are only shown in another colour.">oikea vastaus</string>
+    <string name="objectives_exam_previous">Edellinen</string>
+    <string name="objectives_exam_next">Seuraava</string>
+    <string name="objectives_exam_next_unanswered">Seuraava vastaamaton</string>
+    <string name="objectives_show_hint">Vihje</string>
+</resources>

@@ -87,12 +87,21 @@ class ElementTypeTest {
         val expectedPreferences = setOf(
             ElementType.SETTINGS,
             ElementType.SETUP_WIZARD,
-            ElementType.MAINTENANCE,
-            ElementType.CONFIGURATION
+            ElementType.MAINTENANCE
         )
         expectedPreferences.forEach { type ->
             assertThat(type.protection).isEqualTo(ProtectionCheck.Protection.PREFERENCES)
         }
+    }
+
+    /**
+     * Configuration opens without a password. Its list only shows the active plugins and opens their
+     * screens, which search and quick launch open without one too. Switching a plugin still asks for
+     * the settings password, on the category screen (see `ElementNavigatorTest`).
+     */
+    @Test
+    fun configuration_opensWithoutAuth() {
+        assertThat(ElementType.CONFIGURATION.protection).isEqualTo(ProtectionCheck.Protection.NONE)
     }
 
     /**

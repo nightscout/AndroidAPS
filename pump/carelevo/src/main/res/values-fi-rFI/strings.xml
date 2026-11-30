@@ -1,16 +1,218 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="carelevo">Carelevo</string>
+    <string name="carelevo_description">Carelevo-pumpun integrointi</string>
+    <string name="carelevo_alarm_channel_name">Carelevo-hälytykset</string>
+    <string name="carelevo_alarm_channel_description">Ilmoitukset Carelevo-patchin hälytyksistä</string>
+    <string name="common_btn_ok">OK</string>
+    <string name="carelevo_bluetooth_state_key">Bluetoothin tila</string>
+    <string name="carelevo_serial_number_key">Sarjanumero</string>
+    <string name="carelevo_boot_date_time_key">Käyttöönottoaika</string>
+    <string name="carelevo_expiration_key">Vanhenee</string>
+    <string name="carelevo_basal_rate_key">Basaalitaso</string>
+    <string name="carelevo_temp_basal_rate_key">Tilapäinen basaali</string>
+    <string name="carelevo_insulin_remain_key">Insuliinia jäljellä</string>
+    <string name="carelevo_running_remain_time">Patchin aikaa jäljellä</string>
+    <string name="carelevo_total_insulin_key">Annosteltu insuliini yhteensä</string>
+    <string name="common_label_unit_value_duration_hour_and_minute">%1$d h %2$d min</string>
+    <string name="common_label_unit_value_minute">%d min</string>
+    <string name="common_label_unit_value_duration_hour">%d h</string>
+    <string name="common_label_unit_value_dose_with_space">%s U</string>
+    <string name="common_label_unit_value_dose_per_speed_with_space">%.2f U/h</string>
+    <string name="carelevo_insulin_remain_value" comment="%1$s=insulin remaining with unit (e.g. 42.5 U), %2$s=total filled insulin with unit (e.g. 300 U). Shown on the overview as remaining / total.">%1$s / %2$s</string>
+    <string name="carelevo_pump_resume_title">Haluatko jatkaa annostelua?</string>
+    <string name="carelevo_pump_resume_description">Annostelu jatkuu, kun painat Vahvista.</string>
+    <string name="carelevo_pump_stop_duration_title">Aseta annostelun tauon kesto.</string>
+    <string name="carelevo_pump_stop_duration_label_30_min">30 minuuttia</string>
+    <string name="carelevo_pump_stop_duration_label_1_hour">1 tunti</string>
+    <string name="carelevo_pump_stop_duration_label_1_hour_30_min">1 tunti 30 minuuttia</string>
+    <string name="carelevo_pump_stop_duration_label_2_hour">2 tuntia</string>
+    <string name="carelevo_pump_stop_duration_label_2_hour_30_min">2 tuntia 30 minuuttia</string>
+    <string name="carelevo_pump_stop_duration_label_3_hour">3 tuntia</string>
+    <string name="carelevo_pump_stop_duration_label_3_hour_30_min">3 tuntia 30 minuuttia</string>
+    <string name="carelevo_pump_stop_duration_label_4_hour">4 tuntia</string>
+    <string name="common_unit_value_day_hour_min">%1$d vrk %2$02d:%3$02d</string>
+    <string name="common_unit_value_hour_min" comment="%1$d=hours, %2$d=minutes, both zero padded to 2 digits. Example: 03:07">%1$02d:%2$02d</string>
+    <string name="common_unit_remain_min_sec">%1$d min %2$02d s jäljellä</string>
+    <string name="carelevo_progress_of_100" comment="%1$d=progress percentage 0-100. Example: 42/100">%1$d/100</string>
+    <string name="carelevo_btn_insulin_guide">Insuliiniopas</string>
+    <string name="carelevo_insulin_refill_step_position" comment="Position within the insulin-refill guide. %1$d=step being shown, %2$d=total steps. Example: 7 / 12">%1$d / %2$d</string>
+    <string name="carelevo_btn_patch_expiration">Poista patch käytöstä</string>
+    <string name="carelevo_btn_input_search_patch">Etsi patch</string>
+    <string name="carelevo_btn_retry">Yritä uudelleen</string>
+    <string name="carelevo_btn_next">Seuraava</string>
+    <string name="carelevo_btn_safety_check">Turvatarkistus</string>
+    <string name="carelevo_btn_cancel">Peruuta</string>
+    <string name="carelevo_btn_confirm">Vahvista</string>
+    <string name="carelevo_btn_research">Etsi uudelleen</string>
+    <string name="carelevo_btn_needle_insert_check">Vahvista asetus</string>
+    <string name="carelevo_state_none_value">Ei aktiivista patchia</string>
+    <string name="carelevo_state_disconnected_value">Ei yhteyttä</string>
+    <string name="carelevo_state_connected_value">Yhdistetty</string>
+    <string name="carelevo_overview_connect_btn_label">Ota patch käyttöön</string>
+    <string name="carelevo_overview_pump_discard_btn_label">Hävitä patch</string>
+    <string name="carelevo_overview_pump_suspend_btn_label">Keskeytä annostelu</string>
+    <string name="carelevo_overview_pump_resume_btn_label">Jatka annostelua</string>
+    <string name="patch_prepare_dialog_title_insulin_amount">Valitse täytetty määrä.</string>
+    <string name="patch_prepare_dialog_msg_insulin_range" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Alue: %1$d–%2$d U</string>
+    <string name="carelevo_insulin_refill_step1">1. Irrota suojapaperi patchin läpipainopakkauksesta.</string>
+    <string name="carelevo_insulin_refill_step2">2. Desinfioi insuliinipullon kumikorkki alkoholipyyhkeellä.</string>
+    <string name="carelevo_insulin_refill_step3">3. Poista insuliiniruiskun neulan suojus vetämällä se suoraan irti.</string>
+    <string name="carelevo_insulin_refill_step4">4. Vedä ruiskun mäntää taaksepäin, niin että ruiskuun tulee noin 1 mL ilmaa.</string>
+    <string name="carelevo_insulin_refill_step5">5. Työnnä ilmalla täytetty ruisku insuliinipulloon ja ruiskuta ilma pulloon.</string>
+    <string name="carelevo_insulin_refill_step6">6. Pidä ruisku paikallaan, käännä sekä insuliinipullo että ruisku ylösalaisin ja anna paineen täyttää ruiskuun noin 1 mL insuliinia.</string>
+    <string name="carelevo_insulin_refill_step7">7. Työnnä ruiskun neula pystysuoraan patchin insuliinin täyttöaukkoon (①), kunnes se osuu pohjaan. Vedä mäntä kokonaan ylös ja päästä se sitten irti. Poista ruisku täyttöaukosta.</string>
+    <string name="carelevo_insulin_refill_step8">8. Pidä ruiskua pystyssä ja napauta sen kylkeä kevyesti, jotta kaikki ilmakuplat nousevat ylös.</string>
+    <string name="carelevo_insulin_refill_step9">9. Työnnä neula takaisin insuliinipulloon, paina kaikki ilma pulloon ja vedä sitten ruiskuun se insuliinimäärä, jonka käytät patchin käyttöajan aikana.</string>
+    <string name="carelevo_insulin_refill_step10">10. Poista ruisku pullosta. Jos ruiskussa on ilmakuplia, pidä ruiskua pystyssä, napauta sen kylkeä, jotta kuplat nousevat ylös, ja poista kaikki ilma ruiskusta.</string>
+    <string name="carelevo_insulin_refill_step11">11. Aseta männän yläreuna asteikon merkin kohdalle, jotta insuliiniannos on tarkka.</string>
+    <string name="carelevo_insulin_refill_step12">12. Työnnä neula pystysuoraan patchin insuliinin täyttöaukkoon (①), kunnes se osuu pohjaan, ja paina mäntää hitaasti, jotta kaikki insuliini siirtyy patchiin.</string>
+    <string name="carelevo_connect_prepare_title">Patch aloitettu</string>
+    <string name="carelevo_connect_patch_title">Yhdistä patch</string>
+    <string name="carelevo_connect_safety_check_title">Turvatarkistus</string>
+    <string name="carelevo_connect_patch_attach_title">Kiinnitä patch</string>
+    <string name="carelevo_connect_needle_check_title">Aseta neula</string>
+    <string name="carelevo_patch_buzzer_alarm_title">Patchin infohälytys</string>
+    <string name="carelevo_low_reservoir_reminders_title_value">Insuliini vähissä -ilmoituksen asetus</string>
+    <string name="carelevo_patch_expiration_reminders_title_value">Patchin käyttöajan ilmoituksen asetus</string>
+    <string name="carelevo_title_fill_insulin">Täytä patch insuliinilla</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Täytä patch insuliinilla (%1$d–%2$d U) käyttöajan mukaan (enintään 168 tuntia). Napauta sitten [Seuraava] ja aseta täyttämäsi insuliinimäärä.</string>
+    <string name="carelevo_patch_step_1">VAIHE 1.</string>
+    <string name="carelevo_patch_step_2">VAIHE 2.</string>
+    <string name="carelevo_patch_step_3">VAIHE 3.</string>
+    <string name="carelevo_patch_connect_step_1_title">Poista neulan suojus</string>
+    <string name="carelevo_patch_connect_step_1_desc">Ota patch läpipainopakkauksesta ja poista neulan suojus.</string>
+    <string name="carelevo_patch_connect_step_2_title">Kytke virta ja yhdistä</string>
+    <string name="carelevo_patch_connect_step_2_desc">Paina virtapainiketta yli 1 sekunnin ajan. Merkkiäänen jälkeen napauta alla olevaa [Etsi patch] -painiketta.</string>
+    <string name="carelevo_patch_safety_check_start_title">Turvatarkistus</string>
+    <string name="carelevo_patch_safety_check_end_title">Turvatarkistus valmis</string>
+    <string name="carelevo_patch_safety_check_start_desc">Patch on yhdistetty.\nPaina [Turvatarkistus]-painiketta.</string>
+    <string name="carelevo_patch_safety_check_progress_desc">Turvatarkistus käynnissä.</string>
+    <string name="carelevo_patch_safety_check_end_desc">Turvatarkistus valmis.\nPaina Seuraava-painiketta.</string>
+    <string name="carelevo_patch_safety_check_desc_warning">Tarkista, onko neulan kärkeen muodostunut insuliinipisara.</string>
+    <string name="carelevo_patch_safety_check_retry_desc">Jos insuliinipisaraa ei näy, paina [Yritä uudelleen]-painiketta.</string>
+    <string name="carelevo_patch_attach_step1_title">Desinfioi patchin paikka</string>
+    <string name="carelevo_patch_attach_step1_desc">Puhdista huolellisesti alkoholipyyhkeellä.</string>
+    <string name="carelevo_patch_attach_step2_title">Poista suojateippi</string>
+    <string name="carelevo_patch_attach_step2_desc">Irrota suojateippi patchin liimapuolelta.</string>
+    <string name="carelevo_patch_attach_step3_title">Kiinnitä patch</string>
+    <string name="carelevo_patch_attach_step3_desc">Kiinnitä patch ihoon niin, että merkitty piste on ylöspäin.</string>
+    <string name="carelevo_patch_attach_step4_desc">Kun olet kiinnittänyt patchin, paina Seuraava.</string>
+    <string name="carelevo_patch_needle_insertion_step1_title">Poista turvasuojus</string>
+    <string name="carelevo_patch_needle_insertion_step1_desc">Käännä turvasuojusta nuolen suuntaan ja poista se.</string>
+    <string name="carelevo_patch_needle_insertion_step2_title">Aseta neula</string>
+    <string name="carelevo_patch_needle_insertion_step2_desc">Paina asettimen painike kokonaan alas. Kuulet äänimerkin, kun asetus onnistuu.</string>
+    <string name="carelevo_patch_needle_insertion_desc_warning">Pidä painettuna 10 sekuntia.</string>
+    <string name="carelevo_dialog_patch_needle_retry_count">Neulan asetusyrityksiä jäljellä: %d.</string>
+    <string name="carelevo_dialog_patch_discard_message_title">Poistetaanko patch käytöstä ja aloitetaanko uusi patch?</string>
+    <string name="carelevo_dialog_patch_discard_message_desc">[OK]-painikkeen painaminen pysäyttää insuliinin annostelun.</string>
+    <string name="carelevo_dialog_patch_discard_unused_title">Lopetetaanko aloittamatta annostelua?</string>
+    <string name="carelevo_dialog_patch_discard_unused_desc">[OK]-painikkeen painaminen tekee tästä patchista käyttökelvottoman.</string>
+    <string name="carelevo_dialog_patch_activation_cancel_title">Perutaanko patchin käyttöönotto?</string>
+    <string name="carelevo_dialog_patch_activation_cancel_desc">[OK]-painikkeen painaminen hylkää syöttämäsi tiedot.</string>
+    <string name="carelevo_dialog_patch_connect_message_title">Jos alla näkyvä patch on oikea, napauta Vahvista-painiketta.</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Neula asetettu. Irrota asetin.</string>
+    <string name="carelevo_dialog_connect_detached">Asetin irrotettu</string>
+    <string name="carelevo_dialog_connect_detach_applicator_guide">Irrota asetin patchista painamalla asettimen molemmilla puolilla olevia tarttumakohtia,\nja paina sitten `Asetin irrotettu` -painiketta. Insuliinin annostelu alkaa.</string>
     <!-- Connection -->
+    <string name="carelevo_toast_msg_bluetooth_not_enabled">Bluetooth ei ole käytössä. Tarkista asia.</string>
+    <string name="carelevo_toast_msg_patch_not_connected">Patchia ei ole yhdistetty.</string>
+    <string name="carelevo_toast_msg_not_connected_waiting_retry">Patchia ei ole vielä yhdistetty. Yritä hetken kuluttua uudelleen.</string>
+    <string name="carelevo_toast_msg_scan_failed">Haku epäonnistui. Yritä uudelleen.</string>
+    <string name="carelevo_toast_msg_patch_not_found">Patchia ei löytynyt. Yritä uudelleen.</string>
+    <string name="carelevo_toast_msg_connect_failed">Patchin yhdistäminen epäonnistui. Yritä uudelleen.</string>
     <!-- Profile -->
+    <string name="carelevo_toast_msg_profile_not_set">Profiilia ei ole asetettu.</string>
     <!-- Needle Insertion -->
+    <string name="carelevo_toast_msg_needle_check_failed">Neulan tarkistus epäonnistui.</string>
     <!-- Patch Discard -->
+    <string name="carelevo_toast_msg_discard_failed">Patchin hävittäminen epäonnistui. Yritä uudelleen.</string>
+    <string name="carelevo_discarded_not_reached">Patchiin ei saatu yhteyttä. Se poistettiin AAPS:stä, mutta sitä ei pysäytetty, ja se voi yhä antaa insuliinia. Irrota se.</string>
     <!-- Basal Delivery -->
+    <string name="carelevo_toast_msg_set_basal_failed">Basaalin annostelupyyntö epäonnistui. Yritä uudelleen.</string>
     <!-- Delivery Resume/Suspend -->
+    <string name="carelevo_toast_mag_set_basal_resume_fail">Annostelun jatkaminen epäonnistui. Yritä uudelleen.</string>
+    <string name="carelevo_toast_mag_set_basal_suspend_fail">Annostelun keskeyttäminen epäonnistui. Yritä uudelleen.</string>
     <!-- Safety Check -->
+    <string name="carelevo_toast_msg_safety_check_failed">Turvatarkistus epäonnistui.</string>
     <!-- Warning Titles -->
+    <string name="alarm_feat_title_warning_low_insulin">Insuliini vähissä</string>
+    <string name="alarm_feat_title_warning_expired_patch">Patch vanhentunut</string>
+    <string name="alarm_feat_title_warning_low_battery">Paristo vähissä</string>
+    <string name="alarm_feat_title_warning_invalid_temperature">Liian korkea/matala lämpötila</string>
+    <string name="alarm_feat_title_warning_not_used_app">Automaattinen sammutus</string>
+    <string name="alarm_feat_title_warning_not_connected_ble">BLE ei yhdistetty</string>
+    <string name="alarm_feat_title_warning_incomplete_patch_setting">Patchin kiinnityksen aikaraja ylittyi</string>
+    <string name="alarm_feat_title_warning_failed_safety_check">Itsetestaus epäonnistui</string>
+    <string name="alarm_feat_title_warning_patch_error">Patchin virhe</string>
+    <string name="alarm_feat_title_warning_infusion_clogged">Tukos</string>
+    <string name="alarm_feat_title_warning_needle_injection_error">Neulan asetusvirhe</string>
     <!-- Alert Titles -->
+    <string name="alarm_feat_title_alert_low_insulin">Insuliini vähissä</string>
+    <string name="alarm_feat_title_alert_expired_patch_phase2">Patchin käyttöaika päättynyt</string>
+    <string name="alarm_feat_title_alert_expired_patch_phase1">Patch vanhenee pian</string>
+    <string name="alarm_feat_title_alert_low_battery">Paristo vähissä</string>
+    <string name="alarm_feat_title_alert_invalid_temperature">Liian korkea/matala lämpötila</string>
+    <string name="alarm_feat_title_alert_not_used_app">Automaattinen sammutus</string>
+    <string name="alarm_feat_title_alert_not_connected_ble">BLE ei yhdistetty</string>
+    <string name="alarm_feat_title_alert_incomplete_patch_setting">Patchin käyttöönotto kesken</string>
+    <string name="alarm_feat_title_alert_resume_infusion">Aloita insuliini</string>
+    <string name="alarm_feat_title_alert_off_bluetooth">Kytke Bluetooth päälle</string>
     <!-- Notice Titles -->
+    <string name="alarm_feat_title_notice_low_insulin">Insuliini vähissä</string>
+    <string name="alarm_feat_title_notice_expired_patch">Patchin käyttöajan ilmoitus</string>
+    <string name="alarm_feat_title_notice_check_patch">Patchin tarkistusilmoitus</string>
+    <string name="alarm_feat_title_notice_change_time_zone">Aikavyöhykkeen vaihto</string>
+    <string name="alarm_feat_title_notice_check_bg">Tarkista verensokeri</string>
+    <string name="alarm_feat_title_notice_lgs_started">LGS alkoi</string>
+    <string name="alarm_feat_title_notice_lgs_ended">LGS päättyi</string>
+    <string name="alarm_feat_title_notice_lgs_error">LGS ei käytettävissä</string>
+    <string name="alarm_feat_title_notice_unknown">Patchin virhe</string>
+    <string name="alarm_feat_desc_unknown">Odottamaton patchin virhe.</string>
     <!-- Action Buttons -->
+    <string name="alarm_feat_btn_patch_discard">Poista patch käytöstä</string>
+    <string name="alarm_feat_btn_patch_force_discard">Hävitä patch</string>
+    <string name="alarm_feat_btn_resume_infusion">Aloita insuliini</string>
     <!-- General Messages -->
+    <string name="alarm_feat_msg_check_patch_connect">Tarkista patchin yhteys.</string>
+    <string name="carelevo_bolus_rejected_exceed_limit" comment="%1$s=bolus the patch can still deliver now, with unit (e.g. 2.80 U)">Bolusta ei voi antaa. Käytettävissä oleva bolus: %1$s</string>
+    <string name="carelevo_bolus_rejected_exceed_limit_none">Bolusta ei voi antaa. Insuliinia ei ole tarpeeksi jäljellä.</string>
     <!--    notification -->
+    <string name="alarm_notification_desc_warning_low_insulin">Insuliinia on jäljellä alle 10 U; insuliinin annostelu on pysäytetty. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_expired_patch">Patch on vanhentunut; insuliinin annostelu on pysäytetty. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_low_battery">Paristo vähissä; insuliinin annostelu on pysäytetty. Napauta [Hävitä patch] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_invalid_temperature">Insuliinin annostelu pysäytetty. Siirry heti sopivaan lämpötilaan (40℉–99℉).</string>
+    <string name="alarm_notification_desc_warning_not_used_app">Insuliinin annostelu on pysäytetty. Napauta [Aloita insuliini] -painiketta ja käynnistä basaalin annostelu uudelleen.</string>
+    <string name="alarm_notification_desc_warning_incomplete_patch_setting">Patchin kiinnitykseen varattu aika loppui. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_failed_safety_check">Itsetestaus epäonnistui. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_patch_error">Insuliinin annostelu on pysäytetty odottamattoman virheen vuoksi. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_infusion_clogged">Insuliinin annostelu on pysäytetty tukoksen vuoksi. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_warning_needle_injection_error">Neulan asettaminen epäonnistui. Napauta [Poista patch käytöstä] -painiketta ja vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_alert_low_insulin">Insuliinia on jäljellä alle %s U. Valmistaudu vaihtamaan patch.</string>
+    <string name="alarm_notification_desc_alert_expired_patch_phase2">Patch on vanhentunut. Vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_alert_expired_patch_phase1">Patch vanhenee pian. Vaihda patch nyt.</string>
+    <string name="alarm_notification_desc_alert_low_battery">Paristo on vähissä. Valmistaudu vaihtamaan patch.</string>
+    <string name="alarm_notification_desc_alert_invalid_temperature">Insuliinin annostelu on keskeytetty liian kuuman tai kylmän lämpötilan vuoksi. Siirry lämpötilaan 40℉–99℉, niin annostelu jatkuu.</string>
+    <string name="alarm_notification_desc_alert_not_used_app">Napauta [OK]. Jos et reagoi, tästä tulee kriittinen hälytys ja insuliinin annostelu pysäytetään.</string>
+    <string name="alarm_notification_desc_alert_incomplete_patch_setting">Napauta [OK]-painiketta ja vie patchin käyttöönotto loppuun.</string>
+    <string name="alarm_notification_desc_alert_resume_infusion">Insuliinin tauko on päättynyt. Napauta [Aloita insuliini] aloittaaksesi.</string>
+    <string name="alarm_notification_desc_alert_off_bluetooth">Patchin käyttö vaatii Bluetoothin. Napauta [OK] ja kytke Bluetooth päälle.</string>
+    <string name="alarm_notification_desc_notice_low_insulin">Insuliinia on jäljellä alle %s U. Valmistaudu vaihtamaan patch.</string>
+    <string name="alarm_notification_desc_notice_expired_patch">Patchin käyttöaika on %1$s päivää %2$s tuntia. Huomioi tämä käytön aikana.</string>
+    <string name="alarm_notification_desc_notice_change_time_zone">Aikavyöhyke vaihtui vyöhykkeestä %1$s (UTC %2$s) vyöhykkeeseen %3$s (UTC %4$s).</string>
+    <string name="alarm_notification_desc_notice_check_bg">Boluksesta on kulunut %s. Tarkista verensokerisi.</string>
+    <string name="alarm_notification_desc_notice_lgs_started">LGS alkoi.</string>
+    <string name="alarm_notification_desc_notice_lgs_ended_disconnected_patch_or_cgm">LGS päättyi, koska yhteys patchiin tai CGM:ään katkesi.</string>
+    <string name="alarm_notification_desc_notice_lgs_ended_pause_lgs">LGS päättyi, koska LGS keskeytettiin.</string>
+    <string name="alarm_notification_desc_notice_lgs_ended_time_over">LGS päättyi, koska asetettu aika kului loppuun.</string>
+    <string name="alarm_notification_desc_notice_lgs_ended_off_lgs">LGS päättyi, koska LGS poistettiin käytöstä.</string>
+    <string name="alarm_notification_desc_notice_lgs_ended_high_bg">LGS päättyi, koska CGM-arvo ylitti asetetun raja-arvon.</string>
+    <string name="alarm_notification_desc_notice_lgs_ended_unknown">LGS päättyi tuntemattomasta syystä.</string>
+    <string name="alarm_notification_desc_notice_lgs_error">Tarkista patchin ja CGM:n yhteys.</string>
+    <string name="carelevo_profile_update_skip_comment">Ohitettu: päivitys liian pian.</string>
+    <string name="carelevo_bolus_stop_not_confirmed">Patch ei vahvistanut pysäytystä. Odotetaan boluksen päättymistä…</string>
+    <string name="carelevo_bolus_rejected_missed_bolus_recorded">Kirjaamaton bolus on nyt lisätty. Tarkista IOB ja yritä sitten uudelleen.</string>
+    <string name="carelevo_bolus_outcome_unknown">Patch ei vastannut bolukseen. Koko bolus lasketaan, kunnes patch kertoo, paljonko se antoi.</string>
+    <string name="carelevo_bolus_stop_not_confirmed_full" comment="%1$s=insulin asked for, with unit. Example: The patch did not confirm the stop. The full bolus of 2.00 U is recorded.">Patch ei vahvistanut pysäytystä. Koko bolus %1$s on kirjattu.</string>
+    <string name="carelevo_bolus_stopped_by_patch" comment="%1$s=insulin given, with unit, %2$s=insulin asked for, with unit. Example: The patch stopped the bolus. Given: 0.50 U of 2.00 U">Patch pysäytti boluksen. Annettu: %1$s / %2$s</string>
 </resources>

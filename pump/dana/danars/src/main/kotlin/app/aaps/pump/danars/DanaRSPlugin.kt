@@ -256,12 +256,18 @@ class DanaRSPlugin(
 
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         val result = pumpEnactResultProvider()
+        // Not read since the app start: read the pump first, the queue has connected for this write. Refused without a
+        // read, the write saved no EffectiveProfileSwitch, KeepAlive then asked only for the profile again and never for
+        // a status read, and the pump was never read.
+        if (!isInitialized()) danaRSService?.readPumpStatus()
         if (!isInitialized()) {
             aapsLogger.error("setNewBasalProfile not initialized")
-            // Not initialized yet — deferred, not a genuine error; re-pushed on reconnect. success=true keeps it
-            // out of the central failure alarm; enacted stays false so nothing is shown. Profile-set notifications
+            // Still not initialized after the read: nothing was written. success=false, so no EffectiveProfileSwitch is
+            // saved for a profile the pump does not run (#5487). cancelled=true keeps it quiet: it is not a failed write,
+            // and KeepAlive sends the profile again while the requested switch is not running. Profile-set notifications
             // (OK / clear-failed) are owned centrally by CommandQueueImplementation.onProfileChanged.
-            result.success = true
+            result.success = false
+            result.cancelled = true
             result.comment = rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)
             return result
         }

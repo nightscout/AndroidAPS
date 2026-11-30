@@ -268,8 +268,11 @@ class ClientControlReceiver(
         // master that doesn't have this client paired) the WS echo makes one instance delete a
         // command another instance legitimately owns. Replay is already prevented by the per-client
         // counter; stray/garbage docs simply linger until NS auto-prunes them.
+        // Every refusal below also goes to the NSClient log on screen, so a user can see why a client gets no answer
+        // without sending the log file (#5674).
         val envelopeObj = doc.optJsonObjectCompat("envelope") ?: run {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: $identifier has no envelope field, ignoring")
+            nsClientRepository.addLog("◄ CLIENTCTL", "$identifier refused: no envelope")
             return
         }
         // Decoded straight from the tree - the text round trip only existed because org.json and
@@ -277,6 +280,7 @@ class ClientControlReceiver(
         val envelope = runCatching { json.decodeFromJsonElement(SignedEnvelope.serializer(), envelopeObj) }.getOrNull()
         if (envelope == null) {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: $identifier malformed envelope, ignoring")
+            nsClientRepository.addLog("◄ CLIENTCTL", "$identifier refused: malformed envelope")
             return
         }
         // Resolve the authorized client by the envelope's clientId — never trust the
@@ -287,14 +291,21 @@ class ClientControlReceiver(
         val raw = authorizedRepository.findRaw(envelope.clientId)
         val entry = authorizedRepository.current(now).firstOrNull { it.clientId == envelope.clientId }
         if (entry == null) {
-            if (raw != null && raw.state == ClientState.Pending && raw.pairExpiresAt <= now)
+            if (raw != null && raw.state == ClientState.Pending && raw.pairExpiresAt <= now) {
                 aapsLogger.error(LTag.NSCLIENT, "ClientControl: $identifier pairing window expired for clientId=${envelope.clientId}, ignoring")
-            else
+                nsClientRepository.addLog("◄ CLIENTCTL", "${envelope.type} from ${raw.name} refused: the pairing time has ended")
+            } else {
                 aapsLogger.error(LTag.NSCLIENT, "ClientControl: $identifier unknown clientId=${envelope.clientId}, ignoring")
+                nsClientRepository.addLog("◄ CLIENTCTL", "${envelope.type} refused: unknown client ${envelope.clientId}")
+            }
             // See the no-delete rationale above: never tombstone a slot we don't own.
             return
         }
-        val lookup = authorizedRepository.secretLookup(entry.clientId) ?: return
+        val lookup = authorizedRepository.secretLookup(entry.clientId) ?: run {
+            // The repository logged why.
+            nsClientRepository.addLog("◄ CLIENTCTL", "${envelope.type} from ${entry.name} refused: its secret cannot be read on this phone")
+            return
+        }
         // After a key exchange the client signs with the new secret as soon as it has the master's answer, and with the
         // old one before that, so both pass. The first message with the new one makes it the only one (below).
         val pendingSecret = lookup.pendingSecretBytes
@@ -304,6 +315,7 @@ class ClientControlReceiver(
 
             else                                                                                   -> {
                 aapsLogger.error(LTag.NSCLIENT, "ClientControl: $identifier signature invalid")
+                nsClientRepository.addLog("◄ CLIENTCTL", "${envelope.type} from ${entry.name} refused: wrong signature")
                 return
             }
         }
@@ -312,10 +324,12 @@ class ClientControlReceiver(
                 LTag.NSCLIENT,
                 "ClientControl: $identifier replay (counter=${envelope.counter} <= seen=${lookup.counterReceived}); leaving doc for diagnostics"
             )
+            nsClientRepository.addLog("◄ CLIENTCTL", "${envelope.type} from ${entry.name} refused: counter ${envelope.counter} is not newer than ${lookup.counterReceived}")
             return
         }
         if (!ClientControlCrypto.timestampWithinSkew(envelope.timestamp, now)) {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: $identifier timestamp outside skew window")
+            nsClientRepository.addLog("◄ CLIENTCTL", "${envelope.type} from ${entry.name} refused: the clocks of the two phones differ too much")
             return
         }
         // The name of the Nightscout token this was written with. Nightscout sets it; a client cannot choose it. Kept

@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Σαρώστε τον κωδικό για να ρυθμίσετε τους κωδικούς OTP του AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Δοκιμάστε τον Κωδικό μίας Χρήσης</string>
     <string name="smscommunicator_otp_reset_header">Επαναφορά Επαληθευτών</string>
-    <string name="smscommunicator_otp_install_info">Σε κάθε τηλέφωνο-ακόλουθο εγκαταστήστε την εφαρμογή ελέγχου ταυτότητας(Επαληθευτής) που υποστηρίζει RFC 6238 TOTP tokens. Τέτοιες δημοφιλείς δωρεάν εφαρμογές είναι οι:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Σε κάθε τηλέφωνο-ακόλουθο εγκαταστήστε μια εφαρμογή ελέγχου ταυτότητας (Authenticator) που υποστηρίζει RFC 6238 TOTP tokens. Δημοφιλείς δωρεάν εφαρμογές είναι:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Με την επαναφορά του επαληθευτή κάνετε άκυρους όλους τους επαληθευτές που έχουν ήδη ρυθμιστεί. Θα χρειαστεί να τους ρυθμίσετε ξανά!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">ΛΑΘΟΣ ΜΕΓΕΘΟΣ!</string>

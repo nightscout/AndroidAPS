@@ -79,6 +79,7 @@ import app.aaps.ui.compose.carbsDialog.CarbsDialogScreen
 import app.aaps.ui.compose.careDialog.CareDialogScreen
 import app.aaps.ui.compose.configuration.ConfigurationScreen
 import app.aaps.ui.compose.configuration.ConfigurationViewModel
+import app.aaps.ui.compose.configuration.PluginCategoryScreen
 import app.aaps.ui.compose.extendedBolusDialog.ExtendedBolusDialogScreen
 import app.aaps.ui.compose.fillDialog.FillDialogScreen
 import app.aaps.ui.compose.foodManagement.FoodManagementViewModel
@@ -662,9 +663,7 @@ fun NavGraphBuilder.appNavGraph(
             categories = configState.categories,
             hardwarePumpConfirmation = configState.hardwarePumpConfirmation,
             onNavigateBack = { navController.safePopBackStack() },
-            onNavigateToCategory = { type ->
-                navController.navigate(AppRoute.PluginCategory.createRoute(type.ordinal))
-            },
+            onNavigate = { request -> onNavigationRequest(request, navController) },
             onConfirmHardwarePump = {
                 configurationViewModel.confirmHardwarePumpSwitch()
                 onRefreshPermissions()
@@ -680,7 +679,7 @@ fun NavGraphBuilder.appNavGraph(
         val typeOrdinal = backStackEntry.intArgOrNull("typeOrdinal") ?: return@composable
         val configState by configurationViewModel.uiState.collectAsStateWithLifecycle()
         val category = configState.categories.find { it.type.ordinal == typeOrdinal }
-        app.aaps.ui.compose.configuration.PluginCategoryScreen(
+        PluginCategoryScreen(
             category = category,
             hardwarePumpConfirmation = configState.hardwarePumpConfirmation,
             pluginSwitchConfirmation = configState.pluginSwitchConfirmation,

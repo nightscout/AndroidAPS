@@ -1,2 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="open_humans">Open Humans</string>
+    <string name="open_humans_description">Open Humansin avulla voit lähettää diabetestietosi ja lahjoittaa ne tieteellisiin projekteihin.</string>
+    <string name="logout">Kirjaudu ulos</string>
+    <string name="setup">Määritä</string>
+    <string name="setup_completed_info">Open Humans on määritetty. Jos haluat lopettaa lähettämisen, napsauta \'Kirjaudu ulos\'.</string>
+    <string name="not_setup_info">Open Humans ei ole tällä hetkellä käytössä. Aloita tietojen lähettäminen napauttamalla ”Määritä”.</string>
+    <string name="project_member_id">Projektin jäsentunnus: %1$s</string>
+    <string name="open_humans_uploading">Lähetetään Open Humansiin…</string>
+    <string name="open_humans_notifications">Open Humans -ilmoitukset</string>
+    <string name="uploading_to_open_humans">AAPS lähettää tietoja Open Humansiin. Tämä voi kestää jonkin aikaa.</string>
+    <string name="you_have_been_signed_out_of_open_humans">Sinut on kirjattu ulos Open Humansista</string>
+    <string name="click_here_to_sign_in_again_if_this_wasnt_on_purpose">Napauta tästä kirjautuaksesi uudelleen, jos tämä ei ollut tarkoituksellista.</string>
+    <string name="next">Seuraava</string>
+    <string name="welcome_to_open_humans">Tervetuloa Open Humansiin</string>
+    <string name="setup_data_upload">Määritä tietojen lähetys napauttamalla ”Seuraava”.</string>
+    <string name="consent">Suostumus</string>
+    <string name="terms_of_use">Käyttöehdot</string>
+    <string name="please_read__information">Lue seuraavat tiedot huolellisesti ja hyväksy käyttöehdot jatkaaksesi.</string>
+    <string name="info_openhumans">Tämä on avoimen lähdekoodin työkalu, joka kopioi tietosi Open Humansiin. Emme saa jakaa tietojasi kolmansille osapuolille ilman nimenomaista lupaasi. Projektin ja sovelluksen saamat tiedot tunnistetaan satunnaisen käyttäjätunnuksen avulla, ja ne siirretään turvallisesti vain Open Humans -tilille, kun olet antanut luvan siihen. Voit lopettaa lähettämisen ja poistaa lähetetyt tiedot milloin tahansa osoitteessa www.openhumans.org.</string>
+    <string name="data_uploaded">Lähetettävät tiedot</string>
+    <string name="glucose_values">Glukoosiarvot</string>
+    <string name="boluses">Bolukset</string>
+    <string name="extended_boluses">Jatketut bolukset</string>
+    <string name="carbohydrates">Hiilihydraatit</string>
+    <string name="careportal_events">Careportal-merkinnät (paitsi muistiinpanot)</string>
+    <string name="profile_switches">Profiilin vaihdot</string>
+    <string name="total_daily_doses">Päivän kokonaisinsuliiniannokset</string>
+    <string name="temporary_basal_rates">Tilapäiset basaalit</string>
+    <string name="temporary_targets">Tilapäiset tavoitteet</string>
+    <string name="settings">Asetukset</string>
+    <string name="application_version">Sovelluksen versio</string>
+    <string name="device_model">Laitteen malli</string>
+    <string name="screen_dimensions">Näytön mitat</string>
+    <string name="algorithm_debug_data">Algoritmin vianmääritystiedot</string>
+    <string name="data_not_uploaded">Tietoja, joita EI lähetetä</string>
+    <string name="passwords">Salasanat</string>
+    <string name="nightscout_url">Nightscout URL</string>
+    <string name="nightscout_api_secret">Nightscout API secret</string>
+    <string name="free_text_fields">Vapaat tekstikentät</string>
+    <string name="agree">Ymmärrän ja hyväksyn.</string>
+    <string name="login_open_humans">Kirjaudu Open Humansiin</string>
+    <string name="final_touches">Viimeistely</string>
+    <string name="uploading_proceed">Olet enää yhden vaiheen päässä tietojesi lähettämisestä Open Humansiin. Haluatko jatkaa?</string>
+    <string name="cancel">Peruuta</string>
+    <string name="proceed">Jatka</string>
+    <string name="finishing">Viimeistellään...</string>
+    <string name="this_may_take_a_few_seconds">Tämä voi kestää muutaman sekunnin.</string>
+    <string name="we_re_done">Valmista!</string>
+    <string name="silently_upload_date_note">Tästä lähtien puhelimesi lähettää tietoja taustalla ajoittain ilman ilmoitusta.</string>
+    <string name="close">Sulje</string>
+</resources>

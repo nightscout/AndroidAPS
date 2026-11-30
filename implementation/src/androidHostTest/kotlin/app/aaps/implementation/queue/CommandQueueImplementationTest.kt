@@ -668,6 +668,37 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
 
     // endregion
 
+    // region #5487 - a write that did not happen is not reported as done
+
+    /**
+     * A Dana or Diaconn that is not initialized yet writes nothing and says so (success=false, cancelled=true). With
+     * success=true an EPS was saved for a program the pump does not run, and with a new insulin it also ended the dose
+     * block of #5486 while the pump kept the old program.
+     */
+    @Test
+    fun `a write the pump could not do yet gets no EPS`() = runTest {
+        writeEndsWith(enactResult(isSuccess = false, isEnacted = false, isCancelled = true), pending = true)
+
+        verify(persistenceLayer, never()).insertOrUpdateEffectiveProfileSwitch(any())
+    }
+
+    /** The write before took longer than the timeout and still runs. This profile is not written, so it is not done. */
+    @Test
+    fun `a profile set while another profile write runs is not reported as done`() = runTest {
+        val running = mock<Command>()
+        whenever(running.commandType).thenReturn(Command.CommandType.BASAL_PROFILE)
+        commandQueue.performing = running
+
+        val result = commandQueue.setProfile(effectiveProfile, false)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isFalse()
+        assertThat(commandQueue.size()).isEqualTo(0)
+        commandQueue.performing = null
+    }
+
+    // endregion
+
     // region #2454 - the EPS holds the basal the pump really gives
 
     private val hour = 1.hours.inWholeMilliseconds
@@ -897,11 +928,12 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     // region postProfileWriteResult — the central, driver-agnostic profile-set notification contract.
     // Drivers now only return (success, enacted, comment); every notification decision lives here.
 
-    private fun enactResult(isSuccess: Boolean, isEnacted: Boolean, commentText: String = ""): PumpEnactResult {
+    private fun enactResult(isSuccess: Boolean, isEnacted: Boolean, commentText: String = "", isCancelled: Boolean = false): PumpEnactResult {
         val result = mock<PumpEnactResult>()
         whenever(result.success).thenReturn(isSuccess)
         whenever(result.enacted).thenReturn(isEnacted)
         whenever(result.comment).thenReturn(commentText)
+        whenever(result.cancelled).thenReturn(isCancelled)
         return result
     }
 
@@ -954,13 +986,14 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun postProfileWriteResult_notInitialized_isSilentButPersists() {
-        // not initialized maps to success=true, enacted=false at the driver — same handling as already-set:
-        // no alarm, no confirmation, but the EPS is created so the loop has a profile.
-        val persisted = commandQueue.postProfileWriteResult(enactResult(isSuccess = true, isEnacted = false))
+    fun postProfileWriteResult_notInitialized_isSilentAndDoesNotPersist() {
+        // not initialized: nothing was written, so the driver answers success=false, cancelled=true (#5487).
+        // No alarm and no confirmation, and no EPS for a profile the pump does not run. KeepAlive sends it again.
+        val persisted = commandQueue.postProfileWriteResult(enactResult(isSuccess = false, isEnacted = false, isCancelled = true))
 
-        assertThat(persisted).isTrue()
+        assertThat(persisted).isFalse()
         verifyNothingPosted()
+        verify(notificationManager, never()).dismiss(any<NotificationId>())
     }
 
     @Test

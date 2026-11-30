@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Skanuokite kodą AAPS OTP kodų nustatymui</string>
     <string name="smscommunicator_otp_step3_test_header">3. Patikrinti vienkartinį slaptažodį</string>
     <string name="smscommunicator_otp_reset_header">Iš naujo nustatyti autentifikatorius</string>
-    <string name="smscommunicator_otp_install_info">Kiekviename telefone, palaikančiame RFC 6238 TOTP prieigos raktus, įdiekite autentifikavimo programą. Populiariausios nemokamos programos yra:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Kiekviename sekėjo telefone įdiekite autentifikavimo programą, kuri palaiko RFC 6238 TOTP prieigos raktus. Populiariausios nemokamos programos yra:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Jei iš naujo nustatysite autentifikavimo priemonę, visi esami autentifikatoriai taps negaliojantys. Turėsite juos vėl nustatyti!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">NETEISINGAS DYDIS!</string>

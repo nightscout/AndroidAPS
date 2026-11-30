@@ -1,11 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Medtronic (MDT) - Base -->
+    <string name="description_pump_medtronic">Pumppuintegraatio Medtronicille, vaatii RileyLink-laitteen ja tietyn pumppumallin</string>
     <!-- MDT Configuration -->
+    <string name="medtronic_serial_number">Pumpun sarjanumero</string>
+    <string name="medtronic_pump_type">Pumpun tyyppi</string>
+    <string name="medtronic_pump_frequency">Pumpun taajuus</string>
+    <string name="medtronic_pump_bolus_delay">Viive ennen boluksen aloitusta (s)</string>
+    <string name="medtronic_pump_max_bolus">Pumpun maksimibolus (U)</string>
+    <string name="medtronic_pump_max_basal">Pumpun maksimibasaalitaso (U/h)</string>
+    <string name="medtronic_custom_action_wake_and_tune">Herätä ja viritä</string>
+    <string name="medtronic_custom_action_clear_bolus_block">Poista bolusesto</string>
+    <string name="medtronic_custom_action_reset_rileylink">Nollaa RileyLink</string>
+    <string name="medtronic_pump_battery_select">Paristotyyppi (Power View)</string>
+    <string name="medtronic_pump_battery_no">Ei valittu (yksinkertainen näkymä)</string>
+    <string name="medtronic_pump_battery_alkaline">Alkaliini (laajennettu näkymä)</string>
+    <string name="medtronic_pump_battery_lithium">Litium (laajennettu näkymä)</string>
+    <string name="medtronic_pump_battery_nizn">NiZn (laajennettu näkymä)</string>
+    <string name="medtronic_pump_battery_nimh">NiMH (laajennettu näkymä)</string>
     <!-- Pump type entries -->
+    <string name="medtronic_pump_type_unsupported">Muu (ei tuettu)</string>
+    <string name="medtronic_pump_type_512">512</string>
+    <string name="medtronic_pump_type_712">712</string>
+    <string name="medtronic_pump_type_515">515</string>
+    <string name="medtronic_pump_type_715">715</string>
+    <string name="medtronic_pump_type_522">522</string>
+    <string name="medtronic_pump_type_722">722</string>
+    <string name="medtronic_pump_type_523_24a">523 (Fw 2.4A tai vanhempi)</string>
+    <string name="medtronic_pump_type_723_24a">723 (Fw 2.4A tai vanhempi)</string>
+    <string name="medtronic_pump_type_554_eu">554 (EU Fw. &lt;= 2.6A)</string>
+    <string name="medtronic_pump_type_754_eu">754 (EU Fw. &lt;= 2.6A)</string>
+    <string name="medtronic_pump_type_554_ca">554 (CA Fw. &lt;= 2.7A)</string>
+    <string name="medtronic_pump_type_754_ca">754 (CA Fw. &lt;= 2.7A)</string>
     <!-- Bolus delay entries -->
+    <string name="medtronic_bolus_delay_5s">5 s</string>
+    <string name="medtronic_bolus_delay_10s">10 s</string>
+    <string name="medtronic_bolus_delay_15s">15 s</string>
     <!-- MDT Fragment -->
+    <string name="rl_battery_label">RileyLinkin akku</string>
     <!-- MDT Errors -->
+    <string name="medtronic_error_serial_invalid">Sarjanumero on virheellinen.</string>
+    <string name="medtronic_error_pump_type_not_set">Pumpun tyyppiä ei ole asetettu.</string>
+    <string name="medtronic_error_pump_type_invalid">Pumpun tyyppiä ei tueta.</string>
+    <string name="medtronic_error_rileylink_address_invalid">RileyLinkin osoite on virheellinen.</string>
+    <string name="medtronic_error_pump_type_set_differs_from_detected">Havaittu pumpun tyyppi ei ole sama kuin asetettu tyyppi.</string>
+    <string name="medtronic_error_pump_basal_profiles_not_enabled">Basaaliprofiilien/-kuvioiden asetus ei ole käytössä pumpussa. Ota se käyttöön pumpussa.</string>
+    <string name="medtronic_error_pump_incorrect_basal_profile_selected">Pumppuun asetettu basaaliprofiili on väärä (oltava STD).</string>
+    <string name="medtronic_error_pump_wrong_tbr_type_set">Pumppuun asetettu TBR-tyyppi on väärä (oltava Absolute).</string>
+    <string name="medtronic_error_pump_wrong_max_bolus_set">Pumppuun asetettu maksimibolus on väärä (oltava %1$.2f).</string>
+    <string name="medtronic_error_pump_wrong_max_basal_set">Pumppuun asetettu maksimibasaalitaso on väärä (oltava %1$.2f).</string>
+    <string name="medtronic_error_operation_not_possible_no_configuration">Toiminto ei ole mahdollinen.\n\nMääritä ensin Medtronic-pumppu, ennen kuin voit käyttää tätä toimintoa.</string>
+    <string name="medtronic_error_pump_24h_time_change_requested">Pyydettiin yli 24 tunnin ajanmuutosta.</string>
     <!-- MDT History -->
     <!--    <string name="medtronic_history_group_basal">Basals</string>-->
     <!--    <string name="medtronic_history_group_configuration">Configurations</string>-->
@@ -14,5 +59,37 @@
     <!--    <string name="medtronic_history_group_unknown">Unknowns</string>-->
     <!--    <string name="medtronic_history_group_all">All</string>-->
     <!-- <string name="medtronic_cmd_profile_not_set">Remote Basal profile setting is not supported. Please modify Basal profile on your pump manually.</string> -->
+    <string name="medtronic_cmd_cancel_bolus_not_supported">Peruit boluksen sen jälkeen, kun se oli jo asetettu pumppuun. Koska Medtronic-pumppu ei tue perumista, sinun täytyy perua se käsin. Aseta pumppu Suspend-tilaan ja tee sitten Resume (jos haluat yhä perua). Sovellus huomaa muutokset seuraavassa päivityksessä (alle 5 minuutin kuluttua).</string>
+    <string name="medtronic_cmd_cant_read_tbr">Nykyistä TBR:ää ei voitu lukea.</string>
+    <string name="medtronic_cmd_cant_cancel_tbr_stop_op">Nykyistä TBR:ää ei voitu perua. Toiminto lopetetaan.</string>
+    <string name="medtronic_cmd_set_profile_pattern_overflow">Profiilin asetus epäonnistui, koska seuraavissa kuvioissa on liian suuri basaalitaso: %1$s</string>
+    <string name="medtronic_cmd_bolus_could_not_be_delivered">Bolusta ei voitu annostella.</string>
+    <string name="medtronic_cmd_bolus_could_not_be_delivered_no_insulin">Bolusta ei voitu annostella, koska käytettävissä oleva insuliinimäärä (%1$.2f) on pienempi kuin tarvittava bolus (%2$.2f).</string>
+    <string name="medtronic_cmd_tbr_could_not_be_delivered">TBR:ää ei voitu asettaa.</string>
+    <string name="medtronic_cmd_cant_cancel_tbr">Nykyistä TBR:ää ei voitu perua.</string>
+    <string name="medtronic_cmd_basal_profile_could_not_be_set">Basaaliprofiilia ei voitu asettaa.</string>
+    <string name="medtronic_cmd_basal_profile_not_set_is_same">Basaaliprofiili on sama, joten sitä ei aseteta uudelleen.</string>
+    <string name="medtronic_cmd_desc_get_history">Hae historia - sivu %1$d (%2$d/16)</string>
+    <string name="medtronic_cmd_desc_get_history_request">Hae historia - sivu %1$d</string>
+    <string name="medtronic_cmd_desc_get_time">Hae pumpun aika</string>
+    <string name="medtronic_cmd_desc_set_time">Aseta pumpun aika</string>
+    <string name="medtronic_cmd_desc_get_battery_status">Hae pariston tila</string>
+    <string name="medtronic_cmd_desc_get_settings">Hae asetukset</string>
+    <string name="medtronic_cmd_desc_get_model">Hae pumpun malli</string>
+    <string name="medtronic_cmd_desc_get_basal_profile">Hae basaaliprofiili</string>
+    <string name="medtronic_cmd_desc_set_basal_profile">Aseta basaaliprofiili</string>
+    <string name="medtronic_cmd_desc_get_tbr">Hae tilapäinen basaali</string>
+    <string name="medtronic_cmd_desc_set_tbr">Aseta tilapäinen basaali</string>
+    <string name="medtronic_cmd_desc_cancel_tbr">Peru tilapäinen basaali</string>
+    <string name="medtronic_cmd_desc_set_bolus">Aseta bolus</string>
+    <string name="medtronic_cmd_desc_get_remaining_insulin">Hae jäljellä oleva insuliini</string>
+    <string name="medtronic_pump_connected_now" comment="Displayed when pump was connected less than a minute ago">Nyt</string>
+    <string name="ago" comment="Time suffix, e.g. '5 min ago'">sitten</string>
+    <string name="medtronic_notification_check_time_date">Pumpun kello on päivitettävä</string>
     <!-- combo_notification_check_time_date -->
+    <string name="set_neutral_temps_title">Aseta neutraalit tilapäiset basaalit</string>
+    <string name="set_neutral_temps_summary">Jos käytössä, tilapäinen basaali perutaan ennen jokaisen tunnin loppua. Tämä voi estää joidenkin pumppujen piippauksen/värinän tasatunnein.</string>
+    <string name="invalid_history_data">Pumpun historiassa havaittiin virheellisiä tietoja. Tee uusi virheilmoitus (issue) ja liitä lokit.</string>
+    <string name="riley_statistics">RL-tilastot</string>
+    <string name="clicked_refresh" comment="26 characters max for translation">Päivitystä napautettu</string>
 </resources>

@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Odlepte krycí papír z blistru s patchem.</string>
     <string name="carelevo_insulin_refill_step2">2. Vydezinfikujte gumovou zátku lahvičky s inzulínem alkoholovým tamponem.</string>
     <string name="carelevo_insulin_refill_step3">3. Sundejte z inzulínové stříkačky ochranný kryt jehly tak, že ho stáhnete rovně.</string>
+    <string name="carelevo_insulin_refill_step4">4. Vytáhněte píst stříkačky a naberte do ní asi 1 ml vzduchu.</string>
     <string name="carelevo_insulin_refill_step5">5. Zapíchněte stříkačku se vzduchem do lahvičky s inzulínem a vstříkněte vzduch do lahvičky.</string>
+    <string name="carelevo_insulin_refill_step6">6. Stříkačku nechte zapíchnutou, otočte lahvičku i stříkačku dnem vzhůru a pomocí tlaku naberte do stříkačky asi 1 ml inzulínu.</string>
     <string name="carelevo_insulin_refill_step7">7. Zapíchněte jehlu stříkačky svisle do plnicího otvoru patche (①) až na dno. Vytáhněte píst úplně nahoru a pak ho pusťte. Vytáhněte stříkačku z plnicího otvoru.</string>
     <string name="carelevo_insulin_refill_step8">8. Držte stříkačku svisle a jemně poklepejte na její bok, aby se všechny vzduchové bubliny shromáždily nahoře.</string>
     <string name="carelevo_insulin_refill_step9">9. Zapíchněte jehlu zpět do lahvičky s inzulínem, vytlačte do ní všechen vzduch a pak naberte přesné množství inzulínu, které spotřebujete za dobu nošení patche.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Nastavení upozornění na málo inzulínu</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Nastavení upozornění na dobu používání patche</string>
     <string name="carelevo_title_fill_insulin">Naplnit patch inzulínem</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Naplňte patch inzulínem (%1$d–%2$d U) podle doby používání (až 168 hodin). Klepněte na [Naplněné množství] a vyberte, kolik inzulínu jste naplnili.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Naplňte patch inzulínem (%1$d–%2$d U) podle doby používání (až 168 hodin). Potom klepněte na [Další] a nastavte, kolik inzulínu jste naplnili.</string>
     <string name="carelevo_patch_step_1">KROK 1.</string>
     <string name="carelevo_patch_step_2">KROK 2.</string>
     <string name="carelevo_patch_step_3">KROK 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Vydezinfikovat místo pro patch</string>
     <string name="carelevo_patch_attach_step1_desc">Místo důkladně očistěte alkoholovým tamponem.</string>
     <string name="carelevo_patch_attach_step2_title">Odstranit krycí pásku</string>
-    <string name="carelevo_patch_attach_step2_desc">Vyndejte patch z blistru a sundejte kryt jehly.</string>
+    <string name="carelevo_patch_attach_step2_desc">Sloupněte krycí pásku z lepicí strany patche.</string>
     <string name="carelevo_patch_attach_step3_title">Přilepit patch</string>
     <string name="carelevo_patch_attach_step3_desc">Přilepte patch na kůži tak, aby označená tečka mířila nahoru.</string>
     <string name="carelevo_patch_attach_step4_desc">Po přilepení patche stiskněte Další.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Zrušit aktivaci patche?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Stisknutím tlačítka [OK] se zahodí, co jste zadali.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Pokud je níže nalezený patch ten správný, klepněte na tlačítko Potvrdit.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Jehla zavedena a aplikátor odstraněn</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Jehla zavedena. Odstraňte aplikátor.</string>
     <string name="carelevo_dialog_connect_detached">Aplikátor odstraněn</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Stiskněte úchyty na obou stranách aplikátoru a oddělte ho od patche,\na pak stiskněte tlačítko `Aplikátor odstraněn`. Začne výdej inzulínu.</string>
     <!-- Connection -->

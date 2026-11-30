@@ -95,8 +95,8 @@
     <string name="pref_show_complication3">Pokaż komplikację 3</string>
     <string name="pref_show_complication4">Pokaż komplikację 4</string>
     <string name="pref_show_complication5">Pokaż komplikację 5</string>
-    <string name="default_custom_watchface_comment">Domyślna tarcza, możesz kliknąć na EXPORTUJ TARCZĘ aby wygenerować szablon</string>
-    <string name="default_custom_watchface_external_comment">Domyślna tarcza zegarka, w tym zewnętrzne podglądy dla obserwujących. Możesz kliknąć na przycisk EKSPORT TARCZY aby wygenerować szablon</string>
+    <string name="default_custom_watchface_comment">Domyślna tarcza zegarka, naciśnij przycisk EKSPORTUJ SZABLON, aby wygenerować szablon</string>
+    <string name="default_custom_watchface_external_comment">Domyślna tarcza zegarka z zewnętrznymi widokami dla obserwujących, naciśnij przycisk EKSPORTUJ SZABLON, aby wygenerować szablon</string>
     <string name="wear_default_watchface">Domyślna Tarcza</string>
     <string name="wear_more_watchfaces">Więcej tarcz zegarka</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

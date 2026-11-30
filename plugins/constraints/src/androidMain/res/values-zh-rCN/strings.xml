@@ -9,7 +9,7 @@
     <string name="application_expired">应用版本已过期。</string>
     <string name="running_invalid_version">我们检测到您运行的版本无效。 已禁用闭环！</string>
     <string name="versionavailable">版本 %1$s 可用</string>
-    <string name="version_expire">版本 %1$s 在 %2$s 过期，将变成 低血糖维持 LGS 模式</string>
+    <string name="version_expire">版本 %1$s 将于 %2$s 过期，届时会变为低血糖暂停（LGS）模式</string>
     <!-- Signature verifier -->
     <!-- BG Quality -->
     <string name="recalculated_data_used">使用重新计算后的数据</string>
@@ -24,12 +24,12 @@
     <string name="pumpisnottempbasalcapable">这个泵无法设置临时基础率</string>
     <string name="closed_loop_disabled_on_dev_branch">正在运行开发版本，闭环被禁用了</string>
     <string name="closed_loop_disabled_with_eb">由于运行扩展大剂量而禁用了闭环</string>
-    <string name="smbalwaysdisabled">SMB always and after carbs disabled 因为实时的血糖来源不支持高级筛选</string>
+    <string name="smbalwaysdisabled">由于当前血糖来源不支持高级过滤，“始终启用 SMB”和“输入碳水化合物后启用 SMB”已禁用</string>
     <string name="smbnotallowedinopenloopmode">在开环模式下不允许使用SMB－微型大剂量</string>
-    <string name="maxvalueinpreferences">在参数选项里的最大值</string>
+    <string name="maxvalueinpreferences">首选项中的最大值</string>
     <string name="hardlimit">硬限制</string>
     <!-- Objectives -->
-    <string name="completed_well_done">完成了，做的好！</string>
+    <string name="completed_well_done">完成了，做得好！</string>
     <string name="not_completed_yet">尚未完成</string>
     <string name="time_elapsed">已用时间</string>
     <string name="hasbgdata">所选的血糖值来源的血糖是可用的</string>
@@ -41,5 +41,5 @@
     <string name="doyouwantresetstart">你想要重置已启动的目标? 你会失去已有的进度。</string>
     <string name="objectives_button_unfinish">重置完成状态</string>
     <string name="objectives_button_unstart">重置开始状态</string>
-    <string name="bg_doubled_lgs">因血糖来源中存在翻倍数值而进入 LGS 模式</string>
+    <string name="bg_doubled_lgs">因血糖来源中存在重复数值而进入 LGS 模式</string>
 </resources>

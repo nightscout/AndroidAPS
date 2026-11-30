@@ -33,7 +33,7 @@ internal class ClientPairingRepositoryTest {
     private val secureEncrypt = object : SecureEncrypt {
         override fun encrypt(plaintextSecret: String, keystoreAlias: String): String =
             if (encryptFails) "" else "ENC:$keystoreAlias:${plaintextSecret.reversed()}"
-        override fun decrypt(encryptedSecret: String): String = encryptedSecret.removePrefix("ENC:NsClientControlSecret:").reversed()
+        override fun decrypt(encryptedSecret: String): String = encryptedSecret.substringAfter("ENC:").substringAfter(":").reversed()
         override fun isValidDataString(data: String?): Boolean = !rejectsBlobValidation && data != null && data.startsWith("ENC:")
         override fun deleteKey(keystoreAlias: String) {}
     }
@@ -233,7 +233,7 @@ internal class ClientPairingRepositoryTest {
         assertThat(sut.pair(payload, now)).isTrue()
         assertThat(sut.isPaired()).isTrue()
         val stored = stringStore[StringNonKey.NsClientControlMasterSecretEnc]!!
-        assertThat(stored).startsWith("ENC:NsClientControlSecret:")
+        assertThat(stored).startsWith("ENC:NsClientControlSecretV2:")
         assertThat(stored).doesNotContain(payload.secretHex) // raw never persisted
     }
 
@@ -367,5 +367,23 @@ internal class ClientPairingRepositoryTest {
         assertThat(after.masterInstallId).isEqualTo(before.masterInstallId)
         assertThat(after.clientId).isEqualTo(before.clientId)
         assertThat(after.masterSecretEnc).isEqualTo(before.masterSecretEnc)
+    }
+
+    @Test
+    fun theSecretsOfTheOldKeyMoveToTheCurrentKey() = runTest {
+        // #5674: the key of 4.0.0 may be in StrongBox. The pairing goes on with the same secrets under the new key.
+        sut.pair(samplePayload(secretHex = "ab".repeat(32)), now)
+        val old = "ENC:${AuthorizedClientsRepository.OLD_SECURE_ENCRYPT_ALIAS}:"
+        stringStore[StringNonKey.NsClientControlMasterSecretEnc] = old + "ab".repeat(32).reversed()
+        stringStore[StringNonKey.NsClientControlPreviousSecretEnc] = old + "cd".repeat(32).reversed()
+
+        assertThat(sut.moveToCurrentKey()).isTrue()
+
+        val current = "ENC:${AuthorizedClientsRepository.SECURE_ENCRYPT_ALIAS}:"
+        assertThat(stringStore[StringNonKey.NsClientControlMasterSecretEnc]).startsWith(current)
+        assertThat(stringStore[StringNonKey.NsClientControlPreviousSecretEnc]).startsWith(current)
+        // No key exchange was waiting, so there is nothing to move there.
+        assertThat(stringStore[StringNonKey.NsClientControlKeyExchangePrivateEnc]).isEmpty()
+        assertThat(sut.verificationSecrets().map { ClientControlCrypto.bytesToHex(it) }).containsExactly("ab".repeat(32), "cd".repeat(32)).inOrder()
     }
 }

@@ -151,4 +151,17 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         assertThat(diaconnG8Plugin.isInitialized()).isFalse()
     }
 
+    @Test
+    fun setNewBasalProfileIsNotReportedAsWrittenWhileNotInitialized() {
+        // Nothing is written (#5487): success=false, so no EffectiveProfileSwitch is saved for a program the pump does
+        // not run, and cancelled=true keeps it out of the central failure alarm.
+        diaconnG8Pump.lastConnection = 0
+        diaconnG8Pump.maxBasal = 0.0
+        whenever(rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)).thenReturn("Pump not initialized, profile not set")
+        val result = runBlocking { diaconnG8Plugin.setNewBasalProfile(mock()) }
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isTrue()
+        assertThat(result.enacted).isFalse()
+    }
+
 }

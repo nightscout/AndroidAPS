@@ -287,11 +287,12 @@ enum class DoubleKey(
         key = "openapsama_smb_delivery_ratio_bg_range",
         defaultValue = 0.0,
         min = 0.0,
-        max = 100.0,
+        max = 180.0,
         title = KeysStrings.pref_title_smb_delivery_ratio_bg_range,
         summary = KeysStrings.openapsama_smb_delivery_ratio_bg_range_summary,
         defaultedBySM = true,
-        unitType = UnitType.DOUBLE,
+        // min and max are mg/dL; the stored number is below 10 for mmol/L (see UnitType.GLUCOSE_RANGE)
+        unitType = UnitType.GLUCOSE_RANGE,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     ApsAutoIsfPpWeight(

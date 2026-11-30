@@ -540,6 +540,7 @@ private fun tokenProblemText(problem: AuthorizedClientsViewModel.TokenProblem, l
     AuthorizedClientsViewModel.TokenProblem.NotAllowed   -> stringResource(SyncStrings.authorized_clients_token_problem_not_allowed)
     AuthorizedClientsViewModel.TokenProblem.NameTaken    -> stringResource(SyncStrings.authorized_clients_token_problem_name_taken)
     AuthorizedClientsViewModel.TokenProblem.NameInUse    -> stringResource(SyncStrings.authorized_clients_token_problem_name_in_use)
+    AuthorizedClientsViewModel.TokenProblem.SecretNotStored -> stringResource(SyncStrings.authorized_clients_secret_not_stored)
     // Without the name there is nothing the user could act on, so it falls back to the plain text.
     AuthorizedClientsViewModel.TokenProblem.LeftOver     ->
         leftOverName?.let { stringResource(SyncStrings.authorized_clients_token_problem_left_over, it) }
@@ -613,12 +614,16 @@ private fun ClientQrDialog(
 
         is AuthorizedClientsViewModel.QrDialog.Problem -> AlertDialog(
             onDismissRequest = onDismiss,
-            // A name in use stops the PIN way too, and that way has no QR code.
+            // A name in use or a secret that cannot be stored stops the PIN way too, and that way has no QR code.
             title = {
                 Text(
                     stringResource(
-                        if (dialog.problem == AuthorizedClientsViewModel.TokenProblem.NameInUse) SyncStrings.authorized_clients_not_added_title
-                        else SyncStrings.authorized_clients_token_problem_title
+                        when (dialog.problem) {
+                            AuthorizedClientsViewModel.TokenProblem.NameInUse,
+                            AuthorizedClientsViewModel.TokenProblem.SecretNotStored -> SyncStrings.authorized_clients_not_added_title
+
+                            else                                                     -> SyncStrings.authorized_clients_token_problem_title
+                        }
                     )
                 )
             },

@@ -76,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Düşük İnsülin Bildirimi Ayarı</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Patch Kullanım Bildirimi Ayarı</string>
     <string name="carelevo_title_fill_insulin">Patch\'i İnsülinle Doldurun</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Kullanım süresini (en fazla 168 saat) göz önünde bulundurarak Patch\'i insülinle doldurun (%1$d–%2$d Ü). Doldurulan insülin için [Doldurma Miktarı] alanına dokunun.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Kullanım süresini (en fazla 168 saat) göz önünde bulundurarak Patch\'i insülinle doldurun (%1$d–%2$d Ü). Ardından [İleri] düğmesine dokunun ve doldurduğunuz insülin miktarını ayarlayın.</string>
     <string name="carelevo_patch_step_1">ADIM 1.</string>
     <string name="carelevo_patch_step_2">ADIM 2.</string>
     <string name="carelevo_patch_step_3">ADIM 3.</string>
@@ -94,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Patch Bölgesini Dezenfekte Edin</string>
     <string name="carelevo_patch_attach_step1_desc">Alkollü pamukla iyice temizleyin.</string>
     <string name="carelevo_patch_attach_step2_title">Koruyucu Bandı Çıkarın</string>
-    <string name="carelevo_patch_attach_step2_desc">Patch\'i blister ambalajdan alın ve iğne kapağını çıkarın.</string>
+    <string name="carelevo_patch_attach_step2_desc">Patch\'in yapışkan tarafındaki koruyucu bandı soyun.</string>
     <string name="carelevo_patch_attach_step3_title">Patch\'i Yapıştırın</string>
     <string name="carelevo_patch_attach_step3_desc">Patch\'i işaretli nokta yukarı bakacak şekilde cildinize yapıştırın.</string>
     <string name="carelevo_patch_attach_step4_desc">Patch\'i yapıştırdıktan sonra İleri\'ye basın.</string>
@@ -111,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Patch etkinleştirmesi iptal edilsin mi?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">[Tamam] düğmesine basarsanız girdiğiniz bilgiler silinir.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Aşağıda bulunan Patch doğruysa lütfen Onayla düğmesine dokunun.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">İğne yerleştirildi, aplikatörü çıkarın</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">İğne yerleştirildi. Aplikatörü çıkarın.</string>
     <string name="carelevo_dialog_connect_detached">Aplikatör Çıkarıldı</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Aplikatörü Patch\'ten ayırmak için iki yanındaki tutamaçlara bastırın,\nardından `Aplikatör Çıkarıldı` düğmesine basın. İnsülin iletimi başlayacaktır.</string>
     <!-- Connection -->

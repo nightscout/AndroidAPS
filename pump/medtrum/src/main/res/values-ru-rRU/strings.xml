@@ -95,12 +95,12 @@
     <string name="medtrum_deactivate_pump_confirm">Вы уверены? Это действие не может быть отменено!!</string>
     <string name="press_next_or_cancel">Нажмите <b>Далее</b> для отключения или <b>Отмена</b> для возврата к основному экрану.</string>
     <string name="deactivating_pump">Деактивация патча. Пожалуйста, подождите.</string>
-    <string name="deactivating_error">Деактивация не удалась, нажмите <b>Сбросить</b>, чтобы забыть патч.</string>
+    <string name="deactivating_error">Деактивация не удалась, нажмите <b>Утилизировать</b>, чтобы забыть патч.</string>
     <string name="retract_needle">Извлеките иглу. Снимите патч с тела.</string>
     <string name="remove_base_discard_patch">Отсоедините основание помпы и утилизируйте отработавший патч надлежащим образом.</string>
     <string name="press_next_or_OK">Нажмите <b>OK</b> для возврата на основной экран. Нажмите <b>Далее</b> для активации нового патча.</string>
     <string name="activation_in_progress">Ой! Что-то пошло не так, вероятно, активация уже запущена.</string>
-    <string name="press_retry_or_discard">Нажмите <b>Далее</b>, чтобы возобновить активацию или <b>Discard</b> для сброса статуса активации.</string>
+    <string name="press_retry_or_discard">Нажмите <b>Далее</b>, чтобы возобновить активацию, или <b>Утилизировать</b> для сброса статуса активации.</string>
     <string name="reading_activation_status">Пожалуйста, подождите, получение статуса активации с помпы.</string>
     <!-- settings-->
     <string name="alarm_setting_title">Настройки оповещений</string>

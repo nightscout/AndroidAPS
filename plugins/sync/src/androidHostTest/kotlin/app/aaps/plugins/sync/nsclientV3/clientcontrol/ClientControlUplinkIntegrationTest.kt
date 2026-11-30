@@ -83,7 +83,7 @@ class ClientControlUplinkIntegrationTest {
     // Deterministic symmetric SecureEncrypt — same fake the repository/receiver tests use.
     private val secureEncrypt = object : SecureEncrypt {
         override fun encrypt(plaintextSecret: String, keystoreAlias: String): String = "ENC:$keystoreAlias:${plaintextSecret.reversed()}"
-        override fun decrypt(encryptedSecret: String): String = encryptedSecret.removePrefix("ENC:NsClientControlSecret:").reversed()
+        override fun decrypt(encryptedSecret: String): String = encryptedSecret.substringAfter("ENC:").substringAfter(":").reversed()
         override fun isValidDataString(data: String?): Boolean = data != null && data.startsWith("ENC:")
         override fun deleteKey(keystoreAlias: String) {}
     }
@@ -229,7 +229,7 @@ class ClientControlUplinkIntegrationTest {
             .also { it.tokenWorks = { _, _ -> true } }
 
         // ---------- pairing: same secret on both sides ----------
-        val (entry, secretHex) = masterAuthorizedRepository.addPending("phone", ClientRole.Admin, pairTtlMs = 60_000L, now = now - 10_000L)
+        val (entry, secretHex) = masterAuthorizedRepository.addPending("phone", ClientRole.Admin, pairTtlMs = 60_000L, now = now - 10_000L)!!
         masterAuthorizedRepository.markActive(entry.clientId, counterReceived = 0L, now = now - 5_000L)
         // check(), not a bare call: pair() refuses when the secret cannot be wrapped, and a test that
         // silently ran unpaired would pass for the wrong reason. It also keeps setUp returning Unit.

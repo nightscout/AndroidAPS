@@ -92,8 +92,8 @@
     <string name="pref_show_complication3">Prikaži komplikaciju 3</string>
     <string name="pref_show_complication4">Prikaži komplikaciju 4</string>
     <string name="pref_show_complication5">Prikaži komplikaciju 5</string>
-    <string name="default_custom_watchface_comment">Zadani Watchface. Možete kliknuti gumb IZVEZI WATCHFACE kako biste stvorili predložak</string>
-    <string name="default_custom_watchface_external_comment">Zadani Watchface s vanjskim prikazima za pratitelje. Možete kliknuti gumb IZVEZI WATCHFACE kako biste stvorili predložak</string>
+    <string name="default_custom_watchface_comment">Zadani Watchface. Dodirnite gumb IZVEZI PREDLOŽAK kako biste stvorili predložak</string>
+    <string name="default_custom_watchface_external_comment">Zadani Watchface s vanjskim prikazima za pratitelje. Dodirnite gumb IZVEZI PREDLOŽAK kako biste stvorili predložak</string>
     <string name="wear_default_watchface">Zadani Watchface</string>
     <string name="wear_more_watchfaces">Više Watchfaceova</string>
     <string name="temp_basal_absolute_rate">%1$.2f J/h @%2$s %3$d/%4$d\'</string>

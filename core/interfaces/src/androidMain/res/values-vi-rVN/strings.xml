@@ -86,8 +86,8 @@
     <string name="pref_show_complication3">Hiển thị thông tin tiện ích 3</string>
     <string name="pref_show_complication4">Hiển thị thông tin tiện ích 4</string>
     <string name="pref_show_complication5">Hiển thị thông tin tiện ích 5</string>
-    <string name="default_custom_watchface_comment">Mặt đồng hồ mặc định, bạn có thể nhấn nút EXPORT WATCHFACE để tạo mẫu</string>
-    <string name="default_custom_watchface_external_comment">Mặt đồng hồ mặc định bao gồm cả chế độ xem bên ngoài cho người theo dõi, bạn có thể nhấn nút EXPORT WATCHFACE để tạo mẫu</string>
+    <string name="default_custom_watchface_comment">Mặt đồng hồ mặc định, nhấn nút XUẤT MẪU để tạo mẫu</string>
+    <string name="default_custom_watchface_external_comment">Mặt đồng hồ mặc định bao gồm cả chế độ xem bên ngoài cho người theo dõi, nhấn nút XUẤT MẪU để tạo mẫu</string>
     <string name="wear_default_watchface">Mặt đồng hồ mặc định</string>
     <string name="wear_more_watchfaces">Thêm mặt đồng hồ</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

@@ -86,8 +86,8 @@
     <string name="pref_show_complication3">顯示小工具 3</string>
     <string name="pref_show_complication4">顯示小工具 4</string>
     <string name="pref_show_complication5">顯示小工具 5</string>
-    <string name="default_custom_watchface_comment">預設錶盤，您可以點擊匯出錶盤按鈕來生成模板</string>
-    <string name="default_custom_watchface_external_comment">預設錶盤包含外部視圖供追蹤者使用，您可以點擊匯出錶盤按鈕來生成模板</string>
+    <string name="default_custom_watchface_comment">預設錶盤，點選「匯出範本」按鈕即可產生範本</string>
+    <string name="default_custom_watchface_external_comment">預設錶盤，包含供追蹤者使用的外部視圖，點選「匯出範本」按鈕即可產生範本</string>
     <string name="wear_default_watchface">預設錶盤</string>
     <string name="wear_more_watchfaces">更多錶盤</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

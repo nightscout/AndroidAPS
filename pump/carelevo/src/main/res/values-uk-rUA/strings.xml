@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Зніміть захисний папір з блістера патча.</string>
     <string name="carelevo_insulin_refill_step2">2. Продезінфікуйте гумову кришку флакона інсуліну спиртовою серветкою.</string>
     <string name="carelevo_insulin_refill_step3">3. Зніміть захисний ковпачок голки інсулінового шприца, потягнувши його прямо.</string>
+    <string name="carelevo_insulin_refill_step4">4. Відтягніть поршень шприца назад, щоб набрати в нього приблизно 1 мл повітря.</string>
     <string name="carelevo_insulin_refill_step5">5. Введіть шприц із повітрям у флакон інсуліну і випустіть повітря у флакон.</string>
+    <string name="carelevo_insulin_refill_step6">6. Не виймаючи шприц, переверніть флакон разом зі шприцом догори дном і за допомогою тиску наберіть у шприц приблизно 1 мл інсуліну.</string>
     <string name="carelevo_insulin_refill_step7">7. Введіть голку шприца вертикально в порт заповнення інсуліном патча (①) до самого дна. Потягніть поршень до кінця вгору, потім відпустіть його. Вийміть шприц із порту заповнення.</string>
     <string name="carelevo_insulin_refill_step8">8. Тримайте шприц вертикально і злегка постукайте по боці, щоб зібрати всі бульбашки повітря вгорі.</string>
     <string name="carelevo_insulin_refill_step9">9. Знову введіть голку у флакон інсуліну, випустіть усе повітря у флакон, а потім наберіть ту кількість інсуліну, яку ви використаєте за весь час роботи патча.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Налаштування сповіщення про низький рівень інсуліну</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Налаштування сповіщення про використання патча</string>
     <string name="carelevo_title_fill_insulin">Заповнення патча інсуліном</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Заповніть патч інсуліном (%1$d–%2$d Од) з урахуванням терміну використання (до 168 годин). Натисніть [Обсяг заповнення], щоб вказати кількість заповненого інсуліну.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Заповніть патч інсуліном (%1$d–%2$d Од) з урахуванням терміну використання (до 168 годин). Потім натисніть [Далі] і вкажіть кількість заповненого інсуліну.</string>
     <string name="carelevo_patch_step_1">КРОК 1.</string>
     <string name="carelevo_patch_step_2">КРОК 2.</string>
     <string name="carelevo_patch_step_3">КРОК 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Дезінфекція місця для патча</string>
     <string name="carelevo_patch_attach_step1_desc">Ретельно очистіть спиртовою серветкою.</string>
     <string name="carelevo_patch_attach_step2_title">Зняття захисної плівки</string>
-    <string name="carelevo_patch_attach_step2_desc">Вийміть патч із блістера і зніміть ковпачок голки.</string>
+    <string name="carelevo_patch_attach_step2_desc">Зніміть захисну плівку з клейкого боку патча.</string>
     <string name="carelevo_patch_attach_step3_title">Накладання патча</string>
     <string name="carelevo_patch_attach_step3_desc">Прикріпіть патч до шкіри позначеною точкою вгору.</string>
     <string name="carelevo_patch_attach_step4_desc">Після прикріплення патча натисніть Далі.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Скасувати активацію патча?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Натискання кнопки [OK] скасує введені дані.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Якщо знайдений нижче патч правильний, натисніть кнопку Підтвердити.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Голку введено, аплікатор знято</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Голку введено. Зніміть аплікатор.</string>
     <string name="carelevo_dialog_connect_detached">Аплікатор знято</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Натисніть фіксатори з обох боків аплікатора, щоб від’єднати його від патча,\nа потім натисніть кнопку `Аплікатор знято`. Почнеться введення інсуліну.</string>
     <!-- Connection -->

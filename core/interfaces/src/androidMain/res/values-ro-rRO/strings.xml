@@ -92,8 +92,8 @@
     <string name="pref_show_complication3">Afișați complicația 3</string>
     <string name="pref_show_complication4">Afișați complicația 4</string>
     <string name="pref_show_complication5">Afișați complicația 5</string>
-    <string name="default_custom_watchface_comment">Cadran implicit, puteți apăsa pe butonul EXPORTARE CADRAN pentru a genera un șablon</string>
-    <string name="default_custom_watchface_external_comment">Cadran de ceas implicit, inclusiv vizualizări externe pentru urmăritori, puteți apăsa pe butonul EXPORTARE CADRAN pentru a genera un șablon</string>
+    <string name="default_custom_watchface_comment">Cadran implicit, apăsați butonul EXPORTAȚI ȘABLONUL pentru a genera un șablon</string>
+    <string name="default_custom_watchface_external_comment">Cadran implicit, inclusiv vizualizări externe pentru urmăritori, apăsați butonul EXPORTAȚI ȘABLONUL pentru a genera un șablon</string>
     <string name="wear_default_watchface">Cadran implicit</string>
     <string name="wear_more_watchfaces">Mai multe cadrane</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

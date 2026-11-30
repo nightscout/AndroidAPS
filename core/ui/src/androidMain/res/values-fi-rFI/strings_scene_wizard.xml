@@ -1,22 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Scene wizard: template picker intro -->
+    <string name="scene_wizard_choose_template">Valitse lähtökohta. Pohjat täyttävät valmiiksi suositellut toiminnot tavallisiin tilanteisiin — voit muuttaa kaikkea seuraavissa vaiheissa.</string>
     <!-- Exercise: TT 140 (Activity), Profile 70%, SMB off, Exercise CP — 3h -->
+    <string name="scene_template_exercise">Liikunta</string>
+    <string name="scene_wizard_exercise_desc">Nosta tavoitetta, laske profiili 70 %:iin ja poista SMB käytöstä liikunnan aiheuttamien hypojen estämiseksi.</string>
+    <string name="scene_wizard_info_exercise">Liikunnan aikana lihakset käyttävät glukoosia nopeammin ja insuliiniherkkyys kasvaa. Kun nostat tilapäistä tavoitetta etukäteen, algoritmi saa etumatkaa — se alkaa vähentää insuliinin annostelua ajoissa ja luo puskurin liikunnan aiheuttamia hypoja vastaan. Myös SMB:n poistaminen käytöstä on suositeltavaa, koska korjausbolukset liikunnan aikana voivat laskea verensokeria nopeasti. Parhaan tuloksen saat, kun otat tämän tilanteen käyttöön 1–2 tuntia ennen liikunnan aloittamista, jotta algoritmilla on aikaa pienentää aktiivista insuliinia.</string>
     <!-- Sick Day: Profile 150%, Sickness CP — 8h -->
+    <string name="scene_template_sick_day">Sairaspäivä</string>
+    <string name="scene_wizard_sick_day_desc">Vahvempi profiili (150 %) sairauden aikana kasvavan insuliiniresistenssin hoitoon.</string>
+    <string name="scene_wizard_info_sick_day" formatted="false">Sairaus, kuume ja stressihormonit voivat lisätä insuliiniresistenssiä paljon — joskus 50 % tai enemmän. Vahvempi profiili (esim. 150 %) kertoo algoritmille, että sen pitää antaa enemmän insuliinia kaikissa laskelmissa — basaalitasoissa, bolusehdotuksissa ja korjauskertoimissa. Voit myös lisätä tilapäisen tavoitteen tai muuttaa käyttötilaa seuraavissa vaiheissa. Seuraa tarkasti ja säädä, kun kehosi toipuu.</string>
     <!-- Sick Day Vomiting: Profile 60%, Loop LGS, SMB off, Sickness CP — 8h -->
+    <string name="scene_template_sick_day_vomiting">Sairaspäivä — oksentelu</string>
+    <string name="scene_wizard_sick_day_vomiting_desc">Pienennetty profiili ja LGS — päinvastoin kuin tavallisena sairaspäivänä, kun ruoka ei imeydy.</string>
+    <string name="scene_wizard_info_sick_day_vomiting">Kun et pysty pitämään ruokaa sisälläsi, tavallinen sairaspäivän tapa lisätä insuliinia voi olla vaarallinen. Oksentelu tarkoittaa, että hiilihydraatit eivät imeydy, joten verensokeri voi laskea eikä nousta. Pienennetty profiili (60 %) vähentää insuliinin annostelua, ja LGS-tila lisää turvaa keskeyttämällä insuliinin, jos glukoosi laskee. SMB:n poistaminen käytöstä estää ylimääräiset bolukset. Seuraa usein — mittaa verensokeri 1–2 tunnin ja ketonit 2–4 tunnin välein. Hakeudu hoitoon, jos oksentelu jatkuu yli muutaman tunnin tai ketonit nousevat yli 1,5 mmol/L.</string>
     <!-- Sleep: no default actions — 8h -->
+    <string name="scene_template_sleep">Uni</string>
+    <string name="scene_wizard_sleep_desc">Tiukempi tavoite parempaan hallintaan yön aikana.</string>
+    <string name="scene_wizard_info_sleep">Yöllä monella on huomaamattomia korkeita tai matalia arvoja. Hieman tiukempi tavoite unen aikana antaa algoritmin tehdä tarkempia korjauksia koko yön. Parhaan tuloksen saat, kun käytät tämän kanssa profiilia, joka vastaa yöaikaista basaalitarvettasi.</string>
     <!-- Post-exercise Night: Profile 75%, TT 120 (Hypo), SMB off — 10h -->
+    <string name="scene_template_post_exercise_night">Liikunnan jälkeinen yö</string>
+    <string name="scene_wizard_post_exercise_night_desc">Pienennetty profiili, korkeampi tavoite, SMB pois — suojaa liikunnan jälkeisiltä viivästyneiltä yöhypoilta.</string>
+    <string name="scene_wizard_info_post_exercise_night">Liikunnan jälkeen lihakset täyttävät glykogeenivarastoja vielä monta tuntia — insuliiniherkkyys voi pysyä koholla 24–48 h, ja yöllisen hypoglykemian riski on suurin 6–12 h liikunnan jälkeen. Pienennetty profiili vähentää basaalin annostelua koko yön, korkeampi tilapäinen tavoite antaa algoritmille turvapuskurin, ja SMB:n poistaminen käytöstä estää algoritmia ylikorjaamasta lyhyitä nousuja. Ota tämä tilanne käyttöön nukkumaan mennessä päivinä, joina liikuit, erityisesti pidempien liikuntakertojen jälkeen tai kun aloitit uuden lajin. Pidä nopeita hiilihydraatteja sängyn vieressä ja harkitse herätyksen asettamista yöllistä mittausta varten.</string>
     <!-- Pre-meal: TT 90 (Eating Soon) — 30m -->
+    <string name="scene_template_pre_meal">Ennen ateriaa</string>
+    <string name="scene_wizard_pre_meal_desc">Matalampi tavoite aterian jälkeisen piikin ennakoimiseksi.</string>
+    <string name="scene_wizard_info_pre_meal">Kun asetat matalamman tavoitteen 30–60 minuuttia ennen syömistä, algoritmi alkaa kerätä aktiivista insuliinia ennen kuin hiilihydraatit tulevat. Tämä auttaa tasoittamaan aterian jälkeistä piikkiä, joka syntyy, kun ruoka tulee verenkiertoon nopeammin kuin insuliini ehtii vaikuttaa. Käytä tätä, kun tiedät aterian olevan tulossa pian.</string>
     <!-- Alcohol: TT 120 (Hypo), Profile 80%, Loop LGS, SMB off, Alcohol CP — 12h -->
+    <string name="scene_template_alcohol">Alkoholi</string>
+    <string name="scene_wizard_alcohol_desc">LGS-tila, pienennetty profiili, SMB pois — suojaa alkoholin aiheuttamilta viivästyneiltä hypoilta.</string>
+    <string name="scene_wizard_info_alcohol">Alkoholi on yksi vaarallisimmista tilanteista tyypin 1 diabetesta sairastaville. Maksa käsittelee ensin alkoholia eikä vapauta glukoosia, mikä voi aiheuttaa viivästyneen hypoglykemian 6–24 tuntia myöhemmin — usein yöllä, kun nukut. LGS-tila estää insuliinin kasautumisen, koska se vain vähentää annostelua, kun glukoosi laskee. Pienennetty profiili ja SMB:n poistaminen käytöstä rajoittavat aktiivista insuliinia vielä lisää. Mittaa aina verensokerisi ennen nukkumaanmenoa ja harkitse herätyksen asettamista yöllistä mittausta varten.</string>
     <!-- Driving: TT 108 (Hypo) — 1h -->
+    <string name="scene_template_driving">Ajaminen</string>
+    <string name="scene_wizard_driving_desc">Hieman korkeampi tavoite turvalliseen ajamiseen.</string>
+    <string name="scene_wizard_info_driving">Turvallinen ajaminen vaatii vakaan verensokerin yli 5,0 mmol/L (90 mg/dL). Joissakin maissa verensokerin mittaaminen ennen pitkää ajoa ja sen aikana on lakisääteinen vaatimus. Hieman korkeampi tavoite antaa algoritmille turvapuskurin — se pyrkii pitämään sinut sen tason yläpuolella, jolla keskittyminen ja reaktioaika alkavat heiketä. Jos verensokerisi laskee matalaksi ajaessa, pysähdy heti, hoida hypo ja odota vähintään 45 minuuttia sen jälkeen, kun glukoosi on palannut normaaliksi, ennen kuin jatkat ajamista.</string>
     <!-- Bathing: Disconnected Pump — 1h (showering, swimming, baths, any water exposure) -->
+    <string name="scene_template_bathing">Kylpeminen</string>
+    <string name="scene_wizard_bathing_desc">Irrota pumppu suihkun, uinnin, kylvyn tai muun vesiaktiviteetin ajaksi.</string>
+    <string name="scene_wizard_info_bathing">Kun irrotat pumpun, insuliinin annostelu loppuu kokonaan — ei basaalia, ei boluksia, ei korjauksia. Algoritmi siirtyy irrotettu-tilaan eikä tee enää säätöjä. Tämä on normaalia lyhyinä aikoina, esim. suihkun, kylvyn tai uinnin ajan. Kun tilanne päättyy, pumppu yhdistetään uudelleen ja algoritmi jatkaa automaattisesti. Pidä irrotukset lyhyinä — ilman basaali-insuliinia verensokeri alkaa nousta 1–2 tunnin kuluessa.</string>
     <!-- Luteal Phase: Profile 115%, Pre-period CP — 5 days -->
+    <string name="scene_template_luteal_phase">Luteaalivaihe</string>
+    <string name="scene_wizard_luteal_phase_desc">Suurempi profiili kuukautisia edeltävää insuliiniresistenssiä varten.</string>
+    <string name="scene_wizard_info_luteal_phase" formatted="false">Monella naisella insuliiniresistenssi kasvaa luteaalivaiheessa (noin 1–2 viikkoa ennen kuukautisia). Syy on nouseva progesteronitaso, joka heikentää insuliiniherkkyyttä. Vaikutus vaihtelee paljon eri ihmisillä — osa huomaa 10–30 % suuremman insuliinin tarpeen, osa tuskin mitään muutosta. Aloita varovaisella nostolla (115 %) ja säädä omien havaintojesi mukaan usean kierron ajan. Merkinnät CarePortalissa auttavat löytämään oman rytmisi.</string>
     <!-- Hot Weather: Profile 85% — 8h -->
+    <string name="scene_template_hot_weather">Kuuma sää</string>
+    <string name="scene_wizard_hot_weather_desc">Pienempi profiili — kuumuus nopeuttaa insuliinin imeytymistä.</string>
+    <string name="scene_wizard_info_hot_weather">Korkea lämpötila laajentaa verisuonia, mikä nopeuttaa insuliinin imeytymistä — sama annos vaikuttaa nopeammin ja voimakkaammin. Tämä voi johtaa odottamattomiin hypoihin, varsinkin ulkona liikkuessa. Pieni profiilin pienennys (85 %) korvaa nopeampaa imeytymistä. Juo riittävästi, mittaa useammin ja muista, että lämpimässä pumpussa tai kynässä oleva insuliini voi pilaantua. Jos liikut myös helteellä, voit yhdistää tämän liikuntatilanteeseen, jolloin saat lisäsuojaa.</string>
     <!-- Medical Procedure: Open Loop, SMB off — indefinite -->
+    <string name="scene_template_medical_procedure">Lääketieteellinen toimenpide</string>
+    <string name="scene_wizard_medical_procedure_desc">Open Loop ilman SMB:tä leikkausta tai lääketieteellistä toimenpidettä varten.</string>
+    <string name="scene_wizard_info_medical_procedure">Leikkauksen tai lääketieteellisen toimenpiteen aikana nukutus ja stressihormonit tekevät verensokerista arvaamattoman. Open Loop -tilaa suositellaan, koska algoritmi ei pysty luotettavasti ennustamaan, miten kehosi näissä oloissa toimii. Korkeampi tavoite (150 mg/dL) antaa turvamarginaalia leikkauksenaikaista hypoglykemiaa vastaan. SMB:n poistaminen käytöstä estää odottamattoman insuliinin annostelun toimenpiteen aikana. Kerro aina hoitohenkilökunnalle, että käytät insuliinipumppua ja CGM:ää. Yli 3 tunnin toimenpiteissä hoitotiimisi voi siirtyä sen sijaan suonensisäiseen insuliiniin.</string>
     <!-- Blank: no actions — 1h -->
+    <string name="scene_template_blank">Tyhjä</string>
+    <string name="scene_wizard_blank_desc">Aloita alusta ilman valmiiksi valittuja toimintoja.</string>
     <!-- Scene wizard: action step education -->
+    <string name="scene_wizard_profile_info" formatted="false">Profiilin vaihto muuttaa basaalitasot, insuliiniherkkyyden (ISF) ja hiilihydraattisuhteet (IC) kerralla. Voit skaalata kaikkea prosenttiosuudella — esimerkiksi 110 % lisää basaalin annostelua, boluslaskelmia ja hiilihydraattien imeytymisnopeutta noin 10 %. Voit myös vaihtaa kokonaan toiseen profiiliin, jos olet tehnyt sellaisen tiettyjä tilanteita varten.</string>
+    <string name="scene_wizard_tt_info">Tilapäinen tavoite käskee algoritmia tavoittelemaan eri verensokeritasoa tietyn ajan. Korkeammalla tavoitteella algoritmi reagoi hitaammin nousevaan glukoosiin ja tavoittelee kaikkiaan korkeampaa arvoa — tämä vähentää insuliinin annostelua ja auttaa estämään hypoja liikunnan aikana. Matalammalla tavoitteella algoritmi reagoi aiemmin ja annostelee enemmän insuliinia — tästä on hyötyä, kun haluat ehtiä aterian edelle. Valitse alta yksi esiasetuksistasi — tavoitearvo ja syy on jo määritetty siinä.</string>
+    <string name="scene_wizard_smb_info">Super Micro Boluksilla (SMB) algoritmi voi annostella insuliinia etukäteen pieninä boluksina ja samalla pysäyttää basaalin annostelun tilapäisesti tasapainoksi — käytännössä insuliinia lainataan tulevaisuudesta, jotta vaste on nopeampi. SMB:n poistaminen käytöstä estää tämän, ja algoritmi voi silloin säätää vain basaalitasoja. Vaste on hitaampi ja tasaisempi, mikä on usein parempi liikunnan tai unen aikana.</string>
+    <string name="scene_wizard_loop_mode_info">Käyttötila määrää, kuinka itsenäisesti algoritmi toimii. Closed Loop -tilassa se säätää insuliinin annostelua automaattisesti. LGS (Low Glucose Suspend) vain vähentää tai pysäyttää insuliinin, kun glukoosi laskee kohti hypoa — se ei lisää annostelua. Open Loop laskee ehdotukset, mutta odottaa, että vahvistat jokaisen.</string>
+    <string name="scene_wizard_careportal_info">CarePortal-tapahtuma on lokimerkintä — se ei muuta insuliinin annostelua eikä algoritmin toimintaa. Käytä sitä merkitsemään aktiviteetteja, tilanteita tai muistiinpanoja hoitojen aikajanalle. Voit katsoa näitä merkintöjä kohdassa Hoidot - CarePortal ja Nightscoutissa. Ne auttavat sinua ja lääkäriäsi löytämään toistuvia kuvioita tiedoistasi.</string>
+    <string name="scene_wizard_duration_info">Kesto määrää, kuinka kauan tämä tilanne on aktiivinen. Kun aika loppuu, kestoon perustuvat toiminnot (tilapäinen tavoite, profiilin vaihto, käyttötila) päättyvät itsestään, ja pysyvät muutokset (kuten SMB-valinta) palautetaan automaattisesti aiempiin arvoihinsa. Kun kestoksi asetetaan 0, tilanne on voimassa toistaiseksi — kaikki toiminnot pysyvät aktiivisina, kunnes lopetat tilanteen itse.</string>
+    <string name="scene_wizard_name_info">Valitse nimi ja kuvake, joista tunnistat tämän tilanteen yhdellä silmäyksellä. Näet ne aktivointipainikkeessa ja aktiivisen tilanteen palkissa yleisnäkymässä.</string>
     <!-- Scene wizard: UI labels -->
+    <string name="scene_wizard_include_action">Sisällytä %1$s tilanteeseen</string>
+    <string name="scene_wizard_finish">Valmis</string>
     <!-- Scene wizard: chain step -->
+    <string name="scene_wizard_chain_title">Jatkotilanne</string>
+    <string name="scene_wizard_chain_info">Voit halutessasi ketjuttaa toisen tilanteen, joka käynnistyy itsestään, kun tämä päättyy. Voit myös siirtyä siihen, jos lopetat tämän etuajassa. Jatkotilanne käynnistyy vain, jos kohdetilanne on käytössä ja pumppu on käytettävissä; muuten päättyneen tilanteen ilmoituspalkki kertoo, miksi se ei käynnistynyt.</string>
+    <string name="scene_chain_none">Ei mitään</string>
+    <string name="scene_skip_to_format">Siirry kohtaan %1$s</string>
     <!-- Scene list: chain indicator -->
+    <string name="scene_chain_indicator">→ %1$s</string>
+    <string name="scene_chain_target_missing">Ketjutettu tilanne on poistettu</string>
     <!-- Scene expiry: what the banner says, and the chain error notification -->
+    <string name="scene_chain_skipped_line" comment="Shown on the banner of a scene that has ended. %1$s=why the next scene did not start. Example: Follow-up did not start: target scene was deleted">Jatkotilanne ei käynnistynyt: %1$s</string>
+    <string name="scene_chain_skipped_deleted">kohdetilanne on poistettu</string>
+    <string name="scene_chain_skipped_disabled">\"%1$s\" ei ole käytössä</string>
+    <string name="scene_chain_error_summary">%1$s → %2$s: %4$d toiminnosta %3$d epäonnistui</string>
 </resources>

@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Quét mã để thiết lập mã OTP cho AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Kiểm tra Mã dùng một lần (OTP)</string>
     <string name="smscommunicator_otp_reset_header">Đặt lại các mã xác thực</string>
-    <string name="smscommunicator_otp_install_info">Trên mỗi điện thoại theo dõi, cài đặt ứng dụng Authenticator hỗ trợ mã TOTP theo chuẩn RFC 6238. Các ứng dụng miễn phí phổ biến bao gồm:\n• Authy\n• Google Authenticator\n• LastPass Authenticator\n• FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Trên mỗi điện thoại theo dõi, cài đặt một ứng dụng Authenticator hỗ trợ mã TOTP theo chuẩn RFC 6238. Các ứng dụng miễn phí phổ biến bao gồm:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Việc đặt lại Authenticator sẽ làm vô hiệu hóa tất cả các ứng dụng Authenticator đã được thiết lập trước đó. Bạn sẽ phải thiết lập lại chúng!</string>
     <string name="smscommunicator_otp_verification_ok">Đồng ý</string>
     <string name="smscommunicator_otp_verification_ivalid_size">KÍCH THƯỚC KHÔNG HỢP LỆ!</string>

@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Vis komplikasjon 3</string>
     <string name="pref_show_complication4">Vis komplikasjon 4</string>
     <string name="pref_show_complication5">Vis komplikasjon 5</string>
-    <string name="default_custom_watchface_comment">Standard urskive, du kan trykke på knappen EKSPORTER MAL for å lage en mal</string>
-    <string name="default_custom_watchface_external_comment">Standard urskive inkludert eksterne visninger for følgere, du kan trykke på knappen EKSPORTER MAL for å lage en mal</string>
+    <string name="default_custom_watchface_comment">Standard urskive, trykk på knappen EKSPORTER MAL for å lage en mal</string>
+    <string name="default_custom_watchface_external_comment">Standard urskive inkludert eksterne visninger for følgere, trykk på knappen EKSPORTER MAL for å lage en mal</string>
     <string name="wear_default_watchface">Standard urskive</string>
     <string name="wear_more_watchfaces">Flere urskiver</string>
     <string name="temp_basal_absolute_rate">%1$.2f E/t @%2$s %3$d/%4$d\'</string>

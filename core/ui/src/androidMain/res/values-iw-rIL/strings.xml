@@ -1051,6 +1051,7 @@
     <string name="unsaved_changes">שינויים שלא נשמרו</string>
     <string name="unsaved_changes_message">יש שינויים שלא נשמרו. מה ברצונכם לעשות?</string>
     <string name="discard">השלכה</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">השלכה</string>
     <string name="ic_dynamic_label_warning">האלגוריתם יכול לחשב IC באופן דינמי. הערכים שלמטה ישמשו רק כגיבוי כאשר חסרים נתונים, או כערכי ייחוס בלבד</string>
     <string name="isf_dynamic_label_warning">האלגוריתם יכול לחשב ISF באופן דינמי. הערכים שלמטה ישמשו רק כגיבוי כאשר חסרים נתונים או כערכי ייחוס</string>
     <string name="add_time_block">הוספת מקטע זמן</string>
@@ -1147,7 +1148,6 @@
     <string name="graph_bg">גרף BG</string>
     <string name="graph_height">גובה הגרף [dp]</string>
     <string name="predictions_shortname" comment="Short label for Predictions graph series">חיזוי</string>
-    <string name="basal_shortname" comment="Short label for Basal, used in graph labels">בזאלי</string>
     <!-- Graph series short names (used as graph labels, keep very short) -->
     <string name="deviation_shortname" comment="Short label for Deviations graph series">סטייה</string>
     <string name="activity_shortname" comment="Short label for Activity graph series">פעילות</string>

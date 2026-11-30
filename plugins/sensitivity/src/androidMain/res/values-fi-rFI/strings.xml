@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="sensitivity_oref1">Sensitivity Oref1</string>
+    <string name="sensitivity_aaps">Sensitivity AAPS</string>
+    <string name="sensitivity_weighted_average">Sensitivity WeightedAverage</string>
+    <string name="description_sensitivity_aaps">Herkkyys lasketaan samalla tavalla kuin Oref0:ssa, mutta voit määrittää aikavälin menneisyyteen. Hiilihydraattien vähimmäisimeytyminen lasketaan asetusten hiilihydraattien enimmäisimeytymisajasta.</string>
+    <string name="description_sensitivity_oref1">Herkkyys lasketaan menneiden 8 tai 24 tunnin tiedoista (käytetään sitä, joka on herkempi). Hiilihydraatit (jos eivät ole imeytyneet) katkaistaan asetuksissa määritetyn ajan jälkeen. Lisäosa laskee myös UAM:n.</string>
+    <string name="description_sensitivity_weighted_average">Herkkyys lasketaan poikkeamien painotettuna keskiarvona. Uudemmilla poikkeamilla on suurempi paino. Pienin hiilihydraattien imeytyminen lasketaan asetusten hiilihydraattien enimmäisimeytymisajasta. Tämä algoritmi seuraa herkkyyden muutoksia nopeimmin.</string>
+    <string name="uam_disabled_oref1_not_selected">UAM ei ole käytössä, koska se tarvitsee Oref1-herkkyyslisäosan</string>
+    <string name="absorption_settings_title">Imeytymisasetukset</string>
+</resources>

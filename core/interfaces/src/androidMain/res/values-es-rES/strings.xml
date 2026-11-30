@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Mostrar complicación 3</string>
     <string name="pref_show_complication4">Mostrar complicación 4</string>
     <string name="pref_show_complication5">Mostrar complicación 5</string>
-    <string name="default_custom_watchface_comment">Esfera predeterminada, puedes hacer clic en el botón EXPORTAR ESFERA para generar una plantilla</string>
-    <string name="default_custom_watchface_external_comment">Esfera de reloj predeterminada que incluye vistas externas para los seguidores. Puedes hacer clic en el botón EXPORTAR WATCHFACE para generar una plantilla</string>
+    <string name="default_custom_watchface_comment">Esfera predeterminada, pulsa el botón EXPORTAR PLANTILLA para generar una plantilla</string>
+    <string name="default_custom_watchface_external_comment">Esfera predeterminada que incluye vistas externas para los seguidores, pulsa el botón EXPORTAR PLANTILLA para generar una plantilla</string>
     <string name="wear_default_watchface">Esfera por defecto</string>
     <string name="wear_more_watchfaces">Más esferas</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

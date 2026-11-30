@@ -85,7 +85,7 @@ private data class ModelInput(
  * - IOB: Blue line with area fill + extended boluses. Manual boluses and SMBs are on the BG graph only:
  *   shown here too, they competed with BG
  * - COB: Orange adaptive-step line with area fill, nothing more. The carbs are marked on the BG graph,
- *   and the failover is a bar on the treatment belt: shown here too, they competed with BG.
+ *   and the failover is dots on the treatment belt: shown here too, they competed with BG.
  * - Simple line series (AbsIOB, BGI, Sensitivity, VarSens, DevSlope): Colored line with gradient fill
  * - Deviations: Per-type colored step lines with gradient fill (POSITIVE/NEGATIVE/EQUAL/UAM/CSF)
  * - Steps: Columns like the deviations, see [processStepsColumns]

@@ -73,8 +73,32 @@ class DanaRPluginTest : TestBaseWithProfile() {
         Assertions.assertEquals(0.8, result.cU, 0.01)
     }
 
+    /** Nothing is written (#5487), so no EffectiveProfileSwitch may be saved, and it is not a failed write either. */
+    @Test
+    fun setNewBasalProfileIsNotReportedAsWrittenWithoutTheService() {
+        val result = runBlocking { danaRPlugin.setNewBasalProfile(mock()) }
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isTrue()
+        assertThat(result.enacted).isFalse()
+    }
+
+    /**
+     * The pump is read first. Refused without a read, KeepAlive asked only for the profile again and never for a status
+     * read, so the pump was never read. This pump stays not initialized after the (mocked) read, so nothing is written.
+     */
+    @Test
+    fun setNewBasalProfileReadsThePumpFirstAndIsNotReportedAsWrittenWhileNotInitialized() {
+        val service = bindBolusService(connectionOk = true, delivered = 0.0)
+        assertThat(danaRPlugin.isInitialized()).isFalse()
+        val result = runBlocking { danaRPlugin.setNewBasalProfile(mock()) }
+        runBlocking { verify(service).getPumpStatus() }
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isTrue()
+        assertThat(result.enacted).isFalse()
+    }
+
     /** Binds a mocked service the way Android would. Its bolus() returns [connectionOk] and reports [delivered] U. */
-    private fun bindBolusService(connectionOk: Boolean, delivered: Double) {
+    private fun bindBolusService(connectionOk: Boolean, delivered: Double): DanaRExecutionService {
         whenever(preferences.observe(DanaBooleanKey.UseExtended)).thenReturn(MutableStateFlow(false))
         runBlocking { danaRPlugin.onStart() }
         val connection = argumentCaptor<ServiceConnection>()
@@ -88,6 +112,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
         val binder = mock<DanaRExecutionService.LocalBinder>()
         whenever(binder.serviceInstance).thenReturn(service)
         connection.firstValue.onServiceConnected(mock<ComponentName>(), binder)
+        return service
     }
 
     @Test

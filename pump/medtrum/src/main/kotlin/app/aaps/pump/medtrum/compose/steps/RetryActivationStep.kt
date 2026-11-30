@@ -110,7 +110,7 @@ internal fun RetryActivationContent(
         secondaryButton = if (isConnecting) {
             WizardButton(text = stringResource(app.aaps.core.ui.R.string.cancel), onClick = onCancel)
         } else {
-            WizardButton(text = stringResource(app.aaps.core.ui.R.string.discard), onClick = onDiscard)
+            WizardButton(text = stringResource(app.aaps.core.ui.R.string.discard_device), onClick = onDiscard)
         }
     ) {
         if (isConnecting) {

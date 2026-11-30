@@ -29,7 +29,7 @@
     <string name="patch_change_confirm_bolus_and_temp_basal_are_active_desc">В момента се доставят болус и временен базал. Наистина ли искате да отмените подаването на инсулин и да изхвърлите Patch?</string>
     <string name="patch_change_confirm_desc">Сигурни ли сте, че искате да изхвърлите Patch?</string>
     <string name="patch_forced_discard">Изхвърли</string>
-    <string name="patch_comm_error_during_discard_desc_2">За едностранно деактивиране, натиснете „Отхвърляне“.</string>
+    <string name="patch_comm_error_during_discard_desc_2">За едностранно деактивиране натиснете „Изхвърли“.</string>
     <string name="patch_manually_turning_off_alarm_title">Ръчно изключване на алармата на Patch</string>
     <string name="patch_manually_turning_off_alarm_desc_1">Ако се деактивира едностранно по време на грешка в свързването, звуковият сигнал на алармата може да не спре от Patch.</string>
     <string name="patch_manually_turning_off_alarm_desc_2">В този случай можете да го спрете напълно, като пробиете порта за ръчно освобождаване на алармата на Patch, както е показано по-долу:</string>
@@ -44,8 +44,8 @@
     <string name="patch_connect_new_desc">Новият Patch се сдвоява.\nДръжте Patch и смарт устройството възможно най-близо едно до друго.</string>
     <string name="patch_remove_needle_cap">Подгответе се за закрепване на Patch</string>
     <string name="patch_remove_needle_cap_desc_1">Отстранете залепващата лента и след това натиснете „Напред“.</string>
-    <string name="patch_remove_needle_cap_desc_2">Ако иглата стърчи. натиснете \'Откажи\'.</string>
-    <string name="patch_remove_needle_cap_desc_3">Този пач е мокър или мръсен, или с орегъната лепенка. Натиснете \'Откажи\'.</string>
+    <string name="patch_remove_needle_cap_desc_2">Ако иглата стърчи, натиснете „Изхвърли“.</string>
+    <string name="patch_remove_needle_cap_desc_3">Ако пачът е мокър или мръсен или лепенката му е прегъната, натиснете „Изхвърли“.</string>
     <string name="patch_remove_protection_tape">Закрепяне на Patch</string>
     <string name="patch_remove_protection_tape_desc_1">Почистете и подсушете мястото на приложение, след което прикрепете Patch към кожата.</string>
     <string name="patch_remove_protection_tape_desc_2">Проверете инфузионния сет и след това натиснете „Стартиране на проверката за безопасност“.</string>
@@ -74,12 +74,12 @@
     <string name="insulin_suspend_msg3">При спиране текущо доставяният временен базал ще бъде отменен.\n\nСкорост: %1$s Е/час\nОставащо време: %2$s</string>
     <string name="insulin_suspend_msg4">Доставянето на инсулин ще бъде спряно.</string>
     <string name="string_activate_patch">Активирай Patch</string>
-    <string name="string_discard_patch">Изхвърлете Patch</string>
+    <string name="string_discard_patch">Изхвърли Patch</string>
     <string name="string_running">Изпълнява</string>
     <string name="retry">Повтори</string>
     <string name="string_are_you_sure_to_discard_current_patch">Сигурни ли сте, че искате да изхвърлите настоящия Patch?</string>
     <string name="needle_insertion_error_1">Грешка при поставяне на иглата.</string>
-    <string name="needle_insertion_error_3">Натиснете „Отхвърляне“, за да деактивирате Patch.</string>
+    <string name="needle_insertion_error_3">Натиснете „Изхвърли“, за да деактивирате Patch.</string>
     <string name="string_suspend_time_insulin_delivery_title">Време за спиране на базала</string>
     <string name="string_resume_insulin_delivery_title">Възобновяване доставянето на инсулин</string>
     <string name="string_resume_insulin_delivery_message">Край на спирането на инсулин.\nНатиснете \'Потвърди\' за да го продължите.\n\nДоставянето на инсулин няма да продължи, докато не натиснете \'Потвърди\'.\nАко не го направите може да изпаднете в хипергликемия.</string>

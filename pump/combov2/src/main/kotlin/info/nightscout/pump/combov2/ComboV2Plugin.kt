@@ -219,6 +219,9 @@ class ComboV2Plugin(
         private set
     private var pumpErrorTimeoutJob: Job? = null
 
+    /** Changes [pumpErrorObserved] and [pumpErrorTimeoutJob] together, so an error never finds a timer that is ending. */
+    private val pumpErrorLock = Any()
+
     // A var only so that a test can make it short.
     @VisibleForTesting internal var pumpErrorTimeoutMillis = PUMP_ERROR_TIMEOUT_INTERVAL_MSECS
 
@@ -1517,7 +1520,7 @@ class ComboV2Plugin(
         commandQueue.readStatus(reason)
     }
 
-    fun clearPumpErrorObservedFlag() {
+    fun clearPumpErrorObservedFlag() = synchronized(pumpErrorLock) {
         stopPumpErrorTimeout()
         if (pumpErrorObserved) {
             aapsLogger.info(LTag.PUMP, "Clearing pumpErrorObserved flag")
@@ -1938,22 +1941,30 @@ class ComboV2Plugin(
         }
     }
 
+    /** Call it with [pumpErrorLock] held. */
     private fun startPumpErrorTimeout() {
-        // isActive, not != null: a timer that already ran stays in the field. With != null, a second
-        // error in the same session started no timer, so the pump stayed locked until the user
-        // pressed Refresh, and the loop did not run.
+        // A timer that runs already ends this lockout too. isActive: a timer of a cancelled scope stays in the field.
         if (pumpErrorTimeoutJob?.isActive == true)
             return
 
         pumpErrorTimeoutJob = pumpCoroutineScope.launch {
             delay(pumpErrorTimeoutMillis)
-            aapsLogger.info(LTag.PUMP, "Clearing pumpErrorObserved flag after timeout was reached")
-            pumpErrorObserved = false
-            notificationManager.dismiss(NotificationId.COMBO_PUMP_ERROR_LOCKOUT)
+            // The timer gives up its field together with the flag. The status read below waits for the
+            // pump and can see the error again: that error must start a timer of its own. While this
+            // timer still held the field, it started none, and the pump stayed locked until Refresh (#4479).
+            synchronized(pumpErrorLock) {
+                // A Refresh ended this lockout already
+                if (pumpErrorTimeoutJob !== coroutineContext.job) return@launch
+                pumpErrorTimeoutJob = null
+                aapsLogger.info(LTag.PUMP, "Clearing pumpErrorObserved flag after timeout was reached")
+                pumpErrorObserved = false
+                notificationManager.dismiss(NotificationId.COMBO_PUMP_ERROR_LOCKOUT)
+            }
             commandQueue.readStatus(rh.gs(R.string.combov2_refresh_pump_status_after_error))
         }
     }
 
+    /** Call it with [pumpErrorLock] held. */
     private fun stopPumpErrorTimeout() {
         pumpErrorTimeoutJob?.cancel()
         pumpErrorTimeoutJob = null
@@ -2403,7 +2414,7 @@ class ComboV2Plugin(
             level = if (alert is AlertScreenContent.Warning) NotificationLevel.NORMAL else NotificationLevel.IMPORTANT
         )
 
-        if (alert is AlertScreenContent.Error) {
+        if (alert is AlertScreenContent.Error) synchronized(pumpErrorLock) {
             aapsLogger.info(LTag.PUMP, "Error screen observed - setting pumpErrorObserved flag")
             pumpErrorObserved = true
             startPumpErrorTimeout()

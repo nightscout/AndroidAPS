@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Сканируйте код для настройки OTP кодов AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Проверьте одноразовый пароль</string>
     <string name="smscommunicator_otp_reset_header">Сбросить авторизацию</string>
-    <string name="smscommunicator_otp_install_info">На каждом отслеживающем телефоне установите приложение Authenticator, поддерживающее маркеры TOTP RFC 6238. Популярные бесплатные приложения: \n Authy\n Google Authenticator\n LastPass Authenticator\n FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">На каждом телефоне фолловера установите приложение Authenticator, которое поддерживает токены TOTP RFC 6238. Популярные бесплатные приложения:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Сброс ключа сделает все уже настроенные приложения Authenticator недействительными. Их нужно будет настроить заново!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">НЕВЕРНЫЙ РАЗМЕР!</string>

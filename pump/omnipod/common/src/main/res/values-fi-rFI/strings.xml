@@ -1,22 +1,200 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Omnipod - Pod Management -->
+    <string name="omnipod_common_pod_management_button_activate_pod">Aktivoi podi</string>
+    <string name="omnipod_common_pod_management_button_deactivate_pod">Deaktivoi podi</string>
+    <string name="omnipod_common_pod_management_button_discard_pod">Hävitä podi</string>
+    <string name="omnipod_common_pod_management_discard_pod_confirmation">Jos hävität podin, et voi enää viestiä sen kanssa. Tee näin vain, kun kaikki yhteys podiin epäonnistuu jatkuvasti. Jos voit yhä viestiä podin kanssa, käytä <b>Deaktivoi podi</b> -toimintoa.\n\nJos haluat jatkaa, muista irrottaa podi kehostasi!</string>
+    <string name="omnipod_common_pod_management_button_play_test_beep">Soita testiääni</string>
+    <string name="omnipod_common_pod_management_button_pod_history">Podin historia</string>
     <!-- Omnipod - Error -->
+    <string name="omnipod_common_error_pod_not_attached">Ei aktiivista podia</string>
+    <string name="omnipod_common_error_set_basal_failed">Basaaliprofiilin asettaminen epäonnistui.</string>
+    <string name="omnipod_common_error_bolus_did_not_succeed">Bolus epäonnistui.</string>
+    <string name="omnipod_common_error_failed_to_set_profile_empty_profile">Basaaliprofiilin asettaminen epäonnistui: vastaanotettiin tyhjä profiili. Varmista, että basaaliprofiilisi on aktivoitu.</string>
+    <string name="omnipod_common_error_set_initial_basal_schedule_no_profile">Mikään basaaliprofiili ei ole aktiivinen. Varmista, että basaaliprofiilisi on aktivoitu.</string>
+    <string name="omnipod_common_error_unsupported_custom_command">Ei tuettu mukautettu komento: %1$s</string>
+    <string name="omnipod_common_error_failed_to_refresh_status">Tilan päivitys epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_refresh_status_on_startup">Tilan päivitys käynnistyksen yhteydessä epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_silence_alerts">Hälytysten hiljentäminen epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_suspend_delivery">Annostelun keskeyttäminen epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_set_time">Ajan asettaminen epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_resume_delivery">Annostelun jatkaminen epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_initialize_pod">Podin alustus epäonnistui</string>
+    <string name="omnipod_common_error_failed_to_insert_cannula">Kanyylin asettaminen epäonnistui</string>
+    <string name="omnipod_common_error_pod_fault_activation_time_exceeded">Podin aktivointiaika on ylittynyt. Tätä podia ei voi enää aktivoida.</string>
+    <string name="omnipod_common_error_failed_to_verify_activation_progress">Aktivoinnin edistymistä ei voitu varmistaa. Yritä uudelleen.</string>
+    <string name="omnipod_common_error_pod_suspended">Podi keskeytetty</string>
+    <string name="omnipod_common_error_failed_to_play_test_beep">Testiäänen soittaminen epäonnistui</string>
+    <string name="omnipod_common_error_time_out_of_sync">Podin aika ei ole ajan tasalla. Päivitä aika pumppunäkymässä.</string>
+    <string name="omnipod_common_error_unexpected_exception">Tapahtui odottamaton virhe. Ilmoita siitä! (%1$s: %2$s).</string>
     <!-- Omnipod - Confirmation -->
+    <string name="omnipod_common_confirmation_expiration_alerts_updated">Hälytysasetukset on päivitetty podiin.</string>
+    <string name="omnipod_common_confirmation_time_on_pod_updated">Podin aika on päivitetty.</string>
     <!-- Omnipod - Overview -->
+    <string name="omnipod_common_overview_button_set_time">Aseta aika</string>
+    <string name="omnipod_common_overview_button_suspend_delivery">Keskeytä</string>
+    <string name="omnipod_common_overview_button_resume_delivery">Jatka annostelua</string>
+    <string name="omnipod_common_overview_button_silence_alerts">Hiljennä hälytykset</string>
+    <string name="omnipod_common_overview_pod_status">Podin tila</string>
+    <string name="omnipod_common_overview_total_delivered">Annosteltu yhteensä</string>
+    <string name="omnipod_common_overview_pod_unique_id">Yksilöllinen tunnus</string>
+    <string name="omnipod_common_overview_lot_number">Eränumero (LOT)</string>
+    <string name="omnipod_common_overview_pod_sequence_number">Järjestysnumero</string>
+    <string name="omnipod_common_overview_pod_expiry_date">Podi vanhenee</string>
+    <string name="omnipod_common_overview_last_connection">Viimeisin yhteys</string>
+    <string name="omnipod_common_overview_last_bolus">Viimeisin bolus</string>
+    <string name="omnipod_common_overview_temp_basal_rate">Tilapäinen basaalitaso</string>
+    <string name="omnipod_common_overview_base_basal_rate">Perusbasaalitaso</string>
+    <string name="omnipod_common_overview_pod_active_alerts">Podin aktiiviset hälytykset</string>
+    <string name="omnipod_common_overview_firmware_version">Laiteohjelmiston versio</string>
+    <string name="omnipod_common_overview_time_on_pod">Podin aika</string>
+    <string name="omnipod_common_uncertain">epävarma</string>
     <!-- Omnipod - Wizard Base -->
+    <string name="omnipod_common_wizard_button_deactivate_pod">Deaktivoi podi</string>
+    <string name="omnipod_common_wizard_exit_confirmation_text">Et ole vielä suorittanut kaikkia vaiheita. Haluatko varmasti poistua?</string>
+    <string name="omnipod_common_wizard_exit_confirmation_title">Poistu</string>
     <!-- Omnipod - Pod Activation Wizard -->
+    <string name="omnipod_common_pod_activation_wizard_start_pod_activation_title">Täytä podi</string>
+    <string name="omnipod_common_pod_activation_wizard_initialize_pod_title">Alusta podi</string>
+    <string name="omnipod_common_pod_activation_wizard_attach_pod_title">Kiinnitä podi</string>
+    <string name="omnipod_common_pod_activation_wizard_attach_pod_text">Valmistele pistokohta. Poista podin neulansuojus ja liimapinnan suojapaperi ja kiinnitä podi pistokohtaan.\n\nJos kanyyli työntyy ulos, paina <b>Peruuta</b> ja hävitä podi.\n\nPaina <b>Seuraava</b>, niin kanyyli asetetaan ja basaalin annostelu alkaa.</string>
+    <string name="omnipod_common_pod_activation_wizard_attach_pod_confirm_insert_cannula_text">Kun painat <b>OK</b>, kanyyli asetetaan. Varmista, että olet kiinnittänyt podin pistokohtaan.</string>
+    <string name="omnipod_common_pod_activation_wizard_insert_cannula_title">Aseta kanyyli</string>
+    <string name="omnipod_common_pod_activation_wizard_insert_cannula_text">Yritetään asettaa basaalin aloitusohjelma ja asettaa kanyyli.\n\nKun kanyyli on asetettu onnistuneesti, voit painaa <b>Seuraava</b>.</string>
+    <string name="omnipod_common_pod_activation_wizard_pod_activated_title">Podi aktivoitu</string>
+    <string name="omnipod_common_pod_activation_wizard_pod_activated_text">Uusi podi on nyt aktiivinen.\n\nBasaaliohjelmasi on ohjelmoitu ja kanyyli on asetettu.\n\nTarkista, että kanyyli on asetettu oikein, ja vaihda podi, jos epäilet, ettei se ole.</string>
     <!-- Omnipod - Pod Deactivation Wizard -->
+    <string name="omnipod_common_pod_deactivation_wizard_start_pod_deactivation_title">Deaktivoi podi</string>
+    <string name="omnipod_common_pod_deactivation_wizard_start_pod_deactivation_text">Paina <b>Seuraava</b>, niin podi deaktivoidaan.\n\n<b>Huom.:</b> Tämä keskeyttää kaiken insuliinin annostelun ja deaktivoi podin.</string>
+    <string name="omnipod_common_pod_deactivation_wizard_start_pod_deactivation_confirmation">Deaktivoitua podia ei voi käyttää uudelleen. Deaktivoidaanko tämä podi nyt?</string>
+    <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_title">Deaktivoidaan podia</string>
+    <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_text">Deaktivoidaan podia.\n\nKun deaktivointi on onnistunut, voit painaa <b>Seuraava</b>.</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_title">Podi deaktivoitu</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_text">Podisi on deaktivoitu.\n\nIrrota podi kehostasi ja kierrätä se.</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Podi hävitetty</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Podin tila on hävitetty. Insuliinin annostelua ei ole keskeytetty, koska podia ei ole deaktivoitu oikein!\n\nIrrota podi kehostasi ja kierrätä se.</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Jos hävität podin, et voi enää viestiä sen kanssa. Tee näin vain, kun kaikki yhteys podiin epäonnistuu jatkuvasti. Haluatko varmasti hävittää podin?</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Hävitä podi</string>
     <!-- Omnipod - Preferences -->
+    <string name="omnipod_common_preferences_bolus_beeps_enabled">Bolusäänimerkit käytössä</string>
+    <string name="omnipod_common_preferences_basal_beeps_enabled">Basaaliäänimerkit käytössä</string>
+    <string name="omnipod_common_preferences_smb_beeps_enabled">SMB-äänimerkit käytössä</string>
+    <string name="omnipod_common_preferences_tbr_beeps_enabled">TBR-äänimerkit käytössä</string>
+    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Näytä Keskeytä annostelu -painike pumppunäkymässä</string>
+    <string name="omnipod_common_preferences_time_change_enabled">Kesäajan/aikavyöhykkeen tunnistus käytössä</string>
+    <string name="omnipod_common_preferences_expiration_reminder_enabled">Vanhenemismuistutus käytössä</string>
+    <string name="omnipod_common_preferences_expiration_reminder_enabled_summary">Kun tämä on käytössä, podi piippaa, kun asetettu aika saavutetaan</string>
+    <string name="omnipod_common_preferences_expiration_reminder_hours_before_expiry">Muistutus tuntia ennen vanhenemista (72 tuntia)</string>
+    <string name="omnipod_common_preferences_expiration_alarm_enabled">Vanhenemishälytys käytössä</string>
+    <string name="omnipod_common_preferences_expiration_alarm_enabled_summary">Kun tämä on käytössä, podi piippaa, kun asetettu aika saavutetaan, ja 1 tunti ennen sammumista</string>
+    <string name="omnipod_common_preferences_expiration_alarm_hours_before_shutdown">Hälytys tuntia ennen sammumista (80 tuntia)</string>
+    <string name="omnipod_common_preferences_low_reservoir_alert_enabled">Säiliö vähissä -hälytys käytössä</string>
+    <string name="omnipod_common_preferences_low_reservoir_alert_units">Yksiköiden määrä</string>
+    <string name="omnipod_common_preferences_automatically_silence_alerts">Hiljennä podin hälytykset automaattisesti</string>
+    <string name="omnipod_common_preferences_category_other">Muut</string>
+    <string name="omnipod_common_preferences_category_alerts">Hälytykset</string>
+    <string name="omnipod_common_preferences_category_confirmation_beeps">Vahvistusäänimerkit</string>
+    <string name="omnipod_common_preferences_category_notifications">Ilmoitukset</string>
+    <string name="omnipod_common_preferences_notification_uncertain_tbr_sound_enabled">Ääni epävarmoille TBR-ilmoituksille käytössä</string>
+    <string name="omnipod_common_preferences_notification_uncertain_smb_sound_enabled">Ääni epävarmoille SMB-ilmoituksille käytössä</string>
+    <string name="omnipod_common_preferences_notification_uncertain_bolus_sound_enabled">Ääni epävarmoille bolusilmoituksille käytössä</string>
+    <string name="omnipod_common_preferences_notification_delivery_suspended_sound_enabled">Ääni annostelun keskeytyksen ilmoituksessa käytössä</string>
+    <string name="omnipod_dash_use_bonding">Bluetooth-sidonta</string>
+    <string name="omnipod_dash_use_bonding_summary">Kokeile tätä vain, jos podi ei pysy vakaasti yhteydessä. Puhelin näyttää pariksi yhdistämisen pyyntöjä, jotka sinun pitää hyväksyä. Jätä pois päältä, jos podin yhteys toimii hyvin. Ei vaikutusta Android 15:tä vanhemmissa versioissa.</string>
     <!-- Omnipod - Pod Status -->
+    <string name="omnipod_common_pod_status_no_active_pod">Ei aktiivista podia</string>
+    <string name="omnipod_common_pod_status_waiting_for_activation">Käyttöönotto käynnissä (odotetaan podin aktivointia)</string>
+    <string name="omnipod_common_pod_status_waiting_for_cannula_insertion">Käyttöönotto käynnissä (odotetaan kanyylin asettamista)</string>
+    <string name="omnipod_common_pod_status_running">Käynnissä</string>
+    <string name="omnipod_common_pod_status_suspended">Keskeytetty</string>
+    <string name="omnipod_common_pod_status_pod_fault">Podin vika</string>
+    <string name="omnipod_common_pod_status_inactive">Ei aktiivinen</string>
+    <string name="omnipod_common_pod_status_pod_fault_description">Podin vika: %1$03d %2$s</string>
     <!-- Omnipod - PDM Notification -->
+    <string name="omnipod_common_pdm_notification_label">PDM-ilmoitus</string>
+    <string name="omnipod_common_pdm_ref" comment="%1$s=PDM-style reference code, e.g. 17-01234-05606-020. Shown for support calls, kept in the same format the PDM itself would show.">Viite: %1$s</string>
     <!-- Fault header/text shown as if the Dash PDM itself had shown it, so the user can report the fault
          to Insulet as if they had used a PDM. One header + one text per PDM-style fault category (see
          AlarmType.pdmFaultCategory / PdmFaultCategory). -->
+    <string name="omnipod_common_pdm_notification_header_reservoir_empty">Tyhjä säiliö</string>
+    <string name="omnipod_common_pdm_notification_text_reservoir_empty">Insuliinin annostelu pysähtyi. Vaihda podi nyt.</string>
+    <string name="omnipod_common_pdm_notification_header_auto_off">Automaattinen sammutus</string>
+    <string name="omnipod_common_pdm_notification_text_auto_off">Insuliinin annostelu pysähtyi. PDM ja podi eivät ole olleet yhteydessä viimeisten 4 tunnin aikana. Vaihda podi nyt, jotta insuliinin annostelu jatkuu.</string>
+    <string name="omnipod_common_pdm_notification_header_pod_expired">Podi vanhentunut</string>
+    <string name="omnipod_common_pdm_notification_text_pod_expired">Insuliinin annostelu pysähtyi. Vaihda podi nyt.</string>
+    <string name="omnipod_common_pdm_notification_header_occluded">Tukos havaittu</string>
+    <string name="omnipod_common_pdm_notification_text_occluded">Insuliinin annostelu pysähtyi. Vaihda podi nyt. Tarkista verensokerisi</string>
+    <string name="omnipod_common_pdm_notification_header_pod_error">Podin virhe</string>
+    <string name="omnipod_common_pdm_notification_text_pod_error">Insuliinin annostelu pysähtyi. Vaihda podi nyt.</string>
     <!-- Omnipod - Alerts -->
+    <string name="omnipod_common_alert_expiration">Podi vanhenee pian</string>
+    <string name="omnipod_common_alert_expiration_advisory">Podi vanhenee pian</string>
+    <string name="omnipod_common_alert_shutdown_imminent">Sammuminen on lähellä</string>
+    <string name="omnipod_common_alert_low_reservoir">Säiliö vähissä</string>
+    <string name="omnipod_common_alert_unknown_alert">Tuntematon hälytys</string>
     <!-- Omnipod - Commands -->
+    <string name="omnipod_common_cmd_initialize_pod">Alusta podi</string>
+    <string name="omnipod_common_cmd_insert_cannula">Aseta kanyyli</string>
+    <string name="omnipod_common_cmd_deactivate_pod">Deaktivoi podi</string>
+    <string name="omnipod_common_cmd_set_basal_schedule">Aseta basaaliohjelma</string>
+    <string name="omnipod_common_cmd_set_bolus">Aseta bolus</string>
+    <string name="omnipod_common_cmd_cancel_bolus">Peru bolus</string>
+    <string name="omnipod_common_cmd_set_tbr">Aseta TBR</string>
+    <string name="omnipod_common_cmd_cancel_tbr_by_driver">Peru TBR</string>
+    <string name="omnipod_common_cmd_discard_pod">Hävitä podi</string>
+    <string name="omnipod_common_cmd_get_pod_status">Hae podin tila</string>
+    <string name="omnipod_common_cmd_set_time">Aseta aika</string>
+    <string name="omnipod_common_cmd_configure_alerts">Määritä hälytykset</string>
+    <string name="omnipod_common_cmd_silence_alerts">Hiljennä hälytykset</string>
+    <string name="omnipod_common_cmd_read_pulse_log">Lue pulssiloki</string>
+    <string name="omnipod_common_cmd_suspend_delivery">Keskeytä annostelu</string>
+    <string name="omnipod_common_cmd_resume_delivery">Jatka annostelua</string>
+    <string name="omnipod_common_cmd_cancel_tbr">Peru TBR (käyttäjä)</string>
+    <string name="omnipod_common_cmd_get_pod_info">Hae podin tiedot</string>
+    <string name="omnipod_common_cmd_set_fake_suspended_tbr">Aseta näennäiskeskeytyksen TBR</string>
+    <string name="omnipod_common_cmd_cancel_fake_suspended_tbr">Peru näennäiskeskeytyksen TBR</string>
+    <string name="omnipod_common_cmd_split_tbr">Jaa TBR</string>
+    <string name="omnipod_common_cmd_play_test_beep">Soita testiääni</string>
+    <string name="omnipod_common_cmd_unknown_entry">Tuntematon merkintä</string>
+    <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">Poista keskeytyshälytykset käytöstä</string>
     <!-- Omnipod - Alerts -->
+    <string name="omnipod_common_alert_finish_pairing_reminder">Muistutus: viimeistele pariksi yhdistäminen</string>
+    <string name="omnipod_common_alert_finish_setup_reminder_reminder">Muistutus: viimeistele käyttöönotto</string>
     <!-- Omnipod - Other -->
     <!-- Omnipod - Times -->
+    <string name="omnipod_common_moments_ago">Hetki sitten</string>
+    <string name="omnipod_common_less_than_a_minute_ago">Alle minuutti sitten</string>
+    <string name="omnipod_common_composite_time">%1$s ja %2$s</string>
+    <string name="omnipod_common_time_ago">%1$s sitten</string>
+    <plurals name="omnipod_common_minutes">
+        <item quantity="one">%1$d minuutti</item>
+        <item quantity="other">%1$d minuuttia</item>
+    </plurals>
+    <plurals name="omnipod_common_hours">
+        <item quantity="one">%1$d tunti</item>
+        <item quantity="other">%1$d tuntia</item>
+    </plurals>
+    <plurals name="omnipod_common_days">
+        <item quantity="one">%1$d päivä</item>
+        <item quantity="other">%1$d päivää</item>
+    </plurals>
+    <plurals name="omnipod_common_pod_alerts">
+        <item quantity="one">Podin hälytys: %1$s</item>
+        <item quantity="other">Podin hälytykset: %1$s</item>
+    </plurals>
+    <string name="omnipod_common_overview_pod_hard_end_date">Podin ehdoton päättymisaika</string>
+    <string name="omnipod_common_overview_pod_hard_end_value" comment="%1$s=date and time when the pod stops delivering insulin, %2$s=time left until then. Example: 21.10.2026 18:34 (17m remaining)">%1$s (%2$s)</string>
     <!-- Omnipod - History -->
+    <string name="omnipod_common_history_tbr_value">%1$.2f U/h, %2$d minuuttia</string>
+    <string name="omnipod_common_history_bolus_value">%1$.2f U</string>
+    <string name="omnipod_common_history_bolus_value_labeled" comment="%1$s=already formatted bolus amount with unit (see omnipod_common_history_bolus_value), %2$s=bolus type label. Example: 0.05 U (Basal correction)">%1$s (%2$s)</string>
+    <string name="omnipod_common_bolus_type_smb">SMB</string>
+    <string name="omnipod_common_bolus_type_basal_correction">Basaalikorjaus</string>
+    <string name="omnipod_common_bolus_type_priming">Esitäyttö</string>
+    <string name="omnipod_common_history_total_delivered">Annettu yhteensä: %1$.2f U</string>
+    <string name="omnipod_common_failed_to_send">Komennon lähettäminen epäonnistui</string>
+    <string name="omnipod_common_command_not_sent">Komentoa ei lähetetty</string>
+    <string name="omnipod_common_command_not_received_by_the_pod">Podi ei vastaanottanut komentoa</string>
+    <string name="omnipod_common_unknown">Komennon tila on tuntematon</string>
 </resources>
