@@ -5,7 +5,9 @@ import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
 import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
+import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetVersionCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
@@ -98,6 +100,21 @@ class O5EmulatorLinkTest {
 
         assertTrue(send(status(ResponseType.StatusResponseType.STATUS_RESPONSE_PAGE_1)) is PodInfoTriggeredAlertsResponse)
         assertTrue(send(status(ResponseType.StatusResponseType.STATUS_RESPONSE_PAGE_5)) is PodInfoActivationTimeResponse)
+    }
+
+    @Test
+    fun `the open link returns a rejection for an alarm status read after deactivation`() {
+        manager.pairNewPod().blockingSubscribe()
+
+        val answer = send(DeactivateCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setNonce(NONCE).build())
+        assertEquals(PodStatus.DEACTIVATED, (answer as DefaultStatusResponse).podStatus)
+        assertEquals(Connected, manager.getStatus())
+
+        manager.sendCommand(status(ResponseType.StatusResponseType.ALARM_STATUS), Response::class).test().assertError { error ->
+            error is MessageIOException &&
+                error.message.orEmpty().contains("nakErrorType=ILLEGAL_CMD_STATE") &&
+                error.message.orEmpty().contains("podStatus=DEACTIVATED")
+        }
     }
 
     @Test

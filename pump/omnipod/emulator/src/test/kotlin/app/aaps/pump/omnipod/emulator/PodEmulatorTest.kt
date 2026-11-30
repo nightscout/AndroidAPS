@@ -22,10 +22,12 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.NakErrorType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
+import app.aaps.pump.omnipod.common.bledriver.pod.response.NakResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
@@ -87,20 +89,32 @@ class PodEmulatorTest {
         var status = send(bolus(52 * 0.05, PRIME_RATE)) as DefaultStatusResponse
         assertEquals(PodStatus.ENGAGING_CLUTCH_DRIVE, status.podStatus)
         assertEquals(DeliveryStatus.PRIMING, status.deliveryStatus)
-        clock += 52_000
-        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status().podStatus)
+        assertEquals(52, status.bolusPulsesRemaining.toInt())
+        clock += 12_000
+        status = status()
+        assertEquals(40, status.bolusPulsesRemaining.toInt())
+        clock += 40_000
+        status = status()
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
+        assertEquals(0, status.bolusPulsesRemaining.toInt())
 
         status = send(basal(50)) as DefaultStatusResponse
         assertEquals(PodStatus.BASAL_PROGRAM_SET, status.podStatus)
         status = send(bolus(10 * 0.05, PRIME_RATE)) as DefaultStatusResponse
         assertEquals(PodStatus.PRIMING, status.podStatus)
-        clock += 10_000
+        assertEquals(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, status.deliveryStatus)
+        assertEquals(10, status.bolusPulsesRemaining.toInt())
+        clock += 4_000
+        assertEquals(6, status().bolusPulsesRemaining.toInt())
+        clock += 6_000
         status = status()
         assertEquals(PodStatus.RUNNING_ABOVE_MIN_VOLUME, status.podStatus)
         assertEquals(DeliveryStatus.BASAL_ACTIVE, status.deliveryStatus)
+        assertEquals(0, status.bolusPulsesRemaining.toInt())
         // The priming is no bolus for the user, and the pod reports its reservoir from here on.
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
         assertEquals(1000, status.reservoirPulsesRemaining.toInt())
+        // The emulator counts all 52 first priming pulses. Real pods do not count the steps used to engage the mechanism.
         assertEquals(62, status.totalPulsesDelivered.toInt())
     }
 
@@ -306,6 +320,26 @@ class PodEmulatorTest {
         val status = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()) as DefaultStatusResponse
         assertEquals(PodStatus.DEACTIVATED, status.podStatus)
         assertNull(send(statusCommand()))
+        assertNull(send(GetStatusCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
+            .setStatusResponseType(ResponseType.StatusResponseType.ALARM_STATUS).build()))
+    }
+
+    @Test
+    fun `a deactivated Omnipod 5 rejects an alarm status read`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        val status = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()) as DefaultStatusResponse
+        assertEquals(PodStatus.DEACTIVATED, status.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, status.deliveryStatus)
+
+        val alarmStatus = GetStatusCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
+            .setStatusResponseType(ResponseType.StatusResponseType.ALARM_STATUS).build()
+        val answer = send(alarmStatus) as NakResponse
+        assertEquals(NakErrorType.ILLEGAL_CMD_STATE, answer.nakErrorType)
+        assertEquals(AlarmType.NONE, answer.alarmType)
+        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+        assertNull(send(statusCommand()))
+        assertNull(send(bolus(0.5)))
     }
 
     @Test

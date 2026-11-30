@@ -32,7 +32,8 @@ import kotlin.random.Random
  * Where the answers come from: the answer layouts are the ones the driver parses, and the fixed values of a new pod
  * (firmware 4.10.0, 52 and 10 priming pulses, 80 h) are the bytes of a real pod in `VersionResponseTest`,
  * `SetUniqueIdResponseTest` and `AlarmStatusResponseTest` of `:pump:omnipod:dash`. Nothing here was captured for this
- * emulator on a real pod yet, so what a real pod does in a case those bytes do not show is marked UNVERIFIED.
+ * emulator on a real pod yet, except where a comment says otherwise. What a real pod does in a case those bytes do not
+ * show is marked UNVERIFIED.
  *
  * The pod has no clock and no history. It counts minutes since its activation and pulses, and that is all it reports.
  */
@@ -173,7 +174,6 @@ class PodEmulator(
     @Synchronized fun handleCommand(encoded: ByteArray): ByteArray? {
         settle()
         val s = state
-        if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED) return null
         if (encoded.size < ENVELOPE_SIZE) return null
         val header = ByteBuffer.wrap(encoded)
         val podId = header.int
@@ -182,6 +182,10 @@ class PodEmulator(
         val length = lengthAndSequence and 0x3ff
         val blocks = parseBlocks(encoded, HEADER_SIZE, min(HEADER_SIZE + length, encoded.size - CRC_SIZE))
         if (blocks.isEmpty()) return null
+        if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED &&
+            (productId != PRODUCT_ID_OMNIPOD_5 || blocks[0].type != CMD_GET_STATUS ||
+                blocks[0].body.firstOrNull()?.toInt() != STATUS_PAGE_ALARM)
+        ) return null
         s.commands++
 
         val kind = kindOf(blocks)
@@ -202,6 +206,8 @@ class PodEmulator(
     private fun run(blocks: List<Block>, sequence: Int): ByteArray {
         val s = state
         val first = blocks[0]
+        // An Omnipod 5 (firmware 12.0.2) returned this NAK on an alarm status read after deactivation on 2026-11-27.
+        if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED) return nak(NAK_ILLEGAL_COMMAND_STATE)
         if (s.faulted && first.type != CMD_DEACTIVATE) return alarmStatus()
         when (first.type) {
             CMD_GET_VERSION    -> return versionAnswer(first.body)
@@ -508,12 +514,13 @@ class PodEmulator(
 
     // ---- Answers -------------------------------------------------------------------------------------------------
 
+    // A Dash (11.7.0) on 2026-03-28 and an Omnipod 5 (12.0.2) on 2026-11-27 reported a bolus and basal during insertion.
     private fun deliveryStatus(): Int {
         val s = state
         val bolus = s.bolus
         return when {
             s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED -> DELIVERY_SUSPENDED
-            bolus != null && bolus.priming                                   -> DELIVERY_PRIMING
+            bolus != null && bolus.priming && s.podStatus != EmulatedPodState.STATUS_PRIMING -> DELIVERY_PRIMING
             bolus != null && s.tempBasal != null                             -> DELIVERY_BOLUS_AND_TEMP_BASAL
             bolus != null                                                    -> DELIVERY_BOLUS_AND_BASAL
             s.tempBasal != null                                              -> DELIVERY_TEMP_BASAL
@@ -522,7 +529,9 @@ class PodEmulator(
         }
     }
 
-    private fun bolusPulsesLeft(): Int = state.bolus?.takeIf { !it.priming }?.let { it.pulses - it.givenPulses } ?: state.bolusPulsesNotDelivered
+    // Both pods reported remaining pulses at the start of each priming step.
+    private fun bolusPulsesLeft(): Int =
+        state.bolus?.let { it.pulses - it.givenPulses } ?: state.bolusPulsesNotDelivered
 
     /** Above 50 U the pod only says "more than 50 U": all bits set. */
     private fun reportedReservoir(): Int =
@@ -593,7 +602,7 @@ class PodEmulator(
             .array()
     }
 
-    /** UNVERIFIED: the two bytes after the error code. A real pod puts its alarm type and status there. */
+    /** A real pod puts its alarm type and status in the two bytes after the error code. */
     private fun nak(error: Int): ByteArray =
         byteArrayOf(0x06, 0x03, error.toByte(), state.alarmType.toByte(), state.podStatus.toByte())
 
