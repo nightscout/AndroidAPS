@@ -42,7 +42,7 @@ class DefaultProfileContentTest {
         compose.setContent {
             MaterialTheme {
                 DefaultProfileContent(
-                    age = 40, onAgeChange = {},
+                    age = 15, onAgeChange = {},
                     weight = 70.0, onWeightChange = {},
                     tdd = 30.0, onTddChange = {},
                     pct = 100.0, onPctChange = {},

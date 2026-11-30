@@ -468,6 +468,42 @@ fun getProfileTypeDisplayName(type: ProfileType): String {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfileAgeDropdown(age: Int, onAgeChange: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val ages = 1..18
+    val unit = stringResource(CoreUiStrings.units_years)
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = stringResource(CoreUiStrings.value_with_unit, age.toString(), unit),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(UiStrings.age)) },
+            supportingText = { Text("${ages.first} — ${ages.last}") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ages.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(CoreUiStrings.value_with_unit, option.toString(), unit)) },
+                    onClick = {
+                        onAgeChange(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
 /**
  * @see ProfileHelperMotolPreview
  * @see DefaultProfileContentPreview
@@ -483,14 +519,7 @@ fun DefaultProfileContent(
 ) {
     Column(modifier = modifier) {
         Text(text = stringResource(UiStrings.profile_parameters), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 16.dp))
-        NumberInputRow(
-            labelRef = UiStrings.age,
-            value = age.toDouble(),
-            onValueChange = { onAgeChange(it.toInt()) },
-            valueRange = 1.0..99.0,
-            step = 1.0,
-            unitLabel = CoreUiStrings.units_years
-        )
+        ProfileAgeDropdown(age, onAgeChange)
         if (showTdd) NumberInputRow(
             labelRef = CoreUiStrings.tdd_total,
             value = tdd,
