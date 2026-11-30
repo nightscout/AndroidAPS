@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomoneplus.OnePlusCgmDrivers
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
@@ -79,6 +80,9 @@ fun DexcomOnePlusWarmupScreen(
     var remainingMs by remember { mutableStateOf<Long?>(null) }
     var usingLocalFallback by remember { mutableStateOf(false) }
     var bluetoothOff by remember { mutableStateOf(!bluetoothOn()) }
+    // Latched, never taken back: between two radio windows the phase is RECONNECTING again, and that
+    // must not look like a sensor that never answered.
+    var sensorAnswered by remember { mutableStateOf(DexcomOnePlusWarmupCountdown.sensorAnswered(state.toCgmWarmupInfo())) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -88,6 +92,7 @@ fun DexcomOnePlusWarmupScreen(
             state = driver.warmupState()
             val info = state.toCgmWarmupInfo()
             sessionUp = driver.isSessionUp()
+            if (DexcomOnePlusWarmupCountdown.sensorAnswered(info)) sensorAnswered = true
             if (DexcomOnePlusWarmupCountdown.shouldStartLocalFallback(info) && localFallbackEndsAt == null) {
                 // Local fallback ONLY if remainingMs (and endsAt) are null — documented above.
                 localFallbackEndsAt = now + DexcomOnePlusWarmupCountdown.LOCAL_FALLBACK_DURATION_MS
@@ -107,6 +112,11 @@ fun DexcomOnePlusWarmupScreen(
             )
             delay(1_000L)
         }
+    }
+
+    // The pairing question of Android comes while the phone still tries to reach the sensor.
+    if (DexcomOnePlusWarmupCountdown.keepScreenOn(state.phase.toCgmWarmupPhase(), sensorAnswered)) {
+        KeepScreenOnEffect()
     }
 
     val model = WarmupUiModel(
