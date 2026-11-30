@@ -2,7 +2,7 @@
 <resources>
     <string name="units">单位</string>
     <string name="setupwizard_units_prompt">选择你想要的血糖显示单位。</string>
-    <string name="next_button">下一个</string>
+    <string name="next_button">下一步</string>
     <string name="previous_button">上一个</string>
     <string name="setupwizard_finish">完成</string>
     <string name="welcome">欢迎</string>
@@ -18,7 +18,7 @@
     <string name="storedsettingsfound">发现曾经保存过的设置</string>
     <string name="master_password_summary">主密码用于备份和安全性加密，它优先于其他功能模块的密码，请牢记它或储存在安全的地方。</string>
     <!-- current_master_password moved to core/ui/protection.xml -->
-    <string name="common_values">\n选择您三餐的最大碳水值和最大胰岛素剂量\n</string>
+    <string name="common_values">请使用您平时吃的最大一餐的数值\n</string>
     <string name="syncinfotext">同步数据到云端。 您现在可以跳过这一部分，但在您设置了 Nightscout 或 Tidepore 客户端之前，您将无法通过目标。</string>
     <string name="status_label">状态:</string>
     <string name="diawarning">请记住：新的胰岛素分布需要DIA至少5小时。 对于新的配置文件，DIA 5-6小时相当于旧胰岛素配置文件中的DIA 3小时</string>
@@ -31,7 +31,7 @@
     <string name="setupwizard_pump_waiting_for_riley_link_connection">在下面配置你的RileyLink 。选择RileLink后，一旦RileLink状态为“已连接”，就可以继续安装。这可能需要一分钟。\n</string>
     <string name="setupwizard_pump_pump_not_initialized"><b>注意：</b>胰岛素泵设置完成后，您可以继续安装。\n</string>
     <string name="startobjective">开始你的第一个目标</string>
-    <string name="open_objectives">开放目标</string>
+    <string name="open_objectives">打开目标</string>
     <string name="setupwizard_permissions">权限</string>
     <string name="setupwizard_profile_info">创建一份包含基础率（Basal）、胰岛素碳水系数（IC）、胰岛素敏感系数（ISF）及目标血糖值的配置方案。后续可添加多套方案。</string>
     <string name="setupwizard_permissions_info">AAPS 需要存储访问权限才能正常运行。请授予以下所需权限。</string>

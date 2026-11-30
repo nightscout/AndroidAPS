@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Εμφάνιση Complication 3</string>
     <string name="pref_show_complication4">Εμφάνιση Complication 4</string>
     <string name="pref_show_complication5">Εμφάνιση Complication 5</string>
-    <string name="default_custom_watchface_comment">Προεπιλεγμένη πρόσοψη ρολογιού, μπορείτε να κάνετε κλικ στο κουμπί ΕΞΑΓΩΓΗ ΠΡΟΣΟΨΗΣ για να δημιουργήσετε ένα πρότυπο</string>
-    <string name="default_custom_watchface_external_comment">Προεπιλεγμένο Watchface με εξωτερικές προβολές για ακόλουθους. Πατήστε το κουμπί ΕΞΑΓΩΓΗ WATCHFACE για να δημιουργήσετε ένα πρότυπο</string>
+    <string name="default_custom_watchface_comment">Προεπιλεγμένο Watchface, πατήστε το κουμπί ΕΞΑΓΩΓΗ ΠΡΟΤΥΠΟΥ για να δημιουργήσετε ένα πρότυπο</string>
+    <string name="default_custom_watchface_external_comment">Προεπιλεγμένο Watchface με εξωτερικές προβολές για ακόλουθους, πατήστε το κουμπί ΕΞΑΓΩΓΗ ΠΡΟΤΥΠΟΥ για να δημιουργήσετε ένα πρότυπο</string>
     <string name="wear_default_watchface">Προεπιλεγμένο Watchface</string>
     <string name="wear_more_watchfaces">Περισσότερα Watchface</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>
