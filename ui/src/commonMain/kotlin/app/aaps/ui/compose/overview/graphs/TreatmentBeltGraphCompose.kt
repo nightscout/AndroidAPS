@@ -66,7 +66,7 @@ private val BELT_ICON_TAP_RADIUS = 12.dp
 
 
 /**
- * The COB failover stretches of a model, for [CobFailoverBar]. Carried in the model, so the bar always
+ * The COB failover stretches of a model, for [CobFailoverDots]. Carried in the model, so the dots always
  * belongs to the model that is on screen, never a newer one that Vico has not applied yet.
  */
 private val COB_FAILOVER_KEY = ExtraStore.Key<List<ClosedFloatingPointRange<Double>>>()
@@ -84,7 +84,7 @@ private val BELT_ICON_COUNT_FONT_SIZE = 10.sp
  * Treatment Belt Graph — thin graph above BG graph showing:
  * - Running mode background colors (colored rectangles per mode segment)
  * - Therapy event icons (Announcement, Exercise, notes, etc.)
- * - COB failover: a thin bar along the bottom where carbs absorption was guessed, see [CobFailoverBar]
+ * - COB failover: small dots along the bottom where carbs absorption was guessed, see [CobFailoverDots]
  *
  * An event that carries a glucose value (a meter value, a BG check) is NOT here: it is drawn inside
  * the BG graph at its own value, where it can be compared with the sensor curve. Such an event
@@ -369,7 +369,7 @@ fun TreatmentBeltGraphCompose(
     }
     val carbsColor = elementColors.carbs
     // In the carbs colour of the second tier, like the basal on BG
-    val cobFailoverBar = remember(carbsColor) { CobFailoverBar(carbsColor.copy(alpha = SECOND_TIER_ALPHA)) }
+    val cobFailoverDots = remember(carbsColor) { CobFailoverDots(carbsColor.copy(alpha = SECOND_TIER_ALPHA)) }
     val beltIcons = remember(eventIconColor, announcementPainter, clinicalNotesPainter, notePainter) {
         BeltIcons(
             icons = mapOf(
@@ -380,8 +380,8 @@ fun TreatmentBeltGraphCompose(
             countText = TextComponent(textStyle = TextStyle(color = eventIconColor, fontSize = BELT_ICON_COUNT_FONT_SIZE))
         )
     }
-    val beltDecorations = remember(cobFailoverBar, beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine) {
-        listOfNotNull(cobFailoverBar, beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine)
+    val beltDecorations = remember(cobFailoverDots, beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine) {
+        listOfNotNull(cobFailoverDots, beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine)
     }
 
     val rangeProvider = remember(maxX) {
@@ -518,14 +518,16 @@ internal class PainterComponent(
 }
 
 /**
- * A thin bar in the carbs colour along the bottom of the belt, one segment for each stretch in which
- * carbs absorption fell back to the minimum rate ("guessed" absorption). The belt is always shown, so
- * this is seen without a COB graph. On the belt, not on the bottom edge of BG, where it covered the SMBs.
+ * A row of small dots in the carbs colour along the bottom of the belt, for each stretch in which
+ * carbs absorption fell back to the minimum rate ("guessed" absorption). Dots, because the COB graph
+ * marked guessed absorption with dots for years. A thin solid bar was not clear at first sight:
+ * it looked like the edge of the belt. The belt is always shown, so this is seen without a COB graph.
+ * On the belt, not on the bottom edge of BG, where it covered the SMBs.
  *
- * Drawn under the layers, so an event icon stays on top of it. The running mode fills are light
- * enough to let it show through.
+ * The dots keep the same space at every zoom, see [cobFailoverDotXs]. Drawn under the layers, so an
+ * event icon stays on top of them. The running mode fills are light enough to let them show through.
  */
-private class CobFailoverBar(private val color: Color) : Decoration {
+private class CobFailoverDots(private val color: Color) : Decoration {
 
     override fun drawUnderLayers(context: CartesianDrawingContext) {
         with(context) {
@@ -535,14 +537,21 @@ private class CobFailoverBar(private val color: Color) : Decoration {
             fun canvasX(x: Double): Float =
                 layerBounds.left + layerDimensions.startPadding +
                     layerDimensions.xSpacing * ((x - ranges.minX) / ranges.xStep).toFloat() - scroll
-            // Thin: the bar runs as long as the guess, and 4 dp high it read as a stripe across the belt
-            val height = AapsSpacing.extraSmall.pixels
-            for (stretch in stretches) {
-                val left = canvasX(stretch.start).coerceAtLeast(layerBounds.left)
-                val right = canvasX(stretch.endInclusive).coerceAtMost(layerBounds.right)
-                if (right <= left) continue
-                with(mutableDrawScope) {
-                    drawRect(color = color, topLeft = Offset(left, layerBounds.bottom - height), size = Size(right - left, height))
+            // Smaller than the 6 dp dots of the old COB graph: the belt is thin and this is second tier
+            val radius = AapsSpacing.small.pixels / 2
+            val pitch = AapsSpacing.medium.pixels
+            // Standing on the bottom edge, and no dot sticks out of the layer at the sides
+            val y = layerBounds.bottom - radius
+            with(mutableDrawScope) {
+                for (stretch in stretches) {
+                    val xs = cobFailoverDotXs(
+                        start = canvasX(stretch.start),
+                        end = canvasX(stretch.endInclusive),
+                        pitch = pitch,
+                        visibleLeft = layerBounds.left + radius,
+                        visibleRight = layerBounds.right - radius
+                    )
+                    for (x in xs) drawCircle(color = color, radius = radius, center = Offset(x, y))
                 }
             }
         }
