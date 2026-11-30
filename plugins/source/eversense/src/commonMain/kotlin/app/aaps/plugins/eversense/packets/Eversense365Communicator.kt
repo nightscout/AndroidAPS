@@ -208,6 +208,7 @@ class Eversense365Communicator {
             if (first > lastAvailable) return Eversense365UploadPage(lastAvailable)
             val end = minOf(lastAvailable.toLong(), first + DMS_LOG_PAGE_SIZE - 1).toInt()
             val start = first.toInt()
+            link.aapsLogger.debug(LTag.BGSOURCE) { "365 DMS ${type.name} reading transmitter log records $start–$end" }
             if (type == LogType.CALIBRATIONS) {
                 val page = link.writePacket<GetCalibrationLogValuesPacket.Response>(GetCalibrationLogValuesPacket(start, end))
                 val records = page.calibrationHistory.associateBy { it.recordNumber }

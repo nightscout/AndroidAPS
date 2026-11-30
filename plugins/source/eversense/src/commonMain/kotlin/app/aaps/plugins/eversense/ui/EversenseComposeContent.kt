@@ -1,11 +1,13 @@
 package app.aaps.plugins.eversense.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -21,6 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.navigation.ElementType
@@ -188,15 +193,14 @@ internal fun EversenseStatusContent(
     onEditAlarms: (() -> Unit)? = null
 ) {
     val paired = state.transmitter != null
-    val primaryActions =
-        if (paired) listOf(
-            // The link follows the plugin (no Connect or Disconnect); Sync waits for it
-            ScreenAction(stringResource(EversenseStrings.eversense_information_last_sync), enabled = state.connected, onClick = onSync),
-            // The AAPS calibration dialog
-            ScreenAction(stringResource(EversenseStrings.eversense_calibration_action), onClick = onCalibrate),
-            ScreenAction(stringResource(EversenseStrings.eversense_placement_title), onClick = onPlacement)
-        ) else emptyList()
-    val managementActions = listOf(ScreenAction(stringResource(EversenseStrings.eversense_pair_title), onClick = onPair))
+    val actions = buildList {
+        if (paired) {
+            add(ScreenAction(stringResource(EversenseStrings.eversense_information_last_sync), enabled = state.connected, onClick = onSync))
+            add(ScreenAction(stringResource(EversenseStrings.eversense_placement_title), onClick = onPlacement))
+        }
+        add(ScreenAction(stringResource(EversenseStrings.eversense_pair_title), onClick = onPair))
+        if (paired) add(ScreenAction(stringResource(EversenseStrings.eversense_calibration_action), onClick = onCalibrate))
+    }
     val uriHandler = rememberSafeUriHandler()
     val accountLabel = stringResource(EversenseStrings.eversense_pair_account_title)
     val signIn = stringResource(EversenseStrings.eversense_sign_in)
@@ -223,8 +227,7 @@ internal fun EversenseStatusContent(
         state = PumpOverviewUiState(
             statusBanner = state.banner,
             infoRows = infoRows,
-            primaryActions = primaryActions,
-            managementActions = managementActions
+            primaryActions = actions
         ),
         customContent = {
             // The plugin's own icon: a single colour, so it takes the theme's colour in light and dark mode
@@ -252,13 +255,27 @@ private class EversenseActionRow(
 
     override fun composableContent(): @Composable () -> Unit = {
         val click = onClick
-        Row(
-            Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier)
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            if (value.isNotEmpty()) Text(value, style = MaterialTheme.typography.bodyMedium)
+        BoxWithConstraints(Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier)) {
+            val valueMaxWidth = maxWidth * 0.55f
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (value.isNotEmpty()) Text(
+                    text = value,
+                    modifier = Modifier.widthIn(max = valueMaxWidth),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

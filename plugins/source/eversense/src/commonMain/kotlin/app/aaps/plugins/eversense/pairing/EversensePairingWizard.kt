@@ -183,7 +183,8 @@ private fun AccountFields(
     showPairingOptions: Boolean
 ) {
     val models = if (showPairingOptions) EversenseModel.entries else listOf(EversenseModel.E365_USA, EversenseModel.E365_OTHER)
-    Text(stringResource(EversenseStrings.eversense_pair_model), style = MaterialTheme.typography.bodyLarge)
+    val heading = if (showPairingOptions) EversenseStrings.eversense_pair_model else EversenseStrings.eversense_account_region
+    Text(stringResource(heading), style = MaterialTheme.typography.bodyLarge)
     Column(Modifier.selectableGroup()) {
         models.forEach { model ->
             Row(
@@ -194,7 +195,12 @@ private fun AccountFields(
             ) {
                 // The row is the button; the radio only shows the choice
                 RadioButton(selected = state.model == model, onClick = null, enabled = !state.busy)
-                Text(stringResource(model.label()), style = MaterialTheme.typography.bodyLarge)
+                val label = when {
+                    showPairingOptions             -> model.label()
+                    model == EversenseModel.E365_USA -> EversenseStrings.eversense_account_region_usa
+                    else                           -> EversenseStrings.eversense_account_region_other
+                }
+                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

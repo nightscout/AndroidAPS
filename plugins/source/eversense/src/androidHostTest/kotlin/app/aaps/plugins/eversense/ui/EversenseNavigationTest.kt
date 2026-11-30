@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import app.aaps.core.ui.R as CoreUiR
 import org.junit.Before
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,7 +63,8 @@ class EversenseNavigationTest {
         onPair: () -> Unit = {},
         onCalibrate: () -> Unit = {},
         onAccount: (() -> Unit)? = null,
-        onAlarms: (() -> Unit)? = null
+        onAlarms: (() -> Unit)? = null,
+        username: String? = null
     ) {
         whenever(preferences.observe(StringKey.GeneralDarkMode)).thenReturn(mode)
         compose.setContent {
@@ -74,7 +76,9 @@ class EversenseNavigationTest {
                             rows = if (attention == CgmAttention.NOT_PAIRED) emptyList() else listOf(PumpInfoRow("Label example", "Value example")),
                             attention = attention,
                             transmitter = "T123456".takeUnless { attention == CgmAttention.NOT_PAIRED },
-                            connected = connected
+                            connected = connected,
+                            username = username,
+                            transmitterAlarmSummary = "Low 70 · High 250"
                         ),
                         onPair = onPair,
                         onSync = {},
@@ -120,7 +124,38 @@ class EversenseNavigationTest {
         compose.onNodeWithText(text(R.string.eversense_pair_title)).assertExists()
     }
 
-    @Test fun accountDialogOffersOnlyTheTwo365Regions() {
+    @Config(qualifiers = "en-rUS-w411dp-h840dp-xhdpi")
+    @Test fun statusButtonsAreArrangedInTwoColumns() {
+        show()
+
+        fun bounds(id: Int) = compose.onNodeWithText(text(id)).fetchSemanticsNode().boundsInRoot
+
+        val sync = bounds(R.string.eversense_information_last_sync)
+        val placement = bounds(R.string.eversense_placement_title)
+        val pair = bounds(R.string.eversense_pair_title)
+        val calibrate = bounds(R.string.eversense_calibration_action)
+        assertTrue(sync.left < placement.left)
+        assertTrue(sync.top < pair.top)
+        assertEquals(sync.top, placement.top, 1f)
+        assertEquals(pair.top, calibrate.top, 1f)
+        assertEquals(sync.left, pair.left, 1f)
+        assertEquals(placement.left, calibrate.left, 1f)
+    }
+
+    @Test fun statusActionsUseTheSameRowSpacingWithALongAccountName() {
+        show(onAccount = {}, onAlarms = {}, username = "very-long-eversense-account-address@example.test")
+
+        fun top(label: String) = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+
+        val info = top("Label example")
+        val account = top(text(R.string.eversense_pair_account_title))
+        val alarms = top(text(R.string.eversense_alarm_thresholds))
+        val upload = top(text(R.string.eversense_last_cloud_upload))
+        assertEquals(account - info, alarms - account, 1f)
+        assertEquals(account - info, upload - alarms, 1f)
+    }
+
+    @Test fun accountDialogOffersRegionsWithoutModelNames() {
         val viewModel = mock<EversensePairingViewModel>()
         whenever(viewModel.state).thenReturn(MutableStateFlow(EversensePairingViewModel.UiState(signInOnly = true)))
         whenever(preferences.observe(StringKey.GeneralDarkMode)).thenReturn(mode)
@@ -129,8 +164,11 @@ class EversenseNavigationTest {
                 AapsTheme { EversenseAccountDialog(viewModel) {} }
             }
         }
-        compose.onNodeWithText(text(R.string.eversense_model_365_usa)).assertExists()
-        compose.onNodeWithText(text(R.string.eversense_model_365_other)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_account_region)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_account_region_usa)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_account_region_other)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_model_365_usa)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.eversense_model_365_other)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.eversense_model_e3)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.eversense_sign_in)).assertIsNotEnabled()
         compose.onNodeWithText(text(R.string.eversense_pair_title)).assertDoesNotExist()

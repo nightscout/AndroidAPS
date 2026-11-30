@@ -12,7 +12,6 @@ import app.aaps.core.interfaces.pump.ble.ConnectOptions
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.WriteType
-import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.connection.EversenseSession
 import app.aaps.plugins.eversense.connection.GuardedStore
@@ -20,6 +19,7 @@ import app.aaps.plugins.eversense.connection.closedByTransmitter
 import app.aaps.plugins.eversense.connection.reconnectWithoutTimers
 import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseSecurityType
+import app.aaps.plugins.eversense.exceptions.EversenseLinkUnavailableException
 import app.aaps.plugins.eversense.exceptions.EversenseWriteException
 import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.models.EversenseState
@@ -93,7 +93,7 @@ class EversenseDriver internal constructor(
     private val central: BleCentral,
     val preferences: EversenseStore,
     val aapsLogger: AAPSLogger,
-    private val receiverStatusStore: ReceiverStatusStore,
+    private val internet: EversenseInternet,
     private val dispatcher: CoroutineDispatcher,
     /** The platform's choice ([reconnectWithoutTimers]); a test sets it to run the iOS rules on the JVM. */
     private val waitInBackgroundAfterLoss: Boolean = reconnectWithoutTimers,
@@ -105,8 +105,8 @@ class EversenseDriver internal constructor(
 ) {
 
     @Inject
-    constructor(@EversenseCentral central: BleCentral, preferences: EversenseStore, aapsLogger: AAPSLogger, receiverStatusStore: ReceiverStatusStore) :
-        this(central, preferences, aapsLogger, receiverStatusStore, Dispatchers.Default.limitedParallelism(1))
+    constructor(@EversenseCentral central: BleCentral, preferences: EversenseStore, aapsLogger: AAPSLogger, internet: EversenseInternet) :
+        this(central, preferences, aapsLogger, internet, Dispatchers.Default.limitedParallelism(1))
 
     enum class ConnectionState { STOPPED, PAUSED, DISCONNECTED, CONNECTING, READY }
 
@@ -162,7 +162,7 @@ class EversenseDriver internal constructor(
         if (security.value == null && secureState().model.isEmpty()) null
         else if (transmitterIs365()) LIFETIME_365_DAYS else LIFETIME_E3_DAYS
 
-    fun hasInternet(): Boolean = receiverStatusStore.isConnected
+    fun hasInternet(): Boolean = internet.isAvailable()
 
     internal val cloudUploadStatus = MutableStateFlow(EversenseCloudUploadStatus())
 
@@ -531,7 +531,7 @@ class EversenseDriver internal constructor(
 
     /** Runs [block] on the ready link, in its turn with the link's other work. */
     private suspend fun <T> withReadySession(timeout: Duration, block: suspend EversenseSession.() -> T): T {
-        val ready = withContext(dispatcher) { session?.takeIf { isConnected() } } ?: throw EversenseWriteException("Transmitter is not connected")
+        val ready = withContext(dispatcher) { session?.takeIf { isConnected() } } ?: throw EversenseLinkUnavailableException("Transmitter is not connected")
         return try {
             withTimeout(timeout) { withContext(dispatcher) { ready.perform(block) } }
         } catch (e: TimeoutCancellationException) {

@@ -1,4 +1,5 @@
 package app.aaps.plugins.eversense.exceptions
 
-class EversenseWriteException(override val message: String) : Exception(message) {
-}
+open class EversenseWriteException(override val message: String) : Exception(message)
+
+internal class EversenseLinkUnavailableException(message: String) : EversenseWriteException(message)

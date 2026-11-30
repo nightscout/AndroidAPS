@@ -4,10 +4,13 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.alerts.DosingEffect
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.SensorLifetime
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
@@ -20,6 +23,7 @@ import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.enums.SignalStrength
+import app.aaps.plugins.eversense.keys.EversenseBooleanKey
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
@@ -47,7 +51,9 @@ class EversenseStatusViewModel(
     private val eversense: EversenseDriver,
     private val pairing: EversensePairing,
     val rh: TextResolver,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    private val preferences: Preferences,
+    config: Config
 ) : ViewModel(), EversenseWatcher {
 
     data class UiState(
@@ -61,13 +67,23 @@ class EversenseStatusViewModel(
         val lastCloudUpload: String = NO_VALUE
     )
 
+    private val emulated = config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)
+
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
         eversense.addWatcher(this)
         // Connected, ready and lost come as states, with no watcher call for each step; the pairing as its own flows
-        merge(eversense.connectionState, pairing.attention, pairing.transmitter, pairing.bondLeft, pairing.account, eversense.cloudUploadStatus)
+        merge(
+            eversense.connectionState,
+            pairing.attention,
+            pairing.transmitter,
+            pairing.bondLeft,
+            pairing.account,
+            eversense.cloudUploadStatus,
+            preferences.observe(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        )
             .onEach { refresh() }
             .launchIn(viewModelScope)
     }
@@ -120,13 +136,17 @@ class EversenseStatusViewModel(
     }
 
     private fun cloudStatus(): String {
+        if (!preferences.get(EversenseBooleanKey.EversenseCloudUploadEnabled)) return rh.gs(EversenseStrings.eversense_upload_off)
+        if (emulated) return rh.gs(EversenseStrings.eversense_upload_simulated)
+        if (pairing.account.value == null || pairing.attention.value == CgmAttention.SIGN_IN_FAILED)
+            return rh.gs(EversenseStrings.eversense_sign_in)
+
         val status = eversense.cloudUploadStatus.value
         val issue = when (status.issue) {
-            EversenseCloudUploadStatus.Issue.DISABLED     -> EversenseStrings.eversense_upload_off
             EversenseCloudUploadStatus.Issue.OFFLINE      -> EversenseStrings.eversense_upload_offline
             EversenseCloudUploadStatus.Issue.DISCONNECTED -> EversenseStrings.eversense_not_connected
             EversenseCloudUploadStatus.Issue.REJECTED     -> EversenseStrings.eversense_upload_unconfirmed
-            null                                        -> null
+            EversenseCloudUploadStatus.Issue.DISABLED, null -> null
         }
         val lastSuccess = status.lastSuccess.takeIf { it > 0 }?.let(dateUtil::dateAndTimeString)
         return when {

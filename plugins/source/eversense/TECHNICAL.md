@@ -133,7 +133,7 @@ for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A 
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
 Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Selecting a transmitter in the wizard updates the pairing. Opening or leaving the wizard before selecting a transmitter keeps the existing pairing.
 
-**Settings → Eversense** contains the cloud upload switch and **Sync now** for DMS. The **Eversense account** status row opens a modal sign-in form with the two 365 regions. The full pairing wizard also offers the E3 path and can reuse a stored account. The status tab also shows the transmitter alarm limits and the last cloud upload. A refused login points to the account row.
+**Settings → Eversense** contains the cloud upload switch and **Sync now** for DMS. The **Eversense account** status row opens a modal sign-in form with USA and Other countries as the account regions. The full pairing wizard also offers the E3 path and can reuse a stored account. The status tab displays the account, transmitter alarms, last upload and documentation in compact rows. It updates the cloud status as soon as the upload switch or account changes. A refused login points to the account row.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,
   and the cloud upload stays off until an account is added.
@@ -260,6 +260,8 @@ The status row is refreshed at each full sync. Its editor uses the ready Bluetoo
 ## Cloud upload
 
 The plugin checks every hour. The settings action bypasses the hourly limit and uses the same cursor or queue. A sync already in progress also covers manual requests. The 365 reads its retained glucose and calibration ranges when online and connected.
+On Android, the plugin checks the active network at the time of the request. If the 365 cannot read the transmitter log because the phone is offline or the link is unavailable, it checks again after a minute. The hourly upload attempt is reserved just before the first DMS request.
+
 Each DMS history read takes up to five records so a fragmented Bluetooth response can finish within the packet timeout. The range reported at the start of each pass bounds that pass.
 Without an acknowledged position, each stream starts 24 hours before the first eligible upload attempt.
 The cutoff is kept for retries. Signing out clears the account's positions and cutoff. This avoids replaying

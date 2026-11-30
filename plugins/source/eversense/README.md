@@ -28,7 +28,9 @@ Continue through the account step and select your transmitter in the scan result
 
 The banner reports whether AAPS is connected and points out issues that need attention, such as a refused DMS login. The **Transmitter** and **Sensor** rows show the available hardware serial numbers for the current pairing. The sensor number belongs to the sensor linked to that transmitter. A dash means the serial is unavailable. AAPS currently displays a dash for the E3 transmitter serial, and some E3 firmware cannot supply the sensor serial.
 
-<img src="docs/screenshots/4.1/status-365.png" width="360" alt="Connected Eversense 365 status with serial numbers, battery, sensor dates and calibration phase">
+On screens with room for two columns, **Sync now** and **Pair transmitter** are on the left. **Transmitter Placement** and **Calibrate transmitter** are on the right.
+
+<img src="docs/screenshots/4.1/status-365.png" width="360" alt="Connected Eversense 365 status with compact rows for the transmitter, sensor, account and cloud upload">
 
 Use **Last sync** to see when AAPS refreshed the status. Other rows show the transmitter battery, placement signal, sensor dates, calibration phase and timing, and firmware. If a 365 reports an active alarm, the **Alarm** row shows its reason. The row disappears after an update in which the transmitter stops reporting that alarm.
 

@@ -145,6 +145,7 @@ class EversensePlugin(
 
         /** A reading at most this old is a live one (the sensor is seen now), not a backfill from the log. */
         private const val FRESH_READING_MS = 10 * 60_000L
+        private const val CLOUD_UPLOAD_CONNECTION_RETRY_MS = 60_000L
 
     }
 
@@ -233,10 +234,17 @@ class EversensePlugin(
             }
             while (isActive) {
                 val cycleStarted = TimeSource.Monotonic.markNow()
-                if (eversense.transmitterIs365()) {
+                val interval = if (eversense.transmitterIs365()) {
                     sync365Cloud(upload365)
-                } else if (cloudUploadEnabled()) e3Uploader.flush()
-                delay((EversenseCloudUploader.HOUR_MS - cycleStarted.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L))
+                    when (eversense.cloudUploadStatus.value.issue) {
+                        EversenseCloudUploadStatus.Issue.OFFLINE, EversenseCloudUploadStatus.Issue.DISCONNECTED -> CLOUD_UPLOAD_CONNECTION_RETRY_MS
+                        else -> EversenseCloudUploader.HOUR_MS
+                    }
+                } else {
+                    if (cloudUploadEnabled()) e3Uploader.flush()
+                    EversenseCloudUploader.HOUR_MS
+                }
+                delay((interval - cycleStarted.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L))
             }
         }
         combine(

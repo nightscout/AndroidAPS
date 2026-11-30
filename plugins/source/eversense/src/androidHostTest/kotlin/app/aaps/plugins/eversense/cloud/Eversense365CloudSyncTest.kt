@@ -4,10 +4,12 @@ import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.MemoryStore
 import app.aaps.plugins.eversense.enums.CalibrationFlag
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.exceptions.EversenseLinkUnavailableException
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
 import app.aaps.plugins.eversense.packets.e365.LogType
+import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.util.StorageKeys
 import app.aaps.shared.tests.AAPSLoggerTest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,6 +146,34 @@ class Eversense365CloudSyncTest {
 
         assertEquals(listOf(42, 43), uploads)
         assertEquals(43, cursor()?.glucose)
+    }
+
+    @Test fun aBluetoothTimeoutBeforeSendingDoesNotConsumeTheUploadAttempt() = runTest {
+        driverReady()
+        prefs.edit(commit = true) {
+            putString(StorageKeys.CLOUD_365_CURSORS, Json.encodeToString(mapOf("365001" to Eversense365UploadCursor(lastAttempt = now))))
+        }
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince))
+            .thenAnswer { throw EversenseLinkUnavailableException("Packet response timed out") }
+            .thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince))
+            .thenReturn(Eversense365UploadPage(0))
+        val uploads = mutableListOf<Int?>()
+        val sync = Eversense365CloudSync(
+            driver, AAPSLoggerTest(), { true }, { now }, "test",
+            uploadPage = { _, _, upload -> uploads.add(upload.lastRecord) },
+            publishMetadata = { _, _ -> }
+        )
+
+        sync.syncHour()
+        assertEquals(EversenseCloudUploadStatus(0, EversenseCloudUploadStatus.Issue.DISCONNECTED), status.value)
+        assertEquals(0L, cursor()?.lastAttempt)
+        assertEquals(emptyList<Int?>(), uploads)
+
+        now += 60_000
+        sync.syncHour()
+        assertEquals(listOf(42), uploads)
+        assertEquals(EversenseCloudUploadStatus(now), status.value)
     }
 
     @Test fun offlineOrDisconnectedDoesNotReadTheTransmitterLog() = runTest {

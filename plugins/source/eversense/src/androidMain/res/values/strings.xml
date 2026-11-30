@@ -212,4 +212,8 @@
     <string name="eversense_upload_time_and_status" comment="%1$s=last successful cloud upload; %2$s=current upload status">%1$s · %2$s</string>
     <string name="eversense_force_cloud_upload_title">Sync now</string>
     <string name="eversense_force_cloud_upload_summary">Upload pending data to Eversense DMS</string>
+    <string name="eversense_upload_simulated">Simulation</string>
+    <string name="eversense_account_region">Region</string>
+    <string name="eversense_account_region_usa">USA</string>
+    <string name="eversense_account_region_other">Other countries</string>
 </resources>

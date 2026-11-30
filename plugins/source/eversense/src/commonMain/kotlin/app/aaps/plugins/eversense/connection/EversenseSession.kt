@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseSecurityType
+import app.aaps.plugins.eversense.exceptions.EversenseLinkUnavailableException
 import app.aaps.plugins.eversense.exceptions.EversenseWriteException
 import app.aaps.plugins.eversense.packets.Eversense365Communicator
 import app.aaps.plugins.eversense.packets.EversenseBasePacket
@@ -152,7 +153,7 @@ internal class EversenseSession(
             work.await()
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
-            throw EversenseWriteException("The link ended")
+            throw EversenseLinkUnavailableException("The link ended")
         }
         return outcome.getOrThrow()
     }
@@ -199,7 +200,7 @@ internal class EversenseSession(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <T : EversenseBasePacket.Response> writePacket(packet: EversenseBasePacket, timeoutMs: Long): T = writeLock.withLock {
         currentCoroutineContext().ensureActive()
-        if (link.state.value != LinkState.Up) throw EversenseWriteException("The link is down")
+        if (link.state.value != LinkState.Up) throw EversenseLinkUnavailableException("The link is down")
         packet.log = aapsLogger
         val frame = packet.buildRequest(cryptoUtil, payloadSize)
         val exchange = Exchange(packet)
@@ -211,7 +212,7 @@ internal class EversenseSession(
             if (withTimeoutOrNull(timeoutMs) { exchange.done.await() } == null) {
                 // Do not let a late reply be taken for the answer to the next packet on the same link
                 host.closeLinkForTransmitter("no answer in $timeoutMs ms")
-                throw EversenseWriteException("Packet response timed out after ${timeoutMs}ms")
+                throw EversenseLinkUnavailableException("Packet response timed out after ${timeoutMs}ms")
             }
             if (packet.isErrorResponse) throw EversenseWriteException("Transmitter rejected the packet")
             packet.parseResponse() as? T ?: throw EversenseWriteException("Invalid packet response")
