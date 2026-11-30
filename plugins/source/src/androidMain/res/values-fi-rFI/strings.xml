@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Source -->
+    <string name="ns_client_bg">NSClient BG</string>
+    <string name="description_source_ns_client">Lataa verensokeritiedot Nightscoutista</string>
+    <string name="source_xdrip">xDrip+ BG</string>
+    <string name="description_source_xdrip">Vastaanota verensokeriarvot xDrip+:sta ja yhteensopivista sovelluksista (Juggluco jne.).</string>
+    <string name="dexcom_app_patched">BYODA</string>
+    <string name="description_source_dexcom">Vastaanota verensokeriarvot ”Build Your Own Dexcom App” -sovelluksesta.</string>
+    <string name="glimp">Glimp</string>
+    <string name="description_source_glimp">Vastaanota verensokeriarvot Glimp-sovelluksesta.</string>
+    <string name="mm640g">MM640g</string>
+    <string name="description_source_mm640g">Vastaanota verensokeriarvot 600SeriesAndroidUploader-sovelluksesta.</string>
+    <string name="poctech">Poctech</string>
+    <string name="description_source_poctech">Vastaanota verensokeriarvot Poctech-sovelluksesta</string>
+    <string name="glunovo">Glunovo</string>
+    <string name="description_source_glunovo">Vastaanota arvot Glunovo-sovelluksesta</string>
+    <string name="intelligo">Intelligo</string>
+    <string name="description_source_intelligo">Vastaanota arvot Intelligo-sovelluksesta</string>
+    <string name="tomato">Tomato (MiaoMiao)</string>
+    <string name="description_source_tomato">Vastaanota verensokeriarvot Tomato-sovelluksesta (MiaoMiao-laite)</string>
+    <string name="random_bg">Satunnainen verensokeri</string>
+    <string name="description_source_random_bg">Luo satunnaisia verensokeritietoja (vain demotilassa)</string>
+    <!-- Patched Syai Tag App -->
+    <string name="syai_tag_app">Syai/Ottai</string>
+    <string name="description_source_patched_syai_tag_app">Vastaanota glukoositiedot Syai/Ottai-sovelluksesta.</string>
+    <!-- Patched SI App -->
+    <string name="patched_si_app">SI App</string>
+    <string name="description_source_patched_si_app">Vastaanota glukoositiedot muokatusta Sibionic SI App -sovelluksesta tai Sibionics-sovelluksesta.</string>
+    <!-- Patched Sino App -->
+    <string name="patched_sino_app">Sino App</string>
+    <string name="description_source_patched_sino_app">Vastaanota glukoositiedot muokatusta Sino App -sovelluksesta.</string>
+    <!-- Instara App -->
+    <string name="instara_app">Instara</string>
+    <string name="description_source_instara_app">Vastaanota verensokeriarvot Instara-sovelluksesta.</string>
+    <!-- Instara preferences -->
+    <string name="pref_title_instara_history_request">Instaran historiatietojen pyyntö</string>
+    <string name="pref_summary_instara_history_request">Pyydä mahdollisesti puuttuvat historiatiedot taustalla</string>
+    <!-- Notification Reader -->
+    <string name="notification_reader">Ilmoitusten lukija</string>
+    <string name="description_source_notification_reader">Lue glukoosiarvot virallisten CGM-sovellusten (Dexcom, Medtronic, Eversense jne.) lähettämistä ilmoituksista.</string>
+    <!-- Permission rationales -->
+    <string name="permission_dexcom_title">Dexcom CGM</string>
+    <string name="permission_dexcom_description">Sovellus tarvitsee luvan vastaanottaa CGM-tietoja Dexcom-sovelluksesta</string>
+    <string name="permission_notification_listener_title">Ilmoitusten käyttöoikeus</string>
+    <string name="permission_notification_listener_description">Tarvitaan glukoosiarvojen lukemiseen CGM-sovellusten ilmoituksista</string>
+    <string name="aidex">MicroTech CGM -sovellus</string>
+    <string name="description_source_aidex">Vastaanota CGM-arvot sovelluksista LinX, LinX vista, Equil G. Smart 2, Diaexpert 2 jne.</string>
+    <string name="aidex_sensor_expired">Sensori on vanhentunut, vaihda uusi sensori</string>
+    <string name="aidex_sensor_error">Sensorivirhe, tarkista sensorin tila</string>
+    <string name="aidex_sensor_stabilizing">Sensori tasaantuu, odota…</string>
+    <string name="aidex_sensor_replace">Sensori on vaihdettava, vaihda uusi sensori mahdollisimman pian</string>
+    <string name="aidex_signal_lost">Sensorin signaali katosi, tarkista yhteys</string>
+    <string name="a11y_bg_duplicate" comment="Screen-reader state of a glucose reading in the BG source list that has the same time as another one; on screen it is only a coloured background.">kaksoislukema</string>
+</resources>

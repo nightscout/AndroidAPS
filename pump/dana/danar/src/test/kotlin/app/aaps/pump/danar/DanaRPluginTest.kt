@@ -31,6 +31,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -58,7 +59,8 @@ class DanaRPluginTest : TestBaseWithProfile() {
         danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
         danaRPlugin = DanaRPlugin(
             aapsLogger, rh, preferences, config, commandQueue, rxBus, context, activePlugin, danaPump, dateUtil, pumpSync,
-            notificationManager, danaHistoryDatabase, decimalFormatter, bolusProgressData, pumpEnactResultProvider
+            notificationManager, danaHistoryDatabase, decimalFormatter, bolusProgressData, BolusInProgress(preferences, pumpSync, dateUtil, aapsLogger),
+            pumpEnactResultProvider
         )
     }
 
@@ -71,8 +73,32 @@ class DanaRPluginTest : TestBaseWithProfile() {
         Assertions.assertEquals(0.8, result.cU, 0.01)
     }
 
+    /** Nothing is written (#5487), so no EffectiveProfileSwitch may be saved, and it is not a failed write either. */
+    @Test
+    fun setNewBasalProfileIsNotReportedAsWrittenWithoutTheService() {
+        val result = runBlocking { danaRPlugin.setNewBasalProfile(mock()) }
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isTrue()
+        assertThat(result.enacted).isFalse()
+    }
+
+    /**
+     * The pump is read first. Refused without a read, KeepAlive asked only for the profile again and never for a status
+     * read, so the pump was never read. This pump stays not initialized after the (mocked) read, so nothing is written.
+     */
+    @Test
+    fun setNewBasalProfileReadsThePumpFirstAndIsNotReportedAsWrittenWhileNotInitialized() {
+        val service = bindBolusService(connectionOk = true, delivered = 0.0)
+        assertThat(danaRPlugin.isInitialized()).isFalse()
+        val result = runBlocking { danaRPlugin.setNewBasalProfile(mock()) }
+        runBlocking { verify(service).getPumpStatus() }
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isTrue()
+        assertThat(result.enacted).isFalse()
+    }
+
     /** Binds a mocked service the way Android would. Its bolus() returns [connectionOk] and reports [delivered] U. */
-    private fun bindBolusService(connectionOk: Boolean, delivered: Double) {
+    private fun bindBolusService(connectionOk: Boolean, delivered: Double): DanaRExecutionService {
         whenever(preferences.observe(DanaBooleanKey.UseExtended)).thenReturn(MutableStateFlow(false))
         runBlocking { danaRPlugin.onStart() }
         val connection = argumentCaptor<ServiceConnection>()
@@ -86,6 +112,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
         val binder = mock<DanaRExecutionService.LocalBinder>()
         whenever(binder.serviceInstance).thenReturn(service)
         connection.firstValue.onServiceConnected(mock<ComponentName>(), binder)
+        return service
     }
 
     @Test
@@ -96,6 +123,19 @@ class DanaRPluginTest : TestBaseWithProfile() {
         assertThat(result.enacted).isTrue()
     }
 
+    /** Saved before the start, for an app killed during the bolus, and removed only after the record is written. */
+    @Test
+    fun theBolusIsSavedUntilItIsRecorded() {
+        bindBolusService(connectionOk = true, delivered = 1.0)
+        runBlocking<Unit> {
+            danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 })
+            val order = inOrder(preferences, pumpSync)
+            order.verify(preferences).put(eq(DanaStringNonKey.BolusInProgress), any<String>())
+            order.verify(pumpSync).syncBolusWithPumpId(any(), any(), anyOrNull(), any(), eq(PumpType.DANA_R), any())
+            order.verify(preferences).remove(DanaStringNonKey.BolusInProgress)
+        }
+    }
+
     /** A stopped bolus counts as a success, but if nothing was given nothing changed on the pump. */
     @Test
     fun stoppedBolusWithNothingGivenIsNotEnacted() {
@@ -104,6 +144,23 @@ class DanaRPluginTest : TestBaseWithProfile() {
         val result = runBlocking { danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 }) }
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
+    }
+
+    /**
+     * A bolus the pump stopped itself (an occlusion, a shutdown, a battery error: MsgError) is not given. It was counted
+     * as given, as a stop by the user is, and the user was not told.
+     */
+    @Test
+    fun aBolusThePumpStoppedIsNotGiven() {
+        whenever(rh.gs(eq(app.aaps.core.interfaces.R.string.format_insulin_units), anyOrNull())).thenReturn("0.40 U")
+        whenever(rh.gs(eq(app.aaps.core.ui.R.string.pump_stopped_bolus), anyOrNull())).thenReturn("stopped by the pump")
+        danaPump.bolusStopped = true
+        danaPump.bolusStoppedByPump = true
+        bindBolusService(connectionOk = true, delivered = 0.4)
+        val result = runBlocking { danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 }) }
+        assertThat(result.success).isFalse()
+        assertThat(result.bolusDelivered).isWithin(0.001).of(0.4)
+        assertThat(result.comment).isEqualTo("stopped by the pump")
     }
 
     // ---- #946: the description has the steps the pump is set to, once they were read ----

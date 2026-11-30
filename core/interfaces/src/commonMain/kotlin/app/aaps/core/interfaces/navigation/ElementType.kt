@@ -92,7 +92,10 @@ enum class ElementType(
     HISTORY_BROWSER(category = ElementCategory.NAVIGATION, searchable = true),
     SETUP_WIZARD(category = ElementCategory.NAVIGATION, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES),
     MAINTENANCE(category = ElementCategory.NAVIGATION, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES),
-    CONFIGURATION(category = ElementCategory.NAVIGATION, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES),
+    // No password to open: the list only shows the active plugins and opens their screens, which are open
+    // from search and quick launch as well. Switching a plugin asks for the settings password, on the
+    // category screen (`NavigationRequest.PluginCategory`).
+    CONFIGURATION(category = ElementCategory.NAVIGATION, searchable = true),
     ABOUT(category = ElementCategory.NAVIGATION, searchable = true),
 
     // Display indicators

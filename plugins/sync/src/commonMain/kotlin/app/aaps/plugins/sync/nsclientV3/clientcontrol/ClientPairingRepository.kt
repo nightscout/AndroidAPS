@@ -44,8 +44,6 @@ class ClientPairingRepository(
 
     companion object {
 
-        const val SECURE_ENCRYPT_ALIAS = "NsClientControlSecret"
-
         /** How long a started key exchange waits for the master's answer before a new hello may start another. */
         const val KEY_EXCHANGE_WAIT_MS = 10L * 60L * 1000L
     }
@@ -100,7 +98,7 @@ class ClientPairingRepository(
         // four keys anyway produced the worst possible state: the client reported itself paired and
         // authorized while every send was refused with "publish called while unpaired", and no user
         // could tell why. All five keys or none.
-        val secretEnc = secureEncrypt.encrypt(payload.secretHex, SECURE_ENCRYPT_ALIAS)
+        val secretEnc = secureEncrypt.encrypt(payload.secretHex, AuthorizedClientsRepository.SECURE_ENCRYPT_ALIAS)
         if (secretEnc.isEmpty()) {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: the pairing secret could not be stored - nothing was saved and pairing was refused")
             return@withLock false
@@ -154,7 +152,7 @@ class ClientPairingRepository(
      */
     suspend fun startKeyExchange(now: Long): String? = mutex.withLock {
         val pair = ClientControlKeyExchangeCrypto.newKeyPair()
-        val privateEnc = secureEncrypt.encrypt(ClientControlCrypto.bytesToHex(pair.privateKey), SECURE_ENCRYPT_ALIAS)
+        val privateEnc = secureEncrypt.encrypt(ClientControlCrypto.bytesToHex(pair.privateKey), AuthorizedClientsRepository.SECURE_ENCRYPT_ALIAS)
         if (privateEnc.isEmpty()) {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: the key for the key exchange could not be stored, the hello goes without it")
             return@withLock null
@@ -213,7 +211,7 @@ class ClientPairingRepository(
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: the key exchange failed: ${it.message}")
             return@withLock KeyExchangeResult.Ignored
         }
-        val newSecretEnc = secureEncrypt.encrypt(ClientControlCrypto.bytesToHex(keys.secret), SECURE_ENCRYPT_ALIAS)
+        val newSecretEnc = secureEncrypt.encrypt(ClientControlCrypto.bytesToHex(keys.secret), AuthorizedClientsRepository.SECURE_ENCRYPT_ALIAS)
         if (newSecretEnc.isEmpty()) return@withLock KeyExchangeResult.Ignored
         val sealedToken = answer.token
         val tokenIv = answer.tokenIv
@@ -242,6 +240,22 @@ class ClientPairingRepository(
     suspend fun forgetPreviousSecret(): Unit = mutex.withLock {
         if (preferences.get(StringNonKey.NsClientControlPreviousSecretEnc).isNotEmpty())
             preferences.put(StringNonKey.NsClientControlPreviousSecretEnc, "")
+    }
+
+    /**
+     * Encrypts the secrets kept with the old key again with the current one, see
+     * [AuthorizedClientsRepository.moveToCurrentKey]. Returns true when none is left with the old key.
+     */
+    suspend fun moveToCurrentKey(): Boolean = mutex.withLock {
+        var done = true
+        for (key in listOf(StringNonKey.NsClientControlMasterSecretEnc, StringNonKey.NsClientControlPreviousSecretEnc, StringNonKey.NsClientControlKeyExchangePrivateEnc)) {
+            val stored = preferences.get(key)
+            if (stored.isEmpty()) continue
+            val moved = secureEncrypt.withCurrentKey(stored)
+            if (moved == null) done = false
+            else if (moved != stored) preferences.put(key, moved)
+        }
+        done
     }
 
     /** Unwraps a hex value stored with [SecureEncrypt]; null (and logged as [what]) when it cannot be read. */

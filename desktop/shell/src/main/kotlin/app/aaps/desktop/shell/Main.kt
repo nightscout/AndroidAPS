@@ -30,6 +30,7 @@ import app.aaps.appshell.navigation.handleNotificationAction
 import app.aaps.appshell.navigation.handleQuickLaunchAction
 import app.aaps.appshell.navigation.handleSearchResultClick
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.initializeAndAnnounceReady
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -37,7 +38,6 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.resources.LanguageTag
 import app.aaps.core.interfaces.resources.TextRefValueRegistry
 import app.aaps.core.keys.StringKey
-import app.aaps.core.objects.di.CoreObjectsGraph
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.LocalMetroViewModelFactory
 import app.aaps.core.ui.compose.metroViewModel
@@ -51,7 +51,6 @@ import app.aaps.desktop.shell.secure.KeyVaultUnavailableException
 import app.aaps.implementation.logging.AAPSLoggerDesktop
 import app.aaps.desktop.shell.platform.openFolder
 import app.aaps.implementation.maintenance.DesktopFolders
-import app.aaps.shared.clientbindings.ClientGraphBindings
 import app.aaps.shared.clientbindings.ClientViewModelFactory
 import app.aaps.shared.impl.sharedPreferences.StoreUnreadableException
 import app.aaps.ui.compose.configuration.ConfigurationViewModel
@@ -78,7 +77,7 @@ import app.aaps.ui.compose.tempTarget.TempTargetManagementViewModel
 import app.aaps.ui.compose.treatments.viewmodels.TreatmentsViewModel
 import app.aaps.ui.compose.treatmentsSheet.TreatmentViewModel
 import app.aaps.ui.search.SearchViewModel
-import dev.zacsweers.metro.createGraphFactory
+import dev.zacsweers.metro.createGraph
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import java.io.File
@@ -213,7 +212,7 @@ private class DesktopStartup {
  * screen.
  */
 private fun startApp(storage: DesktopStorage.Opened): DesktopAppGraph {
-    val graph = createGraphFactory<DesktopAppGraph.Factory>().create(CoreObjectsGraph, ClientGraphBindings)
+    val graph = createGraph<DesktopAppGraph>()
     startPlugins(graph)
     // Said in the app, not only in the log: the user is the one who can fix it, by installing a keyring.
     if (storage.fallbackReason != null)
@@ -310,10 +309,28 @@ private fun startPlugins(graph: DesktopAppGraph) {
     // shown in and the order category defaults are picked in.
     val plugins = graph.contributedPlugins.entries.sortedBy { it.key }.map { it.value }
     graph.pluginStore.plugins = plugins
-    graph.configBuilder.initialize()
+    // Starts the plugins and says the app is ready once they have started. `IobCobCalculatorPlugin`
+    // runs the first IOB/COB calculation on that event, and subscribes to it in its own `onStart`,
+    // so it has to be announced after the start jobs finish. Only `MainApp` sent it, so desktop and
+    // iOS both showed an empty graph until the next glucose reading (nightscout/AndroidAPS#5485).
+    graph.configBuilder.initializeAndAnnounceReady(graph.appScope, graph.rxBus, graph.logger)
     // The periodic housekeeping Android gets from KeepAliveWorker. The work is shared; only the
     // trigger is not, because there is no WorkManager here.
+    //
+    // The pre-snooze first, which only `MainApp` did. `start` runs its first pass straight away and
+    // that pass asks whether the newest stored glucose value is stale. After a cold start it always
+    // is, by however long this client was not running, so without the five minute hold the app
+    // raises "BG readings missed" before the first Nightscout round can land
+    // (nightscout/AndroidAPS#5495, reported on iOS and true here for the same reason).
+    graph.localAlertUtils.preSnoozeAlarms()
     graph.periodicMaintenance.start(graph.appScope)
+    // Loads the automation rules and keeps them in step with the master. This is what fills the
+    // Automation screen - nothing else reads the stored rules - so without it the list was always
+    // empty here, a rule pushed by the master was never picked up, and a rule edited here was never
+    // written back. Execution stays on the master: `start()` returns before the processing loop when
+    // `config.APS` is false, which it always is on this client, and `runEvent` refuses on the same
+    // flag. After the plugins, like Android: an action's description can name the active pump.
+    graph.automationRuntime.start()
     // A snackbar sent while no window is showing one becomes a system notification instead of being
     // lost. The same shared class Android and iOS start.
     graph.snackbarNotificationFallback.start()
@@ -475,11 +492,15 @@ private fun AapsDesktopApp(graph: DesktopAppGraph, appIcon: Painter, appName: St
                     rxBus = graph.rxBus,
                     activePlugin = graph.activePlugin,
                     pluginPermissions = graph.pluginPermissions,
-                    // Passed so the rules can be read and edited here. The runtime is deliberately
-                    // NOT started on a client: `MainApp` calls `automationRuntime.start()`, this shell
-                    // does not, and that is the design - a follower edits definitions and the master
-                    // runs them. Do not "fix" the missing start() call; it would give a second machine
-                    // the power to fire the same rules.
+                    // Passed so the rules can be read and edited here. A follower edits definitions
+                    // and the master runs them - and `start()` is what the follower needs to do its
+                    // half: it loads the rules and keeps them in step with the master. It is called
+                    // during startup above, as `MainApp` does on every flavour.
+                    //
+                    // This does not give this machine the power to fire anything: see the comment on
+                    // that call. An earlier comment here said the missing `start()` was the design
+                    // and warned against calling it; it was not - the rule list was simply always
+                    // empty on desktop and iOS.
                     automationRuntime = graph.automationRuntime,
                     preferences = graph.preferences,
                     rh = graph.textResolver,
@@ -536,7 +557,6 @@ private fun AapsDesktopApp(graph: DesktopAppGraph, appIcon: Painter, appName: St
                             commandQueue = graph.commandQueue,
                             pumpCommunicationStatus = graph.pumpCommunicationStatus,
                             appName = appName,
-                            authorizationFailedMessage = "Authorization failed",
                             onNavigate = { request -> navigator.handleNavigationRequest(request) },
                             onSearchResultClick = { entry -> navigator.handleSearchResultClick(entry) },
                             onNotificationActionClick = { n -> navigator.handleNotificationAction(n.id) },
@@ -549,7 +569,6 @@ private fun AapsDesktopApp(graph: DesktopAppGraph, appIcon: Painter, appName: St
                             onLaunchBrowser = { url -> graph.authBrowser.show(url) },
                             onBringToForeground = { logger.debug(LTag.CORE, "Desktop window is already in front") },
                             onRecreateActivity = { logger.notWiredYet("window recreate") },
-                            onAuthorizationFailed = { logger.error(LTag.CORE, "Authorization failed") },
                             autoShowNotificationSheet = false,
                             onAutoShowConsumed = {}
                         )

@@ -78,7 +78,7 @@ kotlin {
                 // Dependency Injection
 
                 api(libs.androidx.appcompat)
-                api(libs.androidx.compose.ui)
+                api(libs.jetbrains.compose.ui)
                 api(libs.androidx.documentfile)
 
                 api(libs.org.apache.commons.lang3)
@@ -92,6 +92,8 @@ kotlin {
         getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
+                // StartPluginsTest waits on plugin start jobs, so it needs the test scheduler.
+                implementation(libs.kotlinx.coroutines.test)
             }
         }
 

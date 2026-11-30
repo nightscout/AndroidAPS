@@ -26,7 +26,7 @@
     <string name="omnipod_common_error_failed_to_verify_activation_progress">Không thể kích hoạt. Vui lòng thử lại.</string>
     <string name="omnipod_common_error_pod_suspended">Pod đã tạm dừng</string>
     <string name="omnipod_common_error_failed_to_play_test_beep">Không phát được tiếng bíp</string>
-    <string name="omnipod_common_error_time_out_of_sync">Thời gian trên Pod không đồng bộ. Vui lòng cập nhật lại thời gian trong Omnipod.</string>
+    <string name="omnipod_common_error_time_out_of_sync">Thời gian trên Pod không đồng bộ. Vui lòng cập nhật thời gian trên màn hình bơm.</string>
     <string name="omnipod_common_error_unexpected_exception">Đã xảy ra lỗi không mong đợi. Vui lòng báo cáo! (%1$s: %2$s).</string>
     <!-- Omnipod - Confirmation -->
     <string name="omnipod_common_confirmation_expiration_alerts_updated">Cài đặt cảnh báo đã được cập nhật trên Pod.</string>
@@ -75,13 +75,13 @@
     <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Đã xóa Pod</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Trạng thái Pod đã bị loại bỏ. Việc truyền insulin không bị tạm dừng vì Pod chưa được hủy kích hoạt đúng cách!\n\nVui lòng tháo Pod ra khỏi cơ thể và cho vào thùng rác.</string>
     <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Nếu bạn loại bỏ Pod, bạn sẽ không thể giao tiếp với nó nữa. Bạn chỉ nên thực hiện khi mọi liên lạc với Pod đều liên tục thất bại. Bạn có chắc chắn muốn loại bỏ Pod không?</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Xóa Pod</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Loại bỏ Pod</string>
     <!-- Omnipod - Preferences -->
     <string name="omnipod_common_preferences_bolus_beeps_enabled">Đã bật tiếng bíp Bolus</string>
     <string name="omnipod_common_preferences_basal_beeps_enabled">Âm báo liều nền được bật</string>
     <string name="omnipod_common_preferences_smb_beeps_enabled">Đã bật tiếng bíp SMB</string>
     <string name="omnipod_common_preferences_tbr_beeps_enabled">Đã bật tiếng bíp TBR</string>
-    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Hiển thị nút Tạm dừng truyền insulin trong thẻ Omnipod</string>
+    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Hiển thị nút Tạm ngừng phân phối insulin trên màn hình bơm</string>
     <string name="omnipod_common_preferences_time_change_enabled">Đã bật phát hiện múi giờ/giờ mùa hè (DST)</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled">Đã bật cảnh báo hết hạn</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled_summary">Khi bật, Pod sẽ phát tiếng bíp khi đến thời gian đã đặt</string>
@@ -142,7 +142,7 @@
     <string name="omnipod_common_cmd_cancel_bolus">Hủy liều bolus</string>
     <string name="omnipod_common_cmd_set_tbr">Đặt TBR</string>
     <string name="omnipod_common_cmd_cancel_tbr_by_driver">Hủy TBR</string>
-    <string name="omnipod_common_cmd_discard_pod">Xóa Pod</string>
+    <string name="omnipod_common_cmd_discard_pod">Loại bỏ Pod</string>
     <string name="omnipod_common_cmd_get_pod_status">Nhận trạng thái Pod</string>
     <string name="omnipod_common_cmd_set_time">Đặt giờ</string>
     <string name="omnipod_common_cmd_configure_alerts">Cài đặt cảnh báo</string>

@@ -175,8 +175,10 @@ class PreferencesImpl(
     override fun observe(key: BooleanNonPreferenceKey): StateFlow<Boolean> =
         booleanFlows.getOrCreate(key.key) { get(key) }
 
+    // engineeringModeOnly first: isEngineeringMode() looks for a file through the Storage Access Framework, a binder
+    // call. Checked first, the first read of ANY key did that, on the main thread at app start (ANR, Crashlytics 2026-11).
     override fun get(key: BooleanPreferenceKey): Boolean =
-        if (!config.isEngineeringMode() && key.engineeringModeOnly) key.defaultValue
+        if (key.engineeringModeOnly && !config.isEngineeringMode()) key.defaultValue
         else if (simpleMode && key.defaultedBySM) calculatedDefaultValue(key)
         // The switch itself is never defaultedByHardenedMode (PreferencesImplTest checks it), so reading hardenedMode here cannot loop.
         else if (key.defaultedByHardenedMode && hardenedMode) calculatedDefaultValue(key)
@@ -325,7 +327,7 @@ class PreferencesImpl(
     }
 
     override fun get(key: IntPreferenceKey): Int =
-        if (!config.isEngineeringMode() && key.engineeringModeOnly) key.defaultValue
+        if (key.engineeringModeOnly && !config.isEngineeringMode()) key.defaultValue
         else if (simpleMode && key.defaultedBySM) calculatedDefaultValue(key)
         // Recompute-when-hidden is for LOCAL values only; a synced key is remote-authoritative, so its stored value wins (visibility ≠ value).
         else if (key.calculatedDefaultValue && isHidden(key) && key.sync == null) calculatedDefaultValue(key)
@@ -368,7 +370,7 @@ class PreferencesImpl(
         longFlows.getOrCreate(key.key) { get(key) }
 
     override fun get(key: LongPreferenceKey): Long =
-        if (!config.isEngineeringMode() && key.engineeringModeOnly) key.defaultValue
+        if (key.engineeringModeOnly && !config.isEngineeringMode()) key.defaultValue
         else if (simpleMode && key.defaultedBySM) calculatedDefaultValue(key)
         // Recompute-when-hidden is for LOCAL values only; a synced key is remote-authoritative, so its stored value wins (visibility ≠ value).
         else if (key.calculatedDefaultValue && isHidden(key) && key.sync == null) calculatedDefaultValue(key)
@@ -376,6 +378,20 @@ class PreferencesImpl(
 
     override fun remove(key: NonPreferenceKey) {
         sp.remove(key.key)
+        reloadFlows(key.key)
+    }
+
+    /**
+     * An observer of a removed key sees what [get] returns after the remove, the default. Without this it kept the old
+     * value: the DanaR driver watches its pump name to close the records of the old pump, and an unpair never reached it.
+     */
+    private fun reloadFlows(key: String) {
+        booleanFlows.reload(key)
+        stringFlows.reload(key)
+        doubleFlows.reload(key)
+        unitDoubleFlows.reload(key)
+        intFlows.reload(key)
+        longFlows.reload(key)
     }
 
     override fun get(key: LongComposedNonPreferenceKey, vararg arguments: Any): Long =
@@ -397,7 +413,9 @@ class PreferencesImpl(
     }
 
     override fun remove(key: ComposedKey, vararg arguments: Any) {
-        sp.remove(key.composeKey(*arguments))
+        val composedKey = key.composeKey(*arguments)
+        sp.remove(composedKey)
+        reloadFlows(composedKey)
     }
 
     override fun isUnitDependent(key: String): Boolean =
@@ -606,5 +624,15 @@ class PreferencesImpl(
             snapshot.forEach { it.flow.value = it.read() }
         }
 
+        /** Re-reads the flow of [key] from the store, if the key is observed. */
+        fun reload(key: String) {
+            lock.lock()
+            val entry = try {
+                values[key]
+            } finally {
+                lock.unlock()
+            }
+            entry?.let { it.flow.value = it.read() }
+        }
     }
 }
