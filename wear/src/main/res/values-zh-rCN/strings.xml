@@ -16,9 +16,9 @@
     <string name="pref_display_settings">显示</string>
     <string name="pref_graph_settings">图表</string>
     <string name="pref_interface_settings">界面</string>
-    <string name="pref_tile_settings">磁贴</string>
+    <string name="pref_tile_settings">卡片</string>
     <string name="pref_others_settings">其他</string>
-    <string name="pref_complication_settings">复杂功能</string>
+    <string name="pref_complication_settings">小工具</string>
     <string name="pref_show_date">显示日期</string>
     <string name="pref_show_iob">显示 IOB</string>
     <string name="pref_show_detailed_iob">显示详细 IOB</string>
@@ -42,7 +42,7 @@
     <string name="pref_dark" comment="Enables dark visual theme">深色</string>
     <string name="pref_highlight_basals">高亮基础率</string>
     <string name="pref_prediction_lines">显示预测</string>
-    <string name="pref_matching_divider" comment="To make divider match its background with background of whole watchface">匹配divider</string>
+    <string name="pref_matching_divider" comment="To make divider match its background with background of whole watchface">匹配分隔线</string>
     <string name="pref_chart_timeframe">图表时间范围</string>
     <string name="pref_1_hour">1 小时</string>
     <string name="pref_2_hours">2 小时</string>
@@ -60,14 +60,15 @@
     <string name="pref_wizard_in_menu">菜单中的计算器</string>
     <string name="pref_prime_in_menu">菜单中的充盈</string>
     <string name="pref_single_target">单一目标</string>
-    <string name="pref_wizard_percentage">计算百分比</string>
+    <string name="pref_wizard_percentage">计算器百分比</string>
     <string name="pref_wizard_carbs_type">计算器餐食类型</string>
-    <string name="pref_complication_tap_action">折叠Tap操作</string>
+    <string name="pref_wizard_carb_time">计算器碳水时间</string>
+    <string name="pref_complication_tap_action">小工具点击操作</string>
     <string name="pref_complication_bg_graph_hours">血糖图表时间范围</string>
     <string name="duration_1_hour">1 小时</string>
     <string name="duration_3_hours">3 小时</string>
     <string name="duration_6_hours">6 小时</string>
-    <string name="pref_unicode_in_complications">折叠中的代码</string>
+    <string name="pref_unicode_in_complications">小工具中的 Unicode</string>
     <string name="pref_version">版本</string>
     <string name="pref_moreWatchfaceSettings">更多手表表盘设置</string>
     <string name="pref_lookInYourWatchfaceConfiguration">请查看手表表盘配置。</string>
@@ -79,12 +80,12 @@
     <string name="menu_treatment_short">治疗</string>
     <string name="menu_bolus">大剂量</string>
     <string name="menu_carb">碳水化合物</string>
-    <string name="menu_ecarb">碳水化合物</string>
+    <string name="menu_ecarb">扩展碳水</string>
     <string name="menu_settings">设置</string>
     <string name="menu_status">状态</string>
     <string name="menu_bg_graph">血糖图表</string>
     <string name="menu_resync">再次同步</string>
-    <string name="menu_prime_fill">充盈/输注</string>
+    <string name="menu_prime_fill">充盈/填充</string>
     <string name="menu_install_watchface">安装表盘</string>
     <string name="menu_installing_watchface">正在安装表盘…</string>
     <string name="watchface_installed_active">表盘已安装并设为活动状态</string>
@@ -111,7 +112,7 @@
     <string name="action_carbs">碳水</string>
     <string name="action_carbs_gram">碳水化合物[g]</string>
     <string name="carbs_removal_cob_limit" comment="Shown under the carbs input when removing carbs (a negative value). %1$d = grams of carbs currently on board, the maximum removable. Example: Max removal: 30 g (COB)">最大移除量: %1$d g (COB)</string>
-    <string name="action_ecarbs">碳水化合物</string>
+    <string name="action_ecarbs">扩展碳水</string>
     <string name="action_percentage">百分比\n[%]</string>
     <string name="action_start_minutes">开始\n[分钟]</string>
     <string name="action_duration_hours">持续时间\n[小时]</string>
@@ -134,7 +135,7 @@
     <string name="status_pump">胰岛素泵</string>
     <string name="status_loop">闭环</string>
     <string name="status_profile_switch">切换配置文件</string>
-    <string name="status_tdd">日总量</string>
+    <string name="status_tdd">TDD</string>
     <string name="activity_carb">碳水化合物</string>
     <string name="activity_IOB">活性胰岛素</string>
     <string name="activity_no_status">无状态</string>
@@ -178,7 +179,7 @@
     <string name="cwf_complication_layout">小工具布局</string>
     <string name="cwf_complication_layout_description">小工具的位置和大小，取自所加载的自定义表盘。</string>
     <string name="pref_include_external">在模板中包含外部视图</string>
-    <string name="pref_switch_external">在表盘中切换外部数据</string>
+    <string name="pref_switch_external">切换表盘外部数据</string>
     <string name="custom_pref_show_seconds">显示秒</string>
     <string name="digitalstyle_pref_your_style">您的样式</string>
     <string name="digitalstyle_style_none">无样式</string>
@@ -287,9 +288,22 @@
     <string name="wizard_carbs_type_bread">面包</string>
     <string name="wizard_carbs_type_cake">蛋糕</string>
     <string name="wizard_carbs_type_pizza">披萨</string>
+    <string name="wizard_carb_time" comment="Label under the carb time value on the watch, between the - and + buttons, so it must stay short: two lines of about 9 characters each, \n is the line break. Example: Carb time / [min]">碳水时间\n[分]</string>
+    <string name="wizard_carb_time_now">现在</string>
+    <string name="wizard_carb_time_offset" comment="Minutes from now until the carbs are eaten, with the sign. %1$d=minutes. Example: +15">%1$+d</string>
+    <string name="wizard_result_carb_time" comment="The carb time on the request page. %1$d=minutes with the sign. Example: +15 min">%1$+d 分</string>
     <string name="wizard_set_alarm">设置闹钟</string>
     <string name="eat_reminder_title">吃饭时间</string>
+    <string name="eat_reminder_silence">静音</string>
+    <string name="eat_reminder_stop">停止</string>
+    <string name="eat_reminder_rings_at" comment="The running eat reminder in the notification stream. %1$s=time of day. Example: Rings at 19:25">在 %1$s 响铃</string>
+    <string name="eat_reminder_countdown_channel">进餐时间到了，正在运行</string>
+    <string name="eat_reminder_channel_silent">勿扰模式期间的进餐提醒</string>
     <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d min</string>
+    <string name="phone_alarm_channel">来自手机的警报</string>
+    <string name="phone_alarm_channel_silent">勿扰模式期间来自手机的警报</string>
+    <string name="phone_alarm_silence">静音</string>
+    <string name="phone_alarm_mute" comment="Button on the phone alarm's notification: silence now, the alarm rings again after the minutes. %1$d=minutes. Example: Mute 5 min">静音 %1$d 分</string>
     <string name="wizard_carbs_split" comment="Carbs of a cake or pizza meal: the part eaten now plus the eCarbs part. %1$d=grams now, %2$d=grams as eCarbs. Example: 52+22 g">%1$d+%2$d g</string>
     <string name="insulin_unit_short">U</string>
     <string name="quick_wizard_tile_carbs" comment="QuickWizard tile sub-label, carbs amount. %1$d=grams. Example: 30 g">%1$d g</string>
@@ -316,7 +330,7 @@
     <string name="loop_status_disconnected">泵已断开</string>
     <string name="loop_status_superbolus">超级大剂量Superbolus</string>
     <string name="loop_status_unknown">未知</string>
-    <string name="loop_status_result">循环结果</string>
+    <string name="loop_status_result">闭环结果</string>
     <string name="loop_status_last_run_enact">上次执行与生效</string>
     <string name="loop_status_last_run">上次运行</string>
     <string name="loop_status_last_enact">上次应用</string>

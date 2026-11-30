@@ -21,7 +21,7 @@ enum class SourceSensor(val text: String, val aliases: Set<String> = emptySet())
         setOf("Other App", "Network libre", "BlueReader", "Transmiter PL", "Blucon", "Tomato", "Rfduino", "LimiTTer", "Bubble", "Atom", "Glimp")
     ),
     LIBRE_2("Libre2", setOf("Libre2 Native")),
-    LIBRE_3("Libre3"),
+    LIBRE_3("Libre3", setOf("Li3")),
 
     /** Libre 3, Libre 3 Plus and Libre Select, read directly over Bluetooth by the AAPS Libre 3 source plugin. */
     LIBRE_3_NATIVE("AAPS-Libre3"),

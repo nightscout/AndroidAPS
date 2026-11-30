@@ -58,9 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Odlepte krycí papír z blistru s patchem.</string>
     <string name="carelevo_insulin_refill_step2">2. Vydezinfikujte gumovou zátku lahvičky s inzulínem alkoholovým tamponem.</string>
     <string name="carelevo_insulin_refill_step3">3. Sundejte z inzulínové stříkačky ochranný kryt jehly tak, že ho stáhnete rovně.</string>
-    <string name="carelevo_insulin_refill_step4">4. Vytáhněte píst stříkačky a naberte do ní asi 2 ml vzduchu.</string>
+    <string name="carelevo_insulin_refill_step4">4. Vytáhněte píst stříkačky a naberte do ní asi 1 ml vzduchu.</string>
     <string name="carelevo_insulin_refill_step5">5. Zapíchněte stříkačku se vzduchem do lahvičky s inzulínem a vstříkněte vzduch do lahvičky.</string>
-    <string name="carelevo_insulin_refill_step6">6. Stříkačku nechte zapíchnutou, otočte lahvičku i stříkačku dnem vzhůru a pomocí tlaku naberte do stříkačky asi 2 ml inzulínu.</string>
+    <string name="carelevo_insulin_refill_step6">6. Stříkačku nechte zapíchnutou, otočte lahvičku i stříkačku dnem vzhůru a pomocí tlaku naberte do stříkačky asi 1 ml inzulínu.</string>
     <string name="carelevo_insulin_refill_step7">7. Zapíchněte jehlu stříkačky svisle do plnicího otvoru patche (①) až na dno. Vytáhněte píst úplně nahoru a pak ho pusťte. Vytáhněte stříkačku z plnicího otvoru.</string>
     <string name="carelevo_insulin_refill_step8">8. Držte stříkačku svisle a jemně poklepejte na její bok, aby se všechny vzduchové bubliny shromáždily nahoře.</string>
     <string name="carelevo_insulin_refill_step9">9. Zapíchněte jehlu zpět do lahvičky s inzulínem, vytlačte do ní všechen vzduch a pak naberte přesné množství inzulínu, které spotřebujete za dobu nošení patche.</string>
@@ -76,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Nastavení upozornění na málo inzulínu</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Nastavení upozornění na dobu používání patche</string>
     <string name="carelevo_title_fill_insulin">Naplnit patch inzulínem</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Naplňte patch inzulínem (%1$d–%2$d U) podle doby používání (až 168 hodin). Klepněte na [Naplněné množství] a vyberte, kolik inzulínu jste naplnili.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Naplňte patch inzulínem (%1$d–%2$d U) podle doby používání (až 168 hodin). Potom klepněte na [Další] a nastavte, kolik inzulínu jste naplnili.</string>
     <string name="carelevo_patch_step_1">KROK 1.</string>
     <string name="carelevo_patch_step_2">KROK 2.</string>
     <string name="carelevo_patch_step_3">KROK 3.</string>
@@ -94,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Vydezinfikovat místo pro patch</string>
     <string name="carelevo_patch_attach_step1_desc">Místo důkladně očistěte alkoholovým tamponem.</string>
     <string name="carelevo_patch_attach_step2_title">Odstranit krycí pásku</string>
-    <string name="carelevo_patch_attach_step2_desc">Vyndejte patch z blistru a sundejte kryt jehly.</string>
+    <string name="carelevo_patch_attach_step2_desc">Sloupněte krycí pásku z lepicí strany patche.</string>
     <string name="carelevo_patch_attach_step3_title">Přilepit patch</string>
     <string name="carelevo_patch_attach_step3_desc">Přilepte patch na kůži tak, aby označená tečka mířila nahoru.</string>
     <string name="carelevo_patch_attach_step4_desc">Po přilepení patche stiskněte Další.</string>
@@ -111,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Zrušit aktivaci patche?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Stisknutím tlačítka [OK] se zahodí, co jste zadali.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Pokud je níže nalezený patch ten správný, klepněte na tlačítko Potvrdit.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Jehla zavedena a aplikátor odstraněn</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Jehla zavedena. Odstraňte aplikátor.</string>
     <string name="carelevo_dialog_connect_detached">Aplikátor odstraněn</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Stiskněte úchyty na obou stranách aplikátoru a oddělte ho od patche,\na pak stiskněte tlačítko `Aplikátor odstraněn`. Začne výdej inzulínu.</string>
     <!-- Connection -->
@@ -127,6 +127,7 @@
     <string name="carelevo_toast_msg_needle_check_failed">Kontrola jehly selhala.</string>
     <!-- Patch Discard -->
     <string name="carelevo_toast_msg_discard_failed">Zahození patche selhalo. Zkuste to znovu.</string>
+    <string name="carelevo_discarded_not_reached">Nepodařilo se spojit s patchem. Byl odstraněn z AAPS, ale nebyl zastaven a může stále podávat inzulín. Sejměte ho.</string>
     <!-- Basal Delivery -->
     <string name="carelevo_toast_msg_set_basal_failed">Požadavek na výdej bazálu selhal. Zkuste to znovu.</string>
     <!-- Delivery Resume/Suspend -->
@@ -180,7 +181,7 @@
     <string name="alarm_notification_desc_warning_low_insulin">Zbývá méně než 10 U inzulínu, výdej inzulínu byl zastaven. Klepněte na tlačítko [Deaktivovat patch] a patch hned vyměňte.</string>
     <string name="alarm_notification_desc_warning_expired_patch">Platnost patche vypršela, výdej inzulínu byl zastaven. Klepněte na tlačítko [Deaktivovat patch] a patch hned vyměňte.</string>
     <string name="alarm_notification_desc_warning_low_battery">Slabá baterie, výdej inzulínu byl zastaven. Klepněte na tlačítko [Zahodit patch] a patch hned vyměňte.</string>
-    <string name="alarm_notification_desc_warning_invalid_temperature">Výdej inzulínu byl zastaven. Hned se přesuňte na místo s vhodnou teplotou (40℉ ~ 99℉).</string>
+    <string name="alarm_notification_desc_warning_invalid_temperature">Výdej inzulínu byl zastaven. Hned se přesuňte na místo s vhodnou teplotou (40℉–99℉).</string>
     <string name="alarm_notification_desc_warning_not_used_app">Výdej inzulínu byl zastaven. Klepněte na tlačítko [Spustit inzulín] a znovu spusťte výdej bazálu.</string>
     <string name="alarm_notification_desc_warning_incomplete_patch_setting">Vypršel čas na aplikaci patche. Klepněte na tlačítko [Deaktivovat patch] a patch hned vyměňte.</string>
     <string name="alarm_notification_desc_warning_failed_safety_check">Autodiagnostika selhala. Klepněte na tlačítko [Deaktivovat patch] a patch hned vyměňte.</string>
@@ -211,5 +212,7 @@
     <string name="carelevo_profile_update_skip_comment">Přeskočeno: aktualizace příliš brzy.</string>
     <string name="carelevo_bolus_stop_not_confirmed">Patch nepotvrdil zastavení. Čeká se na konec bolusu…</string>
     <string name="carelevo_bolus_rejected_missed_bolus_recorded">Právě byl přidán bolus, který nebyl zaznamenán. Zkontrolujte IOB a zkuste to znovu.</string>
+    <string name="carelevo_bolus_outcome_unknown">Patch na bolus neodpověděl. Počítá se celý bolus, dokud patch nesdělí, kolik vydal.</string>
     <string name="carelevo_bolus_stop_not_confirmed_full" comment="%1$s=insulin asked for, with unit. Example: The patch did not confirm the stop. The full bolus of 2.00 U is recorded.">Patch nepotvrdil zastavení. Je zaznamenán celý bolus %1$s.</string>
+    <string name="carelevo_bolus_stopped_by_patch" comment="%1$s=insulin given, with unit, %2$s=insulin asked for, with unit. Example: The patch stopped the bolus. Given: 0.50 U of 2.00 U">Patch zastavil bolus. Vydáno: %1$s z %2$s</string>
 </resources>

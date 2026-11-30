@@ -222,22 +222,29 @@ abstract class GenerateKeyStringsTask : DefaultTask() {
                 // Translations, one map per locale, filled the same chunked way and for the same
                 // reason. Only names the base locale has: a translation carrying a name that was
                 // deleted from strings.xml would otherwise resurrect it.
+                //
+                // Each locale is its own nested object, so its own class on the JVM. In one class, every
+                // text is an entry of that class's constant pool, which holds at most 65535: :core:ui
+                // with all its translations passed it on 2026-11-29 ("Class too large"). A nested object
+                // is also loaded only when its locale is asked for.
                 val known = entries.map { it.first }.toSet()
                 val translations = readTranslations(res, known)
                 translations.forEach { (locale, pairs) ->
                     val id = locale.asMethodSuffix()
                     val localeChunks = pairs.chunked(VALUES_PER_METHOD)
-                    append("    private val values_$id: MutableMap<String, String> = mutableMapOf<String, String>().also {\n")
-                    localeChunks.indices.forEach { i -> append("        part${id}_$i(it)\n") }
-                    append("    }\n\n")
+                    append("    private object Values_$id {\n\n")
+                    append("        val values: MutableMap<String, String> = mutableMapOf<String, String>().also {\n")
+                    localeChunks.indices.forEach { i -> append("            part$i(it)\n") }
+                    append("        }\n\n")
                     localeChunks.forEachIndexed { i, chunk ->
-                        append("    private fun part${id}_$i(m: MutableMap<String, String>) {\n")
-                        chunk.forEach { (name, text) -> append("        m[\"$name\"] = ${text.asKotlinLiteral()}\n") }
-                        append("    }\n\n")
+                        append("        private fun part$i(m: MutableMap<String, String>) {\n")
+                        chunk.forEach { (name, text) -> append("            m[\"$name\"] = ${text.asKotlinLiteral()}\n") }
+                        append("        }\n\n")
                     }
+                    append("    }\n\n")
                 }
-                append("    private val byLocale: Map<String, Map<String, String>> = mapOf(\n")
-                translations.keys.forEach { locale -> append("        \"$locale\" to values_${locale.asMethodSuffix()},\n") }
+                append("    private val byLocale: Map<String, () -> Map<String, String>> = mapOf(\n")
+                translations.keys.forEach { locale -> append("        \"$locale\" to { Values_${locale.asMethodSuffix()}.values },\n") }
                 append("    )\n\n")
                 // The language setting stores "cs", the translations are keyed "cs-CZ". Resolving
                 // that per string would be a scan per lookup, so the alias is built once here.
@@ -245,8 +252,8 @@ abstract class GenerateKeyStringsTask : DefaultTask() {
                 // wins, which is arbitrary but stable.
                 val byLanguage = translations.keys.groupBy { it.substringBefore('-') }
                 append("    /** `cs` to the `cs-CZ` map, so the language setting resolves without a scan. */\n")
-                append("    private val byLanguage: Map<String, Map<String, String>> = mapOf(\n")
-                byLanguage.forEach { (language, tags) -> append("        \"$language\" to values_${tags.first().asMethodSuffix()},\n") }
+                append("    private val byLanguage: Map<String, () -> Map<String, String>> = mapOf(\n")
+                byLanguage.forEach { (language, tags) -> append("        \"$language\" to { Values_${tags.first().asMethodSuffix()}.values },\n") }
                 append("    )\n\n")
                 append("    /**\n")
                 append("     * The text for [name] in [locale], falling back to English.\n")
@@ -262,7 +269,7 @@ abstract class GenerateKeyStringsTask : DefaultTask() {
                 append("        mapFor(locale)?.get(name) ?: values[name]\n\n")
                 append("    private fun mapFor(locale: String?): Map<String, String>? {\n")
                 append("        if (locale == null) return null\n")
-                append("        return byLocale[locale] ?: byLanguage[locale.substringBefore('-')]\n")
+                append("        return (byLocale[locale] ?: byLanguage[locale.substringBefore('-')])?.invoke()\n")
                 append("    }\n")
                 append("}\n")
             }

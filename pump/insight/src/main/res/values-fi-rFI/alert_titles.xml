@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alert_r1_title">Anna bolus</string>
+    <string name="alert_r2_title">Unohtunut bolus</string>
+    <string name="alert_r3_title">Herätyskello</string>
+    <string name="alert_r4_title">Vaihda infuusiosetti</string>
+    <string name="alert_r7_title">TBR päättynyt</string>
+    <string name="alert_w31_title">Säiliö vähissä</string>
+    <string name="alert_w32_title">Paristo vähissä</string>
+    <string name="alert_w33_title">Virheellinen aika/päivämäärä</string>
+    <string name="alert_w34_title">Takuu päättyy</string>
+    <string name="alert_w36_title">TBR peruttu</string>
+    <string name="alert_w38_title">Bolus peruttu</string>
+    <string name="alert_w39_title">Laina-ajan varoitus</string>
+    <string name="alert_m20_title">Säiliötä ei ole asetettu</string>
+    <string name="alert_m21_title">Säiliö tyhjä</string>
+    <string name="alert_m22_title">Paristo tyhjä</string>
+    <string name="alert_m23_title">Automaattinen sammutus - pumppu pysäytetty</string>
+    <string name="alert_m24_title">Tukos</string>
+    <string name="alert_m25_title">Laina-aika päättynyt - käyttö päättyy</string>
+    <string name="alert_m26_title">Säiliön vaihtoa ei suoritettu loppuun</string>
+    <string name="alert_m27_title">Tietojen lataus epäonnistui</string>
+    <string name="alert_m28_title">Taukotilan aikakatkaisu</string>
+    <string name="alert_m29_title">Paristotyyppiä ei ole asetettu</string>
+    <string name="alert_m30_title">Säiliötyyppiä ei ole asetettu</string>
+    <string name="alert_e6_title">Mekaaninen virhe</string>
+    <string name="alert_e10_title">Takaisinkelausvirhe</string>
+    <string name="alert_e13_title">Kielivirhe</string>
+</resources>

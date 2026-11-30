@@ -44,7 +44,7 @@ object CarelevoScreens : PumpScreens {
         screen.openVia("Next", expect = "Remove Safety Cap")                // NEEDLE_INSERTION
 
         screen.clickButton("Confirm Insertion")
-        screen.assertVisibleContains("Needle insertion complete", COMMAND_TIMEOUT)
+        screen.assertVisibleContains("Needle inserted", COMMAND_TIMEOUT)
         // Sends the basal only 10 s after the needle was found, then the flow ends on the overview.
         screen.clickButton("Applicator Removed")
     }

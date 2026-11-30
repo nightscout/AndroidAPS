@@ -302,7 +302,7 @@ fun CgmStepper(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(AapsSpacing.chipProgressHeight)
+                            .height(AapsSpacing.stepIndicatorHeight)
                             .background(
                                 color = if (index <= currentStep) {
                                     MaterialTheme.colorScheme.primary
