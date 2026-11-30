@@ -135,4 +135,48 @@ class DexcomOnePlusWarmupCountdownTest {
             DexcomOnePlusWarmupCountdown.showsCountdown(OnePlusWarmupState.Phase.FAILED.toCgmWarmupPhase()),
         ).isFalse()
     }
+
+    // ---- keepScreenOn (only until the sensor has answered) ----
+
+    @Test
+    fun `sensorAnswered is true for a sensor phase or a known end of the warm-up`() {
+        fun answered(phase: OnePlusWarmupState.Phase, endsAtEpochMs: Long? = null) =
+            DexcomOnePlusWarmupCountdown.sensorAnswered(
+                OnePlusWarmupState(phase = phase, endsAtEpochMs = endsAtEpochMs).toCgmWarmupInfo(),
+            )
+
+        assertThat(answered(OnePlusWarmupState.Phase.WARMING)).isTrue()
+        assertThat(answered(OnePlusWarmupState.Phase.READY)).isTrue()
+        // Between two radio windows of a warm-up that has already started.
+        assertThat(answered(OnePlusWarmupState.Phase.RECONNECTING, endsAtEpochMs = 1_000L)).isTrue()
+        listOf(
+            OnePlusWarmupState.Phase.IDLE,
+            OnePlusWarmupState.Phase.PAIRING,
+            OnePlusWarmupState.Phase.CONNECTING,
+            OnePlusWarmupState.Phase.RECONNECTING,
+            OnePlusWarmupState.Phase.FAILED,
+        ).forEach { phase -> assertThat(answered(phase)).isFalse() }
+    }
+
+    @Test
+    fun `keepScreenOn holds only while the phone waits for the first answer`() {
+        fun keepOn(phase: OnePlusWarmupState.Phase, answered: Boolean) =
+            DexcomOnePlusWarmupCountdown.keepScreenOn(phase.toCgmWarmupPhase(), answered)
+
+        listOf(
+            OnePlusWarmupState.Phase.PAIRING,
+            OnePlusWarmupState.Phase.CONNECTING,
+            OnePlusWarmupState.Phase.RECONNECTING,
+        ).forEach { phase ->
+            assertThat(keepOn(phase, answered = false)).isTrue()
+            // The normal gap between two radio windows must not keep the screen on for half an hour.
+            assertThat(keepOn(phase, answered = true)).isFalse()
+        }
+        listOf(
+            OnePlusWarmupState.Phase.WARMING,
+            OnePlusWarmupState.Phase.READY,
+            OnePlusWarmupState.Phase.IDLE,
+            OnePlusWarmupState.Phase.FAILED,
+        ).forEach { phase -> assertThat(keepOn(phase, answered = false)).isFalse() }
+    }
 }
