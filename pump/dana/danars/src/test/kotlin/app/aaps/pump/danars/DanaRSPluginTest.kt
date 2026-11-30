@@ -309,11 +309,12 @@ class DanaRSPluginTest : DanaRSTestBase() {
     }
 
     @Test
-    fun setNewBasalProfileIsDeferredWhileUninitialized() {
-        // Not initialized → deferred (re-pushed on reconnect): success=true keeps it out of the
-        // central failure alarm, enacted stays false so nothing is shown.
+    fun setNewBasalProfileIsNotReportedAsWrittenWhileUninitialized() {
+        // Not initialized → nothing is written (#5487): success=false, so no EffectiveProfileSwitch is saved for a
+        // program the pump does not run, and cancelled=true keeps it out of the central failure alarm.
         val result = runBlocking { danaRSPlugin.setNewBasalProfile(mock()) }
-        assertThat(result.success).isTrue()
+        assertThat(result.success).isFalse()
+        assertThat(result.cancelled).isTrue()
         assertThat(result.enacted).isFalse()
     }
 

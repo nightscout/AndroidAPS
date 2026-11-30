@@ -58,7 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Retirez le papier de protection de la coque du patch.</string>
     <string name="carelevo_insulin_refill_step2">2. Désinfectez le bouchon en caoutchouc du flacon d\'insuline avec une lingette alcoolisée.</string>
     <string name="carelevo_insulin_refill_step3">3. Retirez le capuchon de protection de l\'aiguille de la seringue d\'insuline en le tirant tout droit.</string>
+    <string name="carelevo_insulin_refill_step4">4. Tirez le piston de la seringue pour la remplir d\'environ 1 mL d\'air.</string>
     <string name="carelevo_insulin_refill_step5">5. Insérez la seringue remplie d\'air dans le flacon d\'insuline et injectez l\'air dans le flacon.</string>
+    <string name="carelevo_insulin_refill_step6">6. Avec la seringue toujours insérée, retournez le flacon et la seringue, et utilisez la pression pour remplir la seringue d\'environ 1 mL d\'insuline.</string>
     <string name="carelevo_insulin_refill_step7">7. Insérez l\'aiguille de la seringue verticalement dans l\'orifice de remplissage d\'insuline du patch (①) jusqu\'au fond. Tirez le piston jusqu\'en haut, puis relâchez-le. Retirez la seringue de l\'orifice de remplissage.</string>
     <string name="carelevo_insulin_refill_step8">8. Tenez la seringue droite et tapotez doucement le côté pour rassembler toutes les bulles d\'air en haut.</string>
     <string name="carelevo_insulin_refill_step9">9. Insérez à nouveau l\'aiguille dans le flacon d\'insuline, poussez tout l\'air dans le flacon, puis prélevez la quantité exacte d\'insuline que vous utiliserez pendant la durée du patch.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Réglage de la notification d\'insuline faible</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Réglage de la notification de durée d\'utilisation du patch</string>
     <string name="carelevo_title_fill_insulin">Remplir le patch d\'insuline</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Remplissez le patch d\'insuline (%1$d–%2$d U) selon la durée d\'utilisation (jusqu\'à 168 heures). Appuyez sur [Quantité remplie] pour indiquer l\'insuline remplie.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Remplissez le patch d\'insuline (%1$d–%2$d U) selon la durée d\'utilisation (jusqu\'à 168 heures). Puis appuyez sur [Suivant] et indiquez la quantité d\'insuline remplie.</string>
     <string name="carelevo_patch_step_1">ÉTAPE 1.</string>
     <string name="carelevo_patch_step_2">ÉTAPE 2.</string>
     <string name="carelevo_patch_step_3">ÉTAPE 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Désinfecter le site du patch</string>
     <string name="carelevo_patch_attach_step1_desc">Nettoyez bien avec une lingette alcoolisée.</string>
     <string name="carelevo_patch_attach_step2_title">Retirer le film adhésif</string>
-    <string name="carelevo_patch_attach_step2_desc">Sortez le patch de sa coque et retirez le capuchon de l\'aiguille.</string>
+    <string name="carelevo_patch_attach_step2_desc">Retirez le film adhésif de la face collante du patch.</string>
     <string name="carelevo_patch_attach_step3_title">Poser le patch</string>
     <string name="carelevo_patch_attach_step3_desc">Collez le patch sur la peau avec le point marqué vers le haut.</string>
     <string name="carelevo_patch_attach_step4_desc">Après avoir fixé le patch, appuyez sur Suivant.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Annuler l\'activation du patch ?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Si vous appuyez sur le bouton [OK], ce que vous avez saisi sera perdu.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Si le patch détecté ci-dessous est le bon, appuyez sur le bouton Confirmer.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Insertion de l\'aiguille terminée et applicateur retiré</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Aiguille insérée. Retirez l\'applicateur.</string>
     <string name="carelevo_dialog_connect_detached">Applicateur retiré</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Appuyez sur les prises des deux côtés de l\'applicateur pour le détacher du patch,\npuis appuyez sur le bouton `Applicateur retiré`. L\'injection d\'insuline va commencer.</string>
     <!-- Connection -->

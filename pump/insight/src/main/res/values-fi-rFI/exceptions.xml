@@ -1,2 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="connection_failed">Yhteys epäonnistui</string>
+    <string name="connection_lost">Yhteys katkesi</string>
+    <string name="pairing_rejected">Pariksi yhdistäminen hylättiin</string>
+    <string name="socket_creation_failed">Socketin luominen epäonnistui</string>
+    <string name="timeout">Aikakatkaisu</string>
+    <string name="maximum_number_of_bolus_type_already_running">Tämän bolustyypin enimmäismäärä on jo käynnissä</string>
+    <string name="no_active_tbr_to_cancel">Ei aktiivista TBR:ää peruttavaksi</string>
+    <string name="no_active_tbr_to_change">Ei aktiivista TBR:ää muutettavaksi</string>
+    <string name="no_such_bolus_to_cancel">Tällaista bolusta ei ole peruttavaksi</string>
+    <string name="pump_already_in_that_state_exception">Pumppu on jo siinä tilassa</string>
+    <string name="run_mode_not_allowed">Käyttötila ei ole sallittu</string>
+</resources>

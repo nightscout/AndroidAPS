@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Komplikation 3 anzeigen</string>
     <string name="pref_show_complication4">Komplikation 4 anzeigen</string>
     <string name="pref_show_complication5">Komplikation 5 anzeigen</string>
-    <string name="default_custom_watchface_comment">Standard-Watchface, Du kannst auf den Knopf WATCHFACE exportieren drücken, um eine Vorlage zu generieren</string>
-    <string name="default_custom_watchface_external_comment">Standard-Zifferblatt mit externen Ansichten für Follower. Klicke auf die ZIFFERBLATT-Schaltfläche, um eine Vorlage zu generieren</string>
+    <string name="default_custom_watchface_comment">Standard-Watchface. Tippe auf die Schaltfläche VORLAGE EXPORTIEREN, um eine Vorlage zu erstellen</string>
+    <string name="default_custom_watchface_external_comment">Standard-Watchface mit externen Ansichten für Follower. Tippe auf die Schaltfläche VORLAGE EXPORTIEREN, um eine Vorlage zu erstellen</string>
     <string name="wear_default_watchface">Standard-Watchface</string>
     <string name="wear_more_watchfaces">Weitere AAPS Watchfaces</string>
     <string name="temp_basal_absolute_rate">%1$.2f IE/h @%2$s %3$d/%4$d\'</string>

@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Naskenujte kód pro nastavení AAPS OTP kódů</string>
     <string name="smscommunicator_otp_step3_test_header">3. Otestujte jednorázové heslo</string>
     <string name="smscommunicator_otp_reset_header">Resetovat Authenticatory</string>
-    <string name="smscommunicator_otp_install_info">Na každý telefon následovníka nainstalujte aplikaci Authenticator, která podporuje RFC 6238 TOTP tokeny. Oblíbené bezplatné aplikace jsou:\n  Authy\n  Google Authenticator\n  LastPass Authenticator\n  FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Na každý telefon sledujícího nainstalujte autentizační aplikaci, která podporuje RFC 6238 TOTP tokeny. Oblíbené bezplatné aplikace jsou:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Resetováním autentizátoru znehodnotíte všechny již nakonfigurované autentizátory. Budete je muset nastavit znovu!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">NEPLATNÁ VELIKOST!</string>

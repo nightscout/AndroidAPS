@@ -161,15 +161,43 @@ class ExportPasswordDataStoreImplTest {
     }
 
     @Test
-    fun `drops a secret written under an older alias and deletes its key`() {
+    fun `stores nothing when the password cannot be encrypted, and gives the password back`() {
         enable()
-        platform.stored = ExportPasswordPlatform.Stored("hash:UnattendedExportAlias:iv:cipher", now)
+        whenever(secureEncrypt.encrypt("plain", ExportPasswordDataStoreImpl.KEYSTORE_ALIAS)).thenReturn("")
+
+        // The export goes on with the password itself, not with an empty one (#5674).
+        assertEquals("plain", sut.putPasswordToDataStore("plain"))
+        assertNull(platform.stored)
+    }
+
+    @Test
+    fun `moves a secret written under an older alias to the current key and deletes the old key`() {
+        enable()
+        masterPasswordMatches(true)
+        val oldSecret = "hash:UnattendedExportAliasV2:iv:cipher"
+        val writtenAt = now - 24 * 3600 * 1000L
+        platform.stored = ExportPasswordPlatform.Stored(oldSecret, writtenAt)
+        whenever(secureEncrypt.isValidDataString(oldSecret)).thenReturn(true)
+        whenever(secureEncrypt.encrypt("plain", ExportPasswordDataStoreImpl.KEYSTORE_ALIAS)).thenReturn(currentSecret)
+
+        // The user is not asked again, and the password keeps its time: it expires when it would have.
+        assertEquals(Triple(currentSecret, false, false), sut.getPasswordFromDataStore())
+        assertEquals(ExportPasswordPlatform.Stored(currentSecret, writtenAt), platform.stored)
+        verify(secureEncrypt).deleteKey("UnattendedExportAliasV2")
+    }
+
+    @Test
+    fun `drops a secret written under an older alias that cannot be read and deletes its key`() {
+        enable()
+        val oldSecret = "hash:UnattendedExportAlias:iv:cipher"
+        platform.stored = ExportPasswordPlatform.Stored(oldSecret, now)
+        whenever(secureEncrypt.isValidDataString(oldSecret)).thenReturn(true)
+        whenever(secureEncrypt.decrypt(oldSecret)).thenReturn("")
 
         assertEquals(Triple("", true, true), sut.getPasswordFromDataStore())
         assertNull(platform.stored)
         verify(secureEncrypt).deleteKey("UnattendedExportAlias")
-        // The old blob is never decrypted: the whole point is that its key is the wrong one.
-        verify(secureEncrypt, never()).decrypt(any())
+        verify(secureEncrypt, never()).encrypt(any(), any())
     }
 
     @Test
