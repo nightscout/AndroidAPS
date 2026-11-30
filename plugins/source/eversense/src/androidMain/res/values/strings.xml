@@ -210,4 +210,6 @@
     <string name="eversense_upload_offline">Phone offline</string>
     <string name="eversense_upload_unconfirmed">Upload not confirmed</string>
     <string name="eversense_upload_time_and_status" comment="%1$s=last successful cloud upload; %2$s=current upload status">%1$s · %2$s</string>
+    <string name="eversense_force_cloud_upload_title">Sync now</string>
+    <string name="eversense_force_cloud_upload_summary">Upload pending data to Eversense DMS</string>
 </resources>

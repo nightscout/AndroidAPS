@@ -32,7 +32,7 @@ class Eversense365CloudSyncTest {
     private val driver: EversenseDriver = mock()
     private var now = 1_800_000_000_000L
 
-    private val initialSince = now - 6 * EversenseCloudUploader.HOUR_MS
+    private val initialSince = now - 24 * EversenseCloudUploader.HOUR_MS
 
     private fun driverReady() {
         whenever(driver.getCurrentState()).thenReturn(state)
@@ -118,6 +118,32 @@ class Eversense365CloudSyncTest {
         assertEquals(listOf(calibration), uploads.flatMap { it.calibrations })
         assertEquals(42, cursor()?.glucose)
         assertEquals(12, cursor()?.calibration)
+    }
+
+    @Test fun manualSyncResumesThe365CursorWithinTheHour() = runTest {
+        driverReady()
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince)).thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 42, null, null))
+            .thenReturn(page(43).copy(lastAvailable = 43))
+        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince))
+            .thenReturn(Eversense365UploadPage(0))
+        val uploads = mutableListOf<Int?>()
+        val sync = Eversense365CloudSync(
+            driver, AAPSLoggerTest(), { true }, { now }, "test",
+            uploadPage = { _, _, page ->
+                uploads.add(page.lastRecord)
+                true
+            },
+            publishMetadata = { _, _ -> }
+        )
+        sync.syncHour()
+        sync.syncHour()
+        assertEquals(listOf(42), uploads)
+
+        sync.syncHour(force = true)
+
+        assertEquals(listOf(42, 43), uploads)
+        assertEquals(43, cursor()?.glucose)
     }
 
     @Test fun offlineOrDisconnectedDoesNotReadTheTransmitterLog() = runTest {

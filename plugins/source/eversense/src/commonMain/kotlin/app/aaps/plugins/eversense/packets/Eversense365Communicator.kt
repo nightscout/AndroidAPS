@@ -38,6 +38,8 @@ class Eversense365Communicator {
         private var sensorIdLength = 10
 
         private const val LOG_PAGE_SIZE = 20
+        // A transmitter can take about 300 ms per BLE fragment. A 20-record glucose reply can exceed the packet timeout.
+        private const val DMS_LOG_PAGE_SIZE = 5
         private const val MAX_PENDING_LIVE_READINGS = 288
         private const val liveMaxAgeMs = 6 * 60_000L
         private const val futureToleranceMs = PacketTime.MAX_AHEAD_MS
@@ -204,7 +206,7 @@ class Eversense365Communicator {
                 else                             -> firstCalibrationAtOrAfter(link, range.rangeFrom, lastAvailable, initialSince)
             }
             if (first > lastAvailable) return Eversense365UploadPage(lastAvailable)
-            val end = minOf(lastAvailable.toLong(), first + LOG_PAGE_SIZE - 1).toInt()
+            val end = minOf(lastAvailable.toLong(), first + DMS_LOG_PAGE_SIZE - 1).toInt()
             val start = first.toInt()
             if (type == LogType.CALIBRATIONS) {
                 val page = link.writePacket<GetCalibrationLogValuesPacket.Response>(GetCalibrationLogValuesPacket(start, end))

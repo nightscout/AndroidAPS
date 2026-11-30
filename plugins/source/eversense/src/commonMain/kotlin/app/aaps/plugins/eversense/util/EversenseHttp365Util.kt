@@ -325,15 +325,20 @@ class EversenseHttp365Util {
             }
             return try {
                 val rawSensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId.orEmpty()
-                val sensorId = if (rawSensorId.length >= 16) rawSensorId.chunked(2).take(8).reversed().joinToString("").uppercase() else rawSensorId
+                val portalReadings = readings.map { reading ->
+                    if (reading.sensorId.length < 16) reading
+                    else reading.copy(sensorId = reading.sensorId.take(16).chunked(2).asReversed().joinToString("").uppercase())
+                }
+                // The 365 event layouts use the same eight sensor bytes in opposite orders.
+                val alertSensorId = rawSensorId.take(16)
                 val tzOffsetSec = BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()) / 1000
                 val offsetBytes = Base64.encode(EversenseDmsBinaryCodec.int32LE(tzOffsetSec))
-                val sgBytes = EversenseDmsBinaryCodec.buildSgBytes(readings)
+                val sgBytes = EversenseDmsBinaryCodec.buildSgBytes(portalReadings)
                 val mgBytes = if (calibrations.isNotEmpty()) EversenseDmsBinaryCodec.buildMgBytes(calibrations) else EversenseDmsBinaryCodec.buildEmptyMgBytes()
                 val patientBytes = EversenseDmsBinaryCodec.buildEmptyPatientBytes()
-                val alertBytes = EversenseDmsBinaryCodec.buildAlertBytes(sensorId, alerts, readings.lastOrNull()?.datetime ?: PacketTime.nowMillis(), readings.lastOrNull()?.glucoseInMgDl ?: 0)
+                val alertBytes = EversenseDmsBinaryCodec.buildAlertBytes(alertSensorId, alerts, readings.lastOrNull()?.datetime ?: PacketTime.nowMillis(), readings.lastOrNull()?.glucoseInMgDl ?: 0)
 
-                aapsLogger.debug(LTag.BGSOURCE) { "PutDeviceEvents: ${readings.size} reading(s), txId='$transmitterSerialNumber', sensorId='$sensorId'" }
+                aapsLogger.debug(LTag.BGSOURCE) { "PutDeviceEvents: ${readings.size} reading(s), ${calibrations.size} calibration(s)" }
 
                 val jsonBody = """{"deviceType":"SMSIMeter","deviceName":"Smart Transmitter (Android)","deviceID":"$transmitterSerialNumber","offsetBytes":"$offsetBytes","sgBytes":"$sgBytes","mgBytes":"$mgBytes","patientBytes":"$patientBytes","alertBytes":"$alertBytes","algorithmVersion":"10"}"""
 
@@ -344,7 +349,7 @@ class EversenseHttp365Util {
                 if (responseCode !in 200..299 || rejected) {
                     if (responseCode == 401) DmsAccessTokens.clear(preferences)
                     val error = if (rejected) "DMS rejected device events" else "HTTP $responseCode"
-                    aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed: $error")
+                    aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed: $error (HTTP $responseCode)")
                     UploadOutcome(success = false, httpStatus = responseCode, responseBody = responseBody, error = error)
                 } else {
                     aapsLogger.info(LTag.BGSOURCE, "PutDeviceEvents success — status: $responseCode, readings: ${readings.size}")

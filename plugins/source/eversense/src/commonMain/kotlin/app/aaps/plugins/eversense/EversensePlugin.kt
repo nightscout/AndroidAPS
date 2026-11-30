@@ -45,7 +45,9 @@ import app.aaps.plugins.eversense.enums.CalibrationReadiness
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
+import app.aaps.core.keys.interfaces.withClick
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
+import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
@@ -67,7 +69,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -111,7 +115,7 @@ class EversensePlugin(
         .preferencesVisibleInSimpleMode(false)
         .description(EversenseStrings.description_source_eversense),
     // The account action opens a form; the login and transmitter are stored separately by the driver.
-    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries,
+    ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + UploadNow,
     aapsLogger, rh, preferences, config, notificationManager
 ), CgmDriver, EversenseWatcher {
 
@@ -155,7 +159,11 @@ class EversensePlugin(
      * [onStop] drops it whole, and the next [onStart] builds a new one from storage, so nothing of a stopped run is
      * trusted again. Null while the plugin is stopped: a callback that arrives late finds nothing to work with.
      */
-    private class Running(val scope: CoroutineScope, val cloudUploader: EversenseCloudUploader) {
+    private class Running(
+        val scope: CoroutineScope,
+        val cloudUploader: EversenseCloudUploader,
+        val upload365: Eversense365CloudSync
+    ) {
 
         /** Readings in a row with no sensor signal: three mean the transmitter is not over the sensor. */
         var consecutiveNoSignalReadings = 0
@@ -211,8 +219,8 @@ class EversensePlugin(
         super.onStart()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val e3Uploader = newCloudUploader(scope)
-        running = Running(scope, e3Uploader)
         val upload365 = Eversense365CloudSync(eversense, aapsLogger, ::cloudUploadEnabled, dateUtil::now, config.VERSION_NAME)
+        running = Running(scope, e3Uploader, upload365)
         eversense.addWatcher(this)
         eversense.start()
         scope.launch {
@@ -226,13 +234,7 @@ class EversensePlugin(
             while (isActive) {
                 val cycleStarted = TimeSource.Monotonic.markNow()
                 if (eversense.transmitterIs365()) {
-                    try {
-                        upload365.syncHour()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logCloudError("Eversense 365 cloud sync failed", e)
-                    }
+                    sync365Cloud(upload365)
                 } else if (cloudUploadEnabled()) e3Uploader.flush()
                 delay((EversenseCloudUploader.HOUR_MS - cycleStarted.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L))
             }
@@ -363,11 +365,29 @@ class EversensePlugin(
         }
     }
 
+    private suspend fun sync365Cloud(uploader: Eversense365CloudSync, force: Boolean = false) {
+        try {
+            uploader.syncHour(force)
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+        } catch (e: Exception) {
+            logCloudError("Eversense 365 cloud sync failed", e)
+        }
+    }
+
+    private fun requestCloudSync() {
+        val current = running ?: return
+        if (!cloudUploadEnabled()) return
+        if (eversense.transmitterIs365()) {
+            current.scope.launch { sync365Cloud(current.upload365, force = true) }
+        } else current.cloudUploader.flush(force = true)
+    }
+
     // Pairing, status, calibration and placement are on the plugin's own screen (EversenseComposeContent), opened from
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "eversense_settings",
         title = EversenseStrings.source_eversense,
-        items = listOf(EversenseBooleanKey.EversenseCloudUploadEnabled),
+        items = listOf(EversenseBooleanKey.EversenseCloudUploadEnabled, UploadNow.withClick(::requestCloudSync)),
         icon = pluginDescription.icon
     )
 

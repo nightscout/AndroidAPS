@@ -17,7 +17,7 @@ The status screen labels the serial rows **Transmitter** and **Sensor**. The 365
 
 The placement guide's diagnostic signal reading is already scaled to 0–100%. In the status row, the stored signal can also come from an Eversense 365 glucose packet. The status view model clamps that value to 0–100% before formatting it and selecting the signal label.
 
-**Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs on its hourly schedule.
+**Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs hourly and can also be started from Eversense settings.
 
 The short labels follow these names in the manufacturer's localized materials.
 
@@ -133,7 +133,7 @@ for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A 
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
 Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Selecting a transmitter in the wizard updates the pairing. Opening or leaving the wizard before selecting a transmitter keeps the existing pairing.
 
-**Settings → Eversense** contains the cloud upload switch. The **Eversense account** status row opens a modal sign-in form with the two 365 regions. The full pairing wizard also offers the E3 path and can reuse a stored account. The status tab also shows the transmitter alarm limits and the last cloud upload. A refused login points to the account row.
+**Settings → Eversense** contains the cloud upload switch and **Sync now** for DMS. The **Eversense account** status row opens a modal sign-in form with the two 365 regions. The full pairing wizard also offers the E3 path and can reuse a stored account. The status tab also shows the transmitter alarm limits and the last cloud upload. A refused login points to the account row.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,
   and the cloud upload stays off until an account is added.
@@ -259,12 +259,13 @@ The status row is refreshed at each full sync. Its editor uses the ready Bluetoo
 
 ## Cloud upload
 
-The plugin checks every hour. The 365 reads its retained glucose and calibration ranges when online and connected.
-Each request takes up to 20 records. The range reported at the start of each pass bounds that pass.
-Without an acknowledged position, each stream starts six hours before the first eligible upload attempt.
+The plugin checks every hour. The settings action bypasses the hourly limit and uses the same cursor or queue. A sync already in progress also covers manual requests. The 365 reads its retained glucose and calibration ranges when online and connected.
+Each DMS history read takes up to five records so a fragmented Bluetooth response can finish within the packet timeout. The range reported at the start of each pass bounds that pass.
+Without an acknowledged position, each stream starts 24 hours before the first eligible upload attempt.
 The cutoff is kept for retries. Signing out clears the account's positions and cutoff. This avoids replaying
 the full transmitter log without relying on DMS to deduplicate the initial upload.
-DMS receives the raw glucose record and the sensor ID from the transmitter. Glucose and calibration streams keep
+DMS receives the raw glucose record through `PostEssentialLogs`. For `PutDeviceEvents`, the 365 sends the first eight
+sensor ID bytes in reverse order in the glucose records and in transmitter order in the alert header. Glucose and calibration streams keep
 separate acknowledged record positions per transmitter. Each position advances only after DMS accepts a page.
 A failed request leaves the page eligible for the next hour. No 365 payload queue or sent-reading history is stored.
 

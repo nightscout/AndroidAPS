@@ -95,6 +95,21 @@ class EversenseCloudUploaderTest {
         assertEquals(2, uploads.size)
         assertTrue(pending().isEmpty())
     }
+    @Test fun manualSyncFlushesPendingE3ReadingsWithinTheHour() = runTest {
+        val uploader = uploader()
+        uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(0)), state)
+        runCurrent()
+        uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(5)), state)
+        runCurrent()
+        assertEquals(1, uploads.size)
+
+        uploader.flush(force = true)
+        runCurrent()
+
+        assertEquals(listOf(reading(5)), uploads.last().readings)
+        assertTrue(pending().isEmpty())
+    }
+
     @Test fun slowNetworkDoesNotBlockQueuingNewReadingsOrLoseThemOnAcknowledgment() = runTest {
         val release = CompletableDeferred<Unit>()
         val uploader = uploader { _, batch -> uploads.add(batch); release.await(); true }

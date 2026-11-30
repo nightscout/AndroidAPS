@@ -60,13 +60,20 @@ internal class EversenseCloudUploader(
         if (enabled()) flush()
     }
 
-    fun flush() {
+    fun flush(force: Boolean = false) {
         scope().launch {
-            uploadMutex.withLock { uploadPending() }
+            if (force) {
+                if (!uploadMutex.tryLock()) return@launch
+                try {
+                    uploadPending(force = true)
+                } finally {
+                    uploadMutex.unlock()
+                }
+            } else uploadMutex.withLock { uploadPending(force = false) }
         }
     }
 
-    private suspend fun uploadPending() {
+    private suspend fun uploadPending(force: Boolean) {
         try {
             val reservation = mutex.withLock {
                 if (!enabled()) return
@@ -79,7 +86,7 @@ internal class EversenseCloudUploader(
                 val last = prefs.getLong(StorageKeys.CLOUD_LAST_ATTEMPT, 0)
                 val previousElapsed = lastAttemptElapsed
                 val interval = HOUR_MS
-                run {
+                if (!force) {
                     if (previousElapsed != null && elapsed() - previousElapsed < interval) return
                     if (last > wall) {
                         prefs.edit(commit = true) { putLong(StorageKeys.CLOUD_LAST_ATTEMPT, wall) }

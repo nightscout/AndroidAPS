@@ -209,9 +209,10 @@ class DmsHttpGoldenTest {
                 val json = Json.parseToJsonElement(requireNotNull(request.body).utf8()).jsonObject
                 assertEquals("T123", json.getValue("deviceID").jsonPrimitive.content)
                 val glucose = Base64.getDecoder().decode(json.getValue("sgBytes").jsonPrimitive.content)
-                assertEquals("00112233445566778899", glucose.copyOfRange(18, 28).toHexString())
+                assertEquals("7766554433221100", glucose.copyOfRange(18, 26).toHexString())
+                assertEquals(45, glucose.size)
                 val alerts = Base64.getDecoder().decode(json.getValue("alertBytes").jsonPrimitive.content)
-                assertEquals("7766554433221100", alerts.copyOfRange(5, 13).toHexString())
+                assertEquals("0011223344556677", alerts.copyOfRange(5, 13).toHexString())
             } else golden.add(group, listOf(request!!.method, request.target, request.headers["Content-Type"], request.headers["Authorization"], request.body?.utf8()))
         } finally {
             gateway.close()

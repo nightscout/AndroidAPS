@@ -58,6 +58,8 @@ class Eversense365Peripheral(
     private val fragmentSize: Int = 180
 ) : EmulatedPeripheral {
 
+    var notificationFragmentDelay: Duration = Duration.ZERO
+
     override val device = DeviceId(transmitter.address)
 
     override val services = GattServices(
@@ -367,7 +369,7 @@ class Eversense365Peripheral(
     }
 
     /** A message as notifications: the first fragment [1, total, 1, data...], the others [i, total, data...] */
-    private fun send(link: PeripheralLink, message: ByteArray) {
+    private suspend fun send(link: PeripheralLink, message: ByteArray) {
         val first = fragmentSize - 3
         val rest = fragmentSize - 2
         val parts = mutableListOf(message.copyOfRange(0, minOf(first, message.size)))
@@ -377,6 +379,7 @@ class Eversense365Peripheral(
             offset += rest
         }
         parts.forEachIndexed { index, part ->
+            if (index > 0) delay(notificationFragmentDelay)
             val header = if (index == 0) byteArrayOf(1, parts.size.toByte(), 1) else byteArrayOf((index + 1).toByte(), parts.size.toByte())
             link.send(EversenseSession.V2_RESPONSE, header + part)
         }

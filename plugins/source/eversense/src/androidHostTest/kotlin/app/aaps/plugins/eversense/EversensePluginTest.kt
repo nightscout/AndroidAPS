@@ -33,6 +33,8 @@ import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
+import app.aaps.core.keys.interfaces.IntentPreferenceKey
+import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
 import app.aaps.plugins.eversense.keys.EversenseRuntimeKey
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
@@ -113,12 +115,16 @@ class EversensePluginTest {
     @Test fun registersItsSettingsButNoLogin() {
         val preferences: Preferences = mock()
         val plugin = plugin(preferences = preferences)
-        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries)
+        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries + UploadNow)
         assertThat(plugin.pluginDescription.mainType).isEqualTo(PluginType.BGSOURCE)
         assertThat(plugin.pluginDescription.composeContentProvider).isNotNull()
         assertThat(plugin.pluginDescription.defaultPlugin).isFalse()
-        assertThat(plugin.getPreferenceScreenContent().items)
-            .containsExactly(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        val items = plugin.getPreferenceScreenContent().items
+        assertThat(items).contains(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        val sync = items.filterIsInstance<IntentPreferenceKey>().single()
+        assertThat(sync.key).isEqualTo(UploadNow.key)
+        assertThat(sync.dependency).isEqualTo(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        assertThat(sync.onClick).isNotNull()
     }
 
     /** What the bottom bar's "!" shows is the pairing's: not paired, or the login refused. */
