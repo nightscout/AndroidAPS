@@ -1,6 +1,8 @@
 package app.aaps.plugins.eversense.pairing
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -113,7 +116,7 @@ private fun AccountStep(
     modifier: Modifier = Modifier
 ) {
     val back = WizardButton(stringResource(CoreUiStrings.back), viewModel::back, enabled = !state.busy)
-    if (account != null) {
+    if (account != null && !state.requiresSignIn) {
         WizardStepLayout(
             modifier = modifier,
             primaryButton = WizardButton(stringResource(CoreUiStrings.next), viewModel::continueSignedIn),
@@ -126,7 +129,6 @@ private fun AccountStep(
         return
     }
     val focusManager = LocalFocusManager.current
-    val uriHandler = rememberSafeUriHandler()
     WizardStepLayout(
         modifier = modifier.clearFocusOnTap(focusManager),
         primaryButton = WizardButton(stringResource(EversenseStrings.eversense_sign_in), viewModel::signIn, enabled = state.canSignIn, loading = state.busy),
@@ -134,54 +136,97 @@ private fun AccountStep(
     ) {
         Text(stringResource(EversenseStrings.eversense_pair_account_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(EversenseStrings.eversense_pair_account_hint), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(EversenseStrings.eversense_pair_model), style = MaterialTheme.typography.bodyLarge)
-        Column(Modifier.selectableGroup()) {
-            EversenseModel.entries.forEach { model ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = state.model == model, onClick = { viewModel.setModel(model) }, role = Role.RadioButton),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // The row is the button; the radio only shows the choice
-                    RadioButton(selected = state.model == model, onClick = null)
-                    Text(stringResource(model.label()), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
-        state.model?.accountPage()?.let { page ->
-            val url = stringResource(page)
-            Text(stringResource(EversenseStrings.eversense_pair_no_account), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { uriHandler.openUri(url) }) { Text(url) }
-        }
-        OutlinedTextField(
-            value = state.username,
-            onValueChange = viewModel::setUsername,
-            label = { Text(stringResource(EversenseStrings.eversense_credentials_username)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = viewModel::setPassword,
-            label = { Text(stringResource(EversenseStrings.eversense_credentials_password)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth()
-        )
-        state.signInError?.let { error ->
-            Text(stringResource(error.message()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-        }
+        AccountFields(state, viewModel, showPairingOptions = true)
         if (state.model == EversenseModel.E3) {
             Text(stringResource(EversenseStrings.eversense_pair_without_sign_in_hint), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = viewModel::continueWithoutSignIn, enabled = state.canGoOnWithoutSignIn) {
                 Text(stringResource(EversenseStrings.eversense_pair_without_sign_in))
             }
         }
+    }
+}
+
+@Composable
+internal fun EversenseAccountDialog(viewModel: EversensePairingViewModel, onClose: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.finished) { if (state.finished) onClose() }
+    val dismiss = {
+        if (!state.busy) {
+            viewModel.setPassword("")
+            onClose()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(EversenseStrings.eversense_pair_account_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AapsSpacing.large)) {
+                AccountFields(state, viewModel, showPairingOptions = false)
+                if (state.busy) CircularProgressIndicator()
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = viewModel::signIn, enabled = state.canSignIn) {
+                Text(stringResource(EversenseStrings.eversense_sign_in))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss, enabled = !state.busy) { Text(stringResource(CoreUiStrings.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun AccountFields(
+    state: EversensePairingViewModel.UiState,
+    viewModel: EversensePairingViewModel,
+    showPairingOptions: Boolean
+) {
+    val models = if (showPairingOptions) EversenseModel.entries else listOf(EversenseModel.E365_USA, EversenseModel.E365_OTHER)
+    Text(stringResource(EversenseStrings.eversense_pair_model), style = MaterialTheme.typography.bodyLarge)
+    Column(Modifier.selectableGroup()) {
+        models.forEach { model ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = state.model == model, enabled = !state.busy, onClick = { viewModel.setModel(model) }, role = Role.RadioButton),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // The row is the button; the radio only shows the choice
+                RadioButton(selected = state.model == model, onClick = null, enabled = !state.busy)
+                Text(stringResource(model.label()), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+    if (showPairingOptions) {
+        val uriHandler = rememberSafeUriHandler()
+        state.model?.accountPage()?.let { page ->
+            val url = stringResource(page)
+            Text(stringResource(EversenseStrings.eversense_pair_no_account), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { uriHandler.openUri(url) }) { Text(url) }
+        }
+    }
+    OutlinedTextField(
+        value = state.username,
+        onValueChange = viewModel::setUsername,
+        label = { Text(stringResource(EversenseStrings.eversense_credentials_username)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = state.password,
+        onValueChange = viewModel::setPassword,
+        label = { Text(stringResource(EversenseStrings.eversense_credentials_password)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth()
+    )
+    state.signInError?.let { error ->
+        Text(stringResource(error.message()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

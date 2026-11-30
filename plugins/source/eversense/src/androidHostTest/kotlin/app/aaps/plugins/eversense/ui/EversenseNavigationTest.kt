@@ -22,6 +22,8 @@ import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.plugins.eversense.EversenseStringIds
 import app.aaps.plugins.eversense.R
 import app.aaps.plugins.eversense.enums.SignalStrength
+import app.aaps.plugins.eversense.pairing.EversenseAccountDialog
+import app.aaps.plugins.eversense.pairing.EversensePairingViewModel
 import app.aaps.plugins.eversense.placement.EversensePlacementContent
 import app.aaps.plugins.eversense.placement.EversensePlacementViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +60,6 @@ class EversenseNavigationTest {
         connected: Boolean = true,
         attention: CgmAttention? = null,
         onPair: () -> Unit = {},
-        onUnpair: () -> Unit = {},
         onCalibrate: () -> Unit = {},
         onAccount: (() -> Unit)? = null,
         onAlarms: (() -> Unit)? = null
@@ -76,7 +77,6 @@ class EversenseNavigationTest {
                             connected = connected
                         ),
                         onPair = onPair,
-                        onUnpair = onUnpair,
                         onSync = {},
                         onCalibrate = onCalibrate,
                         onPlacement = {},
@@ -108,7 +108,6 @@ class EversenseNavigationTest {
         show(attention = CgmAttention.NOT_PAIRED, onPair = { pair = true })
         compose.onNodeWithText("Label example").assertDoesNotExist()
         compose.onNodeWithText(text(R.string.eversense_information_last_sync)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.eversense_unpair)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.eversense_pair_title)).performClick()
         compose.runOnIdle { assertEquals(true, pair) }
     }
@@ -118,7 +117,23 @@ class EversenseNavigationTest {
         show(attention = CgmAttention.SIGN_IN_FAILED, onAccount = { opened = true })
         compose.onNodeWithText(text(R.string.eversense_pair_account_title)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(true, opened) }
-        compose.onNodeWithText(text(R.string.eversense_unpair)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.eversense_pair_title)).assertExists()
+    }
+
+    @Test fun accountDialogOffersOnlyTheTwo365Regions() {
+        val viewModel = mock<EversensePairingViewModel>()
+        whenever(viewModel.state).thenReturn(MutableStateFlow(EversensePairingViewModel.UiState(signInOnly = true)))
+        whenever(preferences.observe(StringKey.GeneralDarkMode)).thenReturn(mode)
+        compose.setContent {
+            CompositionLocalProvider(LocalPreferences provides preferences) {
+                AapsTheme { EversenseAccountDialog(viewModel) {} }
+            }
+        }
+        compose.onNodeWithText(text(R.string.eversense_model_365_usa)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_model_365_other)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_model_e3)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.eversense_sign_in)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.eversense_pair_title)).assertDoesNotExist()
     }
 
     @Test fun disconnectedTransmitterDoesNotOfferTheAlarmEditor() {
@@ -126,15 +141,11 @@ class EversenseNavigationTest {
         compose.onNodeWithText(text(R.string.eversense_alarm_thresholds)).performScrollTo().assertHasNoClickAction()
     }
 
-    /** Unpair forgets the transmitter: asked first. */
-    @Test fun unpairAsksFirst() {
-        var unpaired = false
-        show(onUnpair = { unpaired = true })
-        compose.onNodeWithText(text(R.string.eversense_unpair)).performClick()
-        compose.onNodeWithText(text(R.string.eversense_unpair_confirm, "T123456")).assertIsDisplayed()
-        compose.runOnIdle { assertEquals(false, unpaired) }
-        compose.onNodeWithText(context.getString(CoreUiR.string.ok)).performClick()
-        compose.runOnIdle { assertEquals(true, unpaired) }
+    @Test fun anAlreadyPairedTransmitterStillOffersThePairingWizard() {
+        var opened = false
+        show(onPair = { opened = true })
+        compose.onNodeWithText(text(R.string.eversense_pair_title)).performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
     }
 
     /** The link follows the plugin (no Connect or Disconnect); Sync waits for it. */

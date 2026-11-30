@@ -10,7 +10,7 @@ The gear contains **Enable cloud upload**. The account, transmitter alarms, last
 
 ## Sign in to Eversense DMS
 
-Tap **Eversense account** on **Status & Connection** to open the account step of the pairing wizard. Choose **Eversense E3**, **Eversense 365 (USA)**, or **Eversense 365 (other countries)**. Enter your Eversense username and password and tap **Sign in**. The model and region determine which Eversense server AAPS uses.
+Tap **Eversense account** on **Status & Connection** to open the 365 sign-in dialog. Choose **Eversense 365 (USA)** or **Eversense 365 (other countries)**, enter your Eversense username and password, and tap **Sign in**. To set up an E3 account, use the account step under **Pair transmitter**.
 
 An E3 can connect without a DMS account. A 365 needs an account and internet access for its initial registration. Tap the same row to view the stored username or sign out. AAPS excludes your credentials from settings exports.
 
@@ -58,10 +58,8 @@ These settings control the transmitter's vibration. The phone uses the AAPS gluc
 
 <img src="docs/screenshots/4.1/alarm-thresholds.png" width="360" alt="Transmitter alarm editor with low and high limits and the high alarm switch">
 
-## Replace or unpair a transmitter
+## Replace a transmitter
 
-On **Status & Connection**, tap **Unpair** and check the transmitter name in the confirmation before proceeding. Your Eversense account stays available for pairing a replacement. Once the replacement is set up in the official app, use **Pair transmitter** in AAPS again.
-
-<img src="docs/screenshots/4.1/unpair-confirmation.png" width="360" alt="Confirmation dialog showing which transmitter will be unpaired">
+Once the replacement is set up in the official app, tap **Pair transmitter** on **Status & Connection**. Follow the preparation and account steps, then select the replacement from the scan results. The wizard can reuse a saved login. Opening the wizard keeps the current pairing until you select a transmitter.
 
 The screenshots show simulated devices and readings. See the [screenshot index](docs/screenshots/4.1/README.md) for the individual images or the [technical documentation](TECHNICAL.md) for details on Bluetooth, credentials, and DMS upload.

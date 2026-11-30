@@ -137,8 +137,6 @@
     <string name="eversense_not_paired_forget_bond" comment="%1$s=the transmitter name, for example T123456">No transmitter paired. Before you pair %1$s again on this phone, forget it in the phone\'s Bluetooth settings.</string>
     <string name="eversense_sign_in_failed">Eversense refused the stored login. Open the Eversense account row to sign in again.</string>
 
-    <string name="eversense_unpair">Unpair</string>
-    <string name="eversense_unpair_confirm" comment="%1$s=the transmitter name, for example T123456">Forget transmitter %1$s? The login stays, so a replacement pairs without signing in again.</string>
 
     <!-- Status tab -->
     <string name="eversense_signal_value" comment="%1$s=the signal in words, for example Good; %2$s=the signal in percent, for example 63 %">%1$s (%2$s)</string>

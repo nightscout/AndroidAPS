@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
+import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.ui.compose.pump.ScanProblem
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The Eversense pairing wizard, as a pump's: before you start, the account, the transmitter, the connection. Opened
- * at the account step alone from the Eversense settings.
+ * for sign-in alone from the Eversense status page.
  */
 // Registered in EversenseRegistration. Unscoped, so each wizard gets its own.
 @Stable
@@ -32,6 +33,7 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
     data class UiState(
         val step: Step = Step.BEFORE,
         val signInOnly: Boolean = false,
+        val requiresSignIn: Boolean = false,
         val username: String = "",
         val password: String = "",
         val model: EversenseModel? = null,
@@ -64,11 +66,14 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
     /** A new pairing from the first step, or only a new sign-in (after the server refused the login). */
     fun start(signInOnly: Boolean) {
         stopScan()
+        val requiresSignIn = signInOnly || pairing.attention.value == CgmAttention.SIGN_IN_FAILED
         _state.value = UiState(
             step = if (signInOnly) Step.ACCOUNT else Step.BEFORE,
             signInOnly = signInOnly,
-            username = if (signInOnly) account.value?.username.orEmpty() else "",
-            model = account.value?.model ?: EversenseModel.E3.takeIf { pairing.withoutSignIn.value }
+            requiresSignIn = requiresSignIn,
+            username = if (requiresSignIn) account.value?.username.orEmpty() else "",
+            model = if (signInOnly) account.value?.model?.takeUnless { it == EversenseModel.E3 }
+            else account.value?.model ?: EversenseModel.E3.takeIf { pairing.withoutSignIn.value }
         )
     }
 
@@ -111,7 +116,7 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
                 when {
                     result != SignInResult.OK -> it.copy(busy = false, signInError = result)
                     it.signInOnly             -> it.copy(busy = false, password = "", finished = true)
-                    else                      -> it.copy(busy = false, password = "", step = Step.TRANSMITTER)
+                    else                      -> it.copy(busy = false, password = "", requiresSignIn = false, step = Step.TRANSMITTER)
                 }
             }
         }
@@ -119,7 +124,7 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
 
     /** Goes on with the stored login. */
     fun continueSignedIn() {
-        if (account.value == null) return
+        if (account.value == null || _state.value.requiresSignIn) return
         _state.update { if (it.signInOnly) it.copy(finished = true) else it.copy(step = Step.TRANSMITTER) }
     }
 

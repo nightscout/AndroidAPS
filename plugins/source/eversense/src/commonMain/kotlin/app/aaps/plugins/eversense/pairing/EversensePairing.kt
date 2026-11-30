@@ -62,8 +62,6 @@ interface EversensePairing {
      */
     suspend fun pair(transmitter: ScannedDevice): PairResult
 
-    /** Forgets the transmitter and closes the link; the login stays, so a replacement pairs without signing in. */
-    fun unpair()
 }
 
 /**

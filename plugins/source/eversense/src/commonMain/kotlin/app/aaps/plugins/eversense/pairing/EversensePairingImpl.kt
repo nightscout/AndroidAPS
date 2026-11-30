@@ -144,6 +144,8 @@ class EversensePairingImpl(
     override fun scanProblem(): ScanProblem? = central.adapterState.value.scanProblem
 
     override suspend fun pair(transmitter: ScannedDevice): PairResult {
+        // Keep the current pairing until the user selects a transmitter in the wizard.
+        if (eversense.pairedDeviceId != null) eversense.clearStoredDevice()
         val ready = CompletableDeferred<Unit>()
         val watcher = object : EversenseWatcher {
             override fun onTransmitterReady() {
@@ -163,10 +165,6 @@ class EversensePairingImpl(
         } finally {
             eversense.removeWatcher(watcher)
         }
-    }
-
-    override fun unpair() {
-        scope.launch { eversense.clearStoredDevice() }
     }
 
     private companion object {

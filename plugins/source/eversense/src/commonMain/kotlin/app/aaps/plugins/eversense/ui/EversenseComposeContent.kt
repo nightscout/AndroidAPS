@@ -31,7 +31,6 @@ import app.aaps.core.ui.compose.PluginTabsContent
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.SelectableListToolbar
 import app.aaps.core.ui.compose.ToolbarConfig
-import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.icons.IcPluginEversense
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.rememberSafeUriHandler
@@ -42,6 +41,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.PumpInfoComposable
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseStrings
+import app.aaps.plugins.eversense.pairing.EversenseAccountDialog
 import app.aaps.plugins.eversense.pairing.EversensePairingViewModel
 import app.aaps.plugins.eversense.pairing.EversensePairingWizard
 import app.aaps.plugins.eversense.placement.EversensePlacementScreen
@@ -65,6 +65,7 @@ internal class EversenseComposeContent(private val title: String, private val dr
     ) {
         val pairingViewModel = metroViewModel<EversensePairingViewModel>()
         var wizardOpen by remember { mutableStateOf(false) }
+        var accountOpen by remember { mutableStateOf(false) }
         var placementOpen by remember { mutableStateOf(false) }
         // start() before the wizard is shown, so it never sees the "finished" of the last run
         val openWizard = {
@@ -97,7 +98,7 @@ internal class EversenseComposeContent(private val title: String, private val dr
                         onPair = openWizard,
                         onAccount = {
                             pairingViewModel.start(signInOnly = true)
-                            wizardOpen = true
+                            accountOpen = true
                         },
                         driver = driver,
                         onPlacement = { placementOpen = true }
@@ -114,6 +115,7 @@ internal class EversenseComposeContent(private val title: String, private val dr
                 }
             )
         )
+        if (accountOpen) EversenseAccountDialog(pairingViewModel) { accountOpen = false }
     }
 }
 
@@ -151,7 +153,6 @@ private fun EversenseStatusTab(
     EversenseStatusContent(
         state = state,
         onPair = onPair,
-        onUnpair = viewModel::unpair,
         onSync = viewModel::onSyncClick,
         // The AAPS calibration dialog: the master hands the value to EversensePlugin.calibrate()
         onCalibrate = { navigate(NavigationRequest.Element(ElementType.CALIBRATION)) },
@@ -174,22 +175,19 @@ internal fun EversenseAlarmDialog(driver: EversenseDriver, onClose: () -> Unit) 
 
 /**
  * The status tab without its view model, so that a test can show it. The pumps' own layout: the banner, the value
- * rows, the picture, and the buttons at the bottom. Pairing and unpairing manage the transmitter.
+ * rows, the picture, and the buttons at the bottom. The pairing action is available with or without a paired transmitter.
  */
 @Composable
 internal fun EversenseStatusContent(
     state: EversenseStatusViewModel.UiState,
     onPair: () -> Unit,
-    onUnpair: () -> Unit,
     onSync: () -> Unit,
     onCalibrate: () -> Unit,
     onPlacement: () -> Unit,
     onAccount: (() -> Unit)? = null,
     onEditAlarms: (() -> Unit)? = null
 ) {
-    var confirmUnpair by remember { mutableStateOf(false) }
     val paired = state.transmitter != null
-    val unpair = ScreenAction(stringResource(EversenseStrings.eversense_unpair), onClick = { confirmUnpair = true })
     val primaryActions =
         if (paired) listOf(
             // The link follows the plugin (no Connect or Disconnect); Sync waits for it
@@ -198,8 +196,7 @@ internal fun EversenseStatusContent(
             ScreenAction(stringResource(EversenseStrings.eversense_calibration_action), onClick = onCalibrate),
             ScreenAction(stringResource(EversenseStrings.eversense_placement_title), onClick = onPlacement)
         ) else emptyList()
-    val managementActions = if (paired) listOf(unpair)
-    else listOf(ScreenAction(stringResource(EversenseStrings.eversense_pair_title), onClick = onPair))
+    val managementActions = listOf(ScreenAction(stringResource(EversenseStrings.eversense_pair_title), onClick = onPair))
     val uriHandler = rememberSafeUriHandler()
     val accountLabel = stringResource(EversenseStrings.eversense_pair_account_title)
     val signIn = stringResource(EversenseStrings.eversense_sign_in)
@@ -243,18 +240,6 @@ internal fun EversenseStatusContent(
             }
         }
     )
-
-    if (confirmUnpair) {
-        OkCancelDialog(
-            title = stringResource(EversenseStrings.eversense_unpair),
-            message = stringResource(EversenseStrings.eversense_unpair_confirm, state.transmitter.orEmpty()),
-            onConfirm = {
-                confirmUnpair = false
-                onUnpair()
-            },
-            onDismiss = { confirmUnpair = false }
-        )
-    }
 }
 
 private class EversenseActionRow(

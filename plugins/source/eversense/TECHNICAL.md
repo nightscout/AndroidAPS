@@ -5,11 +5,11 @@ How the Eversense E3 and 365 driver in this module works: who owns what, how dat
 and what is not known yet. It is not a claim that every transmitter and firmware works.
 
 See the [Eversense user guide](README.md) for the settings and status screens. The pairing wizard is on the plugin's screen.
-The [AAPS 4.1 screenshots](docs/screenshots/4.1/README.md) show the connected status, transmitter alarm editor, glucose history, pairing, calibration, placement, and unpairing.
+The [AAPS 4.1 screenshots](docs/screenshots/4.1/README.md) show the connected status, transmitter alarm editor, glucose history, pairing, calibration, and placement.
 
 ## Status screen and related views
 
-**Manage → CGM → Eversense** opens `EversenseComposeContent`. Its Status tab displays the connection and transmitter rows supplied by `EversenseStatusViewModel`. **Sync now** refreshes the transmitter, and **Transmitter Placement** opens `EversensePlacementScreen`, which shows live signal quality and guidance. **Calibrate transmitter** routes to the shared AAPS calibration form. Pair and Unpair change the Bluetooth pairing. The second tab uses the shared `BgSourceScreen` to show recorded glucose readings and their source.
+**Manage → CGM → Eversense** opens `EversenseComposeContent`. Its Status tab displays the connection and transmitter rows supplied by `EversenseStatusViewModel`. **Sync now** refreshes the transmitter, and **Transmitter Placement** opens `EversensePlacementScreen`, which shows live signal quality and guidance. **Calibrate transmitter** routes to the shared AAPS calibration form. **Pair transmitter** opens the full pairing wizard, including when a transmitter is already paired. The second tab uses the shared `BgSourceScreen` to show recorded glucose readings and their source.
 
 The status, placement, pairing, and transmitter alarm text is defined in the Eversense string resources. Eversense also supplies the transmitter-specific calibration notices. Android and iOS use the shared `EversenseStrings` generated from those resources. Common controls and labels in the glucose and calibration views use the AAPS translations.
 
@@ -43,7 +43,7 @@ and iOS; the platforms add only small parts.
 | Driver | Connection control, one session per Bluetooth link, packets, 365 authentication | `EversenseDriver`, `EversenseSession` |
 | Eversense cloud (DMS) | Sign-in, 365 registration, upload; ktor | `DmsHttpClient`, `EversenseHttp365Util`, `EversenseHttpE3Util` |
 | Pairing | The pairing wizard, what the user has to fix | `EversensePairing`, `EversensePairingViewModel`, `cgmAttention` |
-| Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (not paired, login refused, or the link), label and value rows, the picture, and the transmitter actions at the bottom (including Pair and Unpair) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
+| Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (not paired, login refused, or the link), label and value rows, the picture, and the transmitter actions at the bottom (including Pair transmitter) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
 | Account settings | Expands inline in Eversense settings. Reuses the pairing account form in account-only mode without a Bluetooth scan. | `EversenseAccountSettings`, `EversensePairingViewModel` |
 | Shared AAPS code | Bluetooth, calibration routing and the CGM driver contract | `BleCentral`, `BgSource`, `CgmDriver`, `MasterRecordWriter` |
 
@@ -131,9 +131,9 @@ The wizard asks for the model (E3, 365 USA, 365 other countries), checks the log
 for transmitters for 10 seconds and connects. The scan looks for the Eversense Bluetooth service, as Trio does, not
 for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A device with no name is left out. The
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
-Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Unpair forgets the transmitter and keeps the login.
+Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Selecting a transmitter in the wizard updates the pairing. Opening or leaving the wizard before selecting a transmitter keeps the existing pairing.
 
-**Settings → Eversense** contains the cloud upload switch. The **Eversense account** status row opens the account step of the pairing wizard. The status tab also shows the transmitter alarm limits and the last cloud upload. A refused login points to the account row.
+**Settings → Eversense** contains the cloud upload switch. The **Eversense account** status row opens a modal sign-in form with the two 365 regions. The full pairing wizard also offers the E3 path and can reuse a stored account. The status tab also shows the transmitter alarm limits and the last cloud upload. A refused login points to the account row.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,
   and the cloud upload stays off until an account is added.
