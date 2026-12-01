@@ -137,6 +137,46 @@ class DexcomOnePlusSensorAlertsTest {
         }
     }
 
+    /**
+     * The sensor says its state for a few seconds, then the link closes for five minutes. The state
+     * must hold in between, or its alarm restarts its delay on every round and never rings.
+     */
+    @Test
+    fun aProblemHoldsBetweenTwoRoundsAndIsNotALostSignal() {
+        val alerts = DexcomOnePlusSensorAlerts()
+        alerts.onReading(now)
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.WARMING, message = "Errors", sensorStateCode = 0x12), now + 1_000L)
+        // The link closes: the driver line is about the link, and the state byte is kept.
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.RECONNECTING, message = "waiting_for_next_adv", sensorStateCode = 0x12), now + 20_000L)
+        assertEquals(CgmSensorAlertState.SensorIssue(now + 1_000L), alerts.at(now + 4 * 60_000L))
+        // Long after the last reading it is still the problem the sensor reports, not a lost signal.
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.WARMING, message = "Errors", sensorStateCode = 0x12), now + 5 * 60_000L)
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.RECONNECTING, message = "waiting_for_adv", sensorStateCode = 0x12), now + 6 * 60_000L)
+        assertEquals(CgmSensorAlertState.SensorIssue(now + 1_000L), alerts.at(now + 9 * 60_000L))
+        // The sensor is fine again.
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.READY, message = "Ok", sensorStateCode = 0x06), now + 10 * 60_000L)
+        alerts.onReading(now + 10 * 60_000L)
+        assertEquals(CgmSensorAlertState.Ok, alerts.at(now + 10 * 60_000L + 1_000L))
+        // And a closed link after that is the normal signal rule again.
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.RECONNECTING, message = "waiting_for_next_adv", sensorStateCode = 0x06), now + 11 * 60_000L)
+        assertEquals(CgmSensorAlertState.SignalLost(now + 11 * 60_000L), alerts.at(now + 12 * 60_000L))
+    }
+
+    @Test
+    fun aFailedSensorStaysFailedBetweenTwoRoundsAndAfterTheDriverGaveUp() {
+        val alerts = DexcomOnePlusSensorAlerts()
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 0x19), now)
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.RECONNECTING, message = "waiting_for_next_adv", sensorStateCode = 0x19), now + 20_000L)
+        assertEquals(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), alerts.at(now + 60_000L))
+        // The driver gives up with a line of its own: it is still the sensor that failed.
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.FAILED, message = "ONEPLUS_RECONNECT: gave up", sensorStateCode = 0x19), now + 30 * 60_000L)
+        assertEquals(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), alerts.at(now + 31 * 60_000L))
+        // A problem that is not final does not explain a failure of the driver.
+        val other = DexcomOnePlusSensorAlerts()
+        other.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.FAILED, message = "ONEPLUS_RECONNECT: gave up", sensorStateCode = 0x12), now)
+        assertEquals(CgmSensorAlertState.Failed(CgmSensorFailure.OTHER), other.at(now))
+    }
+
     @Test
     fun anyOtherFailureIsOther() {
         val alerts = DexcomOnePlusSensorAlerts()

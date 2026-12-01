@@ -305,6 +305,46 @@ class DexcomOnePlusStatusStateTest {
         assertEquals(true, DexcomOnePlusStatusState.showsWarmupButton(warming))
     }
 
+    /** The link is closed most of the time. The screen must not say "Sensor OK" in between. */
+    @Test
+    fun aProblemStaysOnTheScreenBetweenTwoRounds() {
+        val fresh = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 2 * MINUTE)
+        val between = input(
+            phase = OnePlusWarmupState.Phase.RECONNECTING,
+            sessionUp = false,
+            driverMessage = "waiting_for_next_adv",
+            sensorStateCode = 0x12,
+            newestGlucose = fresh,
+        )
+        val view = DexcomOnePlusStatusState.build(between, format, actions)
+        assertEquals("dexcom_oneplus_sensor_state_temporary_code(18)", view.overview.statusBanner?.text)
+        assertEquals(StatusLevel.WARNING, view.overview.statusBanner?.level)
+        val row = rows(between).single { it.label == "dexcom_oneplus_row_sensor_state" }
+        assertEquals("dexcom_oneplus_sensor_state_temporary_code(18)", row.value)
+
+        val failed = DexcomOnePlusStatusState.build(between.copy(sensorStateCode = 0x19), format, actions).overview.statusBanner
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(25)", failed?.text)
+        assertEquals(StatusLevel.CRITICAL, failed?.level)
+
+        // "OK" from the last round is not the state of a sensor that is silent now: the normal banner.
+        val ok = DexcomOnePlusStatusState.build(between.copy(sensorStateCode = 0x06), format, actions)
+        assertEquals("dexcom_oneplus_banner_next_reading_in(format_mins(3))", ok.overview.statusBanner?.text)
+        assertTrue(rows(between.copy(sensorStateCode = 0x06)).none { it.label == "dexcom_oneplus_row_sensor_state" })
+    }
+
+    /** A kept problem that is not final must not hide that the driver gave up for another reason. */
+    @Test
+    fun aDriverFailureIsNotHiddenByAKeptProblem() {
+        val gaveUp = input(phase = OnePlusWarmupState.Phase.FAILED, driverMessage = "ONEPLUS_RECONNECT: gave up", sensorStateCode = 0x12)
+        val view = DexcomOnePlusStatusState.build(gaveUp, format, actions)
+        assertEquals("dexcom_oneplus_phase_failed", view.overview.statusBanner?.text)
+        assertTrue(rows(gaveUp).none { it.label == "dexcom_oneplus_row_sensor_state" })
+        // A sensor that failed is still the reason.
+        val sensorFailed = DexcomOnePlusStatusState.build(gaveUp.copy(sensorStateCode = 0x19), format, actions)
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(25)", sensorFailed.overview.statusBanner?.text)
+        assertEquals(StatusLevel.CRITICAL, sensorFailed.overview.statusBanner?.level)
+    }
+
     @Test
     fun theOtherProblemStatesHaveTheirOwnText() {
         fun text(name: String) = DexcomOnePlusStatusState.sensorStateRef(name)?.let { NameResolver.gs(it) }

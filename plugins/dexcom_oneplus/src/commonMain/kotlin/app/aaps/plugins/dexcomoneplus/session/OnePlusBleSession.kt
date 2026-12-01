@@ -305,6 +305,28 @@ internal object OnePlusBleSessionCyclePolicy {
             OnePlusWarmupState.Phase.RECONNECTING -> previousEndsAtMs
         }
 
+    /**
+     * The state byte of the sensor to remember once [state] has been emitted.
+     *
+     * The sensor says its state only while the link is up, a few seconds every five minutes. In
+     * between the driver line is about the link ("waiting for the next round"), and without this
+     * a failed sensor read as "Sensor OK" for the rest of each five minutes. So the last state the
+     * sensor sent holds until it sends another one. It also holds through a failure the phone
+     * concluded on its own: a session that gives up on a failed sensor is still a failed sensor.
+     * A state of the sensor that comes without its byte, and a stopped session, forget it.
+     */
+    fun sensorStateCodeAfter(previousCode: Int?, state: OnePlusWarmupState): Int? =
+        state.sensorStateCode ?: when (state.phase) {
+            OnePlusWarmupState.Phase.PAIRING,
+            OnePlusWarmupState.Phase.CONNECTING,
+            OnePlusWarmupState.Phase.RECONNECTING,
+            OnePlusWarmupState.Phase.FAILED       -> previousCode
+
+            OnePlusWarmupState.Phase.WARMING,
+            OnePlusWarmupState.Phase.READY,
+            OnePlusWarmupState.Phase.IDLE         -> null
+        }
+
     fun applyFailureBudget(preparedPostCollectionAdvertisement: Boolean): Boolean =
         !preparedPostCollectionAdvertisement
 
@@ -586,6 +608,13 @@ class OnePlusBleSessionSkeleton(
      */
     @Volatile
     private var warmupEndsAtEpochMs: Long? = null
+
+    /**
+     * The last state byte the sensor sent, kept between two radio windows. Maintained by
+     * [OnePlusBleSessionCyclePolicy.sensorStateCodeAfter].
+     */
+    @Volatile
+    private var sensorStateCode: Int? = null
 
     /**
      * At least one cycle received real Control traffic (warm-up state or glucose) — the sensor is
@@ -1656,7 +1685,9 @@ class OnePlusBleSessionSkeleton(
             if (cancelled && state.phase != OnePlusWarmupState.Phase.IDLE) return
             val endsAt = OnePlusBleSessionCyclePolicy.warmupDeadlineAfter(warmupEndsAtEpochMs, state)
             warmupEndsAtEpochMs = endsAt
-            warmup = if (state.endsAtEpochMs == null) state.copy(endsAtEpochMs = endsAt) else state
+            val stateCode = OnePlusBleSessionCyclePolicy.sensorStateCodeAfter(sensorStateCode, state)
+            sensorStateCode = stateCode
+            warmup = state.copy(endsAtEpochMs = state.endsAtEpochMs ?: endsAt, sensorStateCode = stateCode)
             warmup
         }
         emitWarmup(published)
@@ -1667,7 +1698,7 @@ class OnePlusBleSessionSkeleton(
         val remaining = OnePlusWarmupClock.resolveRemainingMs(state, Clock.System.now().toEpochMilliseconds())
         OnePlusLog.i(
             "${OnePlusLogMarkers.WARMUP}: [$slot] phase=${state.phase} remainingMs=$remaining " +
-                "msg=${state.message} advSilenceMin=${state.advSilenceMinutes ?: "-"} " +
+                "msg=${state.message} sensorState=${state.sensorStateCode ?: "-"} advSilenceMin=${state.advSilenceMinutes ?: "-"} " +
                 "staleMac=${state.staleMacSuspected}",
         )
         onWarmup(state)

@@ -21,6 +21,9 @@ import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationState
  *   (`OnePlusCalibrationState.sessionOver`) is an end the sensor reports (expired after the usable
  *   time, else ended early). `FAILED` for any other reason (no pairing, refused) is a failure.
  * - `RECONNECTING`: the link is lost, since the first event of that phase.
+ * - A phase of the link (`PAIRING`, `CONNECTING`, `RECONNECTING`) that carries the last state byte
+ *   of the sensor: that state still holds. A failed sensor stays failed and a problem stays a
+ *   problem between two rounds, and it is then not a lost link.
  * - `WARMING` with a calibration state that is not a warm-up
  *   (`OnePlusCalibrationState.reportsProblem`: noise, a calibration request, a temporary problem,
  *   an unknown state): the sensor sends, but no usable value. A sensor issue.
@@ -35,6 +38,9 @@ internal class DexcomOnePlusSensorAlerts {
     private var endedBySensor = false
     private var linkLostSinceMs: Long? = null
     private var issueSinceMs: Long? = null
+
+    /** The sensor reports a problem, so no reading is expected and silence is not a lost signal. */
+    private var sensorExplainsSilence = false
     private var warmupDoneAtMs: Long? = null
     private var lastReadingAtMs: Long? = null
     private var secondSensorReadyAtMs: Long? = null
@@ -55,18 +61,29 @@ internal class DexcomOnePlusSensorAlerts {
     fun onWarmup(state: OnePlusWarmupState, nowMs: Long) {
         val previousWasWarmup = phase == OnePlusWarmupState.Phase.WARMING && !lastWasIssue
         phase = state.phase
-        val calibration = state.message?.let { name -> OnePlusCalibrationState.entries.firstOrNull { it.name == name } }
+        val named = state.message?.let { name -> OnePlusCalibrationState.entries.firstOrNull { it.name == name } }
+        // Between two radio windows the driver line is about the link, and the driver keeps the
+        // last state byte the sensor sent. That state holds until the sensor sends another one:
+        // without it a failed sensor was "failed" for a few seconds every five minutes, and an
+        // episode that short never reaches the delay of its alarm.
+        val kept = if (named == null) state.sensorStateCode?.let { OnePlusCalibrationState.parse(it) } else null
+        val calibration = named ?: kept
+        val linkPhase = state.phase in LINK_PHASES
         failure = null
         endedBySensor = false
-        if (state.phase == OnePlusWarmupState.Phase.FAILED) {
+        if (state.phase == OnePlusWarmupState.Phase.FAILED || linkPhase) {
             when {
-                calibration?.sensorFailed() == true -> failure = CgmSensorFailure.SENSOR_ERROR
-                calibration?.sessionOver() == true  -> endedBySensor = true
-                else                                -> failure = CgmSensorFailure.OTHER
+                calibration?.sensorFailed() == true                -> failure = CgmSensorFailure.SENSOR_ERROR
+                calibration?.sessionOver() == true                 -> endedBySensor = true
+                state.phase == OnePlusWarmupState.Phase.FAILED     -> failure = CgmSensorFailure.OTHER
             }
         }
-        linkLostSinceMs = if (state.phase == OnePlusWarmupState.Phase.RECONNECTING) linkLostSinceMs ?: nowMs else null
-        val issue = state.phase == OnePlusWarmupState.Phase.WARMING && calibration?.reportsProblem() == true
+        val issue = (state.phase == OnePlusWarmupState.Phase.WARMING || linkPhase) && calibration?.reportsProblem() == true
+        // A sensor that says why it sends no value has not lost its signal: the closed link is the
+        // normal gap between two rounds, and "signal lost" would hide what the sensor reports.
+        sensorExplainsSilence = issue
+        linkLostSinceMs =
+            if (state.phase == OnePlusWarmupState.Phase.RECONNECTING && !issue) linkLostSinceMs ?: nowMs else null
         issueSinceMs = if (issue) issueSinceMs ?: nowMs else null
         if (state.phase == OnePlusWarmupState.Phase.READY && previousWasWarmup) warmupDoneAtMs = nowMs
         if (state.phase == OnePlusWarmupState.Phase.WARMING && !issue) warmupDoneAtMs = null
@@ -77,6 +94,7 @@ internal class DexcomOnePlusSensorAlerts {
     fun onReading(timestampMs: Long) {
         if (timestampMs > (lastReadingAtMs ?: Long.MIN_VALUE)) lastReadingAtMs = timestampMs
         issueSinceMs = null
+        sensorExplainsSilence = false
     }
 
     /**
@@ -105,6 +123,7 @@ internal class DexcomOnePlusSensorAlerts {
         endedBySensor = false
         linkLostSinceMs = null
         issueSinceMs = null
+        sensorExplainsSilence = false
         warmupDoneAtMs = null
         lastReadingAtMs = null
         lastWatchReadingAtMs = null
@@ -156,7 +175,7 @@ internal class DexcomOnePlusSensorAlerts {
             expiresAtMs = expiresAtMs,
             linkLostSinceMs = linkLost,
             lastReadingAtMs = lastReading,
-            readingExpected = phase !in SILENCE_EXPECTED,
+            readingExpected = phase !in SILENCE_EXPECTED && !sensorExplainsSilence,
             issueSinceMs = issueSinceMs,
             secondSensorReadyAtMs = secondSensorReadyAtMs,
             warmupDoneAtMs = warmupDoneAtMs,
@@ -169,5 +188,12 @@ internal class DexcomOnePlusSensorAlerts {
 
         /** Phases in which no reading comes on purpose, so silence is not a lost signal. */
         private val SILENCE_EXPECTED = setOf(OnePlusWarmupState.Phase.WARMING, OnePlusWarmupState.Phase.PAIRING)
+
+        /** Phases in which the phone works on the link, and the sensor says nothing new. */
+        private val LINK_PHASES = setOf(
+            OnePlusWarmupState.Phase.PAIRING,
+            OnePlusWarmupState.Phase.CONNECTING,
+            OnePlusWarmupState.Phase.RECONNECTING,
+        )
     }
 }

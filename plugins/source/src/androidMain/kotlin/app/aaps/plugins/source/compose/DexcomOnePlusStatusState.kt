@@ -210,7 +210,7 @@ object DexcomOnePlusStatusState {
             ?.let { it.timestamp >= startedAt } == true
         // A sensor that reports a problem is not warming up, and the warm-up screen has no clock for it.
         val warming = input.phase == OnePlusWarmupState.Phase.WARMING &&
-            sensorProblemRef(input.driverMessage, input.sensorStateCode) == null
+            sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase) == null
         return input.phase == OnePlusWarmupState.Phase.PAIRING ||
             warming ||
             input.phase == OnePlusWarmupState.Phase.FAILED ||
@@ -296,7 +296,7 @@ object DexcomOnePlusStatusState {
         if (input.bluetoothOff) {
             return StatusBanner(text = rh.gs(SourceStrings.dexcom_oneplus_bluetooth_off), level = StatusLevel.WARNING)
         }
-        val sensorProblem = sensorProblemRef(input.driverMessage, input.sensorStateCode)
+        val sensorProblem = sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase)
         val text = when {
             // What the sensor itself says is wrong, before the name of the phase: a failed sensor
             // must not read as "Warming up" or as a bare "Failed".
@@ -317,7 +317,16 @@ object DexcomOnePlusStatusState {
             left != null                                  -> rh.gs(SourceStrings.dexcom_oneplus_banner_left_next_reading_due, left)
             else                                          -> rh.gs(SourceStrings.dexcom_oneplus_banner_next_reading_due)
         }
-        return StatusBanner(text = text, level = if (inGrace && level == StatusLevel.NORMAL) StatusLevel.WARNING else level)
+        return StatusBanner(
+            text = text,
+            level = when {
+                // The colour follows the text: orange for a problem, red for a sensor that has failed
+                // or ended. Between two radio windows the phase alone would make it green.
+                sensorProblem != null                      -> sensorStateLevel(input.driverMessage, input.sensorStateCode, input.phase)
+                inGrace && level == StatusLevel.NORMAL     -> StatusLevel.WARNING
+                else                                       -> level
+            },
+        )
     }
 
     /** "3 min ago", or "Just now" under a minute. */
@@ -401,12 +410,12 @@ object DexcomOnePlusStatusState {
         }
         // The sensor's own state when the driver line holds one, else the last driver message.
         // No row at all when the driver has said nothing, or only that a normal round goes on.
-        val sensorState = sensorStateRef(input.driverMessage, input.sensorStateCode)
+        val sensorState = sensorStateRef(input.driverMessage, input.sensorStateCode, input.phase)
         if (sensorState != null) {
             rows += PumpInfoRow(
                 label = rh.gs(SourceStrings.dexcom_oneplus_row_sensor_state),
                 value = rh.gs(sensorState),
-                level = sensorStateLevel(input.driverMessage),
+                level = sensorStateLevel(input.driverMessage, input.sensorStateCode, input.phase),
             )
         } else if (!input.driverMessage.isNullOrBlank() && !DexcomOnePlusUiLabels.isRoutineMessage(input.driverMessage)) {
             rows += PumpInfoRow(
@@ -470,8 +479,8 @@ object DexcomOnePlusStatusState {
      * @param stateCode the state byte the driver read. Needed for a state without a name
      *   ([OnePlusCalibrationState.Other]); a named state has its own number.
      */
-    fun sensorStateRef(driverMessage: String?, stateCode: Int? = null): TextRef? {
-        val state = OnePlusCalibrationState.entries.firstOrNull { it.name == driverMessage } ?: return null
+    fun sensorStateRef(driverMessage: String?, stateCode: Int? = null, phase: OnePlusWarmupState.Phase? = null): TextRef? {
+        val state = sensorState(driverMessage, stateCode, phase) ?: return null
         val code = stateCode ?: state.value
         return when (state) {
             OnePlusCalibrationState.Ok                        -> SourceStrings.dexcom_oneplus_sensor_state_ok
@@ -518,14 +527,39 @@ object DexcomOnePlusStatusState {
      * [sensorStateRef] when the sensor says something is wrong, else null: it has failed, its
      * session is over, or it reports a problem. Shown in the banner, in place of the phase name.
      */
-    fun sensorProblemRef(driverMessage: String?, stateCode: Int?): TextRef? {
-        val state = OnePlusCalibrationState.entries.firstOrNull { it.name == driverMessage } ?: return null
-        if (!state.failed() && !state.reportsProblem()) return null
-        return sensorStateRef(driverMessage, stateCode)
+    fun sensorProblemRef(driverMessage: String?, stateCode: Int?, phase: OnePlusWarmupState.Phase? = null): TextRef? {
+        val state = sensorState(driverMessage, stateCode, phase) ?: return null
+        if (!saysSomethingIsWrong(state)) return null
+        return sensorStateRef(driverMessage, stateCode, phase)
     }
 
-    private fun sensorStateLevel(driverMessage: String?): StatusLevel {
-        val state = OnePlusCalibrationState.entries.firstOrNull { it.name == driverMessage } ?: return StatusLevel.UNSPECIFIED
+    private fun saysSomethingIsWrong(state: OnePlusCalibrationState): Boolean = state.failed() || state.reportsProblem()
+
+    /**
+     * The state of the sensor the screen goes by.
+     *
+     * While the link is up it is the one the driver line names. Between two radio windows the
+     * line is about the link, and the driver keeps the last state byte the sensor sent
+     * ([stateCode]). That one counts only when it says something is wrong: a failed sensor stays
+     * failed until it says something else, but "OK" from five minutes ago is not shown as the
+     * state of a sensor that is silent now.
+     *
+     * After a failure the phone concluded on its own ([phase] is FAILED and the line is not a
+     * sensor state), only a kept state that is final counts. A kept "temporary problem" must not
+     * hide that the driver has given up for another reason.
+     */
+    private fun sensorState(
+        driverMessage: String?,
+        stateCode: Int?,
+        phase: OnePlusWarmupState.Phase?,
+    ): OnePlusCalibrationState? =
+        OnePlusCalibrationState.entries.firstOrNull { it.name == driverMessage }
+            ?: stateCode?.let { OnePlusCalibrationState.parse(it) }?.takeIf { kept ->
+                if (phase == OnePlusWarmupState.Phase.FAILED) kept.failed() else saysSomethingIsWrong(kept)
+            }
+
+    private fun sensorStateLevel(driverMessage: String?, stateCode: Int?, phase: OnePlusWarmupState.Phase?): StatusLevel {
+        val state = sensorState(driverMessage, stateCode, phase) ?: return StatusLevel.UNSPECIFIED
         return when {
             state == OnePlusCalibrationState.Ok -> StatusLevel.NORMAL
             state.failed() ||
