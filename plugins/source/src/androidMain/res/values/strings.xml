@@ -206,6 +206,7 @@
     <string name="dexcom_oneplus_phase_warming">Warming up</string>
     <string name="dexcom_oneplus_phase_ready">Active</string>
     <string name="dexcom_oneplus_phase_failed">Failed</string>
+    <string name="dexcom_oneplus_phase_sensor_problem">Sensor problem</string>
     <string name="dexcom_oneplus_warmup_countdown_unknown">—</string>
     <string name="dexcom_oneplus_warmup_local_fallback_note">This is the app\'s own timer of about 30 minutes, because the sensor has not sent the time left yet.</string>
     <string name="dexcom_oneplus_warmup_connecting_note">Connecting over Bluetooth. Keep the app open and stay close to the sensor. If your phone asks to pair, accept it. This can take up to a minute.</string>
