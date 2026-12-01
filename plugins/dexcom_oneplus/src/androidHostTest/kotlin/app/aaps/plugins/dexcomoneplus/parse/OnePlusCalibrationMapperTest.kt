@@ -82,6 +82,26 @@ class OnePlusCalibrationMapperTest {
     }
 
     @Test
+    fun `a driver line stands for the state it names, else for the kept state byte`() {
+        val named = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 0x19)
+        assertThat(OnePlusCalibrationState.of(named)).isEqualTo(OnePlusCalibrationState.SensorFailed7)
+
+        // Between two radio windows the line is about the link, and only the byte is left.
+        val kept = OnePlusWarmupState(
+            phase = OnePlusWarmupState.Phase.RECONNECTING,
+            message = "waiting_for_next_adv",
+            sensorStateCode = 0x12,
+        )
+        assertThat(OnePlusCalibrationState.of(kept)).isEqualTo(OnePlusCalibrationState.Errors)
+
+        val unknownByte = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.RECONNECTING, sensorStateCode = 0x1f)
+        assertThat(OnePlusCalibrationState.of(unknownByte)).isEqualTo(OnePlusCalibrationState.Other)
+
+        val linkOnly = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.CONNECTING, message = "connecting")
+        assertThat(OnePlusCalibrationState.of(linkOnly)).isNull()
+    }
+
+    @Test
     fun `a 15-day sensor counts its warm-up from its own length`() {
         // 40 min into a 62 min warm-up: past the 30 min default, still 22 min to go.
         val s = OnePlusCalibrationMapper.toWarmupState(

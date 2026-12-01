@@ -53,6 +53,9 @@ enum class PromotionRejectReason {
 
     /** Early promotion asked, but the staging sensor has not sent a recent reading. */
     STAGING_NO_RECENT_GLUCOSE,
+
+    /** The staging sensor says it has failed, or that its session is over. It cannot come back. */
+    STAGING_SENSOR_FAILED,
 }
 
 /**

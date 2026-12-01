@@ -57,6 +57,8 @@ data class DexcomOnePlusStatusInput(
     val stagingConnecting: Boolean = false,
     /** The state byte the sensor sent with [driverMessage], or null when the line is not a sensor state. */
     val sensorStateCode: Int? = null,
+    /** The last line of the pre-soak driver, or null: no pre-soak sensor, or it has said nothing yet. */
+    val stagingSensor: OnePlusWarmupState? = null,
 )
 
 /** What the plugin knows about the sensor in use. Plain data, read from the slot store. */
@@ -137,6 +139,16 @@ data class DexcomOnePlusStagingCard(
      * warm-up is not known before the first answer. Set only while [state] is [StagingState.WARMUP].
      */
     val connecting: Boolean = false,
+    /**
+     * What the pre-soak sensor says is wrong, with its state number, or null when it reports
+     * nothing wrong. The same text as for the sensor in use.
+     */
+    val sensorProblem: TextRef? = null,
+    /**
+     * The pre-soak sensor has failed or its session is over, so it cannot come back. No switch is
+     * offered then. False for a problem the sensor can come back from.
+     */
+    val sensorOver: Boolean = false,
 )
 
 /**
@@ -616,8 +628,15 @@ object DexcomOnePlusStatusState {
     private fun stagingCard(input: DexcomOnePlusStatusInput): DexcomOnePlusStagingCard {
         val evidence = input.stagingEvidence
         val fresh = DexcomOnePlusStaging.readingFreshForPromotion(evidence?.lastValueAtEpochMs, input.nowMs)
+        val sensor = input.stagingSensor.takeIf { input.stagingState != StagingState.ABSENT }
+        val sensorProblem = sensor?.let { sensorProblemRef(it.message, it.sensorStateCode, it.phase) }
+        // The same rule as the plugin uses to refuse the switch.
+        val sensorOver = sensor?.let { OnePlusCalibrationState.of(it) }?.failed() == true
         val promote = when {
             input.stagingState == StagingState.ABSENT -> DexcomOnePlusPromoteOffer.NONE
+            // A sensor that has failed or ended cannot come back. For up to thirty minutes after the
+            // failure its last reading is still fresh, so the checks below would still offer it.
+            sensorOver                                -> DexcomOnePlusPromoteOffer.NONE
             // A silent sensor must not be offered: promoting it would drop the one that feeds the loop.
             input.stagingState == StagingState.READY && fresh -> DexcomOnePlusPromoteOffer.NORMAL
             // The way out when the production sensor stops before the soak ends - see canPromoteEarly.
@@ -630,7 +649,9 @@ object DexcomOnePlusStatusState {
         }
         val needsReconnect = input.stagingState != StagingState.ABSENT &&
             input.stagingState != StagingState.WARMUP &&
-            !fresh
+            !fresh &&
+            // A sensor that is over will not connect again; the card says what it reported.
+            !sensorOver
         val connecting = input.stagingConnecting && input.stagingState == StagingState.WARMUP
         return DexcomOnePlusStagingCard(
             state = input.stagingState,
@@ -641,6 +662,8 @@ object DexcomOnePlusStatusState {
             needsReconnect = needsReconnect,
             warmupEndsAtMs = input.stagingWarmupEndsAtMs.takeIf { input.stagingState == StagingState.WARMUP && !connecting },
             connecting = connecting,
+            sensorProblem = sensorProblem,
+            sensorOver = sensorOver,
         )
     }
 
@@ -662,6 +685,7 @@ object DexcomOnePlusStatusState {
             PromotionRejectReason.STAGING_NOT_SETTLED       -> SourceStrings.dexcom_oneplus_staging_promote_rejected_not_settled
             PromotionRejectReason.STAGING_NO_VALID_GLUCOSE  -> SourceStrings.dexcom_oneplus_staging_promote_rejected_no_glucose
             PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE -> SourceStrings.dexcom_oneplus_staging_promote_rejected_no_recent_glucose
+            PromotionRejectReason.STAGING_SENSOR_FAILED     -> SourceStrings.dexcom_oneplus_staging_promote_rejected_sensor_failed
         }
     }
 }
