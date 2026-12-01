@@ -357,6 +357,10 @@ class DexcomOnePlusStatusStateTest {
         assertEquals("dexcom_oneplus_sensor_state_transmitter_code(17)", text("TransmitterProblem"))
         assertEquals("dexcom_oneplus_sensor_state_calibration_problem_code(8)", text("CalibrationConfused1"))
         assertEquals("dexcom_oneplus_sensor_state_failed_code(30)", text("SensorFailed11"))
+        // Only state 27 is a failed transmitter. 28 and 29 are a failed sensor, like 25.
+        assertEquals("dexcom_oneplus_sensor_state_transmitter_failed_code(27)", text("SensorFailed8"))
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(28)", text("SensorFailed9"))
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(29)", text("SensorFailed10"))
         assertEquals("dexcom_oneplus_sensor_state_stopped", text("SensorStopped2"))
         assertEquals("dexcom_oneplus_calibration_state_needs", text("NeedsDifferentCalibration"))
         // Without the number there is nothing to tell.
