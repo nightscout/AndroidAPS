@@ -349,9 +349,13 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `deactivation cancels all delivery first for a running pod`() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
+        var deactivated = false
+        whenever(podStateManager.isPodKaput).thenAnswer { deactivated }
         val sentCommands = mutableListOf<Command>()
         whenever(bleManager.sendCommand(any(), any())).thenAnswer {
-            sentCommands += it.getArgument<Command>(0)
+            val command = it.getArgument<Command>(0)
+            sentCommands += command
+            if (command is DeactivateCommand) deactivated = true
             Observable.empty<PodEvent>()
         }
 
@@ -363,6 +367,74 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(cancelAll.toString()).contains("deliveryType=ALL")
         assertThat(cancelAll.toString()).contains("beepType=SILENT")
         assertThat(sentCommands[1]).isInstanceOf(DeactivateCommand::class.java)
+    }
+
+    @Test
+    fun `deactivation reads and saves an existing fault before deactivating`() = runBlocking {
+        val alarm = AlarmType.ALARM_OCCLUDED
+        val description = "Pod Fault: 020 $alarm"
+        var deactivated = false
+        var faultRead = false
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.podStatus).thenAnswer { if (deactivated) PodStatus.DEACTIVATED else PodStatus.ALARM }
+        whenever(podStateManager.alarmType).thenAnswer { if (faultRead) alarm else null }
+        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(description)
+        val sentCommands = mutableListOf<Command>()
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            sentCommands += command
+            if (command is GetStatusCommand) {
+                assertThat(deactivated).isFalse()
+                assertThat(it.arguments[1]).isEqualTo(AlarmStatusResponse::class)
+                faultRead = true
+            }
+            if (command is DeactivateCommand) deactivated = true
+            Observable.empty<PodEvent>()
+        }
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result!!.success).isTrue()
+        assertThat(sentCommands).hasSize(2)
+        assertThat(sentCommands[0]).isInstanceOf(GetStatusCommand::class.java)
+        assertThat(sentCommands[1]).isInstanceOf(DeactivateCommand::class.java)
+        val order = inOrder(bleManager, pumpSync, podStateManager)
+        order.verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class))
+        order.verify(pumpSync).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("12345"))
+        order.verify(bleManager).sendCommand(argThat { this is DeactivateCommand }, any())
+        order.verify(podStateManager).reset()
+    }
+
+    @Test
+    fun `failed deactivation still reads a newly reported fault`() {
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isSuspended).thenReturn(true)
+        var faulted = false
+        whenever(podStateManager.isPodKaput).thenAnswer { faulted }
+        whenever(podStateManager.podStatus).thenAnswer { if (faulted) PodStatus.ALARM else PodStatus.RUNNING_ABOVE_MIN_VOLUME }
+        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        val sentCommands = mutableListOf<Command>()
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            sentCommands += command
+            if (command is DeactivateCommand) {
+                faulted = true
+                Observable.error<PodEvent>(RuntimeException("deactivation failed"))
+            } else {
+                Observable.empty<PodEvent>()
+            }
+        }
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result!!.success).isFalse()
+        assertThat(sentCommands).hasSize(2)
+        assertThat(sentCommands[0]).isInstanceOf(DeactivateCommand::class.java)
+        assertThat(sentCommands[1]).isInstanceOf(GetStatusCommand::class.java)
+        verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class))
+        verify(bleManager, never()).removeBond()
+        verify(podStateManager, never()).reset()
     }
 
     @ParameterizedTest

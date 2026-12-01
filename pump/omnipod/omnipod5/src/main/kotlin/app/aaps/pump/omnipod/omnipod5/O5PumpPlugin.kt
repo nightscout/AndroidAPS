@@ -1700,6 +1700,8 @@ class O5PumpPlugin @Inject constructor(
                 }
             }
 
+            // Read any existing fault before deactivation, while the pod can still answer.
+            reportPodFault()
             val cmd = DeactivateCommand.Builder()
                 .setUniqueId(requirePodId())
                 .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
@@ -1707,7 +1709,6 @@ class O5PumpPlugin @Inject constructor(
                 .build()
             bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
             val podSerial = serialNumber()
-            reportPodFault()
             bleManager.removeBond()
             podStateManager.reset()
             history.recordSuccess(OmnipodCommandType.DEACTIVATE_POD)
