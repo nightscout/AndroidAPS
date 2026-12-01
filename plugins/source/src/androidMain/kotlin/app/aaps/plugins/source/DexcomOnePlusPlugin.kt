@@ -1530,7 +1530,8 @@ class DexcomOnePlusPlugin @Inject constructor(
         refreshStagingState()
         aapsLogger.info(
             LTag.BGSOURCE,
-            "DEXCOM_ONEPLUS_STAGING: warmup phase=${state.phase} warmupDone=$stagingWarmupDone",
+            "DEXCOM_ONEPLUS_STAGING: warmup phase=${state.phase} warmupDone=$stagingWarmupDone " +
+                "msg=${state.message} sensorState=${state.sensorStateCode}",
         )
     }
 

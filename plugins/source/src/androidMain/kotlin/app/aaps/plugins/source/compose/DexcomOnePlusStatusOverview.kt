@@ -313,7 +313,8 @@ private fun ColumnScope.StagingDetails(
             label = stringResource(SourceStrings.dexcom_oneplus_staging_last_label),
             value = stringResource(SourceStrings.dexcom_oneplus_reading_at, formatGlucose(lastValue), formatTime(lastAt)),
         )
-    } else {
+    } else if (!card.sensorOver) {
+        // Not for a sensor that is over: "still warming up" would speak against the line above.
         Text(
             text = stringResource(
                 if (card.connecting) SourceStrings.dexcom_oneplus_staging_connecting
