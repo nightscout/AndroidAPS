@@ -96,6 +96,7 @@ class DanaRSPlugin(
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val blePreCheck: BlePreCheck,
     private val bolusProgressData: BolusProgressData,
+    private val pumpSync: PumpSync,
     notificationManager: NotificationManager
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
@@ -180,12 +181,17 @@ class DanaRSPlugin(
     }
 
     fun changePump() {
+        val wasPaired = mDeviceName.isNotEmpty()
         mDeviceAddress = preferences.get(DanaStringNonKey.MacAddress)
         mDeviceName = preferences.get(DanaStringNonKey.RsName)
         danaPump.serialNumber = preferences.get(DanaStringNonKey.RsName)
         danaPump.reset()
         if (isConfigured())
             pluginScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.device_changed)) }
+        // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9). Off the main
+        // thread, as connectNewPump waits for the database.
+        else if (wasPaired)
+            pluginScope.launch { pumpSync.connectNewPump() }
     }
 
     override fun connect(reason: String) {
@@ -250,12 +256,18 @@ class DanaRSPlugin(
 
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         val result = pumpEnactResultProvider()
+        // Not read since the app start: read the pump first, the queue has connected for this write. Refused without a
+        // read, the write saved no EffectiveProfileSwitch, KeepAlive then asked only for the profile again and never for
+        // a status read, and the pump was never read.
+        if (!isInitialized()) danaRSService?.readPumpStatus()
         if (!isInitialized()) {
             aapsLogger.error("setNewBasalProfile not initialized")
-            // Not initialized yet — deferred, not a genuine error; re-pushed on reconnect. success=true keeps it
-            // out of the central failure alarm; enacted stays false so nothing is shown. Profile-set notifications
+            // Still not initialized after the read: nothing was written. success=false, so no EffectiveProfileSwitch is
+            // saved for a profile the pump does not run (#5487). cancelled=true keeps it quiet: it is not a failed write,
+            // and KeepAlive sends the profile again while the requested switch is not running. Profile-set notifications
             // (OK / clear-failed) are owned centrally by CommandQueueImplementation.onProfileChanged.
-            result.success = true
+            result.success = false
+            result.cancelled = true
             result.comment = rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)
             return result
         }
@@ -378,7 +390,7 @@ class DanaRSPlugin(
         var percentRate = 0
         // Any basal less than 0.10u/h will be dumped once per hour, not every 4 minutes. So if it's less than .10u/h, set a zero temp.
         if (absoluteRate >= 0.10) {
-            percentRate = java.lang.Double.valueOf(absoluteRate / baseBasalRate.cU * 100).toInt()
+            percentRate = DanaPump.tempBasalPercent(absoluteRate, baseBasalRate.cU)
         } else {
             aapsLogger.debug(LTag.PUMP, "setTempBasalAbsolute: Requested basal < 0.10u/h. Setting 0u/h (doLowTemp || doHighTemp)")
         }
@@ -571,11 +583,13 @@ class DanaRSPlugin(
     override suspend fun cancelExtendedBolus(): PumpEnactResult {
         if (danaPump.isExtendedInProgress) {
             danaRSService?.extendedBolusStop()
-            aapsLogger.debug(LTag.PUMP, "cancelExtendedBolus: Failed")
+            // It said "Failed" and gave the text of a failed cancel also when the pump had stopped it.
+            val stopped = !danaPump.isExtendedInProgress
+            aapsLogger.debug(LTag.PUMP, "cancelExtendedBolus: ${if (stopped) "OK" else "Failed"}")
             return pumpEnactResultProvider()
-                .success(!danaPump.isExtendedInProgress)
+                .success(stopped)
                 .enacted(true)
-                .comment(app.aaps.core.ui.R.string.canceling_eb_failed)
+                .comment(if (stopped) app.aaps.core.ui.R.string.ok else app.aaps.core.ui.R.string.canceling_eb_failed)
         } else {
             aapsLogger.debug(LTag.PUMP, "cancelExtendedBolus: OK")
             return pumpEnactResultProvider()

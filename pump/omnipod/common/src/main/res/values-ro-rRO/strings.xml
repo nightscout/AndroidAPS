@@ -3,8 +3,8 @@
     <!-- Omnipod - Pod Management -->
     <string name="omnipod_common_pod_management_button_activate_pod">Activați pompa</string>
     <string name="omnipod_common_pod_management_button_deactivate_pod">Dezactivați pompa</string>
-    <string name="omnipod_common_pod_management_button_discard_pod">Renunțați la pompă</string>
-    <string name="omnipod_common_pod_management_discard_pod_confirmation">Dacă renunțați la pompă, nu veți mai putea să comunicați cu ea. Ar trebui să faceți acest lucru doar atunci când toate comunicațiile cu pompa eșuează în mod persistent. Dacă mai puteți comunica cu pompa, vă rugăm să folosiți opțiunea <b>Dezactivați pompa</b>.\n\nDacă doriți să continuați, vă rugăm să vă asigurați că îndepărtați pompa de pe corpul dumneavoastră!</string>
+    <string name="omnipod_common_pod_management_button_discard_pod">Eliminați pompa</string>
+    <string name="omnipod_common_pod_management_discard_pod_confirmation">Dacă eliminați pompa, nu veți mai putea să comunicați cu ea. Ar trebui să faceți acest lucru doar atunci când toate comunicațiile cu pompa eșuează în mod persistent. Dacă mai puteți comunica cu pompa, vă rugăm să folosiți opțiunea <b>Dezactivați pompa</b>.\n\nDacă doriți să continuați, vă rugăm să vă asigurați că îndepărtați pompa de pe corpul dumneavoastră!</string>
     <string name="omnipod_common_pod_management_button_play_test_beep">Redați semnalul sonor de test</string>
     <string name="omnipod_common_pod_management_button_pod_history">Istoric pompă</string>
     <!-- Omnipod - Error -->
@@ -26,7 +26,7 @@
     <string name="omnipod_common_error_failed_to_verify_activation_progress">A eșuat verificarea progresului activării. Vă rugăm să reîncercați.</string>
     <string name="omnipod_common_error_pod_suspended">Pompă suspendată</string>
     <string name="omnipod_common_error_failed_to_play_test_beep">Nu s-a reușit redarea semnalului sonor de test</string>
-    <string name="omnipod_common_error_time_out_of_sync">Timpul de pe pompă nu este sincronizat. Vă rugăm să actualizați timpul din secțiunea Omnipod.</string>
+    <string name="omnipod_common_error_time_out_of_sync">Ora de pe pompă nu este sincronizată. Vă rugăm să actualizați ora pe ecranul pompei.</string>
     <string name="omnipod_common_error_unexpected_exception">A apărut o eroare neașteptată. Vă rugăm să o raportați! (%1$s: %2$s).</string>
     <!-- Omnipod - Confirmation -->
     <string name="omnipod_common_confirmation_expiration_alerts_updated">Setările pentru alarme au fost actualizate în pompă.</string>
@@ -74,14 +74,14 @@
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_text">Pompa a fost dezactivată.\n\nVă rugăm să scoateți pompa de pe corp și să o reciclați.</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pompă eliminată</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Starea pompei a fost eliminată. Administrarea insulinei nu a fost suspendată deoarece pompa nu a fost dezactivată corespunzător!\n\nVă rugăm să eliminați pompa de pe corp și să o reciclați.</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Dacă renunțați la pompă, nu veți mai putea comunica cu aceasta. Ar trebui să faceți acest lucru doar atunci când orice comunicare cu pompa eșuează în mod persistent. Sigur doriți să renunțați la această pompă?</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Renunțați la pompă</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Dacă eliminați pompa, nu veți mai putea comunica cu aceasta. Ar trebui să faceți acest lucru doar atunci când orice comunicare cu pompa eșuează în mod persistent. Sigur doriți să eliminați această pompă?</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Eliminați pompa</string>
     <!-- Omnipod - Preferences -->
     <string name="omnipod_common_preferences_bolus_beeps_enabled">Semnal sonor pentru bolus activat</string>
     <string name="omnipod_common_preferences_basal_beeps_enabled">Semnal sonor pentru bazală activat</string>
     <string name="omnipod_common_preferences_smb_beeps_enabled">Semnal sonor pentru SMB activat</string>
     <string name="omnipod_common_preferences_tbr_beeps_enabled">Semnal sonor pentru RBT activat</string>
-    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Afișați buton de Suspendare Administrare în secțiunea Omnipod</string>
+    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Afișați butonul Suspendare administrare pe ecranul pompei</string>
     <string name="omnipod_common_preferences_time_change_enabled">Detectare oră de vară/fus orar activată</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled">Memento de expirare activat</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled_summary">Când este activat, pompa va emite un semnal sonor când timpul specificat va fi atins</string>
@@ -142,7 +142,7 @@
     <string name="omnipod_common_cmd_cancel_bolus">Anulați Bolus</string>
     <string name="omnipod_common_cmd_set_tbr">Setați RBT</string>
     <string name="omnipod_common_cmd_cancel_tbr_by_driver">Anulați RBT</string>
-    <string name="omnipod_common_cmd_discard_pod">Renunțați la pompă</string>
+    <string name="omnipod_common_cmd_discard_pod">Eliminați pompa</string>
     <string name="omnipod_common_cmd_get_pod_status">Citiți Stare Pompă</string>
     <string name="omnipod_common_cmd_set_time">Setați timpul</string>
     <string name="omnipod_common_cmd_configure_alerts">Configurați Alerte</string>
