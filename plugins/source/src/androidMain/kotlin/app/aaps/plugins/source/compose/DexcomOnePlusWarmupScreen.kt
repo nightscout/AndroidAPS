@@ -301,10 +301,15 @@ private fun RingCenter(model: WarmupUiModel) {
 
 @Composable
 private fun StateChips(model: WarmupUiModel) {
+    // A sensor that sends, but reports a problem, has the phase of a warm-up. The chip must not
+    // call it one. A failure keeps its own word.
+    val sensorProblem = model.state.phase != OnePlusWarmupState.Phase.FAILED &&
+        DexcomOnePlusStatusState.sensorProblemRef(model.state.message, model.state.sensorStateCode, model.state.phase) != null
     Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
         CgmStateChip(
             state = model.state.phase.toUiState(),
-            label = DexcomOnePlusUiLabels.phaseLabel(model.state.phase),
+            label = if (sensorProblem) stringResource(SourceStrings.dexcom_oneplus_phase_sensor_problem)
+            else DexcomOnePlusUiLabels.phaseLabel(model.state.phase),
         )
         CgmStateChip(
             state = if (model.sessionUp) CgmUiState.Ready else CgmUiState.Waiting,
@@ -392,7 +397,9 @@ private fun ColumnScope.WarmupDetails(
             )
         }
 
-        else                            -> {
+        // Not for a sensor that reports a problem: "wait until warm-up finishes" would promise an
+        // end that this state does not have. The card above says what the sensor reports.
+        else                            -> if (sensorProblem == null) {
             Text(
                 text = stringResource(SourceStrings.dexcom_oneplus_warmup_no_loop_bg),
                 style = MaterialTheme.typography.bodyMedium,
