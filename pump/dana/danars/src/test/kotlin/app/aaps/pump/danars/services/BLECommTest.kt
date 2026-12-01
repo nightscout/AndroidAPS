@@ -14,7 +14,8 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.dana.DanaPump
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.alerts.DanaAlertKind
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
@@ -48,6 +49,7 @@ class BLECommTest : TestBase() {
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var dateUtil: DateUtil
     @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var danaRSPacket: DanaRSPacket
     @Mock lateinit var configBuilder: ConfigBuilder
@@ -84,7 +86,7 @@ class BLECommTest : TestBase() {
             configBuilder,
             notificationManager,
             bleTransport,
-            DanaRSAlarmReporter(rh, notificationManager, pumpSync, danaPump)
+            danaAlerts
         )
 
         `when`(rh.gs(anyInt())).thenReturn("test")
@@ -320,24 +322,39 @@ class BLECommTest : TestBase() {
      */
     @Test
     fun danaI2PumpErrorShowsTheErrorAndKeepsThePairing() {
-        whenever(rh.gs(R.string.occlusion)).thenReturn("Occlusion")
+        whenever(rh.gs(DanaAlertKind.OCCLUSION.title)).thenReturn("Occlusion")
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpReply(0x02))
 
         bleComm.onCharacteristicChanged(framedPacket())
 
         verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "Occlusion"))
         verify(danaRSPlugin, never()).clearPairing()
+        verify(danaAlerts).alarm(DanaAlertKind.OCCLUSION, null)
     }
 
     @Test
     fun olderPumpErrorWithoutErrorByteStillShowsPumpError() {
-        whenever(rh.gs(R.string.pumperror)).thenReturn("Pump Error")
+        whenever(rh.gs(DanaAlertKind.PUMP_ERROR.title)).thenReturn("Pump Error")
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpReply())
 
         bleComm.onCharacteristicChanged(framedPacket())
 
         verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "Pump Error"))
         verify(danaRSPlugin, never()).clearPairing()
+        verify(danaAlerts).alarm(DanaAlertKind.PUMP_ERROR, null)
+    }
+
+    /** Each flag set in the Dana-i2 error byte is an alarm; the first one names the error. */
+    @Test
+    fun eachErrorFlagIsAnAlarm() {
+        whenever(rh.gs(DanaAlertKind.OCCLUSION.title)).thenReturn("Occlusion")
+        whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpReply(0x22))
+
+        bleComm.onCharacteristicChanged(framedPacket())
+
+        verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "Occlusion"))
+        verify(danaAlerts).alarm(DanaAlertKind.OCCLUSION, null)
+        verify(danaAlerts).alarm(DanaAlertKind.SHUTDOWN, null)
     }
 
     /** The empty answer `02 00` to the pump check, as a real Dana-i2 gives it after an unfinished handshake (#5571). */

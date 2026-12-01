@@ -6,7 +6,7 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.ui.UiInteraction
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.danars.DanaRSPlugin
@@ -36,7 +36,7 @@ class DanaRSServiceTest : TestBaseWithProfile() {
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var danaRSPlugin: DanaRSPlugin
     @Mock lateinit var danaPump: DanaPump
-    @Mock lateinit var uiInteraction: UiInteraction
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var bleComm: BLEComm
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
@@ -66,7 +66,7 @@ class DanaRSServiceTest : TestBaseWithProfile() {
         danaRSService.danaRSPlugin = danaRSPlugin
         danaRSService.danaPump = danaPump
         danaRSService.activePlugin = activePlugin
-        danaRSService.uiInteraction = uiInteraction
+        danaRSService.danaAlerts = danaAlerts
         danaRSService.bleComm = bleComm
         danaRSService.pumpSync = pumpSync
         danaRSService.dateUtil = dateUtil

@@ -5,15 +5,11 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
-import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -31,7 +27,6 @@ import app.aaps.core.interfaces.rx.events.EventAppExit
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -39,6 +34,7 @@ import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.dana.DanaPump
 import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.pump.dana.R
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.events.EventDanaRNewStatus
 import app.aaps.pump.dana.keys.DanaIntKey
@@ -108,8 +104,7 @@ class DanaRSService : MetroService() {
     @Inject lateinit var danaRSPlugin: DanaRSPlugin
     @Inject lateinit var danaPump: DanaPump
     @Inject lateinit var activePlugin: ActivePlugin
-    @Inject lateinit var uiInteraction: UiInteraction
-    @Inject lateinit var notificationManager: NotificationManager
+    @Inject lateinit var danaAlerts: DanaAlerts
     @Inject lateinit var bleComm: BLEComm
     @Inject lateinit var pumpSync: PumpSync
     @Inject lateinit var dateUtil: DateUtil
@@ -160,7 +155,6 @@ class DanaRSService : MetroService() {
     // Service lifetime. appScope above is the application scope and must not be cancelled here.
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mBinder: IBinder = LocalBinder()
-    private var lastApproachingDailyLimit: Long = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -246,10 +240,10 @@ class DanaRSService : MetroService() {
             val offsetInMilliseconds = tz.getOffset(instant).toLong()
             val offset = offsetInMilliseconds.milliseconds.inWholeHours.toInt()
             if (bleComm.isConnected && (abs(timeDiff) > 3 || danaPump.usingUTC && offset != danaPump.zoneOffset)) {
-                if (abs(timeDiff) > 60 * 60 * 1.5) {
+                if (abs(timeDiff) > LARGE_TIME_DIFFERENCE_SECONDS) {
                     aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds - large difference")
                     //If time-diff is very large, warn user until we can synchronize history readings properly
-                    uiInteraction.runAlarm("danars-time-diff", rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), AlarmSound.ERROR)
+                    danaAlerts.timeDifference(large = true)
 
                     //de-initialize pump
                     danaPump.reset()
@@ -278,6 +272,8 @@ class DanaRSService : MetroService() {
                     aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds")
                 }
             }
+            // The pump clock is right, or AAPS set it: a large difference from before has ended
+            if (abs(timeDiff) <= LARGE_TIME_DIFFERENCE_SECONDS) danaAlerts.timeDifference(large = false)
             rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.ui.R.string.reading_pump_history)))
             // The history has the exact times of a stop of the pump; the status only ends what the history did not
             if (loadEvents().success)
@@ -290,19 +286,7 @@ class DanaRSService : MetroService() {
             danaPump.fromTemporaryBasal(tbr)
             rxBus.send(EventDanaRNewStatus())
             rxBus.send(EventInitializationChanged())
-            if (danaPump.dailyTotalUnits > danaPump.maxDailyTotalUnits * Constants.DAILY_RESERVOIR_LIMIT_WARNING) {
-                aapsLogger.debug(LTag.PUMPCOMM, "Approaching daily limit: " + danaPump.dailyTotalUnits + "/" + danaPump.maxDailyTotalUnits)
-                if (System.currentTimeMillis() > lastApproachingDailyLimit + 30 * 60 * 1000) {
-                    notificationManager.post(NotificationId.APPROACHING_DAILY_LIMIT, TextRef.AndroidRes(R.string.approachingdailylimit))
-                    pumpSync.insertAnnouncement(
-                        rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.approachingdailylimit), rh.gs(app.aaps.core.interfaces.R.string.values_with_slash, danaPump.dailyTotalUnits.toString(), rh.gs(app.aaps.core.ui.R.string.units_format_insulin_int, danaPump.maxDailyTotalUnits))),
-                        null,
-                        danaPump.pumpType(),
-                        danaPump.serialNumber
-                    )
-                    lastApproachingDailyLimit = System.currentTimeMillis()
-                }
-            }
+            danaAlerts.dailyTotal(danaPump.dailyTotalUnits, danaPump.maxDailyTotalUnits)
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMPCOMM, "Unhandled exception", e)
         }
@@ -645,5 +629,8 @@ class DanaRSService : MetroService() {
 
         /** Half the extended bolus step of the Dana pumps. */
         private const val EXTENDED_AMOUNT_TOLERANCE = 0.025
+
+        /** A pump clock off by more than this (1.5 h) is not set by AAPS: the user sets it on the pump. */
+        private const val LARGE_TIME_DIFFERENCE_SECONDS = 60 * 60 * 1.5
     }
 }

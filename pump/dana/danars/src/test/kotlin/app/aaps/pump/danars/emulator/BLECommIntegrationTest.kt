@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
@@ -46,7 +47,6 @@ import app.aaps.pump.danars.comm.DanaRSPacketOptionSetPumpUTCAndTimeZone
 import app.aaps.pump.danars.comm.DanaRSPacketOptionSetUserOption
 import app.aaps.pump.danars.encryption.BleEncryption
 import app.aaps.pump.danars.services.BLEComm
-import app.aaps.pump.danars.services.DanaRSAlarmReporter
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +82,7 @@ class BLECommIntegrationTest : TestBase() {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var configBuilder: ConfigBuilder
     @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
     @Mock lateinit var profileStoreProvider: dev.zacsweers.metro.Provider<ProfileStore>
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
@@ -131,7 +132,7 @@ class BLECommIntegrationTest : TestBase() {
             configBuilder,
             notificationManager,
             emulatorTransport,
-            DanaRSAlarmReporter(rh, notificationManager, pumpSync, danaPump)
+            danaAlerts
         ).apply {
             messageTimeoutMs = 5000
         }
@@ -193,7 +194,7 @@ class BLECommIntegrationTest : TestBase() {
         state.currentBasal = 0.85
         state.iob = 2.5
 
-        val packet = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val packet = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(packet)
 
         assertThat(packet.isReceived).isTrue()
@@ -366,7 +367,7 @@ class BLECommIntegrationTest : TestBase() {
         bleComm.sendMessage(setPacket)
 
         // Verify via screen info
-        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(screenPacket)
 
         assertThat(screenPacket.isReceived).isTrue()
@@ -450,7 +451,7 @@ class BLECommIntegrationTest : TestBase() {
             .with(extendedAmount = 1.0, extendedBolusDurationInHalfHours = 2)
         bleComm.sendMessage(setPacket)
 
-        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(screenPacket)
 
         assertThat(screenPacket.isReceived).isTrue()
@@ -556,7 +557,7 @@ class BLECommIntegrationTest : TestBase() {
         assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
 
         // Get initial screen (should reflect temp basal)
-        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(screenPacket)
         assertThat(screenPacket.isReceived).isTrue()
         assertThat(screenPacket.isTempBasalInProgress).isTrue()
@@ -587,7 +588,7 @@ class BLECommIntegrationTest : TestBase() {
         state.bolusStep = 0.05
 
         // 1. Initial screen info
-        val screen = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val screen = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(screen)
         assertThat(screen.isReceived).isTrue()
         assertThat(danaPump.reservoirRemainingUnits).isWithin(0.01).of(100.0)

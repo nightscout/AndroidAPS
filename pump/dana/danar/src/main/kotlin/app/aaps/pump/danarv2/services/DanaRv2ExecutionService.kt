@@ -2,12 +2,9 @@ package app.aaps.pump.danarv2.services
 
 import android.os.Binder
 import android.os.SystemClock
-import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.time.T.Companion.mins
 import app.aaps.core.data.time.T.Companion.secs
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -17,7 +14,6 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.core.interfaces.pump.PumpSuspendSync
@@ -62,7 +58,6 @@ import kotlin.math.abs
 
 class DanaRv2ExecutionService : AbstractDanaRExecutionService() {
 
-    @Inject lateinit var uiInteraction: UiInteraction
     @Inject lateinit var danaRv2Plugin: DanaRv2Plugin
     @Inject lateinit var commandQueue: CommandQueue
     @Inject lateinit var messageHashTableRv2: MessageHashTableRv2
@@ -118,10 +113,10 @@ class DanaRv2ExecutionService : AbstractDanaRExecutionService() {
             var timeDiff = (danaPump.pumpTime - System.currentTimeMillis()) / 1000L
             aapsLogger.debug(LTag.PUMP, "Pump time difference: $timeDiff seconds")
             if (abs(timeDiff) > 3) {
-                if (abs(timeDiff) > 60 * 60 * 1.5) {
+                if (abs(timeDiff) > LARGE_TIME_DIFFERENCE_SECONDS) {
                     aapsLogger.debug(LTag.PUMP, "Pump time difference: $timeDiff seconds - large difference")
                     //If time-diff is very large, warn user until we can synchronize history readings properly
-                    uiInteraction.runAlarm("danar-time-diff", rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), AlarmSound.ERROR)
+                    danaAlerts.timeDifference(large = true)
 
                     //de-initialize pump
                     danaPump.reset()
@@ -137,6 +132,8 @@ class DanaRv2ExecutionService : AbstractDanaRExecutionService() {
                     aapsLogger.debug(LTag.PUMP, "Pump time difference: $timeDiff seconds")
                 }
             }
+            // The pump clock is right, or AAPS set it: a large difference from before has ended
+            if (abs(timeDiff) <= LARGE_TIME_DIFFERENCE_SECONDS) danaAlerts.timeDifference(large = false)
             val now = System.currentTimeMillis()
             if (danaPump.lastSettingsRead + 60 * 60 * 1000L < now || !pump.isInitialized()) {
                 rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
@@ -158,19 +155,7 @@ class DanaRv2ExecutionService : AbstractDanaRExecutionService() {
                 PumpSuspendSync.followStatus(pumpSync, aapsLogger, danaPump.pumpSuspended, dateUtil.now(), danaRv2Plugin.model(), danaRv2Plugin.serialNumber())
             rxBus.send(EventDanaRNewStatus())
             rxBus.send(EventInitializationChanged())
-            if (danaPump.dailyTotalUnits > danaPump.maxDailyTotalUnits * Constants.DAILY_RESERVOIR_LIMIT_WARNING) {
-                aapsLogger.debug(LTag.PUMP, "Approaching daily limit: " + danaPump.dailyTotalUnits + "/" + danaPump.maxDailyTotalUnits)
-                if (System.currentTimeMillis() > lastApproachingDailyLimit + 30 * 60 * 1000) {
-                    notificationManager.post(NotificationId.APPROACHING_DAILY_LIMIT, TextRef.AndroidRes(R.string.approachingdailylimit))
-                    pumpSync.insertAnnouncement(
-                        rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.approachingdailylimit), rh.gs(app.aaps.core.interfaces.R.string.values_with_slash, danaPump.dailyTotalUnits.toString(), rh.gs(app.aaps.core.ui.R.string.units_format_insulin_int, danaPump.maxDailyTotalUnits))),
-                        null,
-                        danaRv2Plugin.model(),
-                        danaRv2Plugin.serialNumber()
-                    )
-                    lastApproachingDailyLimit = System.currentTimeMillis()
-                }
-            }
+            danaAlerts.dailyTotal(danaPump.dailyTotalUnits, danaPump.maxDailyTotalUnits)
         } catch (e: Exception) {
             aapsLogger.error("Unhandled exception", e)
         }

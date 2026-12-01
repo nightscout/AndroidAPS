@@ -49,6 +49,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
@@ -97,7 +98,8 @@ class DanaRSPlugin(
     private val blePreCheck: BlePreCheck,
     private val bolusProgressData: BolusProgressData,
     private val pumpSync: PumpSync,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val danaAlerts: DanaAlerts
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -164,6 +166,8 @@ class DanaRSPlugin(
         // unbindService, so the reference must be dropped here. It kept the destroyed service alive
         // after every pump switch, settings import or config change (LeakCanary).
         danaRSService = null
+        // Acceptance A6: the driver stops, so none of its alerts is left
+        danaAlerts.resolveAll()
         super.onStop()
     }
 
@@ -181,11 +185,15 @@ class DanaRSPlugin(
     }
 
     fun changePump() {
-        val wasPaired = mDeviceName.isNotEmpty()
+        val previousName = mDeviceName
+        val wasPaired = previousName.isNotEmpty()
         mDeviceAddress = preferences.get(DanaStringNonKey.MacAddress)
         mDeviceName = preferences.get(DanaStringNonKey.RsName)
         danaPump.serialNumber = preferences.get(DanaStringNonKey.RsName)
         danaPump.reset()
+        // The pump was removed or another one paired: no alert of the old pump is left. Not at the first start, when
+        // nothing was loaded yet: the states it had are raised again with the same time.
+        if (wasPaired && mDeviceName != previousName) danaAlerts.pumpRemoved()
         if (isConfigured())
             pluginScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.device_changed)) }
         // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9). Off the main

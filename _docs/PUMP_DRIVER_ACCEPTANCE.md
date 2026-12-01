@@ -181,10 +181,18 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Carelevo, A1-A10 and T4:** they still raise alarms on their own. They move to `Alerts` one at a
-  time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo and the Dana drivers, A1-A10 and T4:** they still raise alarms on their own. They move to
+  `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
+- **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
+  they stay Android only. `:pump:dana:common`, which they share with Dana RS, moves to shared code with Dana RS.
+- **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
+  confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
+  cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
+  status (bolus block, a large time difference, the daily limit near) are conditions and keep their time over a
+  restart.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
+- **Dana, R14:** not run yet.
 
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and

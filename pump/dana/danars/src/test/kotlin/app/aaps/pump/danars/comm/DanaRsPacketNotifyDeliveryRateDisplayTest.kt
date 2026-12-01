@@ -76,7 +76,7 @@ class DanaRsPacketNotifyDeliveryRateDisplayTest : DanaRSTestBase() {
                 decimalFormatter,
                 pumpEnactResultProvider,
                 blePreCheck,
-                bolusProgressData, org.mockito.kotlin.mock<PumpSync>(), org.mockito.kotlin.mock<NotificationManager>()
+                bolusProgressData, org.mockito.kotlin.mock<PumpSync>(), org.mockito.kotlin.mock<NotificationManager>(), danaAlerts
             )
         danaPump.bolusingDetailedBolusInfo = DetailedBolusInfo()
     }

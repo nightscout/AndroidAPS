@@ -221,8 +221,45 @@ class EmulatorBleTransport(
 
     override fun loseAnswer(command: EmulatedCommand): Boolean = synchronized(lostAnswers) { lostAnswers.add(command) }
 
-    /** No alarm of a real Dana pump has been seen with this emulator yet. */
-    override fun raise(alarm: EmulatedAlarm): Boolean = false
+    /** Alarm codes raised while no phone was connected: the pump sends them when the next link is up. */
+    private val heldAlarms = mutableListOf<Int>()
+
+    /**
+     * The pump reports [alarm] with its alarm code of Notify 0x03 (Dana-i protocol spec, as `DanaRSAlarmCodes`): at once
+     * while a phone is connected, else when the next link is up. A Dana has no alarm for a stop that lasts too long.
+     *
+     * UNVERIFIED (no alarm of a real Dana-i was seen with AAPS yet): when the pump sends it, and that it lets the next
+     * link come up at all. Its pump check knows a "PUMP" answer with error flags (occlusion, low battery, shutdown), which
+     * may be how a real one reports such an alarm instead. The codes and the format are the spec's.
+     */
+    override fun raise(alarm: EmulatedAlarm): Boolean {
+        val code = alarmCode(alarm) ?: return false
+        synchronized(heldAlarms) {
+            if (connected && pumpEncryption.connectionState == 2) sendAlarm(code, connectionGeneration)
+            else heldAlarms += code
+        }
+        return true
+    }
+
+    /** The alarm code of Notify 0x03 for [alarm], or null for an alarm a Dana does not have. */
+    private fun alarmCode(alarm: EmulatedAlarm): Int? = when (alarm) {
+        EmulatedAlarm.OCCLUSION        -> 0x03
+        EmulatedAlarm.EMPTY_RESERVOIR  -> 0x09
+        EmulatedAlarm.LOW_RESERVOIR    -> 0x08 // "Remaining insulin level"
+        EmulatedAlarm.LOW_BATTERY      -> 0x04
+        EmulatedAlarm.STOPPED_TOO_LONG -> null
+    }
+
+    /** Sends the alarm notify on the link [generation], after the answers that are going out. */
+    private fun sendAlarm(code: Int, generation: Int) = launchAsync {
+        emulator.onSpontaneousMessage?.invoke(generation, BleEncryption.DANAR_PACKET__TYPE_NOTIFY, BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM, byteArrayOf(code.toByte()))
+    }
+
+    /** The link is up and the pump answers: the alarms it held go out now, after that answer. */
+    private fun releaseHeldAlarms() = synchronized(heldAlarms) {
+        heldAlarms.forEach { sendAlarm(it, connectionGeneration) }
+        heldAlarms.clear()
+    }
 
     /** How a real Dana goes on when it stops a bolus by itself, as at an occlusion, has not been seen. */
     override fun stopNextBolusAt(units: Double): Boolean = false
@@ -713,7 +750,9 @@ class EmulatorBleTransport(
             aapsLogger?.debug(LTag.PUMPEMULATOR, "fault: the pump did $command, its answer is lost")
             return null
         }
-        return buildCommandResponse(opCode, responseData)
+        val response = buildCommandResponse(opCode, responseData)
+        releaseHeldAlarms()
+        return response
     }
 
     // --- Packet building ---

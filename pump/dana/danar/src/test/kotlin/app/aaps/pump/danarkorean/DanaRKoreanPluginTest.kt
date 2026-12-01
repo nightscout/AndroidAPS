@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntNonKey
@@ -42,6 +43,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
 
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var pumpSync: PumpSync
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var danaHistoryDatabase: DanaHistoryDatabase
 
     lateinit var danaPump: DanaPump
@@ -62,7 +64,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
         danaRPlugin = DanaRKoreanPlugin(
             aapsLogger, rxBus, context, rh, activePlugin, commandQueue, danaPump, dateUtil,
             pumpSync, preferences, config, notificationManager, danaHistoryDatabase, decimalFormatter, bolusProgressData,
-            BolusInProgress(preferences, pumpSync, dateUtil, aapsLogger), pumpEnactResultProvider
+            BolusInProgress(preferences, pumpSync, dateUtil, aapsLogger), pumpEnactResultProvider, danaAlerts
         )
     }
 

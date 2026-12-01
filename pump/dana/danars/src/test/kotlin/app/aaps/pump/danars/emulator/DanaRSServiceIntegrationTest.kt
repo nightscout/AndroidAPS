@@ -18,13 +18,13 @@ import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaStringComposedKey
@@ -74,7 +74,6 @@ import app.aaps.pump.danars.comm.DanaRSPacketOptionSetPumpUTCAndTimeZone
 import app.aaps.pump.danars.comm.DanaRSPacketOptionSetUserOption
 import app.aaps.pump.danars.encryption.BleEncryption
 import app.aaps.pump.danars.services.BLEComm
-import app.aaps.pump.danars.services.DanaRSAlarmReporter
 import app.aaps.pump.danars.services.DanaRSService
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -111,13 +110,13 @@ class DanaRSServiceIntegrationTest : TestBase() {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var configBuilder: ConfigBuilder
     @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
     @Mock lateinit var profileStoreProvider: () -> ProfileStore
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var activePlugin: ActivePlugin
-    @Mock lateinit var uiInteraction: UiInteraction
     @Mock lateinit var fabricPrivacy: FabricPrivacy
     @Mock lateinit var danaHistoryRecordDao: DanaHistoryRecordDao
     @Mock lateinit var pumpEnactResult: PumpEnactResult
@@ -196,7 +195,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
             aapsLogger, rh, context, rxBus, danaRSMessageHashTable, danaPump,
             danaRSPlugin, bleEncryption, dateUtil, preferences,
             configBuilder, notificationManager, emulatorTransport,
-            DanaRSAlarmReporter(rh, notificationManager, pumpSync, danaPump)
+            danaAlerts
         ).apply {
             messageTimeoutMs = 5000 // Prod default; a tighter budget times out spuriously under CI CPU starvation
         }
@@ -212,14 +211,13 @@ class DanaRSServiceIntegrationTest : TestBase() {
         danaRSService.danaRSPlugin = danaRSPlugin
         danaRSService.danaPump = danaPump
         danaRSService.activePlugin = activePlugin
-        danaRSService.uiInteraction = uiInteraction
+        danaRSService.danaAlerts = danaAlerts
         danaRSService.bleComm = bleComm
         danaRSService.pumpSync = pumpSync
         danaRSService.dateUtil = dateUtil
         danaRSService.bolusProgressData = bolusProgressData
         danaRSService.detailedBolusInfoStorage = detailedBolusInfoStorage
         danaRSService.pumpEnactResultProvider = { pumpEnactResult }
-        danaRSService.notificationManager = notificationManager
         danaRSService.appScope = CoroutineScope(Dispatchers.Unconfined)
 
         // Wire all packet providers with real instances
@@ -235,7 +233,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         }
         danaRSService.danaRSPacketBolusGetCIRCFArray = { DanaRSPacketBolusGetCIRCFArray(aapsLogger, danaPump) }
         danaRSService.danaRSPacketOptionGetUserOption = { DanaRSPacketOptionGetUserOption(aapsLogger, danaPump) }
-        danaRSService.danaRSPacketGeneralInitialScreenInformation = { DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager) }
+        danaRSService.danaRSPacketGeneralInitialScreenInformation = { DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts) }
         danaRSService.danaRSPacketBolusGetStepBolusInformation = { DanaRSPacketBolusGetStepBolusInformation(aapsLogger, dateUtil, danaPump) }
         danaRSService.danaRSPacketOptionGetPumpTime = { DanaRSPacketOptionGetPumpTime(aapsLogger, dateUtil, danaPump) }
         danaRSService.danaRSPacketOptionGetPumpUTCAndTimeZone = {

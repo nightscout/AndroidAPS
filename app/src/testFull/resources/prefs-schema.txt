@@ -153,6 +153,7 @@ communication_http|GarminBooleanKey|true
 compose_graphconfig|StringNonKey|true
 current_sequence_number|MedtrumIntNonKey|true
 daily_max_insulin|MedtrumIntKey|true
+dana_alerts_raised_at|DanaStringNonKey|false
 dana_ble5_pairingkey%s|DanaStringComposedKey|true
 dana_rs_bt_selector|DanaIntentKey|false
 danar_bolus_in_progress|DanaStringNonKey|false

@@ -1,6 +1,7 @@
 package app.aaps.pump.danars.emulator
 
 import app.aaps.core.interfaces.pump.ble.BleTransportListener
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.pump.danars.encryption.BleEncryption
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -276,6 +277,51 @@ class EmulatorBleTransportTest {
         assertThat(transport.pumpState.tempBasalPercent).isEqualTo(150)
     }
 
+    /** The pump reports an alarm while a phone is connected: a Notify 0x03 with its alarm code. */
+    @Test
+    fun anAlarmWhileConnectedIsSentAtOnce() {
+        transport.gatt.connect(ADDRESS)
+        completeHandshake()
+
+        assertThat(transport.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        transport.awaitPendingCallbacks()
+
+        val notify = appEncryption.getDecryptedPacket(responses.single())!!
+        assertThat(notify[0].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__TYPE_NOTIFY)
+        assertThat(notify[1].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM)
+        assertThat(notify[2].toInt() and 0xFF).isEqualTo(0x03)
+    }
+
+    /** An alarm raised with no phone connected goes out on the next link, after the answer to its first command. */
+    @Test
+    fun anAlarmWithNoPhoneConnectedIsSentOnTheNextLink() {
+        assertThat(transport.raise(EmulatedAlarm.EMPTY_RESERVOIR)).isTrue()
+        transport.gatt.connect(ADDRESS)
+        completeHandshake()
+        assertThat(responses).isEmpty()
+
+        transport.gatt.writeCharacteristic(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER, ByteArray(0), null))
+        transport.awaitPendingCallbacks()
+
+        assertThat(responses).hasSize(2)
+        assertThat(appEncryption.getDecryptedPacket(responses[0])!![0].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__TYPE_RESPONSE)
+        val notify = appEncryption.getDecryptedPacket(responses[1])!!
+        assertThat(notify[1].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM)
+        assertThat(notify[2].toInt() and 0xFF).isEqualTo(0x09)
+
+        // Sent once: the next command brings no alarm again
+        responses.clear()
+        transport.gatt.writeCharacteristic(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER, ByteArray(0), null))
+        transport.awaitPendingCallbacks()
+        assertThat(responses).hasSize(1)
+    }
+
+    /** A Dana has no alarm for a stop that lasts too long: the hook says so, and a scenario of it fails visibly. */
+    @Test
+    fun aStopThatLastsTooLongIsNoDanaAlarm() {
+        assertThat(transport.raise(EmulatedAlarm.STOPPED_TOO_LONG)).isFalse()
+    }
+
     /**
      * Run through the v1 encryption handshake to set both encryption instances to connected state.
      */
@@ -299,5 +345,10 @@ class EmulatorBleTransportTest {
         appEncryption.getDecryptedPacket(responses.last())
 
         responses.clear()
+    }
+
+    private companion object {
+
+        const val ADDRESS = "00:00:00:00:00:00"
     }
 }

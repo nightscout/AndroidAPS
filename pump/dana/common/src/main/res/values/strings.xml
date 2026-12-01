@@ -38,6 +38,10 @@
     <string name="bloodsugarmeasurementalert">Blood sugar measurement alert</string>
     <string name="remaininsulinalert">Remaining insulin level</string>
     <string name="missedbolus">Missed bolus</string>
+    <string name="dana_bolus_block" comment="Title of an alert. Bolus block is the name of a setting on the Dana pump: while it is on, the pump gives no bolus.">Bolus block</string>
+    <string name="dana_alarm_confirm_on_pump">Confirm the alarm on the pump too.</string>
+    <string name="dana_alarm_error_code" comment="%1$d = the error number the pump sent. Example: Error code 2. Confirm the alarm on the pump too.">Error code %1$d. Confirm the alarm on the pump too.</string>
+    <string name="dana_daily_total_of_max" comment="%1$.2f = insulin given today in units (U), %2$d = the most insulin the pump gives in one day, in units. Example: 23.50 U of 25 U today">%1$.2f U of %2$d U today</string>
     <string name="invalidpairing">Invalid pairing information. Requesting new pairing</string>
     <string name="gettingpumpstatus">Getting pump status</string>
     <string name="gettingextendedbolusstatus">Getting extended bolus status</string>

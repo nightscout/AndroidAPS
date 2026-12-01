@@ -1,28 +1,21 @@
 package app.aaps.pump.danars.comm
 
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.alerts.DanaAlertKind
 import app.aaps.pump.danars.DanaRSTestBase
-import app.aaps.pump.danars.services.DanaRSAlarmReporter
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 
 class DanaRsPacketNotifyAlarmTest : DanaRSTestBase() {
 
-    @Mock lateinit var pumpSync: PumpSync
-
     @Test
     fun runTest() {
-        val packet = DanaRSPacketNotifyAlarm(aapsLogger, rh, DanaRSAlarmReporter(rh, notificationManager, pumpSync, danaPump))
+        val packet = DanaRSPacketNotifyAlarm(aapsLogger, danaAlerts)
         // test params
         Assertions.assertEquals(0, packet.getRequestParams().size)
         // test message decoding
@@ -34,18 +27,19 @@ class DanaRsPacketNotifyAlarmTest : DanaRSTestBase() {
         Assertions.assertEquals("NOTIFY__ALARM", packet.friendlyName)
     }
 
-    /** Alarm codes from the Dana-i protocol spec, Notify 0x03 */
+    /** Alarm codes from the Dana-i protocol spec, Notify 0x03: each is an alert of its kind. */
     @ParameterizedTest
-    @CsvSource("2, Pump Error", "3, Occlusion", "4, Low Battery", "5, Pump Shutdown")
-    fun alarmCodeShowsTheTextFromTheSpec(code: Int, text: String) {
-        whenever(rh.gs(R.string.pumperror)).thenReturn("Pump Error")
-        whenever(rh.gs(R.string.occlusion)).thenReturn("Occlusion")
-        whenever(rh.gs(R.string.lowbattery)).thenReturn("Low Battery")
-        whenever(rh.gs(R.string.pumpshutdown)).thenReturn("Pump Shutdown")
-        val packet = DanaRSPacketNotifyAlarm(aapsLogger, rh, DanaRSAlarmReporter(rh, notificationManager, pumpSync, danaPump))
+    @CsvSource("2, PUMP_ERROR", "3, OCCLUSION", "4, LOW_BATTERY", "5, SHUTDOWN", "9, EMPTY_RESERVOIR", "253, MISSED_BOLUS")
+    fun alarmCodeIsAnAlertOfItsKind(code: Int, kind: DanaAlertKind) {
+        DanaRSPacketNotifyAlarm(aapsLogger, danaAlerts).handleMessage(byteArrayOf(0xC3.toByte(), 0x03, code.toByte()))
 
-        packet.handleMessage(byteArrayOf(0xC3.toByte(), 0x03, code.toByte()))
+        verify(danaAlerts).alarm(kind, null)
+    }
 
-        verify(notificationManager).post(eq(NotificationId.DANA_PUMP_ALARM), eq(text), any(), any<Int>(), anyOrNull(), any(), anyOrNull())
+    @Test
+    fun aCodeThatIsNoAlarmRaisesNothing() {
+        DanaRSPacketNotifyAlarm(aapsLogger, danaAlerts).handleMessage(byteArrayOf(0xC3.toByte(), 0x03, 0x00))
+
+        verify(danaAlerts, never()).alarm(any(), anyOrNull())
     }
 }

@@ -28,9 +28,11 @@ import app.aaps.core.utils.notifyAll
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.R
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaLongKey
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.comm.DanaRSAlarmCodes
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacket
 import app.aaps.pump.danars.comm.DanaRSPacketEtcKeepConnection
@@ -57,7 +59,7 @@ class BLEComm(
     private val configBuilder: ConfigBuilder,
     private val notificationManager: NotificationManager,
     private val bleTransport: BleTransport,
-    private val alarmReporter: DanaRSAlarmReporter
+    private val danaAlerts: DanaAlerts
 ) : BleTransportListener {
 
     companion object {
@@ -611,12 +613,14 @@ class BLEComm(
             // It must not fall into the wrong serial branch below, that would clear the pairing.
         } else if ((decryptedBuffer.size == 6 || decryptedBuffer.size == 7) && decryptedBuffer[2] == 'P'.code.toByte() && decryptedBuffer[3] == 'U'.code.toByte() && decryptedBuffer[4] == 'M'.code.toByte() && decryptedBuffer[5] == 'P'.code.toByte()) {
             val errorFlags = if (decryptedBuffer.size == 7) decryptedBuffer[6].toInt() and 0xFF else null
-            val errorText = alarmReporter.pumpCheckErrorText(errorFlags)
+            val alarms = DanaRSAlarmCodes.ofPumpCheckFlags(errorFlags)
+            // The first alarm in the order of the flags names the error on the screens
+            val errorText = rh.gs(alarms.first().title)
             aapsLogger.debug(LTag.PUMPBTCOMM, "<<<<< ENCRYPTION__PUMP_CHECK (PUMP) $errorText ${DanaRSPacket.toHexString(decryptedBuffer)}")
             bleTransport.updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = errorText))
             mSendQueue.clear()
             rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED, errorText))
-            alarmReporter.report(errorText)
+            alarms.forEach { danaAlerts.alarm(it) }
             // response BUSY: error status
         } else if (decryptedBuffer.size == 6 && decryptedBuffer[2] == 'B'.code.toByte() && decryptedBuffer[3] == 'U'.code.toByte() && decryptedBuffer[4] == 'S'.code.toByte() && decryptedBuffer[5] == 'Y'.code.toByte()) {
             aapsLogger.debug(LTag.PUMPBTCOMM, "<<<<< " + "ENCRYPTION__PUMP_CHECK (BUSY)" + " " + DanaRSPacket.toHexString(decryptedBuffer))

@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.danar.DanaRPlugin
 import app.aaps.pump.danarkorean.DanaRKoreanPlugin
@@ -34,6 +35,7 @@ open class DanaRTestBase : TestBaseWithProfile() {
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var danaHistoryRecordDao: DanaHistoryRecordDao
     @Mock lateinit var uiInteraction: UiInteraction
+    @Mock lateinit var danaAlerts: DanaAlerts
 
     private val testScope = CoroutineScope(Dispatchers.Unconfined)
     val bolusProgressData by lazy { BolusProgressData(ch, testScope) }
@@ -69,6 +71,7 @@ open class DanaRTestBase : TestBaseWithProfile() {
                 it.notificationManager = notificationManager
                 it.ch = ch
                 it.bolusProgressData = bolusProgressData
+                it.danaAlerts = danaAlerts
                 it.appScope = testScope
             }
         }

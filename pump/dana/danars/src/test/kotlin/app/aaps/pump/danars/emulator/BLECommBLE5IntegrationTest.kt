@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
@@ -24,7 +25,6 @@ import app.aaps.pump.danars.comm.DanaRSPacketOptionGetPumpTime
 import app.aaps.pump.danars.encryption.BleEncryption
 import app.aaps.pump.danars.encryption.EncryptionType
 import app.aaps.pump.danars.services.BLEComm
-import app.aaps.pump.danars.services.DanaRSAlarmReporter
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -52,6 +52,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var configBuilder: ConfigBuilder
     @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
     @Mock lateinit var profileStoreProvider: dev.zacsweers.metro.Provider<ProfileStore>
 
@@ -95,7 +96,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
             danaRSMessageHashTable, danaPump, danaRSPlugin, bleEncryption,
             dateUtil, preferences, configBuilder, notificationManager,
             emulatorTransport,
-            DanaRSAlarmReporter(rh, notificationManager, pumpSync, danaPump)
+            danaAlerts
         ).apply {
             messageTimeoutMs = 5000
         }
@@ -151,7 +152,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
         state.batteryRemaining = 95
         state.currentBasal = 0.75
 
-        val packet = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val packet = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(packet)
 
         assertThat(packet.isReceived).isTrue()
@@ -191,7 +192,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
         assertThat(tempPacket.isReceived).isTrue()
 
         // Command 3: Screen info
-        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager)
+        val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
         bleComm.sendMessage(screenPacket)
         assertThat(screenPacket.isReceived).isTrue()
         assertThat(screenPacket.isTempBasalInProgress).isTrue()
