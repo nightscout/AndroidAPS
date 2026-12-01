@@ -28,6 +28,12 @@ data class OnePlusWarmupState(
      * insertion time, so a sensor that was already running keeps its real age.
      */
     val sensorStartEpochMs: Long? = null,
+    /**
+     * The state byte of the sensor as it was sent (0..255), when this state comes from a glucose
+     * message. Typed, so a state the driver has no name for can still be shown and reported with
+     * its number. Null for a state the phone concluded on its own (connecting, a lost link).
+     */
+    val sensorStateCode: Int? = null,
 ) {
     enum class Phase {
         IDLE,

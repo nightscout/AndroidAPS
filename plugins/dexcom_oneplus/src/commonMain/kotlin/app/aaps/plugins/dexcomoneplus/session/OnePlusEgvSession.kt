@@ -239,6 +239,7 @@ class OnePlusEgvSession(
                 state = parsed.calibration,
                 sessionAgeSeconds = parsed.sessionAgeSeconds,
                 warmupMs = warmupMs(),
+                stateCode = parsed.stateCode,
             )
             onWarmup(warmup)
             val sample = parsed.sample
@@ -581,6 +582,7 @@ class OnePlusEgvSession(
             nowMs = egvNowMs,
             sessionAgeSeconds = parsed.sessionAgeSeconds,
             warmupMs = warmupMs(),
+            stateCode = parsed.stateCode,
         ).copy(sensorStartEpochMs = OnePlusSensorStart.fromEgv(parsed.opcode, parsed.sessionAgeSeconds, egvNowMs))
         onWarmup(warmup)
 
@@ -595,12 +597,16 @@ class OnePlusEgvSession(
             maybeAskSensorInfo(shouldContinue)
         } else {
             OnePlusLog.d(
-                "${OnePlusLogMarkers.WARMUP}: egv cal=${parsed.calibration.name} usable=false " +
+                "${OnePlusLogMarkers.WARMUP}: egv cal=${parsed.calibration.name} state=${stateHex(parsed)} usable=false " +
                     "displayOnly=${parsed.glucoseIsDisplayOnly} flags=${flagsHex(parsed)} " +
                     "age=${parsed.ageSeconds} sessionAge=${parsed.sessionAgeSeconds}",
             )
         }
     }
+
+    /** The state byte as sent, so a state without a name can be read out of a log. */
+    private fun stateHex(parsed: OnePlusGlucoseParser.ParsedEgv): String =
+        parsed.stateCode?.let { "0x" + it.toString(16).padStart(2, '0') } ?: "-"
 
     private fun flagsHex(parsed: OnePlusGlucoseParser.ParsedEgv): String =
         parsed.flags?.let { "0x" + it.toString(16).padStart(2, '0') } ?: "-"

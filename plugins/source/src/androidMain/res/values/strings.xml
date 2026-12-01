@@ -192,7 +192,11 @@
     <string name="dexcom_oneplus_sensor_state_ok">OK</string>
     <string name="dexcom_oneplus_sensor_state_warming">Warming up</string>
     <string name="dexcom_oneplus_sensor_state_noise">Noisy signal, readings paused</string>
-    <string name="dexcom_oneplus_sensor_state_failed">Sensor failed</string>
+    <string name="dexcom_oneplus_sensor_state_failed_code" comment="%1$d=the state number the sensor sent. Example: Sensor failed (code 25). Replace the sensor.">Sensor failed (code %1$d). Replace the sensor.</string>
+    <string name="dexcom_oneplus_sensor_state_transmitter_code" comment="%1$d=the state number the sensor sent. Example: The sensor reports a transmitter problem (code 17).">The sensor reports a transmitter problem (code %1$d).</string>
+    <string name="dexcom_oneplus_sensor_state_temporary_code" comment="%1$d=the state number the sensor sent. Example: Temporary sensor problem, readings paused (code 18).">Temporary sensor problem, readings paused (code %1$d).</string>
+    <string name="dexcom_oneplus_sensor_state_calibration_problem_code" comment="%1$d=the state number the sensor sent. Example: The sensor did not accept the calibration (code 8).">The sensor did not accept the calibration (code %1$d).</string>
+    <string name="dexcom_oneplus_sensor_state_unknown_code" comment="%1$d=the state number the sensor sent. Example: The sensor reports a state the app does not know (code 31).">The sensor reports a state the app does not know (code %1$d).</string>
     <string name="dexcom_oneplus_sensor_state_ended">Sensor ended</string>
     <string name="dexcom_oneplus_sensor_state_stopped">Session stopped</string>
     <string name="dexcom_oneplus_phase_idle">Inactive</string>

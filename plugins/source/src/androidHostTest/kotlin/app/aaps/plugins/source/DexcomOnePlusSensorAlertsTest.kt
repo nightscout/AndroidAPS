@@ -117,6 +117,26 @@ class DexcomOnePlusSensorAlertsTest {
         assertEquals(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), alerts.at(now))
     }
 
+    /** xDrip "Sensor Failed 7" and "8", which had no name here and raised nothing. */
+    @Test
+    fun everyFailedStateOfTheSensorIsASensorError() {
+        listOf("SensorFailed2", "SensorFailed7", "SensorFailed8", "SensorFailedStart").forEach { name ->
+            val alerts = DexcomOnePlusSensorAlerts()
+            alerts.onWarmup(warmup(OnePlusWarmupState.Phase.FAILED, name), now)
+            assertEquals(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), alerts.at(now), name)
+        }
+    }
+
+    @Test
+    fun aProblemTheSensorReportsIsASensorIssue() {
+        listOf("Errors", "TransmitterProblem", "CalibrationConfused1", "Other").forEach { name ->
+            val alerts = DexcomOnePlusSensorAlerts()
+            alerts.onReading(now)
+            alerts.onWarmup(warmup(OnePlusWarmupState.Phase.WARMING, name), now + 1_000L)
+            assertEquals(CgmSensorAlertState.SensorIssue(now + 1_000L), alerts.at(now + 3_000L), name)
+        }
+    }
+
     @Test
     fun anyOtherFailureIsOther() {
         val alerts = DexcomOnePlusSensorAlerts()
@@ -126,7 +146,7 @@ class DexcomOnePlusSensorAlertsTest {
 
     @Test
     fun anEndTheSensorReportsIsEndedEarlyBeforeTheUsableTimeAndExpiredAfter() {
-        listOf("Ended", "SensorExpired", "SensorStopped").forEach { name ->
+        listOf("Ended", "SensorExpired", "SensorStopped", "SensorStopped2").forEach { name ->
             val alerts = DexcomOnePlusSensorAlerts()
             alerts.onWarmup(warmup(OnePlusWarmupState.Phase.FAILED, name), now)
             assertEquals(CgmSensorAlertState.Failed(CgmSensorFailure.ENDED_EARLY), alerts.at(now), name)
