@@ -452,7 +452,7 @@ internal class StatusViewModelTest {
 
         // One text per result: a user who is refused, or whose switch only half worked, must know why.
         assertThat(messages).containsNoDuplicates()
-        assertThat(messages).hasSize(8)
+        assertThat(messages).hasSize(9)
         assertThat(viewModel.promotionMessage(PromotionResult.Ok)).isEqualTo("overview_second_sensor_switch_ok")
         assertThat(viewModel.promotionMessage(PromotionResult.OkBoundFailed))
             .isEqualTo("overview_second_sensor_switch_ok_calibration_failed")

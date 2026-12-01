@@ -270,6 +270,7 @@
     <string name="dexcom_oneplus_staging_promote_rejected_not_settled">The pre-soak sensor has not settled long enough yet.</string>
     <string name="dexcom_oneplus_staging_promote_rejected_no_glucose">The pre-soak sensor has not sent enough valid readings yet.</string>
     <string name="dexcom_oneplus_staging_promote_rejected_no_recent_glucose">The pre-soak sensor has not sent a reading in the last minutes. Wait until it reads again before switching to it.</string>
+    <string name="dexcom_oneplus_staging_promote_rejected_sensor_failed">The pre-soak sensor has failed or its session is over. It cannot replace the sensor in use.</string>
     <string name="dexcom_oneplus_slot_production_short">Main sensor</string>
     <string name="dexcom_oneplus_slot_staging_short">Pre-soak</string>
     <string name="dexcom_oneplus_help_how_to_start">How to start</string>
