@@ -1,12 +1,19 @@
 package app.aaps.pump.danars.emulator
 
+import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.BleTransportListener
+import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.pump.danars.encryption.BleEncryption
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.Collections
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Tests EmulatorBleTransport + BleEncryption handshake and command round-trips.
@@ -314,6 +321,24 @@ class EmulatorBleTransportTest {
         transport.gatt.writeCharacteristic(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER, ByteArray(0), null))
         transport.awaitPendingCallbacks()
         assertThat(responses).hasSize(1)
+    }
+
+    /**
+     * On a phone both Bluetooth versions see one bond store. The emulator's two fronts must too, or a bond the wizard
+     * made through version 2 is missing for the version 1 connection, which then never comes (the dead pump scenario).
+     */
+    @Test
+    fun bothFrontsSeeTheSameBond() = runBlocking {
+        val pumpSide = DanaRsPumpSide(deviceName = deviceName)
+        val central = EmulatedBleCentral().also { it.add(DanaRsEmulatorPeripheral(pumpSide), bonded = true) }
+        val transport = EmulatorBleTransport(pumpSide, central.bonding)
+        val device = DeviceId(ADDRESS)
+
+        transport.adapter.removeBond(ADDRESS)
+        assertThat(central.bonding.bondState(device).first()).isEqualTo(BondState.NONE)
+
+        assertThat(central.bonding.createBond(device, 1.seconds)).isEqualTo(BleResult.Ok(Unit))
+        assertThat(transport.adapter.isDeviceBonded(ADDRESS)).isTrue()
     }
 
     /** A Dana has no alarm for a stop that lasts too long: the hook says so, and a scenario of it fails visibly. */

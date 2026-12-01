@@ -10,11 +10,15 @@ import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.ble.BleBonding
 import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleException
 import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
+import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -24,6 +28,7 @@ import app.aaps.core.utils.hexStringToByteArray
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.di.DanaRSCentral
 import app.aaps.pump.danars.services.BLEComm
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -33,15 +38,18 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.regex.Pattern
 import kotlin.experimental.xor
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class WizardStep {
     BLE_SCAN,
@@ -83,7 +91,7 @@ class DanaRSPairWizardViewModel(
     private val pumpSync: PumpSync,
     private val commandQueue: CommandQueue,
     @ApplicationScope private val appScope: CoroutineScope,
-    bleCentral: BleCentral
+    @DanaRSCentral private val central: BleCentral
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PairWizardUiState())
@@ -92,12 +100,24 @@ class DanaRSPairWizardViewModel(
     private val _events = MutableSharedFlow<PairWizardEvent>(extraBufferCapacity = 5)
     val events: SharedFlow<PairWizardEvent> = _events
 
+    /** The scan that runs, see [scanForPumps]. */
+    private var scanJob: Job? = null
+
     private val scan = WizardScan(
         scope = viewModelScope,
-        adapterState = bleCentral.adapterState,
-        onStart = { bleTransport.scanner.startScan() },
-        onStop = { bleTransport.scanner.stopScan() }
+        adapterState = central.adapterState,
+        onStart = {
+            scanJob?.cancel()
+            scanJob = viewModelScope.launch { scanForPumps() }
+        },
+        onStop = {
+            scanJob?.cancel()
+            scanJob = null
+        }
     )
+
+    /** Devices already in the log during this scan: a device advertises again and again. */
+    private val loggedInScan = mutableSetOf<String>()
 
     /** Whether the scan runs, and why it found nothing when it has ended */
     val scanState: StateFlow<WizardScan.State> = scan.state
@@ -132,19 +152,28 @@ class DanaRSPairWizardViewModel(
                 onPairingStateChanged(state)
             }
         }
+    }
 
-        // Collect scanned devices
-        viewModelScope.launch {
-            aapsLogger.debug(LTag.PUMP, "PairWizard: scannedDevices collector started")
-            bleTransport.scanner.scannedDevices.collect { device ->
-                aapsLogger.debug(LTag.PUMP, "PairWizard: scanned device=${device.name} addr=${device.address} matches=${snPattern.matcher(device.name).matches()}")
-                if (device.name.isNotEmpty() && snPattern.matcher(device.name).matches()) {
-                    _uiState.update { current ->
-                        if (current.devices.any { it.address == device.address }) current
-                        else current.copy(devices = current.devices + device)
-                    }
-                }
+    /** Lists each Dana the central finds, until the scan stops. A scan that cannot run ends here, see [WizardScan]. */
+    private suspend fun scanForPumps() {
+        aapsLogger.debug(LTag.PUMP, "PairWizard: scan started")
+        try {
+            central.scan(ScanFilter()).collect { advertisement ->
+                onScanned(ScannedDevice(name = advertisement.name.orEmpty(), address = advertisement.device.value, rssi = advertisement.rssi))
             }
+        } catch (e: BleException) {
+            aapsLogger.warn(LTag.PUMP, "PairWizard: the scan cannot run: ${e.failure}")
+        }
+    }
+
+    private fun onScanned(device: ScannedDevice) {
+        val matches = device.name.isNotEmpty() && snPattern.matcher(device.name).matches()
+        if (loggedInScan.add(device.address))
+            aapsLogger.debug(LTag.PUMP, "PairWizard: scanned device=${device.name} addr=${device.address} matches=$matches")
+        if (!matches) return
+        _uiState.update { current ->
+            if (current.devices.any { it.address == device.address }) current
+            else current.copy(devices = current.devices + device)
         }
     }
 
@@ -158,6 +187,7 @@ class DanaRSPairWizardViewModel(
     fun startScan() {
         aapsLogger.debug(LTag.PUMP, "PairWizard: startScan()")
         _uiState.update { it.copy(devices = emptyList(), step = WizardStep.BLE_SCAN) }
+        loggedInScan.clear()
         scan.start()
     }
 
@@ -209,40 +239,54 @@ class DanaRSPairWizardViewModel(
      * wizard could never pair it: seen on a Dana-i, four tries 0.35 s each (2026-11-19). The unpair in AAPS removes
      * the bond only of the pump that is set up at that time.
      *
-     * A transport that cannot remove the bond keeps it after [BOND_REMOVE_TIMEOUT_MS], and the pairing goes on with it.
+     * A central that cannot remove the bond keeps it after [BOND_REMOVE_TIMEOUT_MS], and the pairing goes on with it.
+     * A platform with no app bonding (iOS: the system pairs by itself) has nothing to remove.
      */
     internal suspend fun removeOldBond(address: String) {
-        val adapter = bleTransport.adapter
-        if (adapter.bondState(address) == BondState.NONE) return
+        val bonding = central.bonding ?: return
+        val device = DeviceId(address)
+        if (bonding.bondState(device).first() == BondState.NONE) return
         aapsLogger.debug(LTag.PUMP, "PairWizard: removing the old bond of the selected pump")
-        adapter.removeBond(address)
+        bonding.removeBond(device)
         var waited = 0L
-        while (adapter.bondState(address) != BondState.NONE && waited < BOND_REMOVE_TIMEOUT_MS) {
+        while (bonding.bondState(device).first() != BondState.NONE && waited < BOND_REMOVE_TIMEOUT_MS) {
             delay(BOND_POLL_MS)
             waited += BOND_POLL_MS
         }
-        if (adapter.bondState(address) != BondState.NONE)
+        if (bonding.bondState(device).first() != BondState.NONE)
             aapsLogger.warn(LTag.PUMP, "PairWizard: the old bond is still there after ${waited}ms, pairing with it")
     }
 
     /**
-     * Starts bonding if needed and waits until it is done.
+     * Starts bonding if needed and waits until it is done. A platform with no app bonding (iOS) pairs by itself at the
+     * first access that needs encryption, so there is nothing to wait for.
      * @return true when bonded, false when bonding failed, was cancelled, timed out or the wizard left pairing
      */
     internal suspend fun awaitBond(address: String): Boolean {
-        val adapter = bleTransport.adapter
-        var state = adapter.bondState(address)
+        val bonding = central.bonding ?: return true
+        val device = DeviceId(address)
+        val state = bonding.bondState(device).first()
         if (state == BondState.BONDED) return true
-        if (state == BondState.NONE) adapter.createBond(address)
-        aapsLogger.debug(LTag.PUMP, "PairWizard: waiting for bond, state=$state")
-        var bondingSeen = state == BondState.BONDING
+        return coroutineScope {
+            // The bond runs on its own and ends at its time limit; this waits for it, and for the wizard leaving pairing
+            val bond = if (state == BondState.NONE) launch { bonding.createBond(device, BOND_TIMEOUT_MS.milliseconds) } else null
+            try {
+                waitForBond(bonding, device, state)
+            } finally {
+                bond?.cancel()
+            }
+        }
+    }
+
+    private suspend fun waitForBond(bonding: BleBonding, device: DeviceId, start: BondState): Boolean {
+        aapsLogger.debug(LTag.PUMP, "PairWizard: waiting for bond, state=$start")
+        var bondingSeen = start == BondState.BONDING
         var waited = 0L
         while (waited < BOND_TIMEOUT_MS) {
             delay(BOND_POLL_MS)
             waited += BOND_POLL_MS
             if (_uiState.value.step != WizardStep.PAIRING_PROGRESS) return false
-            state = adapter.bondState(address)
-            when (state) {
+            when (bonding.bondState(device).first()) {
                 BondState.BONDED  -> {
                     aapsLogger.debug(LTag.PUMP, "PairWizard: bonded after ${waited}ms")
                     return true
@@ -326,8 +370,7 @@ class DanaRSPairWizardViewModel(
             preferences.put(DanaStringNonKey.MacAddress, device.address)
             preferences.put(DanaStringNonKey.RsName, device.name)
 
-            // Bond if not already
-            bleTransport.adapter.createBond(device.address)
+            // The pump is bonded already: the pairing waited for the bond before it connected (awaitBond)
 
             // Register new pump for PumpSync data storage
             pumpSync.connectNewPump()

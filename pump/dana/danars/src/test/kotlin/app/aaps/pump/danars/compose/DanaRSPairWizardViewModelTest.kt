@@ -5,13 +5,19 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.AdapterState
-import app.aaps.core.interfaces.pump.ble.BleAdapter
+import app.aaps.core.interfaces.pump.ble.Advertisement
+import app.aaps.core.interfaces.pump.ble.BleBonding
 import app.aaps.core.interfaces.pump.ble.BleCentral
-import app.aaps.core.interfaces.pump.ble.BleScanner
+import app.aaps.core.interfaces.pump.ble.BleFailure
+import app.aaps.core.interfaces.pump.ble.BleLink
+import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.ConnectOptions
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
+import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -26,8 +32,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -43,22 +55,48 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.timeout
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DanaRSPairWizardViewModelTest {
 
+    /** The phone's bonding: each read of a bond state gives the next of [states], and the last one stays. */
+    private class FakeBonding : BleBonding {
+
+        private val reads = AtomicInteger()
+
+        var states: List<BondState> = listOf(BondState.BONDED)
+            set(value) {
+                field = value
+                reads.set(0)
+            }
+
+        /** What the wizard asked for, in order: "remove" or "create", with the device. */
+        val calls: MutableList<Pair<String, DeviceId>> = Collections.synchronizedList(mutableListOf())
+
+        override fun bondState(device: DeviceId): Flow<BondState> = flow { emit(states[minOf(reads.getAndIncrement(), states.lastIndex)]) }
+
+        override suspend fun createBond(device: DeviceId, timeout: Duration, pin: String?): BleResult<Unit> {
+            calls += "create" to device
+            return BleResult.Ok(Unit)
+        }
+
+        override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
+            calls += "remove" to device
+            return BleResult.Ok(Unit)
+        }
+    }
+
     private val aapsLogger: AAPSLogger = mock()
     private val rh: ResourceHelper = mock()
     private val bleTransport: BleTransport = mock()
-    private val scanner: BleScanner = mock()
-    private val adapter: BleAdapter = mock()
     private val preferences: Preferences = mock()
     private val config: Config = mock()
     private val pumpSync: PumpSync = mock()
@@ -66,12 +104,29 @@ internal class DanaRSPairWizardViewModelTest {
     private val bleComm: BLEComm = mock()
     private val danaRSPlugin: DanaRSPlugin = mock()
     private val adapterState = MutableStateFlow(AdapterState.ON)
-    private val bleCentral: BleCentral = mock<BleCentral>().also { whenever(it.adapterState).thenReturn(adapterState) }
+    private val bonding = FakeBonding()
 
-    // Real flows so the two init collectors can be driven; the pairing state machine is only
-    // reachable by emitting onto pairingState (see onPairingStateChanged).
+    /** What a scan finds, and how many scans started and ended. */
+    private val found = MutableSharedFlow<Advertisement>(extraBufferCapacity = 8)
+    private val scansStarted = AtomicInteger()
+    private val scansEnded = AtomicInteger()
+
+    private val bleCentral = object : BleCentral {
+        override val adapterState: StateFlow<AdapterState> = this@DanaRSPairWizardViewModelTest.adapterState
+        override val bonding: BleBonding = this@DanaRSPairWizardViewModelTest.bonding
+        override fun scan(filter: ScanFilter): Flow<Advertisement> =
+            found.onStart { scansStarted.incrementAndGet() }.onCompletion { scansEnded.incrementAndGet() }
+
+        override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> =
+            BleResult.Failed(BleFailure(BleFailure.Kind.NOT_SUPPORTED))
+    }
+
+    private fun advertisement(device: ScannedDevice) =
+        Advertisement(DeviceId(device.address), device.name, device.rssi, serviceUuids = emptyList(), manufacturerData = emptyMap(), serviceData = emptyMap())
+
+    // A real flow so the pairing state machine can be driven: it is only reachable by emitting onto pairingState
+    // (see onPairingStateChanged).
     private val pairingStateFlow = MutableStateFlow(PairingState(step = PairingStep.IDLE))
-    private val scannedDevicesFlow = MutableSharedFlow<ScannedDevice>(extraBufferCapacity = 8)
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -81,11 +136,7 @@ internal class DanaRSPairWizardViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         whenever(bleTransport.pairingState).thenReturn(pairingStateFlow)
-        whenever(bleTransport.scanner).thenReturn(scanner)
-        whenever(bleTransport.adapter).thenReturn(adapter)
-        whenever(scanner.scannedDevices).thenReturn(scannedDevicesFlow)
         whenever(rh.gs(anyInt())).thenReturn("error")
-        whenever(adapter.bondState(any())).thenReturn(BondState.BONDED)
         sut = createSut(CoroutineScope(Dispatchers.Unconfined)) // runs the finish work right away
     }
 
@@ -168,24 +219,27 @@ internal class DanaRSPairWizardViewModelTest {
     // ---- scan / select --------------------------------------------------------------------------
 
     @Test
-    fun `startScan clears devices and starts the scanner`() {
+    fun `startScan clears devices and starts the scan`() {
         sut.startScan()
+        runCurrent()
 
         assertThat(sut.uiState.value.step).isEqualTo(WizardStep.BLE_SCAN)
         assertThat(sut.uiState.value.devices).isEmpty()
         assertThat(sut.scanState.value.scanning).isTrue()
-        verify(scanner).startScan()
+        assertThat(scansStarted.get()).isEqualTo(1)
     }
 
     /** The scan ends by itself, so the step can say what it found and offer "Scan again". */
     @Test
     fun `the scan stops by itself after its time`() {
         sut.startScan()
+        runCurrent()
         testDispatcher.scheduler.advanceTimeBy(WizardScan.DEFAULT_DURATION.inWholeMilliseconds + 1)
+        runCurrent()
 
         assertThat(sut.scanState.value.scanning).isFalse()
         assertThat(sut.scanState.value.problem).isNull()
-        verify(scanner).stopScan()
+        assertThat(scansEnded.get()).isEqualTo(1)
     }
 
     /** With Bluetooth off nothing can be found: the step says so at once, instead of "Scanning…" for ever. */
@@ -193,28 +247,45 @@ internal class DanaRSPairWizardViewModelTest {
     fun `with Bluetooth off the scan ends at once and says why`() {
         adapterState.value = AdapterState.OFF
         sut.startScan()
+        runCurrent()
 
         assertThat(sut.scanState.value.scanning).isFalse()
         assertThat(sut.scanState.value.problem).isEqualTo(ScanProblem.BLUETOOTH_OFF)
-        verify(scanner, never()).startScan()
+        assertThat(scansStarted.get()).isEqualTo(0)
     }
 
     @Test
     fun `selectDevice stops scanning and moves to pairing progress`() {
+        sut.startScan()
+        runCurrent()
+
         sut.selectDevice(device)
+        runCurrent()
 
         val state = sut.uiState.value
         assertThat(state.selectedDevice).isEqualTo(device)
         assertThat(state.step).isEqualTo(WizardStep.PAIRING_PROGRESS)
-        verify(scanner).stopScan()
+        assertThat(scansEnded.get()).isEqualTo(1)
         verify(commandQueue).clear()
         verify(danaRSPlugin).mDeviceName = device.name
     }
 
     @Test
     fun `a scanned device with a matching serial-number name is added to the list`() {
-        runCurrent() // start the scannedDevices collector
-        scannedDevicesFlow.tryEmit(device)
+        sut.startScan()
+        runCurrent()
+        found.tryEmit(advertisement(device))
+        runCurrent()
+
+        assertThat(sut.uiState.value.devices).containsExactly(device)
+    }
+
+    /** A device advertises again and again: it is listed once. */
+    @Test
+    fun `a device found again is listed once`() {
+        sut.startScan()
+        runCurrent()
+        repeat(3) { found.tryEmit(advertisement(device)) }
         runCurrent()
 
         assertThat(sut.uiState.value.devices).containsExactly(device)
@@ -222,8 +293,9 @@ internal class DanaRSPairWizardViewModelTest {
 
     @Test
     fun `a scanned device whose name is not a Dana serial number is ignored`() {
+        sut.startScan()
         runCurrent()
-        scannedDevicesFlow.tryEmit(ScannedDevice(name = "SomeOtherPump", address = "AA:BB:CC:DD:EE:FF"))
+        found.tryEmit(advertisement(ScannedDevice(name = "SomeOtherPump", address = "AA:BB:CC:DD:EE:FF")))
         runCurrent()
 
         assertThat(sut.uiState.value.devices).isEmpty()
@@ -260,7 +332,6 @@ internal class DanaRSPairWizardViewModelTest {
 
         verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
         verify(preferences).put(DanaStringNonKey.RsName, device.name)
-        verify(adapter).createBond(device.address)
         verify(pumpSync).connectNewPump(true)
         verify(danaRSPlugin).changePump()
     }
@@ -307,9 +378,13 @@ internal class DanaRSPairWizardViewModelTest {
 
     @Test
     fun `cancel stops scanning and returns the pairing state to idle`() {
-        sut.cancel()
+        sut.startScan()
+        runCurrent()
 
-        verify(scanner).stopScan()
+        sut.cancel()
+        runCurrent()
+
+        assertThat(scansEnded.get()).isEqualTo(1)
         verify(bleTransport).updatePairingState(PairingState(step = PairingStep.IDLE))
     }
 
@@ -325,9 +400,10 @@ internal class DanaRSPairWizardViewModelTest {
     @Test
     fun `retry without a selected device restarts scanning`() {
         sut.retry()
+        runCurrent()
 
         assertThat(sut.uiState.value.step).isEqualTo(WizardStep.BLE_SCAN)
-        verify(scanner, org.mockito.kotlin.atLeastOnce()).startScan()
+        assertThat(scansStarted.get()).isAtLeast(1)
     }
 
     // ---- bonding (awaitBond) --------------------------------------------------------------------
@@ -338,27 +414,29 @@ internal class DanaRSPairWizardViewModelTest {
         sut.submitPassword()
     }
 
+    private val deviceId = DeviceId(device.address)
+
     @Test
     fun `awaitBond returns at once when the device is already bonded`() = runTest(testDispatcher) {
         enterPairingProgress()
 
         assertThat(sut.awaitBond(device.address)).isTrue()
-        verify(adapter, never()).createBond(any())
+        assertThat(bonding.calls).isEmpty()
     }
 
     @Test
     fun `awaitBond starts bonding and waits until it is done`() = runTest(testDispatcher) {
         enterPairingProgress()
-        whenever(adapter.bondState(any())).thenReturn(BondState.NONE, BondState.BONDING, BondState.BONDING, BondState.BONDED)
+        bonding.states = listOf(BondState.NONE, BondState.BONDING, BondState.BONDING, BondState.BONDED)
 
         assertThat(sut.awaitBond(device.address)).isTrue()
-        verify(adapter).createBond(device.address)
+        assertThat(bonding.calls).containsExactly("create" to deviceId)
     }
 
     @Test
     fun `awaitBond fails when bonding goes back to none`() = runTest(testDispatcher) {
         enterPairingProgress()
-        whenever(adapter.bondState(any())).thenReturn(BondState.NONE, BondState.BONDING, BondState.NONE)
+        bonding.states = listOf(BondState.NONE, BondState.BONDING, BondState.NONE)
 
         assertThat(sut.awaitBond(device.address)).isFalse()
     }
@@ -366,7 +444,7 @@ internal class DanaRSPairWizardViewModelTest {
     @Test
     fun `awaitBond gives up after the timeout`() = runTest(testDispatcher) {
         enterPairingProgress()
-        whenever(adapter.bondState(any())).thenReturn(BondState.BONDING)
+        bonding.states = listOf(BondState.BONDING)
 
         assertThat(sut.awaitBond(device.address)).isFalse()
     }
@@ -374,7 +452,7 @@ internal class DanaRSPairWizardViewModelTest {
     @Test
     fun `awaitBond stops when the wizard leaves pairing`() = runTest(testDispatcher) {
         enterPairingProgress()
-        whenever(adapter.bondState(any())).thenReturn(BondState.BONDING)
+        bonding.states = listOf(BondState.BONDING)
 
         val result = async { sut.awaitBond(device.address) }
         advanceTimeBy(1_000)
@@ -393,25 +471,22 @@ internal class DanaRSPairWizardViewModelTest {
     fun `a selected pump is paired with a new bond and not the one left from an earlier pairing`() = runTest(testDispatcher) {
         enterPairingProgress()
         // old bond, removed, none when bonding starts, the new bond
-        whenever(adapter.bondState(any())).thenReturn(BondState.BONDED, BondState.NONE, BondState.NONE, BondState.NONE, BondState.BONDED)
+        bonding.states = listOf(BondState.BONDED, BondState.NONE, BondState.NONE, BondState.NONE, BondState.BONDED)
 
         sut.connectWhenBonded(device.address, "PairWizard", freshBond = true)
 
-        val order = inOrder(adapter, bleComm)
-        order.verify(adapter).removeBond(device.address)
-        order.verify(adapter).createBond(device.address)
-        order.verify(bleComm).connect("PairWizard", device.address)
+        assertThat(bonding.calls).containsExactly("remove" to deviceId, "create" to deviceId).inOrder()
+        verify(bleComm).connect("PairWizard", device.address)
     }
 
     @Test
     fun `a pump the phone has no bond with is only bonded`() = runTest(testDispatcher) {
         enterPairingProgress()
-        whenever(adapter.bondState(any())).thenReturn(BondState.NONE, BondState.NONE, BondState.BONDED)
+        bonding.states = listOf(BondState.NONE, BondState.NONE, BondState.BONDED)
 
         sut.connectWhenBonded(device.address, "PairWizard", freshBond = true)
 
-        verify(adapter, never()).removeBond(any())
-        verify(adapter).createBond(device.address)
+        assertThat(bonding.calls).containsExactly("create" to deviceId)
         verify(bleComm).connect("PairWizard", device.address)
     }
 
@@ -422,18 +497,18 @@ internal class DanaRSPairWizardViewModelTest {
 
         sut.connectWhenBonded(device.address, "PairWizardRetry", freshBond = false)
 
-        verify(adapter, never()).removeBond(any())
+        assertThat(bonding.calls).isEmpty()
         verify(bleComm).connect("PairWizardRetry", device.address)
     }
 
     @Test
     fun `a bond that cannot be removed does not stop the pairing`() = runTest(testDispatcher) {
         enterPairingProgress()
-        // setUp: BONDED for ever, as a transport that cannot remove a bond
+        // BONDED for ever, as a central that cannot remove a bond
 
         sut.connectWhenBonded(device.address, "PairWizard", freshBond = true)
 
-        verify(adapter).removeBond(device.address)
+        assertThat(bonding.calls).containsExactly("remove" to deviceId)
         verify(bleComm).connect("PairWizard", device.address)
     }
 
@@ -441,7 +516,7 @@ internal class DanaRSPairWizardViewModelTest {
     fun `selecting a pump removes its old bond`() {
         sut.selectDevice(device)
 
-        verify(adapter, timeout(2_000)).removeBond(device.address)
+        runBlocking { withTimeout(2_000) { while (bonding.calls.none { it == "remove" to deviceId }) delay(10) } }
     }
 
     // ---- pairing state machine (onPairingStateChanged) ------------------------------------------

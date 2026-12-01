@@ -3,10 +3,13 @@ package app.aaps.pump.danars.emulator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleAdapter
+import app.aaps.core.interfaces.pump.ble.BleBonding
 import app.aaps.core.interfaces.pump.ble.BleGatt
 import app.aaps.core.interfaces.pump.ble.BleScanner
 import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.BleTransportListener
+import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
@@ -16,6 +19,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The version 1 Bluetooth front of the emulated Dana RS (`BleTransport`): the pump itself is [DanaRsPumpSide], which
@@ -25,7 +31,12 @@ import kotlinx.coroutines.flow.StateFlow
  * Threading: all operations are synchronous (no BLE delays), which makes tests fast and deterministic.
  */
 class EmulatorBleTransport(
-    val pumpSide: DanaRsPumpSide
+    val pumpSide: DanaRsPumpSide,
+    /**
+     * The bonds of the version 2 central the pump is on, when there is one: a phone has one bond store, which both
+     * Bluetooth versions see, and so has the emulator then. Null: this transport keeps its own bond, as before.
+     */
+    private val bonding: BleBonding? = null
 ) : BleTransport, PumpEmulatorControl by pumpSide {
 
     /** A transport with a pump side of its own, as before the version 2 front: see [DanaRsPumpSide] for the arguments. */
@@ -101,14 +112,19 @@ class EmulatorBleTransport(
 
         override fun enable() {} // no-op
         override fun getDeviceName(address: String): String = currentDeviceName
-        override fun isDeviceBonded(address: String): Boolean = bonded
+        override fun isDeviceBonded(address: String): Boolean = bondState(address) == BondState.BONDED
+
+        override fun bondState(address: String): BondState =
+            bonding?.let { runBlocking { it.bondState(DeviceId(address)).first() } }
+                ?: if (bonded) BondState.BONDED else BondState.NONE
+
         override fun createBond(address: String): Boolean {
-            bonded = true
+            bonding?.let { runBlocking { it.createBond(DeviceId(address), BOND_TIMEOUT) } } ?: run { bonded = true }
             return true
         }
 
         override fun removeBond(address: String) {
-            bonded = false
+            bonding?.let { runBlocking { it.removeBond(DeviceId(address)) } } ?: run { bonded = false }
         }
     }
 
@@ -193,5 +209,11 @@ class EmulatorBleTransport(
                 }
             }
         }
+    }
+
+    private companion object {
+
+        /** An emulated bond takes milliseconds; this only keeps a stuck one from blocking for ever. */
+        val BOND_TIMEOUT = 10.seconds
     }
 }
