@@ -116,22 +116,23 @@
     <string name="dexcom_oneplus_tab_readings" comment="Tab at the top of the G7 / ONE+ plugin: the list of received glucose values">Readings</string>
     <string name="dexcom_oneplus_status_title">G7 / ONE+ status</string>
     <string name="dexcom_oneplus_start_title">Start sensor</string>
-    <string name="dexcom_oneplus_start_steps">1. Apply the sensor.\n2. Type the 4-digit code or scan the code on the applicator. Do this now, do not wait for the warm-up.\n3. Press Scan, select your sensor, then press Connect.\n4. Accept the Android pairing request if it shows.\n\nWarm-up takes about 30 minutes for a new sensor.</string>
+    <string name="dexcom_oneplus_start_steps">1. Apply the sensor.\n2. Press \"Scan the applicator code\" and hold the code on the applicator in front of the camera. Do this now, do not wait for the warm-up.\n3. The app finds your sensor and connects to it. This can take up to 5 minutes.\n4. Accept the Android pairing request if it shows.\n\nWithout the camera: type the 4-digit code, press \"Search for sensors\", select your sensor, then press Connect.\n\nWarm-up takes about 30 minutes for a new sensor.</string>
     <string name="dexcom_oneplus_start_return_warmup">After Connect the warm-up screen opens. The countdown also shows on the overview and in the notification, so you do not have to stay on that screen.</string>
     <string name="dexcom_oneplus_pairing_code_label">4-digit code</string>
-    <string name="dexcom_oneplus_pairing_code_hint">Type the 4-digit code, or scan the code on the applicator.</string>
+    <string name="dexcom_oneplus_pairing_code_hint">Type the 4-digit code from the applicator.</string>
+    <string name="dexcom_oneplus_pairing_code_hint_or_type">Or type the 4-digit code from the applicator.</string>
     <string name="dexcom_oneplus_applicator_parsed" comment="%1$s=4-digit pairing code, %2$s=serial or dash. Example: Code 1234 · serial ABCD">Code %1$s · serial %2$s</string>
     <string name="dexcom_oneplus_applicator_serial_none">—</string>
     <string name="dexcom_oneplus_warmup_title">Sensor warm-up</string>
     <string name="dexcom_oneplus_permissions_hint">Before pairing: allow nearby Bluetooth devices (and notifications if asked). Keep the phone near the sensor during start and warm-up.</string>
     <string name="dexcom_oneplus_scan_pick_hint">Every G7 / ONE+ sensor in range is listed. The 4-digit code is not sent in the Bluetooth signal, so the app cannot use it to find your sensor. Pick the one you have just applied. The code is checked when you press Connect.</string>
     <string name="dexcom_oneplus_scan_barcode_waiting_hint">Waiting for your scanned sensor to advertise (up to 5 minutes). It will be selected and connected automatically — you do not need to pick one from the list.</string>
-    <string name="dexcom_oneplus_scan_start">Scan</string>
+    <string name="dexcom_oneplus_scan_start">Search for sensors</string>
     <string name="dexcom_oneplus_scan_stop">Stop</string>
-    <string name="dexcom_oneplus_scan_scanning">Scanning…</string>
+    <string name="dexcom_oneplus_scan_scanning">Searching…</string>
     <string name="dexcom_oneplus_scan_idle" comment="%1$d=number of devices found. Example: 2">Devices found: %1$d</string>
     <string name="dexcom_oneplus_scan_unnamed">Unnamed Dexcom device</string>
-    <string name="dexcom_oneplus_device_required">Select a sensor from the scan list</string>
+    <string name="dexcom_oneplus_device_required">Select a sensor from the list</string>
     <string name="dexcom_oneplus_new_sensor_code_warning">This is a different sensor from the paired one, but the pairing code has not changed. Type or scan the new code, or press Connect again to keep the current one.</string>
     <string name="dexcom_oneplus_dexcom_recovery_warning">Only one app can use the sensor over Bluetooth. Stop the Dexcom app, xDrip+ and Juggluco first, or turn off their sensor connection. AAPS joins a running sensor and does not end it. It is not certain that the Dexcom app can use the sensor again afterwards.</string>
     <string name="dexcom_oneplus_connect_follow">Connect</string>
@@ -278,14 +279,14 @@
     <string name="dexcom_oneplus_help_slot">Main sensor or pre-soak?</string>
     <string name="dexcom_oneplus_section_pairing_code">Pairing code</string>
     <string name="dexcom_oneplus_section_sensors_nearby">Sensors nearby</string>
-    <string name="dexcom_oneplus_scan_rescan">Rescan</string>
+    <string name="dexcom_oneplus_scan_rescan">Search again</string>
     <string name="dexcom_oneplus_scan_last_used">last used</string>
     <string name="dexcom_oneplus_scan_slot_held" comment="Short label under a sensor in the scan list. Another phone or app is connected to this sensor now.">in use by another phone</string>
     <string name="dexcom_oneplus_scan_barcode_mismatch" comment="Short label under a sensor in the scan list whose Bluetooth serial checksum does not match the scanned applicator barcode.">different sensor</string>
     <string name="dexcom_oneplus_competing_apps_title">Other sensor apps on this phone</string>
     <string name="dexcom_oneplus_competing_apps_message">These apps are installed and can connect to the sensor themselves. A sensor talks to one app at a time, so the sensor may refuse AAPS while one of them uses it. Close it or turn off its sensor connection before you start. AAPS joins a running sensor and does not end it. It is not certain that the Dexcom app can use the sensor again afterwards.</string>
     <string name="dexcom_oneplus_scan_signal" comment="%1$d=signal strength in dBm, always negative. Example: Signal −67 dBm">Signal %1$d dBm</string>
-    <string name="dexcom_oneplus_scan_empty">No sensor found yet. Press Scan and keep the phone right next to the sensor.</string>
+    <string name="dexcom_oneplus_scan_empty">No sensor found yet. Search again and keep the phone right next to the sensor.</string>
     <string name="dexcom_oneplus_connect_target" comment="%1$s=sensor name or Bluetooth address. Example: Selected sensor: DX02ABCD">Selected sensor: %1$s</string>
     <string name="dexcom_oneplus_warmup_retry">Try connecting again</string>
     <string name="dexcom_oneplus_warmup_start_other">Start another sensor</string>

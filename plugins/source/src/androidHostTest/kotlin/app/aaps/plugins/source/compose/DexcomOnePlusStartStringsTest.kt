@@ -85,6 +85,7 @@ class DexcomOnePlusStartStringsTest {
             SourceStrings.cgm_nav_back,
             SourceStrings.dexcom_oneplus_new_sensor_code_warning,
             SourceStrings.dexcom_oneplus_pairing_code_hint,
+            SourceStrings.dexcom_oneplus_pairing_code_hint_or_type,
             SourceStrings.dexcom_oneplus_pairing_code_invalid,
             SourceStrings.dexcom_oneplus_pairing_code_label,
             SourceStrings.dexcom_oneplus_pairing_code_required,
@@ -118,7 +119,7 @@ class DexcomOnePlusStartStringsTest {
             SourceStrings.dexcom_oneplus_start_steps,
             SourceStrings.dexcom_oneplus_start_title,
         )
-        assertEquals(46, plain.size, "the screen names 50 strings - 4 of them take arguments")
+        assertEquals(47, plain.size, "the screen names 51 strings - 4 of them take arguments")
         for (ref in plain) {
             val name = (ref as TextRef.Named).name
             assertTrue(!template(ref).contains('%'), "$name has a placeholder but is used without arguments")
