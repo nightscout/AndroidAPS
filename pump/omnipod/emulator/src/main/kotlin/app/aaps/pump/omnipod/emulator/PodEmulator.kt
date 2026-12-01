@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedTempBasal
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
+import app.aaps.pump.omnipod.emulator.EmulatedPodState.Companion.PRIME_ACTIVATION_STEPS
 import app.aaps.pump.omnipod.emulator.EmulatedPodState.Companion.PULSE_UNITS
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -430,7 +431,12 @@ class PodEmulator(
                 settleBasal(at)
                 fault(ALARM_OCCLUDED, at)
             } else {
-                give(due - bolus.givenPulses)
+                // Real pods report fewer than 52 pulses after first priming; the count varies by pod.
+                // Assumption: the first six steps do not move insulin; six is an approximation.
+                val activationSteps = if (bolus.priming && s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE)
+                    min(due, PRIME_ACTIVATION_STEPS) - min(bolus.givenPulses, PRIME_ACTIVATION_STEPS)
+                else 0
+                give(due - bolus.givenPulses - activationSteps)
                 bolus.givenPulses = due
                 if (due >= bolus.pulses && !s.faulted) endBolus(bolus)
             }

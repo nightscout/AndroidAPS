@@ -90,13 +90,23 @@ class PodEmulatorTest {
         assertEquals(PodStatus.ENGAGING_CLUTCH_DRIVE, status.podStatus)
         assertEquals(DeliveryStatus.PRIMING, status.deliveryStatus)
         assertEquals(52, status.bolusPulsesRemaining.toInt())
-        clock += 12_000
+        val reservoirAtStart = emulator.state.reservoirPulses
+        clock += 4_000
+        status = status()
+        assertEquals(48, status.bolusPulsesRemaining.toInt())
+        assertEquals(0, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart, emulator.state.reservoirPulses)
+        clock += 8_000
         status = status()
         assertEquals(40, status.bolusPulsesRemaining.toInt())
+        assertEquals(6, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 6, emulator.state.reservoirPulses)
         clock += 40_000
         status = status()
         assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
         assertEquals(0, status.bolusPulsesRemaining.toInt())
+        assertEquals(46, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 46, emulator.state.reservoirPulses)
 
         status = send(basal(50)) as DefaultStatusResponse
         assertEquals(PodStatus.BASAL_PROGRAM_SET, status.podStatus)
@@ -114,8 +124,29 @@ class PodEmulatorTest {
         // The priming is no bolus for the user, and the pod reports its reservoir from here on.
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
         assertEquals(1000, status.reservoirPulsesRemaining.toInt())
-        // The emulator counts all 52 first priming pulses. Real pods do not count the steps used to engage the mechanism.
-        assertEquals(62, status.totalPulsesDelivered.toInt())
+        assertEquals(56, status.totalPulsesDelivered.toInt())
+    }
+
+    @Test
+    fun `Omnipod 5 keeps priming progress across a saved state`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 4_000
+        val saved = emulator.saveState()
+
+        clock += 48_000
+        emulator = PodEmulator(null, PodEmulator.restore(saved).state, now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        val status = status()
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
+        assertEquals(46, status.totalPulsesDelivered.toInt())
+        assertEquals(1010, emulator.state.reservoirPulses)
+
+        send(basal(50))
+        send(bolus(10 * 0.05, PRIME_RATE))
+        clock += 10_000
+        assertEquals(56, status().totalPulsesDelivered.toInt())
+        assertEquals(1000, emulator.state.reservoirPulses)
     }
 
     @Test
