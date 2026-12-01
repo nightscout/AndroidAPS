@@ -95,7 +95,7 @@ fun DexcomOnePlusWarmupScreen(
             if (DexcomOnePlusWarmupCountdown.sensorAnswered(info)) sensorAnswered = true
             // No own clock for a sensor that reports a problem: it sends no value, but it is not
             // warming up, and a 30 minute countdown would promise something that will not come.
-            val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode) != null
+            val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode, state.phase) != null
             if (!sensorProblem && DexcomOnePlusWarmupCountdown.shouldStartLocalFallback(info) && localFallbackEndsAt == null) {
                 // Local fallback ONLY if remainingMs (and endsAt) are null — documented above.
                 localFallbackEndsAt = now + DexcomOnePlusWarmupCountdown.LOCAL_FALLBACK_DURATION_MS
@@ -337,9 +337,10 @@ private fun ColumnScope.WarmupDetails(
         )
     }
 
-    val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(model.state.message, model.state.sensorStateCode)
-    // A sensor that sends, but reports a problem, has the phase of a warm-up. Say what it reports.
-    if (sensorProblem != null && model.state.phase == OnePlusWarmupState.Phase.WARMING) {
+    val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(model.state.message, model.state.sensorStateCode, model.state.phase)
+    // A sensor that sends, but reports a problem, has the phase of a warm-up, and between two radio
+    // windows the phase of a link. Say what it reports. A failure has its own card below.
+    if (sensorProblem != null && model.state.phase != OnePlusWarmupState.Phase.FAILED) {
         CgmCard(tone = CgmCardTone.Warning) {
             Text(
                 text = stringResource(sensorProblem),
