@@ -29,7 +29,7 @@ object ShellInfo {
     const val NAME: String = "AapsShared"
 
     /** How many migrated modules this framework links. Kept in step with `ios/shell/build.gradle.kts`. */
-    const val LINKED_MODULES: Int = 26
+    const val LINKED_MODULES: Int = 31
 
     /**
      * The current local time, formatted by Kotlin.

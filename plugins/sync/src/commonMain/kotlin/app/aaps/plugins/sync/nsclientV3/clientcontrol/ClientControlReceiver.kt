@@ -4,8 +4,12 @@ import app.aaps.core.data.json.OrgJsonCompat.optJsonObjectCompat
 import app.aaps.core.data.json.OrgJsonCompat.optStringCompat
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
+import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.bolus.RemoteCaller
 import app.aaps.core.interfaces.bolus.requiredRole
@@ -15,8 +19,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.BolusProgressState
@@ -27,6 +29,7 @@ import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.LongComposedKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.DoubleNonPreferenceKey
@@ -118,7 +121,8 @@ class ClientControlReceiver(
     private val runningConfigurationPublisher: RunningConfigurationPublisher,
     private val persistenceLayer: PersistenceLayer,
     private val masterActionExecutor: MasterActionExecutor,
-    private val notificationManager: NotificationManager,
+    // A provider: the alert core reaches the Nightscout client, which reaches this class
+    private val alerts: () -> Alerts,
     config: Config,
     private val bolusProgressData: BolusProgressData,
     private val commandQueue: CommandQueue,
@@ -429,6 +433,7 @@ class ClientControlReceiver(
             is ClientControlMessage.WizardPrepare     -> onVerifiedWizardPrepare(entry, envelope, message, now)
             is ClientControlMessage.BatchPrepare      -> onVerifiedBatchPrepare(entry, envelope, message, now)
             ClientControlMessage.DismissAlarm         -> onVerifiedDismissAlarm(entry, envelope, now)
+            is ClientControlMessage.AlertSilence      -> onVerifiedAlertSilence(entry, envelope, message, now)
             ClientControlMessage.StopBolus            -> onVerifiedStopBolus(entry, envelope, now)
             is ClientControlMessage.EatReminderControl -> onVerifiedEatReminderControl(entry, message)
         }
@@ -453,6 +458,8 @@ class ClientControlReceiver(
         is ClientControlMessage.BolusCommit,
         ClientControlMessage.StopBolus,
         ClientControlMessage.DismissAlarm,
+        // Quiets the master's phone too, so not for a client that may only look
+        is ClientControlMessage.AlertSilence,
         // The timer belongs to a meal, so whoever may enter the meal may also stop or move it.
         is ClientControlMessage.EatReminderControl -> ClientRole.MealAssistant
 
@@ -553,15 +560,34 @@ class ClientControlReceiver(
     }
 
     /**
-     * Client dismissed/muted the relayed bolus-delivery-failure alarm on its side → clear the master's own copy.
+     * Client answered the relayed bolus-delivery-failure alarm on its side → end the master's own copy.
      * Fire-and-forget (the client sends wantsAck=false) so the returned outcome is never written as an ack. ONE-WAY by
-     * design: the master clearing its alarm does NOT push back to the client (the remote initiator must acknowledge its
-     * own failed bolus). dismiss() is a no-op when nothing of that id is showing.
+     * design: the master ending its alarm does NOT push back to the client (the remote initiator must acknowledge its
+     * own failed bolus). Harmless when no such alarm is active.
      */
     private suspend fun onVerifiedDismissAlarm(entry: AuthorizedClient, envelope: SignedEnvelope, now: Long): AckOutcome {
         authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
-        notificationManager.dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        CoreAlert.BOLUS_FAILED.resolve(alerts())
         nsClientRepository.addLog("◄ CLIENTCTL", "dismiss_alarm from ${entry.name}")
+        return AckOutcome(AckStatus.Ok, null)
+    }
+
+    /**
+     * A client silenced a BG alarm everywhere (`_docs/ALARMS.md`, step 2f). Fire-and-forget: the client has silenced its
+     * own already. Kept in the master's list of shared silences, from which the master's BG alarms silence the same
+     * alarm here and the hot status doc takes it to every client. Refused when the client's clock is far ahead or the
+     * silence is too long; the envelope's own time was checked before.
+     */
+    private suspend fun onVerifiedAlertSilence(entry: AuthorizedClient, envelope: SignedEnvelope, message: ClientControlMessage.AlertSilence, now: Long): AckOutcome {
+        authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
+        val silence = SharedSilence(source = message.source, key = message.key, raisedAt = message.raisedAt, until = message.until, sentAt = message.sentAt)
+        if (silence.source != BgAlert.SOURCE || !silence.accepts(now)) {
+            aapsLogger.warn(LTag.NSCLIENT, "ClientControl: alert silence from ${entry.name} refused: $silence")
+            return AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name)
+        }
+        val list = SharedSilence.merge(SharedSilence.parse(preferences.get(StringNonKey.AlertSharedSilences)), silence, now)
+        preferences.put(StringNonKey.AlertSharedSilences, SharedSilence.toJson(list))
+        nsClientRepository.addLog("◄ CLIENTCTL", "alert_silence ${silence.key} from ${entry.name}")
         return AckOutcome(AckStatus.Ok, null)
     }
 

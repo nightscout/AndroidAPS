@@ -45,9 +45,6 @@
     <string name="skip">Skip</string>
     <string name="switch_to_edit">Edit</string>
     <string name="snooze">Snooze</string>
-    <string name="snooze_15m">Snooze 15m</string>
-    <string name="snooze_30m">Snooze 30m</string>
-    <string name="snooze_60m">Snooze 60m</string>
     <string name="virtual_pump">Virtual Pump</string>
     <string name="constraints">Constraints</string>
     <string name="superbolus">Superbolus</string>
@@ -97,8 +94,11 @@
     <string name="treatments_iob_label_string">IOB:</string>
     <string name="mute5min">Mute for 5 minutes</string>
     <string name="mute">Mute</string>
-    <string name="alarm_silence" comment="Button on the alarm screen. It stops the sound, and the alarm screen stays open.">Silence alarm</string>
-    <string name="alarm_silence_and_close" comment="Button on the alarm screen. It stops the sound and closes the alarm screen.">Silence and close</string>
+    <string name="alarm_silence" comment="Button on the alarm screen of an alarm that ends when it is answered. It stops the sound, the alarm is over, and the alarm screen closes.">Silence alarm</string>
+    <string name="alarm_silence_for" comment="Button on the alarm screen of a pump alarm. It stops the sound for a time, and the screen stays open. %1$s=time, for example: 30 min">Silence for %1$s</string>
+    <string name="alarm_silence_for_label" comment="Label on the alarm screen above a row of buttons with times (15 min, 30 min, 1 h). One tap stops the sound for that time and closes the screen.">Silence for</string>
+    <string name="pump_alert_action_failed">The pump did not confirm. Try again.</string>
+    <string name="pump_alert_text" comment="Text of the card of a pump alarm. %1$s=title of the alarm, for example: Occlusion. %2$s=what to do, for example: Replace the patch.">%1$s\n%2$s</string>
     <string name="success">Success</string>
     <string name="advanced_settings_title">Advanced Settings</string>
     <string name="extended_bolus">Extended bolus</string>
@@ -187,6 +187,10 @@
     <string name="cal_reject_no_pair">Calibration not saved: no CGM reading found in the 10 minutes before now.</string>
     <string name="cal_reject_warmup">Calibration not saved: sensor is still in the 2-hour warm-up window.</string>
     <string name="cal_reject_no_session">Calibration not saved: no sensor session is active. Mark a sensor change first.</string>
+    <string name="cal_reject_in_cgm_app">Calibration not saved: this sensor is calibrated in its own app. Calibrate it there.</string>
+    <string name="cal_reject_on_pump">Calibration not saved: this sensor is calibrated on the pump. Calibrate it there.</string>
+    <string name="cal_reject_no_plugin">Calibration not saved: no calibration plugin is enabled.</string>
+    <string name="cal_reject_out_of_range" comment="%1$s=the value entered, %2$s=the lowest value, %3$s=the highest value, each with its unit. Example: 1800 mg/dL, 36 mg/dL, 500 mg/dL">Calibration not saved: %1$s is outside %2$s – %3$s.</string>
     <string name="cgm">CGM</string>
     <string name="treatmentdeliveryerror">Bolus reported an error. Manually check real delivered insulin and carb amount</string>
     <string name="bolus_reminder">Remind for bolus when BG recovers</string>
@@ -732,8 +736,9 @@
     <string name="insulin_peak">Insulin Peak value</string>
     <string name="profile_max_daily_basal_value">Maximal profile basal value</string>
     <string name="current_basal_value">Current basal value</string>
-    <string name="valuelimitedto">%1$.2f limited to %2$.2f</string>
     <string name="valueoutofrange">»%1$s« is out of hard limits</string>
+    <string name="hard_limit_loop_stopped" comment="Red card when the loop does not run because a setting is outside the safety limits of AAPS. %1$s=name of the value, %2$.2f=its value, %3$.2f=the lowest allowed, %4$.2f=the highest allowed. Example: Loop stopped: »Max daily basal« 12.00 is outside the safety limits 0.02 – 10.00. Change the profile, or the patient age in the safety settings.">Loop stopped: »%1$s« %2$.2f is outside the safety limits %3$.2f – %4$.2f. Change the profile, or the patient age in the safety settings.</string>
+    <string name="hard_limit_value_limited" comment="Card when a value (for example a temp target) is outside the safety limits, and the loop uses the limit instead. %1$s=name of the value, %2$.2f=its value, %3$.2f=the value used. Example: »Temp target« 3.00 is outside the safety limits, so 4.40 is used.">»%1$s« %2$.2f is outside the safety limits, so %3$.2f is used.</string>
 
     <!-- Profile validation -->
     <string name="no_profile_selected">No profile selected</string>
@@ -1026,7 +1031,7 @@
     <string name="quick_launch_configure_desc">Customize quick-action buttons on overview</string>
 
     <!-- Alerts -->
-    <string name="localalertsettings_title">Local alerts</string>
+    <string name="alerts_settings_title" comment="Title of the settings category of all alerts and alarms: BG alarms, how each alert rings, pump unreachable">Alerts</string>
 
     <!-- Actions Screen -->
     <string name="add">Add</string>
@@ -1204,6 +1209,11 @@
     <string name="step_ble_scan">Find Pump</string>
     <string name="ble_scan_select_pump">Select your pump from the list below</string>
     <string name="ble_scan_scanning">Scanning for devices…</string>
+    <string name="ble_scan_nothing_found">No device found. Keep it near the phone and scan again.</string>
+    <string name="ble_scan_finished">Scan finished. Tap your device in the list.</string>
+    <string name="ble_scan_again">Scan again</string>
+    <string name="ble_scan_bluetooth_off">Bluetooth is off. Turn it on and scan again.</string>
+    <string name="ble_scan_not_allowed">AAPS may not use Bluetooth. Allow it in the phone settings and scan again.</string>
 
     <!-- Graph configuration -->
     <string name="graph_add">Add graph</string>
