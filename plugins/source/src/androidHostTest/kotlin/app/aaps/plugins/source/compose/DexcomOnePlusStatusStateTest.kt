@@ -287,6 +287,11 @@ class DexcomOnePlusStatusStateTest {
         val banner = DexcomOnePlusStatusState.build(failedSensor, format, actions).overview.statusBanner
         assertEquals("dexcom_oneplus_sensor_state_failed_code(25)", banner?.text)
         assertEquals(StatusLevel.CRITICAL, banner?.level)
+        // "Try connecting again" on the warm-up screen does not help a sensor that has failed.
+        assertEquals(false, DexcomOnePlusStatusState.showsWarmupButton(failedSensor))
+        // A failure of the phone's own keeps the way to that button.
+        val refused = input(phase = OnePlusWarmupState.Phase.FAILED, driverMessage = "ONEPLUS_AUTH: refused")
+        assertEquals(true, DexcomOnePlusStatusState.showsWarmupButton(refused))
     }
 
     /** A state without a name has the phase of a warm-up, but it must not read as one. */

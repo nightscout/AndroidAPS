@@ -208,11 +208,12 @@ object DexcomOnePlusStatusState {
         val hasReading = startedAt != null && input.newestGlucose
             ?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_ONEPLUS_NATIVE }
             ?.let { it.timestamp >= startedAt } == true
-        // A sensor that reports a problem is not warming up, and the warm-up screen has no clock for it.
-        val warming = input.phase == OnePlusWarmupState.Phase.WARMING &&
-            sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase) == null
+        // Not for a sensor that says something is wrong. It is not warming up, the warm-up screen
+        // has no clock for it, and "try connecting again" does not help a sensor that has failed
+        // or ended. A failure of the phone's own (no pairing, refused) keeps the button.
+        if (sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase) != null) return false
         return input.phase == OnePlusWarmupState.Phase.PAIRING ||
-            warming ||
+            input.phase == OnePlusWarmupState.Phase.WARMING ||
             input.phase == OnePlusWarmupState.Phase.FAILED ||
             (input.warmupEndsAtMs ?: 0L) > input.nowMs ||
             (justStarted && input.phase != OnePlusWarmupState.Phase.READY && !hasReading)

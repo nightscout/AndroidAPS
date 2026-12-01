@@ -136,7 +136,14 @@ fun DexcomOnePlusWarmupScreen(
     )
 
     CgmScaffold(
-        title = stringResource(SourceStrings.dexcom_oneplus_warmup_title),
+        // A sensor that says something is wrong is not in a warm-up, whatever brought the user here.
+        title = stringResource(
+            if (DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode, state.phase) != null) {
+                SourceStrings.dexcom_oneplus_row_sensor_state
+            } else {
+                SourceStrings.dexcom_oneplus_warmup_title
+            },
+        ),
         onNavigate = onBack,
         actions = {
             if (onOpenLog != null) {
@@ -376,11 +383,20 @@ private fun ColumnScope.WarmupDetails(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Button(onClick = links.onRetry, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(SourceStrings.dexcom_oneplus_warmup_retry))
+            // "Try connecting again" is for a failure of the link. A sensor that says itself that it
+            // has failed or ended will say so again, so the way on is another sensor.
+            val sensorIsDone = sensorProblem != null
+            if (!sensorIsDone) {
+                Button(onClick = links.onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(SourceStrings.dexcom_oneplus_warmup_retry))
+                }
             }
             links.onOpenStart?.let { openStart ->
-                TextButton(onClick = openStart, modifier = Modifier.fillMaxWidth()) {
+                if (sensorIsDone) {
+                    Button(onClick = openStart, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(SourceStrings.dexcom_oneplus_warmup_start_other))
+                    }
+                } else TextButton(onClick = openStart, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(SourceStrings.dexcom_oneplus_warmup_start_other))
                 }
             }
