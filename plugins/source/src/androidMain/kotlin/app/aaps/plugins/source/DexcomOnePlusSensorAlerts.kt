@@ -16,11 +16,13 @@ import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationState
  * a lost link, the moment warm-up ended). [state] then applies [CgmSensorAlertRules].
  *
  * What the driver tells:
- * - `FAILED` with the calibration state of the sensor as message: `SensorFailed` is a sensor error;
- *   `Ended`, `SensorExpired` and `SensorStopped` are an end the sensor reports (expired after the
- *   usable time, else ended early). `FAILED` for any other reason (no pairing, refused) is a failure.
+ * - `FAILED` with the calibration state of the sensor as message: a state the sensor calls failed
+ *   (`OnePlusCalibrationState.sensorFailed`) is a sensor error; a session that is over
+ *   (`OnePlusCalibrationState.sessionOver`) is an end the sensor reports (expired after the usable
+ *   time, else ended early). `FAILED` for any other reason (no pairing, refused) is a failure.
  * - `RECONNECTING`: the link is lost, since the first event of that phase.
- * - `WARMING` with a calibration state that is not a warm-up (`ExcessNoise`, a calibration request,
+ * - `WARMING` with a calibration state that is not a warm-up
+ *   (`OnePlusCalibrationState.reportsProblem`: noise, a calibration request, a temporary problem,
  *   an unknown state): the sensor sends, but no usable value. A sensor issue.
  * - `READY` after `WARMING`: warm-up done.
  *
@@ -57,18 +59,14 @@ internal class DexcomOnePlusSensorAlerts {
         failure = null
         endedBySensor = false
         if (state.phase == OnePlusWarmupState.Phase.FAILED) {
-            when (calibration) {
-                OnePlusCalibrationState.SensorFailed       -> failure = CgmSensorFailure.SENSOR_ERROR
-
-                OnePlusCalibrationState.Ended,
-                OnePlusCalibrationState.SensorExpired,
-                OnePlusCalibrationState.SensorStopped      -> endedBySensor = true
-
-                else                                       -> failure = CgmSensorFailure.OTHER
+            when {
+                calibration?.sensorFailed() == true -> failure = CgmSensorFailure.SENSOR_ERROR
+                calibration?.sessionOver() == true  -> endedBySensor = true
+                else                                -> failure = CgmSensorFailure.OTHER
             }
         }
         linkLostSinceMs = if (state.phase == OnePlusWarmupState.Phase.RECONNECTING) linkLostSinceMs ?: nowMs else null
-        val issue = state.phase == OnePlusWarmupState.Phase.WARMING && calibration in ISSUE_STATES
+        val issue = state.phase == OnePlusWarmupState.Phase.WARMING && calibration?.reportsProblem() == true
         issueSinceMs = if (issue) issueSinceMs ?: nowMs else null
         if (state.phase == OnePlusWarmupState.Phase.READY && previousWasWarmup) warmupDoneAtMs = nowMs
         if (state.phase == OnePlusWarmupState.Phase.WARMING && !issue) warmupDoneAtMs = null
@@ -171,14 +169,5 @@ internal class DexcomOnePlusSensorAlerts {
 
         /** Phases in which no reading comes on purpose, so silence is not a lost signal. */
         private val SILENCE_EXPECTED = setOf(OnePlusWarmupState.Phase.WARMING, OnePlusWarmupState.Phase.PAIRING)
-
-        /** Calibration states in which the sensor sends, but no usable value, and is not warming up. */
-        private val ISSUE_STATES = setOf(
-            OnePlusCalibrationState.ExcessNoise,
-            OnePlusCalibrationState.NeedsFirstCalibration,
-            OnePlusCalibrationState.NeedsSecondCalibration,
-            OnePlusCalibrationState.Unknown,
-            OnePlusCalibrationState.Other,
-        )
     }
 }

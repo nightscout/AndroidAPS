@@ -93,7 +93,10 @@ fun DexcomOnePlusWarmupScreen(
             val info = state.toCgmWarmupInfo()
             sessionUp = driver.isSessionUp()
             if (DexcomOnePlusWarmupCountdown.sensorAnswered(info)) sensorAnswered = true
-            if (DexcomOnePlusWarmupCountdown.shouldStartLocalFallback(info) && localFallbackEndsAt == null) {
+            // No own clock for a sensor that reports a problem: it sends no value, but it is not
+            // warming up, and a 30 minute countdown would promise something that will not come.
+            val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode) != null
+            if (!sensorProblem && DexcomOnePlusWarmupCountdown.shouldStartLocalFallback(info) && localFallbackEndsAt == null) {
                 // Local fallback ONLY if remainingMs (and endsAt) are null — documented above.
                 localFallbackEndsAt = now + DexcomOnePlusWarmupCountdown.LOCAL_FALLBACK_DURATION_MS
             }
@@ -334,6 +337,17 @@ private fun ColumnScope.WarmupDetails(
         )
     }
 
+    val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(model.state.message, model.state.sensorStateCode)
+    // A sensor that sends, but reports a problem, has the phase of a warm-up. Say what it reports.
+    if (sensorProblem != null && model.state.phase == OnePlusWarmupState.Phase.WARMING) {
+        CgmCard(tone = CgmCardTone.Warning) {
+            Text(
+                text = stringResource(sensorProblem),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+
     when (model.state.phase) {
         OnePlusWarmupState.Phase.READY  -> {
             Text(
@@ -349,8 +363,10 @@ private fun ColumnScope.WarmupDetails(
             // the button at the top right of the screen.
             CgmCard(tone = CgmCardTone.Warning) {
                 CgmCardHeader(stringResource(SourceStrings.cgm_warmup_what_happened))
+                // The sensor's own word first: "Sensor failed (code 25)" says more than a general line.
                 Text(
-                    text = DexcomOnePlusUiLabels.userMessage(model.state.message),
+                    text = sensorProblem?.let { stringResource(it) }
+                        ?: DexcomOnePlusUiLabels.userMessage(model.state.message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

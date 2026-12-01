@@ -69,6 +69,7 @@ class DexcomOnePlusStatusStateTest {
         warmupEndsAtMs: Long? = null,
         stagingWarmupEndsAtMs: Long? = null,
         stagingConnecting: Boolean = false,
+        sensorStateCode: Int? = null,
     ) = DexcomOnePlusStatusInput(
         phase = phase,
         driverMessage = driverMessage,
@@ -85,6 +86,7 @@ class DexcomOnePlusStatusStateTest {
         warmupEndsAtMs = warmupEndsAtMs,
         stagingWarmupEndsAtMs = stagingWarmupEndsAtMs,
         stagingConnecting = stagingConnecting,
+        sensorStateCode = sensorStateCode,
     )
 
     private fun facts(
@@ -273,6 +275,47 @@ class DexcomOnePlusStatusStateTest {
         assertTrue(shown.none { it.label == "dexcom_oneplus_row_message" })
         val failed = rows(input(driverMessage = "SensorFailed")).single { it.label == "dexcom_oneplus_row_sensor_state" }
         assertEquals(StatusLevel.CRITICAL, failed.level)
+    }
+
+    /** xDrip "Sensor Failed 7": it had no name here, so the screen said nothing about it. */
+    @Test
+    fun aFailedSensorSaysSoWithItsNumberInTheRowAndInTheBanner() {
+        val failedSensor = input(phase = OnePlusWarmupState.Phase.FAILED, driverMessage = "SensorFailed7", sensorStateCode = 0x19)
+        val row = rows(failedSensor).single { it.label == "dexcom_oneplus_row_sensor_state" }
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(25)", row.value)
+        assertEquals(StatusLevel.CRITICAL, row.level)
+        val banner = DexcomOnePlusStatusState.build(failedSensor, format, actions).overview.statusBanner
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(25)", banner?.text)
+        assertEquals(StatusLevel.CRITICAL, banner?.level)
+    }
+
+    /** A state without a name has the phase of a warm-up, but it must not read as one. */
+    @Test
+    fun aStateWithoutANameIsShownWithItsNumberAndNotAsAWarmup() {
+        val unknown = input(phase = OnePlusWarmupState.Phase.WARMING, driverMessage = "Other", sensorStateCode = 0x1f)
+        val row = rows(unknown).single { it.label == "dexcom_oneplus_row_sensor_state" }
+        assertEquals("dexcom_oneplus_sensor_state_unknown_code(31)", row.value)
+        assertEquals(StatusLevel.WARNING, row.level)
+        val view = DexcomOnePlusStatusState.build(unknown, format, actions)
+        assertEquals("dexcom_oneplus_sensor_state_unknown_code(31)", view.overview.statusBanner?.text)
+        assertEquals(false, DexcomOnePlusStatusState.showsWarmupButton(unknown))
+        // A real warm-up keeps its banner and its button.
+        val warming = input(phase = OnePlusWarmupState.Phase.WARMING, driverMessage = "WarmingUp", sensorStateCode = 0x02)
+        assertEquals("dexcom_oneplus_phase_warming", DexcomOnePlusStatusState.build(warming, format, actions).overview.statusBanner?.text)
+        assertEquals(true, DexcomOnePlusStatusState.showsWarmupButton(warming))
+    }
+
+    @Test
+    fun theOtherProblemStatesHaveTheirOwnText() {
+        fun text(name: String) = DexcomOnePlusStatusState.sensorStateRef(name)?.let { NameResolver.gs(it) }
+        assertEquals("dexcom_oneplus_sensor_state_temporary_code(18)", text("Errors"))
+        assertEquals("dexcom_oneplus_sensor_state_transmitter_code(17)", text("TransmitterProblem"))
+        assertEquals("dexcom_oneplus_sensor_state_calibration_problem_code(8)", text("CalibrationConfused1"))
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(30)", text("SensorFailed11"))
+        assertEquals("dexcom_oneplus_sensor_state_stopped", text("SensorStopped2"))
+        assertEquals("dexcom_oneplus_calibration_state_needs", text("NeedsDifferentCalibration"))
+        // Without the number there is nothing to tell.
+        assertEquals(null, text("Other"))
     }
 
     @Test
