@@ -495,12 +495,13 @@ object DexcomOnePlusStatusState {
             OnePlusCalibrationState.SensorFailed5,
             OnePlusCalibrationState.SensorFailed6,
             OnePlusCalibrationState.SensorFailed7,
-            OnePlusCalibrationState.SensorFailed8,
             OnePlusCalibrationState.SensorFailed9,
             OnePlusCalibrationState.SensorFailed10,
             OnePlusCalibrationState.SensorFailed11,
             OnePlusCalibrationState.SensorFailedStart,
             OnePlusCalibrationState.SensorFailedStart2        -> SourceStrings.dexcom_oneplus_sensor_state_failed_code.withArgs(code)
+            // The Dexcom app tells this one apart: "Transmitter Failed", the others "Sensor Failed".
+            OnePlusCalibrationState.SensorFailed8             -> SourceStrings.dexcom_oneplus_sensor_state_transmitter_failed_code.withArgs(code)
             OnePlusCalibrationState.Ended,
             OnePlusCalibrationState.SensorExpired             -> SourceStrings.dexcom_oneplus_sensor_state_ended
             OnePlusCalibrationState.Stopped,

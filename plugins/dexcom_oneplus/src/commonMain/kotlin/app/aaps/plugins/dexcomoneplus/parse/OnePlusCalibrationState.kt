@@ -8,8 +8,9 @@ import kotlin.time.Clock
  * Calibration / sensor state byte from EGV packets.
  *
  * Provenance: xDrip `CalibrationState` at pin `1e86d9a2a52577ed2c30fbf7b69d75fd56e6918f` (GPL-3.0).
- * The list is the whole xDrip list, with xDrip's names. Loop's `G7SensorKit` (`AlgorithmState`)
- * names the same numbers in its own words, and the comments below quote it where it says more.
+ * The list is the whole xDrip list, with xDrip's names. Loop's `G7SensorKit` (`AlgorithmState` on
+ * its branch `next-dev`, which has three more states than `main`: 27, 28 and 29) names the same
+ * numbers in its own words, and the comments below quote it where it says more.
  * Both lists are readings of the protocol by others, not names from the maker of the sensor.
  *
  * Until now only 14 of these were known here, and the rest became [Other]. [Other] is shown as a
@@ -76,8 +77,14 @@ enum class OnePlusCalibrationState(val value: Int) {
 
     /** Loop: sessionEnded. */
     SensorStopped2(0x1a),
+
+    /** Loop: transmitterFailed. The Dexcom app says "Transmitter Failed" for this one only. */
     SensorFailed8(0x1b),
+
+    /** Loop: sivFailed. */
     SensorFailed9(0x1c),
+
+    /** Loop: sessionFailedOutOfRange. */
     SensorFailed10(0x1d),
     SensorFailed11(0x1e),
     SensorStarted(0xC1),
