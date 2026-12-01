@@ -263,6 +263,48 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `the activation reminder fires and clears after a saved state`() {
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            send(setUniqueId())
+            send(expirationAlert(enabled = true, minutes = 5))
+            send(bolus(52 * 0.05, PRIME_RATE))
+            clock += 52_000
+            val saved = emulator.saveState()
+            emulator = PodEmulator(null, PodEmulator.restore(saved).state, now = { clock }, productId = productId)
+
+            clock += 247_999
+            assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+            clock += 1
+            assertTrue(status().activeAlerts.contains(AlertType.EXPIRATION))
+            assertEquals(5, emulator.state.alertMinutes[AlertType.EXPIRATION.index.toInt()])
+
+            send(basal(50))
+            val response = send(expirationAlert(enabled = false, minutes = 0)) as DefaultStatusResponse
+            assertFalse(response.activeAlerts.contains(AlertType.EXPIRATION))
+            clock += 60_000
+            assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+        }
+    }
+
+    @Test
+    fun `disabling the activation reminder before its timer prevents it firing`() {
+        send(setUniqueId())
+        send(expirationAlert(enabled = true, minutes = 5))
+        send(expirationAlert(enabled = false, minutes = 0))
+        clock += 360_000
+        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+    }
+
+    @Test
+    fun `an expiration alert set after activation is not an activation reminder`() {
+        activate()
+        send(expirationAlert(enabled = true, minutes = 5))
+        clock += 360_000
+        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+    }
+
+    @Test
     fun `a lost command gives no answer and the pod does nothing`() {
         activate()
         val last = emulator.state.lastProgrammingSequence
@@ -432,6 +474,17 @@ class PodEmulatorTest {
 
     private fun stop(type: StopDeliveryCommand.DeliveryType) = StopDeliveryCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
         .setNonce(NONCE).setDeliveryType(type).setBeepType(BeepType.SILENT).build()
+
+    private fun expirationAlert(enabled: Boolean, minutes: Short) = ProgramAlertsCommand.Builder()
+        .setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
+        .setAlertConfigurations(
+            listOf(
+                AlertConfiguration(
+                    AlertType.EXPIRATION, enabled = enabled, durationInMinutes = 55, autoOff = false,
+                    AlertTrigger.TimerTrigger(minutes), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX5
+                )
+            )
+        ).build()
 
     /** The commands of the activation wizard, with the pod's own priming times. */
     private fun activate(basalHundredths: Int = 50) {

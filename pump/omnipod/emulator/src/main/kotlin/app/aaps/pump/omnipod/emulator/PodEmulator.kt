@@ -254,7 +254,7 @@ class PodEmulator(
     /**
      * Keeps what the controller programs for each alert slot. After the nonce come 6 bytes for each alert, as
      * `AlertConfiguration` in the driver writes them: the slot in the high 4 bits of the first byte, bit 3 for "on",
-     * and the trigger in bytes 2 and 3. The pod does not fire these alerts by itself here.
+     * and the trigger in bytes 2 and 3. Only the activation reminder fires by itself.
      */
     private fun programAlerts(body: ByteArray) {
         var at = NONCE_SIZE
@@ -264,6 +264,16 @@ class PodEmulator(
             if (slot < state.alertEnabled.size) {
                 state.alertEnabled[slot] = first and 0x08 != 0
                 state.alertTrigger[slot] = ((body[at + 2].toInt() and 0xff) shl 8) or (body[at + 3].toInt() and 0xff)
+                if (slot == ALERT_EXPIRATION_SLOT) {
+                    if (state.activationReminderFired) state.activeAlerts = state.activeAlerts and ALERT_EXPIRATION.inv()
+                    state.activationReminderAt = 0
+                    state.activationReminderFired = false
+                    if (state.podStatus == EmulatedPodState.STATUS_UID_SET && state.alertEnabled[slot] &&
+                        first and 0x04 == 0 && state.alertTrigger[slot] == ACTIVATION_REMINDER_MINUTES
+                    ) {
+                        state.activationReminderAt = now() + state.alertTrigger[slot] * MINUTE_MS
+                    }
+                }
             }
             at += ALERT_SIZE
         }
@@ -413,6 +423,7 @@ class PodEmulator(
         s.tempBasal = null
         s.suspended = true
         s.podStatus = EmulatedPodState.STATUS_DEACTIVATED
+        s.activationReminderAt = 0
     }
 
     // ---- Time ----------------------------------------------------------------------------------------------------
@@ -421,6 +432,12 @@ class PodEmulator(
     private fun settle() {
         val s = state
         val nowMs = now()
+        // A Dash reported the reminder after almost six minutes on 2026-12-01. The exact trigger time is an approximation.
+        if (s.activationReminderAt != 0L && !s.activationReminderFired && nowMs >= s.activationReminderAt) {
+            s.activeAlerts = s.activeAlerts or ALERT_EXPIRATION
+            s.alertMinutes[ALERT_EXPIRATION_SLOT] = minutesSince(s.activationReminderAt)
+            s.activationReminderFired = true
+        }
         s.bolus?.let { bolus ->
             val due = min(bolus.pulses.toLong(), (nowMs - bolus.startedAt) / bolus.pulseMs.coerceAtLeast(1)).toInt()
             val faultAt = bolus.faultAtPulses
@@ -698,6 +715,9 @@ class PodEmulator(
         private const val ALARM_EMPTY_RESERVOIR = 0x18
         private const val ALERT_LOW_RESERVOIR = 0x10
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
+        private const val ALERT_EXPIRATION = 0x80
+        private const val ALERT_EXPIRATION_SLOT = 7
+        private const val ACTIVATION_REMINDER_MINUTES = 5
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 

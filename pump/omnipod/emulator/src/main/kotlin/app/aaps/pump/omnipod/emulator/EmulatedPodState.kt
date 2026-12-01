@@ -50,6 +50,10 @@ class EmulatedPodState : Serializable {
     val alertEnabled: BooleanArray = BooleanArray(8)
     val alertTrigger: IntArray = IntArray(8)
 
+    /** The activation reminder's deadline and whether it has fired, or 0 when it is not programmed. */
+    var activationReminderAt: Long = 0
+    var activationReminderFired: Boolean = false
+
     /** How many beep commands the pod took, as the test beep of the screens. */
     var beepCommands: Int = 0
 
