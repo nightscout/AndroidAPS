@@ -43,8 +43,8 @@ and iOS; the platforms add only small parts.
 | Driver | Connection control, one session per Bluetooth link, packets, 365 authentication | `EversenseDriver`, `EversenseSession` |
 | Eversense cloud (DMS) | Sign-in, 365 registration, upload; ktor | `DmsHttpClient`, `EversenseHttp365Util`, `EversenseHttpE3Util` |
 | Pairing | The pairing wizard, what the user has to fix | `EversensePairing`, `EversensePairingViewModel`, `cgmAttention` |
-| Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (not paired, login refused, or the link), label and value rows, the picture, and the transmitter actions at the bottom (including Pair transmitter) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
-| Account settings | Expands inline in Eversense settings. Reuses the pairing account form in account-only mode without a Bluetooth scan. | `EversenseAccountSettings`, `EversensePairingViewModel` |
+| Screens | Status and Glucose tabs; pairing wizard and placement guide inside the same screen. The status tab is the pumps' `PumpOverviewScreen`: a banner (pairing, missing or refused login, or Bluetooth connection), label and value rows, the picture, and the transmitter actions at the bottom (including Pair transmitter) | `EversenseComposeContent`, `EversenseStatusViewModel`, `EversensePlacementScreen` |
+| Account settings | The status row opens a sign-in dialog without starting a Bluetooth scan. | `EversenseAccountDialog`, `EversensePairingViewModel` |
 | Shared AAPS code | Bluetooth, calibration routing and the CGM driver contract | `BleCentral`, `BgSource`, `CgmDriver`, `MasterRecordWriter` |
 
 | Platform part | Android | iOS |
@@ -72,7 +72,7 @@ flowchart TD
     W --> S[EversensePlugin]
     S --> P[AAPS glucose storage]
     P --> Q[Cloud queue, with a login only]
-    Q --> D[Eversense DMS, at the selected interval]
+    Q --> D[Eversense DMS hourly or on demand]
 ```
 
 The communicators decode readings and update the driver state. The plugin turns them into `GV` with time, value,
@@ -133,7 +133,7 @@ for a name: E3 names start with `T`, but a test transmitter showed `D313640`. A 
 transmitter is found only in its pairing mode (its button pressed three times). A scan that found nothing says so, and why when
 Bluetooth is off or not allowed, with "Scan again". The driver stores the login outside exported settings, so a new phone pairs again. Selecting a transmitter in the wizard updates the pairing. Opening or leaving the wizard before selecting a transmitter keeps the existing pairing.
 
-**Settings → Eversense** contains the cloud upload switch and **Sync now** for DMS. The **Eversense account** status row opens a modal sign-in form with USA and Other countries as the account regions. The full pairing wizard also offers the E3 path and can reuse a stored account. The status tab displays the account, transmitter alarms, last upload and documentation in compact rows. It updates the cloud status as soon as the upload switch or account changes. A refused login points to the account row.
+**Settings → Eversense** contains the cloud upload switch and **Sync now** for DMS. The **Eversense account** status row opens a modal sign-in form for the known transmitter family, with USA and Other countries as the account regions. The full pairing wizard can reuse a stored account. E3 US authentication uses `apiservice.eversensedms.com/token`. E3 OUS and both 365 regions use `connect/token` on their respective hosts. The status tab displays the account, transmitter alarms, last upload and documentation in compact rows. It updates the cloud status as soon as the upload switch or account changes. A missing or refused login that blocks the connection points to the account row. An E3 operating without an account keeps its Bluetooth status in the banner and shows the sign-in explanation in the cloud upload row when uploads are enabled.
 
 - **E3:** links over Bluetooth alone. "Continue without signing in" stores the model E3 with no login; the link opens,
   and the cloud upload stays off until an account is added.
@@ -189,9 +189,11 @@ only)", with no colour; a device alarm there stays red.
 E3 reads the current glucose, battery, calibration phase and readiness, dates and versions. It does not backfill
 missed readings.
 
-A 365 reads the current glucose, then up to 20 history entries since the last reading (`RangeCalculator`, 90 seconds of
-margin at both ends), calibration information and active alarms. A failed full sync disconnects, so the next link
-starts clean.
+A 365 publishes the current glucose before requesting history. It reads up to five records per Bluetooth request
+and saves the last consecutive record number after each block. One sync can read up to four blocks and pauses
+before the next scheduled live read, so later syncs can resume at the next record. When there is no
+saved record number or previous reading time, it starts with the latest 20 records available. Full sync also
+refreshes calibration information and active alarms. A failed full sync disconnects, so the next link starts clean.
 
 A 365 sets its Bluetooth disconnect timeout to 300 seconds ("this firmware rejects zero", from an EU transmitter).
 Another implementation sets 0 on US firmware; which one is right is open.

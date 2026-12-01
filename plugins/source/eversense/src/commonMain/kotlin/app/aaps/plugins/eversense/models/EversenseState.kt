@@ -15,7 +15,7 @@ class EversenseState {
     var calibrationMode: CalibrationMode = CalibrationMode.DEFAULT
     var nextCalibrationDate: Long = 0
     var lastCalibrationDate: Long = 0
-    var batteryPercentage: Int = 0
+    var batteryPercentage: Int = -1
     var recentGlucoseDatetime: Long = 0
     var recentGlucoseValue: Int = 0
     var recentGlucoseTrend: EversenseTrendArrow = EversenseTrendArrow.NONE

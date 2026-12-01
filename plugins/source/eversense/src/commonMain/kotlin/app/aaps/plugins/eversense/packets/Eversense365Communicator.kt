@@ -37,9 +37,11 @@ class Eversense365Communicator {
 
         private var sensorIdLength = 10
 
-        private const val LOG_PAGE_SIZE = 20
+        private const val INITIAL_HISTORY_RECORDS = 20
         // A transmitter can take about 300 ms per BLE fragment. A 20-record glucose reply can exceed the packet timeout.
-        private const val DMS_LOG_PAGE_SIZE = 5
+        private const val LOG_PAGE_SIZE = 5
+        private const val MAX_LOCAL_HISTORY_PAGES_PER_SYNC = 4
+        private const val DMS_MISSING_RECORD_READ_LIMIT = 3
         private const val MAX_PENDING_LIVE_READINGS = 288
         private const val liveMaxAgeMs = 6 * 60_000L
         private const val futureToleranceMs = PacketTime.MAX_AHEAD_MS
@@ -134,47 +136,52 @@ class Eversense365Communicator {
             val initialTime = sync.initialGlucoseDatetime ?: previousTime
             val initialLookback = if (initialTime > 0) {
                 ((now - initialTime).coerceAtLeast(0) / SAMPLING_INTERVAL_MS + 2).coerceAtMost(range.rangeTo.toLong())
-            } else (LOG_PAGE_SIZE - 1).toLong()
-            val from = maxOf(range.rangeFrom, cursor?.plus(1) ?: (range.rangeTo - initialLookback).toInt())
-            val to = minOf(range.rangeTo.toLong(), from.toLong() + LOG_PAGE_SIZE - 1).toInt()
+            } else (INITIAL_HISTORY_RECORDS - 1).toLong()
+            var from = maxOf(range.rangeFrom, cursor?.plus(1) ?: (range.rangeTo - initialLookback).toInt())
             if (cursor == null) {
                 // Keep the initial position even if the first page times out.
                 state.e365GlucoseSync = sync.copy(lastRecord = from - 1, initialGlucoseDatetime = null)
                 saveState(preferences, state)
             }
-            val page = gatt.writePacket<GetGlucoseLogValuesPacket.Response>(
-                GetGlucoseLogValuesPacket(from, to, sensorIdLength)
-            )
-
-            // Only acknowledge consecutive records. A missing or truncated response leaves the
-            // next record eligible for the next sync, even after a newer live reading arrives.
-            val received = page.recordNumbers.toSet()
-            val lastRecord = (from..to).takeWhile { it in received }.lastOrNull() ?: return
             val remainingMarkers = sync.liveReadings.toMutableList()
-            val readings = page.glucoseHistory
-                .filter { (it.recordNumber ?: -1) in from..lastRecord && it.valueInMgDl in GlucoseDecoders.MIN_GLUCOSE..449 && it.datetime in 1..(now + futureToleranceMs) }
-                .distinctBy { it.recordNumber }
-                .sortedBy { it.recordNumber }
-                .mapNotNull { item ->
-                    val matchingLive = remainingMarkers.singleOrNull {
-                        it.sensorId.equals(item.sensorId, ignoreCase = true) && it.glucoseInMgDl == item.valueInMgDl &&
-                            abs(it.datetime - item.datetime) <= logMatchToleranceMs
+            val nextSample = state.recentGlucoseDatetime + SAMPLING_INTERVAL_MS
+            repeat(MAX_LOCAL_HISTORY_PAGES_PER_SYNC) {
+                // Leave the link available for the next scheduled live read.
+                if (nextSample > now && nextSample - PacketTime.nowMillis() <= EversenseLink.WRITE_TIMEOUT_MS) return
+                val to = minOf(range.rangeTo.toLong(), from.toLong() + LOG_PAGE_SIZE - 1).toInt()
+                val page = gatt.writePacket<GetGlucoseLogValuesPacket.Response>(
+                    GetGlucoseLogValuesPacket(from, to, sensorIdLength)
+                )
+                // Only acknowledge consecutive records. A missing or truncated response leaves the
+                // next record eligible for the next sync, even after a newer live reading arrives.
+                val received = page.recordNumbers.toSet()
+                val lastRecord = (from..to).takeWhile { it in received }.lastOrNull() ?: return
+                val readings = page.glucoseHistory
+                    .filter { (it.recordNumber ?: -1) in from..lastRecord && it.valueInMgDl in GlucoseDecoders.MIN_GLUCOSE..449 && it.datetime in 1..(now + futureToleranceMs) }
+                    .distinctBy { it.recordNumber }
+                    .sortedBy { it.recordNumber }
+                    .mapNotNull { item ->
+                        val matchingLive = remainingMarkers.singleOrNull {
+                            it.sensorId.equals(item.sensorId, ignoreCase = true) && it.glucoseInMgDl == item.valueInMgDl &&
+                                abs(it.datetime - item.datetime) <= logMatchToleranceMs
+                        }
+                        if (matchingLive != null) {
+                            remainingMarkers.remove(matchingLive)
+                            return@mapNotNull null
+                        }
+                        EversenseCGMResult(
+                            glucoseInMgDl = item.valueInMgDl,
+                            datetime = item.datetime,
+                            trend = item.trend,
+                            sensorId = item.sensorId
+                        )
                     }
-                    if (matchingLive != null) {
-                        remainingMarkers.remove(matchingLive)
-                        return@mapNotNull null
-                    }
-                    EversenseCGMResult(
-                        glucoseInMgDl = item.valueInMgDl,
-                        datetime = item.datetime,
-                        trend = item.trend,
-                        sensorId = item.sensorId
-                    )
-                }
-            if (readings.isNotEmpty()) watchers.forEach { it.onCGMRead(EversenseType.EVERSENSE_365, readings) }
-
-            state.e365GlucoseSync = sync.copy(lastRecord = lastRecord, initialGlucoseDatetime = null, liveReadings = remainingMarkers)
-            saveState(preferences, state)
+                if (readings.isNotEmpty()) watchers.forEach { it.onCGMRead(EversenseType.EVERSENSE_365, readings) }
+                state.e365GlucoseSync = sync.copy(lastRecord = lastRecord, initialGlucoseDatetime = null, liveReadings = remainingMarkers)
+                saveState(preferences, state)
+                if (lastRecord < to || lastRecord == range.rangeTo) return
+                from = lastRecord + 1
+            }
         }
 
         private fun saveState(preferences: EversenseStore, state: EversenseState) {
@@ -193,6 +200,7 @@ class Eversense365Communicator {
             if (limit == null) link.aapsLogger.debug(LTag.BGSOURCE) {
                 "365 DMS ${type.name} log retained record range: ${range.rangeFrom}–${range.rangeTo}"
             }
+            if (cursor != null && cursor > range.rangeTo) return Eversense365UploadPage(range.rangeTo, logReset = true)
             val lastAvailable = minOf(range.rangeTo, limit ?: range.rangeTo)
             if (lastAvailable == 0 || lastAvailable < range.rangeFrom) return Eversense365UploadPage(lastAvailable)
             val first = when {
@@ -206,28 +214,43 @@ class Eversense365Communicator {
                 else                             -> firstCalibrationAtOrAfter(link, range.rangeFrom, lastAvailable, initialSince)
             }
             if (first > lastAvailable) return Eversense365UploadPage(lastAvailable)
-            val end = minOf(lastAvailable.toLong(), first + DMS_LOG_PAGE_SIZE - 1).toInt()
+            val end = minOf(lastAvailable.toLong(), first + LOG_PAGE_SIZE - 1).toInt()
             val start = first.toInt()
             link.aapsLogger.debug(LTag.BGSOURCE) { "365 DMS ${type.name} reading transmitter log records $start–$end" }
+            repeat(DMS_MISSING_RECORD_READ_LIMIT) {
+                val page = readUploadRecords(link, type, start, end, lastAvailable)
+                if (page != null) return page
+            }
+            link.aapsLogger.warn(LTag.BGSOURCE, "Skipping 365 DMS ${type.name} log record $start after $DMS_MISSING_RECORD_READ_LIMIT reads")
+            return Eversense365UploadPage(lastAvailable, start, skippedMissingRecord = true)
+        }
+
+        private suspend fun readUploadRecords(
+            link: EversenseLink,
+            type: LogType,
+            start: Int,
+            end: Int,
+            lastAvailable: Int
+        ): Eversense365UploadPage? {
             if (type == LogType.CALIBRATIONS) {
                 val page = link.writePacket<GetCalibrationLogValuesPacket.Response>(GetCalibrationLogValuesPacket(start, end))
                 val records = page.calibrationHistory.associateBy { it.recordNumber }
-                val last = (start..end).takeWhile { records.containsKey(it) }.lastOrNull()
-                    ?: throw EversenseWriteException("Missing transmitter calibration log record")
+                val last = (start..end).takeWhile { records.containsKey(it) }.lastOrNull() ?: return null
                 return Eversense365UploadPage(lastAvailable, last, calibrations = (start..last).map { records.getValue(it) })
             }
             val page = link.writePacket<GetGlucoseLogValuesPacket.Response>(GetGlucoseLogValuesPacket(start, end, sensorIdLength))
             val received = page.recordNumbers.toSet()
-            val last = (start..end).takeWhile { it in received }.lastOrNull()
-                ?: throw EversenseWriteException("Missing transmitter glucose log record")
+            val last = (start..end).takeWhile { it in received }.lastOrNull() ?: return null
             val records = page.glucoseHistory.filter { (it.recordNumber ?: -1) in start..last }
             val latestAllowed = PacketTime.nowMillis() + futureToleranceMs
-            if (records.any { it.sensorId.isBlank() || it.datetime !in 1..latestAllowed })
-                throw EversenseWriteException("Transmitter log record is missing an upload identity or timestamp")
-            val readings = records.distinctBy { it.recordNumber }.sortedBy { it.recordNumber }.map {
+            val (valid, invalid) = records.partition { it.sensorId.isNotBlank() && it.datetime in 1..latestAllowed }
+            for (record in invalid) {
+                link.aapsLogger.warn(LTag.BGSOURCE, "Skipping 365 DMS glucose log record ${record.recordNumber}: missing sensor ID or invalid timestamp")
+            }
+            val readings = valid.distinctBy { it.recordNumber }.sortedBy { it.recordNumber }.map {
                 EversenseCGMResult(it.valueInMgDl, it.datetime, it.trend, it.sensorId, it.rawResponseHex, it.recordNumber)
             }
-            return Eversense365UploadPage(lastAvailable, last, glucose = readings)
+            return Eversense365UploadPage(lastAvailable, last, glucose = readings, skippedInvalidGlucose = invalid.isNotEmpty())
         }
 
         // Calibration log entries follow record order but have no fixed cadence.
@@ -237,8 +260,9 @@ class Eversense365Communicator {
             while (low < high) {
                 val index = ((low + high) / 2).toInt()
                 val page = link.writePacket<GetCalibrationLogValuesPacket.Response>(GetCalibrationLogValuesPacket(index, index))
-                val record = page.calibrationHistory.firstOrNull { it.recordNumber == index }
-                    ?: throw EversenseWriteException("Missing transmitter calibration log record")
+                // A missing probe cannot tell us which side of the cutoff it was on.
+                // Fall back to an ordered scan, with the uploader filtering by timestamp.
+                val record = page.calibrationHistory.firstOrNull { it.recordNumber == index } ?: return start.toLong()
                 if (record.datetime < cutoff) low = index.toLong() + 1
                 else high = index.toLong()
             }

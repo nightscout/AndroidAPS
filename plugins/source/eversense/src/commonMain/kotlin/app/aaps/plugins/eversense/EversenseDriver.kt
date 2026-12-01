@@ -155,7 +155,10 @@ class EversenseDriver internal constructor(
     fun is365(): Boolean = security.value == EversenseSecurityType.SecureV2
 
     /** A 365, from the link when there is one, else from the model chosen at sign-in. */
-    fun transmitterIs365(): Boolean = security.value?.let { it == EversenseSecurityType.SecureV2 } ?: secureState().model.startsWith("E365")
+    fun transmitterIs365(): Boolean = knownTransmitterIs365() == true
+
+    internal fun knownTransmitterIs365(): Boolean? = security.value?.let { it == EversenseSecurityType.SecureV2 }
+        ?: EversenseModel.entries.firstOrNull { it.name == secureState().model }?.let { !it.isE3 }
 
     /** Days the sensor lasts: a 365 a year, an E3 180 days. Null while neither a link nor a sign-in has told the model. */
     fun sensorLifetimeDays(): Int? =
@@ -288,9 +291,14 @@ class EversenseDriver internal constructor(
     }
 
     /** Stores a new login (and region) and connects with it. Old work with the old login is closed first. */
-    suspend fun setCredentials(username: String, password: String, europeanRegion: Boolean) {
+    suspend fun setCredentials(username: String, password: String, europeanRegion: Boolean, model: EversenseModel? = null) {
         val state = secureState()
-        val changed = state.username != username || state.password != password || state.isEuropeanRegion != europeanRegion
+        val modelChanged = model != null && state.model != model.name
+        // Older accounts may have no model saved. Recording it leaves the server unchanged unless switching to E3 USA.
+        val serverChanged = state.isEuropeanRegion != europeanRegion ||
+            (modelChanged && (state.model.isNotBlank() || model == EversenseModel.E3_USA))
+        val accountChanged = state.username != username || serverChanged
+        val changed = accountChanged || state.password != password || modelChanged
         if (!changed && this.username == username && this.password == password) return
         disconnect()
         withContext(dispatcher) {
@@ -303,14 +311,17 @@ class EversenseDriver internal constructor(
             state.username = username
             state.password = password
             state.isEuropeanRegion = europeanRegion
+            if (model != null) state.model = model.name
             state.canUseShortcut = false
             preferences.edit(commit = true) {
                 putString(StorageKeys.SECURE_STATE, JSON.encodeToString(state))
                 remove(StorageKeys.ACCESS_TOKEN)
                 remove(StorageKeys.ACCESS_TOKEN_EXPIRY)
-                remove(StorageKeys.CLOUD_QUEUE)
-                remove(StorageKeys.CLOUD_REPLAY_HISTORY)
-                remove(StorageKeys.CLOUD_365_CURSORS)
+                if (accountChanged) {
+                    remove(StorageKeys.CLOUD_QUEUE)
+                    remove(StorageKeys.CLOUD_REPLAY_HISTORY)
+                    remove(StorageKeys.CLOUD_365_CURSORS)
+                }
                 // A new login has not been refused yet
                 remove(StorageKeys.LOGIN_REFUSED)
             }

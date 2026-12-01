@@ -26,10 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.PluginTab
 import app.aaps.core.ui.compose.PluginTabsContent
@@ -256,8 +256,8 @@ private class EversenseActionRow(
     override fun composableContent(): @Composable () -> Unit = {
         val click = onClick
         BoxWithConstraints(Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier)) {
-            val valueMaxWidth = maxWidth * 0.55f
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val valueMaxWidth = maxWidth * STATUS_VALUE_MAX_WIDTH_FRACTION
+            Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = label,
                     modifier = Modifier.weight(1f),
@@ -283,3 +283,4 @@ private class EversenseActionRow(
 /** The part of the width the picture takes */
 private const val PICTURE_WIDTH = 0.4f
 
+private const val STATUS_VALUE_MAX_WIDTH_FRACTION = 0.55f

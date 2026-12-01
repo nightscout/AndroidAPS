@@ -692,7 +692,7 @@ class EversensePlugin(
             DmsHttpClient.putAppValues(
                 aapsLogger,
                 config.VERSION_NAME,
-                careBaseUrl = { EversenseHttpE3Util.careBaseUrl },
+                careBaseUrl = { EversenseHttpE3Util.careBaseUrl(prefs) },
                 getToken = { EversenseHttpE3Util.getOrRefreshToken(aapsLogger, prefs) }
             )
         }

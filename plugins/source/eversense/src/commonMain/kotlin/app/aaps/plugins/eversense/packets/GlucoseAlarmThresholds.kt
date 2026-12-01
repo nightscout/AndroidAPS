@@ -1,5 +1,6 @@
 package app.aaps.plugins.eversense.packets
 
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.connection.EversenseLink
 import app.aaps.plugins.eversense.enums.EversenseE3Memory
 import app.aaps.plugins.eversense.exceptions.EversenseWriteException
@@ -28,7 +29,7 @@ internal data class GlucoseAlarmThresholds(
 internal suspend fun EversenseLink.readAlarmStatus(is365: Boolean): TransmitterAlarmState? = try {
     readGlucoseAlarmThresholds(is365).asStatus()
 } catch (e: EversenseWriteException) {
-    aapsLogger.warn(app.aaps.core.interfaces.logging.LTag.BGSOURCE, "Could not refresh transmitter alarm limits: $e")
+    aapsLogger.warn(LTag.BGSOURCE, "Could not refresh transmitter alarm limits: $e")
     null
 }
 

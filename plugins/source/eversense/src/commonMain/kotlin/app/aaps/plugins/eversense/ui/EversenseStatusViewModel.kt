@@ -81,6 +81,7 @@ class EversenseStatusViewModel(
             pairing.transmitter,
             pairing.bondLeft,
             pairing.account,
+            pairing.withoutSignIn,
             eversense.cloudUploadStatus,
             preferences.observe(EversenseBooleanKey.EversenseCloudUploadEnabled)
         )
@@ -106,7 +107,7 @@ class EversenseStatusViewModel(
         val transmitter = pairing.transmitter.value
         val banner = when (attention) {
             // A bond the phone could not remove (iOS) stops the next pairing of that transmitter here: say so
-            CgmAttention.NOT_PAIRED     -> if (transmitter != null) StatusBanner(rh.gs(EversenseStrings.eversense_not_connected), StatusLevel.WARNING) else StatusBanner(
+            CgmAttention.NOT_PAIRED     -> if (transmitter != null) StatusBanner(rh.gs(EversenseStrings.eversense_sign_in_required), StatusLevel.WARNING) else StatusBanner(
                 pairing.bondLeft.value?.let { rh.gs(EversenseStrings.eversense_not_paired_forget_bond, it) } ?: rh.gs(EversenseStrings.eversense_not_paired),
                 StatusLevel.WARNING
             )
@@ -138,6 +139,8 @@ class EversenseStatusViewModel(
     private fun cloudStatus(): String {
         if (!preferences.get(EversenseBooleanKey.EversenseCloudUploadEnabled)) return rh.gs(EversenseStrings.eversense_upload_off)
         if (emulated) return rh.gs(EversenseStrings.eversense_upload_simulated)
+        if (pairing.withoutSignIn.value && pairing.account.value == null)
+            return rh.gs(EversenseStrings.eversense_not_signed_in_no_cloud)
         if (pairing.account.value == null || pairing.attention.value == CgmAttention.SIGN_IN_FAILED)
             return rh.gs(EversenseStrings.eversense_sign_in)
 

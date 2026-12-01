@@ -41,7 +41,7 @@ class DmsHttpGoldenTest {
     private val golden = GoldenDigests("dms-http")
 
     /** One model's server helper on a store of its own, with its server addresses pointed at the mock server */
-    private class Gateway(generation: String, region: Boolean) {
+    private class Gateway(private val generation: String, region: Boolean) {
 
         private val prefix = "app.aaps.plugins.eversense"
         val owner: Any = Class.forName("$prefix.util.EversenseHttp${generation}Util").getField("Companion").get(null)
@@ -115,7 +115,10 @@ class DmsHttpGoldenTest {
             val args: Array<Any> = when (operation) {
                 "login", "getOrRefreshToken" -> arrayOf(store)
                 "putCurrentValues"           -> arrayOf(store, 123, 1_735_689_610_000L, trend(), 55, 80)
-                "putDeviceEvents"            -> arrayOf(store, readings(), "T123", emptyList<Any>(), emptyList<Any>())
+                "putDeviceEvents"            -> {
+                    val events = arrayOf(store, readings(), "T123", emptyList<Any>(), emptyList<Any>())
+                    if (generation == "365") events + "" else events
+                }
                 "uploadGlucoseReadings"      -> arrayOf(store, readings(), "T123", "1.2.3")
                 "getFleetSecretV2"           -> arrayOf(store, "test-token", byteArrayOf(1, 2, 3), byteArrayOf(4, 5, 6), true, ByteArray(91) { it.toByte() })
                 else                         -> error(operation)
@@ -193,8 +196,11 @@ class DmsHttpGoldenTest {
                     assertEquals(status, upload.httpStatus)
                     if (status == 401) assertFalse(gateway.values.containsKey("eversense_access_token"))
                 } else golden.add(group, "HTTP$status malformed=$malformed result=$outcome")
-                // The one change on purpose from the first driver: a login the server refuses (401) is recorded, for
-                // the user's "sign in again"; the rest of the store is as the first driver left it
+                if (generation == "365" && status == 401 && operation in setOf("uploadGlucoseReadings", "putCurrentValues", "putDeviceEvents")) {
+                    assertFalse(gateway.values.containsKey(StorageKeys.ACCESS_TOKEN))
+                    assertFalse(gateway.values.containsKey(StorageKeys.ACCESS_TOKEN_EXPIRY))
+                }
+                // A refused login is recorded separately from an expired token on an upload request.
                 val refusedLogin = status == 401 && (operation == "login" || (operation == "getOrRefreshToken" && expired))
                 assertEquals(refusedLogin, gateway.values.remove(StorageKeys.LOGIN_REFUSED) == true, "login refusal recorded")
                 if (!check365Events) golden.add(group, gateway.values.toSortedMap())

@@ -33,6 +33,7 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
     data class UiState(
         val step: Step = Step.BEFORE,
         val signInOnly: Boolean = false,
+        val accountIs365: Boolean? = true,
         val requiresSignIn: Boolean = false,
         val username: String = "",
         val password: String = "",
@@ -52,7 +53,9 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
         val canSignIn: Boolean get() = username.isNotBlank() && password.isNotEmpty() && model != null && !busy
 
         /** Only an E3 links without a login; a 365 registers with the Eversense server. */
-        val canGoOnWithoutSignIn: Boolean get() = model == EversenseModel.E3 && !busy
+        val canGoOnWithoutSignIn: Boolean get() = model?.isE3 == true && !busy
+
+        val accountModels: List<EversenseModel> get() = EversenseModel.entries.filter { accountIs365 != it.isE3 }
     }
 
     /** The stored login: the account step offers to continue with it, or to sign out. */
@@ -67,13 +70,17 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
     fun start(signInOnly: Boolean) {
         stopScan()
         val requiresSignIn = signInOnly || pairing.attention.value == CgmAttention.SIGN_IN_FAILED
+        val storedModel = account.value?.model
+        val accountIs365 = pairing.pairedIs365() ?: storedModel?.let { !it.isE3 }
+            ?: if (pairing.withoutSignIn.value) false else true.takeIf { pairing.transmitter.value == null }
         _state.value = UiState(
             step = if (signInOnly) Step.ACCOUNT else Step.BEFORE,
             signInOnly = signInOnly,
+            accountIs365 = accountIs365,
             requiresSignIn = requiresSignIn,
             username = if (requiresSignIn) account.value?.username.orEmpty() else "",
-            model = if (signInOnly) account.value?.model?.takeUnless { it == EversenseModel.E3 }
-            else account.value?.model ?: EversenseModel.E3.takeIf { pairing.withoutSignIn.value }
+            model = if (signInOnly) storedModel?.takeIf { accountIs365 != it.isE3 }
+            else storedModel ?: EversenseModel.E3.takeIf { pairing.withoutSignIn.value }
         )
     }
 

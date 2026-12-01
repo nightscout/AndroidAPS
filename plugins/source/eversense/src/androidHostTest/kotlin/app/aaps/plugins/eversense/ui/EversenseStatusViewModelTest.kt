@@ -55,11 +55,13 @@ class EversenseStatusViewModelTest {
     }
     private val attention = MutableStateFlow<CgmAttention?>(null)
     private val account = MutableStateFlow<EversenseAccount?>(null)
+    private val withoutSignIn = MutableStateFlow(false)
     private val bondLeft = MutableStateFlow<String?>(null)
     private val transmitter = MutableStateFlow<String?>("D313640")
     private val pairing: EversensePairing = mock<EversensePairing>().also {
         whenever(it.attention).thenReturn(attention)
         whenever(it.account).thenReturn(account)
+        whenever(it.withoutSignIn).thenReturn(withoutSignIn)
         whenever(it.bondLeft).thenReturn(bondLeft)
         whenever(it.transmitter).thenReturn(transmitter)
     }
@@ -222,6 +224,7 @@ class EversenseStatusViewModelTest {
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_not_paired")
         assertThat(viewModel.uiState.value.rows).isEmpty()
         transmitter.value = "D313640"
+        assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_sign_in_required")
         attention.value = CgmAttention.SIGN_IN_FAILED
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_sign_in_failed")
         assertThat(viewModel.uiState.value.banner?.level).isEqualTo(StatusLevel.CRITICAL)

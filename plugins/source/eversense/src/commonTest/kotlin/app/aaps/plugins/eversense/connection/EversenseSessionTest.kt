@@ -20,7 +20,7 @@ import app.aaps.plugins.eversense.packets.e3.PingPacket
 import app.aaps.plugins.eversense.packets.e3.SaveBondingInformationPacket
 import app.aaps.plugins.eversense.packets.e365.Eversense365Packets
 import app.aaps.plugins.eversense.packets.e365.Ping365Packet
-import app.aaps.plugins.eversense.packets.e365.SetAppVersion365Packet
+import app.aaps.plugins.eversense.packets.e365.SetBleDisconnect365Packet
 import app.aaps.plugins.eversense.packets.e365.utils.toUnixArray
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.util.EversenseCrypto365Util
@@ -257,10 +257,10 @@ class EversenseSessionTest {
     /** SecureV2 rejects a command with ff, its type and an error code: rejected, and the signed-in link stays. */
     @Test fun aRejected365CommandEndsTheExchangeAndKeepsTheLink(): Unit = sessionTest(is365 = true) { setup ->
         with(setup) {
-            session.cryptoUtil = crypto(listOf(byteArrayOf(0xff.toByte(), Eversense365Packets.WriteAppVersion, 5)))
+            session.cryptoUtil = crypto(listOf(byteArrayOf(0xff.toByte(), Eversense365Packets.WriteBleDisconnect, 5)))
             receiveOnly()
             link.onWrite = { send(byteArrayOf(1, 1, 1, 0x42, 1)) }
-            val error = runCatching { session.writePacket<SetAppVersion365Packet.Response>(SetAppVersion365Packet(), 100) }.exceptionOrNull()
+            val error = runCatching { session.writePacket<SetBleDisconnect365Packet.Response>(SetBleDisconnect365Packet(), 100) }.exceptionOrNull()
             assertEquals("Transmitter rejected the packet", error?.message)
             assertEquals(emptyList(), host.closes)
         }

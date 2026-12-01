@@ -11,7 +11,12 @@ import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.storage.EversenseStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlin.io.encoding.Base64
 
 class EversenseHttp365Util {
@@ -55,6 +60,25 @@ class EversenseHttp365Util {
 
     companion object {
         private val JSON = Json { ignoreUnknownKeys = true }
+
+        // DMS result codes are top-level numbers or entries in the result array, never object fields.
+        private fun isRejectedUpload(body: String): Boolean {
+            val result = try {
+                JSON.parseToJsonElement(body)
+            } catch (_: SerializationException) {
+                return false
+            }
+            fun isRejectionCode(value: JsonElement): Boolean =
+                value is JsonPrimitive && !value.isString && value.intOrNull == -1
+
+            return if (result is JsonArray) result.any(::isRejectionCode) else isRejectionCode(result)
+        }
+
+        private suspend fun postUpload(preferences: EversenseStore, url: String, body: String, token: String) =
+            DmsHttpClient.post(url, body, token, tolerantBody = true).also { reply ->
+                if (reply.status == 401) DmsAccessTokens.clear(preferences)
+            }
+
 
         private val CLIENT_NO = 2
         private val CLIENT_TYPE = 128
@@ -220,9 +244,9 @@ class EversenseHttp365Util {
                     """{"SensorId":"$portalSensorId","TransmitterId":"$transmitterSerialNumber","Timestamp":"$ts","CurrentGlucoseValue":${r.glucoseInMgDl},"CurrentGlucoseDateTime":"$ts","FWVersion":"$firmwareVersion","EssentialLog":"$essentialLog"}"""
                 }
 
-                val reply = DmsHttpClient.post("${effectiveUploadBaseUrl(state)}api/v1.0/DiagnosticLog/PostEssentialLogs", jsonBody, token, tolerantBody = true)
+                val reply = postUpload(preferences, "${effectiveUploadBaseUrl(state)}api/v1.0/DiagnosticLog/PostEssentialLogs", jsonBody, token)
                 val responseCode = reply.status
-                val rejected = reply.body.contains("[-1") || reply.body.contains("-1,")
+                val rejected = isRejectedUpload(reply.body)
                 if (responseCode !in 200..299 || rejected) {
                     val error = reply.body
                     aapsLogger.error(LTag.BGSOURCE, "Glucose upload failed — status: $responseCode")
@@ -281,7 +305,7 @@ class EversenseHttp365Util {
                 val ts = DmsHttpClient.timestamp(timestamp)
                 val jsonBody = """{"CurrentGlucose":$glucose,"CGTime":"$ts","GlucoseTrend":${EversenseDmsBinaryCodec.trendOrdinal(trend)},"SignalStrength":${EversenseDmsBinaryCodec.signalStrengthOrdinal(signalStrength)},"BatteryStrength":${batteryPercentage.coerceAtLeast(0)},"IsTransmitterConnected":1}"""
 
-                val reply = DmsHttpClient.post("${effectiveCareBaseUrl(getState(preferences))}api/care/PutCurrentValues", jsonBody, token, tolerantBody = true)
+                val reply = postUpload(preferences, "${effectiveCareBaseUrl(getState(preferences))}api/care/PutCurrentValues", jsonBody, token)
                 val responseCode = reply.status
                 if (responseCode >= 400) {
                     val error = reply.body
@@ -316,7 +340,8 @@ class EversenseHttp365Util {
             readings: List<EversenseCGMResult>,
             transmitterSerialNumber: String,
             calibrations: List<CalibrationHistoryItem> = emptyList(),
-            alerts: List<app.aaps.plugins.eversense.models.ActiveAlarm> = emptyList()
+            alerts: List<app.aaps.plugins.eversense.models.ActiveAlarm> = emptyList(),
+            currentSensorId: String = ""
         ): UploadOutcome {
             if (readings.isEmpty() && calibrations.isEmpty()) return UploadOutcome(success = true)
             val token = getOrRefreshToken(aapsLogger, preferences) ?: run {
@@ -324,7 +349,7 @@ class EversenseHttp365Util {
                 return UploadOutcome(success = false, error = "no valid access token")
             }
             return try {
-                val rawSensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId.orEmpty()
+                val rawSensorId = readings.firstOrNull { it.sensorId.isNotBlank() }?.sensorId ?: currentSensorId
                 val portalReadings = readings.map { reading ->
                     if (reading.sensorId.length < 16) reading
                     else reading.copy(sensorId = reading.sensorId.take(16).chunked(2).asReversed().joinToString("").uppercase())
@@ -342,12 +367,11 @@ class EversenseHttp365Util {
 
                 val jsonBody = """{"deviceType":"SMSIMeter","deviceName":"Smart Transmitter (Android)","deviceID":"$transmitterSerialNumber","offsetBytes":"$offsetBytes","sgBytes":"$sgBytes","mgBytes":"$mgBytes","patientBytes":"$patientBytes","alertBytes":"$alertBytes","algorithmVersion":"10"}"""
 
-                val reply = DmsHttpClient.post("${effectiveCareBaseUrl(getState(preferences))}api/care/PutDeviceEvents", jsonBody, token, tolerantBody = true)
+                val reply = postUpload(preferences, "${effectiveCareBaseUrl(getState(preferences))}api/care/PutDeviceEvents", jsonBody, token)
                 val responseCode = reply.status
                 val responseBody = reply.body
-                val rejected = responseBody.contains("[-1") || responseBody.contains("-1,")
+                val rejected = isRejectedUpload(responseBody)
                 if (responseCode !in 200..299 || rejected) {
-                    if (responseCode == 401) DmsAccessTokens.clear(preferences)
                     val error = if (rejected) "DMS rejected device events" else "HTTP $responseCode"
                     aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed: $error (HTTP $responseCode)")
                     UploadOutcome(success = false, httpStatus = responseCode, responseBody = responseBody, error = error)

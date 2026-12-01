@@ -80,6 +80,7 @@ class EversensePairingImpl(
     override val account: StateFlow<EversenseAccount?> by lazy { snapshot.derived { it.account } }
     override val withoutSignIn: StateFlow<Boolean> by lazy { snapshot.derived { it.withoutSignIn } }
     override val transmitter: StateFlow<String?> by lazy { snapshot.derived { it.transmitter } }
+    override fun pairedIs365(): Boolean? = eversense.knownTransmitterIs365().takeIf { eversense.pairedDeviceId != null }
     override val bondLeft: StateFlow<String?> by lazy { snapshot.derived { it.bondLeft } }
     override val attention: StateFlow<CgmAttention?> by lazy {
         snapshot.derived { cgmAttention(it.account, it.transmitter, it.loginRefused, it.withoutSignIn) }
@@ -89,11 +90,10 @@ class EversensePairingImpl(
         map(pick).stateIn(scope, SharingStarted.Eagerly, pick(value))
 
     override suspend fun signIn(username: String, password: String, model: EversenseModel): SignInResult = withContext(Dispatchers.IO) {
-        val outcome = DmsSignIn.check(tokenBaseUrl(model), username, password)
+        val outcome = DmsSignIn.checkUrl(tokenUrl(model), username, password)
         aapsLogger.info(LTag.BGSOURCE, "Eversense sign-in for ${model.name}: $outcome")
         if (outcome == DmsSignIn.Outcome.OK) {
-            eversense.setCredentials(username, password, europeanRegion = model == EversenseModel.E365_OTHER)
-            eversense.rememberModel(model.name)
+            eversense.setCredentials(username, password, europeanRegion = model == EversenseModel.E365_OTHER, model = model)
             DmsSignIn.remember(eversense.preferences, outcome)
         }
         when (outcome) {
@@ -105,10 +105,10 @@ class EversensePairingImpl(
     }
 
     /** The server each model signs in at: the same ones the driver's own logins use. */
-    private fun tokenBaseUrl(model: EversenseModel): String = when (model) {
-        EversenseModel.E3         -> EversenseHttpE3Util.tokenBaseUrl
-        EversenseModel.E365_USA   -> EversenseHttp365Util.tokenBaseUrl
-        EversenseModel.E365_OTHER -> EversenseHttp365Util.euTokenBaseUrl
+    private fun tokenUrl(model: EversenseModel): String = when (model) {
+        EversenseModel.E3, EversenseModel.E3_USA -> EversenseHttpE3Util.tokenUrl(model)
+        EversenseModel.E365_USA                 -> "${EversenseHttp365Util.tokenBaseUrl}connect/token"
+        EversenseModel.E365_OTHER               -> "${EversenseHttp365Util.euTokenBaseUrl}connect/token"
     }
 
     override fun signOut() {
@@ -145,7 +145,8 @@ class EversensePairingImpl(
 
     override suspend fun pair(transmitter: ScannedDevice): PairResult {
         // Keep the current pairing until the user selects a transmitter in the wizard.
-        if (eversense.pairedDeviceId != null) eversense.clearStoredDevice()
+        val previousDeviceId = eversense.pairedDeviceId
+        if (previousDeviceId != null && !previousDeviceId.equals(transmitter.address, ignoreCase = true)) eversense.clearStoredDevice()
         val ready = CompletableDeferred<Unit>()
         val watcher = object : EversenseWatcher {
             override fun onTransmitterReady() {

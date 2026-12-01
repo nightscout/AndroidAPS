@@ -58,15 +58,17 @@ class Eversense365CloudSyncTest {
         driverReady()
         whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince)).thenReturn(page(40))
         whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, 42, initialSince)).thenReturn(page(42))
-        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 40, null, null)).thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 42, null, null)).thenReturn(Eversense365UploadPage(42))
         val calibration = CalibrationHistoryItem(now, 110, CalibrationFlag.ACTUALLY_USED_FOR_CALIBRATION, 12)
         whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince))
             .thenReturn(Eversense365UploadPage(12, 12, calibrations = listOf(calibration)))
         var acceptSecond = false
         val attempts = mutableListOf<Int?>()
+        val essentialLogs = mutableListOf<Int?>()
         val sync = Eversense365CloudSync(
             driver, AAPSLoggerTest(), { true }, { now }, "test",
-            uploadPage = { _, _, page ->
+            postEssentialLogs = { _, _, page -> essentialLogs.add(page.lastRecord) },
+            putDeviceEvents = { _, _, page ->
                 attempts += page.lastRecord
                 page.lastRecord == 40 || acceptSecond
             },
@@ -76,6 +78,7 @@ class Eversense365CloudSyncTest {
         sync.syncHour()
         assertEquals(listOf(40, 42), attempts)
         assertEquals(40, cursor()?.glucose)
+        assertEquals(42, cursor()?.pendingDeviceEvents?.lastRecord)
         assertNull(cursor()?.calibration)
         assertEquals(EversenseCloudUploadStatus.Issue.REJECTED, status.value.issue)
         assertFalse(prefs.contains(StorageKeys.CLOUD_QUEUE))
@@ -86,6 +89,8 @@ class Eversense365CloudSyncTest {
         acceptSecond = true
         sync.syncHour()
         assertEquals(listOf(40, 42, 42, 12), attempts)
+        assertEquals(listOf(40, 42), essentialLogs)
+        assertNull(cursor()?.pendingDeviceEvents)
         assertEquals(42, cursor()?.glucose)
         assertEquals(12, cursor()?.calibration)
         assertNull(status.value.issue)
@@ -97,6 +102,7 @@ class Eversense365CloudSyncTest {
         val calibration = CalibrationHistoryItem(initialSince, 110, CalibrationFlag.ACTUALLY_USED_FOR_CALIBRATION, 12)
         whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince))
             .thenReturn(page(42).copy(glucose = listOf(glucose.copy(datetime = initialSince - 1, recordNumber = 41), glucose)))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 42, null, null)).thenReturn(Eversense365UploadPage(42))
         whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince))
             .thenReturn(Eversense365UploadPage(12, 12, calibrations = listOf(calibration.copy(datetime = initialSince - 1, recordNumber = 11), calibration)))
 
@@ -104,7 +110,8 @@ class Eversense365CloudSyncTest {
         val uploads = mutableListOf<Eversense365UploadPage>()
         val sync = Eversense365CloudSync(
             driver, AAPSLoggerTest(), { true }, { now }, "test",
-            uploadPage = { _, _, upload ->
+            postEssentialLogs = { _, _, _ -> true },
+            putDeviceEvents = { _, _, upload ->
                 uploads.add(upload)
                 accept
             },
@@ -132,7 +139,8 @@ class Eversense365CloudSyncTest {
         val uploads = mutableListOf<Int?>()
         val sync = Eversense365CloudSync(
             driver, AAPSLoggerTest(), { true }, { now }, "test",
-            uploadPage = { _, _, page ->
+            postEssentialLogs = { _, _, _ -> true },
+            putDeviceEvents = { _, _, page ->
                 uploads.add(page.lastRecord)
                 true
             },
@@ -161,7 +169,8 @@ class Eversense365CloudSyncTest {
         val uploads = mutableListOf<Int?>()
         val sync = Eversense365CloudSync(
             driver, AAPSLoggerTest(), { true }, { now }, "test",
-            uploadPage = { _, _, upload -> uploads.add(upload.lastRecord) },
+            postEssentialLogs = { _, _, _ -> true },
+            putDeviceEvents = { _, _, upload -> uploads.add(upload.lastRecord) },
             publishMetadata = { _, _ -> }
         )
 
@@ -180,7 +189,8 @@ class Eversense365CloudSyncTest {
         driverReady()
         val sync = Eversense365CloudSync(
             driver, AAPSLoggerTest(), { true }, { now }, "test",
-            uploadPage = { _, _, _ -> error("No upload expected") },
+            postEssentialLogs = { _, _, _ -> true },
+            putDeviceEvents = { _, _, _ -> error("No upload expected") },
             publishMetadata = { _, _ -> error("No metadata upload expected") }
         )
 

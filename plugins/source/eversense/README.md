@@ -10,9 +10,9 @@ The gear contains **Enable cloud upload** and **Sync now** for Eversense DMS. Th
 
 ## Sign in to Eversense DMS
 
-Tap **Eversense account** on **Status & Connection** to open the 365 sign-in dialog. Choose **Eversense 365 (USA)** or **Eversense 365 (other countries)**, enter your Eversense username and password, and tap **Sign in**. To set up an E3 account, use the account step under **Pair transmitter**.
+Tap **Eversense account** on **Status & Connection** to add or update the DMS login without starting the pairing wizard. For a known E3 or 365 transmitter, choose **USA** or **Other countries** for your account, enter your username and password, and tap **Sign in**. If AAPS cannot identify a paired transmitter yet, choose the model together with the region.
 
-An E3 can connect without a DMS account. A 365 needs an account and internet access for its initial registration. Tap the same row to view the stored username or sign out. AAPS excludes your credentials from settings exports.
+An E3 can connect without a DMS account. A 365 needs an account and internet access for its initial registration. AAPS excludes your credentials from settings exports.
 
 ## Pair your phone with the transmitter
 
@@ -26,7 +26,7 @@ Continue through the account step and select your transmitter in the scan result
 
 ## Check the connection and readings
 
-The banner reports whether AAPS is connected and points out issues that need attention, such as a refused DMS login. The **Transmitter** and **Sensor** rows show the available hardware serial numbers for the current pairing. The sensor number belongs to the sensor linked to that transmitter. A dash means the serial is unavailable. AAPS currently displays a dash for the E3 transmitter serial, and some E3 firmware cannot supply the sensor serial.
+The banner reports whether AAPS is connected and points out issues that need attention, such as a missing or refused DMS login. Open **Eversense account** if the banner asks you to sign in. The **Transmitter** and **Sensor** rows show the available hardware serial numbers for the current pairing. The sensor number belongs to the sensor linked to that transmitter. A dash means the serial is unavailable. AAPS currently displays a dash for the E3 transmitter serial, and some E3 firmware cannot supply the sensor serial.
 
 On screens with room for two columns, **Sync now** and **Pair transmitter** are on the left. **Transmitter Placement** and **Calibrate transmitter** are on the right.
 
@@ -50,7 +50,7 @@ Tap **Transmitter placement** to see the live signal from the sensor. Watch how 
 
 Turn on **Enable cloud upload** under **Settings → Eversense**. AAPS checks once an hour when the phone is online. Use **Sync now** in the Eversense settings to upload pending DMS data immediately while signed in. The 365 also needs an active Bluetooth connection. The first upload after signing in starts with at most the previous 24 hours of readings and calibrations. Once DMS confirms uploads, AAPS resumes from the last confirmed record and can recover newer records still held by the transmitter.
 
-Check **Last cloud upload** on **Status & Connection** for the latest successful upload and any problem with the current attempt. **Sync now** refreshes transmitter data over Bluetooth.
+Check **Last cloud upload** on **Status & Connection** for the latest successful upload and any problem with the current attempt. On an E3 used without an account, this row explains why readings are not uploaded while the banner still shows the Bluetooth connection. **Sync now** refreshes transmitter data over Bluetooth.
 
 ## Set the transmitter's glucose warning thresholds
 
