@@ -144,9 +144,7 @@ internal object DmsSignIn {
         else                                                                          -> Outcome.SERVER_ERROR
     }
 
-    /** Signs in once at [tokenBaseUrl] and stores nothing: the wizard's check of a login it has not stored yet. */
-    suspend fun check(tokenBaseUrl: String, username: String, password: String): Outcome = checkUrl("${tokenBaseUrl}connect/token", username, password)
-
+    /** Signs in once at [tokenUrl] and stores nothing: the wizard's check of a login it has not stored yet. */
     suspend fun checkUrl(tokenUrl: String, username: String, password: String): Outcome = try {
         outcome(DmsHttpClient.post(tokenUrl, DmsHttpClient.passwordGrant(username, password), form = true))
     } catch (error: CancellationException) {

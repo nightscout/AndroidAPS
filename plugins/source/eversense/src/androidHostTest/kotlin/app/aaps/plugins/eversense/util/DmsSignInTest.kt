@@ -22,39 +22,39 @@ class DmsSignInTest {
     @BeforeEach fun startServer() = server.start()
     @AfterEach fun stopServer() = server.close()
 
-    private fun base() = server.url("/").toString()
+    private fun tokenUrl() = server.url("/connect/token").toString()
     private fun answer(code: Int, body: String = "") = server.enqueue(MockResponse.Builder().code(code).body(body).build())
 
     @Test fun `an accepted login is OK`(): Unit = runBlocking {
         answer(200, accepted)
-        assertThat(DmsSignIn.check(base(), "user", "secret")).isEqualTo(DmsSignIn.Outcome.OK)
+        assertThat(DmsSignIn.checkUrl(tokenUrl(),"user", "secret")).isEqualTo(DmsSignIn.Outcome.OK)
     }
 
     @Test fun `a wrong username or password is refused`(): Unit = runBlocking {
         answer(400, """{"error":"invalid_grant"}""")
-        assertThat(DmsSignIn.check(base(), "user", "wrong")).isEqualTo(DmsSignIn.Outcome.REFUSED)
+        assertThat(DmsSignIn.checkUrl(tokenUrl(),"user", "wrong")).isEqualTo(DmsSignIn.Outcome.REFUSED)
         answer(401)
-        assertThat(DmsSignIn.check(base(), "user", "wrong")).isEqualTo(DmsSignIn.Outcome.REFUSED)
+        assertThat(DmsSignIn.checkUrl(tokenUrl(),"user", "wrong")).isEqualTo(DmsSignIn.Outcome.REFUSED)
     }
 
     /** A rejected app (client) or a server fault is not the user's login: asking to sign in again would not help. */
     @Test fun `another error is not about the login`(): Unit = runBlocking {
         answer(400, """{"error":"invalid_client"}""")
-        assertThat(DmsSignIn.check(base(), "user", "secret")).isEqualTo(DmsSignIn.Outcome.SERVER_ERROR)
+        assertThat(DmsSignIn.checkUrl(tokenUrl(),"user", "secret")).isEqualTo(DmsSignIn.Outcome.SERVER_ERROR)
         answer(503)
-        assertThat(DmsSignIn.check(base(), "user", "secret")).isEqualTo(DmsSignIn.Outcome.SERVER_ERROR)
+        assertThat(DmsSignIn.checkUrl(tokenUrl(),"user", "secret")).isEqualTo(DmsSignIn.Outcome.SERVER_ERROR)
     }
 
     @Test fun `no answer at all is no connection`(): Unit = runBlocking {
-        val url = base()
+        val url = tokenUrl()
         server.close()
-        assertThat(DmsSignIn.check(url, "user", "secret")).isEqualTo(DmsSignIn.Outcome.NO_CONNECTION)
+        assertThat(DmsSignIn.checkUrl(url,"user", "secret")).isEqualTo(DmsSignIn.Outcome.NO_CONNECTION)
     }
 
     /** The same password grant the driver's own logins send, to the server of the chosen model. */
     @Test fun `the check is a password login at the token endpoint`(): Unit = runBlocking {
         answer(200, accepted)
-        DmsSignIn.check(base(), "user@example.com", "secret")
+        DmsSignIn.checkUrl(tokenUrl(),"user@example.com", "secret")
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("POST")
         assertThat(request.target).isEqualTo("/connect/token")
