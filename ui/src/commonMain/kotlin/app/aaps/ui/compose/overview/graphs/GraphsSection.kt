@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.configuration.Constants
@@ -133,6 +134,16 @@ private val REMOVED_TIME_LABELS_HEIGHT = 10.dp
 
 /** Size of the edit button (pencil) on a graph. The icon in it is 16 dp. */
 private val GRAPH_EDIT_BUTTON_SIZE = 28.dp
+
+/** Space between the edit button of the BG graph and the right and the top edge of the graph. */
+private val BG_EDIT_BUTTON_PADDING_END = 4.dp
+private val BG_EDIT_BUTTON_PADDING_TOP = 2.dp
+
+/** The top right corner of the BG graph that its edit button lies over. The graph puts no amount there. */
+private val BG_EDIT_BUTTON_COVER = DpSize(
+    width = GRAPH_EDIT_BUTTON_SIZE + BG_EDIT_BUTTON_PADDING_END,
+    height = GRAPH_EDIT_BUTTON_SIZE + BG_EDIT_BUTTON_PADDING_TOP
+)
 
 /**
  * Puts the name and the pencil of a graph below BG just above the bottom line of its plot, in the bottom right
@@ -572,6 +583,7 @@ fun GraphsSection(
                     nowTimestamp = nowTimestamp,
                     visibleTimeRange = bgVisibleTimeRange,
                     inspect = inspect,
+                    topEndCover = if (isSimpleMode) DpSize.Zero else BG_EDIT_BUTTON_COVER,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(graphConfig.bgHeight.dp)
@@ -595,7 +607,7 @@ fun GraphsSection(
                         graphName = stringResource(CoreUiStrings.glucose),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(end = 4.dp, top = 2.dp)
+                            .padding(end = BG_EDIT_BUTTON_PADDING_END, top = BG_EDIT_BUTTON_PADDING_TOP)
                     )
                 }
                 // Own composable, so a finger move does not recompose this section
