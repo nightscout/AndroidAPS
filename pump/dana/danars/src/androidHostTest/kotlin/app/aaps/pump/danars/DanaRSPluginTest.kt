@@ -1,7 +1,6 @@
 package app.aaps.pump.danars
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -10,6 +9,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
@@ -39,7 +39,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var danaHistoryRecordDao: DanaHistoryRecordDao
-    @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var bleReadyCheck: BleReadyCheck
     @Mock lateinit var pumpSync: PumpSync
 
     private lateinit var danaRSPlugin: DanaRSPlugin
@@ -435,7 +435,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
         danaRSPlugin =
             DanaRSPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, danaPump, detailedBolusInfoStorage, temporaryBasalStorage,
-                dateUtil, danaHistoryRecordDao, decimalFormatter, pumpEnactResultProvider, blePreCheck, bolusProgressData, pumpSync, mock(), danaAlerts,
+                dateUtil, danaHistoryRecordDao, decimalFormatter, pumpEnactResultProvider, bleReadyCheck, bolusProgressData, pumpSync, mock(), danaAlerts,
                 lazy { serviceAtStart }
             )
     }

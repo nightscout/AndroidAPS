@@ -6,16 +6,14 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
-import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
-import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.Dana
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -43,6 +41,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
@@ -58,24 +57,17 @@ import app.aaps.pump.danars.comm.DanaRSPacket
 import app.aaps.pump.danars.compose.DanaRSComposeContent
 import app.aaps.pump.danars.services.DanaRSService
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
-import dev.zacsweers.metro.IntKey as MetroIntKey
 
-@ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
-@PumpDriver
-@MetroIntKey(1040)
 @SingleIn(AppScope::class)
 @Inject
 class DanaRSPlugin(
@@ -91,7 +83,7 @@ class DanaRSPlugin(
     private val danaHistoryRecordDao: DanaHistoryRecordDao,
     private val decimalFormatter: DecimalFormatter,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
-    private val blePreCheck: BlePreCheck,
+    private val bleReadyCheck: BleReadyCheck,
     private val bolusProgressData: BolusProgressData,
     private val pumpSync: PumpSync,
     notificationManager: NotificationManager,
@@ -105,7 +97,7 @@ class DanaRSPlugin(
             DanaRSComposeContent(
                 pluginName = rh.gs(DanaStrings.danarspump),
                 danaPump = danaPump,
-                blePreCheck = blePreCheck
+                bleReadyCheck = bleReadyCheck
             )
         }
         .icon(IcPluginDanaI)
@@ -146,7 +138,7 @@ class DanaRSPlugin(
         // Own scope on IO, like the io scheduler used before, cancelled in onStop like the
         // CompositeDisposable was cleared. UNDISPATCHED because RxBus has no replay, so a scheduled
         // collector could miss an event sent before it starts.
-        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val newScope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
         scope = newScope
         rxBus.toFlow(EventAppExit::class)
             .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { danaRSService = null }

@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -916,7 +917,7 @@ class BLEComm(
             val tRandomSyncKey: Byte = 0
             bleEncryption.setPairingKeys(tPairingKey, tRandomPairingKey, tRandomSyncKey)
             sendV3PairingInformation(0)
-        } else throw java.lang.IllegalStateException("This should not be reached")
+        } else throw IllegalStateException("This should not be reached")
     }
 
     // 2nd or 3rd packet v1 response

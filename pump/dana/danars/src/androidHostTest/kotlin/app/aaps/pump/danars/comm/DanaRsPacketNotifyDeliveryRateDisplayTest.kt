@@ -1,12 +1,12 @@
 package app.aaps.pump.danars.comm
 
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.DanaRSTestBase
@@ -25,7 +25,7 @@ class DanaRsPacketNotifyDeliveryRateDisplayTest : DanaRSTestBase() {
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
-    @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var bleReadyCheck: BleReadyCheck
 
     private lateinit var danaRSPlugin: DanaRSPlugin
 
@@ -75,7 +75,7 @@ class DanaRsPacketNotifyDeliveryRateDisplayTest : DanaRSTestBase() {
                 danaHistoryRecordDao,
                 decimalFormatter,
                 pumpEnactResultProvider,
-                blePreCheck,
+                bleReadyCheck,
                 bolusProgressData, org.mockito.kotlin.mock<PumpSync>(), org.mockito.kotlin.mock<NotificationManager>(), danaAlerts,
                 lazy { org.mockito.kotlin.mock<DanaRSService>() }
             )

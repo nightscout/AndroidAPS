@@ -3,6 +3,7 @@ package app.aaps.pump.danars.compose
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.di.ApplicationScope
@@ -30,13 +31,8 @@ import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.di.DanaRSCentral
 import app.aaps.pump.danars.services.BLEComm
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -74,10 +70,7 @@ sealed class PairWizardEvent {
     data object Finish : PairWizardEvent()
 }
 
-// Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
-// unscoped so each screen gets its own.
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
+// Registered by DanaRSRegistration, deliberately unscoped so each screen gets its own.
 @Stable
 @Inject
 class DanaRSPairWizardViewModel(
@@ -90,7 +83,7 @@ class DanaRSPairWizardViewModel(
     private val pumpSync: PumpSync,
     private val commandQueue: CommandQueue,
     @ApplicationScope private val appScope: CoroutineScope,
-    @DanaRSCentral private val central: BleCentral
+    @DanaRSCentral val central: BleCentral
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PairWizardUiState())
@@ -208,7 +201,7 @@ class DanaRSPairWizardViewModel(
     }
 
     private fun bondAndConnect(address: String, from: String, freshBond: Boolean = false) {
-        viewModelScope.launch(Dispatchers.IO) { connectWhenBonded(address, from, freshBond) }
+        viewModelScope.launch(aapsIoDispatcher) { connectWhenBonded(address, from, freshBond) }
     }
 
     /**
@@ -318,7 +311,7 @@ class DanaRSPairWizardViewModel(
         _uiState.update { it.copy(step = WizardStep.PAIRING_PROGRESS, errorMessage = null) }
 
         val device = _uiState.value.selectedDevice ?: return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(aapsIoDispatcher) {
             bleComm.connect("PairWizardPasswordRetry", device.address)
         }
     }
@@ -382,7 +375,7 @@ class DanaRSPairWizardViewModel(
     fun cancel() {
         cancelPairingTimeout()
         stopScan()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(aapsIoDispatcher) {
             bleComm.disconnect("PairWizardCancelled")
         }
         bleComm.updatePairingState(PairingState(step = PairingStep.IDLE))

@@ -16,14 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.dialogs.OkDialog
 import app.aaps.core.ui.compose.metroViewModel
-import app.aaps.core.ui.compose.pump.BlePreCheckHost
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.dana.DanaPump
@@ -45,7 +44,7 @@ private enum class DanaScreen {
 class DanaRSComposeContent(
     private val pluginName: String,
     private val danaPump: DanaPump,
-    private val blePreCheck: BlePreCheck
+    private val bleReadyCheck: BleReadyCheck
 ) : ComposablePluginContent {
 
     @Composable
@@ -163,8 +162,8 @@ class DanaRSComposeContent(
                 // The emulator has no radio to check.
                 var bleReady by remember { mutableStateOf(wizardViewModel.isEmulating) }
                 if (!wizardViewModel.isEmulating) {
-                    BlePreCheckHost(
-                        blePreCheck = blePreCheck,
+                    bleReadyCheck.Check(
+                        central = wizardViewModel.central,
                         onReady = { bleReady = true },
                         onFailed = { currentScreen = DanaScreen.OVERVIEW }
                     )

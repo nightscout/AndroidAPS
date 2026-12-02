@@ -573,10 +573,21 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **`PumpDriverBucketTest` reads driver keys from annotations.** It now also reads them from `@PumpDriver` providers in
   binding containers. A new driver registered this way needs nothing more.
 - **Put what the platform does behind small ports in the driver**, each with the Android implementation in androidMain:
-  foreground state (`CarelevoAppForeground`), the Bluetooth check before pairing (`CarelevoBleReadyCheck`, a
-  `@Composable` member that wraps `BlePreCheckHost` on Android). The Bluetooth adapter state needs no port: read
+  foreground state (`CarelevoAppForeground`). The Bluetooth check before pairing is one port for every driver,
+  `BleReadyCheck` in `:core:ui` (`Check(central, onReady, onFailed)`, a `@Composable`), with `AndroidBleReadyCheck` in
+  `:implementation` around `BlePreCheckHost`; the driver passes its own central. Carelevo still has its own
+  `CarelevoBleReadyCheck` until its iOS class becomes the shared one. The Bluetooth adapter state needs no port: read
   `BleCentral.adapterState` from the driver's own central, which also covers the emulated patch. Alarms and the phone
   notification need no port either: they go through `Alerts` (`_docs/PUMP_DESIGN.md`, section 2).
+- **Classes that use each other move together, after each is made ready in place.** The Dana RS plugin builds its
+  screen content, the view models use the plugin and BLEComm, and the service uses both, so none can move alone. Each
+  was made common-ready in androidMain in its own tested step (strings, locks, waits, Base64, dead `Context`), and the
+  move itself then compiled for iOS at the first try.
+- **A binding container can serve other modules.** Before you delete or move a `@Provides`, grep the whole repo for its
+  type. `DanaRSBindings` was the only provider of the phone's `BluetoothAdapter?`, which Equil, Medtrum and Omnipod
+  take from the graph; it moved to `ImplementationBindings`. A member-injector map entry
+  (`@FeatureMemberInjectors`) for a class that is no longer an Android component is dead, though: nothing asks for it.
+- **A container that moves into the registration loses its `@ContributesTo`**, or it is contributed on iOS anyway.
 - **What failed to compile, and the fix:** `ResourceHelper` → `TextResolver` (also in view models and the notifier);
   `AnnotatedString.fromHtml` → `htmlToAnnotatedString()` from `:core:ui` (knows only `<b>` and `<br>`); `LiveData` →
   `StateFlow`; `java.util.concurrent.atomic.AtomicBoolean` → `kotlin.concurrent.atomics.AtomicBoolean` with

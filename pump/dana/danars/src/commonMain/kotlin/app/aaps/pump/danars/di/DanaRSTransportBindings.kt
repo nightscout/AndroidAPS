@@ -17,7 +17,6 @@ import app.aaps.pump.danars.emulator.PumpEmulator
 import app.aaps.pump.danars.encryption.EncryptionType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -44,7 +43,6 @@ class DanaRsEmulation(val pumpSide: DanaRsPumpSide?, aapsLogger: AAPSLogger) {
  * because `:pump:dana:danars:emulator` sits on `:pump:dana:common` rather than on the driver, so the
  * driver is free to depend on the emulator without a cycle. The app now names no Dana RS type at all.
  */
-@ContributesTo(AppScope::class)
 @BindingContainer
 object DanaRSTransportBindings {
 
@@ -77,7 +75,7 @@ object DanaRSTransportBindings {
                 deviceNameProvider = {
                     var name = preferences.get(DanaStringNonKey.EmulatorDeviceName)
                     if (name.isEmpty()) {
-                        name = "UHH${String.format("%05d", (0..99999).random())}TI"
+                        name = "UHH${(0..99999).random().toString().padStart(5, '0')}TI"
                         preferences.put(DanaStringNonKey.EmulatorDeviceName, name)
                     }
                     name
