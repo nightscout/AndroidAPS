@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,9 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,8 +83,8 @@ fun OverviewScreenStacked(
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
     calcProgress: Int = 100,
     /**
-     * Opens the menu while the top bar is hidden: then the menu button sits in the empty top left corner
-     * of the BG circle, where it is in the full bar too. Null while the full bar shows.
+     * Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null
+     * while the bar shows.
      */
     onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -125,17 +122,9 @@ fun OverviewScreenStacked(
                 .padding(paddingValues)
                 .then(if (pinned) Modifier else Modifier.verticalScroll(scrollState))
         ) {
-            // The version above the content, in its own line, so it is not drawn over BG. While the top bar
-            // is hidden the menu button is on the left of this line, its lines level with the version text
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (onCompactMenuClick != null) VERSION_LINE_MIN_HEIGHT else 0.dp)
-            ) {
+            // The version above the content, in its own line, so it is not drawn over BG
+            Box(modifier = Modifier.fillMaxWidth()) {
                 VersionOverlay(modifier = Modifier.align(Alignment.CenterEnd))
-                if (onCompactMenuClick != null) {
-                    CompactMenuButton(onClick = onCompactMenuClick, modifier = ZeroSizeInLine, iconLift = COMPACT_MENU_ICON_LIFT)
-                }
             }
             ActiveSceneBanner(
                 activeState = activeSceneState,
@@ -178,6 +167,7 @@ fun OverviewScreenStacked(
                     .fillMaxWidth()
                     .padding(top = 2.dp, bottom = 8.dp),
                 horizontalPadding = 8.dp,
+                onMenuClick = onCompactMenuClick,
                 bg = {
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,
@@ -241,21 +231,3 @@ fun OverviewScreenStacked(
  */
 private val PINNED_LAYOUT_MIN_HEIGHT = 600.dp
 
-/**
- * The menu button on the left of the version line. It takes no space in the line, so the line does not
- * grow: its touch area reaches down over the empty top left corner of the round BG circle. The icon is
- * moved up so its three lines span the height of the version line.
- */
-private val ZeroSizeInLine = Modifier.layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints())
-    layout(0, 0) { placeable.place(0, 0) }
-}
-
-/** Least height of the version line while the menu button is on it, also in a build that shows no version. */
-private val VERSION_LINE_MIN_HEIGHT = 12.dp
-
-/**
- * The icon's lines start 6 dp below the top of its box. Lifted by 2 dp they sit about level with the
- * version text; lifted more, the top line went under the status bar.
- */
-private val COMPACT_MENU_ICON_LIFT = 2.dp
