@@ -13,11 +13,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
@@ -25,8 +25,9 @@ import app.aaps.core.ui.compose.dialogs.OkDialog
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.BlePreCheckHost
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.dana.DanaPump
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.compose.DanaHistoryScreen
 import app.aaps.pump.dana.compose.DanaHistoryViewModel
 import app.aaps.pump.dana.compose.DanaOverviewEvent
@@ -65,7 +66,7 @@ class DanaRSComposeContent(
 
         errorMessage?.let { msg ->
             OkDialog(
-                title = stringResource(R.string.pumperror),
+                title = stringResource(DanaStrings.pumperror),
                 message = msg,
                 onDismiss = { errorMessage = null }
             )
@@ -75,7 +76,7 @@ class DanaRSComposeContent(
             OkCancelDialog(
                 title = pluginName,
                 icon = Icons.Filled.Bluetooth,
-                message = stringResource(R.string.resetpairing),
+                message = stringResource(DanaStrings.resetpairing),
                 onConfirm = {
                     overviewViewModel.performUnpair()
                     showUnpairDialog = false
@@ -85,24 +86,24 @@ class DanaRSComposeContent(
         }
 
         // Toolbar configuration
-        val historyTitle = stringResource(app.aaps.core.ui.R.string.pump_history)
-        val userOptionsTitle = stringResource(R.string.danar_pump_settings)
-        val pairingTitle = stringResource(app.aaps.core.ui.R.string.pairing)
+        val historyTitle = stringResource(CoreUiStrings.pump_history)
+        val userOptionsTitle = stringResource(DanaStrings.danar_pump_settings)
+        val pairingTitle = stringResource(CoreUiStrings.pairing)
 
         val overviewNavIcon: @Composable () -> Unit = {
             IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(app.aaps.core.ui.R.string.back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
             }
         }
         val subScreenNavIcon: @Composable () -> Unit = {
             IconButton(onClick = { currentScreen = DanaScreen.OVERVIEW }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(app.aaps.core.ui.R.string.back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
             }
         }
         val settingsAction: @Composable RowScope.() -> Unit = {
             onSettings?.let { action ->
                 IconButton(onClick = action) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(app.aaps.core.ui.R.string.settings))
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(CoreUiStrings.settings))
                 }
             }
         }

@@ -19,7 +19,7 @@ import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
@@ -76,7 +76,7 @@ import kotlin.time.Duration
 internal class DanaRSOverviewViewModelTest {
 
     @Mock private lateinit var aapsLogger: AAPSLogger
-    @Mock private lateinit var rh: ResourceHelper
+    @Mock private lateinit var rh: TextResolver
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var dateUtil: DateUtil

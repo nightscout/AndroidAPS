@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.compose
 
-import android.util.Base64
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,10 +19,12 @@ import app.aaps.core.interfaces.pump.ble.PairingStep
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.pump.WizardScan
 import app.aaps.core.utils.hexStringToByteArray
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
@@ -46,8 +47,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.regex.Pattern
 import kotlin.experimental.xor
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 
 enum class WizardStep {
@@ -81,7 +82,7 @@ sealed class PairWizardEvent {
 @Inject
 class DanaRSPairWizardViewModel(
     private val aapsLogger: AAPSLogger,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val bleComm: BLEComm,
     private val danaRSPlugin: DanaRSPlugin,
     private val preferences: Preferences,
@@ -132,7 +133,7 @@ class DanaRSPairWizardViewModel(
         private const val BOND_REMOVE_TIMEOUT_MS = 5_000L
     }
 
-    private val snPattern = Pattern.compile("^([a-zA-Z]{3})([0-9]{5})([a-zA-Z]{2})$")
+    private val snPattern = Regex("^([a-zA-Z]{3})([0-9]{5})([a-zA-Z]{2})$")
     private var pairingTimeoutJob: Job? = null
 
     /**
@@ -165,7 +166,7 @@ class DanaRSPairWizardViewModel(
     }
 
     private fun onScanned(device: ScannedDevice) {
-        val matches = device.name.isNotEmpty() && snPattern.matcher(device.name).matches()
+        val matches = device.name.isNotEmpty() && snPattern.matches(device.name)
         if (loggedInScan.add(device.address))
             aapsLogger.debug(LTag.PUMP, "PairWizard: scanned device=${device.name} addr=${device.address} matches=$matches")
         if (!matches) return
@@ -221,7 +222,7 @@ class DanaRSPairWizardViewModel(
         if (freshBond) removeOldBond(address)
         if (!awaitBond(address)) {
             if (_uiState.value.step == WizardStep.PAIRING_PROGRESS)
-                _uiState.update { it.copy(step = WizardStep.ERROR, errorMessage = rh.gs(app.aaps.pump.dana.R.string.danars_bonding_failed)) }
+                _uiState.update { it.copy(step = WizardStep.ERROR, errorMessage = rh.gs(DanaStrings.danars_bonding_failed)) }
             return
         }
         if (_uiState.value.step == WizardStep.PAIRING_PROGRESS)
@@ -346,7 +347,7 @@ class DanaRSPairWizardViewModel(
         val checksum = pin2.substring(6, 8).hexStringToByteArray()
 
         if (!checkPairingCheckSum(pairingKey, randomPairingKey, checksum)) {
-            _uiState.update { it.copy(errorMessage = rh.gs(app.aaps.core.ui.R.string.invalid_input)) }
+            _uiState.update { it.copy(errorMessage = rh.gs(CoreUiStrings.invalid_input)) }
             return
         }
 
@@ -414,7 +415,7 @@ class DanaRSPairWizardViewModel(
                 // If we were in pairing progress, treat IDLE as a disconnect/failure
                 if (_uiState.value.step == WizardStep.PAIRING_PROGRESS) {
                     cancelPairingTimeout()
-                    _uiState.update { it.copy(step = WizardStep.ERROR, errorMessage = rh.gs(app.aaps.core.ui.R.string.connection_error)) }
+                    _uiState.update { it.copy(step = WizardStep.ERROR, errorMessage = rh.gs(CoreUiStrings.connection_error)) }
                 }
             }
 
@@ -454,7 +455,7 @@ class DanaRSPairWizardViewModel(
             delay(PAIRING_TIMEOUT_MS)
             aapsLogger.warn(LTag.PUMP, "PairWizard: pairing timeout after ${PAIRING_TIMEOUT_MS}ms")
             _uiState.update {
-                it.copy(step = WizardStep.ERROR, errorMessage = rh.gs(app.aaps.pump.dana.R.string.danars_pairingtimedout))
+                it.copy(step = WizardStep.ERROR, errorMessage = rh.gs(DanaStrings.danars_pairingtimedout))
             }
         }
     }
@@ -469,12 +470,12 @@ class DanaRSPairWizardViewModel(
         for (i in pairingKey.indices)
             pairingKeyCheckSum = pairingKeyCheckSum xor pairingKey[i]
 
-        preferences.put(DanaStringComposedKey.V3ParingKey, danaRSPlugin.mDeviceName, value = Base64.encodeToString(pairingKey, Base64.DEFAULT))
+        preferences.put(DanaStringComposedKey.V3ParingKey, danaRSPlugin.mDeviceName, value = Base64.Default.encode(pairingKey))
 
         for (i in randomPairingKey.indices)
             pairingKeyCheckSum = pairingKeyCheckSum xor randomPairingKey[i]
 
-        preferences.put(DanaStringComposedKey.V3RandomParingKey, danaRSPlugin.mDeviceName, value = Base64.encodeToString(randomPairingKey, Base64.DEFAULT))
+        preferences.put(DanaStringComposedKey.V3RandomParingKey, danaRSPlugin.mDeviceName, value = Base64.Default.encode(randomPairingKey))
 
         return checksum[0] == pairingKeyCheckSum
     }

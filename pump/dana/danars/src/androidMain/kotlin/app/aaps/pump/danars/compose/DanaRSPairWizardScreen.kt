@@ -16,18 +16,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.pump.BleScanStep
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardScreen
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.dana.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.dana.DanaStrings
 
 @Composable
 fun DanaRSPairWizardScreen(
@@ -53,8 +54,8 @@ fun DanaRSPairWizardScreen(
         currentStepIndex = stepIndex,
         canGoBack = uiState.step == WizardStep.BLE_SCAN,
         onBack = onCancel,
-        cancelDialogTitle = stringResource(R.string.cancel_pairing_title),
-        cancelDialogText = stringResource(R.string.cancel_pairing_message)
+        cancelDialogTitle = stringResource(DanaStrings.cancel_pairing_title),
+        cancelDialogText = stringResource(DanaStrings.cancel_pairing_message)
     ) { step, onCancelDialog ->
         when (step) {
             WizardStep.BLE_SCAN         -> BleScanStep(
@@ -111,7 +112,7 @@ private fun PairingProgressStep(
 ) {
     WizardStepLayout(
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
@@ -123,7 +124,7 @@ private fun PairingProgressStep(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.connecting_to_pump),
+            text = stringResource(DanaStrings.connecting_to_pump),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
@@ -140,25 +141,25 @@ private fun EnterPasswordStep(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.ok),
+            text = stringResource(CoreUiStrings.ok),
             onClick = onSubmit,
             enabled = password.length == 4
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(R.string.wrongpumppassword),
+            text = stringResource(DanaStrings.wrongpumppassword),
             style = MaterialTheme.typography.bodyLarge
         )
 
         OutlinedTextField(
             value = password,
             onValueChange = { input -> input.filter { it.isHexChar() }.take(4).uppercase().let(onPasswordChange) },
-            label = { Text(stringResource(R.string.danars_password_title)) },
-            supportingText = { Text(stringResource(app.aaps.core.ui.R.string.error_mustbe4hexadidits)) },
+            label = { Text(stringResource(DanaStrings.danars_password_title)) },
+            supportingText = { Text(stringResource(CoreUiStrings.error_mustbe4hexadidits)) },
             keyboardOptions = hexKeyboardOptions,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -178,17 +179,17 @@ private fun EnterPinStep(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.ok),
+            text = stringResource(CoreUiStrings.ok),
             onClick = onSubmit,
             enabled = pin1.length == 12 && pin2.length == 8
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(R.string.press_ok_on_the_pump),
+            text = stringResource(DanaStrings.press_ok_on_the_pump),
             style = MaterialTheme.typography.bodyLarge
         )
 
@@ -197,7 +198,7 @@ private fun EnterPinStep(
         OutlinedTextField(
             value = pin1,
             onValueChange = { input -> input.filter { it.isHexChar() }.take(12).uppercase().let(onPin1Change) },
-            label = { Text(stringResource(R.string.num1pin)) },
+            label = { Text(stringResource(DanaStrings.num1pin)) },
             keyboardOptions = hexKeyboardOptions,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -206,7 +207,7 @@ private fun EnterPinStep(
         OutlinedTextField(
             value = pin2,
             onValueChange = { input -> input.filter { it.isHexChar() }.take(8).uppercase().let(onPin2Change) },
-            label = { Text(stringResource(R.string.num2pin)) },
+            label = { Text(stringResource(DanaStrings.num2pin)) },
             keyboardOptions = hexKeyboardOptions,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -220,7 +221,7 @@ private fun PairingCompleteStep(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(R.string.done),
+            text = stringResource(DanaStrings.done),
             onClick = onDone
         )
     ) {
@@ -235,13 +236,13 @@ private fun PairingCompleteStep(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.pairing_successful),
+            text = stringResource(DanaStrings.pairing_successful),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = stringResource(R.string.pairing_successful_message),
+            text = stringResource(DanaStrings.pairing_successful_message),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,17 +259,17 @@ private fun PairingErrorStep(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.pairing),
+            text = stringResource(CoreUiStrings.pairing),
             onClick = onRetry
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Spacer(modifier = Modifier.height(24.dp))
         errorMessage?.let { ErrorBanner(message = it) }
-            ?: ErrorBanner(message = stringResource(app.aaps.core.ui.R.string.error))
+            ?: ErrorBanner(message = stringResource(CoreUiStrings.error))
     }
 }
 

@@ -19,8 +19,9 @@ import app.aaps.core.interfaces.pump.ble.PairingStep
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.ScanProblem
 import app.aaps.core.ui.compose.pump.WizardScan
 import app.aaps.pump.dana.keys.DanaStringNonKey
@@ -51,8 +52,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -94,7 +95,7 @@ internal class DanaRSPairWizardViewModelTest {
     }
 
     private val aapsLogger: AAPSLogger = mock()
-    private val rh: ResourceHelper = mock()
+    private val rh: TextResolver = mock()
     private val preferences: Preferences = mock()
     private val config: Config = mock()
     private val pumpSync: PumpSync = mock()
@@ -134,7 +135,7 @@ internal class DanaRSPairWizardViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         whenever(bleComm.pairingState).thenReturn(pairingStateFlow)
-        whenever(rh.gs(anyInt())).thenReturn("error")
+        doReturn("error").whenever(rh).gs(any<TextRef>())
         sut = createSut(CoroutineScope(Dispatchers.Unconfined)) // runs the finish work right away
     }
 
