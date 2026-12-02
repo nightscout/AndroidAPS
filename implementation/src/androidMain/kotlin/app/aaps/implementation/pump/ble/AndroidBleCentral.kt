@@ -68,8 +68,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import android.bluetooth.le.ScanFilter as SystemScanFilter
 
 /**
@@ -127,6 +131,47 @@ class AndroidBleCentral(
     internal var bondReadInterval: Duration = 100.milliseconds
 
     private val scanning = Mutex()
+
+    /**
+     * The devices whose last link this app closed while it was up, until the system reports that link down. When its
+     * last GATT client is closed, Android keeps the physical link for up to 4 s (the "link idle timer" in its log), and a
+     * connect in that time gets that link back: the device sees no new connection. A Dana-i2 then never answered its
+     * pump check; the queue waited 2 minutes and switched the phone's Bluetooth off and on (2026-12-02). A connect to
+     * such a device waits for the report first.
+     */
+    private val closedLinks = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+
+    /**
+     * How long a connect waits for the last link to go down. Android's idle timer is 4 s; on a Pixel 9a the report came
+     * about 5 s after the close (2026-12-02). A test makes it short.
+     */
+    internal var linkDownWait: Duration = 6.seconds
+
+    private val watchingLinkEnds = AtomicBoolean(false)
+
+    /** Registered at the first connect, so it sees the end of every link this app closes. */
+    private fun watchLinkEnds() {
+        if (!watchingLinkEnds.compareAndSet(false, true)) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                deviceOf(intent)?.let { closedLinks.remove(it.address)?.complete(Unit) }
+            }
+        }
+        registerBluetoothReceiver(receiver, BluetoothDevice.ACTION_ACL_DISCONNECTED)
+    }
+
+    /** See [closedLinks]. */
+    private suspend fun awaitLastLinkDown(remote: BluetoothDevice) {
+        val down = closedLinks[remote.address] ?: return
+        val start = TimeSource.Monotonic.markNow()
+        val ended = withTimeoutOrNull(linkDownWait) { down.await() } != null
+        closedLinks.remove(remote.address, down)
+        aapsLogger.debug(
+            LTag.PUMPBTCOMM,
+            if (ended) "BLE ${remote.address}: the last link went down after ${start.elapsedNow()}"
+            else "BLE ${remote.address}: the last link is still up after $linkDownWait, connecting anyway"
+        )
+    }
 
     /**
      * Runs off the thread that collects it. Android's startScan waits until the system has registered the scanner, and
@@ -209,6 +254,8 @@ class AndroidBleCentral(
     override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
         unavailable(scan = false)?.let { return BleResult.Failed(it) }
         val remote = remote(device) ?: return notAnAddress(device)
+        watchLinkEnds()
+        awaitLastLinkDown(remote)
         val connection = Connection(device)
         val result = try {
             withTimeoutOrNull(options.timeout) { connection.open(remote, options) }
@@ -273,6 +320,10 @@ class AndroidBleCentral(
         private var link: QueuedBleLink? = null
         private var lostBeforeTheLink: BleFailure? = null
         private var released = false
+        /** The system reported the link up. */
+        private var wasUp = false
+        /** The system reported the link down. */
+        private var reportedDown = false
         @Volatile private var mtu = DEFAULT_MTU
 
         /** Null when connected; else why not. */
@@ -304,10 +355,14 @@ class AndroidBleCentral(
 
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             when (newState) {
-                BluetoothProfile.STATE_CONNECTED    -> connected.complete(null)
+                BluetoothProfile.STATE_CONNECTED    -> {
+                    synchronized(lock) { wasUp = true }
+                    connected.complete(null)
+                }
 
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     val link = synchronized(lock) {
+                        reportedDown = true
                         if (link == null) lostBeforeTheLink = BleFailure(BleFailure.Kind.REFUSED, status, "disconnected while connecting")
                         link
                     }
@@ -408,11 +463,15 @@ class AndroidBleCentral(
 
         /** Also for a connect that failed. A GATT left open blocks the next connects with status 133. */
         override fun release() {
-            val gatt = synchronized(lock) {
+            val (gatt, stillUp) = synchronized(lock) {
                 if (released) return
                 released = true
-                gatt
-            } ?: return
+                gatt to (wasUp && !reportedDown)
+            }
+            if (gatt == null) return
+            // Android keeps the physical link for a while: the next connect to this device waits for it (closedLinks).
+            // A link the system reported down is gone already.
+            if (stillUp) closedLinks.getOrPut(gatt.device.address) { CompletableDeferred() }
             try {
                 gatt.disconnect()
             } catch (e: Exception) {
@@ -589,11 +648,11 @@ class AndroidBleCentral(
             BluetoothDevice.BOND_BONDING -> BondState.BONDING
             else                         -> BondState.NONE
         }
-
-        private fun deviceOf(intent: Intent): BluetoothDevice? =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
     }
+
+    private fun deviceOf(intent: Intent): BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
 
     private companion object {
 

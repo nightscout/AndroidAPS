@@ -197,6 +197,45 @@ class AndroidBleCentralTest {
         assertThat(shadowOf(gatt).isClosed).isTrue()
     }
 
+    /**
+     * Android keeps the physical link for up to 4 s after the GATT is closed. A connect in that time got the old link
+     * back, the device saw no new connection, and a real Dana-i2 never answered on it. So a connect waits for the end.
+     */
+    @Test
+    fun aConnectWaitsUntilTheSystemReportsTheLastLinkDown() = runBlocking {
+        val (link, _) = connected()
+        link.close()
+
+        scope.launch { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+        Thread.sleep(300)
+        assertThat(shadowOf(remote).bluetoothGatts).hasSize(1)
+
+        linkDown()
+        await("the second GATT") { shadowOf(remote).bluetoothGatts.size == 2 }
+    }
+
+    @Test
+    fun aConnectGoesOnWhenTheLastLinkStaysUp() = runBlocking {
+        central.linkDownWait = 300.milliseconds
+        val (link, _) = connected()
+        link.close()
+
+        scope.launch { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+
+        await("the second GATT") { shadowOf(remote).bluetoothGatts.size == 2 }
+    }
+
+    @Test
+    fun aLinkTheDeviceEndedIsNotWaitedFor() = runBlocking {
+        val (_, gatt) = connected()
+        shadowOf(gatt).gattCallback.onConnectionStateChange(gatt, 8, BluetoothProfile.STATE_DISCONNECTED)
+
+        scope.launch { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+        Thread.sleep(300)
+
+        assertThat(shadowOf(remote).bluetoothGatts).hasSize(2)
+    }
+
     // ---- Scan ---------------------------------------------------------------------------------------------------
 
     @Test
@@ -508,6 +547,12 @@ class AndroidBleCentralTest {
 
     /** Robolectric shows no started read, so give the operation a moment to reach the stack. */
     private fun awaitStarted() = Thread.sleep(100)
+
+    /** What the system sends when the physical link to the device is gone. */
+    private fun linkDown() {
+        context.sendBroadcast(Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, remote))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     private fun characteristic(gatt: BluetoothGatt, id: CharacteristicId): BluetoothGattCharacteristic =
         gatt.getService(UUID.fromString(id.service.value)).getCharacteristic(UUID.fromString(id.characteristic.value))
