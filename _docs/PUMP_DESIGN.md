@@ -24,7 +24,8 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 
 ### What a driver uses
 
-- `CommandQueue`: all talk to the pump goes through it (acceptance D2).
+- `CommandQueue`: all talk to the pump goes through it, except the pairing of a pump that is not set up yet
+  (acceptance D2).
 - `PumpSync`: records what the pump did, and `connectNewPump` when the pump is removed (D9). `PumpSuspendSync` records
   a stop the user made on the pump.
 - `DetailedBolusInfoStorage` and `TemporaryBasalStorage`: match a record from the pump history to what AAPS asked for.

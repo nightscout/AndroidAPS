@@ -14,7 +14,10 @@ says what has to pass, not how.
 - **D1 Start and stop.** `onStart` loads everything the driver needs from storage and the pump. `onStop` leaves
   nothing in memory that the next start would trust. A reload, as a settings import does it, gives the same pump.
 - **D2 The queue owns the pump.** All talk to the pump goes through the command queue. A screen or a ViewModel does not
-  talk to the pump directly.
+  talk to the pump directly. The one exception is pairing: until the pump is set up (`isConfigured()`), the pairing
+  wizard may talk to it directly, so it can show the user each step as it happens (connecting, confirm on the pump, a
+  PIN). The queue does not run for a pump that is not set up, so the two never meet. From the moment the pump is set
+  up, everything goes through the queue, the first status read too.
 - **D3 No test code.** Faults, events and speed live in the emulator and its transport. The driver cannot tell a test
   from a real pump.
 - **D4 Follow-up commands.** A command the driver queues after a command (a history read after a temp basal) is in the
@@ -198,5 +201,3 @@ Known exceptions in drivers that are in the tree now:
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
   Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones.
-- **Dana RS, D2:** the pair wizard connects to a new pump through `BLEComm` directly, not through the queue, and clears
-  the queue first. Left as it is until the wizard moves to shared code with the driver (K1).
