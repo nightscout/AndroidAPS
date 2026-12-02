@@ -96,8 +96,9 @@ internal class Eversense365CloudSync(
         val legacyUnsentAttempt = cursor.initialSince == null && cursor.glucose == null && cursor.calibration == null
         val previousIssue = driver.cloudUploadStatus.value.issue
         val retryingConnection = previousIssue == EversenseCloudUploadStatus.Issue.OFFLINE || previousIssue == EversenseCloudUploadStatus.Issue.DISCONNECTED
-        if (!force && !legacyUnsentAttempt && !retryingConnection && cursor.lastAttempt != 0L && wall - cursor.lastAttempt in 0 until EversenseCloudUploader.HOUR_MS)
-            return report(previousIssue)
+        if (!force && !legacyUnsentAttempt && !retryingConnection && cursor.lastAttempt != 0L &&
+            wall - cursor.lastAttempt in 0 until EversenseCloudUploader.HOUR_MS - HOURLY_GATE_SLACK_MS
+        ) return report(previousIssue)
         val initialSince = cursor.initialSince ?: (wall - 24.hours.inWholeMilliseconds)
         if (cursor.initialSince == null && !persist(cursor.copy(initialSince = initialSince, lastAttempt = if (legacyUnsentAttempt) 0L else cursor.lastAttempt)))
             return report(EversenseCloudUploadStatus.Issue.DISCONNECTED)
@@ -198,4 +199,14 @@ internal class Eversense365CloudSync(
 
     private fun loadCursors(store: EversenseStore?): Map<String, Eversense365UploadCursor> =
         json.decodeFromString(store?.getString(StorageKeys.CLOUD_365_CURSORS, null) ?: "{}")
+
+    private companion object {
+
+        /**
+         * The plugin loop starts the next run one hour after the last one started, by the monotonic clock. The wall
+         * clock read during that run can be a few ms less than one hour later, so a run that is on time must not count
+         * as too early.
+         */
+        const val HOURLY_GATE_SLACK_MS = 60_000L
+    }
 }

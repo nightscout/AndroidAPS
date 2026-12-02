@@ -3,6 +3,7 @@ package app.aaps.plugins.eversense.util
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
@@ -340,7 +341,7 @@ class EversenseHttp365Util {
             readings: List<EversenseCGMResult>,
             transmitterSerialNumber: String,
             calibrations: List<CalibrationHistoryItem> = emptyList(),
-            alerts: List<app.aaps.plugins.eversense.models.ActiveAlarm> = emptyList(),
+            alerts: List<ActiveAlarm> = emptyList(),
             currentSensorId: String = ""
         ): UploadOutcome {
             if (readings.isEmpty() && calibrations.isEmpty()) return UploadOutcome(success = true)

@@ -391,7 +391,8 @@ class EversensePlugin(
         } else current.cloudUploader.flush(force = true)
     }
 
-    // Pairing, status, calibration and placement are on the plugin's own screen (EversenseComposeContent), opened from
+    // Pairing, status, calibration, placement and the account are on the plugin's own screen (EversenseComposeContent),
+    // opened from Manage as a pump's screen is. These settings hold only the cloud upload.
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "eversense_settings",
         title = EversenseStrings.source_eversense,

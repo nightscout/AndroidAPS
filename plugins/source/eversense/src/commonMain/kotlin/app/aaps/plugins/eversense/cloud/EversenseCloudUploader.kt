@@ -46,13 +46,7 @@ internal class EversenseCloudUploader(
             val index = batches.indexOfFirst { it.type == type && it.state.transmitterSerialNumber == state.transmitterSerialNumber }
             val old = batches.getOrNull(index)?.readings.orEmpty()
             val merged = (old + readings).groupBy { it.datetime to it.sensorId }
-                .values.map { duplicates ->
-                    val reading = duplicates.maxBy { it.rawResponseHex.length }
-                    val recordNumber = reading.recordNumber ?: duplicates.firstNotNullOfOrNull {
-                        if (it.glucoseInMgDl == reading.glucoseInMgDl) it.recordNumber else null
-                    }
-                    if (recordNumber == reading.recordNumber) reading else reading.copy(recordNumber = recordNumber)
-                }
+                .values.map { duplicates -> duplicates.maxBy { it.rawResponseHex.length } }
             if (index >= 0) batches.removeAt(index)
             if (merged.isNotEmpty()) batches.add(PendingUpload(type, state, merged))
             save(prefs, bounded(batches))

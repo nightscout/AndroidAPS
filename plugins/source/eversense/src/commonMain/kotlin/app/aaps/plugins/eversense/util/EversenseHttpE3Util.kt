@@ -3,6 +3,7 @@ package app.aaps.plugins.eversense.util
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
@@ -119,7 +120,7 @@ class EversenseHttpE3Util {
             readings: List<EversenseCGMResult>,
             transmitterSerialNumber: String,
             calibrations: List<CalibrationHistoryItem> = emptyList(),
-            alerts: List<app.aaps.plugins.eversense.models.ActiveAlarm> = emptyList()
+            alerts: List<ActiveAlarm> = emptyList()
         ): Boolean {
             if (readings.isEmpty()) return true
             val token = getOrRefreshToken(aapsLogger, preferences) ?: run {

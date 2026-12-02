@@ -96,6 +96,36 @@ class Eversense365CloudSyncTest {
         assertNull(status.value.issue)
     }
 
+    /** The plugin loop comes back one hour after the last start, but the wall clock can read a few ms less. */
+    @Test fun aRunJustUnderOneHourLaterIsNotSkipped() = runTest {
+        driverReady()
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, null, null, initialSince)).thenReturn(page(42))
+        whenever(driver.read365UploadPage("365001", LogType.GLUCOSE, 42, null, null)).thenReturn(Eversense365UploadPage(42))
+        whenever(driver.read365UploadPage("365001", LogType.CALIBRATIONS, null, null, initialSince)).thenReturn(Eversense365UploadPage(12))
+        var accept = false
+        val attempts = mutableListOf<Int?>()
+        val sync = Eversense365CloudSync(
+            driver, AAPSLoggerTest(), { true }, { now }, "test",
+            postEssentialLogs = { _, _, _ -> true },
+            putDeviceEvents = { _, _, page ->
+                attempts += page.lastRecord
+                accept
+            },
+            publishMetadata = { _, _ -> }
+        )
+
+        sync.syncHour()
+        assertEquals(listOf(42), attempts)
+        assertEquals(EversenseCloudUploadStatus.Issue.REJECTED, status.value.issue)
+
+        now += EversenseCloudUploader.HOUR_MS - 5
+        accept = true
+        sync.syncHour()
+        assertEquals(listOf(42, 42), attempts)
+        assertEquals(42, cursor()?.glucose)
+        assertNull(status.value.issue)
+    }
+
     @Test fun theFirstUploadFiltersOldRecordsAndKeepsItsCutoffForRetries() = runTest {
         driverReady()
         val glucose = page(42).glucose.single()

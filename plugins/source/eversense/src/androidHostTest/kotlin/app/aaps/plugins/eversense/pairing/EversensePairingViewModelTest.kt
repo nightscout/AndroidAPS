@@ -85,6 +85,20 @@ class EversensePairingViewModelTest {
         viewModel.setPassword("secret")
     }
 
+    /** An E3 user may sign in before pairing: the account dialog must not offer only the 365 servers. */
+    @Test fun `with nothing paired the account dialog offers every model`() {
+        viewModel.start(signInOnly = true)
+        assertThat(state.accountIs365).isNull()
+        assertThat(state.accountModels).containsExactlyElementsIn(EversenseModel.entries)
+    }
+
+    @Test fun `an E3 used without a login is offered only the E3 servers`() {
+        pairing.withoutSignIn.value = true
+        viewModel.start(signInOnly = true)
+        assertThat(state.accountIs365).isFalse()
+        assertThat(state.accountModels).containsExactly(EversenseModel.E3, EversenseModel.E3_USA)
+    }
+
     @Test fun `a new pairing goes through every step`() {
         viewModel.start(signInOnly = false)
         assertThat(state.step).isEqualTo(Step.BEFORE)

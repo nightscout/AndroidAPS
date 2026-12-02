@@ -71,8 +71,8 @@ class EversensePairingViewModel(private val pairing: EversensePairing) : ViewMod
         stopScan()
         val requiresSignIn = signInOnly || pairing.attention.value == CgmAttention.SIGN_IN_FAILED
         val storedModel = account.value?.model
-        val accountIs365 = pairing.pairedIs365() ?: storedModel?.let { !it.isE3 }
-            ?: if (pairing.withoutSignIn.value) false else true.takeIf { pairing.transmitter.value == null }
+        // Only an E3 links without a login. With nothing else known, the user picks the model with the region.
+        val accountIs365 = pairing.pairedIs365() ?: storedModel?.let { !it.isE3 } ?: false.takeIf { pairing.withoutSignIn.value }
         _state.value = UiState(
             step = if (signInOnly) Step.ACCOUNT else Step.BEFORE,
             signInOnly = signInOnly,
