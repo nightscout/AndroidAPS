@@ -1,8 +1,5 @@
 package app.aaps.pump.danars
 
-import android.content.ComponentName
-import android.content.Intent
-import android.content.ServiceConnection
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -28,7 +25,6 @@ import org.mockito.Mock
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
@@ -192,15 +188,9 @@ class DanaRSPluginTest : DanaRSTestBase() {
      * service (a leak LeakCanary found after switching to Virtual Pump) and still talked to it.
      */
     @Test
-    fun stoppingThePluginForgetsTheBoundService() {
+    fun stoppingThePluginForgetsTheService() {
+        serviceAtStart = mock<DanaRSService>().also { whenever(it.isConnected).thenReturn(true) }
         runBlocking { danaRSPlugin.onStart() }
-        val connection = argumentCaptor<ServiceConnection>()
-        verify(context).bindService(any<Intent>(), connection.capture(), any<Int>())
-        val service = mock<DanaRSService>()
-        whenever(service.isConnected).thenReturn(true)
-        val binder = mock<DanaRSService.LocalBinder>()
-        whenever(binder.serviceInstance).thenReturn(service)
-        connection.firstValue.onServiceConnected(mock<ComponentName>(), binder)
         assertThat(danaRSPlugin.isConnected()).isTrue()
 
         runBlocking { danaRSPlugin.onStop() }
@@ -390,14 +380,10 @@ class DanaRSPluginTest : DanaRSTestBase() {
         assertThat(result.enacted).isFalse()
     }
 
-    /** Binds [service] the way Android would, so deliverTreatment talks to it. */
+    /** Starts the plugin with [service], as the graph gives it, so deliverTreatment talks to it. */
     private fun bind(service: DanaRSService) {
+        serviceAtStart = service
         runBlocking { danaRSPlugin.onStart() }
-        val connection = argumentCaptor<ServiceConnection>()
-        verify(context).bindService(any<Intent>(), connection.capture(), any<Int>())
-        val binder = mock<DanaRSService.LocalBinder>()
-        whenever(binder.serviceInstance).thenReturn(service)
-        connection.firstValue.onServiceConnected(mock<ComponentName>(), binder)
     }
 
     /** A service whose bolus() returns [connectionOk] and reports [delivered] U as given, like the real one. */
@@ -447,9 +433,13 @@ class DanaRSPluginTest : DanaRSTestBase() {
         danaRSPlugin =
             DanaRSPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, context, danaPump, detailedBolusInfoStorage, temporaryBasalStorage,
-                dateUtil, danaHistoryDatabase, decimalFormatter, pumpEnactResultProvider, blePreCheck, bolusProgressData, pumpSync, mock(), danaAlerts
+                dateUtil, danaHistoryDatabase, decimalFormatter, pumpEnactResultProvider, blePreCheck, bolusProgressData, pumpSync, mock(), danaAlerts,
+                lazy { serviceAtStart }
             )
     }
+
+    /** The service the plugin gets when it starts. */
+    private var serviceAtStart: DanaRSService = mock()
 
     private companion object {
 

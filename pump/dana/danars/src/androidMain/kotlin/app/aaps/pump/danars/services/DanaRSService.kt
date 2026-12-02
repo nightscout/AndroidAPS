@@ -1,9 +1,5 @@
 package app.aaps.pump.danars.services
 
-import android.content.Context
-import android.content.Intent
-import android.os.Binder
-import android.os.IBinder
 import android.os.SystemClock
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.time.T
@@ -17,22 +13,19 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
+import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.collectResilient
-import app.aaps.core.interfaces.rx.events.EventAppExit
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.dana.DanaPump
-import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.pump.dana.R
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
@@ -80,12 +73,11 @@ import app.aaps.pump.danars.comm.DanaRSPacketOptionGetUserOption
 import app.aaps.pump.danars.comm.DanaRSPacketOptionSetPumpTime
 import app.aaps.pump.danars.comm.DanaRSPacketOptionSetPumpUTCAndTimeZone
 import app.aaps.pump.danars.comm.DanaRSPacketOptionSetUserOption
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
@@ -93,14 +85,20 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 
-class DanaRSService : MetroService() {
+/**
+ * The commands of a Dana RS or Dana-i, on top of [BLEComm]. One for the app; the plugin uses it while it runs.
+ *
+ * It was an Android service, bound by the plugin, only to get its fields filled. The graph fills them now, after
+ * construction (member injection), so the tests can still build it with no arguments and set what they need.
+ */
+@SingleIn(AppScope::class)
+class DanaRSService @Inject constructor() {
 
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var preferences: Preferences
     @Inject lateinit var rh: ResourceHelper
     @Inject lateinit var commandQueue: CommandQueue
-    @Inject lateinit var context: Context
     @Inject lateinit var danaRSPlugin: DanaRSPlugin
     @Inject lateinit var danaPump: DanaPump
     @Inject lateinit var activePlugin: ActivePlugin
@@ -151,24 +149,6 @@ class DanaRSService : MetroService() {
     @Inject lateinit var danaRSPacketHistoryPrime: () -> DanaRSPacketHistoryPrime
     @Inject lateinit var danaRSPacketHistoryRefill: () -> DanaRSPacketHistoryRefill
     @Inject lateinit var danaRSPacketHistorySuspend: () -> DanaRSPacketHistorySuspend
-
-    // Service lifetime. appScope above is the application scope and must not be cancelled here.
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val mBinder: IBinder = LocalBinder()
-
-    override fun onCreate() {
-        super.onCreate()
-        // IO like the io scheduler used before, cancelled in onDestroy like the CompositeDisposable
-        // was cleared. UNDISPATCHED because RxBus has no replay, so a scheduled collector could miss
-        // an exit sent before it starts.
-        rxBus.toFlow(EventAppExit::class)
-            .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { stopSelf() }
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
 
     val isConnected: Boolean
         get() = bleComm.isConnected
@@ -593,20 +573,6 @@ class DanaRSService : MetroService() {
         }
         result.success = msg?.success() == true
         return result
-    }
-
-    inner class LocalBinder : Binder() {
-
-        val serviceInstance: DanaRSService
-            get() = this@DanaRSService
-    }
-
-    override fun onBind(intent: Intent): IBinder {
-        return mBinder
-    }
-
-    override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
-        return START_STICKY
     }
 
     private fun waitForWholeMinute() {

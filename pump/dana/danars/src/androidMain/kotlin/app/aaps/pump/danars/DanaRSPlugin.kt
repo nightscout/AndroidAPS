@@ -1,10 +1,6 @@
 package app.aaps.pump.danars
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
-import android.os.IBinder
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -99,7 +95,9 @@ class DanaRSPlugin(
     private val bolusProgressData: BolusProgressData,
     private val pumpSync: PumpSync,
     notificationManager: NotificationManager,
-    private val danaAlerts: DanaAlerts
+    private val danaAlerts: DanaAlerts,
+    /** Lazy: the service has this plugin among its fields. */
+    private val service: Lazy<DanaRSService>
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -144,15 +142,15 @@ class DanaRSPlugin(
 
     override suspend fun onStart() {
         super.onStart()
-        val intent = Intent(context, DanaRSService::class.java)
-        context.bindService(intent, mConnection, Context.BIND_AUTO_CREATE)
+        // The driver talks to the pump only while it runs: no service before onStart and after onStop
+        danaRSService = service.value
         // Own scope on IO, like the io scheduler used before, cancelled in onStop like the
         // CompositeDisposable was cleared. UNDISPATCHED because RxBus has no replay, so a scheduled
         // collector could miss an event sent before it starts.
         val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope = newScope
         rxBus.toFlow(EventAppExit::class)
-            .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { context.unbindService(mConnection) }
+            .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { danaRSService = null }
         rxBus.toFlow(EventConfigBuilderChange::class)
             .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { danaPump.reset() }
         changePump() // load device name
@@ -161,27 +159,11 @@ class DanaRSPlugin(
     override suspend fun onStop() {
         scope?.cancel()
         scope = null
-        context.unbindService(mConnection)
-        // onServiceDisconnected is only called when the service process dies, never after
-        // unbindService, so the reference must be dropped here. It kept the destroyed service alive
-        // after every pump switch, settings import or config change (LeakCanary).
+        // A stopped driver does not talk to the pump any more
         danaRSService = null
         // Acceptance A6: the driver stops, so none of its alerts is left
         danaAlerts.resolveAll()
         super.onStop()
-    }
-
-    private val mConnection: ServiceConnection = object : ServiceConnection {
-        override fun onServiceDisconnected(name: ComponentName) {
-            aapsLogger.debug(LTag.PUMP, "Service is disconnected")
-            danaRSService = null
-        }
-
-        override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            aapsLogger.debug(LTag.PUMP, "Service is connected")
-            val mLocalBinder = service as DanaRSService.LocalBinder
-            danaRSService = mLocalBinder.serviceInstance
-        }
     }
 
     fun changePump() {

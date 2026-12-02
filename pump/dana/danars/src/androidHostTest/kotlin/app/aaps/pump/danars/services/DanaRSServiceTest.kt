@@ -6,8 +6,8 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
@@ -62,7 +62,6 @@ class DanaRSServiceTest : TestBaseWithProfile() {
         danaRSService.rh = rh
         //danaRSService.profileFunction = profileFunction
         danaRSService.commandQueue = commandQueue
-        danaRSService.context = context
         danaRSService.danaRSPlugin = danaRSPlugin
         danaRSService.danaPump = danaPump
         danaRSService.activePlugin = activePlugin

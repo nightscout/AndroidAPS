@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.DanaRSTestBase
+import app.aaps.pump.danars.services.DanaRSService
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -76,7 +77,8 @@ class DanaRsPacketNotifyDeliveryRateDisplayTest : DanaRSTestBase() {
                 decimalFormatter,
                 pumpEnactResultProvider,
                 blePreCheck,
-                bolusProgressData, org.mockito.kotlin.mock<PumpSync>(), org.mockito.kotlin.mock<NotificationManager>(), danaAlerts
+                bolusProgressData, org.mockito.kotlin.mock<PumpSync>(), org.mockito.kotlin.mock<NotificationManager>(), danaAlerts,
+                lazy { org.mockito.kotlin.mock<DanaRSService>() }
             )
         danaPump.bolusingDetailedBolusInfo = DetailedBolusInfo()
     }

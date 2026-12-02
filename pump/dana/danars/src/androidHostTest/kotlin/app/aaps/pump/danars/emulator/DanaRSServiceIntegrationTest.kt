@@ -207,7 +207,6 @@ class DanaRSServiceIntegrationTest : TestBase() {
         danaRSService.preferences = preferences
         danaRSService.rh = rh
         danaRSService.commandQueue = commandQueue
-        danaRSService.context = context
         danaRSService.danaRSPlugin = danaRSPlugin
         danaRSService.danaPump = danaPump
         danaRSService.activePlugin = activePlugin
