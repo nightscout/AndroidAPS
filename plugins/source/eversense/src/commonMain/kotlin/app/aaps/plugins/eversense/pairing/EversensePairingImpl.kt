@@ -168,6 +168,10 @@ class EversensePairingImpl(
         }
     }
 
+    override fun unpair() {
+        scope.launch { eversense.clearStoredDevice() }
+    }
+
     private companion object {
 
         /** As long as the driver gives a connection attempt; a 365 registration makes two server calls on top. */

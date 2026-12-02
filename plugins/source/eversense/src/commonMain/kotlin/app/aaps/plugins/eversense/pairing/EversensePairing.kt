@@ -61,10 +61,12 @@ interface EversensePairing {
 
     /**
      * Pairs [transmitter]: stores it, connects and waits until the link is ready - for a 365 after its online
-     * registration. A transmitter paired before is forgotten.
+     * registration. A different transmitter paired before is forgotten.
      */
     suspend fun pair(transmitter: ScannedDevice): PairResult
 
+    /** Forgets the transmitter and closes the link; the login stays, so a replacement pairs without signing in. */
+    fun unpair()
 }
 
 /**

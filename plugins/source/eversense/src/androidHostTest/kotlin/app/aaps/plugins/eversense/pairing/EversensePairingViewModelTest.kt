@@ -64,6 +64,7 @@ class EversensePairingViewModelTest {
             return pairAnswer.await()
         }
 
+        override fun unpair() {}
     }
 
     private val pairing = FakePairing()

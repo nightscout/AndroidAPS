@@ -225,6 +225,15 @@ class EversenseStatusViewModel(
         }
     }
 
+    /** Forgets the transmitter; the login stays. */
+    fun unpair() {
+        pairing.unpair()
+        viewModelScope.launch {
+            delay(REFRESH_AFTER_UNPAIR_MS)
+            refresh()
+        }
+    }
+
     fun onSyncClick() {
         if (!eversense.isConnected()) return
         viewModelScope.launch {
@@ -239,6 +248,7 @@ class EversenseStatusViewModel(
         /** A value not known yet */
         const val NO_VALUE = "–"
         const val HOUR_MS = 60 * 60 * 1000L
+        const val REFRESH_AFTER_UNPAIR_MS = 500L
         const val REFRESH_AFTER_SYNC_MS = 5_000L
     }
 }
