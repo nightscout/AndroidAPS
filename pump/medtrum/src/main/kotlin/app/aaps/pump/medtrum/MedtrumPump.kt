@@ -477,7 +477,9 @@ class MedtrumPump(
         aapsLogger.debug(LTag.PUMP, "handleBolusStatusUpdate: bolusType: $bolusType bolusCompleted: $bolusCompleted amountDelivered: $amountDelivered")
         bolusProgressLastTimeStamp = dateUtil.now()
         _bolusAmountDelivered.value = amountDelivered
-        bolusProgressData.updateProgress(PumpInsulin(amountDelivered))
+        // The pump sends the state of its last bolus on every connection. When that bolus is already done, this is
+        // an old bolus: the queue may already show the progress of a new bolus, which must not get the old amount.
+        if (!bolusDone) bolusProgressData.updateProgress(PumpInsulin(amountDelivered))
         bolusDone = bolusCompleted
     }
 
