@@ -34,6 +34,9 @@ wear/watchfacepush/*Wfs/*
 wear/watchfacepush/*Cwf/*
 .kotlin/*
 /*.log
+# Crash files a JVM writes into its working folder, a module folder in a test run
+hs_err_pid*.log
+replay_pid*.log
 *.preferences_pb
 /buildSrc/.kotlin
 .claude/settings.local.json
