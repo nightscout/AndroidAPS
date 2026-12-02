@@ -835,9 +835,12 @@ class CommandQueueImplementation(
     }
 
     suspend fun setProfile(profile: EffectiveProfile, hasNsId: Boolean): PumpEnactResult {
+        // Another profile write is still running. onProfileChanged waits for each write, so this happens only when
+        // the one before took longer than PROFILE_SET_TIMEOUT_MS. This profile is not written, so it must not be
+        // reported as done: success=true saved an EffectiveProfileSwitch for a program the pump does not run (#5487).
         if (isRunning(CommandType.BASAL_PROFILE)) {
-            aapsLogger.debug(LTag.PUMPQUEUE, "Command is already executed")
-            return pumpEnactResultProvider().success(true).enacted(false)
+            aapsLogger.debug(LTag.PUMPQUEUE, "Another profile write is running, this one is not written")
+            return executingNowError()
         }
         if (isThisProfileSet(profile) && persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now()) != null) {
             aapsLogger.debug(LTag.PUMPQUEUE, "Correct profile already set")

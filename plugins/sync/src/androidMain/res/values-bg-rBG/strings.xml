@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Сканирайте кода, за да настроите OTP кодовете на AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. Тест на OTP кода</string>
     <string name="smscommunicator_otp_reset_header">Нулиране на автентикаторите</string>
-    <string name="smscommunicator_otp_install_info">На всички проследяващи телефони инсталирайте автентикатор, който поддържа RFC 6238 TOTP токени. Безплатни са:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">На всеки телефон на последовател инсталирайте приложение Authenticator, което поддържа RFC 6238 TOTP токени. Популярни безплатни приложения са:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">С нулирането на автентикатора всички вече настроени автентикатори стават невалидни. Ще трябва да ги настроите отново!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">НЕВАЛИДЕН РАЗМЕР!</string>

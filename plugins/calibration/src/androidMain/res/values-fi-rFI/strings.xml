@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="no_calibration_name">Ei kalibrointia</string>
+    <string name="description_no_calibration">"Kalibrointikorjausta ei käytetä. Sensorin arvoja käytetään sellaisenaan. Käytä tätä, kun sensori on jo tehdaskalibroitu ja tarkka."</string>
+    <string name="linear_calibration_name">Lineaarinen kalibrointi</string>
+    <string name="description_linear_calibration">"Sensorikohtainen lineaarinen kalibrointikorjaus (kulmakerroin ja siirtymä), joka lasketaan sormenpäämittauksistasi. Uusimmilla mittauksilla on suurempi paino. Korjausta käytetään nykyisen sensorijakson alun jälkeen; 2 ensimmäistä tuntia ohitetaan lämpenemisvaiheena."</string>
+    <string name="sensor_change_detected_text">Mahdollinen sensorin vaihto havaittu: %1$s. Merkitäänkö uudeksi sensoriksi?</string>
+    <string name="sensor_change_detected_action">Merkitse sensorin vaihto</string>
     <!-- Calibration management screen -->
+    <string name="cal_status_no_session">Kirjaa sensorin vaihto, jotta kalibrointi voidaan ottaa käyttöön.</string>
+    <string name="cal_status_warmup">Sensorin lämpenemisvaihe — kalibrointi alkaa: %1$s.</string>
+    <string name="cal_status_need_more_entries">Tarvitaan vähintään 2 sormenpäämittausta (nyt %1$d).</string>
+    <string name="cal_status_unsafe_fit">Sovitus ei ole turvallisella alueella — kalibrointia ei käytetä.</string>
+    <string name="cal_status_applied">Kalibrointi käytössä.</string>
+    <string name="cal_status_applied_offset_only">Vain siirtymäkalibrointi käytössä — sensorin arvoalue on liian kapea kulmakertoimelle.</string>
+    <string name="cal_status_applied_slope_clamped">Kalibrointi käytössä — kulmakerroin on rajattu turvalliselle alueelle. Lisää mittauksia, niin rajaus väljenee.</string>
+    <string name="cal_slope_offset">Kulmakerroin %1$.2f, korjaus alueen keskellä %2$s</string>
+    <string name="cal_session_started">Jakso alkoi: %1$s</string>
+    <string name="cal_mark_sensor_change_now">Kirjaa sensorin vaihto</string>
+    <string name="cal_add_calibration">Lisää kalibrointi</string>
+    <string name="cal_entries_header">Sormenpäämittaukset (%1$d)</string>
+    <string name="cal_no_entries">Ei vielä sormenpäämittauksia.</string>
+    <string name="cal_entry_pair">Sormenpäämittaus %1$s → sensori %2$s (Δ %3$s)</string>
+    <string name="cal_chart_entry_readout">Mittaus %1$d/%2$d · %3$s · sensori %4$s → VS %5$s</string>
 </resources>

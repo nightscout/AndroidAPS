@@ -1,6 +1,7 @@
 package app.aaps.appshell.navigation
 
 import androidx.navigation.NavController
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -236,6 +237,45 @@ class ElementNavigatorTest {
         sut.handleNavigationRequest(NavigationRequest.PluginPreferences("SomeKey"))
 
         assertThat(navigatedRoutes()).containsExactly(AppRoute.PluginPreferences.createRoute("SomeKey"))
+    }
+
+    // endregion
+
+    // region where the password is asked in Configuration
+
+    /** The levels asked for, in call order. */
+    private fun requestedProtections(): List<Any?> =
+        mockingDetails(protectionCheck).invocations
+            .filter { it.method.name == "requestProtection" }
+            .map { it.arguments.first() }
+
+    /** The list only shows what is active and opens plugin screens, so it asks for nothing. */
+    @Test
+    fun `configuration opens without asking for a password`() {
+        sut.handleNavigationRequest(NavigationRequest.Element(ElementType.CONFIGURATION))
+
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.Configuration.route)
+        assertThat(mockingDetails(protectionCheck).invocations).isEmpty()
+    }
+
+    /** Switching a plugin is a settings change, so the category screen asks for the settings password. */
+    @Test
+    fun `a plugin category request asks for the settings password and opens the category`() {
+        resolveProtection(ProtectionResult.GRANTED)
+
+        sut.handleNavigationRequest(NavigationRequest.PluginCategory(PluginType.PUMP))
+
+        assertThat(requestedProtections()).containsExactly(ProtectionCheck.Protection.PREFERENCES)
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.PluginCategory.createRoute(PluginType.PUMP.ordinal))
+    }
+
+    @Test
+    fun `a plugin category request opens nothing when the password is refused`() {
+        resolveProtection(ProtectionResult.DENIED)
+
+        sut.handleNavigationRequest(NavigationRequest.PluginCategory(PluginType.PUMP))
+
+        assertThat(navigatedRoutes()).isEmpty()
     }
 
     // endregion

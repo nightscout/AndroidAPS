@@ -57,8 +57,10 @@
     <string name="patch_prepare_dialog_msg_insulin_range" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Диапазон: %1$d ~ %2$d Ед</string>
     <string name="carelevo_insulin_refill_step1">1. Отлепете хартията от пача.</string>
     <string name="carelevo_insulin_refill_step2">2. Почистете гумената част на флакона с инсулин с алкохол.</string>
-    <string name="carelevo_insulin_refill_step3">3. Свалете защитната капачка на флакона с инсулин, като я издърпате.</string>
+    <string name="carelevo_insulin_refill_step3">3. Свалете защитната капачка от иглата на спринцовката за инсулин, като я издърпате право.</string>
+    <string name="carelevo_insulin_refill_step4">4. Издърпайте буталото на спринцовката назад, за да я напълните с около 1 мл въздух.</string>
     <string name="carelevo_insulin_refill_step5">5. Поставете пълната с въздух спринцовка във флакона с инсулин и натиснете буталото, за да вкарате въздуха във флакона.</string>
+    <string name="carelevo_insulin_refill_step6">6. Без да изваждате спринцовката, обърнете флакона и спринцовката заедно с дъното нагоре и с помощта на налягането напълнете спринцовката с около 1 мл инсулин.</string>
     <string name="carelevo_insulin_refill_step7">7. Поставете иглата на спринцовката вертикално в отвора за пълнене, докато достигне дъното. Издърпайте буталото докрай нагоре и го пуснете. Извадете спринцовката от отвора за пълнене.</string>
     <string name="carelevo_insulin_refill_step8">8. Задръжте спринцовката обърната с иглата нагоре и почукайте леко по нея, за да се събере въздухът най-отгоре.</string>
     <string name="carelevo_insulin_refill_step9">9. Вкарайте иглата отново във флакона, вкарайте целия въздух и после изтеглете необходимото за пача количество инсулин.</string>
@@ -74,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Настройка на известие за малко инсулин</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Настройка на известие за употреба на пача</string>
     <string name="carelevo_title_fill_insulin">Пълнене на пача с инсулин</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Напълнете пача с инсулин (%1$d–%2$d Ед) в зависимост от периода (до 168 часа). Натиснете [Напълни количество] за заредения инсулин.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Напълнете пача с инсулин (%1$d–%2$d Ед) в зависимост от периода на използване (до 168 часа). След това натиснете [Напред] и въведете количеството инсулин, което сте напълнили.</string>
     <string name="carelevo_patch_step_1">СТЪПКА 1.</string>
     <string name="carelevo_patch_step_2">СТЪПКА 2.</string>
     <string name="carelevo_patch_step_3">СТЪПКА 3.</string>
@@ -92,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Дезинфекция на мястото за пача</string>
     <string name="carelevo_patch_attach_step1_desc">Почистете добре с алкохолен тампон.</string>
     <string name="carelevo_patch_attach_step2_title">Отлепете защитната лента</string>
-    <string name="carelevo_patch_attach_step2_desc">Извадете пача от блистера и свалете капачката на иглата.</string>
+    <string name="carelevo_patch_attach_step2_desc">Отлепете защитната лента от лепящата страна на пача.</string>
     <string name="carelevo_patch_attach_step3_title">Поставяне на пача</string>
     <string name="carelevo_patch_attach_step3_desc">Залепете пача към кожата с маркираната точка нагоре.</string>
     <string name="carelevo_patch_attach_step4_desc">След като поставите пача, натиснете Напред.</string>
@@ -109,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Отказ от активиране на пача?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">Натискането на бутона [OK] ще изтрие въведеното от вас.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Ако откритият по-долу пач е правилен, моля, натиснете бутона Потвърди.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">Поставянето на иглата е завършено; премахване на апликатора</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">Иглата е поставена. Премахнете апликатора.</string>
     <string name="carelevo_dialog_connect_detached">Апликаторът е премахнат</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Натиснете дръжките от двете страни на апликатора, за да го отделите от пача,\nи след това натиснете бутона `Апликаторът е премахнат`. Подаването на инсулин ще започне.</string>
     <!-- Connection -->

@@ -16,7 +16,7 @@
     <string name="omnipod_common_error_unsupported_custom_command">不支持的自定义命令： %1$s</string>
     <string name="omnipod_common_error_failed_to_refresh_status">刷新状态失败</string>
     <string name="omnipod_common_error_failed_to_refresh_status_on_startup">启动时刷新状态失败</string>
-    <string name="omnipod_common_error_failed_to_silence_alerts">静音警报失败</string>
+    <string name="omnipod_common_error_failed_to_silence_alerts">静默警报失败</string>
     <string name="omnipod_common_error_failed_to_suspend_delivery">暂停输注失败</string>
     <string name="omnipod_common_error_failed_to_set_time">设置时间失败</string>
     <string name="omnipod_common_error_failed_to_resume_delivery">恢复输注失败</string>
@@ -35,7 +35,7 @@
     <string name="omnipod_common_overview_button_set_time">设置时间</string>
     <string name="omnipod_common_overview_button_suspend_delivery">暂停</string>
     <string name="omnipod_common_overview_button_resume_delivery">恢复输注</string>
-    <string name="omnipod_common_overview_button_silence_alerts">静默报警</string>
+    <string name="omnipod_common_overview_button_silence_alerts">静默警报</string>
     <string name="omnipod_common_overview_pod_status">Pod状态</string>
     <string name="omnipod_common_overview_total_delivered">输注总量</string>
     <string name="omnipod_common_overview_pod_unique_id">唯一 ID</string>
@@ -46,7 +46,7 @@
     <string name="omnipod_common_overview_last_bolus">上次大剂量</string>
     <string name="omnipod_common_overview_temp_basal_rate">临时基础率</string>
     <string name="omnipod_common_overview_base_basal_rate">基础率</string>
-    <string name="omnipod_common_overview_pod_active_alerts">Pod活动提醒</string>
+    <string name="omnipod_common_overview_pod_active_alerts">当前 Pod 警报</string>
     <string name="omnipod_common_overview_firmware_version">固件版本</string>
     <string name="omnipod_common_overview_time_on_pod">Pod上的时间</string>
     <string name="omnipod_common_uncertain">不确定</string>
@@ -55,11 +55,11 @@
     <string name="omnipod_common_wizard_exit_confirmation_text">您尚未完成所有步骤。您确定要退出吗？</string>
     <string name="omnipod_common_wizard_exit_confirmation_title">退出</string>
     <!-- Omnipod - Pod Activation Wizard -->
-    <string name="omnipod_common_pod_activation_wizard_start_pod_activation_title">Fill 填充Pod</string>
+    <string name="omnipod_common_pod_activation_wizard_start_pod_activation_title">填充 Pod</string>
     <string name="omnipod_common_pod_activation_wizard_initialize_pod_title">初始化Pod</string>
-    <string name="omnipod_common_pod_activation_wizard_attach_pod_title">粘贴Pod</string>
-    <string name="omnipod_common_pod_activation_wizard_attach_pod_text">准备输液部位。取下Pod针头帽和胶布垫纸并将Pod 贴到输液部位。\n\n如果输注导管已弹出，请按 &lt;b&gt;取消 &lt;b&gt;并丢弃你的Pod。\n\n按 &lt;b&gt;下一步 &lt;b&gt;插入输注导管并开始基础率输注。</string>
-    <string name="omnipod_common_pod_activation_wizard_attach_pod_confirm_insert_cannula_text">当您按下&lt;b&gt;确定&lt;b&gt;时，将插入输注套管。确保您已将Pod 粘贴到输液部位。</string>
+    <string name="omnipod_common_pod_activation_wizard_attach_pod_title">贴上 Pod</string>
+    <string name="omnipod_common_pod_activation_wizard_attach_pod_text">准备输注部位。取下 Pod 的针头帽和胶布背衬，将 Pod 贴到输注部位。\n\n如果输注导管伸出，请按 <b>取消</b> 并丢弃您的 Pod。\n\n按 <b>下一步</b> 插入输注导管并开始基础率输注。</string>
+    <string name="omnipod_common_pod_activation_wizard_attach_pod_confirm_insert_cannula_text">当您按下 <b>确定</b> 时，将插入输注导管。请确保您已将 Pod 贴到输注部位。</string>
     <string name="omnipod_common_pod_activation_wizard_insert_cannula_title">植入输注导管</string>
     <string name="omnipod_common_pod_activation_wizard_insert_cannula_text">试着设定初始化基础率表并插入输注套管。\n\n成功插入导管后，可以按 <b>下一步</b>。</string>
     <string name="omnipod_common_pod_activation_wizard_pod_activated_title">Pod 已激活</string>
@@ -68,11 +68,11 @@
     <string name="omnipod_common_pod_deactivation_wizard_start_pod_deactivation_title">停用Pod</string>
     <string name="omnipod_common_pod_deactivation_wizard_start_pod_deactivation_text">按 <b>下一步</b>以停用Pod。\n\n<b>注意:</b>这将暂停所有胰岛素输注并停用Pod。</string>
     <string name="omnipod_common_pod_deactivation_wizard_start_pod_deactivation_confirmation">已停用的 Pod 无法再次使用。是否立即停用此 Pod？</string>
-    <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_title">停用Pod</string>
+    <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_title">正在停用 Pod</string>
     <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_text">停用Pod。\n\n停用成功完成后，您可以按<b>下一步</b>。</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_title">Pod 已停用</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_text">你的Pod已经停用。\n\n请从身上移除Pod，并回收它。</string>
-    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pod 已丢弃。</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pod 已丢弃</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Pod状态已被丢弃。因为Pod未正确停用，所以胰岛素输注尚未暂停！\n\n请将Pod从身上移除，并回收它。</string>
     <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">如果您丢弃Pod，您将无法与它通信。 您只能在Pod 的所有通信持续失败时才这样做。您确定要丢弃Pod吗？</string>
     <string name="omnipod_common_pod_deactivation_wizard_discard_pod">丢弃Pod</string>
@@ -86,7 +86,7 @@
     <string name="omnipod_common_preferences_expiration_reminder_enabled">已启用过期提醒</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled_summary">启用后，到达指定时间，Pod 会响铃</string>
     <string name="omnipod_common_preferences_expiration_reminder_hours_before_expiry">到期前的小时提醒 (72小时)</string>
-    <string name="omnipod_common_preferences_expiration_alarm_enabled">已启用过期提醒</string>
+    <string name="omnipod_common_preferences_expiration_alarm_enabled">已启用过期警报</string>
     <string name="omnipod_common_preferences_expiration_alarm_enabled_summary">启用后，当达到指定时间时和关闭前1小时便会响铃</string>
     <string name="omnipod_common_preferences_expiration_alarm_hours_before_shutdown">泵到期前几小时发出警报 (80小时)</string>
     <string name="omnipod_common_preferences_low_reservoir_alert_enabled">低药量警报已启用</string>
@@ -146,7 +146,7 @@
     <string name="omnipod_common_cmd_get_pod_status">读取Pod状态</string>
     <string name="omnipod_common_cmd_set_time">设定时间</string>
     <string name="omnipod_common_cmd_configure_alerts">配置警报</string>
-    <string name="omnipod_common_cmd_silence_alerts">静默报警</string>
+    <string name="omnipod_common_cmd_silence_alerts">静默警报</string>
     <string name="omnipod_common_cmd_read_pulse_log">读取Pulse日志</string>
     <string name="omnipod_common_cmd_suspend_delivery">暂停输注</string>
     <string name="omnipod_common_cmd_resume_delivery">恢复输注</string>
@@ -157,7 +157,7 @@
     <string name="omnipod_common_cmd_split_tbr">拆分 TBR</string>
     <string name="omnipod_common_cmd_play_test_beep">播放Beep测试音</string>
     <string name="omnipod_common_cmd_unknown_entry">未知条目</string>
-    <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">禁用暂停提醒</string>
+    <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">禁用暂停警报</string>
     <!-- Omnipod - Alerts -->
     <string name="omnipod_common_alert_finish_pairing_reminder">完成配对提醒</string>
     <string name="omnipod_common_alert_finish_setup_reminder_reminder">完成设置提醒</string>
