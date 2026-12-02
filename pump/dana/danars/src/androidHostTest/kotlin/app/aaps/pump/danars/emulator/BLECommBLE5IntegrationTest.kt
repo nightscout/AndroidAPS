@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.emulator
 
-import android.content.Context
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.profile.ProfileStore
@@ -48,7 +47,6 @@ import org.mockito.kotlin.whenever
 class BLECommBLE5IntegrationTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var context: Context
     @Mock lateinit var danaRSMessageHashTable: DanaRSMessageHashTable
     @Mock lateinit var danaRSPlugin: DanaRSPlugin
     @Mock lateinit var pumpSync: PumpSync

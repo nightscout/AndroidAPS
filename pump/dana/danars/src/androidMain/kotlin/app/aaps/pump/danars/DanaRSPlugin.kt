@@ -1,11 +1,11 @@
 package app.aaps.pump.danars
 
-import android.content.Context
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -28,11 +28,10 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
-import app.aaps.core.interfaces.pump.comment
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.pump.mapState
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventAppExit
@@ -41,19 +40,21 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
-import app.aaps.pump.dana.database.DanaHistoryDatabase
+import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntKey
 import app.aaps.pump.dana.keys.DanaIntentKey
 import app.aaps.pump.dana.keys.DanaLongKey
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.comm.DanaRSPacket
 import app.aaps.pump.danars.compose.DanaRSComposeContent
 import app.aaps.pump.danars.services.DanaRSService
 import dev.zacsweers.metro.AppScope
@@ -79,16 +80,15 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
 @Inject
 class DanaRSPlugin(
     aapsLogger: AAPSLogger,
-    override val rh: ResourceHelper,
+    override val rh: TextResolver,
     preferences: Preferences,
     commandQueue: CommandQueue,
     private val rxBus: RxBus,
-    private val context: Context,
     private val danaPump: DanaPump,
     private val detailedBolusInfoStorage: DetailedBolusInfoStorage,
     private val temporaryBasalStorage: TemporaryBasalStorage,
     private val dateUtil: DateUtil,
-    private val danaHistoryDatabase: DanaHistoryDatabase,
+    private val danaHistoryRecordDao: DanaHistoryRecordDao,
     private val decimalFormatter: DecimalFormatter,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val blePreCheck: BlePreCheck,
@@ -103,15 +103,14 @@ class DanaRSPlugin(
         .mainType(PluginType.PUMP)
         .composeContent { _ ->
             DanaRSComposeContent(
-                pluginName = rh.gs(app.aaps.pump.dana.R.string.danarspump),
-                context = context,
+                pluginName = rh.gs(DanaStrings.danarspump),
                 danaPump = danaPump,
                 blePreCheck = blePreCheck
             )
         }
         .icon(IcPluginDanaI)
-        .pluginName(TextRef.AndroidRes(app.aaps.pump.dana.R.string.danarspump))
-        .description(TextRef.AndroidRes(app.aaps.pump.dana.R.string.description_pump_dana_rs)),
+        .pluginName(DanaStrings.danarspump)
+        .description(DanaStrings.description_pump_dana_rs),
     ownPreferences = DanaStringNonKey.entries + DanaIntKey.entries + DanaBooleanKey.entries + DanaIntentKey.entries + DanaStringComposedKey.entries +
         DanaLongKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
@@ -177,7 +176,7 @@ class DanaRSPlugin(
         // nothing was loaded yet: the states it had are raised again with the same time.
         if (wasPaired && mDeviceName != previousName) danaAlerts.pumpRemoved()
         if (isConfigured())
-            pluginScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.device_changed)) }
+            pluginScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.device_changed)) }
         // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9). Off the main
         // thread, as connectNewPump waits for the database.
         else if (wasPaired)
@@ -258,12 +257,12 @@ class DanaRSPlugin(
             // (OK / clear-failed) are owned centrally by CommandQueueImplementation.onProfileChanged.
             result.success = false
             result.cancelled = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)
+            result.comment = rh.gs(CoreUiStrings.pump_not_initialized_profile_not_set)
             return result
         }
         return if (danaRSService?.updateBasalsInPump(profile) != true) {
             // FAILED_UPDATE_PROFILE posted centrally (onProfileChanged) from success=false; comment carries the reason.
-            result.comment = rh.gs(app.aaps.core.ui.R.string.failed_update_basal_profile)
+            result.comment = rh.gs(CoreUiStrings.failed_update_basal_profile)
             result
         } else {
             result.success = true
@@ -331,8 +330,8 @@ class DanaRSPlugin(
         result.bolusDelivered = delivered.cU
         if (!result.success) {
             val error = bolusStartErrorText(danaPump.bolusStartErrorCode)
-            result.comment = rh.gs(app.aaps.pump.dana.R.string.boluserrorcode, detailedBolusInfo.insulin, delivered.cU, error)
-        } else result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(DanaStrings.boluserrorcode, detailedBolusInfo.insulin, delivered.cU, error)
+        } else result.comment = rh.gs(CoreUiStrings.ok)
         aapsLogger.debug(LTag.PUMP, "deliverTreatment: OK. Asked: " + detailedBolusInfo.insulin + " Delivered: " + result.bolusDelivered)
         return result
     }
@@ -345,25 +344,25 @@ class DanaRSPlugin(
     private fun bolusStartErrorText(code: Int): String =
         if (danaPump.isDanaI2)
             when {
-                code and 0x0001 != 0 -> rh.gs(app.aaps.core.ui.R.string.pump_suspended)
-                code and 0x0002 != 0 -> rh.gs(app.aaps.pump.dana.R.string.dailymax)
-                code and 0x0004 != 0 -> rh.gs(app.aaps.pump.dana.R.string.danar_disablebolusblock)
-                code and 0x0008 != 0 -> rh.gs(app.aaps.core.ui.R.string.pump_busy)
-                code and 0x0010 != 0 -> rh.gs(app.aaps.pump.dana.R.string.danai2_bolus_error_no_prime)
-                code and 0x0020 != 0 -> rh.gs(app.aaps.pump.dana.R.string.commanderror)
-                code and 0x0040 != 0 -> rh.gs(app.aaps.pump.dana.R.string.speederror)
-                code and 0x0080 != 0 -> rh.gs(app.aaps.pump.dana.R.string.insulinlimitviolation)
-                code and 0x0100 != 0 -> rh.gs(app.aaps.pump.dana.R.string.maxbolusviolation)
-                code and 0x0200 != 0 -> rh.gs(app.aaps.pump.dana.R.string.danai2_bolus_error_not_enough_insulin)
-                code and 0x0400 != 0 -> rh.gs(app.aaps.pump.dana.R.string.danai2_bolus_error_easy_sleep)
-                else                 -> "0x%04X".format(code)
+                code and 0x0001 != 0 -> rh.gs(CoreUiStrings.pump_suspended)
+                code and 0x0002 != 0 -> rh.gs(DanaStrings.dailymax)
+                code and 0x0004 != 0 -> rh.gs(DanaStrings.danar_disablebolusblock)
+                code and 0x0008 != 0 -> rh.gs(CoreUiStrings.pump_busy)
+                code and 0x0010 != 0 -> rh.gs(DanaStrings.danai2_bolus_error_no_prime)
+                code and 0x0020 != 0 -> rh.gs(DanaStrings.commanderror)
+                code and 0x0040 != 0 -> rh.gs(DanaStrings.speederror)
+                code and 0x0080 != 0 -> rh.gs(DanaStrings.insulinlimitviolation)
+                code and 0x0100 != 0 -> rh.gs(DanaStrings.maxbolusviolation)
+                code and 0x0200 != 0 -> rh.gs(DanaStrings.danai2_bolus_error_not_enough_insulin)
+                code and 0x0400 != 0 -> rh.gs(DanaStrings.danai2_bolus_error_easy_sleep)
+                else                 -> "0x${DanaRSPacket.hex(code, 4)}"
             }
         else
             when (code) {
-                0x10 -> rh.gs(app.aaps.pump.dana.R.string.maxbolusviolation)
-                0x20 -> rh.gs(app.aaps.pump.dana.R.string.commanderror)
-                0x40 -> rh.gs(app.aaps.pump.dana.R.string.speederror)
-                0x80 -> rh.gs(app.aaps.pump.dana.R.string.insulinlimitviolation)
+                0x10 -> rh.gs(DanaStrings.maxbolusviolation)
+                0x20 -> rh.gs(DanaStrings.commanderror)
+                0x40 -> rh.gs(DanaStrings.speederror)
+                0x80 -> rh.gs(DanaStrings.insulinlimitviolation)
                 else -> code.toString()
             }
 
@@ -452,7 +451,7 @@ class DanaRSPlugin(
             result.isTempCancel = false
             result.enacted = false
             result.success = false
-            result.comment = rh.gs(app.aaps.core.ui.R.string.invalid_input)
+            result.comment = rh.gs(CoreUiStrings.invalid_input)
             aapsLogger.error("setTempBasalPercent: Invalid input")
             return result
         }
@@ -461,7 +460,7 @@ class DanaRSPlugin(
             result.enacted = false
             result.success = true
             result.isTempCancel = false
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.duration = danaPump.tempBasalRemainingMin
             result.percent = danaPump.tempBasalPercent
             result.isPercent = true
@@ -478,7 +477,7 @@ class DanaRSPlugin(
         if (connectionOK && danaPump.isTempBasalInProgress && danaPump.tempBasalPercent == percent) {
             result.enacted = true
             result.success = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.isTempCancel = false
             result.duration = danaPump.tempBasalRemainingMin
             result.percent = danaPump.tempBasalPercent
@@ -488,7 +487,7 @@ class DanaRSPlugin(
         }
         result.enacted = false
         result.success = false
-        result.comment = rh.gs(app.aaps.core.ui.R.string.temp_basal_delivery_error)
+        result.comment = rh.gs(CoreUiStrings.temp_basal_delivery_error)
         aapsLogger.error("setTempBasalPercent: Failed to set temp basal. connectionOK: $connectionOK isTempBasalInProgress: ${danaPump.isTempBasalInProgress} tempBasalPercent: ${danaPump.tempBasalPercent}")
         return result
     }
@@ -499,7 +498,7 @@ class DanaRSPlugin(
         if (connectionOK && danaPump.isTempBasalInProgress && danaPump.tempBasalPercent == percent) {
             result.enacted = true
             result.success = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.isTempCancel = false
             result.duration = danaPump.tempBasalRemainingMin
             result.percent = danaPump.tempBasalPercent
@@ -509,7 +508,7 @@ class DanaRSPlugin(
         }
         result.enacted = false
         result.success = false
-        result.comment = rh.gs(app.aaps.pump.dana.R.string.danar_valuenotsetproperly)
+        result.comment = rh.gs(DanaStrings.danar_valuenotsetproperly)
         aapsLogger.error("setHighTempBasalPercent: Failed to set temp basal. connectionOK: $connectionOK isTempBasalInProgress: ${danaPump.isTempBasalInProgress} tempBasalPercent: ${danaPump.tempBasalPercent}")
         return result
     }
@@ -523,7 +522,7 @@ class DanaRSPlugin(
         if (danaPump.isExtendedInProgress && abs(danaPump.extendedBolusAmount - insulinAfterConstraint) < pumpDescription.extendedBolusStep) {
             result.enacted = false
             result.success = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.duration = danaPump.extendedBolusRemainingMinutes
             result.absolute = danaPump.extendedBolusAbsoluteRate
             result.isPercent = false
@@ -535,7 +534,7 @@ class DanaRSPlugin(
         if (connectionOK && danaPump.isExtendedInProgress && abs(danaPump.extendedBolusAmount - insulinAfterConstraint) < pumpDescription.extendedBolusStep) {
             result.enacted = true
             result.success = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.isTempCancel = false
             result.duration = danaPump.extendedBolusRemainingMinutes
             result.absolute = danaPump.extendedBolusAbsoluteRate
@@ -546,7 +545,7 @@ class DanaRSPlugin(
         }
         result.enacted = false
         result.success = false
-        result.comment = rh.gs(app.aaps.pump.dana.R.string.danar_valuenotsetproperly)
+        result.comment = rh.gs(DanaStrings.danar_valuenotsetproperly)
         aapsLogger.error("setExtendedBolus: Failed to extended bolus")
         return result
     }
@@ -559,14 +558,14 @@ class DanaRSPlugin(
                 .success(!danaPump.isTempBasalInProgress)
                 .enacted(true)
                 .isTempCancel(true)
-                .comment(app.aaps.core.ui.R.string.canceling_tbr_failed)
+                .comment(CoreUiStrings.canceling_tbr_failed)
         } else {
             aapsLogger.debug(LTag.PUMP, "cancelRealTempBasal: OK")
             return pumpEnactResultProvider()
                 .success(true)
                 .enacted(false)
                 .isTempCancel(true)
-                .comment(app.aaps.core.ui.R.string.ok)
+                .comment(CoreUiStrings.ok)
         }
     }
 
@@ -579,14 +578,14 @@ class DanaRSPlugin(
             return pumpEnactResultProvider()
                 .success(stopped)
                 .enacted(true)
-                .comment(if (stopped) app.aaps.core.ui.R.string.ok else app.aaps.core.ui.R.string.canceling_eb_failed)
+                .comment(if (stopped) CoreUiStrings.ok else CoreUiStrings.canceling_eb_failed)
         } else {
             aapsLogger.debug(LTag.PUMP, "cancelExtendedBolus: OK")
             return pumpEnactResultProvider()
                 .success(true)
                 .enacted(false)
                 .isTempCancel(true)
-                .comment(app.aaps.core.ui.R.string.ok)
+                .comment(CoreUiStrings.ok)
         }
     }
 
@@ -596,7 +595,7 @@ class DanaRSPlugin(
 
     override fun pumpSpecificShortStatus(veryShort: Boolean): String {
         if (!veryShort)
-            return rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, "TDD", rh.gs(app.aaps.core.interfaces.R.string.values_with_slash, decimalFormatter.to0Decimal(danaPump.dailyTotalUnits), rh.gs(app.aaps.core.ui.R.string.units_format_insulin_int, danaPump.maxDailyTotalUnits)))
+            return rh.gs(InterfacesStrings.confirmation_line, "TDD", rh.gs(InterfacesStrings.values_with_slash, decimalFormatter.to0Decimal(danaPump.dailyTotalUnits), rh.gs(CoreUiStrings.units_format_insulin_int, danaPump.maxDailyTotalUnits)))
         return ""
     }
 
@@ -612,11 +611,11 @@ class DanaRSPlugin(
         preferences.remove(DanaStringComposedKey.Ble5PairingKey, mDeviceName)
     }
 
-    override fun clearAllTables() = danaHistoryDatabase.clearAllTables()
+    override fun clearAllTables() = danaHistoryRecordDao.deleteAll()
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "danars_settings",
-        titleResId = app.aaps.pump.dana.R.string.danarspump,
+        title = DanaStrings.danarspump,
         items = listOf(
             DanaIntKey.BolusSpeed,
             DanaBooleanKey.LogInsulinChange,

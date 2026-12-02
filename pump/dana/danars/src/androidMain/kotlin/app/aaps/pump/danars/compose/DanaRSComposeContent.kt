@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.compose
 
-import android.content.Context
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,7 +43,6 @@ private enum class DanaScreen {
 
 class DanaRSComposeContent(
     private val pluginName: String,
-    private val context: Context,
     private val danaPump: DanaPump,
     private val blePreCheck: BlePreCheck
 ) : ComposablePluginContent {

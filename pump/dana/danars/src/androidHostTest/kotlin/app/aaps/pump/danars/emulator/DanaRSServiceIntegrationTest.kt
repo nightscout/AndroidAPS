@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.emulator
 
-import android.content.Context
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -105,7 +104,6 @@ import org.mockito.kotlin.whenever
 class DanaRSServiceIntegrationTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var context: Context
     @Mock lateinit var danaRSMessageHashTable: DanaRSMessageHashTable
     @Mock lateinit var danaRSPlugin: DanaRSPlugin
     @Mock lateinit var pumpSync: PumpSync

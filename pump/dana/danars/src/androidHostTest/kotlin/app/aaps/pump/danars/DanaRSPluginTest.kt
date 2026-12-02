@@ -9,9 +9,10 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.comm.RecordTypes
-import app.aaps.pump.dana.database.DanaHistoryDatabase
+import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.services.DanaRSService
@@ -20,11 +21,11 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mock
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
@@ -37,7 +38,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
-    @Mock lateinit var danaHistoryDatabase: DanaHistoryDatabase
+    @Mock lateinit var danaHistoryRecordDao: DanaHistoryRecordDao
     @Mock lateinit var blePreCheck: BlePreCheck
     @Mock lateinit var pumpSync: PumpSync
 
@@ -257,10 +258,8 @@ class DanaRSPluginTest : DanaRSTestBase() {
     fun pumpSpecificShortStatusFormatsTheDailyTotal() {
         danaPump.dailyTotalUnits = 12.3
         danaPump.maxDailyTotalUnits = 80
-        // The English templates, so the text is checked as the user reads it
-        whenever(rh.gs(eq(app.aaps.core.interfaces.R.string.confirmation_line), anyOrNull(), anyOrNull())).thenAnswer { "${it.arguments[1]}: ${it.arguments[2]}" }
-        whenever(rh.gs(eq(app.aaps.core.interfaces.R.string.values_with_slash), anyOrNull(), anyOrNull())).thenAnswer { "${it.arguments[1]} / ${it.arguments[2]}" }
-        whenever(rh.gs(eq(app.aaps.core.ui.R.string.units_format_insulin_int), anyOrNull())).thenAnswer { "${it.arguments[1]} U" }
+        // The real English templates, so the text is checked as the user reads it
+        doAnswer { baseText.gs(it.getArgument<TextRef>(0), *it.arguments.drop(1).toTypedArray()) }.whenever(rh).gs(any<TextRef>(), anyVararg())
 
         assertThat(danaRSPlugin.pumpSpecificShortStatus(veryShort = false)).isEqualTo("TDD: ${decimalFormatter.to0Decimal(12.3)} / 80 U")
         assertThat(danaRSPlugin.pumpSpecificShortStatus(veryShort = true)).isEmpty()
@@ -416,24 +415,27 @@ class DanaRSPluginTest : DanaRSTestBase() {
 
     @Test
     fun failedBolusIsNotEnacted() {
-        whenever(rh.gs(eq(app.aaps.pump.dana.R.string.boluserrorcode), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn("bolus error")
         bind(bolusService(connectionOk = false, delivered = 0.4))
         val result = runBlocking { danaRSPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 }) }
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
     }
 
+    @Test
+    fun clearAllTablesEmptiesTheHistory() {
+        danaRSPlugin.clearAllTables()
+        verify(danaHistoryRecordDao).deleteAll()
+    }
+
     @BeforeEach
     fun prepareMocks() {
         whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn("")
         whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn("")
-        whenever(rh.gs(eq(app.aaps.core.ui.R.string.limitingbasalratio), anyOrNull(), anyOrNull())).thenReturn("limitingbasalratio")
-        whenever(rh.gs(eq(app.aaps.core.ui.R.string.limitingpercentrate), anyOrNull(), anyOrNull())).thenReturn("limitingpercentrate")
 
         danaRSPlugin =
             DanaRSPlugin(
-                aapsLogger, rh, preferences, commandQueue, rxBus, context, danaPump, detailedBolusInfoStorage, temporaryBasalStorage,
-                dateUtil, danaHistoryDatabase, decimalFormatter, pumpEnactResultProvider, blePreCheck, bolusProgressData, pumpSync, mock(), danaAlerts,
+                aapsLogger, rh, preferences, commandQueue, rxBus, danaPump, detailedBolusInfoStorage, temporaryBasalStorage,
+                dateUtil, danaHistoryRecordDao, decimalFormatter, pumpEnactResultProvider, blePreCheck, bolusProgressData, pumpSync, mock(), danaAlerts,
                 lazy { serviceAtStart }
             )
     }

@@ -13,4 +13,8 @@ abstract class DanaHistoryRecordDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract fun createOrUpdate(danaHistoryRecord: DanaHistoryRecord)
+
+    /** Deletes every record. The history database has only this table, so this clears the database. */
+    @Query("DELETE FROM $TABLE_DANA_HISTORY")
+    abstract fun deleteAll()
 }

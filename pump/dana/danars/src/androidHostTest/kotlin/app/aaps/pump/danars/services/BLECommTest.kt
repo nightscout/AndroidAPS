@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.services
 
-import android.content.Context
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
@@ -81,7 +80,6 @@ import kotlin.time.Duration
 class BLECommTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var context: Context
     @Mock lateinit var danaRSMessageHashTable: DanaRSMessageHashTable
     @Mock lateinit var danaPump: DanaPump
     @Mock lateinit var danaRSPlugin: DanaRSPlugin

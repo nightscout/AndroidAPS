@@ -7,7 +7,7 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.pump.dana.database.DanaHistoryDatabase
+import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.DanaRSTestBase
 import app.aaps.pump.danars.services.DanaRSService
@@ -21,7 +21,7 @@ import org.mockito.kotlin.whenever
 
 class DanaRsPacketNotifyDeliveryRateDisplayTest : DanaRSTestBase() {
 
-    @Mock lateinit var danaHistoryDatabase: DanaHistoryDatabase
+    @Mock lateinit var danaHistoryRecordDao: DanaHistoryRecordDao
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
@@ -68,12 +68,11 @@ class DanaRsPacketNotifyDeliveryRateDisplayTest : DanaRSTestBase() {
                 preferences,
                 commandQueue,
                 rxBus,
-                context,
                 danaPump,
                 detailedBolusInfoStorage,
                 temporaryBasalStorage,
                 dateUtil,
-                danaHistoryDatabase,
+                danaHistoryRecordDao,
                 decimalFormatter,
                 pumpEnactResultProvider,
                 blePreCheck,

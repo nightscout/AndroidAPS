@@ -1,7 +1,5 @@
 package app.aaps.pump.danars.emulator
 
-import android.content.Context
-import android.content.Intent
 import android.util.Base64
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -54,7 +52,6 @@ import java.util.concurrent.Executors
 class BLECommRSv3IntegrationTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var context: Context
     @Mock lateinit var danaRSMessageHashTable: DanaRSMessageHashTable
     @Mock lateinit var danaRSPlugin: DanaRSPlugin
     @Mock lateinit var pumpSync: PumpSync
@@ -119,8 +116,6 @@ class BLECommRSv3IntegrationTest : TestBase() {
         whenever(preferences.get(DanaStringComposedKey.V3RandomSyncKey, deviceName))
             .thenReturn(String.format("%02x", v3RandomSyncKey))
 
-        // Suppress context.startActivity calls (EnterPinActivity)
-        whenever(context.startActivity(any<Intent>())).then { }
 
         bleEncryption = BleEncryption()
         emulatedPump = EmulatedDanaRs(aapsLogger, deviceName, EncryptionType.ENCRYPTION_RSv3, linkThread.asCoroutineDispatcher())

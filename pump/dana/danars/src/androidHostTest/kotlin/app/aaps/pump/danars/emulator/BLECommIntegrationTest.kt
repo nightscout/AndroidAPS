@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.emulator
 
-import android.content.Context
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -76,7 +75,6 @@ class BLECommIntegrationTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
     @Mock lateinit var ch: ConcentrationHelper
-    @Mock lateinit var context: Context
     @Mock lateinit var danaRSMessageHashTable: DanaRSMessageHashTable
     @Mock lateinit var danaRSPlugin: DanaRSPlugin
     @Mock lateinit var pumpSync: PumpSync
