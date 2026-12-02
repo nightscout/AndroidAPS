@@ -4,6 +4,7 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -82,7 +83,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.offsetAt
 import kotlin.math.abs
 import kotlin.math.min
@@ -281,7 +281,7 @@ class DanaRSService @Inject constructor() {
             result.comment = "pump not initialized"
             return result
         }
-        sleep(1000)
+        sleepBlocking(1000)
         val msg = danaRSPacketAPSHistoryEvents().with(danaPump.readHistoryFrom)
         aapsLogger.debug(LTag.PUMPCOMM, "Loading event history from: " + dateUtil.dateAndTimeString(danaPump.readHistoryFrom))
         sendMessage(msg)
@@ -291,7 +291,7 @@ class DanaRSService @Inject constructor() {
                 aapsLogger.error(LTag.PUMPCOMM, "Timeout waiting for history events")
                 break
             }
-            sleep(100)
+            sleepBlocking(100)
         }
         danaPump.readHistoryFrom = if (danaPump.lastEventTimeLoaded != 0L) danaPump.lastEventTimeLoaded - T.mins(1).msecs() else 0
         aapsLogger.debug(LTag.PUMPCOMM, "Events loaded")
@@ -329,7 +329,7 @@ class DanaRSService @Inject constructor() {
                 return false
             }
             while (!danaPump.bolusStopped && !start.failed && !danaPump.bolusDone && !connectionBroken) {
-                sleep(100)
+                sleepBlocking(100)
                 if (now() - danaPump.bolusProgressLastTimeStamp > 15 * 1000L) { // if I didn't receive status for more than 20 sec expecting broken comm
                     connectionBroken = true
                     aapsLogger.debug(LTag.PUMPCOMM, "Communication stopped")
@@ -341,7 +341,7 @@ class DanaRSService @Inject constructor() {
         // The pump answers a stop before it ends the bolus: a real Dana-i gave one more step, then DELIVERY_COMPLETE
         if (danaPump.bolusStopped && !danaPump.bolusDone && !start.failed && !connectionBroken) {
             val giveUpAt = dateUtil.now() + BOLUS_END_AFTER_STOP
-            while (!danaPump.bolusDone && isConnected && dateUtil.now() < giveUpAt) sleep(100)
+            while (!danaPump.bolusDone && isConnected && dateUtil.now() < giveUpAt) sleepBlocking(100)
         }
         // We saw the bolus end (delivered or stopped), so now is the time the pump writes to the BOLUS record
         if ((danaPump.bolusDone || danaPump.bolusStopped) && !start.failed && !connectionBroken)
@@ -362,7 +362,7 @@ class DanaRSService @Inject constructor() {
         while (now() < expectedEnd) {
             val waitTime = expectedEnd - now()
             bolusProgressData.updateProgress(bolusProgressData.state.value?.percent ?: 0, DanaStrings.waitingforestimatedbolusend.withArgs(waitTime / 1000), bolusProgressData.state.value?.delivered ?: PumpInsulin(0.0))
-            sleep(1000)
+            sleepBlocking(1000)
         }
         // do not call loadEvents() directly, reconnection may be needed
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -401,7 +401,7 @@ class DanaRSService @Inject constructor() {
             val giveUpAt = now() + 10 * 1000L
             while (!danaPump.bolusStopped && isConnected && now() < giveUpAt) {
                 sendMessage(stop)
-                sleep(200)
+                sleepBlocking(200)
             }
             if (!danaPump.bolusStopped) {
                 aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: no stop confirmation (connected=$isConnected) — forcing stopped after timeout")
@@ -560,7 +560,7 @@ class DanaRSService @Inject constructor() {
         }
         if (msg != null) {
             sendMessage(danaRSPacketGeneralSetHistoryUploadMode().with(1))
-            sleep(200)
+            sleepBlocking(200)
             sendMessage(msg)
             val startWait = now()
             while (!msg.done && isConnected) {
@@ -568,20 +568,15 @@ class DanaRSService @Inject constructor() {
                     aapsLogger.error(LTag.PUMPCOMM, "Timeout waiting for history done")
                     break
                 }
-                sleep(100)
+                sleepBlocking(100)
             }
-            sleep(200)
+            sleepBlocking(200)
             sendMessage(danaRSPacketGeneralSetHistoryUploadMode().with(0))
         }
         result.success = msg?.success() == true
         return result
     }
 
-    /**
-     * Waits [ms] and blocks the thread, as `SystemClock.sleep` did. For the commands the Pump interface calls as plain
-     * functions (bolus, bolus stop, history reads); the suspend ones use delay.
-     */
-    private fun sleep(ms: Long) = runBlocking { delay(ms) }
 
     /** The phone's clock, not [dateUtil]: these waits count real time, also in a test that fixes the date. */
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()

@@ -555,7 +555,8 @@ and its screens" below.
   classes (the driver's storage) can move: Metro accepts them in the iOS graph while nothing there injects them.
   Compile `:ios:shell:compileKotlinIosArm64` to prove it, since that is where the graph is checked.
 - **A blocking sleep is platform code.** `SystemClock.sleep` keeps sleeping through an interrupt; `runBlocking { delay }`
-  throws on one. Use an `expect fun` with the platform call on each target, as `sleepBlocking` in `:pump:carelevo`.
+  throws on one. Use `sleepBlocking` from `:core:interfaces` (`app.aaps.core.interfaces.concurrent`), an `expect fun`
+  with the platform call on each target. Dana RS once used `runBlocking { delay }` by mistake; do not copy that.
 - **A commonTest also runs in `testAndroidHostTest`, where Android calls do nothing.** `isReturnDefaultValues` makes
   `SystemClock.sleep` return at once, so a timing test of an Android `actual` cannot live in commonTest.
 

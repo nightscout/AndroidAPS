@@ -1,10 +1,10 @@
-package app.aaps.pump.carelevo.ext
+package app.aaps.core.interfaces.concurrent
 
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /** As `SystemClock.sleep`: an interrupt does not end the sleep, and the thread is interrupted again after it. */
-internal actual fun sleepBlocking(ms: Long) {
+actual fun sleepBlocking(ms: Long) {
     val end = TimeSource.Monotonic.markNow() + ms.milliseconds
     var interrupted = false
     while (end.hasNotPassedNow()) {
