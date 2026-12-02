@@ -64,7 +64,6 @@ class EversensePairingViewModelTest {
             return pairAnswer.await()
         }
 
-        override fun unpair() {}
     }
 
     private val pairing = FakePairing()
@@ -172,8 +171,10 @@ class EversensePairingViewModelTest {
     /** Opened again later, the wizard remembers that the E3 is used without a login. */
     @Test fun `an E3 used without a login is offered again as E3`() {
         pairing.withoutSignIn.value = true
-        viewModel.start(signInOnly = true)
+        viewModel.start(signInOnly = false)
         assertThat(state.model).isEqualTo(EversenseModel.E3)
+        viewModel.start(signInOnly = true)
+        assertThat(state.model).isNull()
     }
 
     /** A refused login keeps the step, says why, and keeps the typed values to correct them. */
@@ -203,6 +204,18 @@ class EversensePairingViewModelTest {
 
         assertThat(state.finished).isTrue()
         assertThat(pairing.paired).isEmpty()
+    }
+
+    @Test fun `the pairing wizard requests a new login when the stored one was refused`() {
+        pairing.account.value = EversenseAccount("user", EversenseModel.E365_OTHER)
+        pairing.attention.value = CgmAttention.SIGN_IN_FAILED
+        viewModel.start(signInOnly = false)
+        viewModel.next()
+        viewModel.continueSignedIn()
+
+        assertThat(state.step).isEqualTo(Step.ACCOUNT)
+        assertThat(state.requiresSignIn).isTrue()
+        assertThat(state.username).isEqualTo("user")
     }
 
     /** A stored login is offered: continue with it, or sign out and enter another one. */

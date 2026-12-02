@@ -1,5 +1,7 @@
 package app.aaps.plugins.eversense.util
 
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
@@ -20,11 +22,18 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.io.IOException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 /** The HTTP engine of the platform: OkHttp on Android, NSURLSession on iOS. */
 internal expect val dmsHttpEngine: HttpClientEngineFactory<*>
+
+internal fun dmsAppValues(appVersion: String): String = buildJsonObject {
+    put("AppName", "AAPS")
+    put("AppVersion", appVersion)
+}.toString()
 
 /** URL-safe Base64 with no padding, as the Eversense vault takes its query values. */
 internal val URL_BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
@@ -49,6 +58,23 @@ internal object DmsHttpClient {
         url: String, body: String, token: String? = null, form: Boolean = false,
         tolerantBody: Boolean = false, readBody: Boolean = true
     ): Reply = exchange(url, HttpMethod.Post, body, token, if (form) "application/x-www-form-urlencoded" else "application/json", POST_TIMEOUT_MS, tolerantBody, readBody)
+
+    suspend fun putAppValues(
+        aapsLogger: AAPSLogger,
+        appVersion: String,
+        careBaseUrl: () -> String,
+        getToken: suspend () -> String?
+    ) {
+        try {
+            val token = getToken() ?: return
+            val reply = post("${careBaseUrl()}api/care/PutAppValues", dmsAppValues(appVersion), token, readBody = false)
+            if (reply.status !in 200..299) aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: HTTP ${reply.status}")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: ${error::class.simpleName}")
+        }
+    }
 
     /** No time limit of its own: the caller limits the whole registration. */
     suspend fun get(url: String, token: String): Reply = exchange(url, HttpMethod.Get, null, token, null, null, false, true)
@@ -119,8 +145,10 @@ internal object DmsSignIn {
     }
 
     /** Signs in once at [tokenBaseUrl] and stores nothing: the wizard's check of a login it has not stored yet. */
-    suspend fun check(tokenBaseUrl: String, username: String, password: String): Outcome = try {
-        outcome(DmsHttpClient.post("${tokenBaseUrl}connect/token", DmsHttpClient.passwordGrant(username, password), form = true))
+    suspend fun check(tokenBaseUrl: String, username: String, password: String): Outcome = checkUrl("${tokenBaseUrl}connect/token", username, password)
+
+    suspend fun checkUrl(tokenUrl: String, username: String, password: String): Outcome = try {
+        outcome(DmsHttpClient.post(tokenUrl, DmsHttpClient.passwordGrant(username, password), form = true))
     } catch (error: CancellationException) {
         throw error
     } catch (_: IOException) {
@@ -141,6 +169,13 @@ internal object DmsSignIn {
 
 /** Cache semantics are shared; the model-specific login still selects its own endpoint. */
 internal object DmsAccessTokens {
+
+    fun clear(preferences: EversenseStore) {
+        preferences.edit(commit = true) {
+            remove(StorageKeys.ACCESS_TOKEN)
+            remove(StorageKeys.ACCESS_TOKEN_EXPIRY)
+        }
+    }
 
     data class Login(val token: String, val expiresInSeconds: Int)
 

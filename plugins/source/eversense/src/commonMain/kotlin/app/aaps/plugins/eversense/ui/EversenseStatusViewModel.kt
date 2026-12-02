@@ -4,10 +4,13 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.alerts.DosingEffect
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.SensorLifetime
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
@@ -16,9 +19,11 @@ import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
 import app.aaps.plugins.eversense.EversensePlugin.Companion.BATTERY_LOW_PERCENT
 import app.aaps.plugins.eversense.EversenseStrings
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.enums.SignalStrength
+import app.aaps.plugins.eversense.keys.EversenseBooleanKey
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseState
@@ -46,18 +51,23 @@ class EversenseStatusViewModel(
     private val eversense: EversenseDriver,
     private val pairing: EversensePairing,
     val rh: TextResolver,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    private val preferences: Preferences,
+    config: Config
 ) : ViewModel(), EversenseWatcher {
 
     data class UiState(
         val banner: StatusBanner? = null,
         val rows: List<PumpInfoRow> = emptyList(),
         val attention: CgmAttention? = null,
-        /** False for an E3 used without an Eversense account */
-        val signedIn: Boolean = false,
         val transmitter: String? = null,
-        val connected: Boolean = false
+        val connected: Boolean = false,
+        val username: String? = null,
+        val transmitterAlarmSummary: String = NO_VALUE,
+        val lastCloudUpload: String = NO_VALUE
     )
+
+    private val emulated = config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -65,7 +75,16 @@ class EversenseStatusViewModel(
     init {
         eversense.addWatcher(this)
         // Connected, ready and lost come as states, with no watcher call for each step; the pairing as its own flows
-        merge(eversense.connectionState, pairing.attention, pairing.account, pairing.transmitter, pairing.bondLeft)
+        merge(
+            eversense.connectionState,
+            pairing.attention,
+            pairing.transmitter,
+            pairing.bondLeft,
+            pairing.account,
+            pairing.withoutSignIn,
+            eversense.cloudUploadStatus,
+            preferences.observe(EversenseBooleanKey.EversenseCloudUploadEnabled)
+        )
             .onEach { refresh() }
             .launchIn(viewModelScope)
     }
@@ -85,11 +104,10 @@ class EversenseStatusViewModel(
 
     private fun refresh() {
         val attention = pairing.attention.value
-        val account = pairing.account.value
         val transmitter = pairing.transmitter.value
         val banner = when (attention) {
             // A bond the phone could not remove (iOS) stops the next pairing of that transmitter here: say so
-            CgmAttention.NOT_PAIRED     -> StatusBanner(
+            CgmAttention.NOT_PAIRED     -> if (transmitter != null) StatusBanner(rh.gs(EversenseStrings.eversense_sign_in_required), StatusLevel.WARNING) else StatusBanner(
                 pairing.bondLeft.value?.let { rh.gs(EversenseStrings.eversense_not_paired_forget_bond, it) } ?: rh.gs(EversenseStrings.eversense_not_paired),
                 StatusLevel.WARNING
             )
@@ -101,23 +119,44 @@ class EversenseStatusViewModel(
             }
         }
         // What the transmitter reports means something only once one is paired
-        val rows = if (attention == CgmAttention.NOT_PAIRED) emptyList() else buildList {
-            transmitter?.let { add(PumpInfoRow(rh.gs(EversenseStrings.eversense_transmitter), it)) }
-            add(
-                if (account != null) PumpInfoRow(rh.gs(EversenseStrings.eversense_pair_account_title), account.username)
-                // An E3 used without a login: it works, but nothing goes to the Eversense cloud
-                else PumpInfoRow(rh.gs(EversenseStrings.eversense_pair_account_title), rh.gs(EversenseStrings.eversense_not_signed_in_no_cloud), StatusLevel.WARNING)
-            )
-            addAll(transmitterRows(eversense.getCurrentState()))
-        }
+        val state = if (transmitter == null) null else eversense.getCurrentState()
+        val alarms = state?.transmitterAlarms?.takeIf { it.deviceId == eversense.pairedDeviceId }
         _uiState.value = UiState(
             banner = banner,
-            rows = rows,
+            rows = state?.let(::transmitterRows).orEmpty(),
             attention = attention,
-            signedIn = account != null,
             transmitter = transmitter,
-            connected = eversense.isConnected()
+            connected = eversense.isConnected(),
+            username = pairing.account.value?.username,
+            transmitterAlarmSummary = alarms?.let {
+                if (it.highEnabled) rh.gs(EversenseStrings.eversense_alarm_thresholds_values, it.low, it.high)
+                else rh.gs(EversenseStrings.eversense_alarm_thresholds_high_off, it.low, it.high)
+            } ?: NO_VALUE,
+            lastCloudUpload = cloudStatus()
         )
+    }
+
+    private fun cloudStatus(): String {
+        if (!preferences.get(EversenseBooleanKey.EversenseCloudUploadEnabled)) return rh.gs(EversenseStrings.eversense_upload_off)
+        if (emulated) return rh.gs(EversenseStrings.eversense_upload_simulated)
+        if (pairing.withoutSignIn.value && pairing.account.value == null)
+            return rh.gs(EversenseStrings.eversense_not_signed_in_no_cloud)
+        if (pairing.account.value == null || pairing.attention.value == CgmAttention.SIGN_IN_FAILED)
+            return rh.gs(EversenseStrings.eversense_sign_in)
+
+        val status = eversense.cloudUploadStatus.value
+        val issue = when (status.issue) {
+            EversenseCloudUploadStatus.Issue.OFFLINE      -> EversenseStrings.eversense_upload_offline
+            EversenseCloudUploadStatus.Issue.DISCONNECTED -> EversenseStrings.eversense_not_connected
+            EversenseCloudUploadStatus.Issue.REJECTED     -> EversenseStrings.eversense_upload_unconfirmed
+            EversenseCloudUploadStatus.Issue.DISABLED, null -> null
+        }
+        val lastSuccess = status.lastSuccess.takeIf { it > 0 }?.let(dateUtil::dateAndTimeString)
+        return when {
+            lastSuccess != null && issue != null -> rh.gs(EversenseStrings.eversense_upload_time_and_status, lastSuccess, rh.gs(issue))
+            issue != null                        -> rh.gs(issue)
+            else                                 -> lastSuccess ?: rh.gs(EversenseStrings.eversense_status_never)
+        }
     }
 
     private fun transmitterRows(state: EversenseState): List<PumpInfoRow> {
@@ -128,8 +167,18 @@ class EversenseStatusViewModel(
         fun percent(value: Int) = rh.gs(CoreUiStrings.units_format_percent, value)
         fun row(label: String, value: String, level: StatusLevel = StatusLevel.UNSPECIFIED) = PumpInfoRow(label, value, level)
         val now = dateUtil.now()
-        val signal = SignalStrength.from365(state.sensorSignalStrength)
+        val signalPercent = state.sensorSignalStrength.coerceIn(0, 100)
+        val signal = SignalStrength.from365(signalPercent)
+        val transmitterSerial = state.transmitterSerialNumber.takeIf {
+            synced && eversense.transmitterIs365() && it.isNotBlank() &&
+                state.transmitterSerialDeviceId != null && state.transmitterSerialDeviceId == eversense.pairedDeviceId
+        }
+        val sensorSerial = state.sensorSerialNumber.takeIf {
+            synced && state.sensorSerialDeviceId != null && state.sensorSerialDeviceId == eversense.pairedDeviceId
+        }
         return buildList {
+            add(row(rh.gs(EversenseStrings.eversense_transmitter), transmitterSerial ?: NO_VALUE))
+            add(row(rh.gs(EversenseStrings.eversense_sensor), sensorSerial ?: NO_VALUE))
             add(row(rh.gs(EversenseStrings.eversense_last_sync), date(state.lastSync)))
             val batteryKnown = synced && state.batteryPercentage >= 0
             add(
@@ -143,7 +192,7 @@ class EversenseStatusViewModel(
             add(
                 row(
                     rh.gs(EversenseStrings.eversense_signal),
-                    if (synced) rh.gs(EversenseStrings.eversense_signal_value, rh.gs(signal.label), percent(state.sensorSignalStrength)) else NO_VALUE,
+                    if (synced) rh.gs(EversenseStrings.eversense_signal_value, rh.gs(signal.label), percent(signalPercent)) else NO_VALUE,
                     if (synced) signal.level else StatusLevel.UNSPECIFIED
                 )
             )
@@ -176,15 +225,6 @@ class EversenseStatusViewModel(
         }
     }
 
-    /** Forgets the transmitter; the login stays. */
-    fun unpair() {
-        pairing.unpair()
-        viewModelScope.launch {
-            delay(REFRESH_AFTER_UNPAIR_MS)
-            refresh()
-        }
-    }
-
     fun onSyncClick() {
         if (!eversense.isConnected()) return
         viewModelScope.launch {
@@ -199,7 +239,6 @@ class EversenseStatusViewModel(
         /** A value not known yet */
         const val NO_VALUE = "–"
         const val HOUR_MS = 60 * 60 * 1000L
-        const val REFRESH_AFTER_UNPAIR_MS = 500L
         const val REFRESH_AFTER_SYNC_MS = 5_000L
     }
 }

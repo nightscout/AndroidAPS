@@ -115,7 +115,22 @@ class EversenseE3Peripheral(
         EversenseE3Packets.ReadFourByteSerialFlashRegisterCommandId          -> register(command, payload, EversenseE3Packets.ReadFourByteSerialFlashRegisterResponseId, ::fourBytes)
         // The app version and the disconnect timeout: taken, nothing to keep
         EversenseE3Packets.WriteFourByteSerialFlashRegisterCommandId         -> frame(EversenseE3Packets.WriteFourByteSerialFlashRegisterResponseId)
-        EversenseE3Packets.WriteTwoByteSerialFlashRegisterCommandId          -> frame(EversenseE3Packets.WriteTwoByteSerialFlashRegisterResponseId)
+        EversenseE3Packets.WriteSingleByteSerialFlashRegisterCommandId        -> {
+            val bytes = payload.toUByteArray()
+            if (BinaryFields.unsigned(bytes, 0, 2).toInt() == address(EversenseE3Memory.HighGlucoseAlarmEnabled)) {
+                transmitter.highGlucoseAlarmEnabled = bytes[3].toInt() == 0x55
+            }
+            frame(EversenseE3Packets.WriteSingleByteSerialFlashRegisterResponseId)
+        }
+        EversenseE3Packets.WriteTwoByteSerialFlashRegisterCommandId          -> {
+            val bytes = payload.toUByteArray()
+            val value = BinaryFields.unsigned(bytes, 3, 2).toInt()
+            when (BinaryFields.unsigned(bytes, 0, 2).toInt()) {
+                address(EversenseE3Memory.LowGlucoseAlarm)  -> transmitter.lowGlucoseAlarm = value
+                address(EversenseE3Memory.HighGlucoseAlarm) -> transmitter.highGlucoseAlarm = value
+            }
+            frame(EversenseE3Packets.WriteTwoByteSerialFlashRegisterResponseId)
+        }
         EversenseE3Packets.ReadSensorGlucoseCommandId                        -> glucose()
         EversenseE3Packets.SendBloodGlucoseDataWithTwoTimestampsCommandId    -> {
             // date(2) time(2) of the sample, date(2) time(2) of now, then the value
@@ -159,6 +174,7 @@ class EversenseE3Peripheral(
     }
 
     private fun singleByte(address: Int): ByteArray? = when (address) {
+        address(EversenseE3Memory.HighGlucoseAlarmEnabled) -> byteArrayOf(if (transmitter.highGlucoseAlarmEnabled) 0x55 else 0)
         address(EversenseE3Memory.BatteryPercentage)    -> byteArrayOf(batteryIndex(transmitter.batteryPercent).toByte())
         address(EversenseE3Memory.CalibrationReadiness) -> byteArrayOf(READINESS_READY)
         address(EversenseE3Memory.IsOneCalibration)     -> byteArrayOf(ONE_CALIBRATION_A_DAY)
@@ -168,6 +184,10 @@ class EversenseE3Peripheral(
     }
 
     private fun twoBytes(address: Int): ByteArray? = when (address) {
+        address(EversenseE3Memory.LowGlucoseAlarm)      -> BinaryFields.littleEndian(transmitter.lowGlucoseAlarm.toLong(), 2)
+        address(EversenseE3Memory.HighGlucoseAlarm)     -> BinaryFields.littleEndian(transmitter.highGlucoseAlarm.toLong(), 2)
+        address(EversenseE3Memory.LowGlucoseTarget)     -> BinaryFields.littleEndian(90, 2)
+        address(EversenseE3Memory.HighGlucoseTarget)    -> BinaryFields.littleEndian(180, 2)
         address(EversenseE3Memory.SensorInsertionDate)    -> BinaryFields.date(transmitter.insertedAt)
         address(EversenseE3Memory.SensorInsertionTime)    -> BinaryFields.time(transmitter.insertedAt)
         address(EversenseE3Memory.LastCalibrationDate)    -> BinaryFields.date(transmitter.lastCalibrationAt)
@@ -177,6 +197,7 @@ class EversenseE3Peripheral(
     }
 
     private fun fourBytes(address: Int): ByteArray? = when (address) {
+        address(EversenseE3Memory.LinkedSensorId)                -> BinaryFields.littleEndian(12345, 4)
         address(EversenseE3Memory.TransmitterSoftwareVersion)    -> VERSION.encodeToByteArray()
         address(EversenseE3Memory.TransmitterSoftwareVersionExt) -> VERSION_EXTENDED.encodeToByteArray()
         else                                                     -> null

@@ -101,7 +101,8 @@ class GetCalibrationInfoPacket : EversenseBasePacket(PacketSpec.v2(Eversense365P
 data class CalibrationHistoryItem(
     val datetime: Long,
     val glucoseInMgDl: Int,
-    val flag: CalibrationFlag
+    val flag: CalibrationFlag,
+    val recordNumber: Int? = null
 )
 
 class GetCalibrationLogValuesPacket(
@@ -120,14 +121,14 @@ class GetCalibrationLogValuesPacket(
     }
 
     override fun parseResponse(): Response? {
-        if (receivedData.isEmpty()) return null
+        if (receivedData.size < 7) return null
         if (receivedData[6].toInt() != Eversense365Packets.LogTypeCalibrations.toInt()) {
             log?.error(LTag.BGSOURCE, "Invalid log type: ${receivedData[6]}")
             return Response(count = 0, calibrationHistory = emptyList())
         }
         val actualData = receivedData.drop(7).toUByteArray()
         val recordLength = 56
-        // Offset: recordLength(4) + datetime(8) + FsStartEndFlag(2) + ProcessingDatetime(8)
+        // Offset: record number (4) + datetime(8) + FsStartEndFlag(2) + ProcessingDatetime(8)
         //         + SampleDatetime(8) + MmaFSDatetime(8) + DecisionDatetime(8) = 46
         val offsetGlucose = 4 + 8 + 2 + 8 + 8 + 8 + 8
         val offsetFlag = offsetGlucose + 2
@@ -138,7 +139,7 @@ class GetCalibrationLogValuesPacket(
             val datetime = chunk.copyOfRange(4, 12).toUnix()
             val glucose = (chunk[offsetGlucose].toInt() and 0xFF) or ((chunk[offsetGlucose + 1].toInt() and 0xFF) shl 8)
             val flag = CalibrationFlag.from(chunk[offsetFlag].toInt() and 0xFF)
-            history.add(CalibrationHistoryItem(datetime = datetime, glucoseInMgDl = glucose, flag = flag))
+            history.add(CalibrationHistoryItem(datetime, glucose, flag, BinaryFields.unsigned(chunk, 0, 4).toInt()))
             i += recordLength
         }
         return Response(count = history.size, calibrationHistory = history)
@@ -178,7 +179,7 @@ class GetGlucoseLogValuesPacket(
     }
 
     override fun parseResponse(): Response? {
-        if (receivedData.isEmpty()) return null
+        if (receivedData.size < 7) return null
         if (receivedData[6].toInt() != 13) {
             log?.error(LTag.BGSOURCE, "Invalid log type: ${receivedData[6]}")
             return Response(count = 0, glucoseHistory = emptyList())
@@ -187,10 +188,14 @@ class GetGlucoseLogValuesPacket(
         val recordLength = 193
         val offsetGlucose = sensorIdLength + 8 + 4
         val offsetTrend = offsetGlucose + 2 + 4
+        if (sensorIdLength <= 0 || offsetTrend >= recordLength) return null
         val history = mutableListOf<GlucoseHistoryItem>()
+        val recordNumbers = mutableListOf<Int>()
         var i = 0
         while (i + recordLength <= actualData.size) {
             val chunk = actualData.copyOfRange(i, i + recordLength)
+            val recordNumber = BinaryFields.unsigned(chunk, 0, 4).toInt()
+            recordNumbers.add(recordNumber)
             val datetime = chunk.copyOfRange(4, 12).toUnix()
             val glucose = (chunk[offsetGlucose].toInt() and 0xFF) or
                 ((chunk[offsetGlucose + 1].toInt() and 0xFF) shl 8)
@@ -203,10 +208,21 @@ class GetGlucoseLogValuesPacket(
                 continue
             }
             val rawHex = chunk.joinToString("") { it.toInt().toString(16).uppercase().padStart(2, '0') }
-            history.add(GlucoseHistoryItem(valueInMgDl = glucose, datetime = datetime, trend = trend, rawResponseHex = rawHex))
+            history.add(
+                GlucoseHistoryItem(
+                    valueInMgDl = glucose,
+                    datetime = datetime,
+                    trend = trend,
+                    rawResponseHex = rawHex,
+                    recordNumber = recordNumber,
+                    sensorId = chunk.copyOfRange(12, offsetGlucose)
+                        .takeUnless { bytes -> bytes.all { it.toInt() == 0 } || bytes.all { it.toInt() == 255 } }
+                        ?.toByteArray()?.toHexString().orEmpty()
+                )
+            )
         }
         log?.debug(LTag.BGSOURCE) { "History records: ${history.size}" }
-        return Response(count = history.size, glucoseHistory = history)
+        return Response(count = history.size, glucoseHistory = history, recordNumbers = recordNumbers)
     }
 
     private fun getTrend(value: Int): EversenseTrendArrow =
@@ -214,7 +230,8 @@ class GetGlucoseLogValuesPacket(
 
     data class Response(
         val count: Int,
-        val glucoseHistory: List<GlucoseHistoryItem>
+        val glucoseHistory: List<GlucoseHistoryItem>,
+        val recordNumbers: List<Int> = emptyList()
     ) : EversenseBasePacket.Response()
 }
 
@@ -289,6 +306,7 @@ class GetSensorInformationPacket : EversenseBasePacket(PacketSpec.v2(Eversense36
             return null
         }
         val sensorIdLength = receivedData[103].toInt()
+        val displaySerialLength = sensorIdLength - 2
         val sensorIdDoubleLength = 2 * sensorIdLength
         if (receivedData.size < 139 + sensorIdDoubleLength) {
             return null
@@ -296,6 +314,12 @@ class GetSensorInformationPacket : EversenseBasePacket(PacketSpec.v2(Eversense36
         return Response(
             serialNumber = receivedData.copyOfRange(2, 18).toUtfString(),
             transmitterName = receivedData.copyOfRange(18, 43).toUtfString(),
+            // The 365 app displays the linked ID as hexadecimal in reverse wire order, excluding its last two bytes.
+            sensorSerialNumber = if (displaySerialLength > 0) {
+                receivedData.copyOfRange(104, 104 + displaySerialLength).reversedArray()
+                    .takeUnless { bytes -> bytes.all { it == 0.toUByte() } }
+                    ?.toHexString(HexFormat.UpperCase)
+            } else null,
             transmitterDatetime = receivedData.copyOfRange(43, 51).toUnix(),
             insertionDate = receivedData.copyOfRange(104+sensorIdLength, 112+sensorIdLength).toUnixOrNone(),
             mmaFeatures = receivedData[95].toInt(),
@@ -309,6 +333,7 @@ class GetSensorInformationPacket : EversenseBasePacket(PacketSpec.v2(Eversense36
     data class Response(
         val serialNumber: String,
         val transmitterName: String,
+        val sensorSerialNumber: String?,
         val transmitterDatetime: Long,
         val insertionDate: Long,
         val mmaFeatures: Int,

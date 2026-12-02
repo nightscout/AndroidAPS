@@ -58,6 +58,8 @@ class Eversense365Peripheral(
     private val fragmentSize: Int = 180
 ) : EmulatedPeripheral {
 
+    var notificationFragmentDelay: Duration = Duration.ZERO
+
     override val device = DeviceId(transmitter.address)
 
     override val services = GattServices(
@@ -191,6 +193,13 @@ class Eversense365Peripheral(
             Eversense365Packets.ReadCommandId      -> when (type) {
                 Eversense365Packets.ReadPing              -> response(Eversense365Packets.ReadResponseId, type)
                 Eversense365Packets.ReadSensorInformation -> sensorInformation()
+                Eversense365Packets.ReadPatientInformation -> response(Eversense365Packets.ReadResponseId, type, size = 68).also { body ->
+                    BinaryFields.littleEndian(90, 2).copyInto(body, 47)
+                    BinaryFields.littleEndian(180, 2).copyInto(body, 49)
+                    body[59] = if (transmitter.highGlucoseAlarmEnabled) 1 else 0
+                    BinaryFields.littleEndian(transmitter.highGlucoseAlarm.toLong(), 2).copyInto(body, 60)
+                    BinaryFields.littleEndian(transmitter.lowGlucoseAlarm.toLong(), 2).copyInto(body, 63)
+                }
                 Eversense365Packets.ReadCalibrationInfo   -> calibrationInfo()
                 Eversense365Packets.ReadActiveAlerts      -> activeAlarms()
                 Eversense365Packets.ReadGlucoseData       -> glucose()
@@ -209,6 +218,18 @@ class Eversense365Peripheral(
                 Eversense365Packets.WriteCalibration     -> {
                     // ts(sample) ts(now) glucose
                     transmitter.calibrate(BinaryFields.unsigned(plain.toUByteArray(), 18, 2).toInt())
+                    response(Eversense365Packets.WriteResponseId, type, size = 3).also { it[2] = 1 }
+                }
+
+                Eversense365Packets.WriteHighGlucoseAlarmEnable -> {
+                    transmitter.highGlucoseAlarmEnabled = plain[2].toInt() == 1
+                    response(Eversense365Packets.WriteResponseId, type)
+                }
+
+                Eversense365Packets.WriteLowGlucoseAlarm, Eversense365Packets.WriteHighGlucoseAlarm -> {
+                    val value = BinaryFields.unsigned(plain.toUByteArray(), 2, 2).toInt()
+                    if (type == Eversense365Packets.WriteLowGlucoseAlarm) transmitter.lowGlucoseAlarm = value
+                    else transmitter.highGlucoseAlarm = value
                     response(Eversense365Packets.WriteResponseId, type)
                 }
 
@@ -244,6 +265,7 @@ class Eversense365Peripheral(
         text(transmitter.name, 25).copyInto(body, 18)
         BinaryFields.sensorTimestamp(transmitter.clock()).copyInto(body, 43)
         body[103] = SENSOR_ID_LENGTH.toByte()
+        BinaryFields.littleEndian(0xE0123456789ABCDEuL.toLong(), 8).copyInto(body, 104)
         BinaryFields.sensorTimestamp(transmitter.insertedAt).copyInto(body, 104 + SENSOR_ID_LENGTH)
         body[114 + 2 * SENSOR_ID_LENGTH] = transmitter.batteryPercent.toByte()
         text(VERSION, 16).copyInto(body, 115 + 2 * SENSOR_ID_LENGTH)
@@ -274,6 +296,7 @@ class Eversense365Peripheral(
         val reading = transmitter.latestReading()
         val body = response(Eversense365Packets.ReadResponseId, Eversense365Packets.ReadGlucoseData, size = 165 + SENSOR_ID_LENGTH)
         body[11] = SENSOR_ID_LENGTH.toByte()
+        SENSOR_ID.copyInto(body, 12)
         BinaryFields.sensorTimestamp(reading.timestamp).copyInto(body, 12 + SENSOR_ID_LENGTH)
         BinaryFields.littleEndian(reading.glucoseMgDl.toLong(), 2).copyInto(body, 20 + SENSOR_ID_LENGTH)
         BinaryFields.littleEndian(SIGNAL_PERCENT.toLong(), 2).copyInto(body, 22 + SENSOR_ID_LENGTH)
@@ -309,7 +332,9 @@ class Eversense365Peripheral(
         val records = (from..to).map { number ->
             val time = number * interval
             ByteArray(GLUCOSE_RECORD).also { record ->
+                BinaryFields.littleEndian(number, 4).copyInto(record)
                 BinaryFields.sensorTimestamp(time).copyInto(record, 4)
+                SENSOR_ID.copyInto(record, 12)
                 BinaryFields.littleEndian(transmitter.glucoseAt(time).toLong(), 2).copyInto(record, 12 + SENSOR_ID_LENGTH)
                 record[18 + SENSOR_ID_LENGTH] = TREND_FLAT
             }
@@ -344,7 +369,7 @@ class Eversense365Peripheral(
     }
 
     /** A message as notifications: the first fragment [1, total, 1, data...], the others [i, total, data...] */
-    private fun send(link: PeripheralLink, message: ByteArray) {
+    private suspend fun send(link: PeripheralLink, message: ByteArray) {
         val first = fragmentSize - 3
         val rest = fragmentSize - 2
         val parts = mutableListOf(message.copyOfRange(0, minOf(first, message.size)))
@@ -354,6 +379,7 @@ class Eversense365Peripheral(
             offset += rest
         }
         parts.forEachIndexed { index, part ->
+            if (index > 0) delay(notificationFragmentDelay)
             val header = if (index == 0) byteArrayOf(1, parts.size.toByte(), 1) else byteArrayOf((index + 1).toByte(), parts.size.toByte())
             link.send(EversenseSession.V2_RESPONSE, header + part)
         }
@@ -405,6 +431,7 @@ class Eversense365Peripheral(
     private companion object {
 
         const val SENSOR_ID_LENGTH = 10
+        val SENSOR_ID = byteArrayOf(0x0f, 0x23, 0x45, 0x67, 0x89.toByte(), 0xab.toByte(), 0xcd.toByte(), 0xe0.toByte(), 0, 0)
         const val START_SIZE = 172
         const val GLUCOSE_RECORD = 193
         const val LOG_SIZE = 288L

@@ -55,7 +55,7 @@ class EversenseCloudUploaderTest {
     @Test fun offlineReadingsAreRetainedAndUploadedTogetherAfterInternetReturns() = runTest {
         online = false
         val uploader = uploader()
-        for (i in 0..11) { uploader.enqueue(EversenseType.EVERSENSE_365, listOf(reading(i)), state); runCurrent() }
+        for (i in 0..11) { uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(i)), state); runCurrent() }
         assertTrue(uploads.isEmpty())
         assertEquals(12, pending().single().readings.size)
         assertFalse(values.containsKey(StorageKeys.CLOUD_LAST_ATTEMPT))
@@ -95,6 +95,21 @@ class EversenseCloudUploaderTest {
         assertEquals(2, uploads.size)
         assertTrue(pending().isEmpty())
     }
+    @Test fun manualSyncFlushesPendingE3ReadingsWithinTheHour() = runTest {
+        val uploader = uploader()
+        uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(0)), state)
+        runCurrent()
+        uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(5)), state)
+        runCurrent()
+        assertEquals(1, uploads.size)
+
+        uploader.flush(force = true)
+        runCurrent()
+
+        assertEquals(listOf(reading(5)), uploads.last().readings)
+        assertTrue(pending().isEmpty())
+    }
+
     @Test fun slowNetworkDoesNotBlockQueuingNewReadingsOrLoseThemOnAcknowledgment() = runTest {
         val release = CompletableDeferred<Unit>()
         val uploader = uploader { _, batch -> uploads.add(batch); release.await(); true }
@@ -121,16 +136,16 @@ class EversenseCloudUploaderTest {
     @Test fun duplicateReadingsAreDeduplicatedAndDisabledUploadDoesNotQueue() = runTest {
         online = false
         val uploader = uploader()
-        uploader.enqueue(EversenseType.EVERSENSE_365, listOf(reading(0), reading(0)), state)
+        uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(0), reading(0)), state)
         runCurrent()
         assertEquals(1, pending().single().readings.size)
         enabled = false
-        uploader.enqueue(EversenseType.EVERSENSE_365, listOf(reading(5)), state)
+        uploader.enqueue(EversenseType.EVERSENSE_E3, listOf(reading(5)), state)
         runCurrent()
         assertEquals(1, pending().single().readings.size)
         assertTrue(uploads.isEmpty())
     }
-    @Test fun historyWithoutRaw365PayloadDoesNotBlockUploadQueue() = runTest {
+    @Test fun a365ReadingNeverEntersTheE3Queue() = runTest {
         val uploader = uploader()
         uploader.enqueue(EversenseType.EVERSENSE_365, listOf(reading(0).copy(rawResponseHex = "")), state)
         runCurrent()

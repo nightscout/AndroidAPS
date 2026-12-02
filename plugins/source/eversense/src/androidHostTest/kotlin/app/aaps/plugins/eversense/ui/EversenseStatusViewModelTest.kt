@@ -1,14 +1,19 @@
 package app.aaps.plugins.eversense.ui
 
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
 import app.aaps.plugins.eversense.NameTextResolver
+import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.enums.CalibrationPhase
 import app.aaps.plugins.eversense.enums.EversenseAlarm
+import app.aaps.plugins.eversense.keys.EversenseBooleanKey
 import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseState
 import app.aaps.plugins.eversense.pairing.EversenseAccount
@@ -36,24 +41,36 @@ import org.mockito.kotlin.whenever
 class EversenseStatusViewModelTest {
 
     private val connection = MutableStateFlow(ConnectionState.DISCONNECTED)
+    private val cloudStatus = MutableStateFlow(EversenseCloudUploadStatus())
     private var state = EversenseState()
     private var now = 0L
     private val driver: EversenseDriver = mock<EversenseDriver>().also {
         whenever(it.connectionState).thenReturn(connection)
+        whenever(it.cloudUploadStatus).thenReturn(cloudStatus)
         whenever(it.getCurrentState()).thenAnswer { state }
         whenever(it.isConnected()).thenAnswer { connection.value == ConnectionState.READY }
         whenever(it.transmitterIs365()).thenReturn(true)
+        whenever(it.pairedDeviceId).thenReturn("device-1")
         whenever(it.sensorLifetimeDays()).thenReturn(365)
     }
     private val attention = MutableStateFlow<CgmAttention?>(null)
     private val account = MutableStateFlow<EversenseAccount?>(null)
+    private val withoutSignIn = MutableStateFlow(false)
     private val bondLeft = MutableStateFlow<String?>(null)
+    private val transmitter = MutableStateFlow<String?>("D313640")
     private val pairing: EversensePairing = mock<EversensePairing>().also {
         whenever(it.attention).thenReturn(attention)
         whenever(it.account).thenReturn(account)
+        whenever(it.withoutSignIn).thenReturn(withoutSignIn)
         whenever(it.bondLeft).thenReturn(bondLeft)
-        whenever(it.transmitter).thenReturn(MutableStateFlow<String?>("D313640"))
+        whenever(it.transmitter).thenReturn(transmitter)
     }
+    private val uploadEnabled = MutableStateFlow(true)
+    private val preferences = mock<Preferences>().also {
+        whenever(it.get(EversenseBooleanKey.EversenseCloudUploadEnabled)).thenAnswer { uploadEnabled.value }
+        whenever(it.observe(EversenseBooleanKey.EversenseCloudUploadEnabled)).thenReturn(uploadEnabled)
+    }
+    private val config = mock<Config>()
     private val dateUtil: DateUtil = mock<DateUtil>().also {
         whenever(it.dateAndTimeString(any())).thenAnswer { call -> "time ${call.getArgument<Long>(0)}" }
         whenever(it.dateString(any())).thenAnswer { call -> "day ${call.getArgument<Long>(0)}" }
@@ -63,15 +80,50 @@ class EversenseStatusViewModelTest {
     @BeforeEach fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @AfterEach fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = EversenseStatusViewModel(driver, pairing, NameTextResolver(), dateUtil)
+    private fun viewModel() = EversenseStatusViewModel(driver, pairing, NameTextResolver(), dateUtil, preferences, config)
     private fun EversenseStatusViewModel.rows(): List<String> = uiState.value.rows.map { "${it.label}=${it.value}" }
     private fun EversenseStatusViewModel.row(label: String): PumpInfoRow = uiState.value.rows.single { it.label == label }
+
+    @Test fun cloudStatusShowsTheLastSuccessAndTheReasonTheNextAttemptWasSkipped() {
+        account.value = EversenseAccount("user@example.test", EversenseModel.E365_OTHER)
+        val viewModel = viewModel()
+        cloudStatus.value = EversenseCloudUploadStatus(1_000L, EversenseCloudUploadStatus.Issue.OFFLINE)
+        assertThat(viewModel.uiState.value.lastCloudUpload)
+            .isEqualTo("eversense_upload_time_and_status(time 1000,eversense_upload_offline)")
+    }
+
+    @Test fun enablingUploadClearsTheDisabledLabelBeforeTheNextAttempt() {
+        account.value = EversenseAccount("user@example.test", EversenseModel.E365_OTHER)
+        uploadEnabled.value = false
+        cloudStatus.value = EversenseCloudUploadStatus(issue = EversenseCloudUploadStatus.Issue.DISABLED)
+        val viewModel = viewModel()
+        assertThat(viewModel.uiState.value.lastCloudUpload).isEqualTo("eversense_upload_off")
+
+        uploadEnabled.value = true
+        assertThat(viewModel.uiState.value.lastCloudUpload).isEqualTo("eversense_status_never")
+    }
+
+    @Test fun anEnabledUploadWithNoUsableAccountPromptsTheUserToSignIn() {
+        cloudStatus.value = EversenseCloudUploadStatus(issue = EversenseCloudUploadStatus.Issue.DISABLED)
+        val viewModel = viewModel()
+        assertThat(viewModel.uiState.value.lastCloudUpload).isEqualTo("eversense_sign_in")
+
+        account.value = EversenseAccount("user@example.test", EversenseModel.E365_OTHER)
+        attention.value = CgmAttention.SIGN_IN_FAILED
+        assertThat(viewModel.uiState.value.lastCloudUpload).isEqualTo("eversense_sign_in")
+    }
+
+    @Test fun anEnabledUploadInSimulationShowsTheSimulationStatus() {
+        whenever(config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)).thenReturn(true)
+        account.value = EversenseAccount("user@example.test", EversenseModel.E365_OTHER)
+        assertThat(viewModel().uiState.value.lastCloudUpload).isEqualTo("eversense_upload_simulated")
+    }
 
     /** Before the first sync the stored values are defaults, not what the transmitter said: they show as a dash. */
     @Test fun beforeTheFirstSyncBatterySignalAndPhaseAreNotKnown() {
         assertThat(viewModel().rows()).containsExactly(
-            "eversense_transmitter=D313640",
-            "eversense_pair_account_title=eversense_not_signed_in_no_cloud",
+            "eversense_transmitter=–",
+            "eversense_sensor=–",
             "eversense_last_sync=eversense_status_never",
             "battery_label=–",
             "eversense_signal=–",
@@ -87,6 +139,10 @@ class EversenseStatusViewModelTest {
         account.value = EversenseAccount("user@example.com", EversenseModel.E365_OTHER)
         state = EversenseState().apply {
             lastSync = 1_000L
+            transmitterSerialNumber = "313640"
+            transmitterSerialDeviceId = "device-1"
+            sensorSerialNumber = "E0123456789ABCDE"
+            sensorSerialDeviceId = "device-1"
             batteryPercentage = 85
             sensorSignalStrength = 60
             calibrationPhase = CalibrationPhase.DAILY_CALIBRATION
@@ -97,8 +153,8 @@ class EversenseStatusViewModelTest {
             activeAlarms = listOf(ActiveAlarm(EversenseAlarm.LOW_GLUCOSE, EversenseAlarm.LOW_GLUCOSE.code, 0, 0))
         }
         assertThat(viewModel().rows()).containsExactly(
-            "eversense_transmitter=D313640",
-            "eversense_pair_account_title=user@example.com",
+            "eversense_transmitter=313640",
+            "eversense_sensor=E0123456789ABCDE",
             "eversense_last_sync=time 1000",
             "battery_label=units_format_percent(85)",
             "eversense_signal=eversense_signal_value(eversense_signal_good,units_format_percent(60))",
@@ -110,6 +166,18 @@ class EversenseStatusViewModelTest {
             "firmware=1.2.3",
             "alarm=eversense_alarm_transmitter_only(${NameTextResolver.name(EversenseAlarm.LOW_GLUCOSE.title)})"
         ).inOrder()
+    }
+
+    @Test fun placementSignalDisplayStaysWithinPercentRange() {
+        connection.value = ConnectionState.READY
+        state.lastSync = 1_000L
+        state.sensorSignalStrength = 153
+        assertThat(viewModel().row("eversense_signal").value)
+            .isEqualTo("eversense_signal_value(eversense_signal_excellent,units_format_percent(100))")
+
+        state.sensorSignalStrength = -1
+        assertThat(viewModel().row("eversense_signal").value)
+            .isEqualTo("eversense_signal_value(eversense_signal_none,units_format_percent(0))")
     }
 
     /**
@@ -152,8 +220,11 @@ class EversenseStatusViewModelTest {
         connection.value = ConnectionState.READY
         val viewModel = viewModel()
         attention.value = CgmAttention.NOT_PAIRED
+        transmitter.value = null
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_not_paired")
         assertThat(viewModel.uiState.value.rows).isEmpty()
+        transmitter.value = "D313640"
+        assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_sign_in_required")
         attention.value = CgmAttention.SIGN_IN_FAILED
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_sign_in_failed")
         assertThat(viewModel.uiState.value.banner?.level).isEqualTo(StatusLevel.CRITICAL)
@@ -164,6 +235,7 @@ class EversenseStatusViewModelTest {
     @Test fun anUnpairedTransmitterWithABondLeftAsksToForgetIt() {
         val viewModel = viewModel()
         attention.value = CgmAttention.NOT_PAIRED
+        transmitter.value = null
         bondLeft.value = "D313640"
         assertThat(viewModel.uiState.value.banner?.text).isEqualTo("eversense_not_paired_forget_bond(D313640)")
         assertThat(viewModel.uiState.value.banner?.level).isEqualTo(StatusLevel.WARNING)

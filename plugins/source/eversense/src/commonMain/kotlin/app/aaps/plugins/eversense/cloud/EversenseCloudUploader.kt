@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Optional cloud delivery. Local glucose persistence never waits for network IO. */
+/** E3 has no history read. This queue retains only E3 readings for its existing upload path. */
 internal class EversenseCloudUploader(
     private val scope: () -> CoroutineScope,
     private val store: () -> EversenseStore?,
@@ -23,81 +23,122 @@ internal class EversenseCloudUploader(
     private val now: () -> Long,
     private val elapsed: () -> Long,
     private val upload: suspend (EversenseStore, PendingUpload) -> Boolean,
-    private val onError: (Exception) -> Unit
+    private val onError: (Exception) -> Unit,
+    private val onStatus: (EversenseCloudUploadStatus.Issue?) -> Unit = {}
 ) {
     @Serializable
-    data class PendingUpload(val type: EversenseType, val state: EversenseState, val readings: List<EversenseCGMResult>)
+    data class PendingUpload(
+        val type: EversenseType,
+        val state: EversenseState,
+        val readings: List<EversenseCGMResult>
+    )
 
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
-    /** Held while one upload runs, so a second flush does nothing. */
-    private val busy = Mutex()
+    private val uploadMutex = Mutex()
     private var lastAttemptElapsed: Long? = null
 
     suspend fun enqueue(type: EversenseType, readings: List<EversenseCGMResult>, state: EversenseState) {
-        if (!enabled()) return
+        if (type != EversenseType.EVERSENSE_E3 || !enabled()) return
         mutex.withLock {
             val prefs = store() ?: return
-            val eligible = readings.filter { type != EversenseType.EVERSENSE_365 || it.rawResponseHex.isNotEmpty() }
             val batches = read(prefs).toMutableList()
             val index = batches.indexOfFirst { it.type == type && it.state.transmitterSerialNumber == state.transmitterSerialNumber }
             val old = batches.getOrNull(index)?.readings.orEmpty()
-            val merged = (old + eligible).groupBy { it.datetime to it.sensorId }
-                .values.map { duplicates -> duplicates.maxBy { it.rawResponseHex.length } }
+            val merged = (old + readings).groupBy { it.datetime to it.sensorId }
+                .values.map { duplicates ->
+                    val reading = duplicates.maxBy { it.rawResponseHex.length }
+                    val recordNumber = reading.recordNumber ?: duplicates.firstNotNullOfOrNull {
+                        if (it.glucoseInMgDl == reading.glucoseInMgDl) it.recordNumber else null
+                    }
+                    if (recordNumber == reading.recordNumber) reading else reading.copy(recordNumber = recordNumber)
+                }
             if (index >= 0) batches.removeAt(index)
             if (merged.isNotEmpty()) batches.add(PendingUpload(type, state, merged))
             save(prefs, bounded(batches))
         }
-        flush()
+        if (enabled()) flush()
     }
 
-    fun flush() {
-        if (!busy.tryLock()) return
-        val job = scope().launch {
-            try {
-                val reservation = mutex.withLock {
-                    if (!enabled() || !online()) return@launch
-                    val prefs = store() ?: return@launch
-                    val batches = bounded(read(prefs))
-                    if (batches.isEmpty()) return@launch
-                    val wall = now()
-                    val last = prefs.getLong(StorageKeys.CLOUD_LAST_ATTEMPT, 0)
-                    val previousElapsed = lastAttemptElapsed
-                    if (previousElapsed != null && elapsed() - previousElapsed < HOUR_MS) return@launch
+    fun flush(force: Boolean = false) {
+        scope().launch {
+            if (force) {
+                if (!uploadMutex.tryLock()) return@launch
+                try {
+                    uploadPending(force = true)
+                } finally {
+                    uploadMutex.unlock()
+                }
+            } else uploadMutex.withLock { uploadPending(force = false) }
+        }
+    }
+
+    private suspend fun uploadPending(force: Boolean) {
+        try {
+            val reservation = mutex.withLock {
+                if (!enabled()) return
+                if (!online()) {
+                    onStatus(EversenseCloudUploadStatus.Issue.OFFLINE)
+                    return
+                }
+                val prefs = store() ?: return
+                val wall = now()
+                val last = prefs.getLong(StorageKeys.CLOUD_LAST_ATTEMPT, 0)
+                val previousElapsed = lastAttemptElapsed
+                val interval = HOUR_MS
+                if (!force) {
+                    if (previousElapsed != null && elapsed() - previousElapsed < interval) return
                     if (last > wall) {
                         prefs.edit(commit = true) { putLong(StorageKeys.CLOUD_LAST_ATTEMPT, wall) }
-                        return@launch
+                        return
                     }
-                    if (prefs.contains(StorageKeys.CLOUD_LAST_ATTEMPT) && wall - last < HOUR_MS) return@launch
-                    // Reserve before IO, including failed attempts, and retain across process restarts.
-                    prefs.edit(commit = true) { putLong(StorageKeys.CLOUD_LAST_ATTEMPT, wall) }
-                    lastAttemptElapsed = elapsed()
-                    prefs to batches
+                    if (prefs.contains(StorageKeys.CLOUD_LAST_ATTEMPT) && wall - last < interval) return
                 }
-                val (prefs, batches) = reservation
-                for (batch in batches) {
-                    if (!enabled() || !online()) break
-                    if (!upload(prefs, batch)) break
-                    mutex.withLock {
-                        val remaining = read(prefs).map { current ->
-                            if (current.type == batch.type && current.state.transmitterSerialNumber == batch.state.transmitterSerialNumber)
-                                current.copy(readings = current.readings.filterNot { it in batch.readings })
-                            else current
-                        }.filter { it.readings.isNotEmpty() }
-                        save(prefs, remaining)
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onError(e)
+                val batches = bounded(read(prefs))
+                if (batches.isEmpty()) return
+                // Reserve before IO, including failed attempts, and retain across process restarts.
+                prefs.edit(commit = true) { putLong(StorageKeys.CLOUD_LAST_ATTEMPT, wall) }
+                lastAttemptElapsed = elapsed()
+                prefs to batches
             }
+            val (prefs, batches) = reservation
+            for (batch in batches) {
+                if (!enabled() || !online()) break
+                if (!upload(prefs, batch)) {
+                    onStatus(EversenseCloudUploadStatus.Issue.REJECTED)
+                    break
+                }
+                onStatus(null)
+                mutex.withLock {
+                    val remaining = read(prefs).map { current ->
+                        if (current.type == batch.type && current.state.transmitterSerialNumber == batch.state.transmitterSerialNumber)
+                            current.copy(readings = current.readings.filterNot { it in batch.readings })
+                        else current
+                    }.filter { it.readings.isNotEmpty() }
+                    save(prefs, remaining)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onStatus(EversenseCloudUploadStatus.Issue.REJECTED)
+            onError(e)
         }
-        job.invokeOnCompletion { busy.unlock() }
+    }
+
+    suspend fun removeLegacy365Data(prefs: EversenseStore) = mutex.withLock {
+        val serialized = prefs.getString(StorageKeys.CLOUD_QUEUE, null)
+        val old = serialized?.let { json.decodeFromString<List<PendingUpload>>(it) }
+        val remaining = old?.filter { it.type == EversenseType.EVERSENSE_E3 }
+        prefs.edit(commit = true) {
+            if (old != remaining) putString(StorageKeys.CLOUD_QUEUE, json.encodeToString(remaining))
+            remove(StorageKeys.CLOUD_REPLAY_HISTORY)
+        }
     }
 
     private fun read(prefs: EversenseStore): List<PendingUpload> =
-        json.decodeFromString(prefs.getString(StorageKeys.CLOUD_QUEUE, null) ?: "[]")
+        json.decodeFromString<List<PendingUpload>>(prefs.getString(StorageKeys.CLOUD_QUEUE, null) ?: "[]")
+            .filter { it.type == EversenseType.EVERSENSE_E3 }
 
     private fun save(prefs: EversenseStore, batches: List<PendingUpload>) {
         prefs.edit(commit = true) { putString(StorageKeys.CLOUD_QUEUE, json.encodeToString(batches)) }

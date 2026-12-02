@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseSecurityType
+import app.aaps.plugins.eversense.exceptions.EversenseLinkUnavailableException
 import app.aaps.plugins.eversense.exceptions.EversenseWriteException
 import app.aaps.plugins.eversense.packets.Eversense365Communicator
 import app.aaps.plugins.eversense.packets.EversenseBasePacket
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -71,6 +73,8 @@ internal class EversenseSession(
     private val scope: CoroutineScope,
     private val host: Host
 ) : EversenseLink {
+
+    override val deviceId: String get() = link.device.value
 
     /** What a session needs from the driver. */
     interface Host {
@@ -124,6 +128,7 @@ internal class EversenseSession(
     private var pending: Exchange? = null
     private val writeLock = Mutex()
     private val taskLock = Mutex()
+    private var scheduled365Timestamp: Long? = null
 
     /** Runs [block] when no other task runs; tasks run one at a time, in the order they came. */
     suspend fun <T> task(block: suspend EversenseSession.() -> T): T = taskLock.withLock { block() }
@@ -148,7 +153,7 @@ internal class EversenseSession(
             work.await()
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
-            throw EversenseWriteException("The link ended")
+            throw EversenseLinkUnavailableException("The link ended")
         }
         return outcome.getOrThrow()
     }
@@ -195,7 +200,7 @@ internal class EversenseSession(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <T : EversenseBasePacket.Response> writePacket(packet: EversenseBasePacket, timeoutMs: Long): T = writeLock.withLock {
         currentCoroutineContext().ensureActive()
-        if (link.state.value != LinkState.Up) throw EversenseWriteException("The link is down")
+        if (link.state.value != LinkState.Up) throw EversenseLinkUnavailableException("The link is down")
         packet.log = aapsLogger
         val frame = packet.buildRequest(cryptoUtil, payloadSize)
         val exchange = Exchange(packet)
@@ -207,7 +212,7 @@ internal class EversenseSession(
             if (withTimeoutOrNull(timeoutMs) { exchange.done.await() } == null) {
                 // Do not let a late reply be taken for the answer to the next packet on the same link
                 host.closeLinkForTransmitter("no answer in $timeoutMs ms")
-                throw EversenseWriteException("Packet response timed out after ${timeoutMs}ms")
+                throw EversenseLinkUnavailableException("Packet response timed out after ${timeoutMs}ms")
             }
             if (packet.isErrorResponse) throw EversenseWriteException("Transmitter rejected the packet")
             packet.parseResponse() as? T ?: throw EversenseWriteException("Invalid packet response")
@@ -256,7 +261,7 @@ internal class EversenseSession(
             host.dataReceived()
             val fourHalfMinAgo = PacketTime.nowMillis() - 270_000L
             if (keepAlive.glucoseDatetime > fourHalfMinAgo) launchTask {
-                Eversense365Communicator.readGlucose(this, store, host.watchers())
+                read365Glucose()
                 Eversense365Communicator.fullSync(this, store, host.watchers())
             }
             return
@@ -439,7 +444,7 @@ internal class EversenseSession(
             Eversense365Communicator.fullSync(this, store, host.watchers(), force = true)
             // Read the glucose now, so readings do not wait for the next keep alive after a reconnect
             try {
-                Eversense365Communicator.readGlucose(this, store, host.watchers())
+                read365Glucose()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -456,6 +461,45 @@ internal class EversenseSession(
             host.authenticationFailed(shortcutAttempt)
             aapsLogger.error(LTag.BGSOURCE, "[365] authV2 failed", e)
             host.closeLink("sign-in failed")
+        }
+    }
+
+    /** Reads glucose and arms the next live read. Call it inside a [task]. */
+    suspend fun read365Glucose() {
+        Eversense365Communicator.readGlucose(this, store, host.watchers())?.let(::schedule365Read)
+    }
+
+    private fun schedule365Read(timestamp: Long) {
+        if (timestamp == scheduled365Timestamp) return
+        scheduled365Timestamp = timestamp
+        val expected = timestamp + Eversense365Communicator.SAMPLING_INTERVAL_MS
+        scope.launch {
+            try {
+                // Keep-alives also cover iOS suspension, when this timer cannot run.
+                // The transmitter's keep-alive cadence can drift relative to the glucose timestamps.
+                // A sample can become available between keep-alives. Bound the polling window to about a minute.
+                for (offset in 2_000L..66_000L step 4_000L) {
+                    val pollAt = expected + offset
+                    delay((pollAt - PacketTime.nowMillis()).coerceAtLeast(0L))
+                    if (PacketTime.nowMillis() > pollAt + 3_000L) continue
+                    val finished = task {
+                        if (scheduled365Timestamp != timestamp || link.state.value != LinkState.Up) return@task true
+                        if (host.positioningMode || PacketTime.nowMillis() !in pollAt..(pollAt + 3_000L)) return@task false
+                        val reading = Eversense365Communicator.readGlucose(this, store, host.watchers(), syncHistory = false)
+                        aapsLogger.debug(LTag.BGSOURCE) {
+                            "365 scheduled live glucose read (expected timestamp: $expected, offset: ${offset / 1_000}s, new sample: ${reading != null && reading != timestamp})"
+                        }
+                        if (reading == null || reading == timestamp) return@task false
+                        schedule365Read(reading)
+                        true
+                    }
+                    if (finished) break
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.warn(LTag.BGSOURCE, "365 scheduled live glucose read failed: $e")
+            }
         }
     }
 
