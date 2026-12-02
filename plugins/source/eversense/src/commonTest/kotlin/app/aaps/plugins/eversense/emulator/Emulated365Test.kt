@@ -9,6 +9,7 @@ import app.aaps.plugins.eversense.RecordingWatcher
 import app.aaps.plugins.eversense.advance
 import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.models.EversenseSecureState
+import app.aaps.plugins.eversense.packets.e365.LogType
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.util.EversenseCrypto365Util
 import app.aaps.plugins.eversense.util.StorageKeys
@@ -22,7 +23,10 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The real driver against the emulated 365, over the emulated Bluetooth, in virtual time. The phone is registered with
@@ -85,18 +89,86 @@ class Emulated365Test {
         val state = rig.driver.getCurrentState()
         assertEquals(85, state.batteryPercentage)
         assertEquals("D3650001", state.transmitterName)
+        assertEquals("E0123456789ABCDE", state.sensorSerialNumber)
     }
 
-    /** The keep-alive the transmitter pushes every five minutes brings the next reading. */
-    @Test fun theKeepAliveBringsTheNextReading() = run { rig ->
+    @Test fun theFirst365UploadStartsInTheLast24HoursOfTheGlucoseLog() = run { rig ->
+        rig.driver.start()
+        advance(10_000)
+        rig.peripheral.notificationFragmentDelay = 300.milliseconds
+        val serial = rig.driver.getCurrentState().transmitterSerialNumber
+        val cutoff = START - 24.hours.inWholeMilliseconds
+        val first = rig.driver.read365UploadPage(serial, LogType.GLUCOSE, null, null, cutoff)
+
+        assertEquals(first.lastAvailable - 288, first.glucose.first().recordNumber)
+        assertEquals(5, first.glucose.size)
+        assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
+        assertTrue(first.glucose.all { it.datetime >= cutoff })
+
+        val lastUploaded = requireNotNull(first.lastRecord)
+        val resumed = rig.driver.read365UploadPage(serial, LogType.GLUCOSE, lastUploaded, null, null)
+        assertEquals(lastUploaded + 1, resumed.glucose.first().recordNumber)
+        assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
+    }
+
+    @Test fun theKeepAliveBringsTheNextReadingWhenThePollingWindowEnds() = run { rig ->
+        rig.peripheral.keepAliveInterval = 375.seconds
+        rig.driver.start()
+        advance(10_000)
+        val first = readings().maxOf { it.datetime }
+        rig.transmitter.setClock(PacketTime.nowMillis() - 72_000L, 0)
+
+        advance(357_000)
+        assertEquals(first, readings().maxOf { it.datetime })
+
+        advance(20_000)
+        assertEquals(first + 300_000L, readings().maxOf { it.datetime })
+        assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
+    }
+
+    @Test fun theLiveReadKeepsPollingAfterSixSeconds() = run { rig ->
+        rig.peripheral.keepAliveInterval = 345.seconds
+        rig.driver.start()
+        advance(10_000)
+        val first = readings().maxOf { it.datetime }
+        rig.transmitter.setClock(PacketTime.nowMillis() - 23_000L, 0)
+
+        advance(313_000)
+        assertEquals(first, readings().maxOf { it.datetime })
+        advance(4_000)
+        assertEquals(listOf(first + 300_000L), readings().filter { it.datetime > first }.map { it.datetime })
+
+        advance(40_000)
+        assertEquals(1, readings().count { it.datetime == first + 300_000L })
+        assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
+    }
+
+    @Test fun theLiveReadGetsTheSampleBeforeALateKeepAlive() = run { rig ->
+        rig.peripheral.keepAliveInterval = 345.seconds
         rig.driver.start()
         advance(10_000)
         val first = readings().maxOf { it.datetime }
 
-        advance(5.minutes.inWholeMilliseconds)
+        advance(292_000)
+        assertEquals(listOf(first + 300_000L), readings().filter { it.datetime > first }.map { it.datetime })
 
-        assertTrue(readings().maxOf { it.datetime } > first)
+        advance(50_000)
+        assertEquals(1, readings().count { it.datetime == first + 300_000L })
         assertEquals(ConnectionState.READY, rig.driver.connectionState.value)
+    }
+
+    @Test fun theLiveReadRetriesWhenTheSampleIsNotYetAvailable() = run { rig ->
+        rig.peripheral.keepAliveInterval = 345.seconds
+        rig.driver.start()
+        advance(10_000)
+        val first = readings().maxOf { it.datetime }
+        rig.transmitter.setClock(PacketTime.nowMillis() - 4_000L, 0)
+
+        advance(293_000)
+        assertEquals(first, readings().maxOf { it.datetime })
+
+        advance(4_000)
+        assertEquals(first + 300_000L, readings().maxOf { it.datetime })
     }
 
     /** After half an hour without a link, the readings of the gap come from the history log, each once. */
@@ -121,6 +193,34 @@ class Emulated365Test {
         advance(10_000)
 
         assertTrue(abs(rig.transmitter.clock() - PacketTime.nowMillis()) <= 1_000L, "clock ${rig.transmitter.clock()}, phone ${PacketTime.nowMillis()}")
+    }
+
+    @Test fun alarmThresholdsAreReadWrittenAndVerified() = run { rig ->
+        rig.driver.start()
+        advance(10_000)
+        val before = requireNotNull(rig.driver.readAlarmThresholds())
+        assertEquals(65, before.low)
+        assertEquals(250, before.high)
+
+        val rejected = rig.driver.writeAlarmThresholds(before, low = 100, high = 260, highEnabled = false)
+        assertEquals(before, rejected)
+        assertEquals(65, rig.transmitter.lowGlucoseAlarm)
+        assertEquals(250, rig.transmitter.highGlucoseAlarm)
+
+        val confirmed = requireNotNull(rig.driver.writeAlarmThresholds(before, low = 75, high = 260, highEnabled = false))
+        assertEquals(75, confirmed.low)
+        assertEquals(260, confirmed.high)
+        assertEquals(false, confirmed.highEnabled)
+
+        val stale = rig.driver.writeAlarmThresholds(before, low = 70, high = 250, highEnabled = true)
+        assertEquals(confirmed, stale)
+        assertEquals(75, rig.transmitter.lowGlucoseAlarm)
+        assertEquals(260, rig.transmitter.highGlucoseAlarm)
+        assertEquals(false, rig.transmitter.highGlucoseAlarmEnabled)
+
+        val enabled = requireNotNull(rig.driver.writeAlarmThresholds(confirmed, low = 75, high = 260, highEnabled = true))
+        assertEquals(confirmed.copy(highEnabled = true), enabled)
+        assertTrue(rig.transmitter.highGlucoseAlarmEnabled)
     }
 
     @Test fun aCalibrationReachesTheTransmitter() = run { rig ->

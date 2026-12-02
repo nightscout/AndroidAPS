@@ -26,6 +26,7 @@ import app.aaps.plugins.eversense.packets.e3.PingPacket
 import app.aaps.plugins.eversense.packets.e3.GetCurrentGlucosePacket
 import app.aaps.plugins.eversense.packets.e3.GetInsertionDatePacket
 import app.aaps.plugins.eversense.packets.e3.GetInsertionTimePacket
+import app.aaps.plugins.eversense.packets.e3.GetLinkedSensorSerialPacket
 import app.aaps.plugins.eversense.packets.e3.GetLastCalibrationDatePacket
 import app.aaps.plugins.eversense.packets.e3.GetLastCalibrationTimePacket
 import app.aaps.plugins.eversense.packets.e3.SendCalibrationPacket
@@ -165,6 +166,16 @@ class EversenseE3Communicator {
                 // fullSync completes and lastSync updates even if reads fail.
 
                 try {
+                    val sensor = gatt.writePacket<GetLinkedSensorSerialPacket.Response>(GetLinkedSensorSerialPacket())
+                    state.sensorSerialNumber = sensor.serialNumber
+                    state.sensorSerialDeviceId = gatt.deviceId
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    gatt.aapsLogger.warn(LTag.BGSOURCE, "Linked sensor serial read failed (non-fatal): $e")
+                }
+
+                try {
                     gatt.aapsLogger.debug(LTag.BGSOURCE) { "Reading insertion datetime..." }
                     val insertionDate = gatt.writePacket<GetInsertionDatePacket.Response>(GetInsertionDatePacket())
                     val insertionTime = gatt.writePacket<GetInsertionTimePacket.Response>(GetInsertionTimePacket())
@@ -248,6 +259,7 @@ class EversenseE3Communicator {
                 // Set BLE disconnect timeout - 10s
                 try { gatt.writePacket<SetBleDisconnectPacket.Response>(SetBleDisconnectPacket(10)) } catch (e: CancellationException) { throw e } catch (e: Exception) { gatt.aapsLogger.warn(LTag.BGSOURCE, "SetBleDisconnect E3 failed: $e") }
 
+                state.transmitterAlarms = gatt.readAlarmStatus(is365 = false)
                 state.lastSync = PacketTime.nowMillis()
                 gatt.aapsLogger.debug(LTag.BGSOURCE) { "Completed full sync - datetime: ${state.lastSync}" }
                 preferences.edit(commit = true) {

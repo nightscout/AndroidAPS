@@ -83,6 +83,7 @@
 <string name="eversense_connected">Connected</string>
 
 <string name="eversense_transmitter">Transmitter</string>
+<string name="eversense_sensor">Sensor</string>
 
 <string name="eversense_last_sync">Last sync</string>
 
@@ -113,7 +114,8 @@
     <string name="eversense_pair_without_sign_in">Continue without signing in</string>
     <string name="eversense_pair_without_sign_in_hint">An E3 connects without an Eversense account. Without one, readings are not uploaded to the Eversense cloud.</string>
     <string name="eversense_not_signed_in_no_cloud">Not signed in: readings are not uploaded to the Eversense cloud.</string>
-    <string name="eversense_model_e3">Eversense E3</string>
+    <string name="eversense_model_e3">Eversense E3 (other countries)</string>
+    <string name="eversense_model_e3_usa">Eversense E3 (USA)</string>
     <string name="eversense_model_365_usa">Eversense 365 (USA)</string>
     <string name="eversense_model_365_other">Eversense 365 (other countries)</string>
     <string name="eversense_pair_no_account">No Eversense account yet? Create one in the Eversense app or on this page:</string>
@@ -134,8 +136,9 @@
     <!-- Pairing on the status tab -->
     <string name="eversense_not_paired">No transmitter paired.</string>
     <string name="eversense_not_paired_forget_bond" comment="%1$s=the transmitter name, for example T123456">No transmitter paired. Before you pair %1$s again on this phone, forget it in the phone\'s Bluetooth settings.</string>
-    <string name="eversense_sign_in_failed">Eversense refused the stored login. Sign in again.</string>
-    <string name="eversense_sign_in_again">Sign in again</string>
+    <string name="eversense_sign_in_required">Sign-in required. Open Eversense account to sign in.</string>
+    <string name="eversense_sign_in_failed">Eversense refused the stored login. Open the Eversense account row to sign in again.</string>
+
     <string name="eversense_unpair">Unpair</string>
     <string name="eversense_unpair_confirm" comment="%1$s=the transmitter name, for example T123456">Forget transmitter %1$s? The login stays, so a replacement pairs without signing in again.</string>
 
@@ -192,5 +195,29 @@
     <string name="eversense_alarm_sensor_sync_confirmed">Sensor sync confirmed</string>
     <string name="eversense_alarm_sensor_stability">Sensor stability</string>
     <string name="eversense_alarm_unknown">Unknown transmitter error</string>
+    <string name="eversense_documentation">Documentation</string>
+    <string name="eversense_alarm_thresholds">Transmitter alarms (vibration)</string>
+    <string name="eversense_alarm_threshold_low">Low glucose warning threshold</string>
+    <string name="eversense_alarm_threshold_high">High glucose warning threshold</string>
+    <string name="eversense_alarm_high_enabled">High glucose alarm on the transmitter</string>
+    <string name="eversense_alarm_thresholds_read_failed">Could not read the alarm thresholds.</string>
+    <string name="eversense_alarm_thresholds_saved">The transmitter confirmed the alarm settings.</string>
+    <string name="eversense_alarm_thresholds_write_failed">Could not confirm all changes. Recheck the values shown.</string>
+    <string name="eversense_alarm_threshold_range" comment="%1$d=minimum allowed threshold; %2$d=maximum allowed threshold; %3$s=unit, for example mg/dL">%1$d–%2$d %3$s</string>
+
     <string name="eversense_alarm_transmitter_only" comment="A glucose alarm of the transmitter on the status screen. Only the transmitter alerts for it (it vibrates on the body); the phone rings by the BG alarms of AAPS. %1$s=the alarm, for example High glucose">%1$s (transmitter only)</string>
+    <string name="eversense_alarm_thresholds_explanation">These limits control only the transmitter vibration. The phone uses the AAPS glucose alarm settings.</string>
+    <string name="eversense_alarm_thresholds_values" comment="%1$d=low threshold in mg/dL; %2$d=high threshold in mg/dL">Low %1$d · High %2$d</string>
+    <string name="eversense_alarm_thresholds_high_off" comment="%1$d=low threshold in mg/dL; %2$d=high threshold in mg/dL">Low %1$d · High %2$d (off)</string>
+    <string name="eversense_last_cloud_upload">Last cloud upload</string>
+    <string name="eversense_upload_off">Cloud upload disabled</string>
+    <string name="eversense_upload_offline">Phone offline</string>
+    <string name="eversense_upload_unconfirmed">Upload not confirmed</string>
+    <string name="eversense_upload_time_and_status" comment="%1$s=last successful cloud upload; %2$s=current upload status">%1$s · %2$s</string>
+    <string name="eversense_force_cloud_upload_title">Sync now</string>
+    <string name="eversense_force_cloud_upload_summary">Upload pending data to Eversense DMS</string>
+    <string name="eversense_upload_simulated">Simulation</string>
+    <string name="eversense_account_region">Region</string>
+    <string name="eversense_account_region_usa">USA</string>
+    <string name="eversense_account_region_other">Other countries</string>
 </resources>

@@ -3,9 +3,11 @@ package app.aaps.plugins.eversense.util
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
+import app.aaps.plugins.eversense.pairing.EversenseModel
 import app.aaps.plugins.eversense.protocol.BinaryFields
 import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.storage.EversenseStore
@@ -15,7 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 
 /**
- * DMS cloud upload for Eversense E3 (EU/OUS) transmitters.
+ * DMS cloud upload for Eversense E3 transmitters.
  *
  * Endpoints confirmed from decompiled Eversense EU app v7.1.1:
  *   Token : https://ousiamapialpha.eversensedms.com/
@@ -35,12 +37,20 @@ class EversenseHttpE3Util {
         internal var careBaseUrl  = "https://ousalphaapiservices.eversensedms.com/"
 
 
+        private const val US_BASE_URL = "https://apiservice.eversensedms.com/"
+
+        internal fun tokenUrl(model: EversenseModel?): String =
+            if (model == EversenseModel.E3_USA) "${US_BASE_URL}token" else "${tokenBaseUrl}connect/token"
+
+        internal fun careBaseUrl(preferences: EversenseStore): String =
+            if (getState(preferences).model == EversenseModel.E3_USA.name) US_BASE_URL else careBaseUrl
+
         // -- Auth --------------------------------------------------------------
 
         suspend fun login(aapsLogger: AAPSLogger, preferences: EversenseStore): LoginResponseModel? {
             val state = getState(preferences)
             return try {
-                val reply = DmsHttpClient.post("${tokenBaseUrl}connect/token", DmsHttpClient.passwordGrant(state.username, state.password), form = true)
+                val reply = DmsHttpClient.post(tokenUrl(EversenseModel.entries.firstOrNull { it.name == state.model }), DmsHttpClient.passwordGrant(state.username, state.password), form = true)
                 DmsSignIn.remember(preferences, DmsSignIn.outcome(reply))
                 if (reply.status >= 400) {
                     aapsLogger.error(LTag.BGSOURCE, "Login failed: HTTP ${reply.status}")
@@ -83,7 +93,7 @@ class EversenseHttpE3Util {
                 val ts = DmsHttpClient.timestamp(timestamp)
                 val body = """{"CurrentGlucose":$glucose,"CGTime":"$ts","GlucoseTrend":${EversenseDmsBinaryCodec.trendOrdinal(trend)},"SignalStrength":${EversenseDmsBinaryCodec.signalStrengthOrdinal(signalStrength)},"BatteryStrength":${batteryPercentage.coerceAtLeast(0)},"IsTransmitterConnected":1}"""
 
-                val reply = DmsHttpClient.post("${careBaseUrl}api/care/PutCurrentValues", body, token, readBody = false)
+                val reply = DmsHttpClient.post("${careBaseUrl(preferences)}api/care/PutCurrentValues", body, token, readBody = false)
                 val code = reply.status
                 if (code >= 400) {
                     val err = reply.body
@@ -110,7 +120,7 @@ class EversenseHttpE3Util {
             readings: List<EversenseCGMResult>,
             transmitterSerialNumber: String,
             calibrations: List<CalibrationHistoryItem> = emptyList(),
-            alerts: List<app.aaps.plugins.eversense.models.ActiveAlarm> = emptyList()
+            alerts: List<ActiveAlarm> = emptyList()
         ): Boolean {
             if (readings.isEmpty()) return true
             val token = getOrRefreshToken(aapsLogger, preferences) ?: run {
@@ -118,7 +128,7 @@ class EversenseHttpE3Util {
                 return false
             }
             return try {
-                val sensorId    = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId ?: ""
+                val sensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId.orEmpty()
                 val tzOffsetSec = BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()) / 1000
                 val offsetBytes = Base64.encode(EversenseDmsBinaryCodec.int32LE(tzOffsetSec))
                 val sgBytes     = EversenseDmsBinaryCodec.buildSgBytes(readings)
@@ -130,7 +140,7 @@ class EversenseHttpE3Util {
 
                 val body = """{"deviceType":"SMSIMeter","deviceName":"Smart Transmitter (Android)","deviceID":"$transmitterSerialNumber","offsetBytes":"$offsetBytes","sgBytes":"$sgBytes","mgBytes":"$mgBytes","patientBytes":"$patientBytes","alertBytes":"$alertBytes","algorithmVersion":"10"}"""
 
-                val reply = DmsHttpClient.post("${careBaseUrl}api/care/PutDeviceEvents", body, token, readBody = false)
+                val reply = DmsHttpClient.post("${careBaseUrl(preferences)}api/care/PutDeviceEvents", body, token, readBody = false)
                 val code = reply.status
                 if (code >= 400) {
                     val err = reply.body
@@ -147,7 +157,6 @@ class EversenseHttpE3Util {
                 false
             }
         }
-
         private fun getState(preferences: EversenseStore): EversenseSecureState {
             val json = preferences.getString(StorageKeys.SECURE_STATE, null) ?: "{}"
             return JSON.decodeFromString<EversenseSecureState>(json)
