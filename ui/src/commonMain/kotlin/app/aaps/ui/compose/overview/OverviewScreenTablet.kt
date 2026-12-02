@@ -37,6 +37,7 @@ import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
+import app.aaps.ui.compose.overview.chips.spokenText
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.graphs.GraphsSection
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
@@ -63,12 +64,11 @@ fun OverviewScreenTablet(
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
-    runningModeProgress: Float,
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
     tbrProgress: Float = 0f,
-    smbEnabled: Boolean,
+    smbState: SmbState,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
     chipsViewModel: ChipsViewModel,
@@ -131,7 +131,7 @@ fun OverviewScreenTablet(
             ) {
                 // The same rule as on a phone, for the width of this column: with a large font BG goes above the
                 // clock and the chips. This column scrolls with BG in it, so it goes back to the top on return.
-                val compact = isCompactHeader(maxWidth)
+                val compact = isCompactHeader(maxWidth - AapsSpacing.small, valuesSideBySide = true)
                 val scrollState = rememberScrollState()
                 ScrollToTopOnStart(scrollState, enabled = true)
                 Column(
@@ -141,12 +141,42 @@ fun OverviewScreenTablet(
                         .padding(end = AapsSpacing.small),
                     verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)
                 ) {
+                    // The large clock above the pill: the time of day and the age of the reading
                     OverviewHeader(
                         compact = compact,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = AapsSpacing.small),
-                        sideBySideAlignment = Alignment.CenterVertically,
+                        runningMode = runningMode,
+                        runningModeText = runningModeText,
+                        runningModeRemaining = runningModeRemaining,
+                        runningModeSceneManaged = runningModeSceneManaged,
+                        smbState = smbState,
+                        profileName = profileName,
+                        isProfileModified = isProfileModified,
+                        profileProgress = profileProgress,
+                        profileSceneManaged = profileSceneManaged,
+                        tempTargetText = tempTargetText,
+                        tempTargetState = tempTargetState,
+                        tempTargetProgress = tempTargetProgress,
+                        tempTargetReason = tempTargetReason,
+                        tempTargetSceneManaged = tempTargetSceneManaged,
+                        tbrState = tbrState,
+                        tbrText = tbrText,
+                        tbrProgress = tbrProgress,
+                        iobUiState = iobUiState,
+                        cobUiState = cobUiState,
+                        sensitivityUiState = sensitivityUiState,
+                        onNavigate = onNavigate,
+                        onTbrChipClick = onTbrChipClick,
+                        onIobChipClick = onIobChipClick,
+                        commandsAllowed = commandsAllowed,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalPadding = AapsSpacing.small,
+                        clock = {
+                            LargeClock(
+                                bgTimestamp = bgInfoState.bgInfo?.timestamp,
+                                maxFontSize = 73.sp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
                         bg = {
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,
@@ -154,43 +184,7 @@ fun OverviewScreenTablet(
                                 showTimeAgo = false
                             )
                         }
-                    ) { chipsCompact, chipsModifier ->
-                        Column(modifier = chipsModifier) {
-                            LargeClock(
-                                bgTimestamp = bgInfoState.bgInfo?.timestamp,
-                                maxFontSize = 73.sp,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OverviewChipsColumn(
-                                runningMode = runningMode,
-                                runningModeText = runningModeText,
-                                runningModeRemaining = runningModeRemaining,
-                                runningModeProgress = runningModeProgress,
-                                runningModeSceneManaged = runningModeSceneManaged,
-                                smbEnabled = smbEnabled,
-                                profileName = profileName,
-                                isProfileModified = isProfileModified,
-                                profileProgress = profileProgress,
-                                profileSceneManaged = profileSceneManaged,
-                                tempTargetText = tempTargetText,
-                                tempTargetState = tempTargetState,
-                                tempTargetProgress = tempTargetProgress,
-                                tempTargetReason = tempTargetReason,
-                                tempTargetSceneManaged = tempTargetSceneManaged,
-                                tbrState = tbrState,
-                                tbrText = tbrText,
-                                tbrProgress = tbrProgress,
-                                iobUiState = iobUiState,
-                                cobUiState = cobUiState,
-                                sensitivityUiState = sensitivityUiState,
-                                onNavigate = onNavigate,
-                                onTbrChipClick = onTbrChipClick,
-                                onIobChipClick = onIobChipClick,
-                                commandsAllowed = commandsAllowed,
-                                compact = chipsCompact
-                            )
-                        }
-                    }
+                    )
 
                     // On a client, the client status card comes before the status lights
                     if (config.AAPSCLIENT) {
@@ -234,7 +228,7 @@ fun OverviewScreenTablet(
                     .padding(start = AapsSpacing.small)
             ) {
                 GraphsSection(
-                    graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
+                    graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.spokenText(),
                     overlaidBarsHeight = overlaidBarsHeight
                 )
             }

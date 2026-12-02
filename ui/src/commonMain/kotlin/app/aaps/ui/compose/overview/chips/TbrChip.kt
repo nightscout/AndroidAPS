@@ -57,7 +57,7 @@ fun TbrChip(
 
     // Disable the clickable Surface's 48dp minimum interactive size so this content-width chip
     // isn't padded to 48dp and centered, which would inset it from the row's right edge
-    // (same guard IobChip uses).
+    // (same guard as the other chips).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         // Whether a temp basal is running, and which way it goes, was carried ONLY by which of the
         // three icons was drawn - this chip has no text at all. So it announced "Temp basal" in

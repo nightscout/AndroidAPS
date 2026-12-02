@@ -51,7 +51,7 @@ internal fun CompactMenuButton(onClick: () -> Unit, modifier: Modifier = Modifie
  * size too, the same as in the full bar: its lines fill only the middle of its box, so they stay clear of
  * the ring when the icon sits in the top left of this area.
  */
-private val COMPACT_MENU_BUTTON_SIZE = 48.dp
+internal val COMPACT_MENU_BUTTON_SIZE = 48.dp
 
 /** The icon's lines start 3 dp into its box: this puts them 8 dp from the screen edge, in line with the rest. */
 private val COMPACT_MENU_ICON_START = 5.dp

@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ import app.aaps.ui.compose.main.VersionOverlay
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
+import app.aaps.ui.compose.overview.chips.spokenText
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.graphs.GraphsSection
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
@@ -54,12 +56,11 @@ fun OverviewScreenStacked(
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
-    runningModeProgress: Float,
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
     tbrProgress: Float = 0f,
-    smbEnabled: Boolean,
+    smbState: SmbState,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
     chipsViewModel: ChipsViewModel,
@@ -108,12 +109,13 @@ fun OverviewScreenStacked(
     // left the graphs only a strip.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val compact = isCompactHeader(maxWidth)
-        val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT
+        // The pinned part grows with the font, the window does not
+        val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val scrollState = rememberScrollState()
         ScrollToTopOnStart(scrollState, enabled = !pinned)
         val graphs: @Composable () -> Unit = {
             GraphsSection(
-                graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
+                graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.spokenText(),
                 overlaidBarsHeight = overlaidBarsHeight
             )
         }
@@ -145,13 +147,37 @@ fun OverviewScreenStacked(
                 formatDuration = formatDuration
             )
             eatReminderBanner()
-            // Right under the version line and at the top of the row: BG is the first thing on the screen. The
-            // chips column is taller than the circle, so bottom alignment pushed the circle down.
+            // Right under the version line: the pill, then BG, the first thing looked at
             OverviewHeader(
                 compact = compact,
+                runningMode = runningMode,
+                runningModeText = runningModeText,
+                runningModeRemaining = runningModeRemaining,
+                runningModeSceneManaged = runningModeSceneManaged,
+                smbState = smbState,
+                profileName = profileName,
+                isProfileModified = isProfileModified,
+                profileProgress = profileProgress,
+                profileSceneManaged = profileSceneManaged,
+                tempTargetText = tempTargetText,
+                tempTargetState = tempTargetState,
+                tempTargetProgress = tempTargetProgress,
+                tempTargetReason = tempTargetReason,
+                tempTargetSceneManaged = tempTargetSceneManaged,
+                tbrState = tbrState,
+                tbrText = tbrText,
+                tbrProgress = tbrProgress,
+                iobUiState = iobUiState,
+                cobUiState = cobUiState,
+                sensitivityUiState = sensitivityUiState,
+                onNavigate = onNavigate,
+                onTbrChipClick = onTbrChipClick,
+                onIobChipClick = onIobChipClick,
+                commandsAllowed = commandsAllowed,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
+                    .padding(top = 2.dp, bottom = 8.dp),
+                horizontalPadding = 8.dp,
                 bg = {
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,
@@ -159,37 +185,7 @@ fun OverviewScreenStacked(
                         updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
                     )
                 }
-            ) { chipsCompact, chipsModifier ->
-                OverviewChipsColumn(
-                    runningMode = runningMode,
-                    runningModeText = runningModeText,
-                    runningModeRemaining = runningModeRemaining,
-                    runningModeProgress = runningModeProgress,
-                    runningModeSceneManaged = runningModeSceneManaged,
-                    smbEnabled = smbEnabled,
-                    profileName = profileName,
-                    isProfileModified = isProfileModified,
-                    profileProgress = profileProgress,
-                    profileSceneManaged = profileSceneManaged,
-                    tempTargetText = tempTargetText,
-                    tempTargetState = tempTargetState,
-                    tempTargetProgress = tempTargetProgress,
-                    tempTargetReason = tempTargetReason,
-                    tempTargetSceneManaged = tempTargetSceneManaged,
-                    tbrState = tbrState,
-                    tbrText = tbrText,
-                    tbrProgress = tbrProgress,
-                    iobUiState = iobUiState,
-                    cobUiState = cobUiState,
-                    sensitivityUiState = sensitivityUiState,
-                    onNavigate = onNavigate,
-                    onTbrChipClick = onTbrChipClick,
-                    onIobChipClick = onIobChipClick,
-                    commandsAllowed = commandsAllowed,
-                    compact = chipsCompact,
-                    modifier = chipsModifier
-                )
-            }
+            )
 
             // On a client, the client status card comes before the status lights
             if (config.AAPSCLIENT) {
@@ -239,7 +235,9 @@ fun OverviewScreenStacked(
  * Least height of the whole overview area, also under the top and bottom bars, for BG, the chips and the
  * status lights to stay at the top while only the graphs scroll. Phones in portrait have it. Landscape
  * that is too narrow for two columns and split screen do not: there the pinned part left the graphs
- * almost no room, so the whole overview scrolls.
+ * almost no room, so the whole overview scrolls. At the normal font: with a larger one the pinned part is
+ * higher, so the least height grows with the font. At font 2.0 it squeezed the status lights in a 638 dp
+ * window.
  */
 private val PINNED_LAYOUT_MIN_HEIGHT = 600.dp
 

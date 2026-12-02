@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.overview.chips
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,16 +45,26 @@ fun ProfileChip(
     isNoProfile: Boolean = false,
     enabled: Boolean = true,
     /** 2 where the chip has a whole row, so a long name keeps its end, often the percentage. */
-    maxLines: Int = 1
+    maxLines: Int = 1,
+    /**
+     * In the overview's pill, where the chip has the whole width: the icon and the name in the middle, and
+     * a changed profile shows its name in the in-progress colour too, not only its icon.
+     */
+    inPill: Boolean = false
 ) {
     // No profile is a problem and keeps its fill. A changed profile (a percentage, a time shift, a
     // temporary profile) is a choice: the icon in the in-progress colour, the name in the normal text
-    // colour, and a shade for the time passed when it has an end, see chipShade
+    // colour (in the pill in the in-progress colour too), and a shade for the time passed when it has an
+    // end, see chipShade
     val containerColor = if (isNoProfile) MaterialTheme.colorScheme.errorContainer else Color.Transparent
-    val contentColor = if (isNoProfile) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val accentColor = when {
         isNoProfile -> MaterialTheme.colorScheme.onErrorContainer
         isModified  -> AapsTheme.generalColors.inProgress
+        else        -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val contentColor = when {
+        isNoProfile -> MaterialTheme.colorScheme.onErrorContainer
+        inPill      -> accentColor
         else        -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val haptic = LocalHapticFeedback.current
@@ -74,6 +85,7 @@ fun ProfileChip(
             Box(modifier = Modifier.fillMaxWidth().chipShade(progress), contentAlignment = Alignment.CenterStart) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (inPill) Arrangement.Center else Arrangement.Start,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)

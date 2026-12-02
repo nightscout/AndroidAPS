@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.overview.graph.TbrState
+import app.aaps.ui.compose.overview.SmbState
 
 /**
  * State of the TempTarget chip in Overview
@@ -43,7 +44,6 @@ data class MainUiState(
     val runningMode: RM.Mode? = null,
     val runningModeText: String = "",
     val runningModeRemaining: String = "", // short remaining time, e.g. "30'" (temporary modes only)
-    val runningModeProgress: Float = 0f, // 0-1 progress for temporary modes
     val runningModeRecordId: Long = 0, // DB record ID (for scene override detection)
     // Running TBR state for chip (HIGH / LOW / NONE)
     val tbrState: TbrState = TbrState.NONE,
@@ -51,8 +51,8 @@ data class MainUiState(
     val tbrText: String = "",
     /** Share of the TBR's time that has passed, 0 with no end */
     val tbrProgress: Float = 0f,
-    // SMB enabled in APS preferences — drives a small triangle marker on the running-mode chip
-    val smbEnabled: Boolean = false
+    /** SMB on, off, or on but not allowed now: the small triangle at the bottom right of the BG circle */
+    val smbState: SmbState = SmbState.OFF
 )
 
 @Immutable

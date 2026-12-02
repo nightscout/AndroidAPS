@@ -1,11 +1,12 @@
 package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -87,7 +88,6 @@ fun TempTargetChip(
             shape = RoundedCornerShape(AapsSpacing.chipCornerRadius),
             color = Color.Transparent,
             modifier = modifier
-                .fillMaxWidth()
                 // A least height, not a fixed one: with a large font one line is taller than the chip
                 .heightIn(min = AapsSpacing.chipHeight * LocalAapsScale.current)
                 .then(
@@ -95,12 +95,11 @@ fun TempTargetChip(
                     else Modifier
                 )
         ) {
-            Box(modifier = Modifier.fillMaxWidth().chipShade(progress), contentAlignment = Alignment.CenterStart) {
+            // As wide as its content, so the temp basal can sit in the middle of the row beside it
+            Box(modifier = Modifier.width(IntrinsicSize.Max).chipShade(progress), contentAlignment = Alignment.CenterStart) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
+                    modifier = Modifier.padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
                 ) {
                     Icon(
                         // With no temp target the chip shows the profile target, which is not a manual
