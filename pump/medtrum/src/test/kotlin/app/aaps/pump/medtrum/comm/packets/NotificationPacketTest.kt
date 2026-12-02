@@ -65,6 +65,7 @@ class NotificationPacketTest : MedtrumTestBase() {
         // Inputs
         val data = byteArrayOf(32, 34, 16, 0, 3, 0, -58, 12, 0, 0, 0, 0, 0)
         bolusProgressData.start(insulin = 1.0, isSMB = false)
+        medtrumPump.bolusDone = false // set by setBolus when the bolus is sent
 
         // Call
         NotificationPacket(packetInjector).handleNotification(data)
@@ -79,6 +80,7 @@ class NotificationPacketTest : MedtrumTestBase() {
         // Inputs
         val data = byteArrayOf(32, 34, 17, -128, 33, 0, -89, 12, -80, 0, 14, 0, 0, 0, 0, 0, 0)
         bolusProgressData.start(insulin = 1.0, isSMB = false)
+        medtrumPump.bolusDone = false // set by setBolus when the bolus is sent
 
         // Call
         NotificationPacket(packetInjector).handleNotification(data)
