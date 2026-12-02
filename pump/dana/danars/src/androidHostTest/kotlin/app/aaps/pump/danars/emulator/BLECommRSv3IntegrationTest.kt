@@ -129,7 +129,7 @@ class BLECommRSv3IntegrationTest : TestBase() {
         danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
 
         bleComm = BLEComm(
-            aapsLogger, rh, context, rxBus,
+            aapsLogger, rh, rxBus,
             danaRSMessageHashTable, danaPump, danaRSPlugin, bleEncryption,
             dateUtil, preferences, configBuilder, notificationManager,
             emulatedPump.central,

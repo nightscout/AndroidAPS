@@ -121,7 +121,6 @@ class BLECommIntegrationTest : TestBase() {
         bleComm = BLEComm(
             aapsLogger,
             rh,
-            context,
             rxBus,
             danaRSMessageHashTable,
             danaPump,

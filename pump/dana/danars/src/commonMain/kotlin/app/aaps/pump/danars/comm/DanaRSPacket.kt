@@ -2,6 +2,7 @@ package app.aaps.pump.danars.comm
 
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.pump.danars.encryption.BleEncryption
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -12,13 +13,19 @@ import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 open class DanaRSPacket {
 
-    var isReceived = false
+    /** Set on the reader of the link, read by the sender that waits for it. */
+    @Volatile var isReceived = false
         private set
+
+    /** Completed with [isReceived], for the sender that waits for the answer ([awaitReceived]). */
+    private val received = CompletableDeferred<Unit>()
+
     var failed = false
     var type = BleEncryption.DANAR_PACKET__TYPE_RESPONSE // most of the messages, should be changed for others
         protected set
@@ -29,6 +36,12 @@ open class DanaRSPacket {
 
     fun setReceived() {
         isReceived = true
+        received.complete(Unit)
+    }
+
+    /** Waits until [setReceived]; at once when the answer is in already. */
+    suspend fun awaitReceived() {
+        received.await()
     }
 
     val command: Int

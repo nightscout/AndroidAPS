@@ -30,6 +30,7 @@ import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.alerts.DanaAlertKind
 import app.aaps.pump.dana.alerts.DanaAlerts
@@ -67,6 +68,7 @@ import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import java.util.concurrent.CopyOnWriteArrayList
@@ -113,7 +115,6 @@ class BLECommTest : TestBase() {
         bleComm = BLEComm(
             aapsLogger,
             rh,
-            context,
             rxBus,
             danaRSMessageHashTable,
             danaPump,
@@ -129,6 +130,8 @@ class BLECommTest : TestBase() {
         )
 
         whenever(rh.gs(anyInt())).thenReturn("test")
+        doReturn("test").whenever(rh).gs(any<TextRef>())
+        doReturn("test").whenever(rh).gs(any<TextRef>(), anyVararg())
         whenever(danaRSPlugin.mDeviceName).thenReturn(NAME)
         // The pump check and the packets after it: their bytes do not matter here
         whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
@@ -639,6 +642,18 @@ class BLECommTest : TestBase() {
     }
 
     /** The phone's Bluetooth, played by the test: each connect gives a new [FakeLink], or fails when [connectFails]. */
+    /**
+     * The RSv3 keys are stored in Base64. Android's encoder (`Base64.DEFAULT`) ended them with a line break, and a phone
+     * keeps them so after the update: they must still be read as the same keys.
+     */
+    @Test
+    fun keysStoredByTheAndroidEncoderAreReadAsBefore() {
+        assertThat(BLEComm.decodeStoredKey("ESIzRFVm\n")).isEqualTo(byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66))
+        assertThat(BLEComm.decodeStoredKey("qrvM\n")).isEqualTo(byteArrayOf(0xAA.toByte(), 0xBB.toByte(), 0xCC.toByte()))
+        // As a newer pairing stores them
+        assertThat(BLEComm.decodeStoredKey("ESIzRFVm")).isEqualTo(byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66))
+    }
+
     private class FakeCentral : BleCentral {
 
         val links = CopyOnWriteArrayList<FakeLink>()

@@ -192,7 +192,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         whenever(danaRSMessageHashTable.findMessage(deliveryCompletePacket.command)).thenReturn(deliveryCompletePacket)
 
         bleComm = BLEComm(
-            aapsLogger, rh, context, rxBus, danaRSMessageHashTable, danaPump,
+            aapsLogger, rh, rxBus, danaRSMessageHashTable, danaPump,
             danaRSPlugin, bleEncryption, dateUtil, preferences,
             configBuilder, notificationManager, emulatedPump.central,
             danaAlerts, emulatedPump.scope
