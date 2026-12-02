@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
+import kotlin.time.Clock
 
 @Inject
 class DanaRSPacketNotifyDeliveryRateDisplay(
@@ -31,7 +32,7 @@ class DanaRSPacketNotifyDeliveryRateDisplay(
             aapsLogger.debug(LTag.PUMPCOMM, "Delivered insulin so far: $deliveredInsulin, of a bolus the driver does not follow")
             return
         }
-        danaPump.bolusProgressLastTimeStamp = System.currentTimeMillis()
+        danaPump.bolusProgressLastTimeStamp = Clock.System.now().toEpochMilliseconds()
         failed = deliveredInsulin < bolusing.insulin
         bolusProgressData.updateProgress(PumpInsulin(deliveredInsulin))
         aapsLogger.debug(LTag.PUMPCOMM, "Delivered insulin so far: $deliveredInsulin")

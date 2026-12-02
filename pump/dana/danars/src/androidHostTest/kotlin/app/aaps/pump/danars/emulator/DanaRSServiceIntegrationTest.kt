@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
@@ -90,6 +91,7 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.atLeast
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -151,6 +153,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         // Mock basics
         whenever(rh.gs(anyInt())).thenReturn("test")
         whenever(rh.gs(anyInt(), anyVararg())).thenReturn("test")
+        doReturn("test").whenever(rh).gs(any<TextRef>())
+        doReturn("test").whenever(rh).gs(any<TextRef>(), anyVararg())
         whenever(preferences.get(any<DanaStringNonKey>())).thenReturn("")
         whenever(preferences.get(any<StringComposedNonPreferenceKey>(), any())).thenReturn("")
         whenever(preferences.get(DanaStringNonKey.Password)).thenReturn("0000")
@@ -248,7 +252,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         danaRSService.danaRSPacketBolusSetExtendedBolus = { DanaRSPacketBolusSetExtendedBolus(aapsLogger) }
         danaRSService.danaRSPacketBolusSetExtendedBolusCancel = { DanaRSPacketBolusSetExtendedBolusCancel(aapsLogger) }
         danaRSService.danaRSPacketBolusSetStepBolusStart = { DanaRSPacketBolusSetStepBolusStart(aapsLogger, danaPump) }
-        danaRSService.danaRSPacketBolusSetStepBolusStop = { DanaRSPacketBolusSetStepBolusStop(aapsLogger, bolusProgressData, rh, danaPump) }
+        danaRSService.danaRSPacketBolusSetStepBolusStop = { DanaRSPacketBolusSetStepBolusStop(aapsLogger, bolusProgressData, danaPump) }
         danaRSService.danaRSPacketBasalSetProfileBasalRate = { DanaRSPacketBasalSetProfileBasalRate(aapsLogger) }
         danaRSService.danaRSPacketBasalSetProfileNumber = { DanaRSPacketBasalSetProfileNumber(aapsLogger) }
         danaRSService.danaRSPacketGeneralSetHistoryUploadMode = { DanaRSPacketGeneralSetHistoryUploadMode(aapsLogger) }

@@ -53,7 +53,7 @@ class DanaRSPacketBolusSetStepBolusStart(
             failed = false
             aapsLogger.debug(LTag.PUMPCOMM, "Result OK")
         } else {
-            aapsLogger.error("Result Error: 0x%04X".format(danaPump.bolusStartErrorCode))
+            aapsLogger.error("Result Error: 0x${hex(danaPump.bolusStartErrorCode, 4)}")
             failed = true
         }
     }

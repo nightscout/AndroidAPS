@@ -4,8 +4,8 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
 
@@ -36,11 +36,11 @@ class DanaRSPacketGeneralGetPumpCheck(
         dataIndex += dataSize
         dataSize = 1
         danaPump.productCode = byteArrayToInt(getBytes(data, dataIndex, dataSize))
-        aapsLogger.debug(LTag.PUMPCOMM, "Model: " + String.format("%02X ", danaPump.hwModel))
-        aapsLogger.debug(LTag.PUMPCOMM, "Protocol: " + String.format("%02X ", danaPump.protocol))
-        aapsLogger.debug(LTag.PUMPCOMM, "Product Code: " + String.format("%02X ", danaPump.productCode))
+        aapsLogger.debug(LTag.PUMPCOMM, "Model: " + hex(danaPump.hwModel) + " ")
+        aapsLogger.debug(LTag.PUMPCOMM, "Protocol: " + hex(danaPump.protocol) + " ")
+        aapsLogger.debug(LTag.PUMPCOMM, "Product Code: " + hex(danaPump.productCode) + " ")
         if (danaPump.productCode < 2) {
-            notificationManager.post(NotificationId.UNSUPPORTED_FIRMWARE, TextRef.AndroidRes(app.aaps.pump.dana.R.string.unsupportedfirmware))
+            notificationManager.post(NotificationId.UNSUPPORTED_FIRMWARE, DanaStrings.unsupportedfirmware)
         }
     }
 

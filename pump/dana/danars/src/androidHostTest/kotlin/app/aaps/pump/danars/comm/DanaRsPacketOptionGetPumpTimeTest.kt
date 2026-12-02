@@ -29,10 +29,8 @@ class DanaRsPacketOptionGetPumpTimeTest : DanaRSTestBase() {
      * exist. It threw, the reply counted as not received, and the pump was reset: "pump unreachable" at once.
      */
     @Test fun pumpClockInTheDaylightSavingGapIsRead() {
-        val defaultZone = DateTimeZone.getDefault()
-        try {
+        inTimeZone("Europe/Prague") {
             val prague = DateTimeZone.forID("Europe/Prague")
-            DateTimeZone.setDefault(prague)
             val packet = DanaRSPacketOptionGetPumpTime(aapsLogger, dateUtil, danaPump)
             val array = createArray(8, 0.toByte()) // 6 + 2
             // 28 March 2027 02:30:00 does not exist in Prague, the clock jumps from 02:00 to 03:00
@@ -47,8 +45,6 @@ class DanaRsPacketOptionGetPumpTimeTest : DanaRSTestBase() {
 
             // The pump clock is behind by the gap: the next hour is the real time
             assertThat(danaPump.pumpTime).isEqualTo(DateTime(2027, 3, 28, 3, 30, 0, prague).millis)
-        } finally {
-            DateTimeZone.setDefault(defaultZone)
         }
     }
 }

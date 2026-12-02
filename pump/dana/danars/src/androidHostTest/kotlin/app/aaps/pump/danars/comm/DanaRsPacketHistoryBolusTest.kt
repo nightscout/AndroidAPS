@@ -69,18 +69,14 @@ class DanaRsPacketHistoryBolusTest : DanaRSTestBase() {
 
     /** #449: a bolus given while the pump clock was still in the hour that does not exist after the clock went forward */
     @Test fun olderPumpRecordInTheDaylightSavingGapIsRead() {
-        val defaultZone = DateTimeZone.getDefault()
-        try {
+        inTimeZone("Europe/Prague") {
             val prague = DateTimeZone.forID("Europe/Prague")
-            DateTimeZone.setDefault(prague)
             danaPump.hwModel = 0x05 // Dana RS
             val packet = packet()
 
             packet.handleMessage(header + bolusRecord(2, 30, 50, year = 27, month = 3, day = 28))
 
             assertThat(packet.danaRHistoryRecord.timestamp).isEqualTo(DateTime(2027, 3, 28, 3, 30, prague).millis)
-        } finally {
-            DateTimeZone.setDefault(defaultZone)
         }
     }
 

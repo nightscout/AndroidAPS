@@ -3,9 +3,8 @@ package app.aaps.pump.danars.comm
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.BolusProgressData
-import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
 
@@ -13,7 +12,6 @@ import dev.zacsweers.metro.Inject
 open class DanaRSPacketBolusSetStepBolusStop(
     private val aapsLogger: AAPSLogger,
     private val bolusProgressData: BolusProgressData,
-    private val rh: ResourceHelper,
     private val danaPump: DanaPump
 ) : DanaRSPacket() {
 
@@ -38,7 +36,7 @@ open class DanaRSPacketBolusSetStepBolusStop(
             bolusProgressData.updateProgress(100)
         } else {
             val currentPercent = bolusProgressData.state.value?.percent ?: 0
-            bolusProgressData.updateProgress(currentPercent, TextRef.AndroidRes(app.aaps.pump.dana.R.string.overview_bolusprogress_stoped))
+            bolusProgressData.updateProgress(currentPercent, DanaStrings.overview_bolusprogress_stoped)
         }
     }
 

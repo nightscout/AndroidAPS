@@ -1,13 +1,13 @@
 package app.aaps.pump.danars.comm
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
-import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
+import kotlinx.datetime.TimeZone
 
 @Inject
 class DanaRSPacketAPSSetEventHistory(
@@ -35,17 +35,9 @@ class DanaRSPacketAPSSetEventHistory(
     }
 
     override fun getRequestParams(): ByteArray {
-        val date =
-            if (danaPump.usingUTC) DateTime(time).withZone(DateTimeZone.UTC)
-            else DateTime(time)
         val request = ByteArray(11)
         request[0] = (packetType and 0xff).toByte()
-        request[1] = (date.year - 2000 and 0xff).toByte()
-        request[2] = (date.monthOfYear and 0xff).toByte()
-        request[3] = (date.dayOfMonth and 0xff).toByte()
-        request[4] = (date.hourOfDay and 0xff).toByte()
-        request[5] = (date.minuteOfHour and 0xff).toByte()
-        request[6] = (date.secondOfMinute and 0xff).toByte()
+        timeBytes(time, if (danaPump.usingUTC) TimeZone.UTC else SystemTimeZone.current()).copyInto(request, destinationOffset = 1)
         request[7] = (param1 ushr 8 and 0xff).toByte()
         request[8] = (param1 and 0xff).toByte()
         request[9] = (param2 ushr 8 and 0xff).toByte()

@@ -2,8 +2,8 @@ package app.aaps.pump.danars.comm
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlertKind
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.danars.encryption.BleEncryption
@@ -54,7 +54,7 @@ class DanaRSPacketGeneralInitialScreenInformation(
             danaAlerts.condition(
                 DanaAlertKind.BOLUS_BLOCK,
                 danaPump.errorState == DanaPump.ErrorState.BOLUS_BLOCK,
-                TextRef.AndroidRes(app.aaps.pump.dana.R.string.danar_disablebolusblock)
+                DanaStrings.danar_disablebolusblock
             )
         }
         aapsLogger.debug(LTag.PUMPCOMM, "Pump suspended: " + danaPump.pumpSuspended)

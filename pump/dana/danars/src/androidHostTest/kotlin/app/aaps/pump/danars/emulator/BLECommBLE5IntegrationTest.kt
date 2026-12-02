@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
@@ -35,6 +36,7 @@ import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
 /**
@@ -71,6 +73,8 @@ class BLECommBLE5IntegrationTest : TestBase() {
     fun setup() {
         whenever(rh.gs(anyInt())).thenReturn("test")
         whenever(rh.gs(anyInt(), anyVararg())).thenReturn("test")
+        doReturn("test").whenever(rh).gs(any<TextRef>())
+        doReturn("test").whenever(rh).gs(any<TextRef>(), anyVararg())
         whenever(preferences.get(any<DanaStringNonKey>())).thenReturn("")
         whenever(preferences.get(any<StringComposedNonPreferenceKey>(), any())).thenReturn("")
         whenever(preferences.get(DanaStringNonKey.Password)).thenReturn("0000")

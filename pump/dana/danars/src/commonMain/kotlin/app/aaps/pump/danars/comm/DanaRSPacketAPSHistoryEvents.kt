@@ -2,28 +2,29 @@ package app.aaps.pump.danars.comm
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
+import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.dana.DanaPump
-import app.aaps.core.interfaces.pump.PumpSuspendSync
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
-import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
+import kotlinx.datetime.TimeZone
 import kotlin.math.abs
 
 @Inject
@@ -31,7 +32,7 @@ open class DanaRSPacketAPSHistoryEvents(
     private val aapsLogger: AAPSLogger,
     private val dateUtil: DateUtil,
     private val rxBus: RxBus,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val danaPump: DanaPump,
     private val detailedBolusInfoStorage: DetailedBolusInfoStorage,
     private val temporaryBasalStorage: TemporaryBasalStorage,
@@ -79,28 +80,9 @@ open class DanaRSPacketAPSHistoryEvents(
         messageBuffer = arrayListOf()
     }
 
-    override fun getRequestParams(): ByteArray {
-        val date =
-            if (danaPump.usingUTC) DateTime(from).withZone(DateTimeZone.UTC)
-            else DateTime(from)
-        val request = ByteArray(6)
-        if (from == 0L) {
-            request[0] = 0
-            request[1] = 1
-            request[2] = 1
-            request[3] = 0
-            request[4] = 0
-            request[5] = 0
-        } else {
-            request[0] = (date.year - 2000 and 0xff).toByte()
-            request[1] = (date.monthOfYear and 0xff).toByte()
-            request[2] = (date.dayOfMonth and 0xff).toByte()
-            request[3] = (date.hourOfDay and 0xff).toByte()
-            request[4] = (date.minuteOfHour and 0xff).toByte()
-            request[5] = (date.secondOfMinute and 0xff).toByte()
-        }
-        return request
-    }
+    override fun getRequestParams(): ByteArray =
+        if (from == 0L) byteArrayOf(0, 1, 1, 0, 0, 0)
+        else timeBytes(from, if (danaPump.usingUTC) TimeZone.UTC else SystemTimeZone.current())
 
     override fun handleMessage(data: ByteArray) {
         val recordCode = intFromBuff(data, 0, 1).toByte()
@@ -471,7 +453,7 @@ open class DanaRSPacketAPSHistoryEvents(
             }
         }
         if (datetime > danaPump.lastEventTimeLoaded) danaPump.lastEventTimeLoaded = datetime
-        rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.processinghistory), status)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(InterfacesStrings.confirmation_line, rh.gs(DanaStrings.processinghistory), status)))
     }
 
     override val friendlyName: String = "APS_HISTORY_EVENTS"

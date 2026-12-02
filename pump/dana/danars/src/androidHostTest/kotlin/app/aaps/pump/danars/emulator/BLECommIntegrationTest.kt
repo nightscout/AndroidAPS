@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
@@ -59,6 +60,7 @@ import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
 /**
@@ -101,6 +103,8 @@ class BLECommIntegrationTest : TestBase() {
         // Mock basics
         whenever(rh.gs(anyInt())).thenReturn("test")
         whenever(rh.gs(anyInt(), anyVararg())).thenReturn("test")
+        doReturn("test").whenever(rh).gs(any<TextRef>())
+        doReturn("test").whenever(rh).gs(any<TextRef>(), anyVararg())
         whenever(preferences.get(any<DanaStringNonKey>())).thenReturn("")
         whenever(preferences.get(any<StringComposedNonPreferenceKey>(), any())).thenReturn("")
         // Pump password "0000" matches emulator default
@@ -396,7 +400,7 @@ class BLECommIntegrationTest : TestBase() {
         bleComm.sendMessage(startPacket)
 
         // Stop the bolus
-        val stopPacket = DanaRSPacketBolusSetStepBolusStop(aapsLogger, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), rh, danaPump)
+        val stopPacket = DanaRSPacketBolusSetStepBolusStop(aapsLogger, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), danaPump)
         bleComm.sendMessage(stopPacket)
 
         assertThat(stopPacket.isReceived).isTrue()

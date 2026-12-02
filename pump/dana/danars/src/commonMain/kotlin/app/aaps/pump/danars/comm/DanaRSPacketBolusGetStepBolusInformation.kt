@@ -1,5 +1,6 @@
 package app.aaps.pump.danars.comm
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -7,8 +8,16 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
-import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.offsetAt
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 @Inject
 class DanaRSPacketBolusGetStepBolusInformation(
@@ -33,9 +42,15 @@ class DanaRSPacketBolusGetStepBolusInformation(
             // today, so a time after now is from yesterday. A few minutes after now still means today: the pump
             // clock can run a little ahead of the phone until AAPS sets it.
             val now = dateUtil.now()
-            val zone = if (danaPump.usingUTC) DateTimeZone.UTC else DateTimeZone.getDefault()
-            val today = DateTime(now, zone).withTime(hours, minutes, 0, 0)
-            danaPump.lastBolusTime = if (today.millis > now + T.mins(5).msecs()) today.minusDays(1).millis else today.millis
+            val zone = if (danaPump.usingUTC) TimeZone.UTC else SystemTimeZone.current()
+            val date = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date
+            val today = atTime(date, hours, minutes, zone, prefer = now)
+            danaPump.lastBolusTime =
+                if (today > now + T.mins(5).msecs()) {
+                    // The time of day of today's value, a day earlier, as joda's minusDays gave it
+                    val todayLocal = Instant.fromEpochMilliseconds(today).toLocalDateTime(zone)
+                    atTime(date.minus(1, DateTimeUnit.DAY), todayLocal.hour, todayLocal.minute, zone, prefer = null)
+                } else today
             danaPump.lastBolusAmount = intFromBuff(data, 6, 2) / 100.0
         } else {
             // A pump that never gave a bolus sends FF FF as time, and the amount bytes are not valid
@@ -52,6 +67,18 @@ class DanaRSPacketBolusGetStepBolusInformation(
         aapsLogger.debug(LTag.PUMPCOMM, "Last bolus amount: " + danaPump.lastBolusAmount)
         aapsLogger.debug(LTag.PUMPCOMM, "Max bolus: " + danaPump.maxBolus + " U")
         aapsLogger.debug(LTag.PUMPCOMM, "Bolus step: " + danaPump.bolusStep + " U")
+    }
+
+    /**
+     * [hours]:[minutes] on [date] in [zone], as joda gave it. In the hour that comes twice when the clock goes back, the
+     * one with the offset of [prefer] when it has one (today's time keeps the offset of now), else the first. In the gap
+     * when the clock goes forward, the time moves forward by the gap.
+     */
+    private fun atTime(date: LocalDate, hours: Int, minutes: Int, zone: TimeZone, prefer: Long?): Long {
+        val local = LocalDateTime(date, LocalTime(hours, minutes))
+        val withPreferredOffset = prefer?.let { local.toInstant(zone.offsetAt(Instant.fromEpochMilliseconds(it))) }
+        val instant = if (withPreferredOffset != null && withPreferredOffset.toLocalDateTime(zone) == local) withPreferredOffset else local.toInstant(zone)
+        return instant.toEpochMilliseconds()
     }
 
     override val friendlyName: String = "BOLUS__GET_STEP_BOLUS_INFORMATION"

@@ -18,15 +18,7 @@ class DanaRsPacketOptionGetPumpUTCAndTimeZoneTest : DanaRSTestBase() {
         return array
     }
 
-    private fun withDefaultZone(id: String, block: () -> Unit) {
-        val defaultZone = DateTimeZone.getDefault()
-        try {
-            DateTimeZone.setDefault(DateTimeZone.forID(id))
-            block()
-        } finally {
-            DateTimeZone.setDefault(defaultZone)
-        }
-    }
+    private fun withDefaultZone(id: String, block: () -> Unit) = inTimeZone(id, block)
 
     @Test
     fun pumpClockIsReadAsUtc() {

@@ -1,10 +1,19 @@
 package app.aaps.pump.danars.comm
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.pump.danars.encryption.BleEncryption
-import org.joda.time.DateTimeZone
-import org.joda.time.LocalDate
-import org.joda.time.LocalDateTime
-import java.nio.charset.StandardCharsets
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.number
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 open class DanaRSPacket {
 
@@ -40,11 +49,7 @@ open class DanaRSPacket {
 
     open val friendlyName: String = "UNKNOWN_PACKET"
 
-    protected fun getBytes(data: ByteArray, srcStart: Int, srcLength: Int): ByteArray {
-        val ret = ByteArray(srcLength)
-        System.arraycopy(data, srcStart, ret, 0, srcLength)
-        return ret
-    }
+    protected fun getBytes(data: ByteArray, srcStart: Int, srcLength: Int): ByteArray = data.copyOfRange(srcStart, srcStart + srcLength)
 
     /** Start of a local date from the pump. Where the clock changes at midnight, the day starts at the first time that exists. */
     fun dateFromBuff(buff: ByteArray, offset: Int): Long =
@@ -52,7 +57,7 @@ open class DanaRSPacket {
             2000 + byteArrayToInt(getBytes(buff, offset, 1)),
             byteArrayToInt(getBytes(buff, offset + 1, 1)),
             byteArrayToInt(getBytes(buff, offset + 2, 1))
-        ).toDateTimeAtStartOfDay().millis
+        ).atStartOfDayIn(SystemTimeZone.current()).toEpochMilliseconds()
 
     protected fun byteArrayToInt(b: ByteArray): Int =
         when (b.size) {
@@ -68,7 +73,6 @@ open class DanaRSPacket {
      * The pump sends such records, for example all zero (#5169) or corrupted BLE data (hour 190).
      * The callers skip a record with time 0.
      */
-    @Synchronized
     fun dateTimeSecFromBuff(buff: ByteArray, offset: Int): Long {
         val year = 2000 + intFromBuff(buff, offset, 1)
         val month = intFromBuff(buff, offset + 1, 1)
@@ -98,11 +102,7 @@ open class DanaRSPacket {
             else -> -1
         }
 
-    fun stringFromBuff(buff: ByteArray, offset: Int, length: Int): String {
-        val stringBuff = ByteArray(length)
-        System.arraycopy(buff, offset, stringBuff, 0, length)
-        return String(stringBuff, StandardCharsets.UTF_8)
-    }
+    fun stringFromBuff(buff: ByteArray, offset: Int, length: Int): String = buff.copyOfRange(offset, offset + length).decodeToString()
 
     companion object {
 
@@ -115,31 +115,44 @@ open class DanaRSPacket {
             hour in 0..23 && minute in 0..59 && second in 0..59
 
         fun isValidDateTime(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Boolean =
-            month in 1..12 && day in 1..LocalDate(year, month, 1).dayOfMonth().maximumValue && isValidTime(hour, minute, second)
+            month in 1..12 && day in 1..daysInMonth(year, month) && isValidTime(hour, minute, second)
+
+        private fun daysInMonth(year: Int, month: Int): Int = LocalDate(year, month, 1).plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1)).day
 
         /**
          * A local time from a pump that keeps local time, in the time zone of the phone.
          *
-         * When the clock goes forward, the hour in the daylight saving gap does not exist on the phone and Joda
-         * throws. The pump clock has not moved yet and is behind by the gap, so the next hour is used. The same
-         * rule for the pump clock and the history keeps them in step until AAPS sets the pump clock.
+         * When the clock goes forward, the hour in the daylight saving gap does not exist on the phone. The pump clock
+         * has not moved yet and is behind by the gap, so the next hour is used. The same rule for the pump clock and the
+         * history keeps them in step until AAPS sets the pump clock. A time in the gap is the one that does not come
+         * back as itself.
          */
         fun localTimeToMillis(local: LocalDateTime): Long {
-            val existing = if (DateTimeZone.getDefault().isLocalDateTimeGap(local)) local.plusHours(1) else local
-            return existing.toDateTime().millis
+            val zone = SystemTimeZone.current()
+            val inGap = local.toInstant(zone).toLocalDateTime(zone) != local
+            val existing = if (inGap) local.toInstant(TimeZone.UTC).plus(1.hours).toLocalDateTime(TimeZone.UTC) else local
+            return existing.toInstant(zone).toEpochMilliseconds()
         }
 
-        fun asciiStringFromBuff(buff: ByteArray, offset: Int, length: Int): String {
-            val stringBuff = ByteArray(length)
-            System.arraycopy(buff, offset, stringBuff, 0, length)
-            return String(stringBuff, StandardCharsets.UTF_8)
+        /** [time] as the pump takes it, in [zone]: year - 2000, month, day, hour, minute, second. */
+        fun timeBytes(time: Long, zone: TimeZone): ByteArray {
+            val date = Instant.fromEpochMilliseconds(time).toLocalDateTime(zone)
+            return byteArrayOf(
+                (date.year - 2000 and 0xff).toByte(), (date.month.number and 0xff).toByte(), (date.day and 0xff).toByte(),
+                (date.hour and 0xff).toByte(), (date.minute and 0xff).toByte(), (date.second and 0xff).toByte()
+            )
         }
+
+        fun asciiStringFromBuff(buff: ByteArray, offset: Int, length: Int): String = buff.copyOfRange(offset, offset + length).decodeToString()
+
+        /** [value] in upper-case hex with at least [digits] digits, as `"%0<digits>X".format(value)` gave it. */
+        fun hex(value: Int, digits: Int = 2): String = value.toString(16).uppercase().padStart(digits, '0')
 
         fun toHexString(buff: ByteArray?): String {
             if (buff == null) return "null"
             val sb = StringBuilder()
             for ((count, element) in buff.withIndex()) {
-                sb.append(String.format("%02X ", element))
+                sb.append(hex(element.toInt() and 0xFF)).append(' ')
                 if ((count + 1) % 4 == 0) sb.append(" ")
             }
             return sb.toString()
@@ -153,7 +166,7 @@ open class DanaRSPacket {
                 hexChars[j * 2] = hexArray[v ushr 4]
                 hexChars[j * 2 + 1] = hexArray[v and 0x0F]
             }
-            return String(hexChars)
+            return hexChars.concatToString()
         }
 
         fun hexToBytes(s: String): ByteArray {
@@ -161,8 +174,8 @@ open class DanaRSPacket {
             val data = ByteArray(len / 2)
             var i = 0
             while (i < len) {
-                data[i / 2] = ((Character.digit(s[i], 16) shl 4)
-                    + Character.digit(s[i + 1], 16)).toByte()
+                // -1 for a character that is no hex digit, as Character.digit gave it
+                data[i / 2] = (((s[i].digitToIntOrNull(16) ?: -1) shl 4) + (s[i + 1].digitToIntOrNull(16) ?: -1)).toByte()
                 i += 2
             }
             return data

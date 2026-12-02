@@ -1,11 +1,11 @@
 package app.aaps.pump.danars.comm
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
-import org.joda.time.DateTime
 
 @Inject
 class DanaRSPacketOptionSetPumpTime(
@@ -26,17 +26,7 @@ class DanaRSPacketOptionSetPumpTime(
         aapsLogger.debug(LTag.PUMPCOMM, "Setting pump time " + dateUtil.dateAndTimeAndSecondsString(time))
     }
 
-    override fun getRequestParams(): ByteArray {
-        val date = DateTime(time)
-        val request = ByteArray(6)
-        request[0] = (date.year - 2000 and 0xff).toByte()
-        request[1] = (date.monthOfYear and 0xff).toByte()
-        request[2] = (date.dayOfMonth and 0xff).toByte()
-        request[3] = (date.hourOfDay and 0xff).toByte()
-        request[4] = (date.minuteOfHour and 0xff).toByte()
-        request[5] = (date.secondOfMinute and 0xff).toByte()
-        return request
-    }
+    override fun getRequestParams(): ByteArray = timeBytes(time, SystemTimeZone.current())
 
     override fun handleMessage(data: ByteArray) {
         val result = intFromBuff(data, 0, 1)

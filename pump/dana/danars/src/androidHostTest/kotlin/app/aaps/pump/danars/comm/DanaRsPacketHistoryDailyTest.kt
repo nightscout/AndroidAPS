@@ -23,10 +23,8 @@ class DanaRsPacketHistoryDailyTest : DanaRSTestBase() {
 
     /** A daily total has only a date. Where the clock goes forward at midnight, that midnight does not exist */
     @Test fun dailyTotalOnTheDayTheClockChangesAtMidnightIsRead() {
-        val defaultZone = DateTimeZone.getDefault()
-        try {
+        inTimeZone("America/Havana") {
             val havana = DateTimeZone.forID("America/Havana")
-            DateTimeZone.setDefault(havana)
             // Cuba moved the clock from 00:00 to 01:00 on 2026-03-08. A past date on purpose: the rules for
             // future years change with the time zone data (joda-time 2.15.1 dropped the change of March 2027).
             assertThat(havana.isLocalDateTimeGap(LocalDateTime(2026, 3, 8, 0, 0))).isTrue()
@@ -36,8 +34,6 @@ class DanaRsPacketHistoryDailyTest : DanaRSTestBase() {
             packet.handleMessage(byteArrayOf(0xB2.toByte(), 0x14, 0x03, 26, 3, 8, 0, 0, 0, 0, 0, 0))
 
             assertThat(packet.danaRHistoryRecord.timestamp).isEqualTo(DateTime(2026, 3, 8, 1, 0, 0, havana).millis)
-        } finally {
-            DateTimeZone.setDefault(defaultZone)
         }
     }
 }

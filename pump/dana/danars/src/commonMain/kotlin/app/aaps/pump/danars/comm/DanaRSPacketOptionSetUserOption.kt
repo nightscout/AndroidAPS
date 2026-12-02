@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.danars.encryption.BleEncryption
 import dev.zacsweers.metro.Inject
+import kotlin.time.Clock
 
 @Inject
 class DanaRSPacketOptionSetUserOption(
@@ -25,7 +26,7 @@ class DanaRSPacketOptionSetUserOption(
         val options = danaPump.userOptionsForWrite().also { written = it }
         aapsLogger.debug(
             LTag.PUMPCOMM,
-            "UserOptions:" + (System.currentTimeMillis() - danaPump.lastConnection) / 1000 + " s ago"
+            "UserOptions:" + (Clock.System.now().toEpochMilliseconds() - danaPump.lastConnection) / 1000 + " s ago"
                 + "\n" + options
                 + "\ncannulaVolume:" + danaPump.cannulaVolume
                 + "\nrefillAmount:" + danaPump.refillAmount
