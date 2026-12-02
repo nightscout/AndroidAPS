@@ -1,8 +1,5 @@
 package app.aaps.pump.danars.di
 
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
-import android.content.Context
 import app.aaps.pump.danars.comm.DanaRSPacket
 import app.aaps.pump.danars.comm.DanaRSPacketNotifyAlarm
 import app.aaps.pump.danars.comm.DanaRSPacketNotifyDeliveryComplete
@@ -14,7 +11,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 
 /**
- * The DanaRS command set and the Bluetooth adapter, on Metro. Was `DanaRSModule` + `DanaRSCommModule`.
+ * The DanaRS command set, on Metro. Was `DanaRSModule` + `DanaRSCommModule`.
  * Only packets which are not a response to a sent packet belong here.
  */
 @ContributesTo(AppScope::class)
@@ -29,8 +26,4 @@ object DanaRSBindings {
         notifyMissedBolusAlarm: DanaRSPacketNotifyMissedBolusAlarm
     ): Set<@JvmSuppressWildcards DanaRSPacket> =
         setOf(notifyAlarm, notifyDeliveryComplete, notifyDeliveryRateDisplay, notifyMissedBolusAlarm)
-
-    @Provides
-    fun providesBluetoothAdapter(context: Context): BluetoothAdapter? =
-        (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?)?.adapter
 }

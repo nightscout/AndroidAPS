@@ -97,19 +97,13 @@ class DanaRsEmulatorPumpTest {
 
         // setPluginEnabledBlocking (@TestOnly) runs onStart via runBlocking, unlike
         // setPluginEnabled/performPluginSwitch which launch it on pluginScope. onStart is what
-        // binds DanaRSService.
+        // gives the plugin its DanaRSService.
         danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, true)
         // Loads mDeviceAddress/mDeviceName from the preferences seeded above.
         danaRSPlugin.changePump()
 
-        // bindService is asynchronous: Android creates DanaRSService on the main looper. Its onCreate
-        // injects through BaseTestApp, which routes to the *current test's* graph. If the test method finished first, the test rule
-        // would already have torn that component down and the service would crash the process with
-        // "The component was not created". So block here until the service is actually up, keeping
-        // its whole lifetime inside the component's.
-        //
-        // There is no "service bound" signal on the plugin, so drive connect() until it takes
-        // effect: it is a no-op while danaRSService is null.
+        // connect() does nothing while the plugin has no service. onStart gave it one, so this
+        // passes at once: it checks that the plugin has its service and starts a connection.
         serviceBound = awaitTrue(BIND_TIMEOUT) {
             danaRSPlugin.connect("e2e bind")
             danaRSPlugin.isConnecting() || danaRSPlugin.isConnected()
@@ -170,7 +164,8 @@ class DanaRsEmulatorPumpTest {
         // from a thread that has nothing to do with it. sendResponse drops them once disconnected;
         // this makes sure they are actually done before the component goes.
         runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
-        // Unbind before the component dies — see the note in setUp. onStop calls unbindService.
+        // Stop the driver before the component dies: onStop drops its service, so nothing of this
+        // test's graph talks to the pump after the test.
         runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
         // SharedPreferences outlive the graph, so don't leave sibling instrumented tests
         // in this process believing a Dana pump is configured.
