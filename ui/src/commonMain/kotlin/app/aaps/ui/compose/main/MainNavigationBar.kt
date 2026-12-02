@@ -22,11 +22,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.ui.compose.AapsTheme
+import app.aaps.core.ui.compose.LABEL_MAX_FONT_SCALE
+import app.aaps.core.ui.compose.LimitFontScale
 import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.icons.IcAutomation
 import app.aaps.core.ui.compose.icons.Pump
@@ -93,7 +96,7 @@ fun MainNavigationBar(
                         modifier = Modifier.size(24.dp)
                     )
                 },
-                label = { Text(text = stringResource(CoreUiStrings.treatments), textAlign = TextAlign.Center) },
+                label = { NavLabel(stringResource(CoreUiStrings.treatments)) },
                 colors = navColors
             )
         }
@@ -112,7 +115,7 @@ fun MainNavigationBar(
                         modifier = Modifier.size(24.dp)
                     )
                 },
-                label = { Text(text = stringResource(CoreUiStrings.scenes), textAlign = TextAlign.Center) },
+                label = { NavLabel(stringResource(CoreUiStrings.scenes)) },
                 colors = navColors
             )
         }
@@ -127,7 +130,7 @@ fun MainNavigationBar(
                     contentDescription = stringResource(CoreUiStrings.manage)
                 )
             },
-            label = { Text(text = stringResource(CoreUiStrings.manage), textAlign = TextAlign.Center) },
+            label = { NavLabel(stringResource(CoreUiStrings.manage)) },
             colors = navColors
         )
 
@@ -149,7 +152,7 @@ fun MainNavigationBar(
                         )
                     }
                 },
-                label = { Text(text = label, textAlign = TextAlign.Center) },
+                label = { NavLabel(label) },
                 colors = navColors
             )
         }
@@ -190,7 +193,7 @@ fun MainNavigationBar(
                         )
                     }
                 },
-                label = { Text(text = label, textAlign = TextAlign.Center) },
+                label = { NavLabel(label) },
                 colors = navColors
             )
         }
@@ -211,7 +214,10 @@ fun MainNavigationBar(
                                 Badge(
                                     containerColor = AapsTheme.generalColors.statusWarning,
                                     contentColor = Color.Black
-                                ) { Text(text = objectivesProgressText) }
+                                ) {
+                                    // Over the icon, so it grows no more than the label below
+                                    LimitFontScale(LABEL_MAX_FONT_SCALE) { Text(text = objectivesProgressText) }
+                                }
                             } else {
                                 Badge(
                                     containerColor = AapsTheme.generalColors.statusWarning,
@@ -227,7 +233,7 @@ fun MainNavigationBar(
                         )
                     }
                 },
-                label = { Text(text = label, textAlign = TextAlign.Center) },
+                label = { NavLabel(label) },
                 colors = navColors
             )
         }
@@ -250,7 +256,7 @@ fun MainNavigationBar(
                         )
                     }
                 },
-                label = { Text(text = stringResource(UiStrings.loop_accept_nav_label), textAlign = TextAlign.Center) },
+                label = { NavLabel(stringResource(UiStrings.loop_accept_nav_label)) },
                 colors = navColors
             )
         }
@@ -270,13 +276,25 @@ fun MainNavigationBar(
                         )
                     }
                 },
-                label = { Text(text = stringResource(UiStrings.permission_nav_label), textAlign = TextAlign.Center) },
+                label = { NavLabel(stringResource(UiStrings.permission_nav_label)) },
                 colors = navColors.copy(
                     unselectedIconColor = MaterialTheme.colorScheme.error,
                     unselectedTextColor = MaterialTheme.colorScheme.error,
                 )
             )
         }
+    }
+}
+
+/**
+ * The label under a button: one line, and it grows with the system font only up to
+ * [LABEL_MAX_FONT_SCALE]. At the largest system font the labels broke inside the word ("Treatm / ents").
+ * A label that is still too long for its button ends with "…"; a screen reader still gets the whole word.
+ */
+@Composable
+private fun NavLabel(text: String) {
+    LimitFontScale(LABEL_MAX_FONT_SCALE) {
+        Text(text = text, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
