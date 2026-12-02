@@ -4,9 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,6 +70,12 @@ fun RunningModeChip(
     sceneManaged: Boolean = false,
     smbEnabled: Boolean = false,
     enabled: Boolean = true,
+    /**
+     * Shows [text], the mode's name, after the icon, and lets the chip take the width it is given. For
+     * the compact overview, where the chip has a whole row: a word reads better than an icon alone at a
+     * large font, and the whole row is the tap target.
+     */
+    showText: Boolean = false,
     onClick: () -> Unit = {}
 ) {
     val iconColor = mode?.toColor() ?: MaterialTheme.colorScheme.onSurfaceVariant
@@ -91,24 +97,25 @@ fun RunningModeChip(
             shape = RoundedCornerShape(AapsSpacing.chipCornerRadius),
             color = containerColor,
             modifier = modifier
-                .height(AapsSpacing.chipHeight * LocalAapsScale.current)
+                // A least height, not a fixed one: with a large font the time left is taller than the chip
+                .heightIn(min = AapsSpacing.chipHeight * LocalAapsScale.current)
         ) {
             Box(
                 modifier = Modifier
-                    .width(IntrinsicSize.Max)
-                    .fillMaxHeight()
-                    .chipShade(progress)
+                    .then(if (showText) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
+                    .chipShade(progress),
+                contentAlignment = Alignment.CenterStart
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .fillMaxHeight()
                         .padding(start = AapsSpacing.medium, end = AapsSpacing.small, top = AapsSpacing.small, bottom = AapsSpacing.small)
                 ) {
                     Box(modifier = Modifier.size(AapsSpacing.chipIconSize)) {
                         Icon(
                             imageVector = mode?.toIcon() ?: IcQuestion,
-                            contentDescription = text,
+                            // With the name shown, the icon would only say it a second time
+                            contentDescription = if (showText) null else text,
                             tint = iconColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -124,6 +131,16 @@ fun RunningModeChip(
                                     .semantics { contentDescription = smbLabel }
                             )
                         }
+                    }
+                    if (showText) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(start = AapsSpacing.medium)
+                        )
                     }
                     if (remaining.isNotEmpty()) {
                         Text(

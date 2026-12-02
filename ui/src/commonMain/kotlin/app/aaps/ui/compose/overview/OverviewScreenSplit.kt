@@ -1,7 +1,7 @@
 package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -124,15 +124,20 @@ fun OverviewScreenSplit(
         ) {
             // Left column — BG + chips + status + NS card, own scroll. The menu button lies over its top left
             // corner while the bars are hidden, fixed, not scrolling with the column
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
             ) {
+                // The same rule as in portrait, for the width of this column: with a large font BG goes
+                // above the chips. This column scrolls with BG in it, so it goes back to the top on return.
+                val compact = isCompactHeader(maxWidth)
+                val scrollState = rememberScrollState()
+                ScrollToTopOnStart(scrollState, enabled = true)
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(end = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -140,53 +145,48 @@ fun OverviewScreenSplit(
                     // landscape, a small window), and the clock row took about a fifth of that height for a time
                     // the status bar already shows, and pushed BG down. At the top of the row, as in portrait:
                     // BG is the first thing on the screen.
-                    Row(
+                    OverviewHeader(
+                        compact = compact,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        bg = {
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,
                                 timeAgoText = bgInfoState.timeAgoText,
                                 updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
                             )
                         }
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp)
-                        ) {
-                            OverviewChipsColumn(
-                                runningMode = runningMode,
-                                runningModeText = runningModeText,
-                                runningModeRemaining = runningModeRemaining,
-                                runningModeProgress = runningModeProgress,
-                                runningModeSceneManaged = runningModeSceneManaged,
-                                smbEnabled = smbEnabled,
-                                profileName = profileName,
-                                isProfileModified = isProfileModified,
-                                profileProgress = profileProgress,
-                                profileSceneManaged = profileSceneManaged,
-                                tempTargetText = tempTargetText,
-                                tempTargetState = tempTargetState,
-                                tempTargetProgress = tempTargetProgress,
-                                tempTargetReason = tempTargetReason,
-                                tempTargetSceneManaged = tempTargetSceneManaged,
-                                tbrState = tbrState,
-                                tbrText = tbrText,
-                                tbrProgress = tbrProgress,
-                                iobUiState = iobUiState,
-                                cobUiState = cobUiState,
-                                sensitivityUiState = sensitivityUiState,
-                                onNavigate = onNavigate,
-                                onTbrChipClick = onTbrChipClick,
-                                onIobChipClick = onIobChipClick,
-                                commandsAllowed = commandsAllowed
-                            )
-                        }
+                    ) { chipsCompact, chipsModifier ->
+                        OverviewChipsColumn(
+                            runningMode = runningMode,
+                            runningModeText = runningModeText,
+                            runningModeRemaining = runningModeRemaining,
+                            runningModeProgress = runningModeProgress,
+                            runningModeSceneManaged = runningModeSceneManaged,
+                            smbEnabled = smbEnabled,
+                            profileName = profileName,
+                            isProfileModified = isProfileModified,
+                            profileProgress = profileProgress,
+                            profileSceneManaged = profileSceneManaged,
+                            tempTargetText = tempTargetText,
+                            tempTargetState = tempTargetState,
+                            tempTargetProgress = tempTargetProgress,
+                            tempTargetReason = tempTargetReason,
+                            tempTargetSceneManaged = tempTargetSceneManaged,
+                            tbrState = tbrState,
+                            tbrText = tbrText,
+                            tbrProgress = tbrProgress,
+                            iobUiState = iobUiState,
+                            cobUiState = cobUiState,
+                            sensitivityUiState = sensitivityUiState,
+                            onNavigate = onNavigate,
+                            onTbrChipClick = onTbrChipClick,
+                            onIobChipClick = onIobChipClick,
+                            commandsAllowed = commandsAllowed,
+                            compact = chipsCompact,
+                            modifier = chipsModifier
+                        )
                     }
 
                     // On a client, the client status card comes before the status lights

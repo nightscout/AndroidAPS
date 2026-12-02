@@ -20,6 +20,7 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.overview.chips.CobUiState
 import app.aaps.ui.compose.overview.chips.IobCobChipsRow
+import app.aaps.ui.compose.overview.chips.IobCobTiles
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.chips.ProfileChip
 import app.aaps.ui.compose.overview.chips.RunningModeChip
@@ -56,12 +57,24 @@ fun OverviewChipsColumn(
     // The command chips (running mode / profile / temp target) open mutating screens — their click is disabled on an
     // unpaired client (same MASTER_OR_PAIRED_CLIENT gate as nav/Manage), while the chip stays visible as status.
     commandsAllowed: Boolean = true,
+    /**
+     * BG is above the chips, not beside them, see `isCompactHeader`. Then IOB and COB come first, as big
+     * tiles, and the running mode (with its name) and the profile get a whole row each.
+     */
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) AapsSpacing.small else 2.dp)
     ) {
+        if (compact) {
+            IobCobTiles(
+                iobUiState = iobUiState,
+                cobUiState = cobUiState,
+                onIobChipClick = onIobChipClick
+            )
+        }
         NarrowChips(
             runningMode = runningMode,
             runningModeText = runningModeText,
@@ -83,13 +96,16 @@ fun OverviewChipsColumn(
             tbrProgress = tbrProgress,
             onNavigate = onNavigate,
             onTbrChipClick = onTbrChipClick,
-            commandsAllowed = commandsAllowed
+            commandsAllowed = commandsAllowed,
+            compact = compact
         )
-        IobCobChipsRow(
-            iobUiState = iobUiState,
-            cobUiState = cobUiState,
-            onIobChipClick = onIobChipClick
-        )
+        if (!compact) {
+            IobCobChipsRow(
+                iobUiState = iobUiState,
+                cobUiState = cobUiState,
+                onIobChipClick = onIobChipClick
+            )
+        }
         SensitivityChipBlock(
             state = sensitivityUiState,
             modifier = Modifier.fillMaxWidth()
@@ -119,23 +135,25 @@ private fun NarrowChips(
     tbrProgress: Float = 0f,
     onNavigate: (NavigationRequest) -> Unit,
     onTbrChipClick: () -> Unit,
-    commandsAllowed: Boolean
+    commandsAllowed: Boolean,
+    compact: Boolean
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (runningModeText.isNotEmpty()) {
-            RunningModeChip(
-                mode = runningMode,
-                text = runningModeText,
-                progress = runningModeProgress,
-                remaining = runningModeRemaining,
-                sceneManaged = runningModeSceneManaged,
-                smbEnabled = smbEnabled,
-                enabled = commandsAllowed && LocalClientRole.current.allows(ElementType.RUNNING_MODE.role),
-                onClick = { onNavigate(NavigationRequest.Element(ElementType.RUNNING_MODE)) }
-            )
-        }
+    val runningModeEnabled = commandsAllowed && LocalClientRole.current.allows(ElementType.RUNNING_MODE.role)
+    val runningModeChip: @Composable (Modifier) -> Unit = { chipModifier ->
+        RunningModeChip(
+            mode = runningMode,
+            text = runningModeText,
+            progress = runningModeProgress,
+            remaining = runningModeRemaining,
+            sceneManaged = runningModeSceneManaged,
+            smbEnabled = smbEnabled,
+            enabled = runningModeEnabled,
+            showText = compact,
+            onClick = { onNavigate(NavigationRequest.Element(ElementType.RUNNING_MODE)) },
+            modifier = chipModifier
+        )
+    }
+    val profileChip: @Composable (Modifier) -> Unit = { chipModifier ->
         ProfileChip(
             profileName = profileName.ifEmpty { stringResource(CoreUiStrings.no_profile_set) },
             isModified = isProfileModified,
@@ -143,10 +161,23 @@ private fun NarrowChips(
             onClick = { onNavigate(NavigationRequest.Element(ElementType.PROFILE_MANAGEMENT)) },
             sceneManaged = profileSceneManaged,
             isNoProfile = profileName.isEmpty(),
+            maxLines = if (compact) 2 else 1,
             // Stays clickable even on an unpaired client: profile management opens read-only there,
             // so this is a view affordance, not a command one (unlike the running-mode / TT chips).
-            modifier = Modifier.weight(1f)
+            modifier = chipModifier
         )
+    }
+    if (compact) {
+        // A whole row each: a word and a big tap target
+        if (runningModeText.isNotEmpty()) runningModeChip(Modifier.fillMaxWidth())
+        profileChip(Modifier.fillMaxWidth())
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (runningModeText.isNotEmpty()) runningModeChip(Modifier)
+            profileChip(Modifier.weight(1f))
+        }
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,

@@ -1,12 +1,22 @@
 package app.aaps.ui.compose.main
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
@@ -14,6 +24,8 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginObjectives
 import app.aaps.ui.R
 import app.aaps.ui.UiStringIds
+import app.aaps.ui.compose.testing.textProblems
+import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -109,6 +121,45 @@ class MainNavigationBarTest {
 
         compose.onAllNodes(hasStateDescription(actionNeeded)).assertCountEquals(0)
         compose.onAllNodes(hasAnyStateDescription()).assertCountEquals(0)
+    }
+
+    /**
+     * Every label stays whole on one line, at every width a phone or a tablet gives the bar and at every
+     * font. At the largest system font they broke inside the word ("Treatm / ents"); now they grow only to
+     * 1.3 times, and a label still too long ends with "…".
+     */
+    @Test
+    @Config(qualifiers = "w900dp-h400dp")
+    fun labelsAreNeverBrokenAtAnyWidthOrFont() {
+        var window by mutableStateOf(320 to 1f)
+        compose.setContent {
+            val (widthDp, fontScale) = window
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                MaterialTheme {
+                    Box(Modifier.requiredWidth(widthDp.dp)) {
+                        // Five buttons, the most a master shows at a time
+                        MainNavigationBar(
+                            onManageClick = {},
+                            onTreatmentClick = {},
+                            automationTotal = 3,
+                            objectivesSetupPlugin = objectivesPlugin(),
+                            objectivesProgressText = "9/10",
+                            objectivesProgressDescription = objectivesProgress,
+                            loopActionAvailable = true
+                        )
+                    }
+                }
+            }
+        }
+        val problems = mutableListOf<String>()
+        for (fontScale in listOf(1f, 1.3f, 2f)) {
+            for (widthDp in 320..800 step 80) {
+                window = widthDp to fontScale
+                compose.waitForIdle()
+                problems += compose.textProblems("$widthDp dp, font $fontScale")
+            }
+        }
+        assertThat(problems).isEmpty()
     }
 
     private fun hasAnyStateDescription() = SemanticsMatcher("has a state description") { it.config.contains(SemanticsProperties.StateDescription) }

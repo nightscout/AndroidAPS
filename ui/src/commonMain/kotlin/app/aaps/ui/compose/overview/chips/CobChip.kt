@@ -32,6 +32,28 @@ import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.ui.compose.stringResource
 
 /**
+ * Blinks while carbs are required: the attention cue on the COB icon, in the chip and in the tile of the
+ * compact overview alike. Nothing when no carbs are required.
+ */
+@Composable
+internal fun Modifier.blinkWhileCarbsRequired(carbsReq: Int): Modifier =
+    if (carbsReq > 0) {
+        val infiniteTransition = rememberInfiniteTransition(label = "cobBlink")
+        val alphaState = infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 800),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "cobAlpha"
+        )
+        this.graphicsLayer { alpha = alphaState.value }
+    } else {
+        this
+    }
+
+/**
  * @see CobChipPreview
  * @see CobChipZeroPreview
  * @see CobChipBlinkingPreview
@@ -48,21 +70,6 @@ internal fun CobChip(
     // start of the text, and the required amount at the end stays cut off (#5322). Without carbs
     // required the default stays, so a normal COB text that does not fit does not scroll forever.
     val marqueeIterations = if (state.carbsReq > 0) Int.MAX_VALUE else MarqueeDefaults.Iterations
-    val iconAlphaModifier = if (state.carbsReq > 0) {
-        val infiniteTransition = rememberInfiniteTransition(label = "cobBlink")
-        val alphaState = infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 800),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "cobAlpha"
-        )
-        Modifier.graphicsLayer { alpha = alphaState.value }
-    } else {
-        Modifier
-    }
 
     // Name the whole chip, not the icon. state.text is only a bare value like "45 g", which says
     // nothing about what it measures. It goes on the Surface because the icon is dropped when the
@@ -93,7 +100,7 @@ internal fun CobChip(
                     tint = ElementType.COB.color(),
                     modifier = Modifier
                         .size(AapsSpacing.chipIconSize)
-                        .then(iconAlphaModifier)
+                        .blinkWhileCarbsRequired(state.carbsReq)
                 )
             }
             Text(

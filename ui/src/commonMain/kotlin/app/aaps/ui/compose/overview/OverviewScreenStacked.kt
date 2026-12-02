@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -105,9 +104,13 @@ fun OverviewScreenStacked(
     // all the state stays in view while the graphs are read. That needs height, see PINNED_LAYOUT_MIN_HEIGHT:
     // in a short window everything scrolls together. Measured outside the padding, so showing and hiding
     // the top bar does not switch it. Above them the version has its own line, so it is not drawn over BG.
+    // With the compact header (a large font) everything scrolls too: that header is tall, and pinned it
+    // left the graphs only a strip.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val pinned = maxHeight >= PINNED_LAYOUT_MIN_HEIGHT
+        val compact = isCompactHeader(maxWidth)
+        val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT
         val scrollState = rememberScrollState()
+        ScrollToTopOnStart(scrollState, enabled = !pinned)
         val graphs: @Composable () -> Unit = {
             GraphsSection(
                 graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
@@ -144,22 +147,19 @@ fun OverviewScreenStacked(
             eatReminderBanner()
             // Right under the version line and at the top of the row: BG is the first thing on the screen. The
             // chips column is taller than the circle, so bottom alignment pushed the circle down.
-            Row(
+            OverviewHeader(
+                compact = compact,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                bg = {
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,
                         timeAgoText = bgInfoState.timeAgoText,
                         updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
                     )
                 }
-
+            ) { chipsCompact, chipsModifier ->
                 OverviewChipsColumn(
                     runningMode = runningMode,
                     runningModeText = runningModeText,
@@ -186,9 +186,8 @@ fun OverviewScreenStacked(
                     onTbrChipClick = onTbrChipClick,
                     onIobChipClick = onIobChipClick,
                     commandsAllowed = commandsAllowed,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)
+                    compact = chipsCompact,
+                    modifier = chipsModifier
                 )
             }
 
