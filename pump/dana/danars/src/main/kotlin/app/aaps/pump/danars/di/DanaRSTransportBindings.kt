@@ -67,7 +67,7 @@ object DanaRSTransportBindings {
         return DanaRsEmulation(
             DanaRsPumpSide(
                 // The same pump after a test restarts the app: it runs on, as a real one would. The radio is new.
-                emulator = pumpEmulators.getOrCreate(PumpEmulator.KEY) { PumpEmulator() },
+                emulator = pumpEmulators.getOrCreate(PumpEmulator.KEY) { PumpEmulator(aapsLogger = aapsLogger) },
                 // It keeps its name too, as a real pump: the one a scan gave it, until a scan names it anew. The
                 // driver checks the pump with the name it was paired with, so a pump that forgot it never answers.
                 deviceName = preferences.get(DanaStringNonKey.EmulatorDeviceName).ifEmpty { DanaRsPumpSide.DEFAULT_NAME },

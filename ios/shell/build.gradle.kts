@@ -47,6 +47,7 @@ val migratedModules = listOf(
     ":pump:carelevo:emulator",
     ":pump:carelevo:protocol",
     ":pump:dana:common",
+    ":pump:dana:danars:emulator",
     ":pump:virtual",
     ":shared:clientbindings",
     ":shared:impl",

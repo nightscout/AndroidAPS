@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.pump.ble.GattServices
 import app.aaps.core.interfaces.pump.ble.PeripheralLink
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
+import kotlin.concurrent.Volatile
 
 /**
  * The Bluetooth front of the emulated Dana RS: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and connects to.

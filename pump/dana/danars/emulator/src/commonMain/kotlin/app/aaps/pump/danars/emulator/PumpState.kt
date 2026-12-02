@@ -1,13 +1,15 @@
 package app.aaps.pump.danars.emulator
 
 import app.aaps.pump.dana.emulator.HistoryEventStore
-import java.io.Serializable
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 
 /**
  * Mutable state of the emulated Dana RS pump.
  * Inspectable from tests for assertions. Saved whole for a test that kills the app, see `PumpEmulator.saveState`.
  */
-class PumpState : Serializable {
+@Serializable
+class PumpState {
 
     // History (shared with DanaR emulator)
     val historyStore = HistoryEventStore()
@@ -80,9 +82,9 @@ class PumpState : Serializable {
 
     /** The pump clock now. Setting it sets the pump clock, as the time commands do. */
     var pumpTimeMillis: Long
-        get() = System.currentTimeMillis() + clockOffsetMs
+        get() = Clock.System.now().toEpochMilliseconds() + clockOffsetMs
         set(value) {
-            clockOffsetMs = value - System.currentTimeMillis()
+            clockOffsetMs = value - Clock.System.now().toEpochMilliseconds()
         }
     var usingUTC: Boolean = false
     var zoneOffset: Int = 0
@@ -150,7 +152,8 @@ class PumpState : Serializable {
  * @param msPerStep time for one step, 0 for a whole bolus at once
  * @param link the link the start came on: the progress goes only there
  */
-class RunningBolus(val startedAt: Long, val amountHundredths: Int, val msPerStep: Long, var link: Int) : Serializable {
+@Serializable
+class RunningBolus(val startedAt: Long, val amountHundredths: Int, val msPerStep: Long, var link: Int) {
 
     /** Steps given and reported so far. */
     var stepsGiven = 0

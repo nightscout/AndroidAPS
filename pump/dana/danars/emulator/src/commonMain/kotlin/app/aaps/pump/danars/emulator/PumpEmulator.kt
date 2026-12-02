@@ -1,22 +1,34 @@
 package app.aaps.pump.danars.emulator
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.emulator.HistoryEvent
 import app.aaps.pump.dana.emulator.ReviewRecordCodes
 import app.aaps.pump.danars.encryption.BleEncryption
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -25,19 +37,19 @@ import kotlin.time.Instant
  * Receives decrypted command (opcode + params), processes it against [PumpState],
  * and returns response bytes (DATA portion only, starting at DATA_START).
  */
-class PumpEmulator(val state: PumpState = PumpState()) {
+class PumpEmulator(val state: PumpState = PumpState(), private val aapsLogger: AAPSLogger? = null) {
 
     /**
      * Callback for sending spontaneous pump-to-app messages.
      * Used for bolus delivery notifications and multi-response history events.
-     * Set by [DanaRsPumpSide].
+     * Set by [DanaRsPumpSide]. It may wait: what the pump sends by itself goes out after the answers.
      *
      * @param link the link the message belongs to, see [currentLink], or null for the link that is up now
      * @param type packet type (TYPE_NOTIFY for notifications, TYPE_RESPONSE for follow-up responses)
      * @param opCode the opcode
      * @param data the data bytes
      */
-    var onSpontaneousMessage: ((link: Int?, type: Int, opCode: Int, data: ByteArray) -> Unit)? = null
+    var onSpontaneousMessage: (suspend (link: Int?, type: Int, opCode: Int, data: ByteArray) -> Unit)? = null
 
     /** The link the command in [processCommand] came on. Set by the transport. */
     @Volatile var currentLink: Int = 0
@@ -48,45 +60,38 @@ class PumpEmulator(val state: PumpState = PumpState()) {
     /** Delay between history events in [processApsHistoryEvents]. Tests can set to 0. */
     var historyEventDelayMs: Long = 10L
 
-    // Track background notification threads (bolus delivery, history events) so tests can
-    // await/cancel them and avoid touching Mockito mocks after inline mocks are cleared.
-    private val pendingThreads = CopyOnWriteArrayList<Thread>()
+    /** Guards [state] where a bolus and a command or a test meet: the bolus that runs, a save, a test's read. */
+    internal val lock = AapsLock()
+
+    /** The work the pump does by itself: the bolus it gives, the rest of a history read. Tests wait for it or end it. */
+    private val work = SupervisorJob()
 
     /**
-     * Wait for all pending async notification threads to finish.
+     * A failure in that work is logged and the pump goes on. Uncaught it would end the app, and in a unit test it would
+     * fail the next `runTest` instead of the test that caused it.
+     */
+    private val scope = CoroutineScope(work + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+        aapsLogger?.error(LTag.PUMPEMULATOR, "emulator work failed: ${e.message}", e)
+    })
+
+    /**
+     * Waits until the work the pump does by itself is done, at most [timeoutMs].
      * Call this in tests before teardown to avoid Mockito mock-cleared races.
      */
     fun awaitPendingCallbacks(timeoutMs: Long = 2000) {
-        snapshotOfPendingThreads().forEach { it.join(timeoutMs) }
-        pendingThreads.removeAll { !it.isAlive }
+        val jobs = work.children.toList()
+        runBlocking { withTimeoutOrNull(timeoutMs) { jobs.joinAll() } }
     }
 
-    /** Interrupt and join all pending notification threads (used on disconnect/teardown). */
+    /** Ends the work the pump does by itself and waits for it, at most [timeoutMs] (used on teardown). */
     fun cancelPendingWork(timeoutMs: Long = 500) {
-        val threads = snapshotOfPendingThreads()
-        pendingThreads.clear()
-        threads.forEach { it.interrupt() }
-        threads.forEach { runCatching { it.join(timeoutMs) } }
+        val jobs = work.children.toList()
+        jobs.forEach { it.cancel() }
+        runBlocking { withTimeoutOrNull(timeoutMs) { jobs.joinAll() } }
     }
 
-    /**
-     * One atomic copy of the list. Not `toList()`: for one element it reads the size and then that element, and a thread
-     * that ends and removes itself in between failed the test with `ArrayIndexOutOfBoundsException` (flaky in CI).
-     */
-    private fun snapshotOfPendingThreads(): List<Thread> = ArrayList(pendingThreads)
-
-    private fun launchTracked(block: () -> Unit) {
-        val thread = Thread {
-            try {
-                block()
-            } catch (_: InterruptedException) {
-                // cancelled during teardown - exit quietly
-            } finally {
-                pendingThreads.remove(Thread.currentThread())
-            }
-        }
-        pendingThreads.add(thread)
-        thread.start()
+    private fun launchTracked(block: suspend CoroutineScope.() -> Unit) {
+        scope.launch(block = block)
     }
 
     init {
@@ -95,8 +100,8 @@ class PumpEmulator(val state: PumpState = PumpState()) {
     }
 
     /** All the pump holds, with the bolus it gives, for a test that kills the app. Read back with [restore]. */
-    fun saveState(): ByteArray = synchronized(state) {
-        ByteArrayOutputStream().also { bytes -> ObjectOutputStream(bytes).use { it.writeObject(state) } }.toByteArray()
+    fun saveState(): ByteArray = lock.withLock {
+        Json.encodeToString(PumpState.serializer(), state).encodeToByteArray()
     }
 
     /**
@@ -170,10 +175,11 @@ class PumpEmulator(val state: PumpState = PumpState()) {
 
     private fun processGetShippingInformation(): ByteArray {
         val result = ByteArray(18)
-        val serialBytes = state.serialNumber.toByteArray(Charsets.UTF_8)
-        System.arraycopy(serialBytes, 0, result, 0, minOf(serialBytes.size, 10))
-        val countryBytes = state.shippingCountry.toByteArray(Charsets.US_ASCII)
-        System.arraycopy(countryBytes, 0, result, 10, minOf(countryBytes.size, 3))
+        val serialBytes = state.serialNumber.encodeToByteArray()
+        serialBytes.copyInto(result, destinationOffset = 0, endIndex = minOf(serialBytes.size, 10))
+        // A country code is ASCII, so its UTF-8 bytes are its ASCII bytes.
+        val countryBytes = state.shippingCountry.encodeToByteArray()
+        countryBytes.copyInto(result, destinationOffset = 10, endIndex = minOf(countryBytes.size, 3))
         result[13] = (state.shippingDate.first - 2000).toByte()
         result[14] = state.shippingDate.second.toByte()
         result[15] = state.shippingDate.third.toByte()
@@ -380,7 +386,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
             2    -> 60
             else -> 12
         }
-        val bolus = synchronized(state) {
+        val bolus = lock.withLock {
             // UNVERIFIED: the code a real pump answers a second start with while it gives a bolus.
             if (state.runningBolus != null) return byteArrayOf(ERROR_BOLUS_RUNNING)
             val msPerStep =
@@ -389,7 +395,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
             // A Dana-i writes this record, older models do not.
             if (state.hwModel == HW_MODEL_DANA_I)
                 addHistoryEvent(DanaPump.HistoryEntry.STEP_BOLUS_COMMAND.value, state.pumpTimeMillis, amountHundredths, if (params.size > 3) params[3].toInt() and 0xFF else 0)
-            RunningBolus(System.currentTimeMillis(), amountHundredths, msPerStep, currentLink).also { state.runningBolus = it }
+            RunningBolus(now(), amountHundredths, msPerStep, currentLink).also { state.runningBolus = it }
         }
         runBolus(bolus)
         return byteArrayOf(0x00) // OK (error code 0 = no error)
@@ -397,9 +403,9 @@ class PumpEmulator(val state: PumpState = PumpState()) {
 
     /** Seen on a real Dana-i: the step that runs is given, then the bolus ends with what it gave. A stop with no bolus is answered OK too. */
     private fun processSetStepBolusStop(): ByteArray {
-        synchronized(state) {
+        lock.withLock {
             state.runningBolus?.let { bolus ->
-                if (bolus.stopAfterSteps == null) bolus.stopAfterSteps = minOf(bolus.totalSteps, bolus.stepsDue(System.currentTimeMillis()) + 1)
+                if (bolus.stopAfterSteps == null) bolus.stopAfterSteps = minOf(bolus.totalSteps, bolus.stepsDue(now()) + 1)
             }
         }
         return byteArrayOf(0x00) // OK
@@ -407,18 +413,17 @@ class PumpEmulator(val state: PumpState = PumpState()) {
 
     /** Gives [bolus] step by step until it ends. The progress goes only to the link the start came on. */
     private fun runBolus(bolus: RunningBolus) = launchTracked {
-        @Suppress("SleepInsteadOfDelay")
         while (true) {
-            val (messages, ended) = synchronized(state) { giveDueSteps(bolus, System.currentTimeMillis()) }
+            val (messages, ended) = lock.withLock { giveDueSteps(bolus, now()) }
             messages.forEach { (opCode, data) -> onSpontaneousMessage?.invoke(bolus.link, BleEncryption.DANAR_PACKET__TYPE_NOTIFY, opCode, data) }
-            if (ended || Thread.currentThread().isInterrupted) return@launchTracked
+            if (ended) return@launchTracked
             val nextStepAt = bolus.startedAt + (bolus.stepsGiven + 1) * bolus.msPerStep
-            Thread.sleep((nextStepAt - System.currentTimeMillis()).coerceIn(1L, bolus.msPerStep.coerceAtLeast(1L)))
+            delay((nextStepAt - now()).coerceIn(1L, bolus.msPerStep.coerceAtLeast(1L)))
         }
     }
 
     /**
-     * Under the lock of [state]. Gives the steps of [bolus] that are due at [now], and ends it when it is done.
+     * Under [lock]. Gives the steps of [bolus] that are due at [now], and ends it when it is done.
      * @return the messages to send, and whether the bolus ended
      */
     private fun giveDueSteps(bolus: RunningBolus, now: Long): Pair<List<Pair<Int, ByteArray>>, Boolean> {
@@ -453,7 +458,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
      * UNVERIFIED: that a real Dana-i logs a bolus from its own buttons with only that entry, without the STEP_BOLUS_COMMAND
      * it logs for one from the app. False while a bolus runs.
      */
-    fun bolusOnPump(units: Double): Boolean = synchronized(state) {
+    fun bolusOnPump(units: Double): Boolean = lock.withLock {
         if (state.runningBolus != null) return false
         val given = (units * 100).roundToInt()
         state.reservoirRemainingUnits -= given / 100.0
@@ -469,7 +474,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
      * The user stops or starts again the insulin on the pump itself: the status says so, and the history logs SUSPEND_ON
      * or SUSPEND_OFF. UNVERIFIED: what a real Dana-i does with a temp basal that runs at that time; the emulator keeps it.
      */
-    fun suspendOnPump(suspended: Boolean): Boolean = synchronized(state) {
+    fun suspendOnPump(suspended: Boolean): Boolean = lock.withLock {
         state.isSuspended = suspended
         val code = if (suspended) DanaPump.HistoryEntry.SUSPEND_ON else DanaPump.HistoryEntry.SUSPEND_OFF
         addHistoryEvent(code.value, state.pumpTimeMillis, 0, 0)
@@ -622,10 +627,9 @@ class PumpEmulator(val state: PumpState = PumpState()) {
         // Return first event directly; send remaining + done via spontaneous messages
         val link = currentLink
         launchTracked {
-            @Suppress("SleepInsteadOfDelay")
             for (i in 1 until events.size) {
-                if (historyEventDelayMs > 0) Thread.sleep(historyEventDelayMs)
-                if (Thread.currentThread().isInterrupted) return@launchTracked
+                if (historyEventDelayMs > 0) delay(historyEventDelayMs)
+                ensureActive()
                 val data = buildHistoryEventData(events[i])
                 onSpontaneousMessage?.invoke(
                     link,
@@ -634,8 +638,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
                     data
                 )
             }
-            Thread.sleep(10)
-            if (Thread.currentThread().isInterrupted) return@launchTracked
+            delay(10)
             onSpontaneousMessage?.invoke(
                 link,
                 BleEncryption.DANAR_PACKET__TYPE_RESPONSE,
@@ -691,10 +694,9 @@ class PumpEmulator(val state: PumpState = PumpState()) {
 
         val link = currentLink
         launchTracked {
-            @Suppress("SleepInsteadOfDelay")
             for (i in 1 until records.size) {
-                if (historyEventDelayMs > 0) Thread.sleep(historyEventDelayMs)
-                if (Thread.currentThread().isInterrupted) return@launchTracked
+                if (historyEventDelayMs > 0) delay(historyEventDelayMs)
+                ensureActive()
                 onSpontaneousMessage?.invoke(
                     link,
                     BleEncryption.DANAR_PACKET__TYPE_RESPONSE,
@@ -702,8 +704,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
                     store.buildReviewRecordData(records[i])
                 )
             }
-            Thread.sleep(10)
-            if (Thread.currentThread().isInterrupted) return@launchTracked
+            delay(10)
             onSpontaneousMessage?.invoke(
                 link,
                 BleEncryption.DANAR_PACKET__TYPE_RESPONSE,
@@ -733,11 +734,14 @@ class PumpEmulator(val state: PumpState = PumpState()) {
          * The pump of [saveState], in a new process. The link of its bolus ended with the old process, and a link of
          * the new one can have the same number, so the bolus belongs to no link.
          */
-        fun restore(saved: ByteArray): PumpEmulator {
-            val state = ObjectInputStream(ByteArrayInputStream(saved)).use { it.readObject() } as PumpState
+        fun restore(saved: ByteArray, aapsLogger: AAPSLogger? = null): PumpEmulator {
+            val state = Json.decodeFromString(PumpState.serializer(), saved.decodeToString())
             state.runningBolus?.link = NO_LINK
-            return PumpEmulator(state)
+            return PumpEmulator(state, aapsLogger)
         }
+
+        /** Phone time, as the bolus steps count it. */
+        private fun now(): Long = Clock.System.now().toEpochMilliseconds()
 
         /** No link has this number. */
         private const val NO_LINK = -1

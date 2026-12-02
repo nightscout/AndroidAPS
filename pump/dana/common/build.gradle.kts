@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
+    // HistoryEventStore is saved with the state of the Dana emulators, for the test that kills the app.
+    id("kotlinx-serialization")
 }
 
 registerKeyStrings("dana")

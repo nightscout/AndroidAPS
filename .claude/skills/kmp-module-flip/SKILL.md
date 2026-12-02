@@ -395,7 +395,24 @@ Smaller ones: `Throwable.localizedMessage` is JVM only (use `message`); `@Synchr
 plugin in the module). A plain class with `var`s in its body serializes as it is: properties with a backing field are
 written, computed getters are not, and an enum from another module needs no annotation. A type from another module
 that is part of the saved object needs `@Serializable` there too, with the plugin in that module.
-`:pump:carelevo:emulator` saves its patch this way.
+`:pump:carelevo:emulator` saves its patch this way. A type saved by two classes moves both at once: `HistoryEventStore`
+is in the saved state of the Dana RS and the DanaR emulator, so the Android-only DanaR emulator went to JSON as well.
+
+Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
+
+- `Thread { }` with `Thread.sleep` and `interrupt()` becomes `launch` on a scope of
+  `SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { /* log */ }`, with `delay` and `ensureActive()`.
+  Keep the handler: an uncaught exception there fails the next `runTest` of the module, not the test that caused it.
+  A test's "wait for the threads" becomes `runBlocking { withTimeoutOrNull(ms) { job.children.toList().joinAll() } }`.
+- `Object.wait`/`notifyAll` on a counter becomes a `MutableStateFlow` and, in a suspend function,
+  `withTimeoutOrNull(ms) { flow.first { it == 0 } }`. A callback that waited this way becomes a `suspend` function type;
+  a lambda given to it needs no change.
+- Each `synchronized(x)` gets its own `AapsLock`, never one on an object that is also saved or replaced.
+- `AtomicInteger` becomes `kotlin.concurrent.atomics.AtomicInt` (`@OptIn(ExperimentalAtomicApi::class)`);
+  `incrementAndFetch` is an extension function and needs its own import.
+- `System.arraycopy` becomes `copyInto` (overlapping ranges in one array are allowed), `toByteArray(Charsets.UTF_8)`
+  becomes `encodeToByteArray()`, and `"%02X".format(b)` a helper:
+  `(b.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')`.
 
 ### RxJava to coroutines
 

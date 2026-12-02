@@ -1,5 +1,7 @@
 package app.aaps.pump.danars.emulator
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -11,10 +13,25 @@ import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.pump.danars.encryption.BleEncryption
 import app.aaps.pump.danars.encryption.EncryptionType
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.time.Instant
 
 /**
@@ -36,6 +53,7 @@ import kotlin.time.Instant
  *   - [EncryptionType.ENCRYPTION_RSv3]: v3 handshake (PUMP_CHECK 9-byte -> TIME_INFO with pairing keys)
  *   - [EncryptionType.ENCRYPTION_BLE5]: BLE5 handshake (PUMP_CHECK 14-byte -> TIME_INFO)
  */
+@OptIn(ExperimentalAtomicApi::class)
 class DanaRsPumpSide(
     val emulator: PumpEmulator = PumpEmulator(),
     deviceName: String = DEFAULT_NAME,
@@ -87,9 +105,10 @@ class DanaRsPumpSide(
     @Volatile private var send: ((ByteArray) -> Unit)? = null
     @Volatile private var drop: (() -> Unit)? = null
 
-    // Read buffer for reassembling chunked packets
+    // Read buffer for reassembling chunked packets, only under [bufferLock]
     private val readBuffer = ByteArray(1024)
     private var bufferLength = 0
+    private val bufferLock = AapsLock()
     @Volatile private var connectionGeneration = 0
 
     /**
@@ -99,7 +118,7 @@ class DanaRsPumpSide(
      * interrupted between the two, and the app disconnects in that gap - so the packet still arrives
      * at a `BLEComm` that has torn down, which is the crash the check was added to prevent.
      */
-    private val connectionLock = Any()
+    private val connectionLock = AapsLock()
     private var v3PairingRequested = false // true after TIME_INFO with requestNewPairing=1
 
     /**
@@ -112,8 +131,8 @@ class DanaRsPumpSide(
         // would cause handshake packets to be treated as second-level encrypted)
         pumpEncryption.connectionState = 0
         pumpEncryption.setEnhancedEncryption(EncryptionType.ENCRYPTION_DEFAULT)
-        bufferLength = 0
-        synchronized(connectionLock) { connectionGeneration++ }
+        bufferLock.withLock { bufferLength = 0 }
+        connectionLock.withLock { connectionGeneration++ }
         v3PairingRequested = false
         if (outOfRange) return false
         this.send = send
@@ -125,44 +144,47 @@ class DanaRsPumpSide(
     /** The link ended, from either side: nothing sent for it arrives any more. */
     fun linkDown() {
         connected = false
-        synchronized(connectionLock) { connectionGeneration++ }
+        connectionLock.withLock { connectionGeneration++ }
     }
 
-    // Track background threads so tests can wait for them to finish
-    private val pendingThreads = mutableListOf<Thread>()
+    /** What the pump side sends by itself (the v1 pairing key, an alarm). Tests wait for it, see [awaitPendingCallbacks]. */
+    private val work = SupervisorJob()
 
     /**
-     * Wait for all pending async callbacks to complete.
+     * A failure there is logged and the run goes on: the test that cares fails on its own assertion. Uncaught, it would
+     * end the app (and report the crash to the production dashboard on the way out), or in a unit test fail the next
+     * `runTest` instead.
+     */
+    private val scope = CoroutineScope(work + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+        aapsLogger?.error(LTag.PUMPEMULATOR, "emulator async callback failed: ${e.message}", e)
+    })
+
+    /**
+     * Wait for all pending async callbacks to complete, at most [timeoutMs] each for this side and the emulator.
      * Call this in tests before teardown to avoid Mockito mock-cleared races.
      */
     fun awaitPendingCallbacks(timeoutMs: Long = 2000) {
-        val threads = synchronized(pendingThreads) { pendingThreads.toList() }
-        for (t in threads) t.join(timeoutMs)
-        synchronized(pendingThreads) { pendingThreads.removeAll { !it.isAlive } }
-        // Also drain the emulator's own notification threads (bolus delivery, history events).
+        val jobs = work.children.toList()
+        runBlocking { withTimeoutOrNull(timeoutMs) { jobs.joinAll() } }
+        // Also drain the emulator's own work (bolus delivery, history events).
         emulator.awaitPendingCallbacks(timeoutMs)
     }
 
-    internal fun launchAsync(block: () -> Unit) {
-        // Raw threads, so an exception here reaches the default handler and takes the whole app with
-        // it - a test harness killing the process it is meant to be testing, and reporting the crash
-        // to the production dashboard on the way out. Whatever went wrong, log it and let the run
-        // continue; the test that cares will fail on its own assertion instead.
-        val t = Thread {
-            try {
-                block()
-            } catch (e: Throwable) {
-                aapsLogger?.error(LTag.PUMPEMULATOR, "emulator async callback failed: ${e.message}", e)
-            }
-        }
-        synchronized(pendingThreads) {
-            pendingThreads.removeAll { !it.isAlive }
-            pendingThreads.add(t)
-        }
-        t.start()
+    internal fun launchAsync(block: suspend () -> Unit) {
+        scope.launch { block() }
     }
 
     val pumpState: PumpState get() = emulator.state
+
+    /**
+     * Commands being answered now. A real pump sends its answer to a command before anything it sends after it. The
+     * emulator sends a history read's first event as the answer, and the rest and the "done" from its own work, so
+     * under load the "done" could come first: the driver ended the read with nothing, and a bolus got no record
+     * (CircleCI 42448, RSv1). What the pump sends by itself therefore waits until the answers are out.
+     *
+     * Made before the `init` below gives the emulator its sender: a pump read back with a bolus sends from the start.
+     */
+    private val answersPending = MutableStateFlow(0)
 
     init {
         // Set hwModel to match encryption type so BLEComm's handshake takes the right path
@@ -204,9 +226,11 @@ class DanaRsPumpSide(
     /** While true, a connect never comes up, as with a pump out of range. */
     @Volatile var outOfRange = false
         private set
+    /** The faults a test set, only under [faultLock]. */
     private val lostCommands = mutableListOf<EmulatedCommand>()
     private val lostAnswers = mutableListOf<EmulatedCommand>()
-    private val commands = AtomicInteger()
+    private val faultLock = AapsLock()
+    private val commands = AtomicInt(0)
 
     override fun breakLink(): Boolean {
         dropLink()
@@ -225,7 +249,7 @@ class DanaRsPumpSide(
      * it has no history and runs nothing. Keeping the old history under a new name gave a pump no real user has.
      */
     override fun replaceWithNewPump(): Boolean {
-        synchronized(pumpState) {
+        emulator.lock.withLock {
             pumpState.isTempBasalRunning = false
             pumpState.isExtendedBolusRunning = false
             pumpState.historyStore.clear()
@@ -240,12 +264,13 @@ class DanaRsPumpSide(
         return true
     }
 
-    override fun loseCommand(command: EmulatedCommand): Boolean = synchronized(lostCommands) { lostCommands.add(command) }
+    override fun loseCommand(command: EmulatedCommand): Boolean = faultLock.withLock { lostCommands.add(command) }
 
-    override fun loseAnswer(command: EmulatedCommand): Boolean = synchronized(lostAnswers) { lostAnswers.add(command) }
+    override fun loseAnswer(command: EmulatedCommand): Boolean = faultLock.withLock { lostAnswers.add(command) }
 
-    /** Alarm codes raised while no phone was connected: the pump sends them when the next link is up. */
+    /** Alarm codes raised while no phone was connected: the pump sends them when the next link is up. Under [alarmLock]. */
     private val heldAlarms = mutableListOf<Int>()
+    private val alarmLock = AapsLock()
 
     /**
      * The pump reports [alarm] with its alarm code of Notify 0x03 (Dana-i protocol spec, as `DanaRSAlarmCodes`): at once
@@ -257,7 +282,7 @@ class DanaRsPumpSide(
      */
     override fun raise(alarm: EmulatedAlarm): Boolean {
         val code = alarmCode(alarm) ?: return false
-        synchronized(heldAlarms) {
+        alarmLock.withLock {
             if (connected && pumpEncryption.connectionState == 2) sendAlarm(code, connectionGeneration)
             else heldAlarms += code
         }
@@ -279,7 +304,7 @@ class DanaRsPumpSide(
     }
 
     /** The link is up and the pump answers: the alarms it held go out now, after that answer. */
-    private fun releaseHeldAlarms() = synchronized(heldAlarms) {
+    private fun releaseHeldAlarms() = alarmLock.withLock {
         heldAlarms.forEach { sendAlarm(it, connectionGeneration) }
         heldAlarms.clear()
     }
@@ -296,7 +321,7 @@ class DanaRsPumpSide(
 
     override fun suspendOnPump(suspended: Boolean): Boolean = emulator.suspendOnPump(suspended)
 
-    override fun state(): EmulatedPumpState = synchronized(pumpState) {
+    override fun state(): EmulatedPumpState = emulator.lock.withLock {
         EmulatedPumpState(
             boluses = pumpState.givenBoluses.toList(),
             bolusRunning = pumpState.runningBolus != null,
@@ -305,7 +330,7 @@ class DanaRsPumpSide(
             suspended = pumpState.isSuspended,
             reservoir = pumpState.reservoirRemainingUnits,
             linkUp = connected,
-            commands = commands.get(),
+            commands = commands.load(),
             extendedBolus = if (pumpState.isExtendedBolusRunning)
                 EmulatedExtendedBolus(units = pumpState.extendedBolusAmount, minutes = pumpState.extendedBolusDurationHalfHours * 30) else null,
             battery = pumpState.batteryRemaining,
@@ -332,7 +357,7 @@ class DanaRsPumpSide(
 
     /** Only the first fault can fire, so faults fire in the order the test set them. */
     private fun takeFault(faults: MutableList<EmulatedCommand>, command: EmulatedCommand?): Boolean =
-        command != null && synchronized(faults) { faults.firstOrNull() == command && faults.removeAt(0) == command }
+        command != null && faultLock.withLock { faults.firstOrNull() == command && faults.removeAt(0) == command }
 
     // --- What the phone writes ---
 
@@ -345,7 +370,7 @@ class DanaRsPumpSide(
     fun received(data: ByteArray, buffered: (() -> Unit)? = null) {
         // Capture current generation to detect stale writes from previous connections
         val gen = connectionGeneration
-        aapsLogger?.debug(LTag.PUMPEMULATOR, "write ${data.size} bytes (gen=$gen): ${data.joinToString(" ") { "%02X".format(it) }}")
+        aapsLogger?.debug(LTag.PUMPEMULATOR, "write ${data.size} bytes (gen=$gen): ${data.joinToString(" ") { it.hex() }}")
         if (gen != connectionGeneration) {
             aapsLogger?.debug(LTag.PUMPEMULATOR, "ignoring stale write (gen=$gen, current=$connectionGeneration)")
             return
@@ -361,7 +386,7 @@ class DanaRsPumpSide(
         }
 
         // Process the packet through pump-side encryption and emulator
-        synchronized(answering) { answersPending++ }
+        answersPending.update { it + 1 }
         try {
             val response = processPumpSide(packet)
             if (response != null) {
@@ -373,18 +398,15 @@ class DanaRsPumpSide(
         } catch (e: Exception) {
             aapsLogger?.error(LTag.PUMPEMULATOR, "exception in processPumpSide", e)
         } finally {
-            synchronized(answering) {
-                answersPending--
-                answering.notifyAll()
-            }
+            answersPending.update { it - 1 }
         }
     }
 
     // --- Packet processing ---
 
     private fun addToBuffer(data: ByteArray) {
-        synchronized(readBuffer) {
-            System.arraycopy(data, 0, readBuffer, bufferLength, data.size)
+        bufferLock.withLock {
+            data.copyInto(readBuffer, destinationOffset = bufferLength)
             bufferLength += data.size
         }
     }
@@ -398,7 +420,7 @@ class DanaRsPumpSide(
      * This prevents double-decryption when packets arrive in multiple chunks.
      */
     private fun extractPacket(): ByteArray? {
-        synchronized(readBuffer) {
+        bufferLock.withLock {
             if (bufferLength < 6) return null
 
             val isSecondLevelEncrypted = pumpEncryption.connectionState == 2 && encryptionType != EncryptionType.ENCRYPTION_DEFAULT
@@ -451,7 +473,8 @@ class DanaRsPumpSide(
             // Remove consumed bytes from the original (encrypted) buffer
             val remaining = bufferLength - totalLength
             if (remaining > 0) {
-                System.arraycopy(readBuffer, totalLength, readBuffer, 0, remaining)
+                // The ranges overlap, which copyInto allows.
+                readBuffer.copyInto(readBuffer, destinationOffset = 0, startIndex = totalLength, endIndex = totalLength + remaining)
             }
             bufferLength = remaining
 
@@ -467,20 +490,20 @@ class DanaRsPumpSide(
     private fun processPumpSide(packet: ByteArray): ByteArray? {
         val decrypted = pumpEncryption.getDecryptedPacket(packet)
         if (decrypted == null) {
-            aapsLogger?.warn(LTag.PUMPEMULATOR, "getDecryptedPacket failed (CRC mismatch), packet=${packet.joinToString(" ") { "%02X".format(it) }}")
+            aapsLogger?.warn(LTag.PUMPEMULATOR, "getDecryptedPacket failed (CRC mismatch), packet=${packet.joinToString(" ") { it.hex() }}")
             return null
         }
 
         val type = decrypted[0].toInt() and 0xFF
         val opCode = decrypted[1].toInt() and 0xFF
-        aapsLogger?.debug(LTag.PUMPEMULATOR, "decrypted type=0x${"%02X".format(type)} opCode=0x${"%02X".format(opCode)}")
+        aapsLogger?.debug(LTag.PUMPEMULATOR, "decrypted type=0x${decrypted[0].hex()} opCode=0x${decrypted[1].hex()}")
 
         return when (type) {
             BleEncryption.DANAR_PACKET__TYPE_ENCRYPTION_REQUEST.toInt() -> handleEncryptionRequest(opCode, decrypted)
             BleEncryption.DANAR_PACKET__TYPE_COMMAND.toInt()            -> handleCommand(opCode, decrypted)
 
             else                                                        -> {
-                aapsLogger?.warn(LTag.PUMPEMULATOR, "unknown packet type: 0x${"%02X".format(type)}")
+                aapsLogger?.warn(LTag.PUMPEMULATOR, "unknown packet type: 0x${decrypted[0].hex()}")
                 null
             }
         }
@@ -511,8 +534,7 @@ class DanaRsPumpSide(
                 // This must be deferred so the OK response is delivered first.
                 val generation = connectionGeneration
                 launchAsync {
-                    @Suppress("SleepInsteadOfDelay")
-                    if (pairingDelayMs > 0) Thread.sleep(pairingDelayMs)
+                    if (pairingDelayMs > 0) delay(pairingDelayMs)
                     val returnPacket = buildEncryptionResponse(
                         BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PASSKEY_RETURN,
                         pumpState.pairingKey
@@ -621,7 +643,7 @@ class DanaRsPumpSide(
      * This is what the real pump displays on its screen.
      */
     private fun computeV3Pin1(): String =
-        pumpState.v3PairingKey.joinToString("") { "%02X".format(it) }
+        pumpState.v3PairingKey.joinToString("") { it.hex() }
 
     /**
      * Compute PIN 2 for RSv3 pairing: 6 hex digits (randomPairingKey) + 2 hex digits (checksum).
@@ -631,8 +653,8 @@ class DanaRsPumpSide(
         var checksum: Byte = 0
         for (b in pumpState.v3PairingKey) checksum = (checksum.toInt() xor b.toInt()).toByte()
         for (b in pumpState.v3RandomPairingKey) checksum = (checksum.toInt() xor b.toInt()).toByte()
-        val randomHex = pumpState.v3RandomPairingKey.joinToString("") { "%02X".format(it) }
-        return randomHex + "%02X".format(checksum)
+        val randomHex = pumpState.v3RandomPairingKey.joinToString("") { it.hex() }
+        return randomHex + checksum.hex()
     }
 
     // --- Command handling ---
@@ -645,7 +667,7 @@ class DanaRsPumpSide(
             return null
         }
         val params = if (decrypted.size > 2) decrypted.copyOfRange(2, decrypted.size) else ByteArray(0)
-        commands.incrementAndGet()
+        commands.incrementAndFetch()
         emulator.currentLink = connectionGeneration
         val responseData = emulator.processCommand(opCode, params)
         if (takeFault(lostAnswers, command)) {
@@ -677,7 +699,7 @@ class DanaRsPumpSide(
         packet[2] = len.toByte()
         packet[3] = type.toByte()
         packet[4] = opCode.toByte()
-        System.arraycopy(data, 0, packet, 5, data.size)
+        data.copyInto(packet, destinationOffset = 5)
 
         val crcData = UByteArray(len)
         for (i in 0 until len) crcData[i] = packet[3 + i].toUByte()
@@ -718,23 +740,9 @@ class DanaRsPumpSide(
         )
     }
 
-    /**
-     * Commands being answered now. A real pump sends its answer to a command before anything it sends after it. The
-     * emulator sends a history read's first event as the answer, and the rest and the "done" from its own thread, so
-     * under load the "done" could come first: the driver ended the read with nothing, and a bolus got no record
-     * (CircleCI 42448, RSv1). What the pump sends by itself therefore waits until the answers are out.
-     */
-    private val answering = Object()
-    private var answersPending = 0
-
-    /** Waits, holding no lock of the link, until no command is being answered; at most [ANSWER_WAIT_MS]. */
-    private fun awaitAnswersSent() = synchronized(answering) {
-        val end = System.currentTimeMillis() + ANSWER_WAIT_MS
-        while (answersPending > 0) {
-            val left = end - System.currentTimeMillis()
-            if (left <= 0) break
-            answering.wait(left)
-        }
+    /** Waits, holding no lock of the link, until no command is being answered ([answersPending]); at most [ANSWER_WAIT_MS]. */
+    private suspend fun awaitAnswersSent() {
+        withTimeoutOrNull(ANSWER_WAIT_MS) { answersPending.first { it == 0 } }
     }
 
     /**
@@ -754,7 +762,7 @@ class DanaRsPumpSide(
         // Checked and delivered under the lock: a disconnect landing between the two would put the
         // packet into a BLEComm that has already torn down, and it would throw
         // "Null decryptedInputBuffer" on a thread nobody owns.
-        synchronized(connectionLock) {
+        connectionLock.withLock {
             if (generation != connectionGeneration) {
                 aapsLogger?.debug(LTag.PUMPEMULATOR, "ignoring stale response (gen=$generation, current=$connectionGeneration)")
                 return
@@ -772,3 +780,6 @@ class DanaRsPumpSide(
         private const val ANSWER_WAIT_MS = 2_000L
     }
 }
+
+/** Two upper-case hex digits, as the logs show a byte and the pump shows its PINs. */
+private fun Byte.hex(): String = (toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')
