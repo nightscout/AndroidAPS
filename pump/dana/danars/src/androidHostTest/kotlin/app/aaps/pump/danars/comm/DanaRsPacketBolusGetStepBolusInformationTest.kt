@@ -77,4 +77,19 @@ class DanaRsPacketBolusGetStepBolusInformationTest : DanaRSTestBase() {
 
         Assertions.assertEquals(DateTime(2026, 10, 12, 22, 35, DateTimeZone.UTC).millis, lastBolusAt(22, 35, now))
     }
+
+    /**
+     * Just after midnight on the day the clock goes forward (02:00 to 03:00), the pump says 02:30. That time does not
+     * exist today, so it was moved to 03:30, found to be later than now, and taken a day back with the move: 03:30 of
+     * the day before, an hour after the real bolus. 02:30 of the day before exists, and is the bolus.
+     */
+    @Test
+    fun `a bolus from yesterday at a time that does not exist today keeps its time`() {
+        inTimeZone("Europe/Prague") {
+            val prague = DateTimeZone.forID("Europe/Prague")
+            val now = DateTime(2024, 3, 31, 0, 0, 37, prague) // the clock goes forward at 02:00 that night
+
+            Assertions.assertEquals(DateTime(2024, 3, 30, 2, 30, prague).millis, lastBolusAt(2, 30, now))
+        }
+    }
 }

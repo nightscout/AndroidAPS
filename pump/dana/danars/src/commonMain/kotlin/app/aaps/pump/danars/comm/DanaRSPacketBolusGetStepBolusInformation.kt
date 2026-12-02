@@ -45,12 +45,11 @@ class DanaRSPacketBolusGetStepBolusInformation(
             val zone = if (danaPump.usingUTC) TimeZone.UTC else SystemTimeZone.current()
             val date = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date
             val today = atTime(date, hours, minutes, zone, prefer = now)
+            // The day before at the pump's time of day. Not today's value a day back: on the day the clock goes forward,
+            // a time in the gap (02:30) moves to 03:30, and the day before had a real 02:30.
             danaPump.lastBolusTime =
-                if (today > now + T.mins(5).msecs()) {
-                    // The time of day of today's value, a day earlier, as joda's minusDays gave it
-                    val todayLocal = Instant.fromEpochMilliseconds(today).toLocalDateTime(zone)
-                    atTime(date.minus(1, DateTimeUnit.DAY), todayLocal.hour, todayLocal.minute, zone, prefer = null)
-                } else today
+                if (today > now + T.mins(5).msecs()) atTime(date.minus(1, DateTimeUnit.DAY), hours, minutes, zone, prefer = null)
+                else today
             danaPump.lastBolusAmount = intFromBuff(data, 6, 2) / 100.0
         } else {
             // A pump that never gave a bolus sends FF FF as time, and the amount bytes are not valid

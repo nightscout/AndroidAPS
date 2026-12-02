@@ -358,10 +358,16 @@ class DanaRsPacketTimeParityTest : DanaRSTestBase() {
             else DateTime(localTimeToMillis(LocalDateTime(local.year, local.month, local.day, local.hour, local.minute, second))).millis
         }
 
+        /**
+         * One change on purpose, after the move: on the day the clock goes forward, joda moved a time in the gap (02:30 to
+         * 03:30) and kept the move when it went back a day, though 02:30 of the day before exists, so the last bolus was
+         * an hour off. The packet takes the pump's time on the day before, so the oracle does too (the `withTime` after
+         * `minusDays`). See the step bolus information test.
+         */
         fun lastBolusTime(now: Long, hours: Int, minutes: Int, usingUtc: Boolean): Long {
             val zone = if (usingUtc) DateTimeZone.UTC else DateTimeZone.getDefault()
             val today = DateTime(now, zone).withTime(hours, minutes, 0, 0)
-            return if (today.millis > now + 5 * 60_000L) today.minusDays(1).millis else today.millis
+            return if (today.millis > now + 5 * 60_000L) today.minusDays(1).withTime(hours, minutes, 0, 0).millis else today.millis
         }
     }
 
