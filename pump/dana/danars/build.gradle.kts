@@ -29,6 +29,11 @@ kotlin {
                 implementation(project(":pump:dana:danars:emulator"))
             }
         }
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so
         // cannot be used here.
         getByName("androidHostTest") {

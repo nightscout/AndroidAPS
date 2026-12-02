@@ -64,13 +64,16 @@ open class DanaRSPacket {
 
     protected fun getBytes(data: ByteArray, srcStart: Int, srcLength: Int): ByteArray = data.copyOfRange(srcStart, srcStart + srcLength)
 
-    /** Start of a local date from the pump. Where the clock changes at midnight, the day starts at the first time that exists. */
-    fun dateFromBuff(buff: ByteArray, offset: Int): Long =
+    /**
+     * Start of a local date from the pump, in [zone] (the phone's zone; a test gives its own). Where the clock changes
+     * at midnight, the day starts at the first time that exists.
+     */
+    fun dateFromBuff(buff: ByteArray, offset: Int, zone: TimeZone = SystemTimeZone.current()): Long =
         LocalDate(
             2000 + byteArrayToInt(getBytes(buff, offset, 1)),
             byteArrayToInt(getBytes(buff, offset + 1, 1)),
             byteArrayToInt(getBytes(buff, offset + 2, 1))
-        ).atStartOfDayIn(SystemTimeZone.current()).toEpochMilliseconds()
+        ).atStartOfDayIn(zone).toEpochMilliseconds()
 
     protected fun byteArrayToInt(b: ByteArray): Int =
         when (b.size) {
@@ -82,11 +85,11 @@ open class DanaRSPacket {
         }
 
     /**
-     * Local date and time (Y M D h m s) from the pump, or 0 when the bytes are not a valid date.
+     * Local date and time (Y M D h m s) from the pump, in [zone], or 0 when the bytes are not a valid date.
      * The pump sends such records, for example all zero (#5169) or corrupted BLE data (hour 190).
      * The callers skip a record with time 0.
      */
-    fun dateTimeSecFromBuff(buff: ByteArray, offset: Int): Long {
+    fun dateTimeSecFromBuff(buff: ByteArray, offset: Int, zone: TimeZone = SystemTimeZone.current()): Long {
         val year = 2000 + intFromBuff(buff, offset, 1)
         val month = intFromBuff(buff, offset + 1, 1)
         val day = intFromBuff(buff, offset + 2, 1)
@@ -94,7 +97,7 @@ open class DanaRSPacket {
         val minute = intFromBuff(buff, offset + 4, 1)
         val second = intFromBuff(buff, offset + 5, 1)
         if (!isValidDateTime(year, month, day, hour, minute, second)) return 0L
-        return localTimeToMillis(LocalDateTime(year, month, day, hour, minute, second))
+        return localTimeToMillis(LocalDateTime(year, month, day, hour, minute, second), zone)
     }
 
     protected fun intFromBuff(b: ByteArray, srcStart: Int, srcLength: Int): Int =
@@ -133,15 +136,14 @@ open class DanaRSPacket {
         private fun daysInMonth(year: Int, month: Int): Int = LocalDate(year, month, 1).plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1)).day
 
         /**
-         * A local time from a pump that keeps local time, in the time zone of the phone.
+         * A local time from a pump that keeps local time, in [zone]: the time zone of the phone, or a test's own.
          *
          * When the clock goes forward, the hour in the daylight saving gap does not exist on the phone. The pump clock
          * has not moved yet and is behind by the gap, so the next hour is used. The same rule for the pump clock and the
          * history keeps them in step until AAPS sets the pump clock. A time in the gap is the one that does not come
          * back as itself.
          */
-        fun localTimeToMillis(local: LocalDateTime): Long {
-            val zone = SystemTimeZone.current()
+        fun localTimeToMillis(local: LocalDateTime, zone: TimeZone = SystemTimeZone.current()): Long {
             val inGap = local.toInstant(zone).toLocalDateTime(zone) != local
             val existing = if (inGap) local.toInstant(TimeZone.UTC).plus(1.hours).toLocalDateTime(TimeZone.UTC) else local
             return existing.toInstant(zone).toEpochMilliseconds()
