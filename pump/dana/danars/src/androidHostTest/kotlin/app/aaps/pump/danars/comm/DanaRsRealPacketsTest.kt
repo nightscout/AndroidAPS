@@ -1,5 +1,6 @@
 package app.aaps.pump.danars.comm
 
+import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.danars.DanaRSTestBase
 import com.google.common.truth.Truth.assertThat
@@ -11,8 +12,8 @@ import java.time.Instant
  * Acceptance T1: answers of a real Dana-i2, read by the driver as it reads them on the phone.
  *
  * All bytes are from the AAPS log of the pump CFL00001TJ (Dana-i2: model 0x0B, protocol 0x30, product code 0x20),
- * 2026-12-01, after it was paired again. Each array is the decrypted answer as the log prints it: type 0xB2, the
- * opcode, then the data.
+ * 2026-12-01 after it was paired again, and 2026-12-02 where a test says so. Each array is the decrypted answer as the
+ * log prints it: type 0xB2, the opcode, then the data. The history is in `DanaRsRealHistoryPacketsTest`.
  */
 class DanaRsRealPacketsTest : DanaRSTestBase() {
 
@@ -129,5 +130,81 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
         assertThat(danaPump.isExtendedBolusEnabled).isTrue()
         assertThat(danaPump.bolusCalculationOption).isEqualTo(1)
         assertThat(danaPump.missedBolusConfig).isEqualTo(0)
+    }
+
+    /** 2026-12-02: the bolus calculator values of the hour: target 5.5 mmol/L, ratio 8 g/U, sensitivity 10 mmol/L/U. */
+    @Test
+    fun theBolusCalculationInformation() {
+        val packet = DanaRSPacketBolusGetCalculationInformation(aapsLogger, danaPump)
+
+        packet.handleMessage(real("B2 4B 00 C4  04 03 00 26  02 08 00 E8  03 99 00 01  A0 0F"))
+
+        assertThat(packet.failed).isFalse()
+        assertThat(danaPump.units).isEqualTo(DanaPump.UNITS_MMOL)
+        assertThat(danaPump.currentTarget).isWithin(0.001).of(5.50)
+        assertThat(danaPump.currentCIR).isEqualTo(8)
+        assertThat(danaPump.currentCF).isWithin(0.001).of(10.0)
+        assertThat(danaPump.iob).isWithin(0.001).of(1.53)
+    }
+
+    /** 2026-12-02: ratio 8 g/U, but 6 g/U from 07:00 to 10:00, and sensitivity 10 mmol/L/U for every hour. */
+    @Test
+    fun theCarbRatiosAndSensitivitiesOfTheDay() {
+        val packet = DanaRSPacketBolusGet24CIRCFArray(aapsLogger).also { it.danaPump = danaPump }
+
+        packet.handleMessage(
+            real(
+                "B2 52 01" +
+                    " 08 00 08 00 08 00 08 00 08 00 08 00 08 00 06 00 06 00 06 00 08 00 08 00" +
+                    " 08 00 08 00 08 00 08 00 08 00 08 00 08 00 08 00 08 00 08 00 08 00 08 00" +
+                    " E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03" +
+                    " E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03 E8 03"
+            )
+        )
+
+        assertThat(packet.failed).isFalse()
+        assertThat(danaPump.units).isEqualTo(DanaPump.UNITS_MMOL)
+        assertThat(danaPump.cir24.toList()).isEqualTo(List(7) { 8.0 } + List(3) { 6.0 } + List(14) { 8.0 })
+        assertThat(danaPump.cf24.toSet()).containsExactly(10.0)
+    }
+
+    /**
+     * 2026-12-02, a bolus of 0.10 U given by hand: the answer to its start, the progress at 0.05 and 0.10 U, and the
+     * end. The pump sends the progress and the end by itself, with type 0xC3.
+     */
+    @Test
+    fun aBolusOf010U() {
+        danaPump.bolusingDetailedBolusInfo = DetailedBolusInfo().apply { insulin = 0.10 }
+        bolusProgressData.start(0.10, isSMB = false)
+        val start = DanaRSPacketBolusSetStepBolusStart(aapsLogger, danaPump)
+        val progress = DanaRSPacketNotifyDeliveryRateDisplay(aapsLogger, ch, bolusProgressData, danaPump)
+        val end = DanaRSPacketNotifyDeliveryComplete(aapsLogger, ch, bolusProgressData, danaPump)
+
+        start.handleMessage(real("B2 4A 00 00"))
+        assertThat(start.failed).isFalse()
+
+        progress.handleMessage(real("C3 02 05 00"))
+        assertThat(bolusProgressData.state.value?.delivered?.cU).isWithin(0.001).of(0.05)
+        // Less than asked so far
+        assertThat(progress.failed).isTrue()
+        progress.handleMessage(real("C3 02 0A 00"))
+        assertThat(progress.failed).isFalse()
+
+        end.handleMessage(real("C3 01 0A 00"))
+        assertThat(danaPump.bolusDone).isTrue()
+        assertThat(bolusProgressData.state.value?.delivered?.cU).isWithin(0.001).of(0.10)
+    }
+
+    /** 2026-12-02: the answers to the keep-alive and to the history upload mode. */
+    @Test
+    fun theKeepAliveAndTheHistoryUploadMode() {
+        val keepAlive = DanaRSPacketEtcKeepConnection(aapsLogger)
+        val uploadMode = DanaRSPacketGeneralSetHistoryUploadMode(aapsLogger)
+
+        keepAlive.handleMessage(real("B2 FF 00"))
+        uploadMode.handleMessage(real("B2 25 00"))
+
+        assertThat(keepAlive.failed).isFalse()
+        assertThat(uploadMode.failed).isFalse()
     }
 }
