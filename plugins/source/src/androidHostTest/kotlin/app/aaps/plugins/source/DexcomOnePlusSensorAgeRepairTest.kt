@@ -38,8 +38,9 @@ import org.mockito.kotlin.whenever
 import java.lang.reflect.Field
 
 /**
- * The sensor start and its SENSOR_CHANGE, with no settings: the event is always written at the start
- * (no second one next to an existing one), the start is never moved back to an earlier event, only
+ * The sensor start and its SENSOR_CHANGE, with no settings: the event is written once, when the
+ * sensor has said when it started (no second one next to an existing one, and none at the tap that
+ * is removed again), the start is never moved back to an earlier event, only
  * the plugin's own event is moved when the sensor reports its start, and a missing event is put
  * back once per session.
  */
@@ -83,15 +84,67 @@ class DexcomOnePlusSensorAgeRepairTest : TestBase() {
         DexcomOnePlusIngest.reset()
     }
 
+    /**
+     * The bug: the event was written at the tap, sent to Nightscout, and removed seconds later when
+     * the sensor reported its start. Nightscout kept the wrong one.
+     */
     @Test
-    fun `a start writes the sensor change at the start time`() = runTest {
+    fun `a start alone writes no sensor change`() = runTest {
         val auto = System.currentTimeMillis()
 
         plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
 
-        verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(auto))
+        verify(persistenceLayer, after(500L).never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
         assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(auto)
-        verify(preferences, timeout(2_000L)).put(DexcomOnePlusLongKey.OwnSensorChangeAt, auto)
+    }
+
+    @Test
+    fun `a sensor that was already running gets one sensor change at its own start`() = runTest {
+        val auto = System.currentTimeMillis()
+        val reported = auto - 70 * HOUR_MS
+        plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
+
+        sensorReportsStart(reported)
+
+        verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(reported))
+        verify(persistenceLayer, never()).insertCgmSourceData(any(), any(), any(), eq(auto))
+        verify(persistenceLayer, never()).invalidateTherapyEvent(any(), any(), any(), anyOrNull(), any())
+        assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(reported)
+    }
+
+    @Test
+    fun `a new sensor gets its sensor change at the moment it was applied, not at the tap`() = runTest {
+        val auto = System.currentTimeMillis()
+        val applied = auto - 2 * MINUTE_MS
+        plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
+
+        sensorReportsStart(applied)
+
+        verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(applied))
+        verify(persistenceLayer, never()).insertCgmSourceData(any(), any(), any(), eq(auto))
+        verify(preferences, timeout(2_000L)).put(DexcomOnePlusLongKey.OwnSensorChangeAt, applied)
+        assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(applied)
+    }
+
+    @Test
+    fun `a start the sensor reports wrong still gives a sensor change at the start time`() = runTest {
+        val auto = System.currentTimeMillis()
+        plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
+
+        // A start in the future cannot be right.
+        sensorReportsStart(auto + 10 * HOUR_MS)
+
+        verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(auto))
+    }
+
+    @Test
+    fun `a sensor that reports no start gets its sensor change with the first reading`() = runTest {
+        val auto = System.currentTimeMillis()
+        plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
+
+        ingest(OnePlusGlucoseSample(mgdl = 110.0, timestampMs = auto + 30 * MINUTE_MS, sequence = 1L))
+
+        verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(auto))
     }
 
     /**
@@ -102,8 +155,9 @@ class DexcomOnePlusSensorAgeRepairTest : TestBase() {
     fun `a start is never moved back to the previous sensor's change`() = runTest {
         val auto = System.currentTimeMillis()
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)).thenReturn(sensorChange(auto - 10 * HOUR_MS))
-
         plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
+
+        sensorReportsStart(auto)
 
         verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(auto))
         assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(auto)
@@ -113,8 +167,9 @@ class DexcomOnePlusSensorAgeRepairTest : TestBase() {
     fun `a sensor change already logged near the start is kept and not doubled`() = runTest {
         val auto = System.currentTimeMillis()
         whenever(persistenceLayer.getTherapyEventDataFromToTime(any(), any())).thenReturn(listOf(sensorChange(auto - 10 * MINUTE_MS)))
-
         plugin.onSensorSessionStarted(MAC, previousMac = null, startMs = auto)
+
+        sensorReportsStart(auto)
 
         verify(persistenceLayer, after(500L).never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
         assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(auto)
@@ -220,6 +275,13 @@ class DexcomOnePlusSensorAgeRepairTest : TestBase() {
         DexcomOnePlusPlugin::class.java.getDeclaredMethod("refreshProductionLifecycle")
             .apply { isAccessible = true }
             .invoke(plugin)
+    }
+
+    /** What a glucose message of the sensor does: it carries the time since the sensor was started. */
+    private fun sensorReportsStart(reportedStartMs: Long) {
+        DexcomOnePlusPlugin::class.java.getDeclaredMethod("adoptSensorReportedStart", java.lang.Long.TYPE)
+            .apply { isAccessible = true }
+            .invoke(plugin, reportedStartMs)
     }
 
     private fun awaitSessionStart(): Long {
