@@ -12,6 +12,8 @@ data class CalibrationDialogUiState(
     val bgStep: Double = 1.0,
     val bgDecimalPlaces: Int = 0,
     val preconditions: AddEntryResult? = null,
+    /** The BG source sends the value to the sensor itself, and the app stores no calibration. */
+    val goesToSensor: Boolean = false,
     val submitting: Boolean = false
 ) {
 

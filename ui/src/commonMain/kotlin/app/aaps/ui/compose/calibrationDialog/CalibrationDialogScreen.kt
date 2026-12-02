@@ -192,6 +192,9 @@ internal fun CalibrationDialogContent(
                 )
             }
 
+            // Said before the user types: the confirmation that follows repeats it.
+            if (uiState.goesToSensor) SensorCalibrationNoteCard()
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -210,6 +213,30 @@ internal fun CalibrationDialogContent(
             }
 
             Spacer(modifier = Modifier.height(AapsSpacing.medium))
+        }
+    }
+}
+
+@Composable
+private fun SensorCalibrationNoteCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = AapsSpacing.extraLarge, vertical = AapsSpacing.large),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Warning,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(AapsSpacing.medium))
+            Text(text = stringResource(CoreUiStrings.calibration_to_sensor_warning), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
