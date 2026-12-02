@@ -197,3 +197,5 @@ Known exceptions in drivers that are in the tree now:
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
   Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones.
+- **Dana RS, D2:** the pair wizard connects to a new pump through `BLEComm` directly, not through the queue, and clears
+  the queue first. Left as it is until the wizard moves to shared code with the driver (K1).

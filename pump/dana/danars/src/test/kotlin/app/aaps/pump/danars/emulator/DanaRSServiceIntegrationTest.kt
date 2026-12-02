@@ -30,6 +30,7 @@ import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.awaitUntil
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
 import app.aaps.pump.danars.comm.DanaRSPacketAPSHistoryEvents
@@ -95,7 +96,7 @@ import org.mockito.kotlin.whenever
 /**
  * Integration tests for DanaRSService through the full emulator stack.
  *
- * Tests the complete path: DanaRSService → BLEComm → BleEncryption → EmulatorBleTransport → PumpEmulator.
+ * Tests the complete path: DanaRSService → BLEComm → BleEncryption → EmulatedBleCentral → DanaRsEmulatorPeripheral → PumpEmulator.
  * This gives real end-to-end coverage of service methods including packet construction,
  * encryption, and response parsing — much higher validity than mocked unit tests.
  */
@@ -128,20 +129,20 @@ class DanaRSServiceIntegrationTest : TestBase() {
     private val bolusProgressData by lazy { BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)) }
     private lateinit var danaPump: DanaPump
     private lateinit var bleEncryption: BleEncryption
-    private lateinit var emulatorTransport: EmulatorBleTransport
+    private lateinit var emulatedPump: EmulatedDanaRs
     private lateinit var bleComm: BLEComm
     private lateinit var danaRSService: DanaRSService
 
     private val deviceName = "UHH00002TI"
-    private val deviceAddress = "00:11:22:33:44:55"
+    private val deviceAddress = EmulatedDanaRs.ADDRESS
 
     @AfterEach
     fun tearDown() {
         if (::bleComm.isInitialized && bleComm.isConnected) {
             bleComm.disconnect("test cleanup")
         }
-        if (::emulatorTransport.isInitialized) {
-            emulatorTransport.awaitPendingCallbacks()
+        if (::emulatedPump.isInitialized) {
+            emulatedPump.close()
         }
     }
 
@@ -177,12 +178,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
 
         // Real instances
         bleEncryption = BleEncryption()
-        emulatorTransport = EmulatorBleTransport(deviceName = deviceName).apply {
-            pumpState.bolusDeliveryIntervalMs = 0 // Instant delivery in tests
-            // writeLatencyMs stays at 1 — needed so sendMessage can queue remaining chunks before callback fires
-            pairingDelayMs = 0 // No pairing delay in tests
-            emulator.historyEventDelayMs = 0 // No history event delay in tests
-        }
+        emulatedPump = EmulatedDanaRs(aapsLogger, deviceName)
         danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
 
         // Wire up message hash table for bolus notification packets
@@ -194,8 +190,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         bleComm = BLEComm(
             aapsLogger, rh, context, rxBus, danaRSMessageHashTable, danaPump,
             danaRSPlugin, bleEncryption, dateUtil, preferences,
-            configBuilder, notificationManager, emulatorTransport,
-            danaAlerts
+            configBuilder, notificationManager, emulatedPump.central,
+            danaAlerts, emulatedPump.scope
         ).apply {
             messageTimeoutMs = 5000 // Prod default; a tighter budget times out spuriously under CI CPU starvation
         }
@@ -271,7 +267,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
     private fun connectAndHandshake() {
         val result = bleComm.connect("test", deviceAddress)
         assertThat(result).isTrue()
-        assertThat(bleComm.isConnected).isTrue()
+        assertThat(awaitUntil { bleComm.isConnected }).isTrue()
     }
 
     private fun mockPumpSyncWithTbr(rate: Double = 150.0, duration: Long = 3600_000): PumpSync.PumpState.TemporaryBasal {
@@ -299,7 +295,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
 
     @Test
     fun `readPumpStatus reads all pump data through emulator`() = runTest {
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.reservoirRemainingUnits = 123.0
         state.batteryRemaining = 75
         state.currentBasal = 0.8
@@ -331,11 +327,11 @@ class DanaRSServiceIntegrationTest : TestBase() {
     @Test
     fun `readPumpStatus with profile24 reads 24-hour CIR-CF`() = runTest {
         // hwModel >= 7 enables profile24
-        emulatorTransport.pumpState.hwModel = 7
-        emulatorTransport.pumpState.profile24 = true
+        emulatedPump.pumpState.hwModel = 7
+        emulatedPump.pumpState.profile24 = true
         for (i in 0..23) {
-            emulatorTransport.pumpState.cir24Values[i] = 12 + i
-            emulatorTransport.pumpState.cf24Values[i] = 40 + i
+            emulatedPump.pumpState.cir24Values[i] = 12 + i
+            emulatedPump.pumpState.cf24Values[i] = 40 + i
         }
 
         whenever(danaRSPlugin.isInitialized()).thenReturn(false)
@@ -365,8 +361,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.tempBasal(150, 1)
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
-        assertThat(emulatorTransport.pumpState.tempBasalPercent).isEqualTo(150)
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.tempBasalPercent).isEqualTo(150)
         // PumpSync TBR synced to danaPump
         assertThat(danaPump.tempBasalStart).isEqualTo(tbr.timestamp)
         assertThat(danaPump.tempBasalPercent).isEqualTo(150)
@@ -377,14 +373,14 @@ class DanaRSServiceIntegrationTest : TestBase() {
         whenever(danaRSPlugin.isInitialized()).thenReturn(false)
         val tbr = mockPumpSyncWithTbr(rate = 200.0, duration = 7200_000)
 
-        emulatorTransport.pumpState.isTempBasalRunning = true
-        emulatorTransport.pumpState.tempBasalPercent = 120
+        emulatedPump.pumpState.isTempBasalRunning = true
+        emulatedPump.pumpState.tempBasalPercent = 120
 
         connectAndHandshake()
         val result = danaRSService.tempBasal(200, 2)
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.tempBasalPercent).isEqualTo(200)
+        assertThat(emulatedPump.pumpState.tempBasalPercent).isEqualTo(200)
         // PumpSync TBR synced to danaPump
         assertThat(danaPump.tempBasalStart).isEqualTo(tbr.timestamp)
         assertThat(danaPump.tempBasalPercent).isEqualTo(200)
@@ -401,7 +397,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.highTempBasal(250)
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
         // PumpSync TBR synced to danaPump
         assertThat(danaPump.tempBasalStart).isEqualTo(tbr.timestamp)
         assertThat(danaPump.tempBasalPercent).isEqualTo(250)
@@ -415,8 +411,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         // PumpSync returns empty state (no active TBR) after cancel
         // (default emptyState from setup is already correct)
 
-        emulatorTransport.pumpState.isTempBasalRunning = true
-        emulatorTransport.pumpState.tempBasalPercent = 150
+        emulatedPump.pumpState.isTempBasalRunning = true
+        emulatedPump.pumpState.tempBasalPercent = 150
         // Pre-set danaPump TBR to verify it gets cleared
         danaPump.tempBasalStart = System.currentTimeMillis()
         danaPump.tempBasalPercent = 150
@@ -425,7 +421,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.tempBasalStop()
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isFalse()
         // PumpSync returned null TBR → danaPump TBR cleared
         assertThat(danaPump.tempBasalStart).isEqualTo(0)
         assertThat(danaPump.tempBasalPercent).isEqualTo(0)
@@ -442,9 +438,9 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.extendedBolus(2.0, 4)
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.isExtendedBolusRunning).isTrue()
-        assertThat(emulatorTransport.pumpState.extendedBolusAmount).isWithin(0.01).of(2.0)
-        assertThat(emulatorTransport.pumpState.extendedBolusDurationHalfHours).isEqualTo(4)
+        assertThat(emulatedPump.pumpState.isExtendedBolusRunning).isTrue()
+        assertThat(emulatedPump.pumpState.extendedBolusAmount).isWithin(0.01).of(2.0)
+        assertThat(emulatedPump.pumpState.extendedBolusDurationHalfHours).isEqualTo(4)
         // PumpSync EB synced to danaPump
         assertThat(danaPump.extendedBolusStart).isEqualTo(eb.timestamp)
         assertThat(danaPump.extendedBolusAmount).isWithin(0.01).of(2.0)
@@ -458,8 +454,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         whenever(danaRSPlugin.isInitialized()).thenReturn(false)
         // PumpSync returns empty state (no active EB) after cancel
 
-        emulatorTransport.pumpState.isExtendedBolusRunning = true
-        emulatorTransport.pumpState.extendedBolusAmount = 1.5
+        emulatedPump.pumpState.isExtendedBolusRunning = true
+        emulatedPump.pumpState.extendedBolusAmount = 1.5
         // Pre-set danaPump EB to verify it gets cleared
         danaPump.extendedBolusStart = System.currentTimeMillis()
         danaPump.extendedBolusAmount = 1.5
@@ -468,7 +464,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.extendedBolusStop()
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.isExtendedBolusRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isExtendedBolusRunning).isFalse()
         // PumpSync returned null EB → danaPump EB cleared
         assertThat(danaPump.extendedBolusStart).isEqualTo(0)
         assertThat(danaPump.extendedBolusAmount).isWithin(0.01).of(0.0)
@@ -487,8 +483,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.setUserSettings()
 
         assertThat(result.success).isTrue()
-        assertThat(emulatorTransport.pumpState.lcdOnTimeSec).isEqualTo(20)
-        assertThat(emulatorTransport.pumpState.backlightOnTimeSec).isEqualTo(15)
+        assertThat(emulatedPump.pumpState.lcdOnTimeSec).isEqualTo(20)
+        assertThat(emulatedPump.pumpState.backlightOnTimeSec).isEqualTo(15)
     }
 
     // ========== loadEvents ==========
@@ -533,7 +529,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.tempBasalShortDuration(130, 15)
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
     }
 
     @Test
@@ -557,11 +553,11 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.updateBasalsInPump(profile)
 
         assertThat(result).isTrue()
-        assertThat(emulatorTransport.pumpState.activeProfileNumber).isEqualTo(0)
+        assertThat(emulatedPump.pumpState.activeProfileNumber).isEqualTo(0)
         // Verify basal rates were written to profile 0
-        assertThat(emulatorTransport.pumpState.basalProfiles[0][0]).isWithin(0.02).of(0.5)
-        assertThat(emulatorTransport.pumpState.basalProfiles[0][12]).isWithin(0.02).of(1.1)
-        assertThat(emulatorTransport.pumpState.basalProfiles[0][23]).isWithin(0.02).of(1.65)
+        assertThat(emulatedPump.pumpState.basalProfiles[0][0]).isWithin(0.02).of(0.5)
+        assertThat(emulatedPump.pumpState.basalProfiles[0][12]).isWithin(0.02).of(1.1)
+        assertThat(emulatedPump.pumpState.basalProfiles[0][23]).isWithin(0.02).of(1.65)
     }
 
     @Test
@@ -607,8 +603,8 @@ class DanaRSServiceIntegrationTest : TestBase() {
         whenever(danaRSPlugin.isInitialized()).thenReturn(false)
 
         // Enable profile24 on emulator (hwModel >= 7)
-        emulatorTransport.pumpState.hwModel = 7
-        emulatorTransport.pumpState.profile24 = true
+        emulatedPump.pumpState.hwModel = 7
+        emulatedPump.pumpState.profile24 = true
         // danaPump.profile24 derived from hwModel >= 7 (normally set by prior readPumpStatus)
         danaPump.hwModel = 7
 
@@ -624,11 +620,11 @@ class DanaRSServiceIntegrationTest : TestBase() {
 
         assertThat(result).isTrue()
         // Verify CIR values were sent (profile24 path)
-        assertThat(emulatorTransport.pumpState.cir24Values[0]).isEqualTo(10)
-        assertThat(emulatorTransport.pumpState.cir24Values[23]).isEqualTo(33)
+        assertThat(emulatedPump.pumpState.cir24Values[0]).isEqualTo(10)
+        assertThat(emulatedPump.pumpState.cir24Values[23]).isEqualTo(33)
         // Verify CF values (mg/dL, units=0 means mg/dL)
-        assertThat(emulatorTransport.pumpState.cf24Values[0]).isEqualTo(50)
-        assertThat(emulatorTransport.pumpState.cf24Values[23]).isEqualTo(73)
+        assertThat(emulatedPump.pumpState.cf24Values[0]).isEqualTo(50)
+        assertThat(emulatedPump.pumpState.cf24Values[23]).isEqualTo(73)
     }
 
     // ========== bolus ==========
@@ -637,7 +633,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
     fun `bolus sends insulin command through emulator`() {
         connectAndHandshake()
 
-        val initialReservoir = emulatorTransport.pumpState.reservoirRemainingUnits
+        val initialReservoir = emulatedPump.pumpState.reservoirRemainingUnits
         val detailedBolusInfo = DetailedBolusInfo().apply { insulin = 0.05 }
 
         bolusProgressData.start(insulin = 0.05, isSMB = false)
@@ -648,10 +644,10 @@ class DanaRSServiceIntegrationTest : TestBase() {
 
         danaRSService.bolus(detailedBolusInfo)
         // The pump sets its last bolus at the end of the bolus, on its own thread, as a real one does.
-        emulatorTransport.awaitPendingCallbacks()
+        emulatedPump.awaitPendingCallbacks()
 
-        assertThat(emulatorTransport.pumpState.lastBolusAmount).isWithin(0.01).of(0.05)
-        assertThat(emulatorTransport.pumpState.reservoirRemainingUnits)
+        assertThat(emulatedPump.pumpState.lastBolusAmount).isWithin(0.01).of(0.05)
+        assertThat(emulatedPump.pumpState.reservoirRemainingUnits)
             .isWithin(0.01).of(initialReservoir - 0.05)
     }
 
@@ -665,12 +661,12 @@ class DanaRSServiceIntegrationTest : TestBase() {
 
         danaRSService.bolus(detailedBolusInfo)
         // The pump sets its last bolus at the end of the bolus, on its own thread, as a real one does.
-        emulatorTransport.awaitPendingCallbacks()
+        emulatedPump.awaitPendingCallbacks()
 
         // bolus calls commandQueue.loadEvents which is mocked, but verify PumpSync was
         // queried during readPumpStatus (not called directly from bolus, but good to
         // confirm the overall flow didn't break PumpSync)
-        assertThat(emulatorTransport.pumpState.lastBolusAmount).isWithin(0.01).of(0.05)
+        assertThat(emulatedPump.pumpState.lastBolusAmount).isWithin(0.01).of(0.05)
     }
 
     @Test

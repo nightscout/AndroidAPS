@@ -4,12 +4,29 @@ import android.content.Context
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.pump.ble.BleAdapter
-import app.aaps.core.interfaces.pump.ble.BleGatt
-import app.aaps.core.interfaces.pump.ble.BleScanner
-import app.aaps.core.interfaces.pump.ble.BleTransport
+import app.aaps.core.interfaces.pump.ble.AdapterState
+import app.aaps.core.interfaces.pump.ble.Advertisement
+import app.aaps.core.interfaces.pump.ble.BleBonding
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleFailure
+import app.aaps.core.interfaces.pump.ble.BleLink
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.BleUuid
+import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.CharacteristicId
+import app.aaps.core.interfaces.pump.ble.CharacteristicProperty
+import app.aaps.core.interfaces.pump.ble.ConnectOptions
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.GattServices
+import app.aaps.core.interfaces.pump.ble.Incoming
+import app.aaps.core.interfaces.pump.ble.LinkPriority
+import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
+import app.aaps.core.interfaces.pump.ble.ScanFilter
+import app.aaps.core.interfaces.pump.ble.Subscription
+import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
@@ -18,26 +35,47 @@ import app.aaps.pump.dana.alerts.DanaAlertKind
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.awaitUntil
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacket
+import app.aaps.pump.danars.comm.DanaRSPacketBasalGetProfileNumber
 import app.aaps.pump.danars.encryption.BleEncryption
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
+import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
-import org.mockito.Mockito.`when`
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration
 
+/**
+ * [BLEComm] on a Bluetooth link that the test plays the pump on ([FakeLink]). The app scope is unconfined, so what the
+ * pump sends is handled before [FakeLink.pumpSends] returns. Only the writes come later, after the wait before each piece.
+ */
 class BLECommTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
@@ -53,25 +91,25 @@ class BLECommTest : TestBase() {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var danaRSPacket: DanaRSPacket
     @Mock lateinit var configBuilder: ConfigBuilder
-    @Mock lateinit var bleTransport: BleTransport
-    @Mock lateinit var bleAdapter: BleAdapter
-    @Mock lateinit var bleScanner: BleScanner
-    @Mock lateinit var bleGatt: BleGatt
 
+    private val central = FakeCentral()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private lateinit var bleComm: BLEComm
+
+    /** Every pairing state the wizard would see, in order. */
+    private val pairingStates = CopyOnWriteArrayList<PairingState>()
 
     private companion object {
 
         private const val ADDRESS = "00:11:22:33:44:55"
+        private const val NAME = "Dana"
         private const val START = 1_000_000L
+        private val NOTIFY = CharacteristicId(BleUuid.of("fff0"), BleUuid.of("fff1"))
+        private val WRITE = CharacteristicId(BleUuid.of("fff0"), BleUuid.of("fff2"))
     }
 
     @BeforeEach
     fun setup() {
-        `when`(bleTransport.adapter).thenReturn(bleAdapter)
-        `when`(bleTransport.scanner).thenReturn(bleScanner)
-        `when`(bleTransport.gatt).thenReturn(bleGatt)
-
         bleComm = BLEComm(
             aapsLogger,
             rh,
@@ -85,11 +123,25 @@ class BLECommTest : TestBase() {
             preferences,
             configBuilder,
             notificationManager,
-            bleTransport,
-            danaAlerts
+            central,
+            danaAlerts,
+            scope
         )
 
-        `when`(rh.gs(anyInt())).thenReturn("test")
+        whenever(rh.gs(anyInt())).thenReturn("test")
+        whenever(danaRSPlugin.mDeviceName).thenReturn(NAME)
+        // The pump check and the packets after it: their bytes do not matter here
+        whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
+        scope.launch { bleComm.pairingState.collect { pairingStates += it } }
+    }
+
+    @AfterEach
+    fun tearDown() {
+        scope.cancel()
+    }
+
+    private fun connect() {
+        assertThat(bleComm.connect("test", ADDRESS)).isTrue()
     }
 
     @Test
@@ -106,24 +158,49 @@ class BLECommTest : TestBase() {
         assertThat(bleComm.isConnecting).isFalse()
     }
 
+    /** The pump check carries the name of the pump, so there is nothing to connect to without it. */
     @Test
-    fun testConnect_deviceNotFound() {
-        `when`(bleAdapter.getDeviceName("00:11:22:33:44:55")).thenReturn(null)
+    fun testConnect_noPumpName() {
+        whenever(danaRSPlugin.mDeviceName).thenReturn("")
 
-        val result = bleComm.connect("test", "00:11:22:33:44:55")
+        val result = bleComm.connect("test", ADDRESS)
 
         assertThat(result).isFalse()
         assertThat(bleComm.isConnecting).isFalse()
+        assertThat(central.links).isEmpty()
     }
 
     @Test
-    fun testConnect_deviceNotBonded() {
-        `when`(bleAdapter.getDeviceName("00:11:22:33:44:55")).thenReturn("DanaRS")
-        `when`(bleAdapter.isDeviceBonded("00:11:22:33:44:55")).thenReturn(false)
+    fun aPumpWithNoBondIsBondedFirst() {
+        central.fakeBonding.state = BondState.NONE
 
-        val result = bleComm.connect("test", "00:11:22:33:44:55")
+        val result = bleComm.connect("test", ADDRESS)
 
         assertThat(result).isFalse()
+        assertThat(central.fakeBonding.created).containsExactly(DeviceId(ADDRESS))
+        assertThat(central.links).isEmpty()
+    }
+
+    /** No Bluetooth, or not an address: no connection, and no exception for the queue's thread. */
+    @Test
+    fun aPumpThePhoneCannotUseIsNotConnected() {
+        central.fakeBonding.unusable = true
+
+        val result = bleComm.connect("test", ADDRESS)
+
+        assertThat(result).isFalse()
+        assertThat(central.links).isEmpty()
+    }
+
+    /** As with version 1: a bond that is being made counts, the connection goes on. */
+    @Test
+    fun aPumpThatIsBondingIsConnected() {
+        central.fakeBonding.state = BondState.BONDING
+
+        connect()
+
+        assertThat(central.fakeBonding.created).isEmpty()
+        assertThat(central.links).hasSize(1)
     }
 
     @Test
@@ -140,7 +217,7 @@ class BLECommTest : TestBase() {
 
     @Test
     fun testSendMessage_notConnected() {
-        `when`(danaRSPacket.friendlyName).thenReturn("TestPacket")
+        whenever(danaRSPacket.friendlyName).thenReturn("TestPacket")
 
         bleComm.sendMessage(danaRSPacket)
 
@@ -158,34 +235,83 @@ class BLECommTest : TestBase() {
     }
 
     /**
-     * One connection legitimately produces two `onDescriptorWritten` callbacks — [BLEComm.connect] enables
-     * notifications eagerly and `findCharacteristic` enables them again after service discovery. Only the first may
-     * drive the handshake.
-     *
-     * The second used to republish [PairingStep.HANDSHAKE_IN_PROGRESS], which downgrades the pair wizard from a
-     * user-input step (ENTER_PIN / ENTER_PASSWORD) back to the progress spinner and restarts no timeout — a
-     * first-time RSv3 pairing then hung on the spinner forever instead of accepting the PINs.
+     * The handshake starts once per link, when the pump can send to us. Version 1 reported the notifications twice per
+     * connection, and the second report put the pair wizard back from the PIN entry to the spinner.
      */
     @Test
-    fun onDescriptorWritten_duplicateForSameConnection_doesNotRepublishHandshake() {
-        bleComm.onDescriptorWritten()
-        bleComm.onDescriptorWritten()
+    fun aLinkSendsThePumpCheckOnce() {
+        connect()
 
-        verify(bleTransport, times(1)).updatePairingState(PairingState(step = PairingStep.HANDSHAKE_IN_PROGRESS))
+        verify(bleEncryption, times(1)).getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK, null, NAME)
+        assertThat(pairingStates.count { it.step == PairingStep.HANDSHAKE_IN_PROGRESS }).isEqualTo(1)
+        assertThat(awaitUntil { central.link.written.size == 1 }).isTrue()
+        assertThat(bleComm.isConnecting).isTrue()
     }
 
     @Test
-    fun onDescriptorWritten_afterReconnect_drivesTheHandshakeAgain() {
-        `when`(bleAdapter.getDeviceName(ADDRESS)).thenReturn("Dana")
-        `when`(bleAdapter.isDeviceBonded(ADDRESS)).thenReturn(true)
-        `when`(bleGatt.connect(ADDRESS)).thenReturn(true)
+    fun aNewLinkSendsThePumpCheckAgain() {
+        connect()
+        central.link.drop()
+        connect()
 
-        bleComm.onDescriptorWritten()
-        // A new connection must clear the guard, or the pump could never be reconnected after a drop.
-        bleComm.connect("test", ADDRESS)
-        bleComm.onDescriptorWritten()
+        assertThat(central.links).hasSize(2)
+        verify(bleEncryption, times(2)).getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK, null, NAME)
+    }
 
-        verify(bleTransport, times(2)).updatePairingState(PairingState(step = PairingStep.HANDSHAKE_IN_PROGRESS))
+    @Test
+    fun aLostLinkEndsTheConnection() {
+        connect()
+
+        central.link.drop()
+
+        assertThat(bleComm.isConnected).isFalse()
+        assertThat(bleComm.isConnecting).isFalse()
+        assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.IDLE))
+    }
+
+    @Test
+    fun aConnectThatFailsEndsTheConnection() {
+        central.connectFails = true
+
+        connect()
+
+        assertThat(bleComm.isConnecting).isFalse()
+        assertThat(pairingStates.map { it.step }).containsAtLeast(PairingStep.CONNECTING, PairingStep.IDLE).inOrder()
+        assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.IDLE))
+    }
+
+    /**
+     * A second connect closes the first link. The end of that old link must not reset the new connection: the wizard
+     * would see "idle" and show a connection error, and the queue would take the pump as not connecting.
+     */
+    @Test
+    fun aSecondConnectClosesTheFirstLinkAndKeepsTheNewConnection() {
+        connect()
+        val statesBefore = pairingStates.size
+
+        connect()
+
+        assertThat(central.links).hasSize(2)
+        assertThat(central.links[0].closedByDriver).isTrue()
+        assertThat(central.links[1].isUp).isTrue()
+        assertThat(bleComm.isConnecting).isTrue()
+        assertThat(pairingStates.drop(statesBefore).map { it.step }).containsExactly(PairingStep.CONNECTING, PairingStep.HANDSHAKE_IN_PROGRESS).inOrder()
+        verify(bleEncryption, times(2)).getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK, null, NAME)
+    }
+
+    @Test
+    fun aMessageIsWrittenInPiecesOf20BytesInOrder() {
+        val packet = ByteArray(45) { it.toByte() }
+        whenever(bleEncryption.getEncryptedPacket(eq(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER), anyOrNull(), anyOrNull())).thenReturn(packet)
+        bleComm.messageTimeoutMs = 1000
+        connect()
+
+        // No answer comes: it waits the whole second, enough for every piece. A real packet: a mock does not wait.
+        bleComm.sendMessage(DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump))
+
+        // The pump check (1 byte here), then the message
+        assertThat(central.links[0].written.map { it.size }).containsExactly(1, 20, 20, 5).inOrder()
+        assertThat(central.links[0].written.drop(1).reduce { all, piece -> all + piece }).isEqualTo(packet)
     }
 
     /** A well framed packet: A5 A5 LEN ... 5A 5A, the shape readDataParsing accepts. */
@@ -213,8 +339,9 @@ class BLECommTest : TestBase() {
     @Test
     fun aPacketThatFailsItsIntegrityCheckIsDroppedNotFatal() {
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(null)
+        connect()
 
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
 
         verify(bleEncryption, times(1)).getDecryptedPacket(any())
     }
@@ -223,45 +350,29 @@ class BLECommTest : TestBase() {
     @Test
     fun theNextPacketIsStillParsedAfterOneIsDropped() {
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(null)
+        connect()
 
-        bleComm.onCharacteristicChanged(framedPacket())
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
+        central.link.pumpSends(framedPacket())
 
         // Two calls means the first packet was consumed from readBuffer rather than left to block it.
         verify(bleEncryption, times(2)).getDecryptedPacket(any())
     }
 
     /**
-     * The packet must be cut out under the same lock that validated it.
-     *
-     * The length check and the copy out of `readBuffer` used to sit on opposite sides of
-     * `synchronized(readBuffer)`. Two notifications arriving together could then both pass the
-     * "is there a whole packet" check, and the second copy ran after the first had already consumed
-     * the bytes - with a negative length:
-     * "src.length=1024 srcPos=10 dst.length=1024 dstPos=0 length=-10", as reported on 4.0.0-dev-c.
+     * An error while a packet is handled is logged, and the link goes on with the next packet. With version 1 the
+     * Bluetooth callback caught it; on the coroutine of the link it would end the app.
      */
     @Test
-    fun concurrentNotificationsNeverCopyANegativeLength() {
-        // Decryption must SUCCEED here, or the integrity-check path above would throw first on the old
-        // code and hide the race this test is about. An encryption response with an opcode no branch
-        // matches is dispatched nowhere, so only the buffer handling is under test.
-        whenever(bleEncryption.getDecryptedPacket(any()))
-            .thenReturn(byteArrayOf(BleEncryption.DANAR_PACKET__TYPE_ENCRYPTION_RESPONSE.toByte(), 0x7F, 0x00))
-        val failure = AtomicReference<Throwable?>(null)
+    fun anErrorInTheHandlingOfAPacketDoesNotEndTheLink() {
+        whenever(bleEncryption.getDecryptedPacket(any())).thenThrow(IllegalStateException("broken")).thenReturn(null)
+        connect()
 
-        val threads = (1..4).map {
-            Thread {
-                try {
-                    repeat(500) { bleComm.onCharacteristicChanged(framedPacket()) }
-                } catch (t: Throwable) {
-                    failure.compareAndSet(null, t)
-                }
-            }
-        }
-        threads.forEach { it.start() }
-        threads.forEach { it.join() }
+        central.link.pumpSends(framedPacket())
+        central.link.pumpSends(framedPacket())
 
-        assertThat(failure.get()).isNull()
+        verify(bleEncryption, times(2)).getDecryptedPacket(any())
+        assertThat(central.link.isUp).isTrue()
     }
 
     /**
@@ -279,9 +390,10 @@ class BLECommTest : TestBase() {
             this[length + 5] = 0x5A.toByte()
             this[length + 6] = 0x5A.toByte()
         }
+        connect()
 
         // BLE delivers it in parts of 20 bytes
-        longPacket.toList().chunked(20).forEach { bleComm.onCharacteristicChanged(it.toByteArray()) }
+        longPacket.toList().chunked(20).forEach { central.link.pumpSends(it.toByteArray()) }
 
         verify(bleEncryption, times(1)).getDecryptedPacket(any())
     }
@@ -294,18 +406,18 @@ class BLECommTest : TestBase() {
     fun easyModePumpIsCheckedBeforeTheBle5TimeInfo() {
         whenever(danaPump.hwModel).thenReturn(0x0C)
         whenever(preferences.get(eq(DanaStringComposedKey.Ble5PairingKey), anyVararg<Any>())).thenReturn("982316")
-        whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
         val ok = "OK".encodeToByteArray()
         // Real reply of the Korean Dana-i2: OK M 0C P 30 + pairing key
         val pumpCheckReply = byteArrayOf(0x02, 0x00) + ok + byteArrayOf('M'.code.toByte(), 0x0C, 'P'.code.toByte(), 0x30) + "982316".encodeToByteArray()
         val easyMenuReply = byteArrayOf(0x02, BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__GET_EASY_MENU_CHECK.toByte(), 0x01, 0x00)
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpCheckReply, easyMenuReply)
+        connect()
 
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
         verify(bleEncryption).getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__GET_EASY_MENU_CHECK, null, null)
         verify(bleEncryption, never()).getEncryptedPacket(eq(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION), anyOrNull(), anyOrNull())
 
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
         verify(danaPump).isEasyModeEnabled = true
         verify(danaPump, times(2)).isConfigUD = false // reset on the pump check, then the reply (U/h)
         verify(bleEncryption).getEncryptedPacket(eq(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION), anyOrNull(), anyOrNull())
@@ -324,10 +436,11 @@ class BLECommTest : TestBase() {
     fun danaI2PumpErrorShowsTheErrorAndKeepsThePairing() {
         whenever(rh.gs(DanaAlertKind.OCCLUSION.title)).thenReturn("Occlusion")
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpReply(0x02))
+        connect()
 
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
 
-        verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "Occlusion"))
+        assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.ERROR, errorMessage = "Occlusion"))
         verify(danaRSPlugin, never()).clearPairing()
         verify(danaAlerts).alarm(DanaAlertKind.OCCLUSION, null)
     }
@@ -336,10 +449,11 @@ class BLECommTest : TestBase() {
     fun olderPumpErrorWithoutErrorByteStillShowsPumpError() {
         whenever(rh.gs(DanaAlertKind.PUMP_ERROR.title)).thenReturn("Pump Error")
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpReply())
+        connect()
 
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
 
-        verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "Pump Error"))
+        assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.ERROR, errorMessage = "Pump Error"))
         verify(danaRSPlugin, never()).clearPairing()
         verify(danaAlerts).alarm(DanaAlertKind.PUMP_ERROR, null)
     }
@@ -349,10 +463,11 @@ class BLECommTest : TestBase() {
     fun eachErrorFlagIsAnAlarm() {
         whenever(rh.gs(DanaAlertKind.OCCLUSION.title)).thenReturn("Occlusion")
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(pumpReply(0x22))
+        connect()
 
-        bleComm.onCharacteristicChanged(framedPacket())
+        central.link.pumpSends(framedPacket())
 
-        verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "Occlusion"))
+        assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.ERROR, errorMessage = "Occlusion"))
         verify(danaAlerts).alarm(DanaAlertKind.OCCLUSION, null)
         verify(danaAlerts).alarm(DanaAlertKind.SHUTDOWN, null)
     }
@@ -363,29 +478,34 @@ class BLECommTest : TestBase() {
     /** A v1 OK answer to the pump check */
     private val okAnswer = unknownAnswer + "OK".encodeToByteArray()
 
-    /** The pump sends [answer] at [time]. Then the link drops, as after a real connection, unless [linkStays]. */
+    /**
+     * The pump sends [answer] at [time], on the link that is up or on a new one. Then the link drops, as after a real
+     * connection, unless [linkStays].
+     */
     private fun pumpAnswersAt(time: Long, answer: ByteArray, linkStays: Boolean = false) {
         whenever(dateUtil.now()).thenReturn(time)
+        if (central.links.lastOrNull()?.isUp != true) connect()
         whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(answer)
-        bleComm.onCharacteristicChanged(framedPacket())
-        if (!linkStays) bleComm.onConnectionStateChanged(false)
+        central.link.pumpSends(framedPacket())
+        if (!linkStays) central.link.drop()
     }
 
     @Test
     fun unknownPumpCheckAnswerClosesTheLinkAndKeepsThePairing() {
-        pumpAnswersAt(START, unknownAnswer)
+        pumpAnswersAt(START, unknownAnswer, linkStays = true)
 
-        verify(bleGatt).disconnect()
+        assertThat(central.link.closedByDriver).isTrue()
         verify(danaRSPlugin, never()).clearPairing()
-        verify(bleTransport).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "test"))
+        // Then "idle", once the link is closed: the wizard sees both, in this order
+        assertThat(pairingStates.map { it.step }).containsAtLeast(PairingStep.ERROR, PairingStep.IDLE).inOrder()
+        assertThat(pairingStates).contains(PairingState(step = PairingStep.ERROR, errorMessage = "test"))
     }
 
     @Test
     fun theQueueWaitsDuringThePauseAfterAnUnknownAnswer() {
         pumpAnswersAt(START, unknownAnswer)
-        // The link is down, the pause keeps the queue from connecting
-        bleComm.onConnectionStateChanged(false)
 
+        // The link is down, the pause keeps the queue from connecting
         whenever(dateUtil.now()).thenReturn(START + BLEComm.UNKNOWN_ANSWER_PAUSE_MS - 1)
         assertThat(bleComm.isConnecting).isTrue()
         whenever(dateUtil.now()).thenReturn(START + BLEComm.UNKNOWN_ANSWER_PAUSE_MS)
@@ -395,8 +515,8 @@ class BLECommTest : TestBase() {
     @Test
     fun noMessageIsSentDuringThePause() {
         pumpAnswersAt(START, unknownAnswer)
-        bleComm.onConnectionStateChanged(false)
         whenever(danaRSPacket.friendlyName).thenReturn("TestPacket")
+        clearInvocations(bleEncryption)
 
         bleComm.sendMessage(danaRSPacket)
 
@@ -405,14 +525,11 @@ class BLECommTest : TestBase() {
 
     @Test
     fun aConnectionAskedForEndsThePause() {
-        `when`(bleAdapter.getDeviceName(ADDRESS)).thenReturn("Dana")
-        `when`(bleAdapter.isDeviceBonded(ADDRESS)).thenReturn(true)
-        `when`(bleGatt.connect(ADDRESS)).thenReturn(true)
         pumpAnswersAt(START, unknownAnswer)
 
         // The pair wizard connects at once, and when that link drops the queue may connect again
-        bleComm.connect("test", ADDRESS)
-        bleComm.onConnectionStateChanged(false)
+        connect()
+        central.link.drop()
 
         assertThat(bleComm.isConnecting).isFalse()
     }
@@ -447,7 +564,6 @@ class BLECommTest : TestBase() {
     @Test
     fun anOkAnswerStartsTheCountAgain() {
         whenever(preferences.get(eq(DanaStringComposedKey.ParingKey), anyVararg<Any>())).thenReturn("")
-        whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
         pumpAnswersAt(START, unknownAnswer)
         pumpAnswersAt(START + 2 * 60_000L, unknownAnswer)
         pumpAnswersAt(START + 3 * 60_000L, okAnswer)
@@ -470,29 +586,31 @@ class BLECommTest : TestBase() {
     fun anUnknownAnswerAfterAnOkOnTheSameConnectionIsIgnored() {
         whenever(danaPump.hwModel).thenReturn(0x0B)
         whenever(preferences.get(eq(DanaStringComposedKey.Ble5PairingKey), anyVararg<Any>())).thenReturn("982316")
-        whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
 
         pumpAnswersAt(START, ble5OkAnswer("982316"), linkStays = true)
         pumpAnswersAt(START + 57, unknownAnswer, linkStays = true)
 
-        verify(bleGatt, never()).disconnect()
+        assertThat(central.links).hasSize(1)
+        assertThat(central.link.closedByDriver).isFalse()
         verify(danaRSPlugin, never()).clearPairing()
-        verify(bleTransport, never()).updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = "test"))
-        assertThat(bleComm.isConnecting).isFalse()
+        assertThat(pairingStates).doesNotContain(PairingState(step = PairingStep.ERROR, errorMessage = "test"))
         // The handshake went on once, from the OK
         verify(bleEncryption, times(1)).getEncryptedPacket(eq(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION), anyOrNull(), anyOrNull())
+        // No pause started: once the link is gone, the queue may connect at once
+        central.link.drop()
+        assertThat(bleComm.isConnecting).isFalse()
     }
 
     @Test
     fun onANewConnectionAnUnknownAnswerClosesTheLinkAgain() {
         whenever(danaPump.hwModel).thenReturn(0x0B)
         whenever(preferences.get(eq(DanaStringComposedKey.Ble5PairingKey), anyVararg<Any>())).thenReturn("982316")
-        whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
 
         pumpAnswersAt(START, ble5OkAnswer("982316"))
-        pumpAnswersAt(START + 60_000L, unknownAnswer)
+        pumpAnswersAt(START + 60_000L, unknownAnswer, linkStays = true)
 
-        verify(bleGatt).disconnect()
+        assertThat(central.links).hasSize(2)
+        assertThat(central.links[1].closedByDriver).isTrue()
     }
 
     /** A key that is not 6 digits made BleEncryption.setBle5Key throw inside the Bluetooth callback, and the handshake stopped with no message */
@@ -500,28 +618,116 @@ class BLECommTest : TestBase() {
     fun aStoredBle5KeyThatIsNotDigitsIsNotUsed() {
         whenever(danaPump.hwModel).thenReturn(0x0B)
         whenever(preferences.get(eq(DanaStringComposedKey.Ble5PairingKey), anyVararg<Any>())).thenReturn("12345Z")
-        `when`(bleAdapter.getDeviceName(ADDRESS)).thenReturn("Dana")
-        `when`(bleAdapter.isDeviceBonded(ADDRESS)).thenReturn(true)
-        `when`(bleGatt.connect(ADDRESS)).thenReturn(true)
-        bleComm.connect("test", ADDRESS)
 
         // No key in the answer (byte 8 is 0), so the stored one would be used
-        pumpAnswersAt(START, ble5OkAnswer("\u0000\u0000\u0000\u0000\u0000\u0000"))
+        pumpAnswersAt(START, ble5OkAnswer("\u0000\u0000\u0000\u0000\u0000\u0000"), linkStays = true)
 
         verify(bleEncryption, never()).setBle5Key(any())
-        verify(bleAdapter).removeBond(ADDRESS)
-        verify(bleGatt).disconnect()
+        assertThat(central.fakeBonding.removed).containsExactly(DeviceId(ADDRESS))
+        assertThat(central.link.closedByDriver).isTrue()
     }
 
     @Test
     fun aBle5KeyFromThePumpThatIsNotDigitsIsNotStored() {
         whenever(danaPump.hwModel).thenReturn(0x0B)
         whenever(preferences.get(eq(DanaStringComposedKey.Ble5PairingKey), anyVararg<Any>())).thenReturn("982316")
-        whenever(bleEncryption.getEncryptedPacket(anyInt(), anyOrNull(), anyOrNull())).thenReturn(byteArrayOf(0))
 
         pumpAnswersAt(START, ble5OkAnswer("ZZZZZZ"))
 
         verify(preferences, never()).put(eq(DanaStringComposedKey.Ble5PairingKey), anyVararg<Any>(), value = eq("ZZZZZZ"))
         verify(bleEncryption).setBle5Key("982316".encodeToByteArray())
+    }
+
+    /** The phone's Bluetooth, played by the test: each connect gives a new [FakeLink], or fails when [connectFails]. */
+    private class FakeCentral : BleCentral {
+
+        val links = CopyOnWriteArrayList<FakeLink>()
+        var connectFails = false
+        val fakeBonding = FakeBonding()
+
+        /** The link of the last connect. */
+        val link: FakeLink get() = links.last()
+
+        override val adapterState: StateFlow<AdapterState> = MutableStateFlow(AdapterState.ON)
+        override val bonding: BleBonding = fakeBonding
+
+        override fun scan(filter: ScanFilter): Flow<Advertisement> = emptyFlow()
+
+        override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> =
+            if (connectFails) BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT))
+            else BleResult.Ok(FakeLink(device).also { links += it })
+    }
+
+    private class FakeBonding : BleBonding {
+
+        var state = BondState.BONDED
+
+        /** The phone cannot use the device: the state cannot be read, as on a phone with no Bluetooth. */
+        var unusable = false
+        val created = CopyOnWriteArrayList<DeviceId>()
+        val removed = CopyOnWriteArrayList<DeviceId>()
+
+        override fun bondState(device: DeviceId): Flow<BondState> =
+            if (unusable) flow { throw BleException(BleFailure(BleFailure.Kind.NOT_SUPPORTED)) } else flowOf(state)
+
+        override suspend fun createBond(device: DeviceId, timeout: Duration, pin: String?): BleResult<Unit> {
+            created += device
+            return BleResult.Ok(Unit)
+        }
+
+        override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
+            removed += device
+            return BleResult.Ok(Unit)
+        }
+    }
+
+    /** A link the test plays the pump on: it keeps what the driver writes, and the test gives what the pump sends. */
+    private class FakeLink(override val device: DeviceId) : BleLink {
+
+        override val state = MutableStateFlow<LinkState>(LinkState.Up)
+        override val services = GattServices(mapOf(NOTIFY to setOf(CharacteristicProperty.NOTIFY), WRITE to setOf(CharacteristicProperty.WRITE_WITHOUT_RESPONSE)))
+        private val fromPump = Channel<Incoming>(Channel.UNLIMITED)
+        override val incoming: Flow<Incoming> = fromPump.receiveAsFlow()
+
+        val written = CopyOnWriteArrayList<ByteArray>()
+
+        /** The driver closed the link while it was up, not after it was lost. */
+        var closedByDriver = false
+
+        val isUp: Boolean get() = state.value == LinkState.Up
+
+        fun pumpSends(data: ByteArray) {
+            fromPump.trySend(Incoming(NOTIFY, data))
+        }
+
+        /** The pump goes out of range. */
+        fun drop() {
+            state.value = LinkState.Lost(BleFailure(BleFailure.Kind.NO_LINK))
+            fromPump.close()
+        }
+
+        override fun maxWriteLength(type: WriteType): Int = 20
+
+        override suspend fun subscribe(characteristic: CharacteristicId, kind: Subscription, timeout: Duration): BleResult<Unit> = BleResult.Ok(Unit)
+
+        override suspend fun write(characteristic: CharacteristicId, data: ByteArray, type: WriteType, timeout: Duration): BleResult<Unit> {
+            written += data
+            return BleResult.Ok(Unit)
+        }
+
+        override suspend fun read(characteristic: CharacteristicId, timeout: Duration): BleResult<ByteArray> =
+            BleResult.Failed(BleFailure(BleFailure.Kind.NOT_SUPPORTED))
+
+        override suspend fun requestMtu(wanted: Int): Int = 23
+
+        override suspend fun requestPriority(priority: LinkPriority) {}
+
+        override suspend fun close() {
+            if (isUp) {
+                closedByDriver = true
+                state.value = LinkState.Closed
+            }
+            fromPump.close()
+        }
     }
 }

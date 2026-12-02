@@ -28,7 +28,6 @@ import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.di.DanaRSAccessors
-import app.aaps.pump.danars.emulator.EmulatorBleTransport
 import app.aaps.testcategories.ShardB
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
@@ -46,8 +45,7 @@ import java.util.regex.Pattern
  *
  * This seeds an **un**paired pump, so the overview offers "Pairing" instead of "Unpair", and walks
  * the wizard: the BLE-scan step really scans and lists the emulated device, then each subsequent
- * step screen is rendered by driving the transport's `pairingState` through
- * `EmulatorBleTransport.updatePairingState`.
+ * step screen is rendered by driving `BLEComm.pairingState` through `BLEComm.updatePairingState`.
  *
  * ## Why the pairing states are injected rather than handshaked
  * The wizard's step transitions come from `BLEComm` calling `updatePairingState` during a real
@@ -66,7 +64,8 @@ class DanaRSPairWizardUiTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(RetryRule()).around(ResetGraphRule())
 
     private val preferences get() = testGraphs.preferences
-    private val bleTransport get() = (testGraphs.rootGraph as DanaRSAccessors).bleTransport
+    private val accessors get() = testGraphs.rootGraph as DanaRSAccessors
+    private val bleComm get() = accessors.danaRSBleComm
     private val pluginStore get() = testGraphs.pluginStore
     private val commandQueue get() = testGraphs.commandQueue
     private val danaRSPlugin get() = (testGraphs.rootGraph as DanaRSAccessors).danaRSPlugin
@@ -81,8 +80,6 @@ class DanaRSPairWizardUiTest {
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val device: UiDevice get() = UiDevice.getInstance(instrumentation)
-
-    private lateinit var emulator: EmulatorBleTransport
 
     @Before
     fun setUp() {
@@ -107,15 +104,14 @@ class DanaRSPairWizardUiTest {
         seedLocalProfile()
         activateSeededProfile()
 
-        emulator = bleTransport as EmulatorBleTransport
-        emulator.pairingDelayMs = 0
+        checkNotNull(accessors.emulatedDanaRs) { "The Dana RS emulator is not active" }.pumpSide.pairingDelayMs = 0
 
         device.executeShellCommand("settings put global heads_up_notifications_enabled 0")
     }
 
     @After
     fun tearDown() {
-        runCatching { emulator.updatePairingState(PairingState(step = PairingStep.IDLE)) }
+        runCatching { bleComm.updatePairingState(PairingState(step = PairingStep.IDLE)) }
         // configBuilder.initialize() + the activity launch enable and bind DanaRSPlugin's service.
         // Without this cleanup it stays bound and its queue work runs into the next test, which then
         // fails to connect its own pump (seen as pumpCommands/danaPumpUi failing right after this).
@@ -163,9 +159,9 @@ class DanaRSPairWizardUiTest {
         }
     }
 
-    /** Emits [step] onto the transport's pairing flow and waits for the recomposition to settle. */
+    /** Emits [step] onto the pairing flow of `BLEComm` and waits for the recomposition to settle. */
     private fun drivePairing(step: PairingStep, message: String? = null) {
-        emulator.updatePairingState(PairingState(step = step, errorMessage = message))
+        bleComm.updatePairingState(PairingState(step = step, errorMessage = message))
         device.waitForIdle(IDLE_MS)
     }
 

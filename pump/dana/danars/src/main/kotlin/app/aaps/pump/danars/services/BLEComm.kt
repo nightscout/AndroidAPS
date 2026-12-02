@@ -8,14 +8,23 @@ import android.util.Base64
 import androidx.core.app.ActivityCompat
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.ConfigBuilder
+import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.pump.ble.BleTransport
-import app.aaps.core.interfaces.pump.ble.BleTransportListener
+import app.aaps.core.interfaces.pump.ble.BleBonding
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleLink
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.BleUuid
+import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
+import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
@@ -36,13 +45,38 @@ import app.aaps.pump.danars.comm.DanaRSAlarmCodes
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacket
 import app.aaps.pump.danars.comm.DanaRSPacketEtcKeepConnection
+import app.aaps.pump.danars.di.DanaRSCentral
 import app.aaps.pump.danars.encryption.BleEncryption
 import app.aaps.pump.danars.encryption.EncryptionType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.util.concurrent.ScheduledFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
+/**
+ * The Bluetooth link to a Dana RS or Dana-i: the encryption handshake, and the commands and their answers.
+ *
+ * It talks through the shared Bluetooth central (version 2, [BleCentral]), the same for Android and iOS. A connection is
+ * one [BleLink]: the pump sends on its notify characteristic and is written on its write characteristic, without
+ * response, in pieces of [CHUNK_SIZE] bytes.
+ */
 @SingleIn(AppScope::class)
 @Inject
 class BLEComm(
@@ -58,9 +92,10 @@ class BLEComm(
     private val preferences: Preferences,
     private val configBuilder: ConfigBuilder,
     private val notificationManager: NotificationManager,
-    private val bleTransport: BleTransport,
-    private val danaAlerts: DanaAlerts
-) : BleTransportListener {
+    @DanaRSCentral private val central: BleCentral,
+    private val danaAlerts: DanaAlerts,
+    @ApplicationScope private val appScope: CoroutineScope
+) {
 
     companion object {
 
@@ -78,13 +113,51 @@ class BLEComm(
         // The pairing is cleared only when the unknown answers go on for this long and this many times.
         internal const val UNKNOWN_ANSWER_CLEAR_AFTER_MS = 5 * 60_000L
         internal const val UNKNOWN_ANSWER_CLEAR_AFTER_TRIES = 3
+
+        /** The pump takes its packets in pieces of this many bytes. */
+        internal const val CHUNK_SIZE = 20
+
+        /** The pump sends on this characteristic... */
+        private val UART_READ = BleUuid.of("0000fff1-0000-1000-8000-00805f9b34fb")
+
+        /** ...and is written on this one. The service is found from them. */
+        private val UART_WRITE = BleUuid.of("0000fff2-0000-1000-8000-00805f9b34fb")
+
+        /** A bond the user confirms with the PIN of the pump: enough time to read it and type it. */
+        private val BOND_TIMEOUT = 60.seconds
+
+        /**
+         * The wait before each piece is written, as the version 1 transport had it. Not known whether the pump needs
+         * it; kept so the move to version 2 does not change the timing the pumps were tested with.
+         */
+        private val WRITE_DELAY = 50.milliseconds
     }
 
-    private var scheduledDisconnection: ScheduledFuture<*>? = null
     private var processedMessage: DanaRSPacket? = null
-    private val mSendQueue = ArrayList<ByteArray>()
     private var connectDeviceName: String? = null
     private var connectAddress: String? = null
+
+    /** The job that connects and runs the link of now (see [runLink]). */
+    @Volatile private var linkJob: Job? = null
+
+    /** The pieces to write on the link of now, in order. A writer of the link sends them one after another. */
+    @Volatile private var writes: Channel<ByteArray>? = null
+
+    private val _pairingState = MutableSharedFlow<PairingState>(replay = 1, extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        .apply { tryEmit(PairingState()) }
+
+    /**
+     * Each step of the pairing, in order, for the pair wizard. A new collector gets the last one first.
+     *
+     * Not a StateFlow, which gives a slow collector only the last value: a step can be followed by the next one at
+     * once, as "wrong password" by "idle" when the link is closed right after it. With version 1 the Bluetooth
+     * disconnect came later and the wizard saw both.
+     */
+    val pairingState: SharedFlow<PairingState> = _pairingState
+
+    fun updatePairingState(state: PairingState) {
+        _pairingState.tryEmit(state)
+    }
 
     private var encryption: EncryptionType = EncryptionType.ENCRYPTION_DEFAULT
         set(newValue) {
@@ -114,10 +187,6 @@ class BLEComm(
     private var pumpCheckSent = false  // Guard against duplicate ENCRYPTION__PUMP_CHECK
     private var pumpCheckOk = false  // The pump answered the pump check with OK on this connection, see onUnknownPumpCheckAnswer
 
-    init {
-        bleTransport.setListener(this)
-    }
-
     @Synchronized
     fun connect(from: String, address: String?): Boolean {
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -132,14 +201,19 @@ class BLEComm(
             return false
         }
 
-        val deviceName = bleTransport.adapter.getDeviceName(address)
-        if (deviceName == null) {
-            aapsLogger.error(LTag.PUMPBTCOMM, "Device not found.  Unable to connect from: $from")
+        // The pump's name is its serial number, which the pump check carries. It is the name the pump was paired with:
+        // the wizard sets it before it connects, changePump from the settings.
+        val deviceName = danaRSPlugin.mDeviceName
+        if (deviceName.isEmpty()) {
+            aapsLogger.error(LTag.PUMPBTCOMM, "No pump name known. Unable to connect from: $from")
             return false
         }
 
-        if (!bleTransport.adapter.isDeviceBonded(address)) {
-            bleTransport.adapter.createBond(address)
+        // A pump that is bonding counts as bonded, as before. Without app bonding (iOS) the system pairs by itself.
+        val device = DeviceId(address)
+        val bonding = central.bonding
+        if (bonding != null && bondStateNow(bonding, device) == BondState.NONE) {
+            appScope.launch { bonding.createBond(device, BOND_TIMEOUT) }
             aapsLogger.debug(LTag.PUMPBTCOMM, "Bond requested, will retry after bonding completes from: $from")
             return false
         }
@@ -150,27 +224,133 @@ class BLEComm(
         encryptedCommandSent = false
         pumpCheckSent = false  // Reset the guard flag for new connection
         pumpCheckOk = false
-        notificationsEnabled = false  // Same lifetime: a new connection registers notifications again
         // The queue does not call connect during the pause. A call now comes from the user (the pair wizard), who
         // wants the connection at once.
         reconnectNotBefore = 0L
         connecting = true
-        bufferLength = 0
-        bleTransport.updatePairingState(PairingState(step = PairingStep.CONNECTING))
+        updatePairingState(PairingState(step = PairingStep.CONNECTING))
         aapsLogger.debug(LTag.PUMPBTCOMM, "Trying to create a new connection from: $from")
         connectDeviceName = deviceName
         connectAddress = address
 
-        if (!bleTransport.gatt.connect(address)) {
-            aapsLogger.error(LTag.PUMPBTCOMM, "connectGatt failed from: $from")
-            connecting = false
-            return false
+        // One link at a time: a link of before is closed before the new connect, as version 1 did. The new job is the
+        // link of now before the old one is cancelled, so the end of the old one does not reset the new connection.
+        val before = linkJob
+        val job = appScope.launch(start = CoroutineStart.LAZY) {
+            before?.join()
+            runLink(device, from)
         }
-        // Register for notifications early (before connection completes) to avoid
-        // race condition where fast/cached connections complete before notification
-        // registration in onServicesDiscovered path.
-        bleTransport.gatt.enableNotifications()
+        linkJob = job
+        writes = null
+        before?.cancel()
+        job.start()
         return true
+    }
+
+    /**
+     * Connects to [device], turns on the pump's notifications and runs the link until it ends: what the pump sends goes
+     * to [readDataParsing], what is written goes out in order. The handshake starts once the pump can send to us
+     * ([onNotificationsEnabled]). However the link ends - lost, closed or this job cancelled - [linkEnded] follows.
+     */
+    private suspend fun runLink(device: DeviceId, from: String) {
+        val self = currentCoroutineContext()[Job]
+        var current: BleLink? = null
+        val pieces = Channel<ByteArray>(Channel.UNLIMITED)
+        // Nothing of the link before is left half read: it has ended, connect() waits for that
+        synchronized(readBuffer) { bufferLength = 0 }
+        try {
+            current = when (val result = central.connect(device)) {
+                is BleResult.Ok     -> result.value
+                is BleResult.Failed -> {
+                    aapsLogger.error(LTag.PUMPBTCOMM, "Connect failed from $from: ${result.failure}")
+                    return
+                }
+            }
+            val notify = current.services.characteristics.keys.firstOrNull { it.characteristic == UART_READ }
+            val write = current.services.characteristics.keys.firstOrNull { it.characteristic == UART_WRITE }
+            if (notify == null || write == null) {
+                aapsLogger.error(LTag.PUMPBTCOMM, "Not a Dana RS: its characteristics are missing")
+                return
+            }
+            if (!linkUp(self, pieces)) return
+            val up = current
+            coroutineScope {
+                // What comes on an old link once a newer connection has started is not for that connection
+                launch { up.incoming.collect { if (it.characteristic == notify && linkJob === self) received(it.data) } }
+                launch {
+                    for (piece in pieces) {
+                        delay(WRITE_DELAY)
+                        val result = up.write(write, piece, WriteType.WITHOUT_RESPONSE)
+                        if (result is BleResult.Failed) aapsLogger.error(LTag.PUMPBTCOMM, "Write failed: ${result.failure}")
+                    }
+                }
+                when (val subscribed = up.subscribe(notify)) {
+                    is BleResult.Ok     -> onNotificationsEnabled(self)
+                    is BleResult.Failed -> {
+                        aapsLogger.error(LTag.PUMPBTCOMM, "Notifications not turned on: ${subscribed.failure}")
+                        up.close()
+                    }
+                }
+                up.state.first { it != LinkState.Up }
+                coroutineContext.cancelChildren()
+            }
+        } finally {
+            pieces.close()
+            withContext(NonCancellable) { current?.close() }
+            linkEnded(self)
+        }
+    }
+
+    /**
+     * What the pump sent. An error in its handling is logged and the link goes on, as with version 1, where the
+     * Bluetooth callback caught it. Here it would end the app.
+     */
+    private fun received(data: ByteArray) {
+        try {
+            readDataParsing(data)
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.PUMPBTCOMM, "Handling of ${data.size} bytes from the pump failed", e)
+        }
+    }
+
+    /** The link of [job] is up: what is written from now on goes out on it. False when a newer connection has started. */
+    @Synchronized
+    private fun linkUp(job: Job?, pieces: Channel<ByteArray>): Boolean {
+        if (linkJob !== job) return false
+        writes = pieces
+        return true
+    }
+
+    /** Queues [bytes] for the pump on the link of now, in pieces of [CHUNK_SIZE] bytes. Nothing goes out with no link. */
+    private fun write(bytes: ByteArray) {
+        val pieces = writes
+        if (pieces == null) {
+            aapsLogger.warn(LTag.PUMPBTCOMM, "No link, ${bytes.size} bytes not sent")
+            return
+        }
+        val queued = bytes.toList().chunked(CHUNK_SIZE).all { pieces.trySend(it.toByteArray()).isSuccess }
+        if (!queued) aapsLogger.warn(LTag.PUMPBTCOMM, "The link ended, ${bytes.size} bytes not sent")
+    }
+
+    /** Drops what is queued and not written yet. */
+    private fun clearWrites() {
+        writes?.let { pieces -> while (pieces.tryReceive().isSuccess) Unit }
+    }
+
+    /** The bond state now. A device the phone cannot use (no Bluetooth, not an address) counts as not bonded. */
+    private fun bondStateNow(bonding: BleBonding, device: DeviceId): BondState =
+        try {
+            runBlocking { bonding.bondState(device).first() }
+        } catch (e: BleException) {
+            aapsLogger.error(LTag.PUMPBTCOMM, "Bond state of ${device.value} not known: ${e.failure}")
+            BondState.NONE
+        }
+
+    /** Removes the bond of the pump of this connection, where the app bonds (Android). */
+    private fun removeBond() {
+        val bonding = central.bonding ?: return
+        val address = connectAddress ?: return
+        appScope.launch { bonding.removeBond(DeviceId(address)) }
     }
 
     @Synchronized
@@ -194,7 +374,7 @@ class BLEComm(
             if (lastClearRequest != 0L && dateUtil.isOlderThan(lastClearRequest, 5)) {
                 rxBus.send(EventShowSnackbar(rh.gs(R.string.invalidpairing), EventShowSnackbar.Type.Error))
                 danaRSPlugin.changePump()
-                connectAddress?.let { bleTransport.adapter.removeBond(it) }
+                removeBond()
             } else if (lastClearRequest == 0L) {
                 aapsLogger.error(LTag.PUMPBTCOMM, "Clearing pairing keys postponed")
                 preferences.put(DanaLongKey.LastClearKeyRequest, dateUtil.now())
@@ -221,103 +401,50 @@ class BLEComm(
                 preferences.put(DanaLongKey.LastClearKeyRequest, dateUtil.now())
             }
         }
-        // cancel previous scheduled disconnection to prevent closing upcoming connection
-        scheduledDisconnection?.cancel(false)
-        scheduledDisconnection = null
-
-        synchronized(mSendQueue) { mSendQueue.clear() }
-        bleTransport.gatt.disconnect()
+        clearWrites()
+        // Ends the link, or a connect still running: runLink closes the link, and linkEnded resets the rest
+        linkJob?.cancel()
         isConnected = false
         encryptedDataRead = false
         encryptedCommandSent = false
         pumpCheckSent = false  // Reset for next connection attempt
         pumpCheckOk = false
-        notificationsEnabled = false
-    }
-
-    @SuppressLint("MissingPermission")
-    @Synchronized fun close() {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "BluetoothAdapter close")
-        bleTransport.gatt.close()
-    }
-
-    // BleTransportListener callbacks
-
-    override fun onConnectionStateChanged(connected: Boolean) {
-        onConnectionStateChangeSynchronized(connected)
-    }
-
-    override fun onServicesDiscovered(success: Boolean) {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "onServicesDiscovered")
-        if (success) {
-            findCharacteristic()
-        }
-    }
-
-    override fun onCharacteristicChanged(data: ByteArray) {
-        readDataParsing(data)
-    }
-
-    override fun onCharacteristicWritten() {
-        Thread {
-            synchronized(mSendQueue) {
-                // after message sent, check if there is the rest of the message waiting and send it
-                if (mSendQueue.isNotEmpty()) {
-                    val bytes = mSendQueue[0]
-                    mSendQueue.removeAt(0)
-                    bleTransport.gatt.writeCharacteristic(bytes)
-                }
-            }
-        }.start()
     }
 
     /**
-     * Notification registration completed for the current connection.
-     *
-     * [connect] enables notifications eagerly and [findCharacteristic] enables them again once services are
-     * discovered, so one connection legitimately produces two [onDescriptorWritten] callbacks. Only the first may
-     * drive the handshake: the second used to republish [PairingStep.HANDSHAKE_IN_PROGRESS], which downgrades the
-     * pair wizard from a user-input step back to the progress spinner — and, unlike [PairingStep.CONNECTING],
-     * restarts no timeout, so a first-time RSv3 pairing hung on the spinner instead of showing the PIN entry.
-     * On real hardware the second callback is usually masked by timing; the emulated transport is synchronous and
-     * hits it every time.
+     * The pump can send to us on the link of [job]: the handshake starts with the pump check. Once per link: a link has
+     * one subscription (version 1 reported it twice, see the history of this function). Not for an old link once a
+     * newer connection has started: its pump check would count as sent for the new one.
      */
-    private var notificationsEnabled = false
-
-    override fun onDescriptorWritten() {
-        if (isConnected) return // Already connected, ignore duplicate notification enable
-        if (notificationsEnabled) return // Second registration for this same connection — see the field's doc
-        notificationsEnabled = true
-        bleTransport.updatePairingState(PairingState(step = PairingStep.HANDSHAKE_IN_PROGRESS))
-        sendConnect()
-        // 1st message sent to pump after connect
-    }
-
     @Synchronized
-    private fun onConnectionStateChangeSynchronized(connected: Boolean) {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "onConnectionStateChange")
-        if (connected) {
-            bleTransport.gatt.discoverServices()
-        } else {
-            close()
-            isConnected = false
-            connecting = false
-            encryption = EncryptionType.ENCRYPTION_DEFAULT
-            encryptedDataRead = false
-            encryptedCommandSent = false
-            pumpCheckSent = false  // Reset for next connection attempt
-            pumpCheckOk = false
-            notificationsEnabled = false
-            rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
-            bleTransport.updatePairingState(PairingState(step = PairingStep.IDLE))
-            aapsLogger.debug(LTag.PUMPBTCOMM, "Device was disconnected")
-        }
+    private fun onNotificationsEnabled(job: Job?) {
+        if (linkJob !== job) return
+        updatePairingState(PairingState(step = PairingStep.HANDSHAKE_IN_PROGRESS))
+        sendConnect()
     }
 
-    private fun findCharacteristic() {
-        if (bleTransport.gatt.findCharacteristics()) {
-            bleTransport.gatt.enableNotifications()
+    /**
+     * The link of [job] ended - lost, closed, or a connect that did not come up - and AAPS takes the pump as
+     * disconnected. Unless a newer connection has started meanwhile: its state is not this link's to reset. Checked
+     * under the lock that [connect] holds while it starts the newer one.
+     */
+    @Synchronized
+    private fun linkEnded(job: Job?) {
+        if (linkJob !== job) {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "An older link ended")
+            return
         }
+        writes = null
+        isConnected = false
+        connecting = false
+        encryption = EncryptionType.ENCRYPTION_DEFAULT
+        encryptedDataRead = false
+        encryptedCommandSent = false
+        pumpCheckSent = false  // Reset for next connection attempt
+        pumpCheckOk = false
+        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
+        updatePairingState(PairingState(step = PairingStep.IDLE))
+        aapsLogger.debug(LTag.PUMPBTCOMM, "Device was disconnected")
     }
 
     private val readBuffer = ByteArray(1024)
@@ -507,7 +634,7 @@ class BLEComm(
         pumpCheckSent = true  // Mark that we've sent the PUMP_CHECK for this connection attempt
         val bytes = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK, null, deviceName)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + "ENCRYPTION__PUMP_CHECK (0x00)" + " " + DanaRSPacket.toHexString(bytes))
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     // 1st packet response
@@ -578,7 +705,7 @@ class BLEComm(
             val storedPairingKey = preferences.get(DanaStringComposedKey.Ble5PairingKey, danaRSPlugin.mDeviceName)
             if (!isValidBle5Key(storedPairingKey)) {
                 if (storedPairingKey.isNotBlank()) aapsLogger.error(LTag.PUMPBTCOMM, "Stored pairing key is not 6 digits")
-                connectAddress?.let { bleTransport.adapter.removeBond(it) }
+                removeBond()
                 disconnect("Non existing pairing key")
                 return
             }
@@ -604,8 +731,8 @@ class BLEComm(
                     // Without this branch an unknown model made the handshake stop without any message
                     val message = rh.gs(R.string.danars_unsupported_model, "0x%02X".format(danaPump.hwModel))
                     aapsLogger.error(LTag.PUMPBTCOMM, message)
-                    bleTransport.updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = message))
-                    mSendQueue.clear()
+                    updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = message))
+                    clearWrites()
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED, message))
                 }
             }
@@ -617,15 +744,15 @@ class BLEComm(
             // The first alarm in the order of the flags names the error on the screens
             val errorText = rh.gs(alarms.first().title)
             aapsLogger.debug(LTag.PUMPBTCOMM, "<<<<< ENCRYPTION__PUMP_CHECK (PUMP) $errorText ${DanaRSPacket.toHexString(decryptedBuffer)}")
-            bleTransport.updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = errorText))
-            mSendQueue.clear()
+            updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = errorText))
+            clearWrites()
             rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED, errorText))
             alarms.forEach { danaAlerts.alarm(it) }
             // response BUSY: error status
         } else if (decryptedBuffer.size == 6 && decryptedBuffer[2] == 'B'.code.toByte() && decryptedBuffer[3] == 'U'.code.toByte() && decryptedBuffer[4] == 'S'.code.toByte() && decryptedBuffer[5] == 'Y'.code.toByte()) {
             aapsLogger.debug(LTag.PUMPBTCOMM, "<<<<< " + "ENCRYPTION__PUMP_CHECK (BUSY)" + " " + DanaRSPacket.toHexString(decryptedBuffer))
-            bleTransport.updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = rh.gs(app.aaps.core.ui.R.string.pump_busy)))
-            mSendQueue.clear()
+            updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = rh.gs(app.aaps.core.ui.R.string.pump_busy)))
+            clearWrites()
             rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED, rh.gs(app.aaps.core.ui.R.string.pump_busy)))
         } else {
             onUnknownPumpCheckAnswer(decryptedBuffer)
@@ -657,7 +784,7 @@ class BLEComm(
         unknownAnswerCount++
         val clearPairing = unknownAnswerCount >= UNKNOWN_ANSWER_CLEAR_AFTER_TRIES && now - firstUnknownAnswerAt >= UNKNOWN_ANSWER_CLEAR_AFTER_MS
         val errorText = rh.gs(app.aaps.core.ui.R.string.connection_error)
-        bleTransport.updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = errorText))
+        updatePairingState(PairingState(step = PairingStep.ERROR, errorMessage = errorText))
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED, errorText))
         reconnectNotBefore = now + UNKNOWN_ANSWER_PAUSE_MS
         disconnect("Unknown pump check answer")
@@ -676,7 +803,7 @@ class BLEComm(
         val encodedPairingKey = DanaRSPacket.hexToBytes(pairingKey)
         val bytes = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__CHECK_PASSKEY, encodedPairingKey, null)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + "ENCRYPTION__CHECK_PASSKEY" + " " + secret(bytes))
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     // 2nd packet v1 response
@@ -713,14 +840,14 @@ class BLEComm(
         val params = ByteArray(4)
         val bytes: ByteArray = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION, params, null)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + "ENCRYPTION__TIME_INFORMATION BLE5" + " " + DanaRSPacket.toHexString(bytes))
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     private fun sendV3PairingInformation(requestNewPairing: Int) {
         val params = byteArrayOf(requestNewPairing.toByte())
         val bytes: ByteArray = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION, params, null)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + "ENCRYPTION__TIME_INFORMATION" + " " + DanaRSPacket.toHexString(bytes))
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     // 2nd packet response
@@ -729,7 +856,7 @@ class BLEComm(
         if (encryption == EncryptionType.ENCRYPTION_BLE5) {
             isConnected = true
             connecting = false
-            bleTransport.updatePairingState(PairingState(step = PairingStep.CONNECTED))
+            updatePairingState(PairingState(step = PairingStep.CONNECTED))
             aapsLogger.debug(LTag.PUMPBTCOMM, "Connect !!")
         } else if (encryption == EncryptionType.ENCRYPTION_RSv3) {
             // decryptedBuffer[2] : 0x00 OK  0x01 Error, No pairing
@@ -740,11 +867,11 @@ class BLEComm(
                     // expecting successful connect
                     isConnected = true
                     connecting = false
-                    bleTransport.updatePairingState(PairingState(step = PairingStep.CONNECTED))
+                    updatePairingState(PairingState(step = PairingStep.CONNECTED))
                     aapsLogger.debug(LTag.PUMPBTCOMM, "Connect !!")
                     // Send one message to confirm communication
                 } else {
-                    bleTransport.updatePairingState(PairingState(step = PairingStep.WAITING_FOR_PIN))
+                    updatePairingState(PairingState(step = PairingStep.WAITING_FOR_PIN))
                     aapsLogger.debug(LTag.PUMPBTCOMM, "Request pairing keys !!")
                 }
             } else {
@@ -760,14 +887,14 @@ class BLEComm(
             if (!danaPump.isRSPasswordOK) {
                 aapsLogger.error(LTag.PUMPBTCOMM, "Wrong pump password")
                 notificationManager.post(NotificationId.WRONG_PUMP_PASSWORD, TextRef.AndroidRes(R.string.wrongpumppassword))
-                bleTransport.updatePairingState(PairingState(step = PairingStep.WAITING_FOR_PASSWORD))
+                updatePairingState(PairingState(step = PairingStep.WAITING_FOR_PASSWORD))
                 disconnect("WrongPassword")
             } else {
                 notificationManager.dismiss(NotificationId.WRONG_PUMP_PASSWORD)
                 rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTED))
                 isConnected = true
                 connecting = false
-                bleTransport.updatePairingState(PairingState(step = PairingStep.CONNECTED))
+                updatePairingState(PairingState(step = PairingStep.CONNECTED))
                 aapsLogger.debug(LTag.PUMPBTCOMM, "RS connected and status read")
             }
         }
@@ -777,16 +904,16 @@ class BLEComm(
     private fun sendTimeInfo() {
         val bytes = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION, null, null)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + "ENCRYPTION__TIME_INFORMATION" + " " + DanaRSPacket.toHexString(bytes))
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     //2nd or 3rd packet v1 pairing doesn't exist
     private fun sendPairingRequest() {
         // On pump pairing request is displayed and is waiting for confirmation
-        bleTransport.updatePairingState(PairingState(step = PairingStep.WAITING_FOR_PAIRING_CONFIRM))
+        updatePairingState(PairingState(step = PairingStep.WAITING_FOR_PAIRING_CONFIRM))
         val bytes = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PASSKEY_REQUEST, null, null)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + "ENCRYPTION__PASSKEY_REQUEST" + " " + DanaRSPacket.toHexString(bytes))
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     // 3rd packet v3 : only after entering PIN codes
@@ -832,7 +959,7 @@ class BLEComm(
     private fun sendEasyMenuCheck() {
         val bytes: ByteArray = bleEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__GET_EASY_MENU_CHECK, null, null)
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> ENCRYPTION__GET_EASY_MENU_CHECK ${DanaRSPacket.toHexString(bytes)}")
-        bleTransport.gatt.writeCharacteristic(bytes)
+        write(bytes)
     }
 
     // 3rd packet Easy menu response
@@ -855,10 +982,10 @@ class BLEComm(
 
     // the rest of packets
     // @Synchronized: this is a single-request-in-flight request/response primitive — it sets the shared
-    // processedMessage, does a check-then-act on mSendQueue, writes, then blocks for the reply. Without
-    // serialization a second caller (e.g. a post-bolus appScope coroutine) could interleave packets and
-    // clobber processedMessage mid-exchange. The reply path (processMessage) takes no `this` lock, so
-    // holding it across the reply wait is deadlock-safe.
+    // processedMessage, writes, then blocks for the reply. Without serialization a second caller (e.g. a
+    // post-bolus appScope coroutine) could interleave packets and clobber processedMessage mid-exchange.
+    // The reply path (processMessage) takes no `this` lock, so holding it across the reply wait is
+    // deadlock-safe.
     @Synchronized
     fun sendMessage(message: DanaRSPacket) {
         encryptedCommandSent = true
@@ -875,60 +1002,21 @@ class BLEComm(
         // aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + DanaRS_Packet.toHexString(bytes))
         if (encryption != EncryptionType.ENCRYPTION_DEFAULT)
             bytes = bleEncryption.encryptSecondLevelPacket(bytes)
-        // If there is another message not completely sent, add to queue only
-        if (mSendQueue.isNotEmpty()) {
-            // Split to parts per 20 bytes max
-            while (true) {
-                if (bytes.size > 20) {
-                    val addBytes = ByteArray(20)
-                    System.arraycopy(bytes, 0, addBytes, 0, addBytes.size)
-                    val reBytes = ByteArray(bytes.size - addBytes.size)
-                    System.arraycopy(bytes, addBytes.size, reBytes, 0, reBytes.size)
-                    bytes = reBytes
-                    synchronized(mSendQueue) { mSendQueue.add(addBytes) }
-                } else {
-                    synchronized(mSendQueue) { mSendQueue.add(bytes) }
-                    break
-                }
-            }
-        } else {
-            if (bytes.size > 20) {
-                // Cut first 20 bytes
-                val sendBytes = ByteArray(20)
-                System.arraycopy(bytes, 0, sendBytes, 0, sendBytes.size)
-                var reBytes = ByteArray(bytes.size - sendBytes.size)
-                System.arraycopy(bytes, sendBytes.size, reBytes, 0, reBytes.size)
-                bytes = reBytes
-                // The rest split to parts per 20 bytes max, and queued BEFORE the first part is written. The write
-                // callback sends the next queued part. A callback that came before the queueing found nothing, the
-                // message was never completed and the pump never answered ("Reply not received"). A profile upload of the
-                // emulator UI test under load got no answer at all, which fits. A real phone's callback is only slower,
-                // not ordered.
-                while (true) {
-                    if (bytes.size > 20) {
-                        val addBytes = ByteArray(20)
-                        System.arraycopy(bytes, 0, addBytes, 0, addBytes.size)
-                        reBytes = ByteArray(bytes.size - addBytes.size)
-                        System.arraycopy(bytes, addBytes.size, reBytes, 0, reBytes.size)
-                        bytes = reBytes
-                        synchronized(mSendQueue) { mSendQueue.add(addBytes) }
-                    } else {
-                        synchronized(mSendQueue) { mSendQueue.add(bytes) }
-                        break
-                    }
-                }
-                // and send
-                bleTransport.gatt.writeCharacteristic(sendBytes)
-            } else {
-                bleTransport.gatt.writeCharacteristic(bytes)
-            }
-        }
-        // The rest from queue is send from onCharacteristicWrite (after sending 1st part)
+        // Cut in pieces and written in order after what is queued before, by the writer of the link
+        write(bytes)
         synchronized(message) {
             if (!message.isReceived) {
                 aapsLogger.debug(LTag.PUMPBTCOMM, "waiting for reply " + message.friendlyName + " on thread " + Thread.currentThread().name)
+                // A wait can end with no answer before its time is up: Java allows such a wakeup and expects the
+                // wait in a loop. The tests of the version 2 link saw it often under load: a single wait then took
+                // the answer as lost, and the link was closed.
+                val end = System.currentTimeMillis() + messageTimeoutMs
                 try {
-                    message.waitMillis(messageTimeoutMs)
+                    while (!message.isReceived) {
+                        val left = end - System.currentTimeMillis()
+                        if (left <= 0) break
+                        message.waitMillis(left)
+                    }
                 } catch (e: InterruptedException) {
                     aapsLogger.error(LTag.PUMPBTCOMM, "sendMessage InterruptedException", e)
                 }

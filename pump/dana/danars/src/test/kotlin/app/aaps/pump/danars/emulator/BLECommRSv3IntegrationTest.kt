@@ -17,6 +17,7 @@ import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.awaitUntil
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
 import app.aaps.pump.danars.comm.DanaRSPacketBasalGetProfileNumber
@@ -29,6 +30,7 @@ import app.aaps.pump.danars.encryption.EncryptionType
 import app.aaps.pump.danars.services.BLEComm
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -39,11 +41,12 @@ import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.whenever
+import java.util.concurrent.Executors
 
 /**
  * Integration tests for BLEComm with RSv3 encryption.
  *
- * Tests the full stack: BLEComm → BleEncryption (RSv3) → EmulatorBleTransport → PumpEmulator.
+ * Tests the full stack: BLEComm → BleEncryption (RSv3) → EmulatedBleCentral → DanaRsEmulatorPeripheral → PumpEmulator.
  * RSv3 uses second-level encryption with pairing keys after the handshake.
  */
 class BLECommRSv3IntegrationTest : TestBase() {
@@ -63,12 +66,19 @@ class BLECommRSv3IntegrationTest : TestBase() {
 
     private lateinit var danaPump: DanaPump
     private lateinit var bleEncryption: BleEncryption
-    private lateinit var emulatorTransport: EmulatorBleTransport
+    private lateinit var emulatedPump: EmulatedDanaRs
     private lateinit var bleComm: BLEComm
     private lateinit var mockedBase64: MockedStatic<Base64>
 
+    /**
+     * `BLEComm` decodes the stored RSv3 keys with `android.util.Base64`, mocked here. A static mock works only on the
+     * thread that made it, and the link runs on threads of its own. So the link runs on this one thread, and the mock
+     * is made (and closed) on it too.
+     */
+    private val linkThread = Executors.newSingleThreadExecutor()
+
     private val deviceName = "UHH00002TI"
-    private val deviceAddress = "00:11:22:33:44:55"
+    private val deviceAddress = EmulatedDanaRs.ADDRESS
 
     // RSv3 pairing keys (must match PumpState defaults)
     private val v3PairingKey = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
@@ -77,14 +87,17 @@ class BLECommRSv3IntegrationTest : TestBase() {
 
     @BeforeEach
     fun setup() {
-        // Mock android.util.Base64 to delegate to java.util.Base64
-        mockedBase64 = Mockito.mockStatic(Base64::class.java)
-        mockedBase64.`when`<ByteArray> { Base64.decode(any<String>(), anyInt()) }.thenAnswer { invocation ->
-            java.util.Base64.getDecoder().decode(invocation.getArgument<String>(0))
-        }
-        mockedBase64.`when`<String> { Base64.encodeToString(any<ByteArray>(), anyInt()) }.thenAnswer { invocation ->
-            java.util.Base64.getEncoder().encodeToString(invocation.getArgument<ByteArray>(0))
-        }
+        // Mock android.util.Base64 to delegate to java.util.Base64, on the thread of the link
+        mockedBase64 = linkThread.submit<MockedStatic<Base64>> {
+            Mockito.mockStatic(Base64::class.java).also { mocked ->
+                mocked.`when`<ByteArray> { Base64.decode(any<String>(), anyInt()) }.thenAnswer { invocation ->
+                    java.util.Base64.getDecoder().decode(invocation.getArgument<String>(0))
+                }
+                mocked.`when`<String> { Base64.encodeToString(any<ByteArray>(), anyInt()) }.thenAnswer { invocation ->
+                    java.util.Base64.getEncoder().encodeToString(invocation.getArgument<ByteArray>(0))
+                }
+            }
+        }.get()
 
         whenever(rh.gs(anyInt())).thenReturn("test")
         whenever(rh.gs(anyInt(), anyVararg())).thenReturn("test")
@@ -106,23 +119,18 @@ class BLECommRSv3IntegrationTest : TestBase() {
         whenever(context.startActivity(any<Intent>())).then { }
 
         bleEncryption = BleEncryption()
-        emulatorTransport = EmulatorBleTransport(
-            deviceName = deviceName,
-            encryptionType = EncryptionType.ENCRYPTION_RSv3
-        ).apply {
-            pairingDelayMs = 0
-            emulator.historyEventDelayMs = 0
-        }
+        emulatedPump = EmulatedDanaRs(aapsLogger, deviceName, EncryptionType.ENCRYPTION_RSv3, linkThread.asCoroutineDispatcher())
         // Set hwModel to Dana RS (0x05) for RSv3
-        emulatorTransport.pumpState.hwModel = 0x05
+        emulatedPump.pumpState.hwModel = 0x05
         danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
 
         bleComm = BLEComm(
             aapsLogger, rh, context, rxBus,
             danaRSMessageHashTable, danaPump, danaRSPlugin, bleEncryption,
             dateUtil, preferences, configBuilder, notificationManager,
-            emulatorTransport,
-            danaAlerts
+            emulatedPump.central,
+            danaAlerts,
+            emulatedPump.scope
         ).apply {
             messageTimeoutMs = 5000
         }
@@ -130,13 +138,15 @@ class BLECommRSv3IntegrationTest : TestBase() {
 
     @AfterEach
     fun tearDown() {
-        mockedBase64.close()
+        if (::emulatedPump.isInitialized) emulatedPump.close()
+        if (::mockedBase64.isInitialized) linkThread.submit { mockedBase64.close() }.get()
+        linkThread.shutdown()
     }
 
     private fun connectAndHandshake() {
         val result = bleComm.connect("test", deviceAddress)
         assertThat(result).isTrue()
-        assertThat(bleComm.isConnected).isTrue()
+        assertThat(awaitUntil { bleComm.isConnected }).isTrue()
         assertThat(bleComm.isConnecting).isFalse()
     }
 
@@ -165,7 +175,7 @@ class BLECommRSv3IntegrationTest : TestBase() {
     fun `getProfileNumber works with RSv3 encryption`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.activeProfileNumber = 3
+        emulatedPump.pumpState.activeProfileNumber = 3
         val packet = DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump)
         bleComm.sendMessage(packet)
 
@@ -178,7 +188,7 @@ class BLECommRSv3IntegrationTest : TestBase() {
     fun `initialScreenInformation works with RSv3 encryption`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.reservoirRemainingUnits = 200.0
         state.batteryRemaining = 60
         state.currentBasal = 1.5
@@ -199,12 +209,12 @@ class BLECommRSv3IntegrationTest : TestBase() {
         val setPacket = DanaRSPacketAPSBasalSetTemporaryBasal(aapsLogger).with(150)
         bleComm.sendMessage(setPacket)
         assertThat(setPacket.isReceived).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
 
         val cancelPacket = DanaRSPacketBasalSetCancelTemporaryBasal(aapsLogger)
         bleComm.sendMessage(cancelPacket)
         assertThat(cancelPacket.isReceived).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isFalse()
     }
 
     @Test
@@ -212,7 +222,7 @@ class BLECommRSv3IntegrationTest : TestBase() {
         connectAndHandshake()
 
         // Command 1: Get profile
-        emulatorTransport.pumpState.activeProfileNumber = 1
+        emulatedPump.pumpState.activeProfileNumber = 1
         val profilePacket = DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump)
         bleComm.sendMessage(profilePacket)
         assertThat(profilePacket.isReceived).isTrue()

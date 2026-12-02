@@ -11,7 +11,7 @@ import org.junit.runner.RunWith
  * The Dana RS driver against its emulator as a Dana-i, through the real command queue. See [AbstractPumpScenarioTest].
  *
  * The alarm scenarios run on the emulator's guess of when a Dana-i sends an alarm (UNVERIFIED, see
- * `EmulatorBleTransport.raise`); the codes are the protocol spec's.
+ * `DanaRsPumpSide.raise`); the codes are the protocol spec's.
  */
 @RunWith(AndroidJUnit4::class)
 class DanaRSScenarioTest : AbstractPumpScenarioTest() {

@@ -19,12 +19,11 @@ import kotlin.time.Instant
 
 /**
  * What an emulated Dana RS pump does with the bytes that reach it over Bluetooth: the encryption handshake, the
- * commands, the faults a test sets, and what the pump sends by itself. It is the same pump behind both Bluetooth fronts
- * of the emulator: [EmulatorBleTransport] (version 1, `BleTransport`) and [DanaRsEmulatorPeripheral] (version 2, an
- * `EmulatedPeripheral`).
+ * commands, the faults a test sets, and what the pump sends by itself. Its Bluetooth front is
+ * [DanaRsEmulatorPeripheral].
  *
- * A front calls [linkUp] when a phone connects, with how the pump sends to that phone and how it drops the link, then
- * [received] with every write, and [linkDown] when the link ends.
+ * The front calls [linkUp] when a phone connects, with how the pump sends to that phone and how it drops the link,
+ * then [received] with every write, and [linkDown] when the link ends.
  *
  * The flow of one write:
  * 1. The app's encrypted bytes come in [received].
@@ -39,7 +38,7 @@ import kotlin.time.Instant
  */
 class DanaRsPumpSide(
     val emulator: PumpEmulator = PumpEmulator(),
-    deviceName: String = "UHH00002TI",
+    deviceName: String = DEFAULT_NAME,
     private val encryptionType: EncryptionType = EncryptionType.ENCRYPTION_DEFAULT,
     private val pumpDisplay: PumpDisplay = NoOpPumpDisplay,
     private val aapsLogger: AAPSLogger? = null,
@@ -82,20 +81,11 @@ class DanaRsPumpSide(
         private set
 
     /**
-     * How the pump sends to the phone, and how it drops the link. Set by [attach] or [linkUp], and kept after the link
-     * ends: what belongs to an old link is dropped by its generation (see [sendResponse]), not by a missing sender.
+     * How the pump sends to the phone, and how it drops the link. Set by [linkUp], and kept after the link ends: what
+     * belongs to an old link is dropped by its generation (see [sendResponse]), not by a missing sender.
      */
     @Volatile private var send: ((ByteArray) -> Unit)? = null
     @Volatile private var drop: (() -> Unit)? = null
-
-    /**
-     * A front that sends the same way whatever link is up: the version 1 transport, through its listener. Its tests write
-     * without connecting and still get the answers, as they always did.
-     */
-    fun attach(send: (ByteArray) -> Unit, drop: () -> Unit) {
-        this.send = send
-        this.drop = drop
-    }
 
     // Read buffer for reassembling chunked packets
     private val readBuffer = ByteArray(1024)
@@ -773,9 +763,12 @@ class DanaRsPumpSide(
         }
     }
 
-    private companion object {
+    companion object {
+
+        /** The name of an emulated pump that has none yet: no scan has named it. */
+        const val DEFAULT_NAME = "UHH00002TI"
 
         /** An answer is out in milliseconds. Longer means it was lost, and the message goes anyway. */
-        const val ANSWER_WAIT_MS = 2_000L
+        private const val ANSWER_WAIT_MS = 2_000L
     }
 }

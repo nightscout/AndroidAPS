@@ -14,8 +14,8 @@ import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 
 /**
- * The version 2 Bluetooth front of the emulated Dana RS: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and
- * connects to. The pump itself is [pumpSide], which [EmulatorBleTransport] (version 1) shares.
+ * The Bluetooth front of the emulated Dana RS: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and connects to.
+ * The pump itself is [pumpSide].
  *
  * The pump has one notify characteristic, on which it sends, and one it is written on, without response.
  */
@@ -60,7 +60,7 @@ class DanaRsEmulatorPeripheral(
 
     companion object {
 
-        /** The address the emulated pump has, the same on both fronts. */
+        /** The address the emulated pump has. */
         const val ADDRESS = "00:00:00:00:00:00"
 
         /** UNVERIFIED: the service of a real Dana RS was not looked up; its two characteristics are fff1 and fff2. */

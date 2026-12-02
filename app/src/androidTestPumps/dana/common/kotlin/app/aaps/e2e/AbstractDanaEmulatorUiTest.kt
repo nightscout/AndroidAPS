@@ -90,7 +90,7 @@ abstract class AbstractDanaEmulatorUiTest {
     /**
      * Brings the app up with [variant] as the paired, active Dana pump.
      * Per test rather than `@Before` because the variant has to be set *before* the graph is built:
-     * `BleTransport` is `@Singleton`, so `DanaModules` reads which `EMULATE_*` option is on once,
+     * the pump's transport is a singleton, so its binding reads which `EMULATE_*` option is on once,
      * when the graph first constructs it. Only this seeding differs between the variants (see each
      * subclass's `seedPairedPump`). It starts the driver too, so a test that needs no screen can go on
      * with [initializePumpThroughQueue].

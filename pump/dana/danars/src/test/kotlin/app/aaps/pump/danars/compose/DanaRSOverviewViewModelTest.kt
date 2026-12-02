@@ -12,7 +12,13 @@ import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpWithConcentration
-import app.aaps.core.interfaces.pump.ble.BleTransport
+import app.aaps.core.interfaces.pump.ble.BleBonding
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleFailure
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -23,16 +29,26 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
+import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.R
 import app.aaps.pump.dana.events.EventDanaRNewStatus
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.awaitUntil
+import app.aaps.pump.danars.services.BLEComm
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -46,6 +62,7 @@ import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration
 import app.aaps.core.ui.R as CoreUiR
 
 /**
@@ -73,7 +90,12 @@ internal class DanaRSOverviewViewModelTest {
     private val danaPump: DanaPump = mock()
     private val activePump: PumpWithConcentration = mock()
     private val danaRSPlugin: DanaRSPlugin = mock()
-    private val bleTransport: BleTransport = mock()
+    private val bonding = FakeBonding()
+
+    /** A new pump status, which makes the screen state built again. */
+    private val newStatus = MutableSharedFlow<EventDanaRNewStatus>(extraBufferCapacity = 1)
+    private val central: BleCentral = mock()
+    private val bleComm: BLEComm = mock()
 
     @BeforeEach
     fun setUp() {
@@ -91,7 +113,7 @@ internal class DanaRSOverviewViewModelTest {
         // rx / persistence wiring touched at construction
         whenever(rxBus.toFlow(EventPumpStatusChanged::class)).thenReturn(emptyFlow())
         whenever(rxBus.toFlow(EventQueueChanged::class)).thenReturn(emptyFlow())
-        whenever(rxBus.toFlow(EventDanaRNewStatus::class)).thenReturn(emptyFlow())
+        whenever(rxBus.toFlow(EventDanaRNewStatus::class)).thenReturn(newStatus)
         whenever(rxBus.toFlow(EventInitializationChanged::class)).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeChanges(EB::class)).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeChanges(TB::class)).thenReturn(emptyFlow())
@@ -103,6 +125,7 @@ internal class DanaRSOverviewViewModelTest {
 
         whenever(activePlugin.activePump).thenReturn(activePump)
         whenever(activePump.baseBasalRate).thenReturn(PumpRate(0.0))
+        whenever(central.bonding).thenReturn(bonding)
 
         whenever(rh.gs(CoreUiR.string.refresh)).thenReturn("Refresh")
         whenever(rh.gs(CoreUiR.string.pump_history)).thenReturn("History")
@@ -126,7 +149,7 @@ internal class DanaRSOverviewViewModelTest {
 
     private fun createViewModel() = DanaRSOverviewViewModel(
         aapsLogger, rh, rxBus, commandQueue, dateUtil, danaPump,
-        activePlugin, ch, persistenceLayer, danaRSPlugin, uel, preferences, bleTransport, context
+        activePlugin, ch, persistenceLayer, danaRSPlugin, uel, preferences, central, bleComm, context
     )
 
     @Test
@@ -160,7 +183,7 @@ internal class DanaRSOverviewViewModelTest {
 
     @Test
     fun performUnpair_clearsPairingRemovesKeysAndResetsPump() {
-        // blank MAC -> the bleTransport.adapter.removeBond branch is skipped
+        // blank MAC -> no bond to remove
         whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn("")
 
         createViewModel().performUnpair()
@@ -170,7 +193,111 @@ internal class DanaRSOverviewViewModelTest {
         verify(preferences).remove(DanaStringNonKey.MacAddress)
         verify(preferences).remove(DanaStringNonKey.RsName)
         verify(preferences).remove(DanaStringNonKey.EmulatorDeviceName)
-        verify(bleTransport).updatePairingState(any())
+        verify(bleComm).updatePairingState(any())
+        assertThat(bonding.removed).isEmpty()
         verify(danaRSPlugin).changePump()
+    }
+
+    @Test
+    fun performUnpair_removesTheBondOfThePump() {
+        whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn(ADDRESS)
+
+        createViewModel().performUnpair()
+
+        assertThat(bonding.removed).containsExactly(DeviceId(ADDRESS))
+    }
+
+    @Test
+    fun aPumpWithNoBondAsksToPairFirst() {
+        configuredWithAddress()
+        bonding.state = BondState.NONE
+        val viewModel = createViewModel()
+
+        onScreen(viewModel) {
+            assertThat(awaitUntil { viewModel.uiState.value.statusBanner != null }).isTrue()
+            assertThat(viewModel.uiState.value.statusBanner).isEqualTo(StatusBanner("Pair first", StatusLevel.CRITICAL))
+        }
+    }
+
+    /** No Bluetooth, or a stored address that is none: shown as not paired, not as an error of the screen. */
+    @Test
+    fun aPumpThePhoneCannotUseAsksToPairFirst() {
+        configuredWithAddress()
+        bonding.unusable = true
+        val viewModel = createViewModel()
+
+        onScreen(viewModel) {
+            assertThat(awaitUntil { viewModel.uiState.value.statusBanner != null }).isTrue()
+            assertThat(viewModel.uiState.value.statusBanner).isEqualTo(StatusBanner("Pair first", StatusLevel.CRITICAL))
+        }
+    }
+
+    @Test
+    fun aBondedPumpHasNoBanner() = theBannerGoesWhenTheBondIs(BondState.BONDED)
+
+    /** As before the move to the shared Bluetooth code: a bond that is being made counts. */
+    @Test
+    fun aPumpThatIsBondingHasNoBanner() = theBannerGoesWhenTheBondIs(BondState.BONDING)
+
+    /** No bond first, so the banner shows. Then the bond is [state], and the next pump status builds the screen again. */
+    private fun theBannerGoesWhenTheBondIs(state: BondState) {
+        configuredWithAddress()
+        bonding.state = BondState.NONE
+        val viewModel = createViewModel()
+
+        onScreen(viewModel) {
+            assertThat(awaitUntil { viewModel.uiState.value.statusBanner != null }).isTrue()
+            bonding.state = state
+            newStatus.tryEmit(EventDanaRNewStatus())
+            assertThat(awaitUntil { viewModel.uiState.value.statusBanner == null }).isTrue()
+        }
+    }
+
+    private fun configuredWithAddress() {
+        whenever(activePump.isConfigured()).thenReturn(true)
+        whenever(activePump.isInitialized()).thenReturn(true)
+        whenever(danaPump.serialNumber).thenReturn("")
+        whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn(ADDRESS)
+        whenever(rh.gs(R.string.pairfirst)).thenReturn("Pair first")
+    }
+
+    /**
+     * Runs [block] while a screen collects the state: only then is the banner built (see
+     * `DanaOverviewViewModel.buildInitialState`), on a thread of its own.
+     */
+    private fun onScreen(viewModel: DanaRSOverviewViewModel, block: () -> Unit) {
+        val screen = CoroutineScope(UnconfinedTestDispatcher())
+        screen.launch { viewModel.uiState.collect {} }
+        try {
+            block()
+        } finally {
+            screen.cancel()
+        }
+    }
+
+    /** The phone's bonds, with the one of the pump in [state]. */
+    private class FakeBonding : BleBonding {
+
+        var state = BondState.BONDED
+
+        /** The phone cannot use the device: the state cannot be read, as on a phone with no Bluetooth. */
+        var unusable = false
+        val removed = mutableListOf<DeviceId>()
+
+        override fun bondState(device: DeviceId): Flow<BondState> =
+            if (unusable) flow { throw BleException(BleFailure(BleFailure.Kind.NOT_SUPPORTED)) } else flowOf(state)
+
+        override suspend fun createBond(device: DeviceId, timeout: Duration, pin: String?): BleResult<Unit> = BleResult.Ok(Unit)
+
+        override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
+            removed += device
+            state = BondState.NONE
+            return BleResult.Ok(Unit)
+        }
+    }
+
+    private companion object {
+
+        const val ADDRESS = "00:11:22:33:44:55"
     }
 }

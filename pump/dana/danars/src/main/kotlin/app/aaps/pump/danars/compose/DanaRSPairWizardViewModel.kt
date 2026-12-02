@@ -13,7 +13,6 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.BleBonding
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleException
-import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.PairingState
@@ -83,7 +82,6 @@ sealed class PairWizardEvent {
 class DanaRSPairWizardViewModel(
     private val aapsLogger: AAPSLogger,
     private val rh: ResourceHelper,
-    private val bleTransport: BleTransport,
     private val bleComm: BLEComm,
     private val danaRSPlugin: DanaRSPlugin,
     private val preferences: Preferences,
@@ -148,7 +146,7 @@ class DanaRSPairWizardViewModel(
     init {
         // Observe pairing state from BLEComm → update wizard step
         viewModelScope.launch {
-            bleTransport.pairingState.collect { state ->
+            bleComm.pairingState.collect { state ->
                 onPairingStateChanged(state)
             }
         }
@@ -181,7 +179,7 @@ class DanaRSPairWizardViewModel(
         aapsLogger.debug(LTag.PUMP, "PairWizard: reset()")
         finished = false
         _uiState.value = PairWizardUiState()
-        bleTransport.updatePairingState(PairingState(step = PairingStep.IDLE))
+        bleComm.updatePairingState(PairingState(step = PairingStep.IDLE))
     }
 
     fun startScan() {
@@ -386,7 +384,7 @@ class DanaRSPairWizardViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             bleComm.disconnect("PairWizardCancelled")
         }
-        bleTransport.updatePairingState(PairingState(step = PairingStep.IDLE))
+        bleComm.updatePairingState(PairingState(step = PairingStep.IDLE))
         _events.tryEmit(PairWizardEvent.Finish)
     }
 

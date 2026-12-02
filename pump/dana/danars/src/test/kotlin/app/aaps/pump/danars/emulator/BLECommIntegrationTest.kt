@@ -19,6 +19,7 @@ import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.awaitUntil
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
 import app.aaps.pump.danars.comm.DanaRSPacketAPSHistoryEvents
@@ -61,14 +62,13 @@ import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.whenever
 
 /**
- * Integration tests for BLEComm + EmulatorBleTransport.
+ * Integration tests for BLEComm and the emulated pump.
  *
- * Tests the full stack: BLEComm → BleEncryption → EmulatorBleTransport → PumpEmulator.
+ * Tests the full stack: BLEComm → BleEncryption → EmulatedBleCentral → DanaRsEmulatorPeripheral → PumpEmulator.
  * No Android framework needed — runs as pure JVM tests.
  *
- * The EmulatorBleTransport processes packets synchronously, so the full
- * encryption handshake completes within connect() and each sendMessage()
- * returns immediately with the response already parsed.
+ * The link runs on threads of its own, as on a phone: the handshake ends after connect() returns, so the tests wait
+ * for it. sendMessage() waits for the answer itself.
  */
 class BLECommIntegrationTest : TestBase() {
 
@@ -90,11 +90,11 @@ class BLECommIntegrationTest : TestBase() {
 
     private lateinit var danaPump: DanaPump
     private lateinit var bleEncryption: BleEncryption
-    private lateinit var emulatorTransport: EmulatorBleTransport
+    private lateinit var emulatedPump: EmulatedDanaRs
     private lateinit var bleComm: BLEComm
 
     private val deviceName = "UHH00002TI"
-    private val deviceAddress = "00:11:22:33:44:55"
+    private val deviceAddress = EmulatedDanaRs.ADDRESS
 
     @BeforeEach
     fun setup() {
@@ -111,11 +111,7 @@ class BLECommIntegrationTest : TestBase() {
 
         // Real instances (no Android deps)
         bleEncryption = BleEncryption()
-        emulatorTransport = EmulatorBleTransport(deviceName = deviceName).apply {
-            pumpState.bolusDeliveryIntervalMs = 0 // Instant delivery in tests
-            pairingDelayMs = 0
-            emulator.historyEventDelayMs = 0
-        }
+        emulatedPump = EmulatedDanaRs(aapsLogger, deviceName)
         danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
 
         bleComm = BLEComm(
@@ -131,8 +127,9 @@ class BLECommIntegrationTest : TestBase() {
             preferences,
             configBuilder,
             notificationManager,
-            emulatorTransport,
-            danaAlerts
+            emulatedPump.central,
+            danaAlerts,
+            emulatedPump.scope
         ).apply {
             messageTimeoutMs = 5000
         }
@@ -143,15 +140,15 @@ class BLECommIntegrationTest : TestBase() {
         if (::bleComm.isInitialized && bleComm.isConnected) {
             bleComm.disconnect("test cleanup")
         }
-        if (::emulatorTransport.isInitialized) {
-            emulatorTransport.awaitPendingCallbacks()
+        if (::emulatedPump.isInitialized) {
+            emulatedPump.close()
         }
     }
 
     private fun connectAndHandshake() {
         val result = bleComm.connect("test", deviceAddress)
         assertThat(result).isTrue()
-        assertThat(bleComm.isConnected).isTrue()
+        assertThat(awaitUntil { bleComm.isConnected }).isTrue()
         assertThat(bleComm.isConnecting).isFalse()
     }
 
@@ -174,7 +171,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `getProfileNumber reads active profile from emulator`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.activeProfileNumber = 2
+        emulatedPump.pumpState.activeProfileNumber = 2
         val packet = DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump)
         bleComm.sendMessage(packet)
 
@@ -187,7 +184,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `initialScreenInformation reads pump status`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.reservoirRemainingUnits = 123.45
         state.batteryRemaining = 75
         state.dailyTotalUnits = 12.34
@@ -210,7 +207,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `getBasalRate reads basal profile from emulator`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.activeProfileNumber = 0
         danaPump.activeProfile = 0
         for (i in 0 until 24) {
@@ -255,8 +252,8 @@ class BLECommIntegrationTest : TestBase() {
     fun `getShippingInformation reads serial number and country`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.serialNumber = "AAA12345BB"
-        emulatorTransport.pumpState.shippingCountry = "INT"
+        emulatedPump.pumpState.serialNumber = "AAA12345BB"
+        emulatedPump.pumpState.shippingCountry = "INT"
 
         val packet = DanaRSPacketGeneralGetShippingInformation(aapsLogger, dateUtil, danaPump)
         bleComm.sendMessage(packet)
@@ -271,9 +268,9 @@ class BLECommIntegrationTest : TestBase() {
     fun `getPumpCheck reads hardware model and protocol`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.hwModel = 0x05
-        emulatorTransport.pumpState.protocol = 10
-        emulatorTransport.pumpState.productCode = 2
+        emulatedPump.pumpState.hwModel = 0x05
+        emulatedPump.pumpState.protocol = 10
+        emulatedPump.pumpState.productCode = 2
 
         val packet = DanaRSPacketGeneralGetPumpCheck(aapsLogger, danaPump, notificationManager)
         bleComm.sendMessage(packet)
@@ -289,7 +286,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `getUserOption reads pump settings`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.lcdOnTimeSec = 10
         state.backlightOnTimeSec = 8
         state.batteryRemaining = 90
@@ -313,9 +310,9 @@ class BLECommIntegrationTest : TestBase() {
     fun `getBolusStepInformation reads bolus settings`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.maxBolus = 15.0
-        emulatorTransport.pumpState.bolusStep = 0.05
-        emulatorTransport.pumpState.lastBolusAmount = 3.5
+        emulatedPump.pumpState.maxBolus = 15.0
+        emulatedPump.pumpState.bolusStep = 0.05
+        emulatedPump.pumpState.lastBolusAmount = 3.5
 
         val packet = DanaRSPacketBolusGetStepBolusInformation(aapsLogger, dateUtil, danaPump)
         bleComm.sendMessage(packet)
@@ -338,8 +335,8 @@ class BLECommIntegrationTest : TestBase() {
 
         assertThat(packet.isReceived).isTrue()
         assertThat(packet.failed).isFalse()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
-        assertThat(emulatorTransport.pumpState.tempBasalPercent).isEqualTo(150)
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.tempBasalPercent).isEqualTo(150)
     }
 
     @Test
@@ -348,14 +345,14 @@ class BLECommIntegrationTest : TestBase() {
 
         val setPacket = DanaRSPacketAPSBasalSetTemporaryBasal(aapsLogger).with(200)
         bleComm.sendMessage(setPacket)
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
 
         val cancelPacket = DanaRSPacketBasalSetCancelTemporaryBasal(aapsLogger)
         bleComm.sendMessage(cancelPacket)
 
         assertThat(cancelPacket.isReceived).isTrue()
         assertThat(cancelPacket.failed).isFalse()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isFalse()
     }
 
     @Test
@@ -419,9 +416,9 @@ class BLECommIntegrationTest : TestBase() {
 
         assertThat(packet.isReceived).isTrue()
         assertThat(packet.failed).isFalse()
-        assertThat(emulatorTransport.pumpState.isExtendedBolusRunning).isTrue()
-        assertThat(emulatorTransport.pumpState.extendedBolusAmount).isWithin(0.01).of(2.0)
-        assertThat(emulatorTransport.pumpState.extendedBolusDurationHalfHours).isEqualTo(4)
+        assertThat(emulatedPump.pumpState.isExtendedBolusRunning).isTrue()
+        assertThat(emulatedPump.pumpState.extendedBolusAmount).isWithin(0.01).of(2.0)
+        assertThat(emulatedPump.pumpState.extendedBolusDurationHalfHours).isEqualTo(4)
     }
 
     @Test
@@ -432,7 +429,7 @@ class BLECommIntegrationTest : TestBase() {
         val setPacket = DanaRSPacketBolusSetExtendedBolus(aapsLogger)
             .with(extendedAmount = 1.5, extendedBolusDurationInHalfHours = 6)
         bleComm.sendMessage(setPacket)
-        assertThat(emulatorTransport.pumpState.isExtendedBolusRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isExtendedBolusRunning).isTrue()
 
         // Cancel it
         val cancelPacket = DanaRSPacketBolusSetExtendedBolusCancel(aapsLogger)
@@ -440,7 +437,7 @@ class BLECommIntegrationTest : TestBase() {
 
         assertThat(cancelPacket.isReceived).isTrue()
         assertThat(cancelPacket.failed).isFalse()
-        assertThat(emulatorTransport.pumpState.isExtendedBolusRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isExtendedBolusRunning).isFalse()
     }
 
     @Test
@@ -472,8 +469,8 @@ class BLECommIntegrationTest : TestBase() {
         assertThat(packet.isReceived).isTrue()
         assertThat(packet.failed).isFalse()
         // Verify emulator stored the profile
-        assertThat(emulatorTransport.pumpState.basalProfiles[1][0]).isWithin(0.01).of(0.5)
-        assertThat(emulatorTransport.pumpState.basalProfiles[1][23]).isWithin(0.01).of(0.5 + 23 * 0.05)
+        assertThat(emulatedPump.pumpState.basalProfiles[1][0]).isWithin(0.01).of(0.5)
+        assertThat(emulatedPump.pumpState.basalProfiles[1][23]).isWithin(0.01).of(0.5 + 23 * 0.05)
     }
 
     @Test
@@ -485,7 +482,7 @@ class BLECommIntegrationTest : TestBase() {
 
         assertThat(packet.isReceived).isTrue()
         assertThat(packet.failed).isFalse()
-        assertThat(emulatorTransport.pumpState.activeProfileNumber).isEqualTo(2)
+        assertThat(emulatedPump.pumpState.activeProfileNumber).isEqualTo(2)
     }
 
     @Test
@@ -544,7 +541,7 @@ class BLECommIntegrationTest : TestBase() {
         connectAndHandshake()
 
         // Get profile number
-        emulatorTransport.pumpState.activeProfileNumber = 1
+        emulatedPump.pumpState.activeProfileNumber = 1
         val profilePacket = DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump)
         bleComm.sendMessage(profilePacket)
         assertThat(profilePacket.isReceived).isTrue()
@@ -554,7 +551,7 @@ class BLECommIntegrationTest : TestBase() {
         val tempPacket = DanaRSPacketAPSBasalSetTemporaryBasal(aapsLogger).with(120)
         bleComm.sendMessage(tempPacket)
         assertThat(tempPacket.isReceived).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
 
         // Get initial screen (should reflect temp basal)
         val screenPacket = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
@@ -566,7 +563,7 @@ class BLECommIntegrationTest : TestBase() {
         val cancelPacket = DanaRSPacketBasalSetCancelTemporaryBasal(aapsLogger)
         bleComm.sendMessage(cancelPacket)
         assertThat(cancelPacket.isReceived).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isFalse()
 
         // Keep connection
         val keepPacket = DanaRSPacketEtcKeepConnection(aapsLogger)
@@ -579,7 +576,7 @@ class BLECommIntegrationTest : TestBase() {
         connectAndHandshake()
 
         // Mirrors DanaRSService.readPumpStatus() packet sequence
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.reservoirRemainingUnits = 100.0
         state.batteryRemaining = 85
         state.currentBasal = 1.0
@@ -638,7 +635,7 @@ class BLECommIntegrationTest : TestBase() {
         connectAndHandshake()
 
         // Set emulator CIR/CF values (IntArray — pump stores integers)
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.units = DanaPump.UNITS_MGDL
         for (i in 0..23) {
             state.cir24Values[i] = 10 + i
@@ -662,7 +659,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `getBolusOption reads extended bolus enabled flag`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.isExtendedEnabled = true
+        emulatedPump.pumpState.isExtendedEnabled = true
 
         val packet = DanaRSPacketBolusGetBolusOption(aapsLogger, notificationManager, danaPump)
         bleComm.sendMessage(packet)
@@ -676,7 +673,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `getCalculationInformation reads target values`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.units = DanaPump.UNITS_MGDL
         state.currentTarget = 120
 
@@ -691,7 +688,7 @@ class BLECommIntegrationTest : TestBase() {
     fun `getCIRCFArray reads non-24h CIR and CF`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.units = DanaPump.UNITS_MGDL
 
         val packet = DanaRSPacketBolusGetCIRCFArray(aapsLogger, danaPump)
@@ -704,8 +701,8 @@ class BLECommIntegrationTest : TestBase() {
     @Test
     fun `getPumpUTCAndTimeZone reads UTC time and zone offset`() {
         // hwModel >= 7 enables UTC mode on DanaPump
-        emulatorTransport.pumpState.hwModel = 7
-        emulatorTransport.pumpState.zoneOffset = 3
+        emulatedPump.pumpState.hwModel = 7
+        emulatedPump.pumpState.zoneOffset = 3
         connectAndHandshake()
 
         // Read pump check to set hwModel on danaPump
@@ -734,7 +731,7 @@ class BLECommIntegrationTest : TestBase() {
 
         assertThat(packet.isReceived).isTrue()
         assertThat(packet.failed).isFalse()
-        assertThat(emulatorTransport.pumpState.zoneOffset).isEqualTo(2)
+        assertThat(emulatedPump.pumpState.zoneOffset).isEqualTo(2)
     }
 
     @Test
@@ -753,8 +750,8 @@ class BLECommIntegrationTest : TestBase() {
         assertThat(packet.isReceived).isTrue()
         assertThat(packet.failed).isFalse()
         // Verify emulator received the settings
-        assertThat(emulatorTransport.pumpState.lcdOnTimeSec).isEqualTo(15)
-        assertThat(emulatorTransport.pumpState.backlightOnTimeSec).isEqualTo(10)
+        assertThat(emulatedPump.pumpState.lcdOnTimeSec).isEqualTo(15)
+        assertThat(emulatedPump.pumpState.backlightOnTimeSec).isEqualTo(10)
     }
 
 }

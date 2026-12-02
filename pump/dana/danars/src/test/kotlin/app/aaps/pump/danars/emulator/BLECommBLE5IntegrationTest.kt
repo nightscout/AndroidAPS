@@ -15,6 +15,7 @@ import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.awaitUntil
 import app.aaps.pump.danars.comm.DanaRSMessageHashTable
 import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
 import app.aaps.pump.danars.comm.DanaRSPacketBasalGetProfileNumber
@@ -27,6 +28,7 @@ import app.aaps.pump.danars.encryption.EncryptionType
 import app.aaps.pump.danars.services.BLEComm
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
@@ -38,7 +40,7 @@ import org.mockito.kotlin.whenever
 /**
  * Integration tests for BLEComm with BLE5 encryption.
  *
- * Tests the full stack: BLEComm → BleEncryption (BLE5) → EmulatorBleTransport → PumpEmulator.
+ * Tests the full stack: BLEComm → BleEncryption (BLE5) → EmulatedBleCentral → DanaRsEmulatorPeripheral → PumpEmulator.
  * BLE5 uses a simple 3-byte key derived from a 6-digit pairing key sent during PUMP_CHECK.
  */
 class BLECommBLE5IntegrationTest : TestBase() {
@@ -58,11 +60,11 @@ class BLECommBLE5IntegrationTest : TestBase() {
 
     private lateinit var danaPump: DanaPump
     private lateinit var bleEncryption: BleEncryption
-    private lateinit var emulatorTransport: EmulatorBleTransport
+    private lateinit var emulatedPump: EmulatedDanaRs
     private lateinit var bleComm: BLEComm
 
     private val deviceName = "UHH00002TI"
-    private val deviceAddress = "00:11:22:33:44:55"
+    private val deviceAddress = EmulatedDanaRs.ADDRESS
     private val ble5PairingKey = "474632"
 
     @BeforeEach
@@ -79,33 +81,33 @@ class BLECommBLE5IntegrationTest : TestBase() {
             .thenReturn(ble5PairingKey)
 
         bleEncryption = BleEncryption()
-        emulatorTransport = EmulatorBleTransport(
-            deviceName = deviceName,
-            encryptionType = EncryptionType.ENCRYPTION_BLE5
-        ).apply {
-            pairingDelayMs = 0
-            emulator.historyEventDelayMs = 0
-        }
+        emulatedPump = EmulatedDanaRs(aapsLogger, deviceName, EncryptionType.ENCRYPTION_BLE5)
         // Set hwModel to Dana-i (0x09) for BLE5
-        emulatorTransport.pumpState.hwModel = 0x09
-        emulatorTransport.pumpState.ble5PairingKey = ble5PairingKey
+        emulatedPump.pumpState.hwModel = 0x09
+        emulatedPump.pumpState.ble5PairingKey = ble5PairingKey
         danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
 
         bleComm = BLEComm(
             aapsLogger, rh, context, rxBus,
             danaRSMessageHashTable, danaPump, danaRSPlugin, bleEncryption,
             dateUtil, preferences, configBuilder, notificationManager,
-            emulatorTransport,
-            danaAlerts
+            emulatedPump.central,
+            danaAlerts,
+            emulatedPump.scope
         ).apply {
             messageTimeoutMs = 5000
         }
     }
 
+    @AfterEach
+    fun tearDown() {
+        if (::emulatedPump.isInitialized) emulatedPump.close()
+    }
+
     private fun connectAndHandshake() {
         val result = bleComm.connect("test", deviceAddress)
         assertThat(result).isTrue()
-        assertThat(bleComm.isConnected).isTrue()
+        assertThat(awaitUntil { bleComm.isConnected }).isTrue()
         assertThat(bleComm.isConnecting).isFalse()
     }
 
@@ -134,7 +136,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
     fun `getProfileNumber works with BLE5 encryption`() {
         connectAndHandshake()
 
-        emulatorTransport.pumpState.activeProfileNumber = 2
+        emulatedPump.pumpState.activeProfileNumber = 2
         val packet = DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump)
         bleComm.sendMessage(packet)
 
@@ -147,7 +149,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
     fun `initialScreenInformation works with BLE5 encryption`() {
         connectAndHandshake()
 
-        val state = emulatorTransport.pumpState
+        val state = emulatedPump.pumpState
         state.reservoirRemainingUnits = 175.0
         state.batteryRemaining = 95
         state.currentBasal = 0.75
@@ -168,12 +170,12 @@ class BLECommBLE5IntegrationTest : TestBase() {
         val setPacket = DanaRSPacketAPSBasalSetTemporaryBasal(aapsLogger).with(180)
         bleComm.sendMessage(setPacket)
         assertThat(setPacket.isReceived).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isTrue()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isTrue()
 
         val cancelPacket = DanaRSPacketBasalSetCancelTemporaryBasal(aapsLogger)
         bleComm.sendMessage(cancelPacket)
         assertThat(cancelPacket.isReceived).isTrue()
-        assertThat(emulatorTransport.pumpState.isTempBasalRunning).isFalse()
+        assertThat(emulatedPump.pumpState.isTempBasalRunning).isFalse()
     }
 
     @Test
@@ -181,7 +183,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
         connectAndHandshake()
 
         // Command 1: Get profile
-        emulatorTransport.pumpState.activeProfileNumber = 0
+        emulatedPump.pumpState.activeProfileNumber = 0
         val profilePacket = DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump)
         bleComm.sendMessage(profilePacket)
         assertThat(profilePacket.isReceived).isTrue()

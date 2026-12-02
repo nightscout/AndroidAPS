@@ -11,7 +11,6 @@ import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleLink
 import app.aaps.core.interfaces.pump.ble.BleResult
-import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.ConnectOptions
 import app.aaps.core.interfaces.pump.ble.DeviceId
@@ -96,7 +95,6 @@ internal class DanaRSPairWizardViewModelTest {
 
     private val aapsLogger: AAPSLogger = mock()
     private val rh: ResourceHelper = mock()
-    private val bleTransport: BleTransport = mock()
     private val preferences: Preferences = mock()
     private val config: Config = mock()
     private val pumpSync: PumpSync = mock()
@@ -135,7 +133,7 @@ internal class DanaRSPairWizardViewModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        whenever(bleTransport.pairingState).thenReturn(pairingStateFlow)
+        whenever(bleComm.pairingState).thenReturn(pairingStateFlow)
         whenever(rh.gs(anyInt())).thenReturn("error")
         sut = createSut(CoroutineScope(Dispatchers.Unconfined)) // runs the finish work right away
     }
@@ -144,7 +142,7 @@ internal class DanaRSPairWizardViewModelTest {
     private val created = mutableListOf<DanaRSPairWizardViewModel>()
 
     private fun createSut(appScope: CoroutineScope) =
-        DanaRSPairWizardViewModel(aapsLogger, rh, bleTransport, bleComm, danaRSPlugin, preferences, config, pumpSync, commandQueue, appScope, bleCentral)
+        DanaRSPairWizardViewModel(aapsLogger, rh, bleComm, danaRSPlugin, preferences, config, pumpSync, commandQueue, appScope, bleCentral)
             .also { created += it }
 
     /**
@@ -385,7 +383,7 @@ internal class DanaRSPairWizardViewModelTest {
         runCurrent()
 
         assertThat(scansEnded.get()).isEqualTo(1)
-        verify(bleTransport).updatePairingState(PairingState(step = PairingStep.IDLE))
+        verify(bleComm).updatePairingState(PairingState(step = PairingStep.IDLE))
     }
 
     @Test

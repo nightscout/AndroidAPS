@@ -30,7 +30,7 @@ class PumpEmulator(val state: PumpState = PumpState()) {
     /**
      * Callback for sending spontaneous pump-to-app messages.
      * Used for bolus delivery notifications and multi-response history events.
-     * Set by EmulatorBleTransport.
+     * Set by [DanaRsPumpSide].
      *
      * @param link the link the message belongs to, see [currentLink], or null for the link that is up now
      * @param type packet type (TYPE_NOTIFY for notifications, TYPE_RESPONSE for follow-up responses)
