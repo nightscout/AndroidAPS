@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
@@ -31,8 +32,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -132,7 +135,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
 
     @Test
     fun failedBolusIsNotEnacted() {
-        whenever(rh.gs(eq(app.aaps.pump.dana.R.string.boluserrorcode), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn("bolus error")
+        doReturn("bolus error").whenever(rh).gs(eq(DanaStrings.boluserrorcode), anyVararg())
         bindBolusService(connectionOk = false, delivered = 0.4)
         val result = runBlocking { danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 }) }
         assertThat(result.success).isFalse()
@@ -142,7 +145,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
     /** A start the pump never answered gave nothing: no record. It was stored as a 0 U bolus. */
     @Test
     fun aBolusThePumpDidNotGiveIsNotRecorded() {
-        whenever(rh.gs(eq(app.aaps.pump.dana.R.string.boluserrorcode), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn("bolus error")
+        doReturn("bolus error").whenever(rh).gs(eq(DanaStrings.boluserrorcode), anyVararg())
         bindBolusService(connectionOk = false, delivered = 0.0)
 
         runBlocking<Unit> {

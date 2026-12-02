@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.compose
 
-import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Settings
@@ -24,11 +23,12 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.pump.dana.DanaPump
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.compose.DanaOverviewViewModel
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
@@ -63,7 +63,6 @@ class DanaRSOverviewViewModel(
     preferences: Preferences,
     @DanaRSCentral private val central: BleCentral,
     private val bleComm: BLEComm,
-    context: Context
 ) : DanaOverviewViewModel(
     aapsLogger = aapsLogger,
     rh = rh,
@@ -76,7 +75,6 @@ class DanaRSOverviewViewModel(
     persistenceLayer = persistenceLayer,
     uel = uel,
     preferences = preferences,
-    context = context
 ) {
 
     override fun performUnpair() {
@@ -90,7 +88,7 @@ class DanaRSOverviewViewModel(
         if (address.isNotBlank()) central.bonding?.let { bonding -> runBlocking { bonding.removeBond(DeviceId(address)) } }
         bleComm.updatePairingState(PairingState(step = PairingStep.IDLE))
         danaRSPlugin.changePump() // resets mDeviceAddress/mDeviceName — makes isConfigured() return false
-        rxTrigger.value = System.currentTimeMillis()
+        refresh()
     }
 
     /**
@@ -112,7 +110,7 @@ class DanaRSOverviewViewModel(
         if (address.isBlank() || isBonded(address)) return null
         // The pump has an address but is not bonded, so this is only about pairing. It used to say
         // "BLE not supported or device not paired", although BLE support is not tested here at all.
-        return StatusBanner(rh.gs(R.string.pairfirst), StatusLevel.CRITICAL)
+        return StatusBanner(rh.gs(DanaStrings.pairfirst), StatusLevel.CRITICAL)
     }
 
     override fun buildManagementActions(pump: DanaPump, isInitialized: Boolean, isConfigured: Boolean): List<ScreenAction> = buildList {
@@ -120,7 +118,7 @@ class DanaRSOverviewViewModel(
         if (pump.hwModel != 1 && pump.protocol != 0x00) {
             add(
                 ScreenAction(
-                    label = rh.gs(R.string.danar_user_options),
+                    label = rh.gs(DanaStrings.danar_user_options),
                     icon = Icons.Filled.Settings,
                     visible = isInitialized,
                     onClick = { onUserSettingsClick() }
@@ -132,7 +130,7 @@ class DanaRSOverviewViewModel(
         if (isConfigured) {
             add(
                 ScreenAction(
-                    label = rh.gs(app.aaps.core.ui.R.string.pump_unpair),
+                    label = rh.gs(CoreUiStrings.pump_unpair),
                     icon = Icons.Filled.Bluetooth,
                     onClick = { onUnpairClick() }
                 )
@@ -140,7 +138,7 @@ class DanaRSOverviewViewModel(
         } else {
             add(
                 ScreenAction(
-                    label = rh.gs(app.aaps.core.ui.R.string.pairing),
+                    label = rh.gs(CoreUiStrings.pairing),
                     icon = Icons.Filled.Bluetooth,
                     onClick = { onPairClick() }
                 )

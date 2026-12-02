@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.compose
 
-import android.content.Context
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.ue.Action
@@ -27,11 +26,13 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.pump.dana.DanaPump
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.events.EventDanaRNewStatus
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
@@ -63,7 +64,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration
-import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Unit test for [DanaRSOverviewViewModel], the DanaRS variant of the shared Dana overview VM. It
@@ -85,7 +85,6 @@ internal class DanaRSOverviewViewModelTest {
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var uel: UserEntryLogger
     @Mock private lateinit var preferences: Preferences
-    @Mock private lateinit var context: Context
 
     private val danaPump: DanaPump = mock()
     private val activePump: PumpWithConcentration = mock()
@@ -127,19 +126,19 @@ internal class DanaRSOverviewViewModelTest {
         whenever(activePump.baseBasalRate).thenReturn(PumpRate(0.0))
         whenever(central.bonding).thenReturn(bonding)
 
-        whenever(rh.gs(CoreUiR.string.refresh)).thenReturn("Refresh")
-        whenever(rh.gs(CoreUiR.string.pump_history)).thenReturn("History")
-        whenever(rh.gs(CoreUiR.string.pairing)).thenReturn("Pair")
-        whenever(rh.gs(CoreUiR.string.pump_unpair)).thenReturn("Unpair")
-        whenever(rh.gs(CoreUiR.string.battery_label)).thenReturn("Battery")
-        whenever(rh.gs(CoreUiR.string.daily_units)).thenReturn("Daily units")
-        whenever(rh.gs(CoreUiR.string.max_daily_units)).thenReturn("Max daily units")
-        whenever(rh.gs(CoreUiR.string.base_basal_rate_label)).thenReturn("Base basal")
-        whenever(rh.gs(CoreUiR.string.tempbasal_label)).thenReturn("Temp basal")
-        whenever(rh.gs(CoreUiR.string.extended_bolus_label)).thenReturn("Extended bolus")
-        whenever(rh.gs(R.string.basal_bolus_step)).thenReturn("Basal/bolus step")
+        whenever(rh.gs(CoreUiStrings.refresh)).thenReturn("Refresh")
+        whenever(rh.gs(CoreUiStrings.pump_history)).thenReturn("History")
+        whenever(rh.gs(CoreUiStrings.pairing)).thenReturn("Pair")
+        whenever(rh.gs(CoreUiStrings.pump_unpair)).thenReturn("Unpair")
+        whenever(rh.gs(CoreUiStrings.battery_label)).thenReturn("Battery")
+        whenever(rh.gs(CoreUiStrings.daily_units)).thenReturn("Daily units")
+        whenever(rh.gs(CoreUiStrings.max_daily_units)).thenReturn("Max daily units")
+        whenever(rh.gs(CoreUiStrings.base_basal_rate_label)).thenReturn("Base basal")
+        whenever(rh.gs(CoreUiStrings.tempbasal_label)).thenReturn("Temp basal")
+        whenever(rh.gs(CoreUiStrings.extended_bolus_label)).thenReturn("Extended bolus")
+        whenever(rh.gs(DanaStrings.basal_bolus_step)).thenReturn("Basal/bolus step")
         // texts with values: base basal with profile number, battery, steps, last connection
-        whenever(rh.gs(any<Int>(), anyVararg())).thenReturn("formatted")
+        whenever(rh.gs(any<TextRef>(), anyVararg())).thenReturn("formatted")
     }
 
     @AfterEach
@@ -149,7 +148,7 @@ internal class DanaRSOverviewViewModelTest {
 
     private fun createViewModel() = DanaRSOverviewViewModel(
         aapsLogger, rh, rxBus, commandQueue, dateUtil, danaPump,
-        activePlugin, ch, persistenceLayer, danaRSPlugin, uel, preferences, central, bleComm, context
+        activePlugin, ch, persistenceLayer, danaRSPlugin, uel, preferences, central, bleComm
     )
 
     @Test
@@ -258,7 +257,7 @@ internal class DanaRSOverviewViewModelTest {
         whenever(activePump.isInitialized()).thenReturn(true)
         whenever(danaPump.serialNumber).thenReturn("")
         whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn(ADDRESS)
-        whenever(rh.gs(R.string.pairfirst)).thenReturn("Pair first")
+        whenever(rh.gs(DanaStrings.pairfirst)).thenReturn("Pair first")
     }
 
     /**

@@ -81,7 +81,8 @@ object StringOwnerModules {
         StringOwnerModule("eversense", "app.aaps.plugins.eversense"),
         StringOwnerModule("sync", "app.aaps.plugins.sync"),
         StringOwnerModule("virtual", "app.aaps.pump.virtual"),
-        StringOwnerModule("carelevo", "app.aaps.pump.carelevo", pumpDriver = true)
+        StringOwnerModule("carelevo", "app.aaps.pump.carelevo", pumpDriver = true),
+        StringOwnerModule("dana", "app.aaps.pump.dana", pumpDriver = true)
     )
 }
 

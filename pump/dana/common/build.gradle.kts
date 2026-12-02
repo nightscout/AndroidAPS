@@ -1,16 +1,16 @@
 plugins {
-    alias(libs.plugins.android.library)
+    id("kmp-android-library")
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
-    id("android-module-dependencies")
-    id("test-module-dependencies")
-    id("jacoco-module-dependencies")
 }
 
-android {
+registerKeyStrings("dana")
 
-    namespace = "app.aaps.pump.dana"
+compose.resources {
+    packageOfResClass = "app.aaps.pump.dana.resources"
+    publicResClass = false
 }
 
 ksp {
@@ -18,21 +18,70 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+kotlin {
+    android {
+        namespace = "app.aaps.pump.dana"
+        androidResources { enable = true }
+        withHostTest {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+
+    sourceSets {
+        commonMain {
+            dependencies {
+                implementation(project(":core:data"))
+                implementation(project(":core:interfaces"))
+                implementation(project(":core:keys"))
+                implementation(project(":core:ui"))
+
+                implementation(libs.kotlinx.datetime)
+                // The history records. The entities and the DAO are common; the database class is Android only, and
+                // so is Room's processor (kspAndroid below): no other platform runs a Dana pump yet.
+                api(libs.androidx.room.runtime)
+
+                implementation(libs.jetbrains.compose.runtime)
+                implementation(libs.jetbrains.compose.foundation)
+                implementation(libs.jetbrains.compose.ui)
+                implementation(libs.jetbrains.compose.material3)
+                implementation(libs.jetbrains.compose.material.icons.extended)
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
+                implementation(libs.jetbrains.lifecycle.viewmodel.compose)
+                implementation(libs.jetbrains.lifecycle.runtime.compose)
+                // The pump pictures of the overview (src/commonMain/composeResources).
+                implementation(libs.jetbrains.compose.components.resources)
+            }
+        }
+
+        androidMain {
+            dependencies {
+                implementation(libs.jetbrains.compose.ui.tooling)
+            }
+        }
+
+        // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so
+        // cannot be used here.
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(project(":shared:tests"))
+                // A profile made from JSON
+                implementation(project(":core:objects"))
+                implementation(kotlin("test"))
+                implementation(libs.org.junit.jupiter)
+                implementation(libs.org.junit.jupiter.api)
+                implementation(libs.org.mockito.junit.jupiter)
+                implementation(libs.org.mockito.kotlin)
+                implementation(libs.joda.time)
+                implementation(libs.com.google.truth)
+                implementation(libs.org.skyscreamer.jsonassert)
+                implementation(libs.kotlinx.coroutines.test)
+                runtimeOnly(libs.org.junit.platform.launcher)
+            }
+        }
+    }
+}
+
 dependencies {
-    implementation(project(":core:data"))
-    implementation(project(":core:interfaces"))
-    implementation(project(":core:keys"))
-    implementation(project(":core:ui"))
-
-    implementation(libs.kotlinx.datetime)
-    implementation(libs.jetbrains.compose.ui.tooling.preview)
-    debugImplementation(libs.jetbrains.compose.ui.tooling)
-
-    api(libs.androidx.room.runtime)
-    ksp(libs.androidx.room.compiler)
-
-    testImplementation(project(":shared:tests"))
-    testImplementation(project(":core:objects"))
-    // create profile from json
-
+    add("kspAndroid", libs.androidx.room.compiler)
 }

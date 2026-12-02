@@ -239,9 +239,9 @@ fails if the owner is not in the list. Then:
    exports with `api`.
 2. Nothing to register by hand. Every shell (`:app`, its instrumented tests, desktop, iOS) generates
    `GeneratedStringOwners` from `StringOwnerModules.ALL`. Add one of the module's strings to
-   `DesktopStringOwnersTest` and `IosStringOwnersTest`. A module the desktop shell does not link, as
-   a pump driver, gets `onDesktop = false` in the list, or the desktop registry imports an object it
-   cannot see; then its string goes in the iOS test only.
+   `DesktopStringOwnersTest` and `IosStringOwnersTest`. A pump driver module, which the desktop
+   shell does not link, gets `pumpDriver = true` in the list, or the desktop registry imports an
+   object it cannot see; then its string goes in the iOS test only.
 3. Swap `R.string.foo` for `XxxStrings.foo`. The substitution is name-preserving, so a wrong mapping
    cannot happen silently - it fails to compile.
 4. In Composables import `app.aaps.core.ui.compose.stringResource`. In androidMain it can sit next
@@ -264,6 +264,18 @@ English text, or stub the string. Do not add the module to `TextRefStubs`: that 
 dependency. A Robolectric Compose test must call
 `TextRefIdRegistry.register(owner) { XxxStringIds.idOf(it) }` in its setup. In the app,
 `GeneratedStringOwners.registerAll()` does this for every owner.
+
+Three more test traps from the same swap:
+
+- `whenever(rh.gs(eq(XxxStrings.x), anyVararg()))` **calls the mock while it stubs**. With
+  `stubTextRefResolution(rh)` on the mock, that call runs its answer, which throws for an owner it
+  does not know (and for a known string with no `Int` stub) - at the stubbing line, before the test
+  does anything. Write `doReturn("...").whenever(rh).gs(eq(XxxStrings.x), anyVararg())`.
+- Mockito's Java `ArgumentMatchers.eq` returns null for an object, so `eq(XxxStrings.x)` fails as
+  `eq(...) must not be null`. Use `org.mockito.kotlin.eq`, which also works for the `Int` ids.
+- Change a stub only where the code under test changed. A caller still in an Android module (in the
+  Dana move, `DanaRSPlugin`) asks with the `Int` id until that module moves, so its test keeps the
+  `Int` stub.
 
 ### An `Int` in an interface is a hard stop
 
