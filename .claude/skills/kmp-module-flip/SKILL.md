@@ -488,6 +488,25 @@ accepted unseen). What those tests found is worth knowing before the next move:
   overview was wrong this way and was fixed after the move, as its own change.
 - **Moving `rh.gs(R.string.x)` to `TextRef` makes missing stubs fail.** The shared `TextRefStubs`
   throw for a string no test stubbed, where the mock used to answer null. Expect to add stubs.
+  Worse, a plain mock answers null for the `TextRef` form, and that can hang a test instead of
+  failing it: in the Dana RS BLE integration tests the null reached `EventPumpStatusChanged`, the
+  history read never ended, and the test waited for ever. Stub the `TextRef` overloads next to the
+  `Int` ones (`doReturn("test").whenever(rh).gs(any<TextRef>(), anyVararg())`).
+- **joda to kotlinx-datetime: compare with a copy of the joda code.** Keep the old joda code in a JVM
+  test as the oracle and run both over every 20 minutes of the two days around each clock change of
+  past years, also with half-hour offsets, a half-hour summer time (Lord Howe) and a change at
+  midnight (Santiago): `DanaRsPacketTimeParityTest`. What it showed:
+  - `LocalDateTime.toDateTime()` takes the earlier instant in the hour that comes twice, as
+    `toInstant(zone)` does; `isLocalDateTimeGap(local)` is `local.toInstant(zone).toLocalDateTime(zone) != local`.
+  - `DateTime.withTime()` keeps the offset of the instant it starts from in that hour, where kotlinx
+    takes the earlier: try `local.toInstant(zone.offsetAt(start))` first. In the gap it moves forward
+    by the gap and does not throw. `minusDays()` keeps the wall-clock time and takes the earlier instant.
+  - Read the zone with `SystemTimeZone.current()`, not `TimeZone.currentSystemDefault()`.
+- **A test that changes the zone with joda only (`DateTimeZone.setDefault`) no longer moves the moved
+  code,** which reads the JVM default. Set `java.util.TimeZone` too and call `SystemTimeZone.invalidate()`
+  (`DanaRSTestBase.inTimeZone`).
+- `@JvmSuppressWildcards` on an injected `Set<T>` is a Dagger habit: Metro needs none, and common code
+  cannot use it. `String(chars)` is `chars.concatToString()`.
 
 A golden file of the old output can show a bug in the old code. The move keeps it, because a move
 must not change results: report it, and fix it as its own change with its own test.
