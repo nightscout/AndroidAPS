@@ -1,8 +1,9 @@
 package app.aaps.pump.danars.services
 
-import android.os.SystemClock
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -17,16 +18,17 @@ import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.dana.DanaPump
-import app.aaps.pump.dana.R
+import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.events.EventDanaRNewStatus
@@ -78,11 +80,13 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.offsetAt
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -97,7 +101,7 @@ class DanaRSService @Inject constructor() {
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var preferences: Preferences
-    @Inject lateinit var rh: ResourceHelper
+    @Inject lateinit var rh: TextResolver
     @Inject lateinit var commandQueue: CommandQueue
     @Inject lateinit var danaRSPlugin: DanaRSPlugin
     @Inject lateinit var danaPump: DanaPump
@@ -175,7 +179,7 @@ class DanaRSService @Inject constructor() {
     suspend fun readPumpStatus() {
         try {
             val pump = activePlugin.activePump
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingpumpsettings)))
             sendMessage(danaRSPacketEtcKeepConnection()) // test encryption for v3 & BLE
             if (!bleComm.isConnected) return
             sendMessage(danaRSPacketGeneralGetShippingInformation()) // serial no
@@ -187,24 +191,24 @@ class DanaRSService @Inject constructor() {
             if (danaPump.profile24) sendMessage(danaRSPacketBolusGet24CIRCFArray())
             else sendMessage(danaRSPacketBolusGetCIRCFArray())
             sendMessage(danaRSPacketOptionGetUserOption()) // Getting user options
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpstatus)))
-            aapsLogger.debug(LTag.PUMPCOMM, "sending InitialScreenInformation on thread " + Thread.currentThread().name)
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingpumpstatus)))
+            aapsLogger.debug(LTag.PUMPCOMM, "sending InitialScreenInformation")
             sendMessage(danaRSPacketGeneralInitialScreenInformation())
             aapsLogger.debug(LTag.PUMPCOMM, "InitialScreenInformation done, sending StepBolusInformation")
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingbolusstatus)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingbolusstatus)))
             sendMessage(danaRSPacketBolusGetStepBolusInformation()) // last bolus, bolusStep, maxBolus
-            danaPump.lastConnection = System.currentTimeMillis()
+            danaPump.lastConnection = now()
             val profile = pumpSync.expectedPumpState().profile
             if (profile != null && abs(danaPump.currentBasal - profile.getBasal()) >= pump.pumpDescription.basalStep) {
-                rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
+                rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingpumpsettings)))
                 if (!danaRSPlugin.isThisProfileSet(profile) && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)) {
                     rxBus.send(EventProfileChangeRequested())
                 }
             }
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumptime)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingpumptime)))
             if (danaPump.usingUTC) sendMessage(danaRSPacketOptionGetPumpUTCAndTimeZone())
             else sendMessage(danaRSPacketOptionGetPumpTime())
-            var timeDiff = (danaPump.pumpTime - System.currentTimeMillis()) / 1000L
+            var timeDiff = (danaPump.pumpTime - now()) / 1000L
             if (danaPump.pumpTime == 0L) {
                 // initial handshake was not successful
                 // de-initialize pump
@@ -215,9 +219,7 @@ class DanaRSService @Inject constructor() {
             }
             aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds")
             // phone timezone
-            val tz = DateTimeZone.getDefault()
-            val instant = DateTime.now().millis
-            val offsetInMilliseconds = tz.getOffset(instant).toLong()
+            val offsetInMilliseconds = SystemTimeZone.current().offsetAt(Clock.System.now()).totalSeconds * 1000L
             val offset = offsetInMilliseconds.milliseconds.inWholeHours.toInt()
             if (bleComm.isConnected && (abs(timeDiff) > 3 || danaPump.usingUTC && offset != danaPump.zoneOffset)) {
                 if (abs(timeDiff) > LARGE_TIME_DIFFERENCE_SECONDS) {
@@ -248,13 +250,13 @@ class DanaRSService @Inject constructor() {
                     }
                     if (danaPump.usingUTC) sendMessage(danaRSPacketOptionGetPumpUTCAndTimeZone())
                     else sendMessage(danaRSPacketOptionGetPumpTime())
-                    timeDiff = (danaPump.pumpTime - System.currentTimeMillis()) / 1000L
+                    timeDiff = (danaPump.pumpTime - now()) / 1000L
                     aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds")
                 }
             }
             // The pump clock is right, or AAPS set it: a large difference from before has ended
             if (abs(timeDiff) <= LARGE_TIME_DIFFERENCE_SECONDS) danaAlerts.timeDifference(large = false)
-            rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.ui.R.string.reading_pump_history)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(CoreUiStrings.reading_pump_history)))
             // The history has the exact times of a stop of the pump; the status only ends what the history did not
             if (loadEvents().success)
                 PumpSuspendSync.followStatus(pumpSync, aapsLogger, danaPump.pumpSuspended, dateUtil.now(), danaPump.pumpType(), danaPump.serialNumber)
@@ -279,23 +281,23 @@ class DanaRSService @Inject constructor() {
             result.comment = "pump not initialized"
             return result
         }
-        SystemClock.sleep(1000)
+        sleep(1000)
         val msg = danaRSPacketAPSHistoryEvents().with(danaPump.readHistoryFrom)
         aapsLogger.debug(LTag.PUMPCOMM, "Loading event history from: " + dateUtil.dateAndTimeString(danaPump.readHistoryFrom))
         sendMessage(msg)
-        val startWait = System.currentTimeMillis()
+        val startWait = now()
         while (!danaPump.historyDoneReceived && bleComm.isConnected) {
-            if (System.currentTimeMillis() - startWait > T.mins(5).msecs()) {
+            if (now() - startWait > T.mins(5).msecs()) {
                 aapsLogger.error(LTag.PUMPCOMM, "Timeout waiting for history events")
                 break
             }
-            SystemClock.sleep(100)
+            sleep(100)
         }
         danaPump.readHistoryFrom = if (danaPump.lastEventTimeLoaded != 0L) danaPump.lastEventTimeLoaded - T.mins(1).msecs() else 0
         aapsLogger.debug(LTag.PUMPCOMM, "Events loaded")
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpstatus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingpumpstatus)))
         sendMessage(danaRSPacketGeneralInitialScreenInformation())
-        danaPump.lastConnection = System.currentTimeMillis()
+        danaPump.lastConnection = now()
         return pumpEnactResultProvider().success(msg.success())
     }
 
@@ -310,7 +312,7 @@ class DanaRSService @Inject constructor() {
     fun bolus(detailedBolusInfo: DetailedBolusInfo): Boolean {
         if (!isConnected) return false
         if (bolusProgressData.isStopPressed) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.startingbolus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.startingbolus)))
         val preferencesSpeed = preferences.get(DanaIntKey.BolusSpeed)
         danaPump.bolusDone = false
         danaPump.bolusingDetailedBolusInfo = detailedBolusInfo
@@ -327,8 +329,8 @@ class DanaRSService @Inject constructor() {
                 return false
             }
             while (!danaPump.bolusStopped && !start.failed && !danaPump.bolusDone && !connectionBroken) {
-                SystemClock.sleep(100)
-                if (System.currentTimeMillis() - danaPump.bolusProgressLastTimeStamp > 15 * 1000L) { // if I didn't receive status for more than 20 sec expecting broken comm
+                sleep(100)
+                if (now() - danaPump.bolusProgressLastTimeStamp > 15 * 1000L) { // if I didn't receive status for more than 20 sec expecting broken comm
                     connectionBroken = true
                     aapsLogger.debug(LTag.PUMPCOMM, "Communication stopped")
                     bleComm.disconnect("Communication stopped")
@@ -339,7 +341,7 @@ class DanaRSService @Inject constructor() {
         // The pump answers a stop before it ends the bolus: a real Dana-i gave one more step, then DELIVERY_COMPLETE
         if (danaPump.bolusStopped && !danaPump.bolusDone && !start.failed && !connectionBroken) {
             val giveUpAt = dateUtil.now() + BOLUS_END_AFTER_STOP
-            while (!danaPump.bolusDone && isConnected && dateUtil.now() < giveUpAt) SystemClock.sleep(100)
+            while (!danaPump.bolusDone && isConnected && dateUtil.now() < giveUpAt) sleep(100)
         }
         // We saw the bolus end (delivered or stopped), so now is the time the pump writes to the BOLUS record
         if ((danaPump.bolusDone || danaPump.bolusStopped) && !start.failed && !connectionBroken)
@@ -357,18 +359,18 @@ class DanaRSService @Inject constructor() {
         val expectedEnd =
             if (danaPump.bolusDone) min(bolusStart + bolusDurationInMSec + 2000, dateUtil.now() + 2000)
             else bolusStart + bolusDurationInMSec + 2000
-        while (System.currentTimeMillis() < expectedEnd) {
-            val waitTime = expectedEnd - System.currentTimeMillis()
-            bolusProgressData.updateProgress(bolusProgressData.state.value?.percent ?: 0, TextRef.AndroidRes(R.string.waitingforestimatedbolusend, listOf(waitTime / 1000)), bolusProgressData.state.value?.delivered ?: PumpInsulin(0.0))
-            SystemClock.sleep(1000)
+        while (now() < expectedEnd) {
+            val waitTime = expectedEnd - now()
+            bolusProgressData.updateProgress(bolusProgressData.state.value?.percent ?: 0, DanaStrings.waitingforestimatedbolusend.withArgs(waitTime / 1000), bolusProgressData.state.value?.delivered ?: PumpInsulin(0.0))
+            sleep(1000)
         }
         // do not call loadEvents() directly, reconnection may be needed
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             commandQueue.loadEvents()
             // reread bolus status
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingbolusstatus)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingbolusstatus)))
             sendMessage(danaRSPacketBolusGetStepBolusInformation()) // last bolus
-            bolusProgressData.updateProgress(100, TextRef.AndroidRes(app.aaps.core.interfaces.R.string.disconnecting), bolusProgressData.state.value?.delivered ?: PumpInsulin(0.0))
+            bolusProgressData.updateProgress(100, InterfacesStrings.disconnecting, bolusProgressData.state.value?.delivered ?: PumpInsulin(0.0))
             rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
         }
         return !start.failed && !connectionBroken
@@ -396,10 +398,10 @@ class DanaRSService @Inject constructor() {
             sendMessage(stop)
             // Bound the retries: re-check the connection each iteration and cap at 10s so a lost stop
             // ack or a link drop mid-stop can't spin this thread forever.
-            val giveUpAt = System.currentTimeMillis() + 10 * 1000L
-            while (!danaPump.bolusStopped && isConnected && System.currentTimeMillis() < giveUpAt) {
+            val giveUpAt = now() + 10 * 1000L
+            while (!danaPump.bolusStopped && isConnected && now() < giveUpAt) {
                 sendMessage(stop)
-                SystemClock.sleep(200)
+                sleep(200)
             }
             if (!danaPump.bolusStopped) {
                 aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: no stop confirmation (connected=$isConnected) — forcing stopped after timeout")
@@ -435,14 +437,14 @@ class DanaRSService @Inject constructor() {
         sendMessage(status)
         if (status.failed) return false
         if (status.isTempBasalInProgress) {
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.stoppingtempbasal)))
             sendMessage(danaRSPacketBasalSetCancelTemporaryBasal())
-            SystemClock.sleep(500)
+            delay(500)
         }
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.settingtempbasal)))
         val msgTBR = danaRSPacketBasalSetTemporaryBasal().with(percent, durationInHours)
         sendMessage(msgTBR)
-        SystemClock.sleep(200)
+        delay(200)
         val tbr = loadEventsUntil(msgTBR.success()) { it.temporaryBasal?.let { tbr -> !tbr.isAbsolute && tbr.rate.toInt() == percent } == true }.temporaryBasal
         danaPump.fromTemporaryBasal(tbr)
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
@@ -454,11 +456,11 @@ class DanaRSService @Inject constructor() {
         sendMessage(status)
         if (status.failed) return false
         if (status.isTempBasalInProgress) {
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.stoppingtempbasal)))
             sendMessage(danaRSPacketBasalSetCancelTemporaryBasal())
-            SystemClock.sleep(500)
+            delay(500)
         }
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.settingtempbasal)))
         val msgTBR = danaRSPacketAPSBasalSetTemporaryBasal().with(percent)
         sendMessage(msgTBR)
         val tbr = loadEventsUntil(msgTBR.success()) { it.temporaryBasal?.let { tbr -> !tbr.isAbsolute && tbr.rate.toInt() == percent } == true }.temporaryBasal
@@ -476,11 +478,11 @@ class DanaRSService @Inject constructor() {
         sendMessage(status)
         if (status.failed) return false
         if (status.isTempBasalInProgress) {
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.stoppingtempbasal)))
             sendMessage(danaRSPacketBasalSetCancelTemporaryBasal())
-            SystemClock.sleep(500)
+            delay(500)
         }
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.settingtempbasal)))
         val msgTBR = danaRSPacketAPSBasalSetTemporaryBasal().with(percent)
         sendMessage(msgTBR)
         val tbr = loadEventsUntil(msgTBR.success()) { it.temporaryBasal?.let { tbr -> !tbr.isAbsolute && tbr.rate.toInt() == percent } == true }.temporaryBasal
@@ -492,7 +494,7 @@ class DanaRSService @Inject constructor() {
 
     suspend fun tempBasalStop(): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.stoppingtempbasal)))
         val msgCancel = danaRSPacketBasalSetCancelTemporaryBasal()
         sendMessage(msgCancel)
         val tbr = loadEventsUntil(msgCancel.success()) { it.temporaryBasal == null }.temporaryBasal
@@ -503,10 +505,10 @@ class DanaRSService @Inject constructor() {
 
     suspend fun extendedBolus(insulin: Double, durationInHalfHours: Int): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingextendedbolus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.settingextendedbolus)))
         val msgExtended = danaRSPacketBolusSetExtendedBolus().with(insulin, durationInHalfHours)
         sendMessage(msgExtended)
-        SystemClock.sleep(200)
+        delay(200)
         val eb = loadEventsUntil(msgExtended.success()) { it.extendedBolus?.let { eb -> abs(eb.amount - insulin) < EXTENDED_AMOUNT_TOLERANCE } == true }.extendedBolus
         danaPump.fromExtendedBolus(eb)
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
@@ -515,7 +517,7 @@ class DanaRSService @Inject constructor() {
 
     suspend fun extendedBolusStop(): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingextendedbolus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.stoppingextendedbolus)))
         val msgStop = danaRSPacketBolusSetExtendedBolusCancel()
         sendMessage(msgStop)
         val eb = loadEventsUntil(msgStop.success()) { it.extendedBolus == null }.extendedBolus
@@ -526,7 +528,7 @@ class DanaRSService @Inject constructor() {
 
     suspend fun updateBasalsInPump(profile: Profile): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.updatingbasalrates)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.updatingbasalrates)))
         val basal = danaPump.buildDanaRProfileRecord(profile)
         val msgSet = danaRSPacketBasalSetProfileBasalRate().with(0, basal)
         sendMessage(msgSet)
@@ -558,30 +560,39 @@ class DanaRSService @Inject constructor() {
         }
         if (msg != null) {
             sendMessage(danaRSPacketGeneralSetHistoryUploadMode().with(1))
-            SystemClock.sleep(200)
+            sleep(200)
             sendMessage(msg)
-            val startWait = System.currentTimeMillis()
+            val startWait = now()
             while (!msg.done && isConnected) {
-                if (System.currentTimeMillis() - startWait > T.mins(5).msecs()) {
+                if (now() - startWait > T.mins(5).msecs()) {
                     aapsLogger.error(LTag.PUMPCOMM, "Timeout waiting for history done")
                     break
                 }
-                SystemClock.sleep(100)
+                sleep(100)
             }
-            SystemClock.sleep(200)
+            sleep(200)
             sendMessage(danaRSPacketGeneralSetHistoryUploadMode().with(0))
         }
         result.success = msg?.success() == true
         return result
     }
 
-    private fun waitForWholeMinute() {
+    /**
+     * Waits [ms] and blocks the thread, as `SystemClock.sleep` did. For the commands the Pump interface calls as plain
+     * functions (bolus, bolus stop, history reads); the suspend ones use delay.
+     */
+    private fun sleep(ms: Long) = runBlocking { delay(ms) }
+
+    /** The phone's clock, not [dateUtil]: these waits count real time, also in a test that fixes the date. */
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
+
+    private suspend fun waitForWholeMinute() {
         while (true) {
             val time = dateUtil.now()
             val timeToWholeMinute = 60000 - time % 60000
             if (timeToWholeMinute !in 300..59800) break
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.waitingfortimesynchronization, (timeToWholeMinute / 1000).toInt())))
-            SystemClock.sleep(min(timeToWholeMinute, 100))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.waitingfortimesynchronization, (timeToWholeMinute / 1000).toInt())))
+            delay(min(timeToWholeMinute, 100))
         }
     }
 
