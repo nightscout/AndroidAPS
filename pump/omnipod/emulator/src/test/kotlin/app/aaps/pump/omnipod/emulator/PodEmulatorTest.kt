@@ -32,6 +32,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -94,19 +95,19 @@ class PodEmulatorTest {
         clock += 4_000
         status = status()
         assertEquals(48, status.bolusPulsesRemaining.toInt())
-        assertEquals(0, status.totalPulsesDelivered.toInt())
-        assertEquals(reservoirAtStart, emulator.state.reservoirPulses)
+        assertEquals(4, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 4, emulator.state.reservoirPulses)
         clock += 8_000
         status = status()
         assertEquals(40, status.bolusPulsesRemaining.toInt())
-        assertEquals(6, status.totalPulsesDelivered.toInt())
-        assertEquals(reservoirAtStart - 6, emulator.state.reservoirPulses)
+        assertEquals(12, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 12, emulator.state.reservoirPulses)
         clock += 40_000
         status = status()
         assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
         assertEquals(0, status.bolusPulsesRemaining.toInt())
-        assertEquals(46, status.totalPulsesDelivered.toInt())
-        assertEquals(reservoirAtStart - 46, emulator.state.reservoirPulses)
+        assertEquals(52, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 52, emulator.state.reservoirPulses)
 
         status = send(basal(50)) as DefaultStatusResponse
         assertEquals(PodStatus.BASAL_PROGRAM_SET, status.podStatus)
@@ -124,7 +125,7 @@ class PodEmulatorTest {
         // The priming is no bolus for the user, and the pod reports its reservoir from here on.
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
         assertEquals(1000, status.reservoirPulsesRemaining.toInt())
-        assertEquals(56, status.totalPulsesDelivered.toInt())
+        assertEquals(62, status.totalPulsesDelivered.toInt())
     }
 
     @Test
@@ -139,14 +140,37 @@ class PodEmulatorTest {
         emulator = PodEmulator(null, PodEmulator.restore(saved).state, now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
         val status = status()
         assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
-        assertEquals(46, status.totalPulsesDelivered.toInt())
+        assertEquals(52, status.totalPulsesDelivered.toInt())
         assertEquals(1010, emulator.state.reservoirPulses)
 
         send(basal(50))
         send(bolus(10 * 0.05, PRIME_RATE))
         clock += 10_000
-        assertEquals(56, status().totalPulsesDelivered.toInt())
+        assertEquals(62, status().totalPulsesDelivered.toInt())
         assertEquals(1000, emulator.state.reservoirPulses)
+    }
+
+    @Test
+    fun `cannula insertion status matches a real Omnipod 5 response`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 180_000
+        send(basal(50))
+        // This pod counted 45 pulses after priming; the emulator normally counts 52.
+        emulator.state.totalPulses = 45
+        sequence = 6
+
+        val response = send(bolus(10 * 0.05, PRIME_RATE)) as DefaultStatusResponse
+
+        // Omnipod 5 R1, firmware 12.0.2, 2026-11-27; the response body excludes the envelope.
+        assertArrayEquals(
+            byteArrayOf(0x1d, 0x57, 0x00, 0x16, 0xb0.toByte(), 0x0a, 0x00, 0x00, 0x0f, 0xff.toByte()),
+            response.encoded
+        )
+        assertEquals(PodStatus.PRIMING, response.podStatus)
+        assertEquals(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, response.deliveryStatus)
+        assertEquals(10, response.bolusPulsesRemaining.toInt())
     }
 
     @Test
@@ -288,6 +312,35 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `the activation reminder uses the programmed timer`() {
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            for (minutes in listOf<Short>(0, 1, 7)) {
+                emulator = PodEmulator(now = { clock }, productId = productId)
+                send(setUniqueId())
+                send(expirationAlert(enabled = true, minutes = minutes))
+                if (minutes > 0) {
+                    clock += minutes * 60_000L - 1
+                    assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+                    clock += 1
+                }
+                assertTrue(status().activeAlerts.contains(AlertType.EXPIRATION))
+            }
+        }
+    }
+
+    @Test
+    fun `reprogramming the activation reminder replaces its timer`() {
+        send(setUniqueId())
+        send(expirationAlert(enabled = true, minutes = 1))
+        clock += 30_000
+        send(expirationAlert(enabled = true, minutes = 2))
+        clock += 119_999
+        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+        clock += 1
+        assertTrue(status().activeAlerts.contains(AlertType.EXPIRATION))
+    }
+
+    @Test
     fun `disabling the activation reminder before its timer prevents it firing`() {
         send(setUniqueId())
         send(expirationAlert(enabled = true, minutes = 5))
@@ -408,6 +461,8 @@ class PodEmulatorTest {
         val alarmStatus = GetStatusCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
             .setStatusResponseType(ResponseType.StatusResponseType.ALARM_STATUS).build()
         val answer = send(alarmStatus) as NakResponse
+        // Omnipod 5 R1, firmware 12.0.2, 2026-11-30.
+        assertArrayEquals(byteArrayOf(0x06, 0x03, 0x13, 0x00, 0x0f), answer.encoded)
         assertEquals(NakErrorType.ILLEGAL_CMD_STATE, answer.nakErrorType)
         assertEquals(AlarmType.NONE, answer.alarmType)
         assertEquals(PodStatus.DEACTIVATED, answer.podStatus)

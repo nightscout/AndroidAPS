@@ -9,7 +9,6 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedTempBasal
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
-import app.aaps.pump.omnipod.emulator.EmulatedPodState.Companion.PRIME_ACTIVATION_STEPS
 import app.aaps.pump.omnipod.emulator.EmulatedPodState.Companion.PULSE_UNITS
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -183,6 +182,7 @@ class PodEmulator(
         val length = lengthAndSequence and 0x3ff
         val blocks = parseBlocks(encoded, HEADER_SIZE, min(HEADER_SIZE + length, encoded.size - CRC_SIZE))
         if (blocks.isEmpty()) return null
+        // UNVERIFIED: no answer to other commands after Omnipod 5 deactivation, and to all commands after Dash deactivation.
         if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED &&
             (productId != PRODUCT_ID_OMNIPOD_5 || blocks[0].type != CMD_GET_STATUS ||
                 blocks[0].body.firstOrNull()?.toInt() != STATUS_PAGE_ALARM)
@@ -268,9 +268,7 @@ class PodEmulator(
                     if (state.activationReminderFired) state.activeAlerts = state.activeAlerts and ALERT_EXPIRATION.inv()
                     state.activationReminderAt = 0
                     state.activationReminderFired = false
-                    if (state.podStatus == EmulatedPodState.STATUS_UID_SET && state.alertEnabled[slot] &&
-                        first and 0x04 == 0 && state.alertTrigger[slot] == ACTIVATION_REMINDER_MINUTES
-                    ) {
+                    if (state.podStatus == EmulatedPodState.STATUS_UID_SET && state.alertEnabled[slot] && first and 0x04 == 0) {
                         state.activationReminderAt = now() + state.alertTrigger[slot] * MINUTE_MS
                     }
                 }
@@ -448,12 +446,9 @@ class PodEmulator(
                 settleBasal(at)
                 fault(ALARM_OCCLUDED, at)
             } else {
-                // Real pods report fewer than 52 pulses after first priming; the count varies by pod.
-                // Assumption: the first six steps do not move insulin; six is an approximation.
-                val activationSteps = if (bolus.priming && s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE)
-                    min(due, PRIME_ACTIVATION_STEPS) - min(bolus.givenPulses, PRIME_ACTIVATION_STEPS)
-                else 0
-                give(due - bolus.givenPulses - activationSteps)
+                // NOT AS A REAL POD: observed counts after priming were 45/55 on O5 and 46/56 on Dash,
+                // not 52/62 as here. The count varies, and we do not know which steps are counted.
+                give(due - bolus.givenPulses)
                 bolus.givenPulses = due
                 if (due >= bolus.pulses && !s.faulted) endBolus(bolus)
             }
@@ -717,7 +712,6 @@ class PodEmulator(
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
         private const val ALERT_EXPIRATION = 0x80
         private const val ALERT_EXPIRATION_SLOT = 7
-        private const val ACTIVATION_REMINDER_MINUTES = 5
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 

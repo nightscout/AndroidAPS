@@ -126,16 +126,13 @@ class EmulatedPodState : Serializable {
         const val PRIME_PULSES = 52
         const val CANNULA_PULSES = 10
 
-        /** Approximation: first priming steps that engage the mechanism without moving insulin. */
-        const val PRIME_ACTIVATION_STEPS = 6
-
         /**
          * NOT AS A REAL POD. A real pod is filled with 85 U or more, and says only "more than 50 U" until 50 U are left:
          * then AAPS shows a fixed 75 U and a test cannot follow a bolus by the reservoir. The emulated pod is filled so
          * that exactly 50 U are left after the priming. It then reports its reservoir from the first bolus on, as a real
          * pod does after some days.
          */
-        const val NEW_POD_PULSES = REPORTED_RESERVOIR_PULSES + PRIME_PULSES - PRIME_ACTIVATION_STEPS + CANNULA_PULSES
+        const val NEW_POD_PULSES = REPORTED_RESERVOIR_PULSES + PRIME_PULSES + CANNULA_PULSES
     }
 }
 
@@ -148,7 +145,7 @@ class RunningPodBolus(val startedAt: Long, val pulses: Int, val pulseMs: Long, v
     /** The pod stops with a fault once it gave this many pulses, or null. */
     var faultAtPulses: Int? = null
 
-    /** Steps completed so far, including first priming steps that do not move insulin. */
+    /** Pulses given so far, already taken from the reservoir. */
     var givenPulses: Int = 0
 
     private companion object {
