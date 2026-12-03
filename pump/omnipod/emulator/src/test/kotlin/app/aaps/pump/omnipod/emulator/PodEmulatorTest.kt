@@ -22,14 +22,17 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.NakErrorType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
+import app.aaps.pump.omnipod.common.bledriver.pod.response.NakResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -87,21 +90,87 @@ class PodEmulatorTest {
         var status = send(bolus(52 * 0.05, PRIME_RATE)) as DefaultStatusResponse
         assertEquals(PodStatus.ENGAGING_CLUTCH_DRIVE, status.podStatus)
         assertEquals(DeliveryStatus.PRIMING, status.deliveryStatus)
-        clock += 52_000
-        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status().podStatus)
+        assertEquals(52, status.bolusPulsesRemaining.toInt())
+        val reservoirAtStart = emulator.state.reservoirPulses
+        clock += 4_000
+        status = status()
+        assertEquals(48, status.bolusPulsesRemaining.toInt())
+        assertEquals(4, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 4, emulator.state.reservoirPulses)
+        clock += 8_000
+        status = status()
+        assertEquals(40, status.bolusPulsesRemaining.toInt())
+        assertEquals(12, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 12, emulator.state.reservoirPulses)
+        clock += 40_000
+        status = status()
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
+        assertEquals(0, status.bolusPulsesRemaining.toInt())
+        assertEquals(52, status.totalPulsesDelivered.toInt())
+        assertEquals(reservoirAtStart - 52, emulator.state.reservoirPulses)
 
         status = send(basal(50)) as DefaultStatusResponse
         assertEquals(PodStatus.BASAL_PROGRAM_SET, status.podStatus)
         status = send(bolus(10 * 0.05, PRIME_RATE)) as DefaultStatusResponse
         assertEquals(PodStatus.PRIMING, status.podStatus)
-        clock += 10_000
+        assertEquals(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, status.deliveryStatus)
+        assertEquals(10, status.bolusPulsesRemaining.toInt())
+        clock += 4_000
+        assertEquals(6, status().bolusPulsesRemaining.toInt())
+        clock += 6_000
         status = status()
         assertEquals(PodStatus.RUNNING_ABOVE_MIN_VOLUME, status.podStatus)
         assertEquals(DeliveryStatus.BASAL_ACTIVE, status.deliveryStatus)
+        assertEquals(0, status.bolusPulsesRemaining.toInt())
         // The priming is no bolus for the user, and the pod reports its reservoir from here on.
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
         assertEquals(1000, status.reservoirPulsesRemaining.toInt())
         assertEquals(62, status.totalPulsesDelivered.toInt())
+    }
+
+    @Test
+    fun `Omnipod 5 keeps priming progress across a saved state`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 4_000
+        val saved = emulator.saveState()
+
+        clock += 48_000
+        emulator = PodEmulator(null, PodEmulator.restore(saved).state, now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        val status = status()
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status.podStatus)
+        assertEquals(52, status.totalPulsesDelivered.toInt())
+        assertEquals(1010, emulator.state.reservoirPulses)
+
+        send(basal(50))
+        send(bolus(10 * 0.05, PRIME_RATE))
+        clock += 10_000
+        assertEquals(62, status().totalPulsesDelivered.toInt())
+        assertEquals(1000, emulator.state.reservoirPulses)
+    }
+
+    @Test
+    fun `cannula insertion status matches a real Omnipod 5 response`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 180_000
+        send(basal(50))
+        // This pod counted 45 pulses after priming; the emulator normally counts 52.
+        emulator.state.totalPulses = 45
+        sequence = 6
+
+        val response = send(bolus(10 * 0.05, PRIME_RATE)) as DefaultStatusResponse
+
+        // Omnipod 5 R1, firmware 12.0.2, 2026-11-27; the response body excludes the envelope.
+        assertArrayEquals(
+            byteArrayOf(0x1d, 0x57, 0x00, 0x16, 0xb0.toByte(), 0x0a, 0x00, 0x00, 0x0f, 0xff.toByte()),
+            response.encoded
+        )
+        assertEquals(PodStatus.PRIMING, response.podStatus)
+        assertEquals(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, response.deliveryStatus)
+        assertEquals(10, response.bolusPulsesRemaining.toInt())
     }
 
     @Test
@@ -218,6 +287,77 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `the activation reminder fires and clears after a saved state`() {
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            send(setUniqueId())
+            send(expirationAlert(enabled = true, minutes = 5))
+            send(bolus(52 * 0.05, PRIME_RATE))
+            clock += 52_000
+            val saved = emulator.saveState()
+            emulator = PodEmulator(null, PodEmulator.restore(saved).state, now = { clock }, productId = productId)
+
+            clock += 247_999
+            assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+            clock += 1
+            assertTrue(status().activeAlerts.contains(AlertType.EXPIRATION))
+            assertEquals(5, emulator.state.alertMinutes[AlertType.EXPIRATION.index.toInt()])
+
+            send(basal(50))
+            val response = send(expirationAlert(enabled = false, minutes = 0)) as DefaultStatusResponse
+            assertFalse(response.activeAlerts.contains(AlertType.EXPIRATION))
+            clock += 60_000
+            assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+        }
+    }
+
+    @Test
+    fun `the activation reminder uses the programmed timer`() {
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            for (minutes in listOf<Short>(0, 1, 7)) {
+                emulator = PodEmulator(now = { clock }, productId = productId)
+                send(setUniqueId())
+                send(expirationAlert(enabled = true, minutes = minutes))
+                if (minutes > 0) {
+                    clock += minutes * 60_000L - 1
+                    assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+                    clock += 1
+                }
+                assertTrue(status().activeAlerts.contains(AlertType.EXPIRATION))
+            }
+        }
+    }
+
+    @Test
+    fun `reprogramming the activation reminder replaces its timer`() {
+        send(setUniqueId())
+        send(expirationAlert(enabled = true, minutes = 1))
+        clock += 30_000
+        send(expirationAlert(enabled = true, minutes = 2))
+        clock += 119_999
+        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+        clock += 1
+        assertTrue(status().activeAlerts.contains(AlertType.EXPIRATION))
+    }
+
+    @Test
+    fun `disabling the activation reminder before its timer prevents it firing`() {
+        send(setUniqueId())
+        send(expirationAlert(enabled = true, minutes = 5))
+        send(expirationAlert(enabled = false, minutes = 0))
+        clock += 360_000
+        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+    }
+
+    @Test
+    fun `an expiration alert set after activation is not an activation reminder`() {
+        activate()
+        send(expirationAlert(enabled = true, minutes = 5))
+        clock += 360_000
+        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+    }
+
+    @Test
     fun `a lost command gives no answer and the pod does nothing`() {
         activate()
         val last = emulator.state.lastProgrammingSequence
@@ -306,6 +446,28 @@ class PodEmulatorTest {
         val status = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()) as DefaultStatusResponse
         assertEquals(PodStatus.DEACTIVATED, status.podStatus)
         assertNull(send(statusCommand()))
+        assertNull(send(GetStatusCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
+            .setStatusResponseType(ResponseType.StatusResponseType.ALARM_STATUS).build()))
+    }
+
+    @Test
+    fun `a deactivated Omnipod 5 rejects an alarm status read`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        val status = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()) as DefaultStatusResponse
+        assertEquals(PodStatus.DEACTIVATED, status.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, status.deliveryStatus)
+
+        val alarmStatus = GetStatusCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
+            .setStatusResponseType(ResponseType.StatusResponseType.ALARM_STATUS).build()
+        val answer = send(alarmStatus) as NakResponse
+        // Omnipod 5 R1, firmware 12.0.2, 2026-11-30.
+        assertArrayEquals(byteArrayOf(0x06, 0x03, 0x13, 0x00, 0x0f), answer.encoded)
+        assertEquals(NakErrorType.ILLEGAL_CMD_STATE, answer.nakErrorType)
+        assertEquals(AlarmType.NONE, answer.alarmType)
+        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+        assertNull(send(statusCommand()))
+        assertNull(send(bolus(0.5)))
     }
 
     @Test
@@ -367,6 +529,17 @@ class PodEmulatorTest {
 
     private fun stop(type: StopDeliveryCommand.DeliveryType) = StopDeliveryCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
         .setNonce(NONCE).setDeliveryType(type).setBeepType(BeepType.SILENT).build()
+
+    private fun expirationAlert(enabled: Boolean, minutes: Short) = ProgramAlertsCommand.Builder()
+        .setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
+        .setAlertConfigurations(
+            listOf(
+                AlertConfiguration(
+                    AlertType.EXPIRATION, enabled = enabled, durationInMinutes = 55, autoOff = false,
+                    AlertTrigger.TimerTrigger(minutes), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX5
+                )
+            )
+        ).build()
 
     /** The commands of the activation wizard, with the pod's own priming times. */
     private fun activate(basalHundredths: Int = 50) {
