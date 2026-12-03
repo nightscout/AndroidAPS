@@ -26,7 +26,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import app.aaps.core.data.model.RM
@@ -58,7 +60,8 @@ import kotlin.math.sin
  * - The time left of a temporary mode, and the scene badge when a scene set the mode, sit at the top
  *   left, above the arrow.
  *
- * A screen reader reads the mode, SMB, the time left and the scene as one button. BG keeps its own stop.
+ * A screen reader reads BG first, as its own stop, then the mode, SMB, the time left and the scene as one
+ * button. BG lies over the button, so a tap on BG reaches the button too.
  *
  * @param modeName the name of the mode, read by a screen reader
  * @param remaining the time left of a temporary mode, e.g. "25 min", or empty
@@ -83,55 +86,72 @@ internal fun RunningModeRing(
     val size = runningModeRingSize(circleSize)
     val unit = circleSize / CIRCLE_UNITS
     val haptic = LocalHapticFeedback.current
-    Box(
-        modifier = modifier
-            .size(size)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                interactionSource = null,
-                // Round, as the thing tapped
-                indication = ripple(bounded = false, radius = size.width / 2),
-                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
-            )
-            .semantics { contentDescription = modeName }
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            if (mode != null) drawModeArrow(color, stopped = mode.isStopped())
-            drawSmbMark(smbState, smbColor)
+    // One group for a screen reader, in which BG comes first
+    Box(modifier = modifier.size(size).semantics { isTraversalGroup = true }) {
+        // The button: the arrow, SMB, the time left and the scene, read as one after BG
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    interactionSource = null,
+                    // Round, as the thing tapped
+                    indication = ripple(bounded = false, radius = size.width / 2),
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
+                )
+                .semantics { contentDescription = modeName }
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                if (mode != null) drawModeArrow(color, stopped = mode.isStopped())
+                drawSmbMark(smbState, smbColor)
+            }
+            // Says SMB in words, read in the button after the mode. On the triangle and as large as it: a node with
+            // no size is left out of what a screen reader gets.
+            val smbDescription = when (smbState) {
+                SmbState.OFF     -> null
+                SmbState.ON      -> stringResource(CoreUiStrings.smb_shortname)
+                SmbState.BLOCKED -> stringResource(CoreUiStrings.smb_not_allowed_now)
+            }
+            if (smbDescription != null) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = unit * (LEFT_UNITS + CIRCLE_UNITS - SMB_SIZE), y = unit * (TOP_UNITS + CIRCLE_UNITS - SMB_SIZE))
+                        .size(unit * SMB_SIZE)
+                        .semantics { contentDescription = smbDescription }
+                )
+            }
+            if (remaining.isNotEmpty() || sceneManaged) {
+                // In the free corner above the arrow. Not larger than a label: a larger one would reach the ring.
+                LimitFontScale(LABEL_MAX_FONT_SCALE) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.extraSmall),
+                        modifier = Modifier.align(Alignment.TopStart)
+                    ) {
+                        if (remaining.isNotEmpty()) Text(text = remaining, style = MaterialTheme.typography.labelMedium, color = color)
+                        if (sceneManaged) SceneBadge()
+                    }
+                }
+            }
         }
-        // Says SMB in words, merged into the button after the mode
-        val smbDescription = when (smbState) {
-            SmbState.OFF     -> null
-            SmbState.ON      -> stringResource(CoreUiStrings.smb_shortname)
-            SmbState.BLOCKED -> stringResource(CoreUiStrings.smb_not_allowed_now)
-        }
-        if (smbDescription != null) Box(modifier = Modifier.semantics { contentDescription = smbDescription })
         // The circle where the ring is drawn around it. BG brings its own padding, so it is centred on that
-        // place and may reach out of it.
+        // place and may reach out of it. Over the button, which a tap on it reaches, as BG handles no taps.
         Box(
             modifier = Modifier
                 .offset(x = unit * LEFT_UNITS, y = unit * TOP_UNITS)
                 .size(circleSize)
                 .wrapContentSize(unbounded = true)
+                // BG before the mode: it is what the overview is looked at for
+                .semantics { isTraversalGroup = true; traversalIndex = BG_TRAVERSAL_INDEX }
         ) {
             bg()
         }
-        if (remaining.isNotEmpty() || sceneManaged) {
-            // In the free corner above the arrow. Not larger than a label: a larger one would reach the ring.
-            LimitFontScale(LABEL_MAX_FONT_SCALE) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AapsSpacing.extraSmall),
-                    modifier = Modifier.align(Alignment.TopStart)
-                ) {
-                    if (remaining.isNotEmpty()) Text(text = remaining, style = MaterialTheme.typography.labelMedium, color = color)
-                    if (sceneManaged) SceneBadge()
-                }
-            }
-        }
     }
 }
+
+/** Before the running-mode button, which has the default 0. */
+private const val BG_TRAVERSAL_INDEX = -1f
 
 /**
  * The whole size of [RunningModeRing]: the BG circle of [circleSize] and the room around it, wide on the

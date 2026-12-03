@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
@@ -45,6 +48,14 @@ class CenteredMiddleRowTest {
 
     private fun left(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot().left
     private fun top(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot().top
+
+    /** The order a screen reader gets is the order they are placed in: it was start, end, middle. */
+    @Test
+    fun aScreenReaderGetsTheChipsInTheirOrderOnScreen() {
+        setRow(rowWidth = 300.dp, startWidth = 60.dp, middleWidth = 50.dp, endWidth = 80.dp)
+        val tags = compose.onRoot(useUnmergedTree = true).onChildren().fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
+        assertThat(tags).containsExactly("start", "middle", "end").inOrder()
+    }
 
     @Test
     fun theMiddleChipIsInTheMiddleOfTheRow() {
