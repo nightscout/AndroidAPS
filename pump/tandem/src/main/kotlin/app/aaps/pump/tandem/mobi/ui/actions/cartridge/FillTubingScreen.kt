@@ -247,9 +247,6 @@ fun FillTubingScreen(
         coreCartridgeActionsModel = coreCartridgeActionsModel,
         body = {
             if (isInSiteSelectionMode) {
-                aapsLogger.error(TAG, "In Site Location Wizard Step")
-
-                //SiteLocationWizardStep(host = coreCartridgeActionsModel)
 
                 coreCartridgeActionsModel.setTime()
 
@@ -531,39 +528,39 @@ fun FillTubingScreen(
                     if (fillTubingState.value?.buttonDown == false) {
                         SecondaryActionButton(
                             text = resourceHelper.gs(R.string.ft_btn_restart),
-                                onClick = {
-                                    refreshScope.launch {
-                                        sendPumpCommands(listOf(ExitFillTubingModeRequest()))
-                                        willRestartFill = true
-                                    }
-                                },
-                                enabled = pumpRunningState.value == PumpRunningState.Suspended,
-                                modifier = Modifier.weight(1f)
-                                // modifier = Modifier
-                                //     .weight(1f)
-                                //     .height(56.dp),
-                                // colors = ButtonDefaults.buttonColors(
-                                //     containerColor = MaterialTheme.colorScheme.secondary
-                                // )
-                            )
-                            PrimaryActionButton(
-                                text = resourceHelper.gs(R.string.ft_btn_complete),
-                                onClick = {
-                                    isCompletingFillTubing = true
+                            onClick = {
+                                refreshScope.launch {
                                     sendPumpCommands(listOf(ExitFillTubingModeRequest()))
-                                    refreshScope.launch {
-                                        repeat(5) {
-                                            if (exitFillTubingState.value != null) return@repeat
-                                            withContext(Dispatchers.IO) { Thread.sleep(1000) }
-                                        }
-                                        isCompletingFillTubing = false
+                                    willRestartFill = true
+                                }
+                            },
+                            enabled = pumpRunningState.value == PumpRunningState.Suspended,
+                            modifier = Modifier.weight(1f)
+                            // modifier = Modifier
+                            //     .weight(1f)
+                            //     .height(56.dp),
+                            // colors = ButtonDefaults.buttonColors(
+                            //     containerColor = MaterialTheme.colorScheme.secondary
+                            // )
+                        )
+                        PrimaryActionButton(
+                            text = resourceHelper.gs(R.string.ft_btn_complete),
+                            onClick = {
+                                isCompletingFillTubing = true
+                                sendPumpCommands(listOf(ExitFillTubingModeRequest()))
+                                refreshScope.launch {
+                                    repeat(5) {
+                                        if (exitFillTubingState.value != null) return@repeat
+                                        withContext(Dispatchers.IO) { Thread.sleep(1000) }
                                     }
-                                },
-                                enabled = pumpRunningState.value == PumpRunningState.Suspended && hasDisplayedFlow,
-                                loading = isCompletingFillTubing,
-                                modifier = Modifier
-                                    .weight(1f)
-                            )
+                                    isCompletingFillTubing = false
+                                }
+                            },
+                            enabled = pumpRunningState.value == PumpRunningState.Suspended && hasDisplayedFlow,
+                            loading = isCompletingFillTubing,
+                            modifier = Modifier
+                                .weight(1f)
+                        )
 
                     }
                 } else {

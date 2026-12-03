@@ -10,8 +10,6 @@ import app.aaps.core.ui.extensions.runOnUiThread
 import app.aaps.pump.common.data.PumpTimeDifferenceDto
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.PumpErrorType
-import app.aaps.pump.common.defs.PumpUpdateFragmentType
-import app.aaps.pump.common.events.EventPumpFragmentValuesChanged
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
 import app.aaps.pump.tandem.common.comm.data.DisconnectDataDto
@@ -43,7 +41,7 @@ import org.joda.time.DateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * This is low-level driver that does all communication with pump, with exception of pairing.
+ * This is low-level driver that does all communication with pump, with an exception to pairing.
  */
 class TandemPumpCommunicationManager(
     context: Context,
@@ -79,7 +77,7 @@ class TandemPumpCommunicationManager(
             // (observed 2026-08-31 22:56: a HistoryLogStatusResponse was silently dropped and the
             // history download wedged the CommandExecutor for its full timeout).
             operationMode = if (value==null) OperationMode.StandardOperation
-                           else OperationMode.ExternalListenerOperation
+            else OperationMode.ExternalListenerOperation
             field = value
         }
 
@@ -132,15 +130,15 @@ class TandemPumpCommunicationManager(
                 aapsLogger.info(TAG, "connected: $connected error: $errorConnecting")
                 operationMode = OperationMode.StandardOperation
             } else if (handshakingStartTime > 0 &&
-                       pumpUtil.driverStatus == PumpDriverState.Handshaking &&
-                       System.currentTimeMillis() - handshakingStartTime > HANDSHAKE_TIMEOUT) {
+                pumpUtil.driverStatus == PumpDriverState.Handshaking &&
+                System.currentTimeMillis() - handshakingStartTime > HANDSHAKE_TIMEOUT) {
                 aapsLogger.error(TAG, "Handshake timeout after ${HANDSHAKE_TIMEOUT / 1000}s, forcing disconnect")
                 handshakingStartTime = 0L
                 errorConnecting = true
                 forceDisconnect(onDisconnect = false, tandemError = null)
             } else if (handshakingStartTime > 0 &&
-                    pumpUtil.driverStatus == PumpDriverState.Connecting &&
-                    System.currentTimeMillis() - connectStartTime > CONNECT_TIMEOUT) {
+                pumpUtil.driverStatus == PumpDriverState.Connecting &&
+                System.currentTimeMillis() - connectStartTime > CONNECT_TIMEOUT) {
                 aapsLogger.error(TAG, "Connection timeout after ${CONNECT_TIMEOUT / 1000}s, forcing disconnect")
                 errorConnecting = true
                 forceDisconnect(onDisconnect = false, tandemError = null)
@@ -397,8 +395,6 @@ class TandemPumpCommunicationManager(
 
             dataStore.postApiVersionResponse(message)
 
-            rxBus.send(EventPumpFragmentValuesChanged(PumpUpdateFragmentType.Configuration))
-
         } else if (message is TimeSinceResetResponse) {
 
             val timeSince : TimeSinceResetResponse = message
@@ -443,7 +439,6 @@ class TandemPumpCommunicationManager(
                 val latchedType = pumpUtil.errorType
                 val clearedDetails = pumpUtil.errorDetails
                 pumpUtil.clearErrorDetails()
-                rxBus.send(EventPumpFragmentValuesChanged(PumpUpdateFragmentType.PumpStatus))
                 aapsLogger.info(
                     TAG,
                     "Cleared error details after successful reconnect (core errorType latch left as-is: $latchedType) details='${clearedDetails.take(100)}'"
@@ -520,23 +515,12 @@ class TandemPumpCommunicationManager(
                 R.string.tandem_error_pump_error_response,
                 reason.extra
             ))
-            // pumpStatus.errorDescription = resourceHelper.gs(
-            //     R.string.tandem_error_pump_error_response,
-            //     reason.extra
-            // )
-            //pumpUtil.errorType = PumpErrorType.PumpUnreachable
-            //rxBus.send(EventPumpFragmentValuesChanged(PumpUpdateFragmentType.None))
         } else {
             pumpUtil.setError(PumpErrorType.CommunicationFailure, resourceHelper.gs(
                 R.string.tandem_error_pump_critical_error,
                 if (reason == null) "Unknown" else reason.message
             ))
-            // pumpStatus.errorDescription = resourceHelper.gs(
-            //     R.string.tandem_error_pump_critical_error,
-            //     if (reason == null) "Unknown" else reason.message
-            // )
             pumpUtil.errorType = PumpErrorType.PumpUnreachable
-            //rxBus.send(EventPumpFragmentValuesChanged(PumpUpdateFragmentType.None))
 
             // we currently look only for BT_CONNECTION_FAILED, might need to extend it
             if (reason != null && reason == TandemError.BT_CONNECTION_FAILED) {
@@ -546,8 +530,6 @@ class TandemPumpCommunicationManager(
                 )
             }
         }
-
-        //tandemConnectionFixer.startConnectionFix()
 
         super.onPumpCriticalError(peripheral, reason)
     }
@@ -578,12 +560,6 @@ class TandemPumpCommunicationManager(
         // (connected=false, running) to Unknown, which is the conservative gate state until
         // the link (and a status read) come back.
         publishDisconnectedState()
-        rxBus.send(EventPumpFragmentValuesChanged(PumpUpdateFragmentType.PumpStatus))
-        // if (!plannedDisconnect) {
-        //     // The ConnectionFixer recovers from *unplanned* failures; during a planned
-        //     // teardown it would just re-connect the link we were asked to close.
-        //     //tandemConnectionFixer.startConnectionFix()
-        // }
     }
 
 

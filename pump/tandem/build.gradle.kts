@@ -12,21 +12,6 @@ android {
 
     namespace = "app.aaps.pump.tandem"
 
-    // defaultConfig {
-    //     ksp {
-    //         arg("room.incremental", "true")
-    //         arg("room.schemaLocation", "$projectDir/schemas")
-    //     }
-    // }
-
-
-    // buildFeatures {
-    //     compose=true
-    // }
-    //
-    // composeOptions {
-    //     kotlinCompilerExtensionVersion="1.5.3"
-    // }
 }
 
 
