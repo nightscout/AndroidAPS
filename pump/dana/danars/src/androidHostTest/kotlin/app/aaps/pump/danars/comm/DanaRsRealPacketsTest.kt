@@ -12,7 +12,7 @@ import java.time.Instant
  * Acceptance T1: answers of a real Dana-i2, read by the driver as it reads them on the phone.
  *
  * All bytes are from the AAPS log of the pump CFL00001TJ (Dana-i2: model 0x0B, protocol 0x30, product code 0x20),
- * 2026-12-01 after it was paired again, and 2026-12-02 where a test says so. Each array is the decrypted answer as the
+ * 2026-12-01 after it was paired again, and a later day where a test says so. Each array is the decrypted answer as the
  * log prints it: type 0xB2, the opcode, then the data. The history is in `DanaRsRealHistoryPacketsTest`.
  */
 class DanaRsRealPacketsTest : DanaRSTestBase() {
@@ -39,6 +39,23 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
         assertThat(danaPump.iob).isWithin(0.001).of(0.0)
         // A Dana-i2 sends the error state (protocol 10+): none
         assertThat(danaPump.errorState).isEqualTo(DanaPump.ErrorState.NONE)
+    }
+
+    /** 2026-12-03, 11:22: the status while the loop's 0 % temp basal runs, with 1.08 U insulin on board. */
+    @Test
+    fun theStatusWhileATempBasalRuns() {
+        val packet = DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts)
+
+        packet.handleMessage(real("B2 02 10 48  03 40 1F 50  28 78 00 00  32 00 00 6C  00 00 00"))
+
+        assertThat(packet.failed).isFalse()
+        assertThat(danaPump.pumpSuspended).isFalse()
+        assertThat(packet.isTempBasalInProgress).isTrue()
+        assertThat(packet.isExtendedInProgress).isFalse()
+        assertThat(danaPump.dailyTotalUnits).isWithin(0.001).of(8.40)
+        assertThat(danaPump.reservoirRemainingUnits).isWithin(0.001).of(103.20)
+        assertThat(danaPump.currentBasal).isWithin(0.001).of(1.20)
+        assertThat(danaPump.iob).isWithin(0.001).of(1.08)
     }
 
     @Test
@@ -195,6 +212,21 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
         assertThat(bolusProgressData.state.value?.delivered?.cU).isWithin(0.001).of(0.10)
     }
 
+    /**
+     * 2026-12-03, 08:52: the start of an SMB of 0.10 U. A Dana-i2 needs the command type as the 4th byte, 1 = sent by
+     * the loop. Speed 0 is 12 seconds per unit.
+     */
+    @Test
+    fun anSmbOf010U() {
+        danaPump.hwModel = 0x0B
+        val start = DanaRSPacketBolusSetStepBolusStart(aapsLogger, danaPump).with(amount = 0.10, speed = 0, algorithm = true)
+
+        assertThat(start.getRequestParams()).isEqualTo(real("0A 00 00 01"))
+        start.handleMessage(real("B2 4A 00 00"))
+
+        assertThat(start.failed).isFalse()
+    }
+
     /** 2026-12-02: the answers to the keep-alive and to the history upload mode. */
     @Test
     fun theKeepAliveAndTheHistoryUploadMode() {
@@ -206,5 +238,51 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
 
         assertThat(keepAlive.failed).isFalse()
         assertThat(uploadMode.failed).isFalse()
+    }
+
+    /**
+     * 2026-12-03, 08:22: the loop asked 0.62 U/h for 30 minutes while a temp basal ran. The driver stopped that one and
+     * sent 50 % with the loop's own command (opcode 0xC1). The requests are the bytes the pump took.
+     */
+    @Test
+    fun aLoopTempBasalAfterAStop() {
+        val stop = DanaRSPacketBasalSetCancelTemporaryBasal(aapsLogger)
+        val start = DanaRSPacketAPSBasalSetTemporaryBasal(aapsLogger).with(50)
+
+        assertThat(stop.getRequestParams()).isEmpty()
+        stop.handleMessage(real("B2 62 00"))
+        assertThat(start.getRequestParams()).isEqualTo(real("32 00 A0"))
+        start.handleMessage(real("B2 C1 00"))
+
+        assertThat(stop.failed).isFalse()
+        assertThat(start.failed).isFalse()
+    }
+
+    /**
+     * 2026-12-03, 08:57: the loop asked 110 % for 30 minutes. Above 100 % the loop's command sets 15 minutes (0x96), and
+     * the pump recorded 15 (`DanaRsPacketApsHistoryEventsTest.aRealHighLoopTempBasalRuns15Minutes`).
+     */
+    @Test
+    fun aHighLoopTempBasalIsSentFor15Minutes() {
+        val start = DanaRSPacketAPSBasalSetTemporaryBasal(aapsLogger).with(110)
+
+        assertThat(start.getRequestParams()).isEqualTo(real("6E 00 96"))
+        start.handleMessage(real("B2 C1 00"))
+
+        assertThat(start.failed).isFalse()
+    }
+
+    /**
+     * 2026-12-03, 11:22: the loop asked 0 U/h for 60 minutes. The loop's own command runs 15 or 30 minutes only, so the
+     * driver sent 0 % for 1 hour with the normal temp basal command (opcode 0x60).
+     */
+    @Test
+    fun aZeroTempBasalForAnHour() {
+        val start = DanaRSPacketBasalSetTemporaryBasal(aapsLogger).with(temporaryBasalRatio = 0, temporaryBasalDuration = 1)
+
+        assertThat(start.getRequestParams()).isEqualTo(real("00 01"))
+        start.handleMessage(real("B2 60 00"))
+
+        assertThat(start.failed).isFalse()
     }
 }
