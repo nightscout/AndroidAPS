@@ -91,6 +91,10 @@ fun OverviewScreenTablet(
     eatReminderBanner: @Composable () -> Unit = {},
     /** Height of the bars drawn over the content in preview mode; both columns need it as extra space at their end. */
     overlaidBarsHeight: Dp = 0.dp,
+    /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring, as in the other layouts. */
+    calcProgress: Int = 100,
+    /** Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null while the bar shows. */
+    onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -170,6 +174,7 @@ fun OverviewScreenTablet(
                         commandsAllowed = commandsAllowed,
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = AapsSpacing.small,
+                        onMenuClick = onCompactMenuClick,
                         clock = {
                             LargeClock(
                                 bgTimestamp = bgInfoState.bgInfo?.timestamp,
@@ -181,7 +186,8 @@ fun OverviewScreenTablet(
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,
                                 timeAgoText = bgInfoState.timeAgoText,
-                                showTimeAgo = false
+                                showTimeAgo = false,
+                                updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
                             )
                         }
                     )

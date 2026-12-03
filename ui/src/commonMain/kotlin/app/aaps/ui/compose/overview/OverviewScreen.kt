@@ -1,16 +1,11 @@
 package app.aaps.ui.compose.overview
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -116,8 +111,8 @@ fun OverviewScreen(
      */
     onStackedLayout: (Boolean) -> Unit = {},
     /**
-     * Opens the menu while the top bar is hidden: over the one-column layout, and in preview mode (a phone
-     * in landscape) over the two-column layout too. Null while it shows.
+     * Opens the menu while the top bar is hidden, in every layout: then the menu button is left of the
+     * profile pill. Null while the bar shows.
      */
     onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -209,7 +204,9 @@ fun OverviewScreen(
                     commandsAllowed = commandsAllowed,
                     formatDuration = formatDuration,
                     eatReminderBanner = eatReminderBanner,
-                    overlaidBarsHeight = overlaidBarsHeight
+                    overlaidBarsHeight = overlaidBarsHeight,
+                    calcProgress = calcProgress,
+                    onCompactMenuClick = onCompactMenuClick
                 )
             } else if (twoColumns) {
                 OverviewScreenSplit(
@@ -294,27 +291,6 @@ fun OverviewScreen(
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
                     onCompactMenuClick = onCompactMenuClick
-                )
-            }
-
-            // Calculation progress (IOB / graph data) of the tablet layout, whose BG circle has no "time ago":
-            // a line over the top of the content, so it never reflows the layout. The other layouts show it
-            // as a ring inside the BG circle. Decided here, in the same pass as the layout, so it is not one
-            // frame late.
-            AnimatedVisibility(
-                visible = calcProgress < 100 && twoColumns && isTablet,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(paddingValues)
-                    .fillMaxWidth()
-            ) {
-                LinearProgressIndicator(
-                    progress = { calcProgress / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
                 )
             }
         }

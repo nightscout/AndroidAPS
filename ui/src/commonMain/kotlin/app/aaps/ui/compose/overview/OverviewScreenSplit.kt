@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,8 +85,8 @@ fun OverviewScreenSplit(
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
     calcProgress: Int = 100,
     /**
-     * Opens the menu while the bars are hidden (preview mode, e.g. a phone in landscape): then the menu
-     * button sits in the top left corner of the left column, over the BG circle. Null while the bars show.
+     * Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null
+     * while the bar shows.
      */
     onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -174,7 +173,7 @@ fun OverviewScreenSplit(
                         commandsAllowed = commandsAllowed,
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = 4.dp,
-                        pillStartInset = if (onCompactMenuClick != null) COMPACT_MENU_BUTTON_SIZE else 0.dp,
+                        onMenuClick = onCompactMenuClick,
                         bg = {
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,
@@ -214,9 +213,6 @@ fun OverviewScreenSplit(
                     // The QuickLaunch toolbar is centred over both columns, so this one needs space at its end too,
                     // like the graphs column has
                     Spacer(Modifier.height(AapsSpacing.fabClearance + overlaidBarsHeight))
-                }
-                if (onCompactMenuClick != null) {
-                    CompactMenuButton(onClick = onCompactMenuClick, modifier = Modifier.align(Alignment.TopStart))
                 }
             }
 

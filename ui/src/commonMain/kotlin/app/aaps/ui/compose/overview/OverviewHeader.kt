@@ -139,7 +139,7 @@ private class VisibleGaps(private val bgStart: Dp, private val bgEnd: Dp) : Arra
  * @param bg the BG circle
  * @param clock the large clock of a tablet: beside BG over IOB and COB, which then stand side by side, or
  *   above the pill in [compact]
- * @param pillStartInset room kept free at the start of the pill, where the menu button lies over it
+ * @param onMenuClick opens the menu while the top bar is hidden: then the menu button is left of the pill
  * @param commandsAllowed false on an unpaired client: the running mode and the temp target do not open
  */
 @Composable
@@ -173,7 +173,7 @@ internal fun OverviewHeader(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 0.dp,
     clock: (@Composable () -> Unit)? = null,
-    pillStartInset: Dp = 0.dp
+    onMenuClick: (() -> Unit)? = null
 ) {
     val role = LocalClientRole.current
     val runningModeEnabled = commandsAllowed && role.allows(ElementType.RUNNING_MODE.role)
@@ -195,21 +195,27 @@ internal fun OverviewHeader(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (compact && clock != null) Box(Modifier.padding(horizontal = horizontalPadding)) { clock() }
-            OverviewPill(
-                runningMode = runningMode,
-                runningModeText = runningModeText,
-                runningModeEnabled = runningModeEnabled,
-                onRunningModeClick = openRunningMode,
-                profileName = profileName.ifEmpty { stringResource(CoreUiStrings.no_profile_set) },
-                isProfileModified = isProfileModified,
-                profileProgress = profileProgress,
-                profileSceneManaged = profileSceneManaged,
-                isNoProfile = profileName.isEmpty(),
-                // Stays clickable even on an unpaired client: profile management opens read-only there
-                onProfileClick = { onNavigate(NavigationRequest.Element(ElementType.PROFILE_MANAGEMENT)) },
-                profileMaxLines = if (compact) 2 else 1,
-                modifier = Modifier.padding(start = horizontalPadding + pillStartInset, end = horizontalPadding)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = horizontalPadding)
+            ) {
+                if (onMenuClick != null) CompactMenuButton(onClick = onMenuClick, modifier = Modifier.padding(end = AapsSpacing.small))
+                OverviewPill(
+                    runningMode = runningMode,
+                    runningModeText = runningModeText,
+                    runningModeEnabled = runningModeEnabled,
+                    onRunningModeClick = openRunningMode,
+                    profileName = profileName.ifEmpty { stringResource(CoreUiStrings.no_profile_set) },
+                    isProfileModified = isProfileModified,
+                    profileProgress = profileProgress,
+                    profileSceneManaged = profileSceneManaged,
+                    isNoProfile = profileName.isEmpty(),
+                    // Stays clickable even on an unpaired client: profile management opens read-only there
+                    onProfileClick = { onNavigate(NavigationRequest.Element(ElementType.PROFILE_MANAGEMENT)) },
+                    profileMaxLines = if (compact) 2 else 1,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             val ring: @Composable () -> Unit = {
                 RunningModeRing(
                     mode = runningMode,
