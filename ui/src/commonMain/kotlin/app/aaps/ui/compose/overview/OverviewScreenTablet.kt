@@ -147,7 +147,8 @@ fun OverviewScreenTablet(
                 ) {
                     // The large clock above the pill: the time of day and the age of the reading
                     OverviewHeader(
-                        compact = compact,
+                        // The tablet keeps its chips in a row under BG: beside BG is its clock
+                        layout = if (compact) HeaderLayout.UNDER_BG else HeaderLayout.VALUES_BESIDE_BG,
                         runningMode = runningMode,
                         runningModeText = runningModeText,
                         runningModeRemaining = runningModeRemaining,

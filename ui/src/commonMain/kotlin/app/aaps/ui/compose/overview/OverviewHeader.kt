@@ -83,6 +83,51 @@ internal fun isCompactHeader(headerWidth: Dp, valuesSideBySide: Boolean = false)
     )
 }
 
+/** How the header of a phone is laid out, from the most compact to the one for a large font. */
+internal enum class HeaderLayout {
+
+    /** IOB and COB side by side beside BG and the chips under them, in two lines: no row under BG */
+    CHIPS_BESIDE_BG,
+
+    /** IOB and COB one above the other beside BG, the chips in a row under BG */
+    VALUES_BESIDE_BG,
+
+    /** IOB and COB side by side under BG, see [isCompactHeader] */
+    UNDER_BG
+}
+
+/**
+ * The [HeaderLayout] of a phone header [headerWidth] wide: the most compact one in which the usual values
+ * fit at this font. Like [isCompactHeader], only the width and the font decide, never the live values.
+ */
+@Composable
+internal fun headerLayout(headerWidth: Dp): HeaderLayout {
+    val compact = isCompactHeader(headerWidth)
+    val beside = besideBgWidth(headerWidth)
+    val valuesSideBySide = iobCobValuesWidth() * 2 + AapsSpacing.medium
+    val chips = chipLinesWidth()
+    return when {
+        compact                                           -> HeaderLayout.UNDER_BG
+        chipsFitBesideBg(beside, valuesSideBySide, chips) -> HeaderLayout.CHIPS_BESIDE_BG
+        else                                              -> HeaderLayout.VALUES_BESIDE_BG
+    }
+}
+
+/**
+ * Whether IOB and COB side by side ([valuesSideBySide]) and the chips in their two lines ([chipLines]) both
+ * fit in [beside], the width BG leaves at the least gaps, see [besideBgWidth].
+ */
+internal fun chipsFitBesideBg(beside: Dp, valuesSideBySide: Dp, chipLines: Dp): Boolean =
+    valuesSideBySide <= beside && chipLines <= beside
+
+/** The width BG leaves beside it in a header [headerWidth] wide, with the three gaps at their least, see [gapPositions]. */
+@Composable
+internal fun besideBgWidth(headerWidth: Dp): Dp {
+    val circle = AapsSpacing.bgCircleSize * LocalAapsScale.current
+    return headerWidth - runningModeRingSize(circle).width + runningModeRingVisibleStart(circle) + runningModeRingVisibleEnd(circle) -
+        headerMinGap() * GAP_WEIGHTS
+}
+
 /** The least of the two gaps around the values in the BG row; the gap left of BG is [LEFT_GAP_WEIGHT] of it. */
 internal val HEADER_MIN_GAP = AapsSpacing.medium
 
@@ -129,22 +174,22 @@ private class VisibleGaps(private val bgStart: Dp, private val bgEnd: Dp) : Arra
 /**
  * The top of the overview:
  * - a pill with the profile, and the running mode in words when it is not the normal one,
- * - BG with the running mode as an arrow around it, and IOB and COB as big numbers beside it,
- *   or under it in [compact],
- * - a row of the temp target, the temp basal and the sensitivity, which wraps when it does not fit.
+ * - BG with the running mode as an arrow around it, and IOB and COB as big numbers beside it or under it,
+ * - the temp target, the temp basal and the sensitivity: beside BG under IOB and COB, or in a row under BG
+ *   that wraps when it does not fit. See [HeaderLayout].
  *
  * BG and the values reach from window edge to window edge, with the gaps of [gapPositions]. The
  * pill and the chips keep [horizontalPadding] from the edges.
  *
  * @param bg the BG circle
  * @param clock the large clock of a tablet: beside BG over IOB and COB, which then stand side by side, or
- *   above the pill in [compact]
+ *   above the pill under BG. A tablet uses only [HeaderLayout.VALUES_BESIDE_BG] and [HeaderLayout.UNDER_BG].
  * @param onMenuClick opens the menu while the top bar is hidden: then the menu button is left of the pill
  * @param commandsAllowed false on an unpaired client: the running mode and the temp target do not open
  */
 @Composable
 internal fun OverviewHeader(
-    compact: Boolean,
+    layout: HeaderLayout,
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
@@ -180,14 +225,36 @@ internal fun OverviewHeader(
     val openRunningMode = { onNavigate(NavigationRequest.Element(ElementType.RUNNING_MODE)) }
     val circle = AapsSpacing.bgCircleSize * LocalAapsScale.current
     val minGap = headerMinGap()
+    val compact = layout == HeaderLayout.UNDER_BG
+    val tempTargetChip: (@Composable () -> Unit)? = if (tempTargetText.isEmpty()) null else {
+        {
+            TempTargetChip(
+                targetText = tempTargetText,
+                state = tempTargetState,
+                progress = tempTargetProgress,
+                reason = tempTargetReason,
+                onClick = { onNavigate(NavigationRequest.Element(ElementType.TEMP_TARGET_MANAGEMENT)) },
+                sceneManaged = tempTargetSceneManaged,
+                enabled = commandsAllowed && role.allows(ElementType.TEMP_TARGET_MANAGEMENT.role)
+            )
+        }
+    }
+    val tbrChip: @Composable () -> Unit = {
+        TbrChip(
+            state = tbrState,
+            text = tbrText,
+            progress = tbrProgress,
+            onClick = onTbrChipClick
+        )
+    }
+    val sensitivityChip: @Composable () -> Unit = { SensitivityChipBlock(state = sensitivityUiState) }
     BoxWithConstraints(modifier = modifier) {
         // The numbers as large as fit in the place they get, see largestValueSize
-        val bgInsets = runningModeRingVisibleStart(circle) + runningModeRingVisibleEnd(circle)
-        val beside = maxWidth - runningModeRingSize(circle).width + bgInsets - minGap * GAP_WEIGHTS
+        val beside = besideBgWidth(maxWidth)
         val valueSize = when {
-            compact       -> largestValueSize(maxWidth - horizontalPadding * 2, sideBySide = true)
-            clock != null -> largestValueSize(beside, sideBySide = true)
-            else          -> largestValueSize(beside, sideBySide = false)
+            compact                                                      -> largestValueSize(maxWidth - horizontalPadding * 2, sideBySide = true)
+            clock != null || layout == HeaderLayout.CHIPS_BESIDE_BG -> largestValueSize(beside, sideBySide = true)
+            else                                                         -> largestValueSize(beside, sideBySide = false)
         }
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -262,6 +329,33 @@ internal fun OverviewHeader(
                     }
                 }
 
+                layout == HeaderLayout.CHIPS_BESIDE_BG -> {
+                    // IOB and COB side by side beside BG, the chips under them in two lines. As wide as the usual
+                    // values need at this font, not the live ones, so BG does not move when a chip comes or goes;
+                    // the gaps as in the layout below.
+                    val columnWidth = maxOf(iobCobValuesWidth(valueSize) * 2 + AapsSpacing.medium, chipLinesWidth())
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = VisibleGaps(runningModeRingVisibleStart(circle), runningModeRingVisibleEnd(circle)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ring()
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
+                            modifier = Modifier.width(columnWidth)
+                        ) {
+                            IobCobValues(iobUiState = iobUiState, cobUiState = cobUiState, onIobClick = onIobChipClick, stacked = false, size = valueSize)
+                            ChipLines(
+                                gap = AapsSpacing.small,
+                                first = tempTargetChip,
+                                second = tbrChip,
+                                third = sensitivityChip,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
                 else             -> {
                     // Equal gaps on both sides of the values, half of one left of the arrow. The values close together, as
                     // wide as they are now.
@@ -282,34 +376,17 @@ internal fun OverviewHeader(
                     }
                 }
             }
-            CenteredMiddleRow(
-                gap = AapsSpacing.small,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding),
-                start = if (tempTargetText.isEmpty()) null else {
-                    {
-                        TempTargetChip(
-                            targetText = tempTargetText,
-                            state = tempTargetState,
-                            progress = tempTargetProgress,
-                            reason = tempTargetReason,
-                            onClick = { onNavigate(NavigationRequest.Element(ElementType.TEMP_TARGET_MANAGEMENT)) },
-                            sceneManaged = tempTargetSceneManaged,
-                            enabled = commandsAllowed && role.allows(ElementType.TEMP_TARGET_MANAGEMENT.role)
-                        )
-                    }
-                },
-                middle = {
-                    TbrChip(
-                        state = tbrState,
-                        text = tbrText,
-                        progress = tbrProgress,
-                        onClick = onTbrChipClick
-                    )
-                },
-                end = { SensitivityChipBlock(state = sensitivityUiState) }
-            )
+            if (layout != HeaderLayout.CHIPS_BESIDE_BG) {
+                CenteredMiddleRow(
+                    gap = AapsSpacing.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPadding),
+                    start = tempTargetChip,
+                    middle = tbrChip,
+                    end = sensitivityChip
+                )
+            }
         }
     }
 }
@@ -338,13 +415,14 @@ internal fun CenteredMiddleRow(
         if (chips.sumOf { it.width } + space * (chips.size - 1) <= width) {
             val height = chips.maxOf { it.height }
             layout(width, height) {
+                // Placed from the start to the end: a screen reader reads them in this order
                 first?.place(0, (height - first.height) / 2)
-                last?.place(width - last.width, (height - last.height) / 2)
                 // In the middle, but not over the chips beside it
                 val lowest = (first?.width ?: -space) + space
                 val highest = (last?.let { width - it.width - space } ?: width) - center.width
                 val x = ((width - center.width) / 2).coerceAtLeast(lowest).coerceAtMost(highest)
                 center.place(x, (height - center.height) / 2)
+                last?.place(width - last.width, (height - last.height) / 2)
             }
         } else {
             // Lines from the start, as many chips in each as fit

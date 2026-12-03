@@ -1,11 +1,16 @@
 package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -17,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * IOB and COB as the overview shows them, see [IobCobValues]: what a screen reader says, the tap on IOB,
- * and the carbs the loop asks for.
+ * and the carbs the loop asks for, in the place of the COB name.
  *
  * The values are bare numbers - "1.20 U", "45 g" - so each is read together with its name, as one stop,
  * and the value only once.
@@ -68,21 +73,49 @@ class IobCobValuesTest {
     }
 
     @Test
-    fun theCarbsAskedForAreALineUnderCobAndReadWithIt() {
+    fun theCarbsAskedForTakeThePlaceOfTheCobNameAndAreReadWithIt() {
         setValues(carbsReq = 45)
-        compose.onNode(hasText("COB") and hasText("12 g") and hasText("45 g required")).assertExists()
+        compose.onNodeWithText("45 g required", useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithText("COB", useUnmergedTree = true).assertCountEquals(0)
+        // Read as one sentence, with the name that is not shown
+        compose.onNodeWithContentDescription("COB: 12 g 45 g required").assertExists()
     }
 
     @Test
-    fun noLineWhenNoCarbsAreAskedFor() {
+    fun nothingRequiredWhenNoCarbsAreAskedFor() {
         setValues(carbsReq = 0)
         compose.onAllNodesWithText("required", substring = true).assertCountEquals(0)
+        compose.onNode(hasText("COB") and hasText("12 g")).assertExists()
     }
 
+    /** The carbs asked for are as high as the name they replace, so the two values stay on one line. */
     @Test
-    fun sideBySideUnderBgReadsTheSame() {
+    fun sideBySideTheValuesStayOnOneLineWhenCarbsAreAskedFor() {
         setValues(carbsReq = 45, stacked = false)
+        val iobTop = compose.onNodeWithText("1.20 U", useUnmergedTree = true).getBoundsInRoot().top
+        val cobTop = compose.onNodeWithText("12 g", useUnmergedTree = true).getBoundsInRoot().top
+        assertThat(cobTop).isEqualTo(iobTop)
         compose.onNode(hasText("IOB") and hasText("1.20 U")).assertExists()
-        compose.onNode(hasText("COB") and hasText("12 g") and hasText("45 g required")).assertExists()
+        compose.onNodeWithContentDescription("COB: 12 g 45 g required").assertExists()
+    }
+
+    /** As large as fits, only in sizes of the theme, and two lines at the smallest when even that is too wide. */
+    @Test
+    fun theCarbsAskedForGetSmallerWhenTheyDoNotFit() {
+        val looks = mutableListOf<RequestLook>()
+        var name = TextStyle.Default
+        compose.setContent {
+            screen.Content {
+                name = valueTextSizes().first().name
+                for (width in listOf(400.dp, 80.dp, 20.dp)) looks += carbsRequestLook("45 g required", width, labelHeight = 30.dp, nameStyle = name)
+            }
+        }
+        compose.waitForIdle()
+        val (wide, narrow, tiny) = looks.takeLast(3)
+        assertThat(wide.style.fontSize).isEqualTo(name.fontSize)
+        assertThat(wide.maxLines).isEqualTo(1)
+        assertThat(narrow.style.fontSize.value).isLessThan(name.fontSize.value)
+        assertThat(narrow.maxLines).isEqualTo(1)
+        assertThat(tiny.maxLines).isEqualTo(2)
     }
 }

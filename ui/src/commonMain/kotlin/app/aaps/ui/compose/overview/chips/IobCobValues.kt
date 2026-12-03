@@ -1,14 +1,11 @@
 package app.aaps.ui.compose.overview.chips
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -21,16 +18,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
@@ -39,13 +37,15 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.ui.compose.stringResource
+import kotlin.math.max
 
 /**
  * IOB and COB as big numbers, the values looked at first after BG. Beside BG they stand one above the
- * other ([stacked]); under BG, on a narrow screen or with a large font, side by side. Each is its icon
- * and name over the value. When the loop asks for carbs, the amount is a small line under the COB value
- * and the COB icon blinks. A screen reader reads each as one: "IOB, 1.20 U", "COB, 12 g, 45 g required".
- * A tap on IOB opens its details.
+ * other ([stacked]) or side by side; under BG, on a narrow screen or with a large font, side by side.
+ * Each is its icon and name over the value. When the loop asks for carbs, the amount takes the place of
+ * the COB icon and name, in the carbs colour and as high as the name, so the two values stay on one line
+ * and nothing moves, see [carbsRequestLook]. A screen reader reads each as one: "IOB, 1.20 U",
+ * "COB: 12 g 45 g required". A tap on IOB opens its details.
  */
 @Composable
 internal fun IobCobValues(
@@ -57,26 +57,41 @@ internal fun IobCobValues(
     size: ValueTextSize = valueTextSizes().first()
 ) {
     val haptic = LocalHapticFeedback.current
+    val iobLabel = stringResource(CoreUiStrings.iob)
+    val cobLabel = stringResource(CoreUiStrings.cob)
+    // The height of the line with the icon and the name; the carbs asked for take the same
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val nameHeight = remember(measurer, size, iobLabel, density) {
+        with(density) { max(AapsSpacing.chipIconSize.roundToPx(), measurer.measure(iobLabel, size.name, density = density).size.height).toDp() }
+    }
+    val request = carbsRequiredText(cobUiState.carbsReq)
+    val requestLook = request?.let { carbsRequestLook(it, iobCobValuesWidth(size), nameHeight, size.name) }
+    // The same for both, so the values stay on one line
+    val labelHeight = maxOf(nameHeight, requestLook?.height ?: nameHeight)
+    val cobDescription = if (request != null) stringResource(InterfacesStrings.confirmation_line, cobLabel, cobUiState.spokenText()) else null
     val iob: @Composable (Modifier) -> Unit = { valueModifier ->
         BigValue(
-            label = stringResource(CoreUiStrings.iob),
+            label = iobLabel,
             icon = ElementType.INSULIN.icon(),
             iconColor = ElementType.INSULIN.color(),
             value = iobUiState.text,
             size = size,
+            labelHeight = labelHeight,
             onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onIobClick() },
             modifier = valueModifier
         )
     }
     val cob: @Composable (Modifier) -> Unit = { valueModifier ->
         BigValue(
-            label = stringResource(CoreUiStrings.cob),
+            label = cobLabel,
             icon = ElementType.COB.icon(),
             iconColor = ElementType.COB.color(),
             value = cobUiState.text,
             size = size,
-            note = carbsRequiredText(cobUiState.carbsReq),
-            iconModifier = Modifier.blinkWhileCarbsRequired(cobUiState.carbsReq),
+            labelHeight = labelHeight,
+            request = if (request != null && requestLook != null) request to requestLook else null,
+            description = cobDescription,
             modifier = valueModifier
         )
     }
@@ -112,15 +127,15 @@ internal fun CobUiState.spokenText(): String =
 
 /**
  * The width the values need beside BG, at this font: the widest of the wide but usual values ("9.99 U",
- * "100 g") and the names with their icons. The line for carbs asked for ("100 g required") may take two
- * lines, so only its amount and its longest word have to fit. Only the font decides, never the live
- * values, so the header does not change while it is looked at. CompactHeaderFitTest checks that this
- * stays in step with [IobCobValues].
+ * "100 g") and the names with their icons. The carbs asked for ("100 g required") take the size that fits,
+ * down to two lines at the smallest one, see [carbsRequestLook], so only their amount and their longest
+ * word at that size have to fit. Only the font decides, never the live values, so the header does not
+ * change while it is looked at. CompactHeaderFitTest checks that this stays in step with [IobCobValues].
  */
 @Composable
 internal fun iobCobValuesWidth(size: ValueTextSize = valueTextSizes().first()): Dp {
     val measurer = rememberTextMeasurer()
-    val noteStyle = MaterialTheme.typography.labelMedium
+    val noteStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
     val iob = stringResource(InterfacesStrings.format_insulin_units, EXAMPLE_IOB)
     val cob = stringResource(InterfacesStrings.format_carbs, EXAMPLE_COB)
     val note = stringResource(CoreUiStrings.carbs_required_amount, cob)
@@ -190,7 +205,48 @@ internal fun largestValueSize(available: Dp, sideBySide: Boolean): ValueTextSize
 private const val EXAMPLE_IOB = 9.99
 private const val EXAMPLE_COB = 100
 
-/** A value: the icon and the name on top, the value big under them, and an optional small line under that. */
+/** How the carbs asked for are shown in the place of the COB name: the style, one or two lines, and how high. */
+@Immutable
+internal data class RequestLook(val style: TextStyle, val maxLines: Int, val height: Dp)
+
+/**
+ * The carbs asked for, in the place of the COB icon and name and as high as them ([labelHeight]): at the
+ * largest size the theme has at which [text] fits [width] in one line - the name's own size ([nameStyle]),
+ * then 16, 14 and 12 sp - and else in two lines at 11 sp, which with a large font are a little higher than
+ * the name (then both names get that height). Only sizes the screen uses elsewhere, so a long translation
+ * gets smaller and not cut, and no new short word is needed. [width] is the place the values are given by
+ * the font ([iobCobValuesWidth]), not the live one, so the size changes only with the amount and the language.
+ */
+@Composable
+internal fun carbsRequestLook(text: String, width: Dp, labelHeight: Dp, nameStyle: TextStyle): RequestLook {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val typography = MaterialTheme.typography
+    return remember(text, width, labelHeight, nameStyle, typography, density, measurer) {
+        with(density) {
+            val available = width.roundToPx()
+            listOf(nameStyle, typography.titleMedium, typography.labelLarge, typography.labelMedium)
+                .map { it.copy(fontWeight = FontWeight.Medium) }
+                // Wide enough, and not higher than the name: with a large font a smaller style can have a higher line
+                .firstNotNullOfOrNull { style ->
+                    val size = measurer.measure(text, style, softWrap = false, maxLines = 1, density = density).size
+                    if (size.width <= available && size.height <= labelHeight.roundToPx()) RequestLook(style, maxLines = 1, height = size.height.toDp())
+                    else null
+                }
+                // Two lines: with a large font they are higher than the name, then the names of both values get
+                // that height, so the values stay on one line
+                ?: typography.labelSmall.copy(fontWeight = FontWeight.Medium).let { style ->
+                    val size = measurer.measure(text, style, maxLines = 2, constraints = Constraints(maxWidth = available), density = density).size
+                    RequestLook(style, maxLines = 2, height = size.height.toDp())
+                }
+        }
+    }
+}
+
+/**
+ * A value: the icon and the name on top, the value big under them. With a [request] (the carbs asked for)
+ * that takes the place of the icon and the name, at the same height, and [description] is read for all.
+ */
 @Composable
 private fun BigValue(
     label: String,
@@ -198,9 +254,10 @@ private fun BigValue(
     iconColor: Color,
     value: String,
     size: ValueTextSize,
+    labelHeight: Dp,
     modifier: Modifier,
-    note: String? = null,
-    iconModifier: Modifier = Modifier,
+    request: Pair<String, RequestLook>? = null,
+    description: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     val content: @Composable () -> Unit = {
@@ -209,24 +266,35 @@ private fun BigValue(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(vertical = AapsSpacing.extraSmall)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    // Decorative: the name beside it says the same
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier
-                        .size(AapsSpacing.chipIconSize)
-                        .then(iconModifier)
-                )
-                Text(
-                    text = label,
-                    style = size.name,
-                    // The name in the colour IOB and COB have in the graphs; the number stays plain, so BG stays
-                    // the one big number in colour
-                    color = iconColor,
-                    modifier = Modifier.padding(start = AapsSpacing.small)
-                )
+            if (request == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(labelHeight)) {
+                    Icon(
+                        imageVector = icon,
+                        // Decorative: the name beside it says the same
+                        contentDescription = null,
+                        tint = iconColor,
+                        modifier = Modifier.size(AapsSpacing.chipIconSize)
+                    )
+                    Text(
+                        text = label,
+                        style = size.name,
+                        // The name in the colour IOB and COB have in the graphs; the number stays plain, so BG stays
+                        // the one big number in colour
+                        color = iconColor,
+                        modifier = Modifier.padding(start = AapsSpacing.small)
+                    )
+                }
+            } else {
+                val (text, look) = request
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.height(labelHeight)) {
+                    Text(
+                        text = text,
+                        style = look.style,
+                        color = ElementType.CARBS.color(),
+                        textAlign = TextAlign.Center,
+                        maxLines = look.maxLines
+                    )
+                }
             }
             Text(
                 text = value,
@@ -234,39 +302,15 @@ private fun BigValue(
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
-            if (note != null) {
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ElementType.CARBS.color(),
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
     val shape = MaterialTheme.shapes.medium
     if (onClick != null) Surface(onClick = onClick, shape = shape, color = Color.Transparent, modifier = modifier, content = content)
-    // Without a click it does not merge on its own
-    else Surface(shape = shape, color = Color.Transparent, modifier = modifier.semantics(mergeDescendants = true) {}, content = content)
+    // Without a click it does not merge on its own. A description makes the whole one sentence, read once.
+    else Surface(
+        shape = shape,
+        color = Color.Transparent,
+        modifier = modifier.semantics(mergeDescendants = true) { if (description != null) contentDescription = description },
+        content = content
+    )
 }
-
-/**
- * Blinks while carbs are required: the attention cue on the COB icon. Nothing when no carbs are required.
- */
-@Composable
-internal fun Modifier.blinkWhileCarbsRequired(carbsReq: Int): Modifier =
-    if (carbsReq > 0) {
-        val infiniteTransition = rememberInfiniteTransition(label = "cobBlink")
-        val alphaState = infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 800),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "cobAlpha"
-        )
-        this.graphicsLayer { alpha = alphaState.value }
-    } else {
-        this
-    }

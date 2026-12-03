@@ -1,6 +1,7 @@
 package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.data.model.RM
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -27,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * BG with the running mode around it, see [RunningModeRing]: one tap target that opens the running
- * mode, read as the mode, SMB and the time left. BG itself keeps its own stop.
+ * mode, read as the mode, SMB and the time left. BG itself keeps its own stop, read first.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -58,7 +61,8 @@ class RunningModeRingTest {
                     enabled = enabled,
                     onClick = onClick
                 ) {
-                    Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Glucose 9.0" })
+                    // As BG: as large as the circle, and no taps of its own
+                    Box(Modifier.size(AapsSpacing.bgCircleSize).semantics(mergeDescendants = true) { contentDescription = "Glucose 9.0" })
                 }
             }
         }
@@ -103,6 +107,39 @@ class RunningModeRingTest {
         smb = SmbState.OFF
         compose.waitForIdle()
         assertThat(buttonDescription()).containsExactly("Closed Loop")
+    }
+
+    /**
+     * The merged tree above keeps a node with no size, but a phone leaves it out of what a screen reader gets:
+     * so SMB was never said on the S10e. On the triangle and as large as it, it is there.
+     */
+    @Test
+    fun smbIsANodeAScreenReaderGets() {
+        setRing(smbState = SmbState.ON)
+        compose.onNodeWithContentDescription("SMB", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun smbNotAllowedNowIsANodeAScreenReaderGets() {
+        setRing(smbState = SmbState.BLOCKED)
+        compose.onNodeWithContentDescription("SMB not allowed now", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTapOnBgOpensTheRunningModeToo() {
+        var clicked = false
+        setRing(onClick = { clicked = true })
+        compose.onNodeWithContentDescription("Glucose 9.0").performClick()
+        assertThat(clicked).isTrue()
+    }
+
+    /** BG is read before the running mode: it is what the overview is looked at for. */
+    @Test
+    fun bgIsReadFirst() {
+        setRing()
+        val bgGroup = compose.onNodeWithContentDescription("Glucose 9.0", useUnmergedTree = true).fetchSemanticsNode().parent!!.config
+        assertThat(bgGroup.getOrNull(SemanticsProperties.TraversalIndex)).isLessThan(0f)
+        assertThat(bgGroup.getOrNull(SemanticsProperties.IsTraversalGroup)).isTrue()
     }
 
     @Test

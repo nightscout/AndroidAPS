@@ -1,6 +1,6 @@
 package app.aaps.ui.compose.overview
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -41,8 +41,8 @@ import app.aaps.core.ui.R as CoreUiR
  * header width and font.
  *
  * Beside BG the values and their names must stay on one line: a value broken as "9.99 / U" or a name cut
- * in two is wrong. The line for the carbs asked for may take two lines, "100 g / required", but not
- * break inside a word or between the amount and its unit. The rule switches exactly where they stop
+ * in two is wrong. The carbs asked for, in the place of the COB name, may take two lines at the smallest
+ * size, "100 g / required", but not break inside a word or between the amount and its unit. The rule switches exactly where they stop
  * fitting, for the example values it is built on. This pins both directions, so the rule and the values cannot drift apart: beside BG they always
  * fit, and they never go under BG while they would still have fitted. Beside BG the numbers are as large
  * as fit there, see [largestValueSize], and those must fit too.
@@ -106,16 +106,18 @@ class CompactHeaderFitTest {
                     // BG and the three gaps at their least, see gapPositions
                     val beside = headerWidth.dp - bg + insets - headerMinGap() * GAP_WEIGHTS
                     slack = beside - if (sideBySide) iobCobValuesWidth() * 2 + AapsSpacing.medium else iobCobValuesWidth()
-                    Box(Modifier.requiredWidth(beside)) {
-                        IobCobValues(
-                            iobUiState = IobUiState(text = iob),
-                            // With the carbs asked for: its line is part of what has to fit
-                            cobUiState = CobUiState(text = cob, carbsReq = 100),
-                            onIobClick = {},
-                            stacked = !sideBySide,
-                            // As large as the header makes them where they fit
-                            size = largestValueSize(beside, sideBySide)
-                        )
+                    Column(Modifier.requiredWidth(beside)) {
+                        // With the name COB, and with the carbs asked for in its place: both have to fit
+                        for (carbsReq in listOf(0, 100)) {
+                            IobCobValues(
+                                iobUiState = IobUiState(text = iob),
+                                cobUiState = CobUiState(text = cob, carbsReq = carbsReq),
+                                onIobClick = {},
+                                stacked = !sideBySide,
+                                // As large as the header makes them where they fit
+                                size = largestValueSize(beside, sideBySide)
+                            )
+                        }
                     }
                 }
             }
@@ -127,8 +129,9 @@ class CompactHeaderFitTest {
             for (headerWidth in widths) {
                 window = headerWidth to fontScale
                 compose.waitForIdle()
-                val fits = fitsBesideBg(note)
-                if (!compact && !fits) problems += "$headerWidth dp, font $fontScale: beside BG, but the values do not fit"
+                val misfits = misfitsBesideBg(note)
+                val fits = misfits.isEmpty()
+                if (!compact && !fits) problems += "$headerWidth dp, font $fontScale: beside BG, but the values do not fit: $misfits"
                 // Going under BG two pixels early is fine: the rule rounds the text up to whole pixels and adds
                 // one, to be on the safe side. More than that would waste the place beside BG.
                 if (compact && fits && slack < -tolerance) {
@@ -146,14 +149,14 @@ class CompactHeaderFitTest {
      * Every text in one line, except [note], the carbs asked for, which may wrap: but neither it nor anything
      * else may break inside a word or between a number and its unit, see `textProblems`.
      */
-    private fun fitsBesideBg(note: String): Boolean =
-        compose.textProblems("beside BG").isEmpty() &&
+    private fun misfitsBesideBg(note: String): List<String> =
+        compose.textProblems("beside BG") +
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                 .fetchSemanticsNodes()
-                .all { node ->
+                .flatMap { node ->
                     val results = mutableListOf<TextLayoutResult>()
                     node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-                    results.all { it.lineCount == 1 || it.layoutInput.text.text == note }
+                    results.filter { it.lineCount > 1 && it.layoutInput.text.text != note }.map { "\"${it.layoutInput.text.text}\" takes ${it.lineCount} lines" }
                 }
 
     private companion object {
