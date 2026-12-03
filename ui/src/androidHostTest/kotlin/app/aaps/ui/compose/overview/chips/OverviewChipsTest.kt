@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Robolectric composable tests for the overview status chips: render the hoisted state text and fire
- *  the click callback — headless JVM, no emulator. */
+ *  the click callback — headless JVM, no emulator. IOB and COB: see IobCobValuesTest. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -22,25 +22,6 @@ class OverviewChipsTest {
 
     @get:Rule
     val compose = createComposeRule()
-
-    @Test
-    fun iobChipRendersTextAndFiresClick() {
-        var clicked = false
-        compose.setContent {
-            MaterialTheme { IobChip(state = IobUiState(text = "1.5U"), onClick = { clicked = true }) }
-        }
-        compose.onNodeWithText("1.5U").assertIsDisplayed()
-        compose.onNodeWithText("1.5U").performClick()
-        assertThat(clicked).isTrue()
-    }
-
-    @Test
-    fun cobChipRendersText() {
-        compose.setContent {
-            MaterialTheme { CobChip(state = CobUiState(text = "20g")) }
-        }
-        compose.onNodeWithText("20g").assertIsDisplayed()
-    }
 
     @Test
     fun sensitivityChipRendersTextAndFiresClick() {

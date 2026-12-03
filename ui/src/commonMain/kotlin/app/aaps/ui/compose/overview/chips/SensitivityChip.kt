@@ -100,7 +100,7 @@ internal fun SensitivityChip(
                     imageVector = selectIsfArrow(state.isfStep),
                     contentDescription = stringResourceOrNull(selectIsfArrowLabel(state.isfStep)),
                     tint = ElementType.SENSITIVITY.color(),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(ISF_ARROW_SIZE)
                 )
                 Text(
                     text = state.isfTo,
@@ -111,6 +111,9 @@ internal fun SensitivityChip(
         }
     }
 }
+
+/** The arrow between the ISF values, smaller than the chip's icon. Also measured by `chipLinesWidth`. */
+internal val ISF_ARROW_SIZE = 16.dp
 
 private fun selectSensIcon(ratio: Double, isEnabled: Boolean): ImageVector =
     if (isEnabled) {

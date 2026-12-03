@@ -3,6 +3,7 @@ package app.aaps.ui.compose.overview
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import app.aaps.ui.compose.testing.OverviewViewModelFixture
 import app.aaps.ui.compose.testing.setAapsContent
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,6 +72,7 @@ class OverviewScreenVariantsTest {
     private lateinit var statusHeading: String
     private lateinit var expandLabel: String
     private lateinit var collapseLabel: String
+    private lateinit var menuLabel: String
 
     private val clockText = OverviewViewModelFixture.CLOCK_TIME + OverviewViewModelFixture.CLOCK_AGO
 
@@ -82,6 +85,7 @@ class OverviewScreenVariantsTest {
         statusHeading = context.getString(app.aaps.core.ui.R.string.status)
         expandLabel = context.getString(app.aaps.core.ui.R.string.expand)
         collapseLabel = context.getString(app.aaps.core.ui.R.string.collapse)
+        menuLabel = context.getString(app.aaps.core.ui.R.string.open_navigation)
     }
 
     @After
@@ -94,7 +98,7 @@ class OverviewScreenVariantsTest {
 
     private enum class Variant { STACKED, SPLIT, TABLET }
 
-    private fun setScreen(variant: Variant) {
+    private fun setScreen(variant: Variant, menuClick: (() -> Unit)? = null) {
         val graph = viewModels.graphViewModel
         val chips = viewModels.chipsViewModel
         val manage = viewModels.manageViewModel
@@ -106,12 +110,12 @@ class OverviewScreenVariantsTest {
                     tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.None,
                     tempTargetProgress = 0f, tempTargetReason = null,
                     runningMode = RM.Mode.OPEN_LOOP, runningModeText = RM_TEXT,
-                    runningModeRemaining = "", runningModeProgress = 0f,
-                    tbrState = TbrState.NONE, smbEnabled = false, isSimpleMode = true,
+                    runningModeRemaining = "",
+                    tbrState = TbrState.NONE, smbState = SmbState.OFF, isSimpleMode = true,
                     graphViewModel = graph, chipsViewModel = chips, manageViewModel = manage,
                     statusViewModel = status, statusLightsDef = statusLightsDef,
                     onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
-                    paddingValues = PaddingValues(0.dp)
+                    paddingValues = PaddingValues(0.dp), onCompactMenuClick = menuClick
                 )
 
                 Variant.SPLIT   -> OverviewScreenSplit(
@@ -119,12 +123,12 @@ class OverviewScreenVariantsTest {
                     tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.None,
                     tempTargetProgress = 0f, tempTargetReason = null,
                     runningMode = RM.Mode.OPEN_LOOP, runningModeText = RM_TEXT,
-                    runningModeRemaining = "", runningModeProgress = 0f,
-                    tbrState = TbrState.NONE, smbEnabled = false, isSimpleMode = true,
+                    runningModeRemaining = "",
+                    tbrState = TbrState.NONE, smbState = SmbState.OFF, isSimpleMode = true,
                     graphViewModel = graph, chipsViewModel = chips, manageViewModel = manage,
                     statusViewModel = status, statusLightsDef = statusLightsDef,
                     onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
-                    paddingValues = PaddingValues(0.dp)
+                    paddingValues = PaddingValues(0.dp), onCompactMenuClick = menuClick
                 )
 
                 Variant.TABLET  -> OverviewScreenTablet(
@@ -132,12 +136,12 @@ class OverviewScreenVariantsTest {
                     tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.None,
                     tempTargetProgress = 0f, tempTargetReason = null,
                     runningMode = RM.Mode.OPEN_LOOP, runningModeText = RM_TEXT,
-                    runningModeRemaining = "", runningModeProgress = 0f,
-                    tbrState = TbrState.NONE, smbEnabled = false, isSimpleMode = true,
+                    runningModeRemaining = "",
+                    tbrState = TbrState.NONE, smbState = SmbState.OFF, isSimpleMode = true,
                     graphViewModel = graph, chipsViewModel = chips, manageViewModel = manage,
                     statusViewModel = status, statusLightsDef = statusLightsDef,
                     onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
-                    paddingValues = PaddingValues(0.dp)
+                    paddingValues = PaddingValues(0.dp), onCompactMenuClick = menuClick
                 )
             }
         }
@@ -212,6 +216,44 @@ class OverviewScreenVariantsTest {
         setScreen(Variant.TABLET)
 
         compose.onNodeWithText(clockText).assertIsDisplayed()
+    }
+
+    // ---------------------------------------------------------------- menu button while the top bar is hidden
+
+    /** Left of the pill, in the middle of its height: here the running mode's name is the start of the pill. */
+    private fun assertMenuButtonLeftOfThePill() {
+        val menu = compose.onNodeWithContentDescription(menuLabel).assertIsDisplayed().getBoundsInRoot()
+        val pillStart = compose.onNodeWithText(RM_TEXT).getBoundsInRoot()
+        assertThat(menu.right).isAtMost(pillStart.left)
+        val menuMiddle = (menu.top + menu.bottom) / 2
+        val pillMiddle = (pillStart.top + pillStart.bottom) / 2
+        assertThat((menuMiddle - pillMiddle).value).isWithin(1f).of(0f)
+    }
+
+    @Test
+    fun `stacked layout puts the menu button left of the pill while the top bar is hidden`() {
+        setScreen(Variant.STACKED, menuClick = {})
+        assertMenuButtonLeftOfThePill()
+    }
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun `split layout puts the menu button left of the pill while the top bar is hidden`() {
+        setScreen(Variant.SPLIT, menuClick = {})
+        assertMenuButtonLeftOfThePill()
+    }
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun `tablet layout puts the menu button left of the pill while the top bar is hidden`() {
+        setScreen(Variant.TABLET, menuClick = {})
+        assertMenuButtonLeftOfThePill()
+    }
+
+    @Test
+    fun `no menu button while the top bar shows`() {
+        setScreen(Variant.STACKED)
+        compose.onNodeWithContentDescription(menuLabel).assertDoesNotExist()
     }
 
     // ---------------------------------------------------------------- status card

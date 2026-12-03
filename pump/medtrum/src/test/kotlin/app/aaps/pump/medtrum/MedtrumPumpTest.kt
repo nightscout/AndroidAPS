@@ -121,6 +121,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
         val bolusCompleted = false
         val amount = 1.4
         bolusProgressData.start(insulin = 2.0, isSMB = false)
+        medtrumPump.bolusDone = false // set by setBolus when the bolus is sent
 
         // Call
         medtrumPump.handleBolusStatusUpdate(bolusType, bolusCompleted, amount)
@@ -129,6 +130,20 @@ class MedtrumPumpTest : MedtrumTestBase() {
         assertThat(medtrumPump.bolusDone).isEqualTo(bolusCompleted)
         assertThat(medtrumPump.bolusAmountDeliveredFlow.value).isWithin(0.01).of(amount)
         assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isWithin(0.01).of(amount)
+    }
+
+    @Test fun handleBolusStatusUpdateOfAnOldBolusDoesNotChangeTheProgressOfANewBolus() {
+        // A new bolus is queued; the pump is not yet told about it, so the last bolus is still done
+        bolusProgressData.start(insulin = 2.0, isSMB = false)
+        medtrumPump.bolusDone = true
+
+        // On connection the pump reports its last bolus: 1.4 U, completed
+        medtrumPump.handleBolusStatusUpdate(0, true, 1.4)
+
+        // The new bolus still shows nothing delivered
+        assertThat(bolusProgressData.state.value?.percent).isEqualTo(0)
+        assertThat(bolusProgressData.state.value?.delivered?.cU ?: -1.0).isWithin(0.01).of(0.0)
+        assertThat(medtrumPump.bolusDone).isTrue()
     }
 
     @Test fun handleBasalStatusUpdateWhenBasalTypeIsAbsoluteTempAndTemporaryBasalInfoThenExpectNewData() = runTest {

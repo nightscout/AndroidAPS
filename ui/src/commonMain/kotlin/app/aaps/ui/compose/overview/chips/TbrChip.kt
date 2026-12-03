@@ -1,7 +1,7 @@
 package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +57,7 @@ fun TbrChip(
 
     // Disable the clickable Surface's 48dp minimum interactive size so this content-width chip
     // isn't padded to 48dp and centered, which would inset it from the row's right edge
-    // (same guard IobChip uses).
+    // (same guard as the other chips).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         // Whether a temp basal is running, and which way it goes, was carried ONLY by which of the
         // three icons was drawn - this chip has no text at all. So it announced "Temp basal" in
@@ -68,7 +68,8 @@ fun TbrChip(
             shape = RoundedCornerShape(AapsSpacing.chipCornerRadius),
             color = Color.Transparent,
             modifier = modifier
-                .height(AapsSpacing.chipHeight * LocalAapsScale.current)
+                // A least height, not a fixed one: with a large font the percent is taller than the chip
+                .heightIn(min = AapsSpacing.chipHeight * LocalAapsScale.current)
                 .semantics { stateDescription = tbrState }
         ) {
             Row(

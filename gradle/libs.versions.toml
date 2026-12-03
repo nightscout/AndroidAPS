@@ -208,7 +208,7 @@ net-openid-appauth = { group = "net.openid", name = "appauth", version = "0.11.1
 # Compose
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version = "1.13.0" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
-com-patrykandpatrick-vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version = "3.3.1" }
+com-patrykandpatrick-vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version = "3.4.0" }
 # The only androidx Compose library with no JetBrains republish. No version on purpose: androidx
 # Compose UI publishes version constraints for its sibling libraries, so the androidx.compose.ui:ui
 # that Compose Multiplatform brings in sets this one to the same version. Every use sits next to the

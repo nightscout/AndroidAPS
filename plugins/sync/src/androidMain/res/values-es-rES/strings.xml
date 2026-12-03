@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">El token de Nightscout de este teléfono no es un token de administrador, por lo que no puede generar un token para el cliente. Utiliza un token de administrador aquí, o añade el cliente con el PIN</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout tiene un token con este nombre y otros permisos. Elige otro nombre</string>
     <string name="authorized_clients_token_problem_name_in_use">Ya hay un cliente con este nombre en la lista. Elige otro nombre o elimina ese cliente primero</string>
+    <string name="authorized_clients_secret_not_stored">Este teléfono no ha podido almacenar el secreto de emparejamiento, por lo que no se ha añadido el cliente. Un PIN o código QR para él no funcionaría. El registro de AAPS tiene los detalles</string>
     <string name="authorized_clients_token_problem_failed">Nightscout no enumeró el nuevo token, por lo que se eliminó de nuevo. No quedó nada atrás. Inténtalo de nuevo</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout no enumeró el nuevo token y no se pudo eliminar de nuevo. Elimina el token %1$s en Nightscout y vuelve a intentarlo</string>
     <string name="authorized_clients_tokens_header">Leer solo Nightscout</string>

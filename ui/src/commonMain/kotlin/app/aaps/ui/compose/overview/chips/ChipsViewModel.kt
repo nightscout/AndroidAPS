@@ -72,20 +72,17 @@ class ChipsViewModel(
 
     val cobUiState: StateFlow<CobUiState> = iobCobTicker.combine(cache.cobGraphFlow) { _, _ ->
         val cobInfo = iobCobCalculator.getCobInfo("ChipsViewModel COB")
-        var cobText = cobInfo.displayText(rh, decimalFormatter)
+        val cobText = cobInfo.displayText(rh, decimalFormatter)
             ?: rh.gs(CoreUiStrings.value_unavailable_short)
         var carbsReq = 0
 
+        // Carbs the last loop run asked for, until carbs are eaten after that run: then the request is
+        // old, and the next run says whether more are needed
         val constraintsProcessed = loop.lastRun?.constraintsProcessed
         val lastRun = loop.lastRun
-        if (config.APS && constraintsProcessed != null && lastRun != null) {
-            if (constraintsProcessed.carbsReq > 0) {
-                val lastCarbsTime = persistenceLayer.getNewestCarbs()?.timestamp ?: 0L
-                if (lastCarbsTime < lastRun.lastAPSRun) {
-                    cobText = rh.gs(CoreUiStrings.value_with_unit, cobText, rh.gs(CoreUiStrings.value_with_unit, constraintsProcessed.carbsReq.toString(), rh.gs(CoreUiStrings.required)))
-                }
-                carbsReq = constraintsProcessed.carbsReq
-            }
+        if (config.APS && constraintsProcessed != null && lastRun != null && constraintsProcessed.carbsReq > 0) {
+            val lastCarbsTime = persistenceLayer.getNewestCarbs()?.timestamp ?: 0L
+            if (lastCarbsTime < lastRun.lastAPSRun) carbsReq = constraintsProcessed.carbsReq
         }
 
         CobUiState(text = cobText, carbsReq = carbsReq, cobValue = cobInfo.displayCob ?: 0.0)
