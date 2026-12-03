@@ -56,4 +56,7 @@ object AapsSpacing {
     val chipCornerRadius = 8.dp
     val chipHeight = 35.dp
     val chipIconSize = 24.dp
+
+    /** Height of one segment of a step indicator bar, as in the CGM start wizards. */
+    val stepIndicatorHeight = 3.dp
 }

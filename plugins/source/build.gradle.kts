@@ -44,6 +44,8 @@ kotlin {
             dependencies {
                 implementation(libs.jetbrains.compose.material3)
                 implementation(libs.jetbrains.compose.runtime)
+                // The native Libre 3 / Libre 3 Plus driver. Android only, like the plugin that uses it.
+                implementation(project(":plugins:libre3"))
                 implementation(libs.androidx.lifecycle.runtime.compose)
                 implementation(libs.androidx.work.runtime)
             }
