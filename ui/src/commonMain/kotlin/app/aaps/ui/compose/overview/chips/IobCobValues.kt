@@ -24,7 +24,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -37,14 +40,16 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.ui.compose.stringResource
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
  * IOB and COB as big numbers, the values looked at first after BG. Beside BG they stand one above the
  * other ([stacked]) or side by side; under BG, on a narrow screen or with a large font, side by side.
- * Each is its icon and name over the value. When the loop asks for carbs, the amount takes the place of
- * the COB icon and name, in the carbs colour and as high as the name, so the two values stay on one line
- * and nothing moves, see [carbsRequestLook]. A screen reader reads each as one: "IOB, 1.20 U",
+ * Each is its small icon and name over the value, quieter than the number, and the unit is small too, so
+ * the number is what is read (see [valueWithSmallUnit]). When the loop asks for carbs, the amount takes the
+ * place of the COB icon and name, in the carbs colour and as high as the name, so the two values stay on one
+ * line and nothing moves, see [carbsRequestLook]. A screen reader reads each as one: "IOB, 1.20 U",
  * "COB: 12 g 45 g required". A tap on IOB opens its details.
  */
 @Composable
@@ -63,7 +68,7 @@ internal fun IobCobValues(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val nameHeight = remember(measurer, size, iobLabel, density) {
-        with(density) { max(AapsSpacing.chipIconSize.roundToPx(), measurer.measure(iobLabel, size.name, density = density).size.height).toDp() }
+        with(density) { max(AapsSpacing.smallIconSize.roundToPx(), measurer.measure(iobLabel, size.name, density = density).size.height).toDp() }
     }
     val request = carbsRequiredText(cobUiState.carbsReq)
     val requestLook = request?.let { carbsRequestLook(it, iobCobValuesWidth(size), nameHeight, size.name) }
@@ -144,16 +149,20 @@ internal fun iobCobValuesWidth(size: ValueTextSize = valueTextSizes().first()): 
     val density = LocalDensity.current
     return remember(measurer, size, noteStyle, iob, cob, note, iobLabel, cobLabel, density) {
         fun width(text: String, style: TextStyle) = measurer.measure(text, style, density = density).size.width
+        // As shown: the number big, the unit small. The line itself, not the text's own width: with two sizes in one
+        // line that is a pixel or two more than the line needs, and the values would go under BG a few dp too early.
+        fun valueWidth(text: String) = measurer.measure(valueWithSmallUnit(text, size.unit.toSpanStyle()), size.value, density = density)
+            .let { ceil(it.getLineRight(0) - it.getLineLeft(0)).toInt() }
         // The longest word of the note, the narrowest it can be without breaking a word. Only measured, the
         // text shown is the whole string. A language without spaces keeps the whole line, on the safe side.
         val noteWord = note.split(' ').maxOf { width(it, noteStyle) }
         val widest = maxOf(
-            width(iob, size.value),
-            width(cob, size.value),
+            valueWidth(iob),
+            valueWidth(cob),
             // The amount stays in one line: "100 / g" would be broken
             width(cob, noteStyle),
             noteWord,
-            with(density) { (AapsSpacing.chipIconSize + AapsSpacing.small).roundToPx() } + maxOf(width(iobLabel, size.name), width(cobLabel, size.name))
+            with(density) { (AapsSpacing.smallIconSize + AapsSpacing.small).roundToPx() } + maxOf(width(iobLabel, size.name), width(cobLabel, size.name))
         )
         // One pixel more than measured: the place beside BG is rounded to whole pixels, and a value one
         // pixel short of its width breaks into two lines
@@ -161,33 +170,45 @@ internal fun iobCobValuesWidth(size: ValueTextSize = valueTextSizes().first()): 
     }
 }
 
-/** The text of the IOB and COB values at one size: the big number, and the name over it. */
+/** The text of the IOB and COB values at one size: the big number, its small unit, and the name over it. */
 @Immutable
-internal data class ValueTextSize(val value: TextStyle, val name: TextStyle)
+internal data class ValueTextSize(val value: TextStyle, val unit: TextStyle, val name: TextStyle)
 
 /**
- * The sizes of the IOB and COB values, from the smallest: the number at 28, 32 or 36 sp, the name at 14 sp
- * with the smallest and 16 sp with the others, but never smaller than its icon beside it. The icon does not
- * shrink with a small font, the name would. The smallest is what the switch under BG is built on
- * ([iobCobValuesWidth]); a larger one is used where it fits, see [largestValueSize]. Not larger than these,
- * so BG stays the biggest number. Shown and measured with the same styles, so the two cannot differ.
+ * The sizes of the IOB and COB values, from the smallest: the number at 28 or 32 sp. The name (14 sp, with a
+ * 16 dp icon) and the unit (as the chip texts) stay the same, quieter than the number. Not 36 sp: with the
+ * small unit it would fit, but testers found the numbers too big already; a larger system font makes them
+ * larger anyway. The smallest is what the switch under BG is built on ([iobCobValuesWidth]); the larger one
+ * is used where it fits, see [largestValueSize]. Shown and measured with the same styles, so the two cannot differ.
  */
 @Composable
-internal fun valueTextSizes(): List<ValueTextSize> {
-    val iconSize = with(LocalDensity.current) { AapsSpacing.chipIconSize.toSp() }
-    fun TextStyle.atLeastIcon(): TextStyle =
-        if (fontSize.value >= iconSize.value) this else copy(fontSize = iconSize, lineHeight = iconSize * NAME_LINE_HEIGHT)
-    return with(MaterialTheme.typography) {
+internal fun valueTextSizes(): List<ValueTextSize> =
+    with(MaterialTheme.typography) {
         listOf(
-            ValueTextSize(headlineMedium.copy(fontWeight = FontWeight.Bold), labelLarge.atLeastIcon()),
-            ValueTextSize(headlineLarge.copy(fontWeight = FontWeight.Bold), titleMedium.atLeastIcon()),
-            ValueTextSize(displaySmall.copy(fontWeight = FontWeight.Bold), titleMedium.atLeastIcon())
+            ValueTextSize(headlineMedium.copy(fontWeight = FontWeight.Bold), bodyMedium, labelLarge),
+            ValueTextSize(headlineLarge.copy(fontWeight = FontWeight.Bold), bodyMedium, labelLarge)
         )
+    }
+
+/**
+ * [value] with its unit small: the number, from its sign or first digit to its last digit, keeps the big
+ * style; the rest - the unit and the space before it, wherever the translation puts them - gets [unit].
+ * Only styled: the text stays exactly as the translation made it.
+ */
+internal fun valueWithSmallUnit(value: String, unit: SpanStyle): AnnotatedString {
+    val firstDigit = value.indexOfFirst { it.isDigit() }
+    if (firstDigit < 0) return AnnotatedString(value)
+    val start = if (firstDigit > 0 && value[firstDigit - 1] in SIGNS) firstDigit - 1 else firstDigit
+    val end = value.indexOfLast { it.isDigit() } + 1
+    return buildAnnotatedString {
+        append(value)
+        if (start > 0) addStyle(unit, 0, start)
+        if (end < value.length) addStyle(unit, end, value.length)
     }
 }
 
-/** The line of a name made as large as its icon: a little higher than the letters, as the theme's lines are. */
-private const val NAME_LINE_HEIGHT = 1.2f
+/** A sign right before the number belongs to it: a negative IOB keeps its minus big. */
+private const val SIGNS = "-−+"
 
 /**
  * The largest of [valueTextSizes] at which the values fit in [available], one above the other or, with
@@ -211,8 +232,8 @@ internal data class RequestLook(val style: TextStyle, val maxLines: Int, val hei
 
 /**
  * The carbs asked for, in the place of the COB icon and name and as high as them ([labelHeight]): at the
- * largest size the theme has at which [text] fits [width] in one line - the name's own size ([nameStyle]),
- * then 16, 14 and 12 sp - and else in two lines at 11 sp, which with a large font are a little higher than
+ * largest size the theme has at which [text] fits [width] in one line - 16 sp, a step above the name, then
+ * 14 and 12 sp, all in the name's line ([nameStyle]) - and else in two lines at 11 sp, which are higher than
  * the name (then both names get that height). Only sizes the screen uses elsewhere, so a long translation
  * gets smaller and not cut, and no new short word is needed. [width] is the place the values are given by
  * the font ([iobCobValuesWidth]), not the live one, so the size changes only with the amount and the language.
@@ -225,8 +246,8 @@ internal fun carbsRequestLook(text: String, width: Dp, labelHeight: Dp, nameStyl
     return remember(text, width, labelHeight, nameStyle, typography, density, measurer) {
         with(density) {
             val available = width.roundToPx()
-            listOf(nameStyle, typography.titleMedium, typography.labelLarge, typography.labelMedium)
-                .map { it.copy(fontWeight = FontWeight.Medium) }
+            listOf(typography.titleMedium, typography.labelLarge, typography.labelMedium)
+                .map { it.copy(fontWeight = FontWeight.Medium, lineHeight = nameStyle.lineHeight) }
                 // Wide enough, and not higher than the name: with a large font a smaller style can have a higher line
                 .firstNotNullOfOrNull { style ->
                     val size = measurer.measure(text, style, softWrap = false, maxLines = 1, density = density).size
@@ -273,7 +294,7 @@ private fun BigValue(
                         // Decorative: the name beside it says the same
                         contentDescription = null,
                         tint = iconColor,
-                        modifier = Modifier.size(AapsSpacing.chipIconSize)
+                        modifier = Modifier.size(AapsSpacing.smallIconSize)
                     )
                     Text(
                         text = label,
@@ -297,7 +318,7 @@ private fun BigValue(
                 }
             }
             Text(
-                text = value,
+                text = valueWithSmallUnit(value, size.unit.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant)),
                 style = size.value,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center

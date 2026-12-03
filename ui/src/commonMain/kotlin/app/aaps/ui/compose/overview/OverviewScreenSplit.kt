@@ -171,6 +171,7 @@ fun OverviewScreenSplit(
                         onTbrChipClick = onTbrChipClick,
                         onIobChipClick = onIobChipClick,
                         commandsAllowed = commandsAllowed,
+                        updateProgress = updateProgressOf(calcProgress),
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = 4.dp,
                         onMenuClick = onCompactMenuClick,
@@ -178,7 +179,7 @@ fun OverviewScreenSplit(
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,
                                 timeAgoText = bgInfoState.timeAgoText,
-                                updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                                updateProgress = updateProgressOf(calcProgress)
                             )
                         }
                     )

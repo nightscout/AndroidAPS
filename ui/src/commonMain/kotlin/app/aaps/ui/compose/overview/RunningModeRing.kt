@@ -2,24 +2,19 @@ package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -32,18 +27,12 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import app.aaps.core.data.model.RM
-import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
-import app.aaps.core.ui.compose.LABEL_MAX_FONT_SCALE
-import app.aaps.core.ui.compose.LimitFontScale
 import app.aaps.core.ui.compose.LocalAapsScale
-import app.aaps.core.ui.compose.navigation.color
-import app.aaps.core.ui.compose.stringResource
-import app.aaps.ui.compose.overview.chips.SceneBadge
 import app.aaps.ui.compose.overview.chips.isStopped
 import app.aaps.ui.compose.overview.chips.toColor
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -51,44 +40,43 @@ import kotlin.math.sin
 /**
  * BG with the running mode around it, as one tap target that opens the running mode.
  *
- * - The mode is an arrow on an outer ring, on the left side of the circle: the trend arrow is drawn at
- *   the top, on the right or at the bottom, never there. The arrow is made of dashes that grow toward
- *   its head and runs up, in the mode's colour. When the loop does not run (suspended, disconnected,
- *   disabled) a pause mark takes the place of the head. An unknown mode has no arrow.
- * - SMB is the small insulin triangle of the old running-mode icon, in the bottom right corner: filled
- *   when SMB runs, only its outline when it is on but not allowed now, none when it is off.
- * - The time left of a temporary mode, and the scene badge when a scene set the mode, sit at the top
- *   left, above the arrow.
+ * The mode is an arrow on an outer ring, on the left side of the circle: the trend is drawn at the top, on
+ * the right or at the bottom, never there. The arrow is made of dashes that grow toward its head and runs
+ * up from below 8 o'clock to about half past 10, in the mode's colour. So long, it bends around BG and its
+ * head points to the top of the circle, not straight up: it reads as going around, not as "BG up". When
+ * the loop does not run (suspended, disconnected, disabled) a pause mark takes the place of the head. An
+ * unknown mode has no arrow. The mode's name, its time left and SMB are in the pill, see [OverviewPill].
  *
- * A screen reader reads BG first, as its own stop, then the mode, SMB, the time left and the scene as one
- * button. BG lies over the button, so a tap on BG reaches the button too.
+ * While the calculation after a new reading runs ([updateProgress]), a light runs along the arrow toward its
+ * head, as far as the calculation has got, in step with the progress ring in BG: the loop is at work. A
+ * stopped loop stays still. Moving means running, and the trend never moves, so the arrow is not taken for it.
+ *
+ * A screen reader reads BG first, as its own stop, then the mode as a button. BG lies over the button, so a
+ * tap on BG reaches the button too.
  *
  * @param modeName the name of the mode, read by a screen reader
- * @param remaining the time left of a temporary mode, e.g. "25 min", or empty
  * @param enabled false where the mode may not be changed from here: then a tap does nothing
+ * @param updateProgress how far the calculation after this reading has got, 0 to 1, or 0 when none runs
  * @param bg the BG circle, drawn in the middle
  */
 @Composable
 internal fun RunningModeRing(
     mode: RM.Mode?,
     modeName: String,
-    remaining: String,
-    sceneManaged: Boolean,
-    smbState: SmbState,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    updateProgress: Float = 0f,
     circleSize: Dp = AapsSpacing.bgCircleSize * LocalAapsScale.current,
     bg: @Composable () -> Unit
 ) {
     val color = mode?.toColor() ?: MaterialTheme.colorScheme.onSurfaceVariant
-    val smbColor = ElementType.INSULIN.color()
     val size = runningModeRingSize(circleSize)
     val unit = circleSize / CIRCLE_UNITS
     val haptic = LocalHapticFeedback.current
     // One group for a screen reader, in which BG comes first
     Box(modifier = modifier.size(size).semantics { isTraversalGroup = true }) {
-        // The button: the arrow, SMB, the time left and the scene, read as one after BG
+        // The button: the arrow, read as the mode after BG
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -103,36 +91,7 @@ internal fun RunningModeRing(
                 .semantics { contentDescription = modeName }
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                if (mode != null) drawModeArrow(color, stopped = mode.isStopped())
-                drawSmbMark(smbState, smbColor)
-            }
-            // Says SMB in words, read in the button after the mode. On the triangle and as large as it: a node with
-            // no size is left out of what a screen reader gets.
-            val smbDescription = when (smbState) {
-                SmbState.OFF     -> null
-                SmbState.ON      -> stringResource(CoreUiStrings.smb_shortname)
-                SmbState.BLOCKED -> stringResource(CoreUiStrings.smb_not_allowed_now)
-            }
-            if (smbDescription != null) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = unit * (LEFT_UNITS + CIRCLE_UNITS - SMB_SIZE), y = unit * (TOP_UNITS + CIRCLE_UNITS - SMB_SIZE))
-                        .size(unit * SMB_SIZE)
-                        .semantics { contentDescription = smbDescription }
-                )
-            }
-            if (remaining.isNotEmpty() || sceneManaged) {
-                // In the free corner above the arrow. Not larger than a label: a larger one would reach the ring.
-                LimitFontScale(LABEL_MAX_FONT_SCALE) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.extraSmall),
-                        modifier = Modifier.align(Alignment.TopStart)
-                    ) {
-                        if (remaining.isNotEmpty()) Text(text = remaining, style = MaterialTheme.typography.labelMedium, color = color)
-                        if (sceneManaged) SceneBadge()
-                    }
-                }
+                if (mode != null) drawModeArrow(color, stopped = mode.isStopped(), progress = updateProgress)
             }
         }
         // The circle where the ring is drawn around it. BG brings its own padding, so it is centred on that
@@ -180,7 +139,7 @@ internal fun arrowDashes(): List<ArrowDash> {
     while (ARROW_END - angle > MIN_DASH) {
         val t = (angle - ARROW_START) / span
         val end = min(angle + 3f + 5f * t, ARROW_END)
-        dashes += ArrowDash(startAngle = angle, sweepAngle = end - angle, width = 1f + 4f * t, alpha = 0.35f + 0.65f * t)
+        dashes += ArrowDash(startAngle = angle, sweepAngle = end - angle, width = 1f + DASH_GROWTH * t, alpha = 0.35f + 0.65f * t)
         angle = end + 4f - 2.5f * t
     }
     return dashes
@@ -193,9 +152,17 @@ private val DrawScope.unit: Float get() = size.width / RING_WIDTH_UNITS
 private val DrawScope.circleCenter: Offset
     get() = Offset((LEFT_UNITS + CIRCLE_UNITS / 2) * unit, (TOP_UNITS + CIRCLE_UNITS / 2) * unit)
 
-private fun DrawScope.drawModeArrow(color: Color, stopped: Boolean) {
+/**
+ * How strong the light is on a dash whose middle is [at] along the arrow (0 at the tail, 1 at the head)
+ * while the calculation has got to [progress]: full where it is, fading out over [LIGHT_REACH] each way.
+ */
+internal fun lightOn(at: Float, progress: Float): Float =
+    if (progress <= 0f || progress >= 1f) 0f else (1f - abs(at - progress) / LIGHT_REACH).coerceAtLeast(0f)
+
+private fun DrawScope.drawModeArrow(color: Color, stopped: Boolean, progress: Float) {
     val radius = ARROW_RADIUS * unit
     val topLeft = Offset(circleCenter.x - radius, circleCenter.y - radius)
+    val span = ARROW_END - ARROW_START
     for (dash in arrowDashes()) {
         drawArc(
             color = color.copy(alpha = color.alpha * dash.alpha),
@@ -206,6 +173,19 @@ private fun DrawScope.drawModeArrow(color: Color, stopped: Boolean) {
             size = Size(2 * radius, 2 * radius),
             style = Stroke(width = dash.width * unit)
         )
+        // The light: the dash at full strength and a little thicker, a stopped loop has none
+        val light = if (stopped) 0f else lightOn((dash.startAngle + dash.sweepAngle / 2 - ARROW_START) / span, progress)
+        if (light > 0f) {
+            drawArc(
+                color = color.copy(alpha = color.alpha * light),
+                startAngle = dash.startAngle,
+                sweepAngle = dash.sweepAngle,
+                useCenter = false,
+                topLeft = topLeft,
+                size = Size(2 * radius, 2 * radius),
+                style = Stroke(width = (dash.width + LIGHT_EXTRA_WIDTH) * unit, cap = StrokeCap.Round)
+            )
+        }
     }
     if (stopped) {
         // Two short bars across the ring just after the end, like a pause sign
@@ -239,23 +219,6 @@ private fun DrawScope.drawModeArrow(color: Color, stopped: Boolean) {
     }
 }
 
-/** The SMB triangle, pointing up, in the bottom right corner of the circle's square, its bottom level with the circle's bottom. */
-private fun DrawScope.drawSmbMark(state: SmbState, color: Color) {
-    if (state == SmbState.OFF) return
-    val half = SMB_SIZE / 2 * unit
-    val edge = CIRCLE_UNITS / 2 * unit
-    val cx = circleCenter.x + edge - half
-    val cy = circleCenter.y + edge - half
-    val path = Path().apply {
-        moveTo(cx, cy - half)
-        lineTo(cx + half, cy + half)
-        lineTo(cx - half, cy + half)
-        close()
-    }
-    if (state == SmbState.ON) drawPath(path, color)
-    else drawPath(path, color, style = Stroke(width = SMB_OUTLINE * unit, join = StrokeJoin.Round))
-}
-
 private fun DrawScope.pointAt(angle: Float, radius: Float): Offset {
     val rad = angle / 180.0 * PI
     return Offset(circleCenter.x + radius * cos(rad).toFloat(), circleCenter.y + radius * sin(rad).toFloat())
@@ -266,10 +229,13 @@ private fun DrawScope.pointAt(angle: Float, radius: Float): Offset {
 /** The BG circle across. */
 private const val CIRCLE_UNITS = 126f
 
-/** Room left of the circle: the arrow, its head and the pause mark reach about 15 out. */
+/** Room left of the circle: the arrow reaches about 15 out of it at 9 o'clock. */
 private const val LEFT_UNITS = 19f
 
-/** Room on the other sides: the trend arrow reaches about 7 out of the circle at the top, the right and the bottom. */
+/**
+ * Room on the other sides: the trend's point reaches 8 out of the circle at the top, the right and the bottom.
+ * At the top left the arrow's head and the pause mark stay inside it too.
+ */
 private const val EDGE_UNITS = 8f
 private const val TOP_UNITS = EDGE_UNITS
 
@@ -277,26 +243,30 @@ private const val TOP_UNITS = EDGE_UNITS
 private const val RING_WIDTH_UNITS = LEFT_UNITS + CIRCLE_UNITS + EDGE_UNITS
 private const val RING_HEIGHT_UNITS = TOP_UNITS + CIRCLE_UNITS + EDGE_UNITS
 
-/** The arrow's ring, about 8 dp outside the BG ring. */
-private const val ARROW_RADIUS = 74f
+/** The arrow's ring, about 14 dp outside the BG ring: away from the trend's point, which reaches 8 out. */
+private const val ARROW_RADIUS = 77f
 
-/** How far left of the circle's centre the arrow reaches: the outer corner of its head. */
+/** How far left of the circle's centre the arrow reaches: its dashes at 9 o'clock, about half their width out. */
 private const val ARROW_REACH = 78f
 
-/** From a little below 8 o'clock up to a little above 9 o'clock. */
+/** From a little below 8 o'clock up to about half past 10. */
 private const val ARROW_START = 125f
-private const val ARROW_END = 195f
+private const val ARROW_END = 228f
 
 /** A last piece shorter than this is left out. */
 private const val MIN_DASH = 2f
 
-private const val HEAD_LENGTH = 10f
-private const val HEAD_HALF_WIDTH = 6.5f
+/** How much thicker than 1 the dashes get toward the head: thin, so the arrow stays lighter than BG and the trend. */
+private const val DASH_GROWTH = 2.5f
 
-private val PAUSE_ANGLES = listOf(ARROW_END + 6f, ARROW_END + 13f)
-private const val PAUSE_HALF_LENGTH = 6f
-private const val PAUSE_WIDTH = 3.5f
+private const val HEAD_LENGTH = 9f
+private const val HEAD_HALF_WIDTH = 5.5f
 
-/** As the triangle on the old running-mode chip, 13 dp. */
-private const val SMB_SIZE = 13f
-private const val SMB_OUTLINE = 1.5f
+/** The pause mark: two short bars across the ring after the end, inside the room at the top left. */
+private val PAUSE_ANGLES = listOf(ARROW_END + 5f, ARROW_END + 10f)
+private const val PAUSE_HALF_LENGTH = 5f
+private const val PAUSE_WIDTH = 3f
+
+/** The light while the calculation runs: how far along the arrow it fades out, and how much thicker the lit dashes get. */
+private const val LIGHT_REACH = 0.15f
+private const val LIGHT_EXTRA_WIDTH = 1.5f
