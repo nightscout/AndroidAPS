@@ -14,6 +14,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.configuration.Constants
@@ -77,28 +80,22 @@ private const val BASAL_TOP_OF_LOW_MARK = 0.6
 private const val METER_LINE_ALPHA = 0.5f
 
 /**
- * Width of the soft bands at the target, the LOW and the HIGH value. A value that means something is a
- * band, wide and faint like a highlighter stroke, and the grid is the only thin line. As thin lines they
- * all looked like the grid, and the graph read as one table of lines. Dashed, next to the dots of the
- * readings and the predictions, the LOW and HIGH lines read as more data.
+ * Width of the soft band at the target. A value that means something is a band, wide and faint like a
+ * highlighter stroke, and the grid is the only thin line: as a thin line the target looked like the grid.
  */
 private val BAND_WIDTH = 4.dp
 
 /** The target band: grey, with no core line, which would look like the grid again. */
 private const val TARGET_BAND_ALPHA = 0.2f
 
-/** The LOW and HIGH bands, in the colour of the readings beyond them. Their colour comes from the core, see [RANGE_CORE_ALPHA]. */
-private const val RANGE_BAND_ALPHA = 0.2f
+/** Strength of the green area between LOW and HIGH in its middle, the same as in 4.0.0. */
+private const val IN_RANGE_AREA_ALPHA = 0.2f
 
-/**
- * The thin core line in the middle of the LOW and HIGH bands, like a pen line in a highlighter stroke. Faint
- * yellow turns olive and faint red turns brown on the dark background, so the clean colour and the exact
- * value come from this line, and the band only gives the form.
- */
-private const val RANGE_CORE_ALPHA = 0.6f
+/** Strength of the green at the LOW and the HIGH edge of the in-range area: a slight fade, not to nothing. */
+private const val IN_RANGE_EDGE_ALPHA = 0.1f
 
-/** Width of the core line of the LOW and HIGH bands, see [RANGE_CORE_ALPHA]. */
-private val RANGE_CORE_WIDTH = 0.5.dp
+/** Share of the in-range area, at its top and at its bottom, over which the green fades to [IN_RANGE_EDGE_ALPHA]. */
+private const val IN_RANGE_EDGE_SHARE = 0.25f
 
 /** Series identifiers */
 private const val SERIES_REGULAR = "regular"
@@ -209,6 +206,8 @@ fun BgGraphCompose(
     visibleTimeRange: Pair<Long, Long>? = null,
     /** Press and hold to see the values at a reading. Null turns it off. */
     inspect: GraphInspectState? = null,
+    /** The size of what lies over the top right corner of the graph (the edit button). No amount is put under it. */
+    topEndCover: DpSize = DpSize.Zero,
     modifier: Modifier = Modifier
 ) {
     val dateUtil = LocalDateUtil.current
@@ -241,9 +240,11 @@ fun BgGraphCompose(
 
     // Colors from theme (stable - won't change)
     val regularColor = AapsTheme.generalColors.originalBgValue
-    val lowColor = AapsTheme.generalColors.graphBgLow
-    val inRangeColor = AapsTheme.generalColors.graphBgInRange
-    val highColor = AapsTheme.generalColors.graphBgHigh
+    // The readings have the colours of the BG circle, so a dot and the big number match. The in-range area
+    // is in the in-range green.
+    val lowColor = AapsTheme.generalColors.bgLow
+    val inRangeColor = AapsTheme.generalColors.bgInRange
+    val highColor = AapsTheme.generalColors.bgHigh
     // Neutral, so it does not read as a second range next to the LOW and HIGH bands
     val targetLineColor = MaterialTheme.colorScheme.onSurfaceVariant
     val activityColor = AapsTheme.elementColors.activity
@@ -398,28 +399,20 @@ fun BgGraphCompose(
     }
 
     // =========================================================================
-    // Reference bands (layer 1) — the target, LOW and HIGH on the start (BG) axis
+    // Target band (layer 1) on the start (BG) axis
     // =========================================================================
 
-    // A soft band at each value that means something: the target in grey, LOW and HIGH in the colour of the
-    // readings beyond them, as Trio draws its lines, so a band also says which side is bad. LOW and HIGH get a
-    // thin core line in that colour. Only the edges of the range: a filled area between LOW and HIGH tinted
-    // every reading and marker inside it. A layer and not a decoration: the layers are drawn after the grid,
-    // and this one before BG, so the grid passes behind the bands and the readings stay on top of them.
-    // The order of the lines is the order of the series in submitBgModel.
-    val bandLines = remember(targetLineColor, lowColor, highColor) {
-        fun band(color: Color, alpha: Float, width: Dp) = LineCartesianLayer.Line(
-            fill = LineCartesianLayer.LineFill.single(Fill(color.copy(alpha = alpha))),
-            stroke = LineCartesianLayer.LineStroke.Continuous(thickness = width),
-            areaFill = null,
-            interpolator = Square
-        )
+    // A soft grey band at the target. A layer and not a decoration: the layers are drawn after the grid, and this
+    // one before BG, so the grid passes behind the band and the readings stay on top of it. LOW and HIGH have no
+    // band or line: they are the edges of the green in-range area, see InRangeArea.
+    val bandLines = remember(targetLineColor) {
         listOf(
-            band(targetLineColor, TARGET_BAND_ALPHA, BAND_WIDTH),
-            band(lowColor, RANGE_BAND_ALPHA, BAND_WIDTH),
-            band(highColor, RANGE_BAND_ALPHA, BAND_WIDTH),
-            band(lowColor, RANGE_CORE_ALPHA, RANGE_CORE_WIDTH),
-            band(highColor, RANGE_CORE_ALPHA, RANGE_CORE_WIDTH)
+            LineCartesianLayer.Line(
+                fill = LineCartesianLayer.LineFill.single(Fill(targetLineColor.copy(alpha = TARGET_BAND_ALPHA))),
+                stroke = LineCartesianLayer.LineStroke.Continuous(thickness = BAND_WIDTH),
+                areaFill = null,
+                interpolator = Square
+            )
         )
     }
 
@@ -532,13 +525,19 @@ fun BgGraphCompose(
     // The amount at each treatment marker: insulin above it, carbs below it. A measured glucose value
     // gets its value beside it and a line to the sensor curve
     val decimalFormatter = LocalDecimalFormatter.current
-    val treatmentLabels = remember(insulinColor, carbsColor, bgCheckColor, decimalFormatter, profileUtil) {
-        TreatmentLabels(insulinColor, carbsColor, bgCheckColor, decimalFormatter) { value ->
+    val treatmentLabels = remember(insulinColor, carbsColor, bgCheckColor, decimalFormatter, profileUtil, topEndCover) {
+        TreatmentLabels(insulinColor, carbsColor, bgCheckColor, decimalFormatter, topEndCover) { value ->
             profileUtil.fromMgdlToStringInUnits(profileUtil.convertToMgdl(value, profileUtil.units))
         }
     }
-    val decorations = remember(nowLine, clockChanges, treatmentLabels, inspectLine) {
-        listOfNotNull(nowLine, clockChanges, treatmentLabels, inspectLine)
+    // The range between LOW and HIGH as a green area, as in 4.0.0, a little weaker at its edges
+    val lowMark = chartConfig.lowMark
+    val highMark = chartConfig.highMark
+    val inRangeArea = remember(lowMark, highMark, inRangeColor) {
+        InRangeArea(low = lowMark, high = highMark, color = inRangeColor)
+    }
+    val decorations = remember(inRangeArea, nowLine, clockChanges, treatmentLabels, inspectLine) {
+        listOfNotNull(inRangeArea, nowLine, clockChanges, treatmentLabels, inspectLine)
     }
 
     // =========================================================================
@@ -560,7 +559,7 @@ fun BgGraphCompose(
                 rangeProvider = startAxisRangeProvider,
                 verticalAxisPosition = Axis.Position.Vertical.Start
             ),
-            // Layer 1: Target, LOW and HIGH bands (start axis — shares BG Y-axis range; before BG, so under it)
+            // Layer 1: Target band (start axis — shares BG Y-axis range; before BG, so under it)
             rememberLineCartesianLayer(
                 lineProvider = LineCartesianLayer.LineProvider.series(bandLines),
                 rangeProvider = startAxisRangeProvider,
@@ -597,8 +596,8 @@ fun BgGraphCompose(
                     minWidth = TextComponent.MinWidth.fixed(30.dp)
                 ),
                 // A dotted grid at every label, as on the graphs below, so the labels line up with something
-                // (see rememberGridLine). The target, LOW and HIGH are soft bands (BAND_WIDTH), so the grid
-                // passes behind them and is not mistaken for them. No axis line and no ticks: the default
+                // (see rememberGridLine). The target is a soft band (BAND_WIDTH), so the grid passes behind
+                // it and is not mistaken for it. No axis line and no ticks: the default
                 // near-white line was the strongest line on the graph that is not data. The same on every
                 // graph, so the hour lines stay aligned (Vico counts the tick and the line in the axis width
                 // only when they exist).
@@ -763,8 +762,7 @@ private suspend fun submitBgModel(
             }
         }
 
-        // Block 2 → Target, LOW and HIGH bands (layer 1, start axis), in the order of bandLines: the target,
-        // the LOW and the HIGH band, then the LOW and the HIGH core line over them
+        // Block 2 → Target band (layer 1, start axis)
         lineModel {
             if (input.targetData.targets.size >= 2) {
                 val pts = input.targetData.targets
@@ -774,10 +772,6 @@ private suspend fun submitBgModel(
             } else {
                 // Dummy series - invisible at y=0
                 series(x = listOf(0.0, 1.0), y = listOf(0.0, 0.0))
-            }
-            val fullWidth = listOf(0.0, input.maxX)
-            for (value in listOf(chartConfig.lowMark, chartConfig.highMark, chartConfig.lowMark, chartConfig.highMark)) {
-                series(x = fullWidth, y = listOf(value, value))
             }
         }
 
@@ -918,14 +912,56 @@ private fun createMarkerLine(color: Color, shapeOf: (tipInset: Float) -> Shape, 
 }
 
 /**
+ * The range between LOW and HIGH as a green area under the readings, as in 4.0.0. Near the LOW and the HIGH
+ * edge the green gets a little weaker, with no line drawn at either. Where the graph cuts the range off, the
+ * fade stays at its values: the gradient always spans the whole range.
+ */
+private data class InRangeArea(
+    private val low: Double,
+    private val high: Double,
+    private val color: Color
+) : Decoration {
+
+    override fun drawUnderLayers(context: CartesianDrawingContext) {
+        with(context) {
+            val yRange = ranges.getYRange(Axis.Position.Vertical.Start)
+            if (yRange.length == 0.0) return
+            fun canvasY(value: Double): Float =
+                layerBounds.bottom - ((value - yRange.minY) / yRange.length).toFloat() * layerBounds.height
+            val top = canvasY(high)
+            val bottom = canvasY(low)
+            if (bottom <= top) return
+            val brush = Brush.verticalGradient(
+                0f to color.copy(alpha = IN_RANGE_EDGE_ALPHA),
+                IN_RANGE_EDGE_SHARE to color.copy(alpha = IN_RANGE_AREA_ALPHA),
+                1f - IN_RANGE_EDGE_SHARE to color.copy(alpha = IN_RANGE_AREA_ALPHA),
+                1f to color.copy(alpha = IN_RANGE_EDGE_ALPHA),
+                startY = top,
+                endY = bottom
+            )
+            val visibleTop = top.coerceIn(layerBounds.top, layerBounds.bottom)
+            val visibleBottom = bottom.coerceIn(layerBounds.top, layerBounds.bottom)
+            if (visibleBottom <= visibleTop) return
+            mutableDrawScope.drawRect(
+                brush = brush,
+                topLeft = Offset(layerBounds.left, visibleTop),
+                size = Size(layerBounds.width, visibleBottom - visibleTop)
+            )
+        }
+    }
+}
+
+/**
  * The amount at each treatment marker: the insulin above its marker and the carbs below theirs, so
- * the text sits on the side away from the reading. A measured glucose value (calibration, BG check)
+ * the text sits on the side away from the reading. An amount with no room there is not drawn, see
+ * `drawLabel` in [drawOverLayers]. A measured glucose value (calibration, BG check)
  * gets its value beside its icon, and a dotted line to the sensor curve at the same moment, so the
  * length of the line shows how far the sensor is off.
  *
  * Drawn here and not as a Vico data label: a data label shows the point's y value, and on this graph
  * that is the glucose the marker sits at, not the amount.
  *
+ * @param topEndCover the size of what lies over the top right corner of the graph (the edit button)
  * @param formatGlucose a measured value, given in the user's units, as text with the user's decimals
  */
 private class TreatmentLabels(
@@ -933,6 +969,7 @@ private class TreatmentLabels(
     carbsColor: Color,
     private val measuredColor: Color,
     private val decimalFormatter: DecimalFormatter,
+    private val topEndCover: DpSize,
     private val formatGlucose: (Double) -> String
 ) : Decoration {
 
@@ -975,16 +1012,25 @@ private class TreatmentLabels(
             fun halfBox(tier: MarkerTier): Float = ((tier.markerSize + MARKER_TIP_GAP * 2) / 2).pixels
             val air = AapsSpacing.extraSmall.pixels
 
-            // The label goes on the far side of the marker from the reading. Where that does not fit
-            // inside the graph (a bolus near the top, a carb marker near the bottom) it goes beside the
-            // marker instead, so it never covers the edit button above the graph or the time labels
-            // below it. A label that would cover one already drawn is left out: the larger amounts are
-            // drawn first, so the smaller one gives way. Its amount is still in the inspect pill.
-            val placed = mutableListOf<Rect>()
+            // The label goes on the far side of the marker from the reading, in line with it, or it is
+            // left out. It is never put beside the marker: with several markers close together, a
+            // label beside one stands right over or under the next one and is read as that one's
+            // amount. Upwards a label may go past the top of the plot, as far as the top of the graph.
+            // Downwards it stops at the plot, so it never covers the time labels. A label that would
+            // cover one already drawn is left out too: the larger amounts are drawn first, so the
+            // smaller one gives way. An amount that is left out is still in the inspect pill.
+            // The corner under the edit button counts as taken from the start (an empty box when
+            // nothing lies over the corner).
+            val placed = mutableListOf(
+                Rect(canvasSize.width - topEndCover.width.pixels, 0f, canvasSize.width, topEndCover.height.pixels)
+            )
             fun fits(box: Rect): Boolean =
-                box.top >= layerBounds.top && box.bottom <= layerBounds.bottom &&
+                box.top >= 0f && box.bottom <= layerBounds.bottom &&
                     box.left >= layerBounds.left && box.right <= layerBounds.right &&
                     placed.none { it.overlaps(box) }
+            // First with the usual air to the marker, then right against the marker box. The text has
+            // some air of its own, and close to its marker is better than not drawn.
+            val endGaps = floatArrayOf(air, 0f)
             fun drawLabel(label: TextComponent, text: String, marker: TreatmentMarker, above: Boolean) {
                 val x = canvasX(marker.x)
                 if (x < layerBounds.left || x > layerBounds.right) return
@@ -992,22 +1038,15 @@ private class TreatmentLabels(
                 val height = label.getHeight(context, text)
                 val reading = canvasY(marker.y)
                 val half = halfBox(marker.tier)
-                // On the far side of the marker
-                val edgeY = if (above) reading - half - air else reading + half + air
-                val endTop = if (above) edgeY - height else edgeY
-                val endBox = Rect(x - width / 2, endTop, x + width / 2, endTop + height)
-                if (fits(endBox)) {
-                    placed += endBox
-                    label.draw(context, text, x, edgeY, verticalPosition = if (above) Position.Vertical.Top else Position.Vertical.Bottom)
-                    return
-                }
-                // Beside the marker, at the height of its middle
-                val centerY = if (above) reading - half / 2 else reading + half / 2
-                val sideX = x + half + air
-                val sideBox = Rect(sideX, centerY - height / 2, sideX + width, centerY + height / 2)
-                if (fits(sideBox)) {
-                    placed += sideBox
-                    label.draw(context, text, sideX, centerY, horizontalPosition = Position.Horizontal.End)
+                for (gap in endGaps) {
+                    val edgeY = if (above) reading - half - gap else reading + half + gap
+                    val endTop = if (above) edgeY - height else edgeY
+                    val endBox = Rect(x - width / 2, endTop, x + width / 2, endTop + height)
+                    if (fits(endBox)) {
+                        placed += endBox
+                        label.draw(context, text, x, edgeY, verticalPosition = if (above) Position.Vertical.Top else Position.Vertical.Bottom)
+                        return
+                    }
                 }
             }
             // A measured value first: it is a glucose value, the strongest kind of mark on this graph.

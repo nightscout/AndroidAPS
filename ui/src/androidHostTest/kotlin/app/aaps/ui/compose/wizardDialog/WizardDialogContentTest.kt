@@ -2,13 +2,17 @@ package app.aaps.ui.compose.wizardDialog
 
 import android.content.Context
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -29,9 +33,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.ui.UiStringIds
+import app.aaps.ui.compose.testing.textProblems
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Rule
@@ -226,6 +233,29 @@ class WizardDialogContentTest {
         checkPercentageButtonPositions(expanded = false, atBottom = true)
     }
 
+    /**
+     * No text of the calculator is broken or cut at a phone width, up to the largest font. At font 2.0
+     * "Correction:" broke before its colon beside its plus and minus buttons; now the buttons go under it.
+     */
+    @Test
+    @Config(qualifiers = "w900dp-h1800dp")
+    fun nothingIsBrokenAtAnyPhoneWidthOrFont() {
+        var window by mutableStateOf(320 to 1f)
+        setWizard(
+            uiState = { loaded().copy(hasResult = true, calculationExpanded = true, totalInsulin = 1.0, insulinFromCorrection = 0.5) },
+            window = { window }
+        )
+        val problems = mutableListOf<String>()
+        for (fontScale in listOf(1f, 1.3f, 2f)) {
+            for (widthDp in 320..480 step 80) {
+                window = widthDp to fontScale
+                compose.waitForIdle()
+                problems += compose.textProblems("$widthDp dp, font $fontScale")
+            }
+        }
+        assertThat(problems).isEmpty()
+    }
+
     private fun checkPercentageButtonPositions(expanded: Boolean, atBottom: Boolean = false) {
         var state by mutableStateOf(
             loaded().copy(hasResult = true, calculationExpanded = true, totalInsulin = 1.0, showNotes = !atBottom, simpleMode = atBottom)
@@ -302,49 +332,72 @@ class WizardDialogContentTest {
             forcedRecordOnly = forcedRecordOnly
         )
 
-    /** [uiState] is read inside the composition, so a test can change the state after the first frame. */
+    /**
+     * [uiState] is read inside the composition, so a test can change the state after the first frame.
+     * [window], when given, is the width in dp and the system font scale, read the same way.
+     */
     private fun setWizard(
         uiState: () -> WizardDialogUiState,
         onNavigateBack: () -> Unit = {},
         onProfileSelect: (Int) -> Unit = {},
         onPercentageChange: (Double) -> Unit = {},
-        onDirectCorrectionChange: (Double) -> Unit = {}
+        onDirectCorrectionChange: (Double) -> Unit = {},
+        window: (() -> Pair<Int, Float>)? = null
     ) {
         compose.setContent {
-            MaterialTheme {
-                val state = uiState()
-                Box(Modifier.onGloballyPositioned(remember(state) { { onLayout?.invoke() } })) {
-                    WizardDialogContent(
-                        uiState = state,
-                        decimalFormatter = decimalFormatter,
-                        unitsLabel = UNITS,
-                        onBgChange = {},
-                        onCarbsChange = {},
-                        onAddCarbs = {},
-                        onCarbsTypeChange = {},
-                        onPercentageChange = onPercentageChange,
-                        onDirectCorrectionChange = onDirectCorrectionChange,
-                        onCarbTimeChange = {},
-                        onNotesChange = {},
-                        onProfileSelect = onProfileSelect,
-                        onBgToggle = {},
-                        onTTToggle = {},
-                        onTrendToggle = {},
-                        onIOBToggle = {},
-                        onCOBToggle = {},
-                        onAlarmToggle = {},
-                        onCalculationExpandToggle = {},
-                        onNavigateBack = onNavigateBack,
-                        onConfirmClick = {},
-                        onSettingsClick = {}
-                    )
+            val size = window?.invoke()
+            if (size == null) wizard(uiState, onNavigateBack, onProfileSelect, onPercentageChange, onDirectCorrectionChange)
+            else CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, size.second)) {
+                Box(Modifier.requiredSize(size.first.dp, WINDOW_HEIGHT)) {
+                    wizard(uiState, onNavigateBack, onProfileSelect, onPercentageChange, onDirectCorrectionChange)
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun wizard(
+        uiState: () -> WizardDialogUiState,
+        onNavigateBack: () -> Unit,
+        onProfileSelect: (Int) -> Unit,
+        onPercentageChange: (Double) -> Unit,
+        onDirectCorrectionChange: (Double) -> Unit
+    ) {
+        MaterialTheme {
+            val state = uiState()
+            Box(Modifier.onGloballyPositioned(remember(state) { { onLayout?.invoke() } })) {
+                WizardDialogContent(
+                    uiState = state,
+                    decimalFormatter = decimalFormatter,
+                    unitsLabel = UNITS,
+                    onBgChange = {},
+                    onCarbsChange = {},
+                    onAddCarbs = {},
+                    onCarbsTypeChange = {},
+                    onPercentageChange = onPercentageChange,
+                    onDirectCorrectionChange = onDirectCorrectionChange,
+                    onCarbTimeChange = {},
+                    onNotesChange = {},
+                    onProfileSelect = onProfileSelect,
+                    onBgToggle = {},
+                    onTTToggle = {},
+                    onTrendToggle = {},
+                    onIOBToggle = {},
+                    onCOBToggle = {},
+                    onAlarmToggle = {},
+                    onCalculationExpandToggle = {},
+                    onNavigateBack = onNavigateBack,
+                    onConfirmClick = {},
+                    onSettingsClick = {}
+                )
             }
         }
     }
 
     private companion object {
 
+        /** Taller than the calculator at any width and font here, so the whole of it is laid out */
+        val WINDOW_HEIGHT = 1700.dp
         const val UNITS = "mg/dl"
         const val DAY = "Day"
         const val NIGHT = "Night"
