@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 
 class DanaRsPacketHistoryBolusTest : DanaRSTestBase() {
 
@@ -34,7 +34,7 @@ class DanaRsPacketHistoryBolusTest : DanaRSTestBase() {
     @Test fun olderPumpSendsOneRecordPerPacket() {
         packet().handleMessage(header + bolusRecord(8, 0, 50))
 
-        verify(danaHistoryRecordDao, times(1)).createOrUpdate(any())
+        verifyBlocking(danaHistoryRecordDao, times(1)) { createOrUpdate(any()) }
     }
 
     @Test fun danaI2BulkPacketStoresEveryRecord() {
@@ -44,7 +44,7 @@ class DanaRsPacketHistoryBolusTest : DanaRSTestBase() {
 
         packet.handleMessage(header + records)
 
-        verify(danaHistoryRecordDao, times(20)).createOrUpdate(any())
+        verifyBlocking(danaHistoryRecordDao, times(20)) { createOrUpdate(any()) }
         assertThat(packet.done).isFalse()
     }
 

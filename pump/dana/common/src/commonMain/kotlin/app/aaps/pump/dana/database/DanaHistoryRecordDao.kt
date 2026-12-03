@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
+/** Every function is suspend: Room on iOS takes no blocking DAO function. */
 @Dao
 abstract class DanaHistoryRecordDao {
 
@@ -12,9 +13,9 @@ abstract class DanaHistoryRecordDao {
     abstract suspend fun allFromByType(timestamp: Long, type: Byte): List<DanaHistoryRecord>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract fun createOrUpdate(danaHistoryRecord: DanaHistoryRecord)
+    abstract suspend fun createOrUpdate(danaHistoryRecord: DanaHistoryRecord)
 
     /** Deletes every record. The history database has only this table, so this clears the database. */
     @Query("DELETE FROM $TABLE_DANA_HISTORY")
-    abstract fun deleteAll()
+    abstract suspend fun deleteAll()
 }

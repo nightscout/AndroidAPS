@@ -414,6 +414,21 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
   becomes `encodeToByteArray()`, and `"%02X".format(b)` a helper:
   `(b.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')`.
 
+A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `DanaHistoryDatabase` in
+`:pump:dana:common`:
+
+- The `@Database` class goes to commonMain with `@ConstructedBy(XxxConstructor::class)` and an
+  `@Suppress("NO_ACTUAL_FOR_EXPECT") internal expect object XxxConstructor : RoomDatabaseConstructor<Xxx>`. Room writes
+  the actual.
+- Room's processor runs for every target: `kspAndroid`, `kspIosArm64`, `kspIosSimulatorArm64` and `kspJvm`. A target
+  without it still compiles and fails only when the database is first opened.
+- Every DAO function is `suspend` or returns a `Flow`: Room on iOS takes no blocking DAO function. A caller that is not
+  suspend wraps the call in `runBlocking`, as the Dana history packets do, when it already runs off the main thread.
+  The tests then stub with `stub { onBlocking { f(any()) } doAnswer { ... } }` and check with `verifyBlocking`.
+
+Opening the file (`Room.databaseBuilder`) stays per platform. The entities and the schema do not change, so the
+Android file and its data are kept.
+
 ### RxJava to coroutines
 
 RxJava has no Kotlin/Native artifact, so a module that uses it must move to coroutines first. The Carelevo driver

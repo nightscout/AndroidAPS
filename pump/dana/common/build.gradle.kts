@@ -39,8 +39,8 @@ kotlin {
                 implementation(project(":core:ui"))
 
                 implementation(libs.kotlinx.datetime)
-                // The history records. The entities and the DAO are common; the database class is Android only, and
-                // so is Room's processor (kspAndroid below): no other platform runs a Dana pump yet.
+                // The history records. The entities, the DAO and the database class are common; each platform opens
+                // its own file (Android: DanaHistoryBindings).
                 api(libs.androidx.room.runtime)
 
                 implementation(libs.jetbrains.compose.runtime)
@@ -85,5 +85,10 @@ kotlin {
 }
 
 dependencies {
+    // Room writes the database's constructor for each target the class is compiled for. A target without the
+    // processor still compiles, and fails only when the database is first opened (see database/impl).
     add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+    add("kspJvm", libs.androidx.room.compiler)
 }

@@ -257,10 +257,10 @@ abstract class DanaRSPacketHistory internal constructor(
                 aapsLogger.debug(LTag.PUMPCOMM, "History packet: " + recordCode + " Date: " + dateUtil.dateAndTimeString(datetimewihtsec) + " Code: " + historyCode + " Value: " + value)
             }
         }
-        danaHistoryRecordDao.createOrUpdate(danaRHistoryRecord)
-        //If it is a TDD, store it for stats also.
-        if (danaRHistoryRecord.code == RecordTypes.RECORD_TYPE_DAILY) {
-            runBlocking {
+        runBlocking {
+            danaHistoryRecordDao.createOrUpdate(danaRHistoryRecord)
+            //If it is a TDD, store it for stats also.
+            if (danaRHistoryRecord.code == RecordTypes.RECORD_TYPE_DAILY) {
                 pumpSync.createOrUpdateTotalDailyDose(
                     timestamp = danaRHistoryRecord.timestamp,
                     bolusAmount = danaRHistoryRecord.dailyBolus,

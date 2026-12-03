@@ -30,6 +30,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 @Suppress("SpellCheckingInspection")
@@ -424,7 +425,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
     @Test
     fun clearAllTablesEmptiesTheHistory() {
         danaRSPlugin.clearAllTables()
-        verify(danaHistoryRecordDao).deleteAll()
+        verifyBlocking(danaHistoryRecordDao) { deleteAll() }
     }
 
     @BeforeEach

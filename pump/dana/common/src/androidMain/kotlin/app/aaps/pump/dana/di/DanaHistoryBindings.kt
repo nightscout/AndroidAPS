@@ -1,6 +1,7 @@
 package app.aaps.pump.dana.di
 
 import android.content.Context
+import androidx.room.Room
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import dev.zacsweers.metro.AppScope
@@ -23,7 +24,10 @@ object DanaHistoryBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideDatabase(context: Context): DanaHistoryDatabase = DanaHistoryDatabase.build(context)
+    fun provideDatabase(context: Context): DanaHistoryDatabase =
+        Room.databaseBuilder(context.applicationContext, DanaHistoryDatabase::class.java, DanaHistoryDatabase.FILE_NAME)
+            .fallbackToDestructiveMigration(false)
+            .build()
 
     @Provides
     @SingleIn(AppScope::class)

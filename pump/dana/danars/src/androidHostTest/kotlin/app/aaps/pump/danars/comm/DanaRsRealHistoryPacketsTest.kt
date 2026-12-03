@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
-import org.mockito.kotlin.whenever
+import org.mockito.kotlin.stub
 import java.time.Instant
 
 /**
@@ -33,7 +33,7 @@ class DanaRsRealHistoryPacketsTest : DanaRSTestBase() {
     @BeforeEach
     fun prepareHistory() {
         danaPump.hwModel = 0x0B
-        doAnswer { stored += (it.arguments[0] as DanaHistoryRecord).copy() }.whenever(danaHistoryRecordDao).createOrUpdate(any())
+        danaHistoryRecordDao.stub { onBlocking { createOrUpdate(any()) } doAnswer { stored += (it.arguments[0] as DanaHistoryRecord).copy() } }
     }
 
     /** "B2 11 02 1A ..." as the log prints it. */

@@ -65,6 +65,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -603,7 +604,8 @@ class DanaRSPlugin(
         preferences.remove(DanaStringComposedKey.Ble5PairingKey, mDeviceName)
     }
 
-    override fun clearAllTables() = danaHistoryRecordDao.deleteAll()
+    // Called from a coroutine on the IO dispatcher (MaintenanceViewModel.resetDatabases); OwnDatabasePlugin is blocking
+    override fun clearAllTables() = runBlocking { danaHistoryRecordDao.deleteAll() }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "danars_settings",

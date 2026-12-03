@@ -189,8 +189,9 @@ Known exceptions in drivers that are in the tree now:
 - **Every driver but Carelevo, Dana RS and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
 - **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
-  history database stays Android only for now), and so are the Dana RS emulator and the Dana RS driver. Only Android
-  registers Dana RS so far: iOS needs its ports first (the Bluetooth check before pairing, the history database).
+  history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. Only Android registers
+  Dana RS so far: iOS needs its ports first (the Bluetooth check before pairing, and the iOS file of the history
+  database).
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
