@@ -20,7 +20,7 @@ import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.di.DanaRSAccessors
-import app.aaps.pump.danars.emulator.EmulatorBleTransport
+import app.aaps.pump.danars.emulator.DanaRsPumpSide
 import app.aaps.testcategories.ShardA
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -36,14 +36,14 @@ import kotlin.math.abs
  * Drives the **Dana-i UI** against the in-tree pump emulator, with no Bluetooth hardware and no
  * pump: `DanaRSOverviewScreen` / `DanaHistoryScreen` / `DanaUserOptionsScreen` and the insulin
  * dialog, each reaching the emulated pump through the whole production stack — UI → `CommandQueue` →
- * `DanaRSPlugin` → `DanaRSService` → `BLEComm` → [EmulatorBleTransport].
+ * `DanaRSPlugin` → `DanaRSService` → `BLEComm` → `EmulatedBleCentral` → [DanaRsPumpSide].
  *
  * Covers both directions, and asserts each on the far side rather than on the screen that caused it:
  * - **pump → UI**: a value seeded onto the emulator has to appear after Refresh
  * - **UI → pump**: a user option edited here, and a bolus, have to land on the emulator's `PumpState`
  *
  * The variant (which `EMULATE_DANA_*` handshake) is chosen per test in [bringUp], not `@Before`,
- * because `BleTransport` is a `@Singleton` the graph binds once — so the option has to be set before
+ * because the Dana RS central is a singleton the graph binds once — so the option has to be set before
  * the graph is built. The BLE5 test walks every screen, and is the one pass of the shared treatment
  * dialogs (bolus, temp basal, extended bolus) in the whole suite. [danaInsulinDelivery_overV1Handshake]
  * and [danaInsulinDelivery_overV3Handshake] give the same three commands through the queue with no
@@ -77,10 +77,10 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
     // RetryRule outermost: a flaky UI timeout self-heals on a fresh attempt; see [RetryRule].
     @get:Rule val rules: RuleChain = RuleChain.outerRule(RetryRule()).around(ResetGraphRule())
 
-    private val bleTransport get() = (testGraphs.rootGraph as DanaRSAccessors).bleTransport
-    private val danaRSPlugin get() = (testGraphs.rootGraph as DanaRSAccessors).danaRSPlugin
+    private val accessors get() = testGraphs.rootGraph as DanaRSAccessors
+    private val danaRSPlugin get() = accessors.danaRSPlugin
 
-    private lateinit var emulator: EmulatorBleTransport
+    private lateinit var emulator: DanaRsPumpSide
 
     // ---- pump-specific hooks --------------------------------------------------------------------
 
@@ -138,10 +138,9 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
         preferences.put(DanaStringNonKey.MacAddress, DEVICE_ADDRESS)
         preferences.put(DanaStringNonKey.Password, PASSWORD)
 
-        emulator = bleTransport as EmulatorBleTransport
+        emulator = checkNotNull(accessors.emulatedDanaRs) { "The Dana RS emulator is not active" }.pumpSide
         seedPairingFor(variant)
         emulator.pairingDelayMs = 0
-        emulator.writeLatencyMs = 0
         // A bolus as short as the driver allows. At the real speed (12 s/U) each 1 U bolus of the flow waited 12 s.
         emulator.speed = EmulatorSpeed.FAST
         // A value no default produces, so finding it on screen can only mean it came from the pump.

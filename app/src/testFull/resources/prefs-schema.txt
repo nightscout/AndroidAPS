@@ -153,6 +153,7 @@ communication_http|GarminBooleanKey|true
 compose_graphconfig|StringNonKey|true
 current_sequence_number|MedtrumIntNonKey|true
 daily_max_insulin|MedtrumIntKey|true
+dana_alerts_raised_at|DanaStringNonKey|false
 dana_ble5_pairingkey%s|DanaStringComposedKey|true
 dana_rs_bt_selector|DanaIntentKey|false
 danar_bolus_in_progress|DanaStringNonKey|false
@@ -203,6 +204,7 @@ eopatch_temp_basal|EopatchStringNonKey|true
 eversense_cloud_queue_json|EversenseRuntimeKey|false
 eversense_cloud_upload_enabled|EversenseBooleanKey|true
 eversense_device_state_json|EversenseRuntimeKey|false
+eversense_force_cloud_upload|EversenseUploadNow|false
 eversense_last_calibration_submitted_at|LongNonKey|false
 export_all_cloud_enabled|BooleanNonKey|true
 export_csv_cloud_enabled|BooleanNonKey|true

@@ -101,7 +101,8 @@ internal class StatusViewModelTest {
      * Stops every view model, and waits for it, before Main is reset. A refresh reads the database on the IO
      * dispatcher and comes back to Main, and the state flow runs on Main too. Work still on its way back when Main was
      * reset crashed there, outside any test, and the next runTest in this JVM failed with UncaughtExceptionsBeforeTest:
-     * `ProfileEditorViewModelTest` on CI, 2026-11-26 and 2026-11-27 (this class runs two before it).
+     * `ProfileEditorViewModelTest` on CI, 2026-11-26 and 2026-11-27 (this class runs two before it), and
+     * `TempBasalViewModelTest` on 2026-12-02.
      */
     @AfterEach
     fun tearDown() {

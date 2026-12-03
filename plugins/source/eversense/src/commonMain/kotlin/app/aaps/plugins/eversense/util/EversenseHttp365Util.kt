@@ -3,6 +3,7 @@ package app.aaps.plugins.eversense.util
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
+import app.aaps.plugins.eversense.models.ActiveAlarm
 import app.aaps.plugins.eversense.models.EversenseCGMResult
 import app.aaps.plugins.eversense.models.EversenseSecureState
 import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
@@ -11,7 +12,12 @@ import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.storage.EversenseStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlin.io.encoding.Base64
 
 class EversenseHttp365Util {
@@ -56,6 +62,25 @@ class EversenseHttp365Util {
     companion object {
         private val JSON = Json { ignoreUnknownKeys = true }
 
+        // DMS result codes are top-level numbers or entries in the result array, never object fields.
+        private fun isRejectedUpload(body: String): Boolean {
+            val result = try {
+                JSON.parseToJsonElement(body)
+            } catch (_: SerializationException) {
+                return false
+            }
+            fun isRejectionCode(value: JsonElement): Boolean =
+                value is JsonPrimitive && !value.isString && value.intOrNull == -1
+
+            return if (result is JsonArray) result.any(::isRejectionCode) else isRejectionCode(result)
+        }
+
+        private suspend fun postUpload(preferences: EversenseStore, url: String, body: String, token: String) =
+            DmsHttpClient.post(url, body, token, tolerantBody = true).also { reply ->
+                if (reply.status == 401) DmsAccessTokens.clear(preferences)
+            }
+
+
         private val CLIENT_NO = 2
         private val CLIENT_TYPE = 128
 
@@ -98,6 +123,9 @@ class EversenseHttp365Util {
         private fun effectiveUploadBaseUrl(state: EversenseSecureState) = if (state.isEuropeanRegion) euUploadBaseUrl else uploadBaseUrl
         private fun effectiveCareBaseUrl(state: EversenseSecureState) = if (state.isEuropeanRegion) euCareBaseUrl else careBaseUrl
         private fun effectiveVaultBaseUrl(state: EversenseSecureState) = if (state.isEuropeanRegion) euVaultBaseUrl else vaultBaseUrl
+
+        internal fun appValuesCareBaseUrl(preferences: EversenseStore): String =
+            effectiveCareBaseUrl(getState(preferences))
 
         suspend fun login(aapsLogger: AAPSLogger, preference: EversenseStore): LoginResponseModel? {
             val state = getState(preference)
@@ -217,9 +245,10 @@ class EversenseHttp365Util {
                     """{"SensorId":"$portalSensorId","TransmitterId":"$transmitterSerialNumber","Timestamp":"$ts","CurrentGlucoseValue":${r.glucoseInMgDl},"CurrentGlucoseDateTime":"$ts","FWVersion":"$firmwareVersion","EssentialLog":"$essentialLog"}"""
                 }
 
-                val reply = DmsHttpClient.post("${effectiveUploadBaseUrl(state)}api/v1.0/DiagnosticLog/PostEssentialLogs", jsonBody, token, tolerantBody = true)
+                val reply = postUpload(preferences, "${effectiveUploadBaseUrl(state)}api/v1.0/DiagnosticLog/PostEssentialLogs", jsonBody, token)
                 val responseCode = reply.status
-                if (responseCode >= 400) {
+                val rejected = isRejectedUpload(reply.body)
+                if (responseCode !in 200..299 || rejected) {
                     val error = reply.body
                     aapsLogger.error(LTag.BGSOURCE, "Glucose upload failed — status: $responseCode")
                     aapsLogger.debug(LTag.BGSOURCE) { "Cloud response body: $error" }
@@ -229,7 +258,8 @@ class EversenseHttp365Util {
                         skippedNoRawData = readings.size - uploadable.size,
                         httpStatus = responseCode,
                         sentWithEmptySensorId = emptySensorIds,
-                        responseBody = error
+                        responseBody = error,
+                        error = if (rejected) "DMS rejected essential logs" else null
                     )
                 } else {
                     val responseBody = reply.body
@@ -276,7 +306,7 @@ class EversenseHttp365Util {
                 val ts = DmsHttpClient.timestamp(timestamp)
                 val jsonBody = """{"CurrentGlucose":$glucose,"CGTime":"$ts","GlucoseTrend":${EversenseDmsBinaryCodec.trendOrdinal(trend)},"SignalStrength":${EversenseDmsBinaryCodec.signalStrengthOrdinal(signalStrength)},"BatteryStrength":${batteryPercentage.coerceAtLeast(0)},"IsTransmitterConnected":1}"""
 
-                val reply = DmsHttpClient.post("${effectiveCareBaseUrl(getState(preferences))}api/care/PutCurrentValues", jsonBody, token, tolerantBody = true)
+                val reply = postUpload(preferences, "${effectiveCareBaseUrl(getState(preferences))}api/care/PutCurrentValues", jsonBody, token)
                 val responseCode = reply.status
                 if (responseCode >= 400) {
                     val error = reply.body
@@ -311,35 +341,42 @@ class EversenseHttp365Util {
             readings: List<EversenseCGMResult>,
             transmitterSerialNumber: String,
             calibrations: List<CalibrationHistoryItem> = emptyList(),
-            alerts: List<app.aaps.plugins.eversense.models.ActiveAlarm> = emptyList()
+            alerts: List<ActiveAlarm> = emptyList(),
+            currentSensorId: String = ""
         ): UploadOutcome {
-            if (readings.isEmpty()) return UploadOutcome(success = true)
+            if (readings.isEmpty() && calibrations.isEmpty()) return UploadOutcome(success = true)
             val token = getOrRefreshToken(aapsLogger, preferences) ?: run {
                 aapsLogger.error(LTag.BGSOURCE, "Cannot post device events — no valid access token")
                 return UploadOutcome(success = false, error = "no valid access token")
             }
             return try {
-                val sensorId = readings.firstOrNull { it.sensorId.isNotEmpty() }?.sensorId ?: ""
+                val rawSensorId = readings.firstOrNull { it.sensorId.isNotBlank() }?.sensorId ?: currentSensorId
+                val portalReadings = readings.map { reading ->
+                    if (reading.sensorId.length < 16) reading
+                    else reading.copy(sensorId = reading.sensorId.take(16).chunked(2).asReversed().joinToString("").uppercase())
+                }
+                // The 365 event layouts use the same eight sensor bytes in opposite orders.
+                val alertSensorId = rawSensorId.take(16)
                 val tzOffsetSec = BinaryFields.zoneOffsetMillis(PacketTime.nowMillis()) / 1000
                 val offsetBytes = Base64.encode(EversenseDmsBinaryCodec.int32LE(tzOffsetSec))
-                val sgBytes = EversenseDmsBinaryCodec.buildSgBytes(readings)
+                val sgBytes = EversenseDmsBinaryCodec.buildSgBytes(portalReadings)
                 val mgBytes = if (calibrations.isNotEmpty()) EversenseDmsBinaryCodec.buildMgBytes(calibrations) else EversenseDmsBinaryCodec.buildEmptyMgBytes()
                 val patientBytes = EversenseDmsBinaryCodec.buildEmptyPatientBytes()
-                val alertBytes = EversenseDmsBinaryCodec.buildAlertBytes(sensorId, alerts, readings.lastOrNull()?.datetime ?: PacketTime.nowMillis(), readings.lastOrNull()?.glucoseInMgDl ?: 0)
+                val alertBytes = EversenseDmsBinaryCodec.buildAlertBytes(alertSensorId, alerts, readings.lastOrNull()?.datetime ?: PacketTime.nowMillis(), readings.lastOrNull()?.glucoseInMgDl ?: 0)
 
-                aapsLogger.debug(LTag.BGSOURCE) { "PutDeviceEvents: ${readings.size} reading(s), txId='$transmitterSerialNumber', sensorId='$sensorId'" }
+                aapsLogger.debug(LTag.BGSOURCE) { "PutDeviceEvents: ${readings.size} reading(s), ${calibrations.size} calibration(s)" }
 
                 val jsonBody = """{"deviceType":"SMSIMeter","deviceName":"Smart Transmitter (Android)","deviceID":"$transmitterSerialNumber","offsetBytes":"$offsetBytes","sgBytes":"$sgBytes","mgBytes":"$mgBytes","patientBytes":"$patientBytes","alertBytes":"$alertBytes","algorithmVersion":"10"}"""
 
-                val reply = DmsHttpClient.post("${effectiveCareBaseUrl(getState(preferences))}api/care/PutDeviceEvents", jsonBody, token, tolerantBody = true)
+                val reply = postUpload(preferences, "${effectiveCareBaseUrl(getState(preferences))}api/care/PutDeviceEvents", jsonBody, token)
                 val responseCode = reply.status
-                if (responseCode >= 400) {
-                    val error = reply.body
-                    aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed — status: $responseCode")
-                    aapsLogger.debug(LTag.BGSOURCE) { "Cloud response body: $error" }
-                    UploadOutcome(success = false, httpStatus = responseCode, responseBody = error)
+                val responseBody = reply.body
+                val rejected = isRejectedUpload(responseBody)
+                if (responseCode !in 200..299 || rejected) {
+                    val error = if (rejected) "DMS rejected device events" else "HTTP $responseCode"
+                    aapsLogger.error(LTag.BGSOURCE, "PutDeviceEvents failed: $error (HTTP $responseCode)")
+                    UploadOutcome(success = false, httpStatus = responseCode, responseBody = responseBody, error = error)
                 } else {
-                    val responseBody = reply.body
                     aapsLogger.info(LTag.BGSOURCE, "PutDeviceEvents success — status: $responseCode, readings: ${readings.size}")
                     aapsLogger.debug(LTag.BGSOURCE) { "Cloud response body: $responseBody" }
                     UploadOutcome(
@@ -357,7 +394,6 @@ class EversenseHttp365Util {
                 UploadOutcome(success = false, error = e.toString())
             }
         }
-
         private fun getState(preference: EversenseStore): EversenseSecureState {
             val stateJson = preference.getString(StorageKeys.SECURE_STATE, null) ?: "{}"
             return JSON.decodeFromString<EversenseSecureState>(stateJson)

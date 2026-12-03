@@ -150,28 +150,6 @@ class PushAlarmWithDataPacket : EversenseBasePacket(PacketSpec.v2(Eversense365Pa
     ) : EversenseBasePacket.Response()
 }
 
-/**
- * Push keep-alive packet that includes battery level and most recent glucose datetime.
- *
- * Offsets:
- * [10] = battery level (raw enum value)
- * [11..18] = most recent glucose datetime (Unix2000)
- */
-
-class SetAppVersion365Packet(private val appVersion: String = "8.0.4") : EversenseBasePacket(PacketSpec.v2(Eversense365Packets.WriteCommandId, Eversense365Packets.WriteResponseId, Eversense365Packets.WriteAppVersion)) {
-
-    override fun getRequestData(): ByteArray {
-        val data = ByteArray(18)
-        val versionBytes = appVersion.encodeToByteArray() // ASCII: the version has no other characters
-        versionBytes.copyInto(data, 0, 0, minOf(versionBytes.size, 18))
-        return data
-    }
-
-    override fun parseResponse(): Response = Response()
-
-    class Response : EversenseBasePacket.Response()
-}
-
 class SetBleDisconnect365Packet(private val intervalSeconds: Int = 300) : EversenseBasePacket(PacketSpec.v2(Eversense365Packets.WriteCommandId, Eversense365Packets.WriteResponseId, Eversense365Packets.WriteBleDisconnect)) {
 
     override fun getRequestData(): ByteArray {
@@ -192,9 +170,13 @@ class SetBloodGlucosePointPacket365(private val glucoseInMgDl: Int, private val 
 
     override fun getRequestData(): ByteArray = CalibrationPayload.v2(glucoseInMgDl, timestampMs, PacketTime.nowMillis())
 
-    override fun parseResponse(): Response = Response()
+    override fun parseResponse(): Response? = receivedData.getOrNull(2)?.let { Response(it.toInt()) }
 
-    class Response : EversenseBasePacket.Response()
+    data class Response(val useFlag: Int) : EversenseBasePacket.Response() {
+        // E365 response codes differ from the calibration history flags.
+        // 0x01: used for calibration. 0x09: used for calibration and replaced the previous calibration.
+        val usedForCalibration: Boolean get() = useFlag == 0x01 || useFlag == 0x09
+    }
 }
 
 class SetCurrentDateTimePacket : EversenseBasePacket(PacketSpec.v2(Eversense365Packets.WriteCommandId, Eversense365Packets.WriteResponseId, Eversense365Packets.WriteCurrentDateTime)) {

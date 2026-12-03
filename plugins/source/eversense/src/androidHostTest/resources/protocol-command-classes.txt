@@ -38,7 +38,6 @@ app.aaps.plugins.eversense.packets.e365.GetSignalStrengthPacket
 app.aaps.plugins.eversense.packets.e365.KeepAlivePacket
 app.aaps.plugins.eversense.packets.e365.Ping365Packet
 app.aaps.plugins.eversense.packets.e365.PushAlarmWithDataPacket
-app.aaps.plugins.eversense.packets.e365.SetAppVersion365Packet
 app.aaps.plugins.eversense.packets.e365.SetBleDisconnect365Packet
 app.aaps.plugins.eversense.packets.e365.SetBloodGlucosePointPacket365
 app.aaps.plugins.eversense.packets.e365.SetCurrentDateTimePacket

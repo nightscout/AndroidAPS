@@ -5,13 +5,17 @@ import android.content.Intent
 import android.content.ServiceConnection
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaStrings
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntNonKey
@@ -29,7 +33,9 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -40,6 +46,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
 
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var pumpSync: PumpSync
+    @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var danaHistoryDatabase: DanaHistoryDatabase
 
     lateinit var danaPump: DanaPump
@@ -60,7 +67,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
         danaRPlugin = DanaRPlugin(
             aapsLogger, rh, preferences, config, commandQueue, rxBus, context, activePlugin, danaPump, dateUtil, pumpSync,
             notificationManager, danaHistoryDatabase, decimalFormatter, bolusProgressData, BolusInProgress(preferences, pumpSync, dateUtil, aapsLogger),
-            pumpEnactResultProvider
+            pumpEnactResultProvider, danaAlerts
         )
     }
 
@@ -152,8 +159,8 @@ class DanaRPluginTest : TestBaseWithProfile() {
      */
     @Test
     fun aBolusThePumpStoppedIsNotGiven() {
-        whenever(rh.gs(eq(app.aaps.core.interfaces.R.string.format_insulin_units), anyOrNull())).thenReturn("0.40 U")
-        whenever(rh.gs(eq(app.aaps.core.ui.R.string.pump_stopped_bolus), anyOrNull())).thenReturn("stopped by the pump")
+        doReturn("0.40 U").whenever(rh).gs(eq(InterfacesStrings.format_insulin_units), anyVararg())
+        doReturn("stopped by the pump").whenever(rh).gs(eq(CoreUiStrings.pump_stopped_bolus), anyVararg())
         danaPump.bolusStopped = true
         danaPump.bolusStoppedByPump = true
         bindBolusService(connectionOk = true, delivered = 0.4)
@@ -233,7 +240,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
 
     @Test
     fun failedBolusIsNotEnacted() {
-        whenever(rh.gs(eq(app.aaps.pump.dana.R.string.boluserrorcode), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn("bolus error")
+        doReturn("bolus error").whenever(rh).gs(eq(DanaStrings.boluserrorcode), anyVararg())
         bindBolusService(connectionOk = false, delivered = 0.4)
         val result = runBlocking { danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 }) }
         assertThat(result.success).isFalse()

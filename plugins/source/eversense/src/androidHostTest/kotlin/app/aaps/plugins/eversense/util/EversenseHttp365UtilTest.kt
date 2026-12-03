@@ -1,13 +1,19 @@
 package app.aaps.plugins.eversense.util
 
 import app.aaps.plugins.eversense.storage.EversenseStore
+import app.aaps.plugins.eversense.enums.CalibrationFlag
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
 import app.aaps.plugins.eversense.models.EversenseCGMResult
+import app.aaps.plugins.eversense.packets.e365.CalibrationHistoryItem
 import app.aaps.shared.tests.AAPSLoggerTest
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -45,6 +51,7 @@ class EversenseHttp365UtilTest {
         val baseUrl = mockWebServer.url("/").toString()
         EversenseHttp365Util.tokenBaseUrl = baseUrl
         EversenseHttp365Util.uploadBaseUrl = baseUrl
+        EversenseHttp365Util.careBaseUrl = baseUrl
 
         prefs = mock()
         editor = mock()
@@ -64,6 +71,29 @@ class EversenseHttp365UtilTest {
         // Restore production URLs
         EversenseHttp365Util.tokenBaseUrl = "https://usiamapi.eversensedms.com/"
         EversenseHttp365Util.uploadBaseUrl = "https://usmobileappmsprod.eversensedms.com/"
+        EversenseHttp365Util.careBaseUrl = "https://usapialpha.eversensedms.com/"
+    }
+
+    @Test
+    fun `calibration only device events include the current sensor ID in alert bytes`(): Unit = runBlocking {
+        whenever(prefs.getLong(StorageKeys.ACCESS_TOKEN_EXPIRY, 0)).thenReturn(System.currentTimeMillis() + 600_000L)
+        whenever(prefs.getString(StorageKeys.ACCESS_TOKEN, null)).thenReturn("cached_token_xyz")
+        mockWebServer.enqueue(MockResponse.Builder().code(200).body("[0,1,1]").build())
+
+        val result = EversenseHttp365Util.putDeviceEvents(
+            aapsLogger, prefs, emptyList(), "TX-12345",
+            calibrations = listOf(CalibrationHistoryItem(1_700_000_000_000L, 110, CalibrationFlag.ACTUALLY_USED_FOR_CALIBRATION, 12)),
+            currentSensorId = "0123456789ABCDEF9988"
+        )
+
+        assertTrue(result.success)
+        val request = mockWebServer.takeRequest()
+        assertEquals("/api/care/PutDeviceEvents", request.target)
+        val alertBytes = Json.parseToJsonElement(request.body!!.utf8()).jsonObject.getValue("alertBytes").jsonPrimitive.content
+        assertArrayEquals(
+            byteArrayOf(0x93.toByte(), 1, 0, 0, 0, 0x01, 0x23, 0x45, 0x67, 0x89.toByte(), 0xAB.toByte(), 0xCD.toByte(), 0xEF.toByte(), 0),
+            java.util.Base64.getDecoder().decode(alertBytes)
+        )
     }
 
     // ─── getOrRefreshToken ────────────────────────────────────────────────────

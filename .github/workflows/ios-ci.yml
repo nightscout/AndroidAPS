@@ -200,6 +200,7 @@ jobs:
             :plugins:automation:iosSimulatorArm64Test :plugins:constraints:iosSimulatorArm64Test \
             :plugins:source:eversense:iosSimulatorArm64Test \
             :pump:carelevo:iosSimulatorArm64Test :pump:carelevo:protocol:iosSimulatorArm64Test \
+            :pump:dana:danars:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
             | tee test.log
@@ -248,6 +249,7 @@ jobs:
           check ":plugins:source:eversense" plugins/source/eversense
           check ":pump:carelevo" pump/carelevo
           check ":pump:carelevo:protocol" pump/carelevo/protocol
+          check ":pump:dana:danars" pump/dana/danars
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
           check ":ui" ui
@@ -303,6 +305,7 @@ jobs:
             plugins/source/eversense/build/test-results/iosSimulatorArm64Test/**
             pump/carelevo/build/test-results/iosSimulatorArm64Test/**
             pump/carelevo/protocol/build/test-results/iosSimulatorArm64Test/**
+            pump/dana/danars/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**
             workflow/build/test-results/iosSimulatorArm64Test/**

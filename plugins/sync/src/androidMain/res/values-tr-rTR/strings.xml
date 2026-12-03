@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Bu telefonun Nightscout belirteci bir yönetici (admin) belirteci değil, bu yüzden istemci için belirteç oluşturamaz. Burada bir yönetici belirteci kullanın veya istemciyi PIN ile ekleyin.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout\'ta bu adda ve farklı yetkilere sahip bir belirteç var. Başka bir ad seçin.</string>
     <string name="authorized_clients_token_problem_name_in_use">Bu adda bir istemci zaten listede var. Başka bir ad seçin veya önce o istemciyi kaldırın.</string>
+    <string name="authorized_clients_secret_not_stored">Bu telefon eşleştirme anahtarını depolayamadı. Bu nedenle istemci eklenemedi. Bunun için bir PIN veya QR kodu kullanmak da işe yaramayacaktır. Ayrıntılar AAPS log kaydında yer almaktadır.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout yeni belirteci listelemedi, bu yüzden belirteç tekrar kaldırıldı. Geride hiçbir şey kalmadı. Tekrar deneyin.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout yeni belirteci listelemedi ve belirteç tekrar kaldırılamadı. Nightscout\'ta %1$s belirtecini silin, sonra tekrar deneyin.</string>
     <string name="authorized_clients_tokens_header">Yalnızca Nightscout okuma</string>

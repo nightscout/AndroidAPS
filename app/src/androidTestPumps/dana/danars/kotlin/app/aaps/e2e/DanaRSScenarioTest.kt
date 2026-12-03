@@ -7,7 +7,12 @@ import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Dana RS driver against its emulator as a Dana-i, through the real command queue. See [AbstractPumpScenarioTest]. */
+/**
+ * The Dana RS driver against its emulator as a Dana-i, through the real command queue. See [AbstractPumpScenarioTest].
+ *
+ * The alarm scenarios run on the emulator's guess of when a Dana-i sends an alarm (UNVERIFIED, see
+ * `DanaRsPumpSide.raise`); the codes are the protocol spec's.
+ */
 @RunWith(AndroidJUnit4::class)
 class DanaRSScenarioTest : AbstractPumpScenarioTest() {
 
@@ -16,20 +21,5 @@ class DanaRSScenarioTest : AbstractPumpScenarioTest() {
     @Ignore("How a real Dana goes on when it stops a bolus by itself, as at an occlusion, was never seen, and it cannot be made on a real pump")
     @Test
     override fun aBolusThePumpStopsCountsWhatItGave() {
-    }
-
-    @Ignore("The Dana RS emulator sends no alarms yet: how a real Dana-i reports one was not looked at")
-    @Test
-    override fun anOcclusionRaisesAnAlarm() {
-    }
-
-    @Ignore("The Dana RS emulator sends no alarms yet: how a real Dana-i reports one was not looked at")
-    @Test
-    override fun anEmptyReservoirRaisesAnAlarm() {
-    }
-
-    @Ignore("Acceptance A1: Dana RS alarms are not pump alerts yet; it moves with acceptance v2 (and its emulator sends none)")
-    @Test
-    override fun anOcclusionIsARingingAlert() {
     }
 }

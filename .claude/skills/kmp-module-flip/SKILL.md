@@ -239,9 +239,9 @@ fails if the owner is not in the list. Then:
    exports with `api`.
 2. Nothing to register by hand. Every shell (`:app`, its instrumented tests, desktop, iOS) generates
    `GeneratedStringOwners` from `StringOwnerModules.ALL`. Add one of the module's strings to
-   `DesktopStringOwnersTest` and `IosStringOwnersTest`. A module the desktop shell does not link, as
-   a pump driver, gets `onDesktop = false` in the list, or the desktop registry imports an object it
-   cannot see; then its string goes in the iOS test only.
+   `DesktopStringOwnersTest` and `IosStringOwnersTest`. A pump driver module, which the desktop
+   shell does not link, gets `pumpDriver = true` in the list, or the desktop registry imports an
+   object it cannot see; then its string goes in the iOS test only.
 3. Swap `R.string.foo` for `XxxStrings.foo`. The substitution is name-preserving, so a wrong mapping
    cannot happen silently - it fails to compile.
 4. In Composables import `app.aaps.core.ui.compose.stringResource`. In androidMain it can sit next
@@ -264,6 +264,18 @@ English text, or stub the string. Do not add the module to `TextRefStubs`: that 
 dependency. A Robolectric Compose test must call
 `TextRefIdRegistry.register(owner) { XxxStringIds.idOf(it) }` in its setup. In the app,
 `GeneratedStringOwners.registerAll()` does this for every owner.
+
+Three more test traps from the same swap:
+
+- `whenever(rh.gs(eq(XxxStrings.x), anyVararg()))` **calls the mock while it stubs**. With
+  `stubTextRefResolution(rh)` on the mock, that call runs its answer, which throws for an owner it
+  does not know (and for a known string with no `Int` stub) - at the stubbing line, before the test
+  does anything. Write `doReturn("...").whenever(rh).gs(eq(XxxStrings.x), anyVararg())`.
+- Mockito's Java `ArgumentMatchers.eq` returns null for an object, so `eq(XxxStrings.x)` fails as
+  `eq(...) must not be null`. Use `org.mockito.kotlin.eq`, which also works for the `Int` ids.
+- Change a stub only where the code under test changed. A caller still in an Android module (in the
+  Dana move, `DanaRSPlugin`) asks with the `Int` id until that module moves, so its test keeps the
+  `Int` stub.
 
 ### An `Int` in an interface is a hard stop
 
@@ -383,7 +395,39 @@ Smaller ones: `Throwable.localizedMessage` is JVM only (use `message`); `@Synchr
 plugin in the module). A plain class with `var`s in its body serializes as it is: properties with a backing field are
 written, computed getters are not, and an enum from another module needs no annotation. A type from another module
 that is part of the saved object needs `@Serializable` there too, with the plugin in that module.
-`:pump:carelevo:emulator` saves its patch this way.
+`:pump:carelevo:emulator` saves its patch this way. A type saved by two classes moves both at once: `HistoryEventStore`
+is in the saved state of the Dana RS and the DanaR emulator, so the Android-only DanaR emulator went to JSON as well.
+
+Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
+
+- `Thread { }` with `Thread.sleep` and `interrupt()` becomes `launch` on a scope of
+  `SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { /* log */ }`, with `delay` and `ensureActive()`.
+  Keep the handler: an uncaught exception there fails the next `runTest` of the module, not the test that caused it.
+  A test's "wait for the threads" becomes `runBlocking { withTimeoutOrNull(ms) { job.children.toList().joinAll() } }`.
+- `Object.wait`/`notifyAll` on a counter becomes a `MutableStateFlow` and, in a suspend function,
+  `withTimeoutOrNull(ms) { flow.first { it == 0 } }`. A callback that waited this way becomes a `suspend` function type;
+  a lambda given to it needs no change.
+- Each `synchronized(x)` gets its own `AapsLock`, never one on an object that is also saved or replaced.
+- `AtomicInteger` becomes `kotlin.concurrent.atomics.AtomicInt` (`@OptIn(ExperimentalAtomicApi::class)`);
+  `incrementAndFetch` is an extension function and needs its own import.
+- `System.arraycopy` becomes `copyInto` (overlapping ranges in one array are allowed), `toByteArray(Charsets.UTF_8)`
+  becomes `encodeToByteArray()`, and `"%02X".format(b)` a helper:
+  `(b.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')`.
+
+A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `DanaHistoryDatabase` in
+`:pump:dana:common`:
+
+- The `@Database` class goes to commonMain with `@ConstructedBy(XxxConstructor::class)` and an
+  `@Suppress("NO_ACTUAL_FOR_EXPECT") internal expect object XxxConstructor : RoomDatabaseConstructor<Xxx>`. Room writes
+  the actual.
+- Room's processor runs for every target: `kspAndroid`, `kspIosArm64`, `kspIosSimulatorArm64` and `kspJvm`. A target
+  without it still compiles and fails only when the database is first opened.
+- Every DAO function is `suspend` or returns a `Flow`: Room on iOS takes no blocking DAO function. A caller that is not
+  suspend wraps the call in `runBlocking`, as the Dana history packets do, when it already runs off the main thread.
+  The tests then stub with `stub { onBlocking { f(any()) } doAnswer { ... } }` and check with `verifyBlocking`.
+
+Opening the file (`Room.databaseBuilder`) stays per platform. The entities and the schema do not change, so the
+Android file and its data are kept.
 
 ### RxJava to coroutines
 
@@ -459,6 +503,25 @@ accepted unseen). What those tests found is worth knowing before the next move:
   overview was wrong this way and was fixed after the move, as its own change.
 - **Moving `rh.gs(R.string.x)` to `TextRef` makes missing stubs fail.** The shared `TextRefStubs`
   throw for a string no test stubbed, where the mock used to answer null. Expect to add stubs.
+  Worse, a plain mock answers null for the `TextRef` form, and that can hang a test instead of
+  failing it: in the Dana RS BLE integration tests the null reached `EventPumpStatusChanged`, the
+  history read never ended, and the test waited for ever. Stub the `TextRef` overloads next to the
+  `Int` ones (`doReturn("test").whenever(rh).gs(any<TextRef>(), anyVararg())`).
+- **joda to kotlinx-datetime: compare with a copy of the joda code.** Keep the old joda code in a JVM
+  test as the oracle and run both over every 20 minutes of the two days around each clock change of
+  past years, also with half-hour offsets, a half-hour summer time (Lord Howe) and a change at
+  midnight (Santiago): `DanaRsPacketTimeParityTest`. What it showed:
+  - `LocalDateTime.toDateTime()` takes the earlier instant in the hour that comes twice, as
+    `toInstant(zone)` does; `isLocalDateTimeGap(local)` is `local.toInstant(zone).toLocalDateTime(zone) != local`.
+  - `DateTime.withTime()` keeps the offset of the instant it starts from in that hour, where kotlinx
+    takes the earlier: try `local.toInstant(zone.offsetAt(start))` first. In the gap it moves forward
+    by the gap and does not throw. `minusDays()` keeps the wall-clock time and takes the earlier instant.
+  - Read the zone with `SystemTimeZone.current()`, not `TimeZone.currentSystemDefault()`.
+- **A test that changes the zone with joda only (`DateTimeZone.setDefault`) no longer moves the moved
+  code,** which reads the JVM default. Set `java.util.TimeZone` too and call `SystemTimeZone.invalidate()`
+  (`DanaRSTestBase.inTimeZone`).
+- `@JvmSuppressWildcards` on an injected `Set<T>` is a Dagger habit: Metro needs none, and common code
+  cannot use it. `String(chars)` is `chars.concatToString()`.
 
 A golden file of the old output can show a bug in the old code. The move keeps it, because a move
 must not change results: report it, and fix it as its own change with its own test.
@@ -507,7 +570,8 @@ and its screens" below.
   classes (the driver's storage) can move: Metro accepts them in the iOS graph while nothing there injects them.
   Compile `:ios:shell:compileKotlinIosArm64` to prove it, since that is where the graph is checked.
 - **A blocking sleep is platform code.** `SystemClock.sleep` keeps sleeping through an interrupt; `runBlocking { delay }`
-  throws on one. Use an `expect fun` with the platform call on each target, as `sleepBlocking` in `:pump:carelevo`.
+  throws on one. Use `sleepBlocking` from `:core:interfaces` (`app.aaps.core.interfaces.concurrent`), an `expect fun`
+  with the platform call on each target. Dana RS once used `runBlocking { delay }` by mistake; do not copy that.
 - **A commonTest also runs in `testAndroidHostTest`, where Android calls do nothing.** `isReturnDefaultValues` makes
   `SystemClock.sleep` return at once, so a timing test of an Android `actual` cannot live in commonTest.
 
@@ -525,10 +589,21 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **`PumpDriverBucketTest` reads driver keys from annotations.** It now also reads them from `@PumpDriver` providers in
   binding containers. A new driver registered this way needs nothing more.
 - **Put what the platform does behind small ports in the driver**, each with the Android implementation in androidMain:
-  foreground state (`CarelevoAppForeground`), the Bluetooth check before pairing (`CarelevoBleReadyCheck`, a
-  `@Composable` member that wraps `BlePreCheckHost` on Android). The Bluetooth adapter state needs no port: read
+  foreground state (`CarelevoAppForeground`). The Bluetooth check before pairing is one port for every driver,
+  `BleReadyCheck` in `:core:ui` (`Check(central, onReady, onFailed)`, a `@Composable`), with `AndroidBleReadyCheck` in
+  `:implementation` around `BlePreCheckHost`; the driver passes its own central. Carelevo still has its own
+  `CarelevoBleReadyCheck` until its iOS class becomes the shared one. The Bluetooth adapter state needs no port: read
   `BleCentral.adapterState` from the driver's own central, which also covers the emulated patch. Alarms and the phone
   notification need no port either: they go through `Alerts` (`_docs/PUMP_DESIGN.md`, section 2).
+- **Classes that use each other move together, after each is made ready in place.** The Dana RS plugin builds its
+  screen content, the view models use the plugin and BLEComm, and the service uses both, so none can move alone. Each
+  was made common-ready in androidMain in its own tested step (strings, locks, waits, Base64, dead `Context`), and the
+  move itself then compiled for iOS at the first try.
+- **A binding container can serve other modules.** Before you delete or move a `@Provides`, grep the whole repo for its
+  type. `DanaRSBindings` was the only provider of the phone's `BluetoothAdapter?`, which Equil, Medtrum and Omnipod
+  take from the graph; it moved to `ImplementationBindings`. A member-injector map entry
+  (`@FeatureMemberInjectors`) for a class that is no longer an Android component is dead, though: nothing asks for it.
+- **A container that moves into the registration loses its `@ContributesTo`**, or it is contributed on iOS anyway.
 - **What failed to compile, and the fix:** `ResourceHelper` → `TextResolver` (also in view models and the notifier);
   `AnnotatedString.fromHtml` → `htmlToAnnotatedString()` from `:core:ui` (knows only `<b>` and `<br>`); `LiveData` →
   `StateFlow`; `java.util.concurrent.atomic.AtomicBoolean` → `kotlin.concurrent.atomics.AtomicBoolean` with

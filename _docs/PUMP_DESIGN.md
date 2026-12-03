@@ -24,7 +24,8 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 
 ### What a driver uses
 
-- `CommandQueue`: all talk to the pump goes through it (acceptance D2).
+- `CommandQueue`: all talk to the pump goes through it, except the pairing of a pump that is not set up yet
+  (acceptance D2).
 - `PumpSync`: records what the pump did, and `connectNewPump` when the pump is removed (D9). `PumpSuspendSync` records
   a stop the user made on the pump.
 - `DetailedBolusInfoStorage` and `TemporaryBasalStorage`: match a record from the pump history to what AAPS asked for.
@@ -249,7 +250,7 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 | Omnipod Dash, Eros | Pod fault, active pod alerts and uncertain delivery raise. Silence or acknowledge alerts becomes the action. `showErrorDialog` raises. The per-type sound settings choose the severity. Eros automatic acknowledge stays. |
 | Insight | The alert service, alert screen, channel and vibration go. Alerts raise with Confirm as the action; snooze sends the snooze to the pump too. |
 | Combo | `notifyAboutComboAlert` raises: errors CRITICAL, warnings WARNING. The automatic CHECK press for warnings stays. |
-| DanaRS, DanaR | `DanaRSAlarmReporter`, `MsgError` and the large time difference raise. The bolus block raises. |
+| DanaRS, DanaR | Done 2026-12-01: one list of kinds for every Dana driver (`DanaAlertKind` in `:pump:dana:common`), raised by `DanaAlerts`. AAPS reacts only to what the pump sends, and the user confirms an alarm on the pump: the pump's alarms (Notify 0x03, the "PUMP" answer to the pump check, DanaR `MsgError`) are events the answer ends, with no action. The bolus block, a large time difference and the daily limit near are conditions while the status shows them. Sorted by the rule above: what stops the insulin or gives less than set (basal compare), and what is not known to be harmless (basal max, daily max, the Dana-i2 pump check error), is NOW; low battery, low reservoir and the daily limit near are SOON; the BG check and missed bolus reminders are ACTION. |
 | Diaconn | The report packets raise, with the severity taken from the report's grade. |
 | Medtronic | The one `runAlarm` raises. The configuration cards stay plain cards. |
 | Virtual | Nothing. |

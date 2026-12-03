@@ -86,6 +86,20 @@ class EversensePairingViewModelTest {
         viewModel.setPassword("secret")
     }
 
+    /** An E3 user may sign in before pairing: the account dialog must not offer only the 365 servers. */
+    @Test fun `with nothing paired the account dialog offers every model`() {
+        viewModel.start(signInOnly = true)
+        assertThat(state.accountIs365).isNull()
+        assertThat(state.accountModels).containsExactlyElementsIn(EversenseModel.entries)
+    }
+
+    @Test fun `an E3 used without a login is offered only the E3 servers`() {
+        pairing.withoutSignIn.value = true
+        viewModel.start(signInOnly = true)
+        assertThat(state.accountIs365).isFalse()
+        assertThat(state.accountModels).containsExactly(EversenseModel.E3, EversenseModel.E3_USA)
+    }
+
     @Test fun `a new pairing goes through every step`() {
         viewModel.start(signInOnly = false)
         assertThat(state.step).isEqualTo(Step.BEFORE)
@@ -172,8 +186,10 @@ class EversensePairingViewModelTest {
     /** Opened again later, the wizard remembers that the E3 is used without a login. */
     @Test fun `an E3 used without a login is offered again as E3`() {
         pairing.withoutSignIn.value = true
-        viewModel.start(signInOnly = true)
+        viewModel.start(signInOnly = false)
         assertThat(state.model).isEqualTo(EversenseModel.E3)
+        viewModel.start(signInOnly = true)
+        assertThat(state.model).isNull()
     }
 
     /** A refused login keeps the step, says why, and keeps the typed values to correct them. */
@@ -203,6 +219,18 @@ class EversensePairingViewModelTest {
 
         assertThat(state.finished).isTrue()
         assertThat(pairing.paired).isEmpty()
+    }
+
+    @Test fun `the pairing wizard requests a new login when the stored one was refused`() {
+        pairing.account.value = EversenseAccount("user", EversenseModel.E365_OTHER)
+        pairing.attention.value = CgmAttention.SIGN_IN_FAILED
+        viewModel.start(signInOnly = false)
+        viewModel.next()
+        viewModel.continueSignedIn()
+
+        assertThat(state.step).isEqualTo(Step.ACCOUNT)
+        assertThat(state.requiresSignIn).isTrue()
+        assertThat(state.username).isEqualTo("user")
     }
 
     /** A stored login is offered: continue with it, or sign out and enter another one. */

@@ -14,7 +14,10 @@ says what has to pass, not how.
 - **D1 Start and stop.** `onStart` loads everything the driver needs from storage and the pump. `onStop` leaves
   nothing in memory that the next start would trust. A reload, as a settings import does it, gives the same pump.
 - **D2 The queue owns the pump.** All talk to the pump goes through the command queue. A screen or a ViewModel does not
-  talk to the pump directly.
+  talk to the pump directly. The one exception is pairing: until the pump is set up (`isConfigured()`), the pairing
+  wizard may talk to it directly, so it can show the user each step as it happens (connecting, confirm on the pump, a
+  PIN). The queue does not run for a pump that is not set up, so the two never meet. From the moment the pump is set
+  up, everything goes through the queue, the first status read too.
 - **D3 No test code.** Faults, events and speed live in the emulator and its transport. The driver cannot tell a test
   from a real pump.
 - **D4 Follow-up commands.** A command the driver queues after a command (a history read after a temp basal) is in the
@@ -181,10 +184,21 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Carelevo, A1-A10 and T4:** they still raise alarms on their own. They move to `Alerts` one at a
-  time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
+- **Every driver but Carelevo and the Dana drivers, A1-A10 and T4:** they still raise alarms on their own. They move to
+  `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Dana RS and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
+- **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
+  they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
+  history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. Only Android registers
+  Dana RS so far: iOS needs its ports first (the Bluetooth check before pairing, and the iOS file of the history
+  database).
+- **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
+  confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
+  cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
+  status (bolus block, a large time difference, the daily limit near) are conditions and keep their time over a
+  restart.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
+- **Dana, R14:** not run yet.
 
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
