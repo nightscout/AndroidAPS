@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.overview.statusLights
 
+import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -34,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -90,8 +92,18 @@ internal class StatusViewModelTest {
         whenever(persistenceLayer.databaseClearedFlow).thenReturn(emptyFlow())
     }
 
+    /** The view models a screen has collected: their refreshes run on other dispatchers, see tearDown. */
+    private val shown = mutableListOf<StatusViewModel>()
+
     @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        // Every refresh of a shown view model must be over before Main goes away. A refresh that a newer one
+        // cancelled can still be in its database read on the IO dispatcher, and it comes back to Main to end.
+        // After resetMain that crashed, and the next runTest in this JVM failed with
+        // UncaughtExceptionsBeforeTest, in an unrelated class (TempBasalViewModelTest, 2026-12-02).
+        runBlocking { withTimeout(5_000) { shown.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+        Dispatchers.resetMain()
+    }
 
     private fun newViewModel() = StatusViewModel(
         rh, activePlugin, profileFunction, config, persistenceLayer, dateUtil, rxBus, preferences,
@@ -235,8 +247,10 @@ internal class StatusViewModelTest {
     }
 
     /** Collects the state the way a screen does. */
-    private fun CoroutineScope.show(viewModel: StatusViewModel): Job =
-        launch(Dispatchers.Unconfined) { viewModel.uiState.collect { } }
+    private fun CoroutineScope.show(viewModel: StatusViewModel): Job {
+        shown += viewModel
+        return launch(Dispatchers.Unconfined) { viewModel.uiState.collect { } }
+    }
 
     private suspend fun awaitMore(counter: AtomicInteger, than: Int) =
         withTimeout(5_000) { while (counter.get() <= than) delay(10) }
