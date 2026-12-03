@@ -9,6 +9,9 @@ import android.graphics.Typeface
 import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.ui.compose.overview.arcSweep
+import app.aaps.ui.compose.overview.arcWidthFactor
+import app.aaps.ui.compose.overview.arrowFactor
 import app.aaps.ui.compose.overview.toArcIndicator
 import kotlin.math.PI
 import kotlin.math.cos
@@ -58,31 +61,28 @@ class GlucoseCircleBitmapRenderer {
 
         val indicator = input.trendArrow?.toArcIndicator() ?: return
         ring.color = input.bgColor
-        canvas.drawArc(oval, indicator.centerAngle - indicator.sweepAngle / 2, indicator.sweepAngle, false, ring)
+        ring.strokeWidth = stroke * indicator.arcWidthFactor
+        canvas.drawArc(oval, indicator.centerAngle - indicator.arcSweep / 2, indicator.arcSweep, false, ring)
 
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
             color = input.bgColor
         }
-        val triHeight = stroke * 1.2f
-        val triHalfBase = stroke * 1.6f
-        val baseDist = radius + stroke * 0.2f
-        val spacing = (triHalfBase * 1.6 / radius * 180.0 / PI).toFloat()
-        val n = indicator.triangleCount
-        for (i in 0 until n) {
-            val angle = (indicator.centerAngle + (i - (n - 1) / 2f) * spacing) / 180.0 * PI
-            val dirX = cos(angle).toFloat()
-            val dirY = sin(angle).toFloat()
-            val baseX = centre + baseDist * dirX
-            val baseY = centre + baseDist * dirY
-            val path = Path().apply {
-                moveTo(baseX + triHeight * dirX, baseY + triHeight * dirY)
-                lineTo(baseX - triHalfBase * dirY, baseY + triHalfBase * dirX)
-                lineTo(baseX + triHalfBase * dirY, baseY - triHalfBase * dirX)
-                close()
-            }
-            canvas.drawPath(path, fill)
+        val triHeight = stroke * 1.2f * indicator.arrowFactor
+        val triHalfBase = stroke * 1.6f * indicator.arrowFactor
+        val baseDist = radius + stroke * (indicator.arcWidthFactor / 2 - 0.3f)
+        val angle = indicator.centerAngle / 180.0 * PI
+        val dirX = cos(angle).toFloat()
+        val dirY = sin(angle).toFloat()
+        val baseX = centre + baseDist * dirX
+        val baseY = centre + baseDist * dirY
+        val path = Path().apply {
+            moveTo(baseX + triHeight * dirX, baseY + triHeight * dirY)
+            lineTo(baseX - triHalfBase * dirY, baseY + triHalfBase * dirX)
+            lineTo(baseX + triHalfBase * dirY, baseY - triHalfBase * dirX)
+            close()
         }
+        canvas.drawPath(path, fill)
     }
 
     private fun drawTexts(canvas: Canvas, centre: Float, unit: Float, input: GlucoseCircleInput) {

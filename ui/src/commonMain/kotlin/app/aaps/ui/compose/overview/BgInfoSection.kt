@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
@@ -34,10 +35,7 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.ui.compose.components.bgSpokenDescription
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -75,7 +73,9 @@ fun BgInfoSection(
         // Show placeholder when no data
         Box(
             contentAlignment = Alignment.Center,
-            modifier = modifier.size(size)
+            modifier = modifier
+                .padding(horizontal = AapsSpacing.small, vertical = AapsSpacing.medium)
+                .size(size)
         ) {
             Text(
                 text = "---",
@@ -106,7 +106,7 @@ fun BgInfoSection(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .padding(AapsSpacing.small)
+            .padding(horizontal = AapsSpacing.small, vertical = AapsSpacing.medium)
             // Merging, not a bare semantics block: a described node is reached by linear screen-reader
             // navigation only when it is a leaf or a merging parent. This one has the value, the delta
             // and the age as children, so unmerged the whole sentence was skipped and those three were
@@ -131,49 +131,31 @@ fun BgInfoSection(
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
 
-            // Trend arc indicator (bright segment + outward triangles)
+            // Trend arc indicator (bright segment + outward triangle)
             bgInfo.trendArrow?.let { trend ->
                 trend.toArcIndicator()?.let { indicator ->
                     // Single bright arc segment
-                    val arcStart = indicator.centerAngle - indicator.sweepAngle / 2
+                    val arcStart = indicator.centerAngle - indicator.arcSweep / 2
                     drawArc(
                         color = bgColor,
                         startAngle = arcStart,
-                        sweepAngle = indicator.sweepAngle,
+                        sweepAngle = indicator.arcSweep,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        style = Stroke(width = strokeWidth * indicator.arcWidthFactor, cap = StrokeCap.Round)
                     )
 
-                    // Triangles pointing outward, each placed on the circle at its own angle
-                    val ringCenterX = topLeft.x + arcSize.width / 2
-                    val ringCenterY = topLeft.y + arcSize.height / 2
                     val ringRadius = arcSize.width / 2
-                    val triHeight = strokeWidth * 1.2f
-                    val triHalfBase = strokeWidth * 1.6f
-                    val n = indicator.triangleCount
-                    val baseDist = ringRadius + strokeWidth * 0.2f
-                    // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
-                    // so they work on every platform. Note the order: toRadians divides first.
-                    val angularSpacing = ((triHalfBase * 1.6 / ringRadius) * 180.0 / PI).toFloat()
-
-                    for (i in 0 until n) {
-                        val triAngle = indicator.centerAngle + (i - (n - 1) / 2f) * angularSpacing
-                        val triRad = triAngle.toDouble() / 180.0 * PI
-                        val dirX = cos(triRad).toFloat()
-                        val dirY = sin(triRad).toFloat()
-                        val perpX = -dirY
-                        val perpY = dirX
-                        val baseX = ringCenterX + baseDist * dirX
-                        val baseY = ringCenterY + baseDist * dirY
-                        val tipX = baseX + triHeight * dirX
-                        val tipY = baseY + triHeight * dirY
+                    val headBase = ringRadius + strokeWidth * (indicator.arcWidthFactor / 2 - 0.3f)
+                    val headTip = headBase + strokeWidth * 1.2f * indicator.arrowFactor
+                    val headHalfBase = strokeWidth * 1.6f * indicator.arrowFactor
+                    rotate(indicator.centerAngle) {
                         drawPath(
                             path = Path().apply {
-                                moveTo(tipX, tipY)
-                                lineTo(baseX + triHalfBase * perpX, baseY + triHalfBase * perpY)
-                                lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
+                                moveTo(center.x + headTip, center.y)
+                                lineTo(center.x + headBase, center.y + headHalfBase)
+                                lineTo(center.x + headBase, center.y - headHalfBase)
                                 close()
                             },
                             color = bgColor
@@ -333,37 +315,41 @@ private fun BgRange.toColor(): Color = when (this) {
 }
 
 /**
- * Arc indicator describing position and triangle count. Internal: also used by the glucose circle widget.
+ * Arc indicator describing position and speed. Internal: also used by the glucose circle widget.
  * @param centerAngle center of the arc in degrees (0° = right/3 o'clock, -90° = top, 90° = bottom)
  * @param sweepAngle arc length in degrees
- * @param triangleCount number of outward-pointing triangles (1-3)
+ * @param speed how fast BG is changing: 1 for most trends, 2 for double, 3 for triple
  */
 internal data class ArcIndicator(
     val centerAngle: Float,
     val sweepAngle: Float,
-    val triangleCount: Int
+    val speed: Int
 )
 
+internal val ArcIndicator.arcSweep get() = sweepAngle + (speed - 1) * 45f
+internal val ArcIndicator.arcWidthFactor get() = 1 + (speed - 1) * 0.2f
+internal val ArcIndicator.arrowFactor get() = 0.8f + (speed - 1) * 0.1f
+
 /**
- * Maps TrendArrow to arc indicator with 5 fixed positions and 1-3 triangles.
+ * Maps TrendArrow to arc indicator with 5 fixed positions. Straight up or down also has 3 speeds: single, double, triple.
  * Returns null for NONE (no arc drawn).
  *
  * Positions: Up (-90°), 45°-up (-45°), Flat (0°), 45°-down (45°), Down (90°)
- * Double/Triple use same position but show 2 or 3 triangles.
+ * Double/Triple use same position with a longer, wider arc.
  */
 internal fun TrendArrow.toArcIndicator(): ArcIndicator? {
     val sweepAngle = 40f
     return when (this) {
         TrendArrow.NONE            -> null
-        TrendArrow.FLAT            -> ArcIndicator(centerAngle = 0f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.FORTY_FIVE_UP   -> ArcIndicator(centerAngle = -45f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.FORTY_FIVE_DOWN -> ArcIndicator(centerAngle = 45f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.SINGLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.SINGLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.DOUBLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 2)
-        TrendArrow.DOUBLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 2)
-        TrendArrow.TRIPLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 3)
-        TrendArrow.TRIPLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 3)
+        TrendArrow.FLAT            -> ArcIndicator(centerAngle = 0f, sweepAngle = sweepAngle, speed = 1)
+        TrendArrow.FORTY_FIVE_UP   -> ArcIndicator(centerAngle = -45f, sweepAngle = sweepAngle, speed = 1)
+        TrendArrow.FORTY_FIVE_DOWN -> ArcIndicator(centerAngle = 45f, sweepAngle = sweepAngle, speed = 1)
+        TrendArrow.SINGLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, speed = 1)
+        TrendArrow.SINGLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, speed = 1)
+        TrendArrow.DOUBLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, speed = 2)
+        TrendArrow.DOUBLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, speed = 2)
+        TrendArrow.TRIPLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, speed = 3)
+        TrendArrow.TRIPLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, speed = 3)
     }
 }
 
