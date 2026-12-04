@@ -55,11 +55,25 @@ internal class FakeOnePlusGatt(
 
     override fun enableBackfillNotifications() = Unit
 
-    override fun isBonded(): Boolean = true
+    /** What [isBonded] answers. [removeBond] clears it. */
+    var bonded = true
+
+    /** How often [removeBond] was called, and whether the link was up at each call. */
+    val bondRemovalsWhileConnected = mutableListOf<Boolean>()
+
+    override fun isBonded(): Boolean = bonded
 
     override fun createBond(): Boolean = true
 
-    override fun removeBond(): Boolean = true
+    /** What [removeBond] answers. When false, the bond stays. */
+    var removeBondWorks = true
+
+    override fun removeBond(): Boolean {
+        bondRemovalsWhileConnected += connected
+        if (!removeBondWorks) return false
+        bonded = false
+        return true
+    }
 
     override fun awaitBondComplete(timeoutMs: Long): Boolean = true
 
@@ -67,7 +81,17 @@ internal class FakeOnePlusGatt(
 
     override fun awaitNotify(timeoutMs: Long): ByteArray? = null
 
-    override fun awaitControlNotify(timeoutMs: Long): ByteArray? = null
+    /** What the sensor sends on Control, in order. */
+    val controlPackets = ArrayDeque<ByteArray>()
+
+    /** The sensor closes the link once [controlPackets] is empty, as at the end of a real cycle. */
+    var closeLinkWhenControlRunsOut = false
+
+    override fun awaitControlNotify(timeoutMs: Long): ByteArray? {
+        val packet = controlPackets.removeFirstOrNull()
+        if (packet == null && closeLinkWhenControlRunsOut) connected = false
+        return packet
+    }
 
     override fun awaitBackfillNotify(timeoutMs: Long): ByteArray? {
         val packet = backfillPackets.removeFirstOrNull()
