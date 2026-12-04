@@ -133,6 +133,32 @@ class DexcomOnePlusStartScreenTest {
         compose.onNodeWithText(text("dexcom_oneplus_connect_follow")).assertIsDisplayed()
     }
 
+    /**
+     * Two first-time users pressed the Bluetooth search when asked to "scan the code": it was the
+     * short button named "Scan". The camera button comes first now, and no other button of the
+     * screen has "Scan" in its name.
+     */
+    @Test
+    fun `the camera button comes before the code field and is the only button named scan`() {
+        render(twoSlots = false, applicatorScanner = ImmediateApplicatorScanner("1234"))
+        val button = compose.onNodeWithText(text("dexcom_oneplus_applicator_scan")).assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        val field = compose.onNodeWithText(text("dexcom_oneplus_pairing_code_label")).assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("the camera button must be above the code field", button.bottom <= field.top)
+        listOf("dexcom_oneplus_scan_start", "dexcom_oneplus_scan_rescan", "dexcom_oneplus_scan_scanning").forEach { name ->
+            assertTrue("$name must not say scan: ${text(name)}", !text(name).contains("scan", ignoreCase = true))
+        }
+    }
+
+    /** Without a camera there is no button above the field, so the hint must not start with "Or". */
+    @Test
+    fun `a phone without a camera scanner has no camera button`() {
+        render(twoSlots = false)
+        compose.onNodeWithText(text("dexcom_oneplus_applicator_scan")).assertDoesNotExist()
+        compose.onNodeWithText(text("dexcom_oneplus_pairing_code_hint")).assertIsDisplayed()
+    }
+
     @Test
     fun `the scan part of the screen reads correctly once it is scrolled to`() {
         render(twoSlots = true)
