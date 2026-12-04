@@ -2,6 +2,7 @@ package app.aaps.ios.shell.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
@@ -24,12 +25,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import app.aaps.appshell.AapsAppRoot
 import app.aaps.appshell.StartupFailedScreen
 import app.aaps.appshell.navigation.AppRoute
@@ -546,7 +551,7 @@ private fun AapsApp(app: StartedApp) {
                 onDispose { NSNotificationCenter.defaultCenter.removeObserver(observer) }
             }
 
-            // The alarm screen of a pump alert, shown in place of the app while the alert rings.
+            // The alarm screen of a pump alert, shown over the app while the alert rings.
             //
             // Android opens `ErrorActivity` for this, over whatever is on screen and over the lock
             // screen. iOS cannot open a window from a background class, so `IosAlertPlatform`
@@ -554,272 +559,284 @@ private fun AapsApp(app: StartedApp) {
             // raised while the app was away therefore comes up the moment AAPS is opened. The ring
             // does not wait for that: the card carries the system sound in the background.
             //
-            // In place of the app, not over it, because the content slot here is a single child and
-            // the screen already draws its own scrim. The card is the same one Android shows -
-            // `AlertScreen` is shared - and the same buttons do the same things.
+            // Over the app, not in place of it. It used to replace the app, which took the app out of
+            // the composition: when the screen closed, the app was built again, and the user was at
+            // the top of Settings instead of on the screen they had open. Now the app stays under it,
+            // on the same screen and at the same scroll position. The alarm screen takes every touch
+            // and the back gesture, so nothing under it changes while it is up. The card is the same
+            // one Android shows - `AlertScreen` is shared - and the same buttons do the same things.
             //
-            // Before the protection gate below, on purpose, for the same reason `ErrorActivity`
+            // Over the protection gate too, on purpose, for the same reason `ErrorActivity`
             // ignores application protection: an alarm the user cannot see is an alarm that did not
             // happen, and what it says is "the pump stopped", not anything about them.
             val alarmScreen by graph.alertPlatform.alarmScreen.collectAsState()
-            alarmScreen?.let { alert ->
-                AlertScreen(
-                    alerts = graph.alerts,
-                    source = alert.source,
-                    key = alert.key,
-                    uel = graph.uel,
-                    onClose = { graph.alertPlatform.alarmScreenClosed(alert.source, alert.key) }
-                )
-                return@AapsAppRoot
-            }
-
-            // Nothing is drawn until it is granted. Showing the app behind the prompt would make
-            // the protection cosmetic - the screen it is meant to hide would be readable through
-            // the dialog, and on iOS it would also be in the app-switcher snapshot.
-            if (!unlocked) {
-                AppLockedScreen(showRetry = !asking, onRetry = requestUnlock)
-                return@AapsAppRoot
-            }
-
-            // Everything the shared screens ask a platform for that iOS cannot answer ends up in
-            // one of these two. Until now they only wrote a line in the log, so from the user's
-            // side the button did nothing at all and there was no way to tell a missing feature
-            // from a broken one. Both still log; they now also say so on screen.
-            //
-            // The two are kept apart because the answers are not the same. `reportNotReady` is
-            // work still to do - a document picker, a quick wizard - and will go away one at a
-            // time, so it logs at error like the rest of the missing pieces. `reportNotAvailable`
-            // is what an iOS client is: there is no Dexcom app to open and no Android permission
-            // to grant, and no amount of work will change that. Promising "not ready yet" there
-            // would be a lie, and logging it at error would fill the log with correct behaviour -
-            // which is exactly the split `notOnThisPlatform` already draws.
-            val snackbarHostState = LocalSnackbarHostState.current
-            val uiScope = rememberCoroutineScope()
-            val notReadyMessage = stringResource(CoreUiStrings.not_implemented_yet)
-            val notHereMessage = stringResource(CoreUiStrings.not_available_on_platform)
-            val reportNotReady: (String) -> Unit = { what ->
-                logger.notWiredYet(what)
-                uiScope.launch { snackbarHostState.showSnackbar(notReadyMessage) }
-            }
-            val reportNotAvailable: (String) -> Unit = { what ->
-                logger.notOnThisPlatform(what)
-                uiScope.launch { snackbarHostState.showSnackbar(notHereMessage) }
-            }
-
-            // Resolved here rather than inside the NavHost: `appNavGraph` is a builder, not a
-            // composable, so a view model cannot be asked for from within it.
-            val insulinManagement = metroViewModel<InsulinManagementViewModel>()
-            val profileManagement = metroViewModel<ProfileManagementViewModel>()
-            val profileEditor = metroViewModel<ProfileEditorViewModel>()
-            val profileHelper = metroViewModel<ProfileHelperViewModel>()
-            val tempTargetManagement = metroViewModel<TempTargetManagementViewModel>()
-            val quickWizardManagement = metroViewModel<QuickWizardManagementViewModel>()
-            val runningModeManagement = metroViewModel<RunningModeManagementViewModel>()
-            val import = metroViewModel<ImportViewModel>()
-            val configuration = metroViewModel<ConfigurationViewModel>()
-            val treatments = metroViewModel<TreatmentsViewModel>()
-            val stats = metroViewModel<StatsViewModel>()
-            val siteRotationManagement = metroViewModel<SiteRotationManagementViewModel>()
-            // Assisted rather than contributed, so it is built from its own factory. `fullWindow`
-            // is false here for the same reason as on Android: this is the app's own graph, not
-            // the full-screen history one.
-            val graphs: GraphViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { graph.graphViewModelFactory.create(graph.overviewDataCache, fullWindow = false) }
-                }
-            )
-            val mainViewModel = metroViewModel<MainViewModel>()
-
-            // The permission sheet `ComposeMainActivity` shows, here too. Until it was wired, a user
-            // who refused notifications got silent alarms and nothing ever said so. iOS asks the user
-            // itself, so "grant" asks once and after a refusal opens the app's page in Settings.
-            val permissionsViewModel = metroViewModel<PermissionsViewModel>()
-            val readPermissions: () -> Unit = { graph.permissionStatus.refresh { permissionsViewModel.refresh() } }
-            DisposableEffect(Unit) {
-                // Notifications are asked for at the first start, not at the first alarm: an alarm
-                // that comes while the app is in the background cannot show the question, so it would
-                // never be posted at all.
-                graph.permissionStatus.refresh {
-                    if (graph.permissionStatus.state(IosPermission.NOTIFICATIONS) == IosPermissionState.NOT_ASKED)
-                        graph.permissionStatus.ask(IosPermission.NOTIFICATIONS) { permissionsViewModel.refresh() }
-                    else permissionsViewModel.refresh()
-                }
-                // Read again each time the app comes to the front, as Android does in onResume: the
-                // user may have changed something in Settings, or just answered an iOS question.
-                val center = NSNotificationCenter.defaultCenter
-                val observer = center.addObserverForName(UIApplicationDidBecomeActiveNotification, `object` = null, queue = NSOperationQueue.mainQueue) { _ ->
-                    readPermissions()
-                }
-                onDispose { center.removeObserver(observer) }
-            }
-            val permissionsState by permissionsViewModel.uiState.collectAsState()
-            val permissionsSnackbarHostState = remember { SnackbarHostState() }
-            if (permissionsState.showSheet) {
-                PermissionsSheet(
-                    items = permissionsState.items,
-                    snackbarHostState = permissionsSnackbarHostState,
-                    onRequestPermission = { group ->
-                        group.permissions.firstOrNull()?.let { graph.permissionStatus.ask(it, readPermissions) }
-                    },
-                    // iOS has no optional permission today; the answer is kept the same way as on Android if one comes
-                    onDecline = { permissionsViewModel.decline(it) },
-                    onDismiss = { permissionsViewModel.dismissSheet() }
-                )
-            }
-
-            // The shared navigator: every route a tap can lead to is mapped in :appshell, so the
-            // only per-platform parts are the four actions below. iOS can honour one of them.
-            val navigator = ElementNavigator(
-                navController = navController,
-                mainViewModel = mainViewModel,
-                activePlugin = graph.activePlugin,
-                protectionCheck = graph.protectionCheck,
-                configBuilder = graph.configBuilder,
-                // The Dexcom build is an Android app; an iOS client reads glucose from Nightscout.
-                onOpenCgmApp = { packages -> reportNotAvailable("open CGM app $packages") },
-                // iOS gives an app no way to quit itself, and Apple treats that as a crash.
-                onExit = { reportNotAvailable("exit from the menu") },
-                // Needs a UIDocumentPicker, which nothing on iOS has yet.
-                onRequestDirectoryAccess = { reportNotReady("directory access") },
-                onOpenUrl = { url -> graph.urlOpener.open(url) }
-            )
-            val chips: ChipsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { graph.chipsViewModelFactory.create(graph.overviewDataCache) }
-                }
-            )
-
-            // The overview is the start destination, the same as Android and desktop. Settings
-            // used to be, which left its back arrow inert - there was nothing behind it - and
-            // left every other screen unreachable, since they are all reached from the overview.
-            //
-            // The first run setup wizard is opened by `AapsAppRoot`, for every shell. Do not open
-            // it here as well: this shell had its own trigger from before the shared one, and a
-            // new install got the wizard twice - Finish closed one and showed the other.
-
-            NavHost(navController = navController, startDestination = AppRoute.Main.route) {
-                appNavGraph(
-                    navController = navController,
-                    insulinManagementViewModel = insulinManagement,
-                    profileManagementViewModel = profileManagement,
-                    profileEditorViewModel = profileEditor,
-                    profileHelperViewModel = profileHelper,
-                    tempTargetManagementViewModel = tempTargetManagement,
-                    quickWizardManagementViewModel = quickWizardManagement,
-                    runningModeManagementViewModel = runningModeManagement,
-                    importViewModel = import,
-                    configurationViewModel = configuration,
-                    treatmentsViewModel = treatments,
-                    statsViewModel = stats,
-                    siteRotationManagementViewModel = siteRotationManagement,
-                    graphViewModel = graphs,
-                    chipsViewModel = chips,
-                    swDefinition = graph.swDefinition,
-                    rxBus = graph.rxBus,
-                    activePlugin = graph.activePlugin,
-                    pluginPermissions = graph.pluginPermissions,
-                    // Passed so the rules can be read and edited here. A follower edits definitions
-                    // and the master runs them - and `start()` is what the follower needs to do its
-                    // half: it loads the rules and keeps them in step with the master. `AppStartSequence`
-                    // calls it, on every platform and every flavour.
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Nothing is drawn until it is granted. Showing the app behind the prompt would make
+                // the protection cosmetic - the screen it is meant to hide would be readable through
+                // the dialog, and on iOS it would also be in the app-switcher snapshot.
+                if (!unlocked) {
+                    AppLockedScreen(showRetry = !asking, onRetry = requestUnlock)
+                } else {
+                    // Everything the shared screens ask a platform for that iOS cannot answer ends up in
+                    // one of these two. Until now they only wrote a line in the log, so from the user's
+                    // side the button did nothing at all and there was no way to tell a missing feature
+                    // from a broken one. Both still log; they now also say so on screen.
                     //
-                    // This does not give this phone the power to fire anything. `start()` returns
-                    // before the processing loop when `config.APS` is false, and `runEvent` - the one
-                    // place in the runtime that runs an action - refuses on the same flag, which also
-                    // covers the wear tile, quick launch, scenes and run-now. `executionEnabled` hides
-                    // the Run button here as well. An earlier comment in this spot said the missing
-                    // `start()` was the design and warned against calling it; it was not - the rule
-                    // list was simply always empty on iOS and desktop.
-                    automationRuntime = graph.automationRuntime,
-                    preferences = graph.preferences,
-                    rh = graph.textResolver,
-                    builtInSearchables = graph.builtInSearchables,
-                    configBuilder = graph.configBuilder,
-                    prefFileList = graph.prefsFileInfo,
-                    persistenceLayer = graph.persistenceLayer,
-                    visibilityContext = graph.visibilityContext,
-                    onNavigationRequest = { request, _ -> navigator.handleNavigationRequest(request) },
-                    onShowDeliveryError = { comment, title ->
-                        logger.error(LTag.CORE, "Delivery error: ${graph.textResolver.gs(title)} - $comment")
-                    },
-                    withProtection = guardedBy(graph.protectionCheck),
-                    // The same check `ComposeMainActivity` makes. It used to grant unconditionally
-                    // with a "not wired yet" line, which is a stub that fails open on a protection
-                    // check: with settings protection configured, the edit pencil on the
-                    // QuickWizard, profile, insulin and temp-target screens opened with no prompt.
-                    // Those values feed dosing, and a client's edits are pushed to the master.
-                    // `protectionCheck` was already on the graph - `withProtection` above uses it.
-                    requestEditModeAuthorization = { onGranted ->
-                        graph.protectionCheck.requestAuthorization(ProtectionCheck.Protection.PREFERENCES) { result ->
-                            if (result.grantedLevel != null) onGranted()
+                    // The two are kept apart because the answers are not the same. `reportNotReady` is
+                    // work still to do - a document picker, a quick wizard - and will go away one at a
+                    // time, so it logs at error like the rest of the missing pieces. `reportNotAvailable`
+                    // is what an iOS client is: there is no Dexcom app to open and no Android permission
+                    // to grant, and no amount of work will change that. Promising "not ready yet" there
+                    // would be a lie, and logging it at error would fill the log with correct behaviour -
+                    // which is exactly the split `notOnThisPlatform` already draws.
+                    val snackbarHostState = LocalSnackbarHostState.current
+                    val uiScope = rememberCoroutineScope()
+                    val notReadyMessage = stringResource(CoreUiStrings.not_implemented_yet)
+                    val notHereMessage = stringResource(CoreUiStrings.not_available_on_platform)
+                    val reportNotReady: (String) -> Unit = { what ->
+                        logger.notWiredYet(what)
+                        uiScope.launch { snackbarHostState.showSnackbar(notReadyMessage) }
+                    }
+                    val reportNotAvailable: (String) -> Unit = { what ->
+                        logger.notOnThisPlatform(what)
+                        uiScope.launch { snackbarHostState.showSnackbar(notHereMessage) }
+                    }
+
+                    // Resolved here rather than inside the NavHost: `appNavGraph` is a builder, not a
+                    // composable, so a view model cannot be asked for from within it.
+                    val insulinManagement = metroViewModel<InsulinManagementViewModel>()
+                    val profileManagement = metroViewModel<ProfileManagementViewModel>()
+                    val profileEditor = metroViewModel<ProfileEditorViewModel>()
+                    val profileHelper = metroViewModel<ProfileHelperViewModel>()
+                    val tempTargetManagement = metroViewModel<TempTargetManagementViewModel>()
+                    val quickWizardManagement = metroViewModel<QuickWizardManagementViewModel>()
+                    val runningModeManagement = metroViewModel<RunningModeManagementViewModel>()
+                    val import = metroViewModel<ImportViewModel>()
+                    val configuration = metroViewModel<ConfigurationViewModel>()
+                    val treatments = metroViewModel<TreatmentsViewModel>()
+                    val stats = metroViewModel<StatsViewModel>()
+                    val siteRotationManagement = metroViewModel<SiteRotationManagementViewModel>()
+                    // Assisted rather than contributed, so it is built from its own factory. `fullWindow`
+                    // is false here for the same reason as on Android: this is the app's own graph, not
+                    // the full-screen history one.
+                    val graphs: GraphViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer { graph.graphViewModelFactory.create(graph.overviewDataCache, fullWindow = false) }
                         }
-                    },
-                    onRefreshPermissions = readPermissions,
-                    onExecuteQuickWizard = { guid -> reportNotReady("quick wizard $guid") },
-                    onRequestDirectoryAccess = { reportNotReady("directory access - iOS needs a document picker") },
-                    onRequestPermission = { group -> group.permissions.firstOrNull()?.let { graph.permissionStatus.ask(it, readPermissions) } },
-                    overview = {
-                        OverviewScreen(
-                            mainViewModel = mainViewModel,
-                            manageViewModel = metroViewModel<ManageViewModel>(),
-                            maintenanceViewModel = metroViewModel<MaintenanceViewModel>(),
-                            statusViewModel = metroViewModel<StatusViewModel>(),
-                            treatmentViewModel = metroViewModel<TreatmentViewModel>(),
-                            scenesViewModel = metroViewModel<ScenesViewModel>(),
-                            loopActionViewModel = metroViewModel<LoopActionViewModel>(),
-                            searchViewModel = metroViewModel<SearchViewModel>(),
-                            permissionsViewModel = permissionsViewModel,
-                            graphViewModel = graphs,
-                            chipsViewModel = chips,
-                            activePlugin = graph.activePlugin,
-                            config = graph.config,
-                            objectives = graph.objectives,
-                            bgQualityCheck = graph.bgQualityCheck,
-                            notificationManager = graph.notificationManager,
-                            uiInteraction = graph.uiInteraction,
-                            builtInSearchables = graph.builtInSearchables,
-                            bolusProgressData = graph.bolusProgressData,
-                            clientControlActionDispatcher = graph.clientControlActionDispatcher,
-                            commandQueue = graph.commandQueue,
-                            pumpCommunicationStatus = graph.pumpCommunicationStatus,
-                            appName = appName,
-                            onNavigate = { request -> navigator.handleNavigationRequest(request) },
-                            onSearchResultClick = { entry -> navigator.handleSearchResultClick(entry) },
-                            onNotificationActionClick = { n -> navigator.handleNotificationAction(n.id) },
-                            onQuickLaunchActionClick = { action -> navigator.handleQuickLaunchAction(action) },
-                            // The destination is already in the shared graph and the view model is
-                            // already handed to it above, so this is the same call the other two
-                            // shells make. It was a placeholder only while iOS had no importer.
-                            onImportSettingsNavigate = { source -> navController.navigate(AppRoute.ImportSettings.createRoute(source.name)) },
-                            // Needs a UIDocumentPicker, which nothing on iOS has yet.
-                            onDirectoryClick = { reportNotReady("directory picker") },
-                            // The Google sign in, and the only thing that reaches this callback.
-                            // Shown *over* AAPS rather than handed to Safari: switching to Safari
-                            // lets iOS suspend this app within seconds, and the loopback listener
-                            // waiting for Google's redirect goes with it - so the sign in would
-                            // never complete. `urlOpener` is right for ordinary links and wrong
-                            // for this one. See AuthBrowser.
-                            onLaunchBrowser = { url -> graph.authBrowser.show(url) },
-                            // Android says "bring the app back" because the browser took over the
-                            // screen; on iOS the browser is a sheet this app presented, so the
-                            // same intent is to close it.
-                            //
-                            // Only ever after the wait has ended, never while it is running. This
-                            // event is also emitted when a sign in fails, and the first version
-                            // dismissed on that too - which closed the Google page while the user
-                            // was still typing into it, because the wait had timed out at a
-                            // minute. The timeout is now five minutes; this stays defensive
-                            // because "bring the app forward" is harmless on Android and
-                            // destructive here.
-                            onBringToForeground = { graph.authBrowser.dismiss() },
-                            // No activity to recreate. A Compose scene is not restarted this way.
-                            onRecreateActivity = { logger.debug(LTag.CORE, "Nothing to recreate on iOS after a database reset") },
-                            autoShowNotificationSheet = false,
-                            onAutoShowConsumed = {},
-                            onOpenAlertKinds = { navigator.openAlertKinds() }
+                    )
+                    val mainViewModel = metroViewModel<MainViewModel>()
+
+                    // The permission sheet `ComposeMainActivity` shows, here too. Until it was wired, a user
+                    // who refused notifications got silent alarms and nothing ever said so. iOS asks the user
+                    // itself, so "grant" asks once and after a refusal opens the app's page in Settings.
+                    val permissionsViewModel = metroViewModel<PermissionsViewModel>()
+                    val readPermissions: () -> Unit = { graph.permissionStatus.refresh { permissionsViewModel.refresh() } }
+                    DisposableEffect(Unit) {
+                        // Notifications are asked for at the first start, not at the first alarm: an alarm
+                        // that comes while the app is in the background cannot show the question, so it would
+                        // never be posted at all.
+                        graph.permissionStatus.refresh {
+                            if (graph.permissionStatus.state(IosPermission.NOTIFICATIONS) == IosPermissionState.NOT_ASKED)
+                                graph.permissionStatus.ask(IosPermission.NOTIFICATIONS) { permissionsViewModel.refresh() }
+                            else permissionsViewModel.refresh()
+                        }
+                        // Read again each time the app comes to the front, as Android does in onResume: the
+                        // user may have changed something in Settings, or just answered an iOS question.
+                        val center = NSNotificationCenter.defaultCenter
+                        val observer = center.addObserverForName(UIApplicationDidBecomeActiveNotification, `object` = null, queue = NSOperationQueue.mainQueue) { _ ->
+                            readPermissions()
+                        }
+                        onDispose { center.removeObserver(observer) }
+                    }
+                    val permissionsState by permissionsViewModel.uiState.collectAsState()
+                    val permissionsSnackbarHostState = remember { SnackbarHostState() }
+                    if (permissionsState.showSheet) {
+                        PermissionsSheet(
+                            items = permissionsState.items,
+                            snackbarHostState = permissionsSnackbarHostState,
+                            onRequestPermission = { group ->
+                                group.permissions.firstOrNull()?.let { graph.permissionStatus.ask(it, readPermissions) }
+                            },
+                            // iOS has no optional permission today; the answer is kept the same way as on Android if one comes
+                            onDecline = { permissionsViewModel.decline(it) },
+                            onDismiss = { permissionsViewModel.dismissSheet() }
                         )
                     }
-                )
+
+                    // The shared navigator: every route a tap can lead to is mapped in :appshell, so the
+                    // only per-platform parts are the four actions below. iOS can honour one of them.
+                    val navigator = ElementNavigator(
+                        navController = navController,
+                        mainViewModel = mainViewModel,
+                        activePlugin = graph.activePlugin,
+                        protectionCheck = graph.protectionCheck,
+                        configBuilder = graph.configBuilder,
+                        // The Dexcom build is an Android app; an iOS client reads glucose from Nightscout.
+                        onOpenCgmApp = { packages -> reportNotAvailable("open CGM app $packages") },
+                        // iOS gives an app no way to quit itself, and Apple treats that as a crash.
+                        onExit = { reportNotAvailable("exit from the menu") },
+                        // Needs a UIDocumentPicker, which nothing on iOS has yet.
+                        onRequestDirectoryAccess = { reportNotReady("directory access") },
+                        onOpenUrl = { url -> graph.urlOpener.open(url) }
+                    )
+                    val chips: ChipsViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer { graph.chipsViewModelFactory.create(graph.overviewDataCache) }
+                        }
+                    )
+
+                    // The overview is the start destination, the same as Android and desktop. Settings
+                    // used to be, which left its back arrow inert - there was nothing behind it - and
+                    // left every other screen unreachable, since they are all reached from the overview.
+                    //
+                    // The first run setup wizard is opened by `AapsAppRoot`, for every shell. Do not open
+                    // it here as well: this shell had its own trigger from before the shared one, and a
+                    // new install got the wizard twice - Finish closed one and showed the other.
+
+                    NavHost(navController = navController, startDestination = AppRoute.Main.route) {
+                        appNavGraph(
+                            navController = navController,
+                            insulinManagementViewModel = insulinManagement,
+                            profileManagementViewModel = profileManagement,
+                            profileEditorViewModel = profileEditor,
+                            profileHelperViewModel = profileHelper,
+                            tempTargetManagementViewModel = tempTargetManagement,
+                            quickWizardManagementViewModel = quickWizardManagement,
+                            runningModeManagementViewModel = runningModeManagement,
+                            importViewModel = import,
+                            configurationViewModel = configuration,
+                            treatmentsViewModel = treatments,
+                            statsViewModel = stats,
+                            siteRotationManagementViewModel = siteRotationManagement,
+                            graphViewModel = graphs,
+                            chipsViewModel = chips,
+                            swDefinition = graph.swDefinition,
+                            rxBus = graph.rxBus,
+                            activePlugin = graph.activePlugin,
+                            pluginPermissions = graph.pluginPermissions,
+                            // Passed so the rules can be read and edited here. A follower edits definitions
+                            // and the master runs them - and `start()` is what the follower needs to do its
+                            // half: it loads the rules and keeps them in step with the master. `AppStartSequence`
+                            // calls it, on every platform and every flavour.
+                            //
+                            // This does not give this phone the power to fire anything. `start()` returns
+                            // before the processing loop when `config.APS` is false, and `runEvent` - the one
+                            // place in the runtime that runs an action - refuses on the same flag, which also
+                            // covers the wear tile, quick launch, scenes and run-now. `executionEnabled` hides
+                            // the Run button here as well. An earlier comment in this spot said the missing
+                            // `start()` was the design and warned against calling it; it was not - the rule
+                            // list was simply always empty on iOS and desktop.
+                            automationRuntime = graph.automationRuntime,
+                            preferences = graph.preferences,
+                            rh = graph.textResolver,
+                            builtInSearchables = graph.builtInSearchables,
+                            configBuilder = graph.configBuilder,
+                            prefFileList = graph.prefsFileInfo,
+                            persistenceLayer = graph.persistenceLayer,
+                            visibilityContext = graph.visibilityContext,
+                            onNavigationRequest = { request, _ -> navigator.handleNavigationRequest(request) },
+                            onShowDeliveryError = { comment, title ->
+                                logger.error(LTag.CORE, "Delivery error: ${graph.textResolver.gs(title)} - $comment")
+                            },
+                            withProtection = guardedBy(graph.protectionCheck),
+                            // The same check `ComposeMainActivity` makes. It used to grant unconditionally
+                            // with a "not wired yet" line, which is a stub that fails open on a protection
+                            // check: with settings protection configured, the edit pencil on the
+                            // QuickWizard, profile, insulin and temp-target screens opened with no prompt.
+                            // Those values feed dosing, and a client's edits are pushed to the master.
+                            // `protectionCheck` was already on the graph - `withProtection` above uses it.
+                            requestEditModeAuthorization = { onGranted ->
+                                graph.protectionCheck.requestAuthorization(ProtectionCheck.Protection.PREFERENCES) { result ->
+                                    if (result.grantedLevel != null) onGranted()
+                                }
+                            },
+                            onRefreshPermissions = readPermissions,
+                            onExecuteQuickWizard = { guid -> reportNotReady("quick wizard $guid") },
+                            onRequestDirectoryAccess = { reportNotReady("directory access - iOS needs a document picker") },
+                            onRequestPermission = { group -> group.permissions.firstOrNull()?.let { graph.permissionStatus.ask(it, readPermissions) } },
+                            overview = {
+                                OverviewScreen(
+                                    mainViewModel = mainViewModel,
+                                    manageViewModel = metroViewModel<ManageViewModel>(),
+                                    maintenanceViewModel = metroViewModel<MaintenanceViewModel>(),
+                                    statusViewModel = metroViewModel<StatusViewModel>(),
+                                    treatmentViewModel = metroViewModel<TreatmentViewModel>(),
+                                    scenesViewModel = metroViewModel<ScenesViewModel>(),
+                                    loopActionViewModel = metroViewModel<LoopActionViewModel>(),
+                                    searchViewModel = metroViewModel<SearchViewModel>(),
+                                    permissionsViewModel = permissionsViewModel,
+                                    graphViewModel = graphs,
+                                    chipsViewModel = chips,
+                                    activePlugin = graph.activePlugin,
+                                    config = graph.config,
+                                    objectives = graph.objectives,
+                                    bgQualityCheck = graph.bgQualityCheck,
+                                    notificationManager = graph.notificationManager,
+                                    uiInteraction = graph.uiInteraction,
+                                    builtInSearchables = graph.builtInSearchables,
+                                    bolusProgressData = graph.bolusProgressData,
+                                    clientControlActionDispatcher = graph.clientControlActionDispatcher,
+                                    commandQueue = graph.commandQueue,
+                                    pumpCommunicationStatus = graph.pumpCommunicationStatus,
+                                    appName = appName,
+                                    onNavigate = { request -> navigator.handleNavigationRequest(request) },
+                                    onSearchResultClick = { entry -> navigator.handleSearchResultClick(entry) },
+                                    onNotificationActionClick = { n -> navigator.handleNotificationAction(n.id) },
+                                    onQuickLaunchActionClick = { action -> navigator.handleQuickLaunchAction(action) },
+                                    // The destination is already in the shared graph and the view model is
+                                    // already handed to it above, so this is the same call the other two
+                                    // shells make. It was a placeholder only while iOS had no importer.
+                                    onImportSettingsNavigate = { source -> navController.navigate(AppRoute.ImportSettings.createRoute(source.name)) },
+                                    // Needs a UIDocumentPicker, which nothing on iOS has yet.
+                                    onDirectoryClick = { reportNotReady("directory picker") },
+                                    // The Google sign in, and the only thing that reaches this callback.
+                                    // Shown *over* AAPS rather than handed to Safari: switching to Safari
+                                    // lets iOS suspend this app within seconds, and the loopback listener
+                                    // waiting for Google's redirect goes with it - so the sign in would
+                                    // never complete. `urlOpener` is right for ordinary links and wrong
+                                    // for this one. See AuthBrowser.
+                                    onLaunchBrowser = { url -> graph.authBrowser.show(url) },
+                                    // Android says "bring the app back" because the browser took over the
+                                    // screen; on iOS the browser is a sheet this app presented, so the
+                                    // same intent is to close it.
+                                    //
+                                    // Only ever after the wait has ended, never while it is running. This
+                                    // event is also emitted when a sign in fails, and the first version
+                                    // dismissed on that too - which closed the Google page while the user
+                                    // was still typing into it, because the wait had timed out at a
+                                    // minute. The timeout is now five minutes; this stays defensive
+                                    // because "bring the app forward" is harmless on Android and
+                                    // destructive here.
+                                    onBringToForeground = { graph.authBrowser.dismiss() },
+                                    // No activity to recreate. A Compose scene is not restarted this way.
+                                    onRecreateActivity = { logger.debug(LTag.CORE, "Nothing to recreate on iOS after a database reset") },
+                                    autoShowNotificationSheet = false,
+                                    onAutoShowConsumed = {},
+                                    onOpenAlertKinds = { navigator.openAlertKinds() }
+                                )
+                            }
+                        )
+                    }
+                }
+
+                alarmScreen?.let { alert ->
+                    Box(modifier = Modifier.fillMaxSize().takeAllTouches()) {
+                        AlertScreen(
+                            alerts = graph.alerts,
+                            source = alert.source,
+                            key = alert.key,
+                            uel = graph.uel,
+                            onClose = { graph.alertPlatform.alarmScreenClosed(alert.source, alert.key) }
+                        )
+                    }
+                    // The edge swipe would otherwise go back in the app under the screen. The alarm is
+                    // answered with its buttons; it closes by itself when the alert ends.
+                    NavigationBackHandler(
+                        state = rememberNavigationEventState(NavigationEventInfo.None),
+                        isBackEnabled = true,
+                        onBackCompleted = {}
+                    )
+                }
             }
         }
     }
@@ -899,4 +916,14 @@ private fun failureExplanation(error: Throwable): List<String> = when (error) {
     )
 
     else                            -> emptyList()
+}
+
+/**
+ * Takes every touch, so the app under the alarm screen cannot be used through it. Being hit at all is enough: the
+ * touch then stops here and does not reach what is drawn under it.
+ */
+private fun Modifier.takeAllTouches(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent()
+    }
 }

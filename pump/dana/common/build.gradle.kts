@@ -40,7 +40,7 @@ kotlin {
 
                 implementation(libs.kotlinx.datetime)
                 // The history records. The entities, the DAO and the database class are common; each platform opens
-                // its own file (Android: DanaHistoryBindings).
+                // its own file (Android: DanaHistoryBindings, iOS: DanaHistoryIosBindings).
                 api(libs.androidx.room.runtime)
 
                 implementation(libs.jetbrains.compose.runtime)
@@ -59,6 +59,20 @@ kotlin {
         androidMain {
             dependencies {
                 implementation(libs.jetbrains.compose.ui.tooling)
+            }
+        }
+
+        // The history database is opened with the bundled SQLite, as the AAPS database is (DanaHistoryIosBindings).
+        iosMain {
+            dependencies {
+                implementation(libs.androidx.sqlite.bundled)
+            }
+        }
+
+        // The history database opened on the simulator, with no pump.
+        iosTest {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
 

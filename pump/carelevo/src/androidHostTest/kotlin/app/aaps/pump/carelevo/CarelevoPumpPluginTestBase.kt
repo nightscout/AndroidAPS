@@ -231,7 +231,7 @@ abstract class CarelevoPumpPluginTestBase {
             central = bleCentralWith(adapterState),
             appForeground = appForeground,
             protectionCheck = protectionCheck,
-            bleReadyCheck = FakeCarelevoBleReadyCheck(),
+            bleReadyCheck = FakeBleReadyCheck(),
             config = config,
             pumpEnactResultProvider = pumpEnactResultProvider,
             carelevoPatch = carelevoPatch,

@@ -594,8 +594,8 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **Put what the platform does behind small ports in the driver**, each with the Android implementation in androidMain:
   foreground state (`CarelevoAppForeground`). The Bluetooth check before pairing is one port for every driver,
   `BleReadyCheck` in `:core:ui` (`Check(central, onReady, onFailed)`, a `@Composable`), with `AndroidBleReadyCheck` in
-  `:implementation` around `BlePreCheckHost`; the driver passes its own central. Carelevo still has its own
-  `CarelevoBleReadyCheck` until its iOS class becomes the shared one. The Bluetooth adapter state needs no port: read
+  `:implementation` around `BlePreCheckHost` and `IosBleReadyCheck` on the adapter state; the driver passes its own
+  central. The Bluetooth adapter state needs no port: read
   `BleCentral.adapterState` from the driver's own central, which also covers the emulated patch. Alarms and the phone
   notification need no port either: they go through `Alerts` (`_docs/PUMP_DESIGN.md`, section 2).
 - **Classes that use each other move together, after each is made ready in place.** The Dana RS plugin builds its

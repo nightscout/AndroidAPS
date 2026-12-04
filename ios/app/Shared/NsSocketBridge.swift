@@ -67,14 +67,6 @@ final class SwiftNsSocket: NSObject, NsSocket {
         }
     }
 
-    func emitAlarmAck(level: Int32, group: String, silenceForMillis: Int64) {
-        // Three separate arguments, not one document — that is what Nightscout expects here.
-        // Widened to Int because socket.io's SocketData does not cover the fixed-width Kotlin types;
-        // on a 64-bit device Int holds the millisecond value without loss, and both land on the wire
-        // as plain JSON numbers, exactly as the Java client sends them.
-        socket.emit("ack", Int(level), group, Int(silenceForMillis))
-    }
-
     /// Every event we listen for carries at most one argument: a document, a reason, or nothing.
     private static func firstPayload(_ data: [Any]) -> String {
         guard let first = data.first else { return "" }
