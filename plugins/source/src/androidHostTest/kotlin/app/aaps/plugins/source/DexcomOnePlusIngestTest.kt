@@ -123,6 +123,52 @@ class DexcomOnePlusIngestTest {
         assertThat(DexcomOnePlusIngest.shouldAccept(b)).isFalse()
     }
 
+    /**
+     * A pre-soak sensor takes over and sends its last hours. The old sensor has readings for that
+     * time, a few seconds beside each of them. They must not be stored twice.
+     */
+    @Test
+    fun `after a sensor change the backfill of the new sensor is dropped where the old one has a reading`() {
+        val fiveMin = 5 * 60_000L
+        val start = 10_000_000L
+        // The old sensor: three readings, then one hole, then one more.
+        listOf(0, 1, 2, 4).forEachIndexed { i, slot ->
+            val old = OnePlusGlucoseSample(mgdl = 120.0, timestampMs = start + slot * fiveMin, sequence = 500L + i)
+            assertThat(DexcomOnePlusIngest.shouldAccept(old)).isTrue()
+        }
+
+        DexcomOnePlusIngest.onSensorChanged()
+
+        // The backfill of the new sensor: no sequence, each reading 7 s beside the slot of the old one.
+        val accepted = (0..4).filter { slot ->
+            DexcomOnePlusIngest.shouldAccept(OnePlusGlucoseSample(mgdl = 125.0, timestampMs = start + slot * fiveMin - 7_000L))
+        }
+        // Only the hole of the old sensor is filled.
+        assertThat(accepted).containsExactly(3)
+    }
+
+    @Test
+    fun `after a sensor change the low sequence numbers of the new sensor are accepted`() {
+        assertThat(DexcomOnePlusIngest.shouldAccept(OnePlusGlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 500L))).isTrue()
+
+        DexcomOnePlusIngest.onSensorChanged()
+
+        // Five minutes later, counted from the start of the new sensor.
+        val first = OnePlusGlucoseSample(mgdl = 125.0, timestampMs = 10_000_000L + 5 * 60_000L, sequence = 12L)
+        assertThat(DexcomOnePlusIngest.shouldAccept(first)).isTrue()
+    }
+
+    @Test
+    fun `after a sensor change a reading right after the last one of the old sensor is dropped`() {
+        assertThat(DexcomOnePlusIngest.shouldAccept(OnePlusGlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 500L))).isTrue()
+
+        DexcomOnePlusIngest.onSensorChanged()
+
+        // Two readings two minutes apart would be read as doubled values. The next one, five minutes later, is taken.
+        assertThat(DexcomOnePlusIngest.shouldAccept(OnePlusGlucoseSample(mgdl = 125.0, timestampMs = 10_000_000L + 2 * 60_000L, sequence = 12L))).isFalse()
+        assertThat(DexcomOnePlusIngest.shouldAccept(OnePlusGlucoseSample(mgdl = 126.0, timestampMs = 10_000_000L + 7 * 60_000L, sequence = 13L))).isTrue()
+    }
+
     @Test
     fun `seed sequence floor rejects re-reads after a restart`() {
         // Simulate rehydration after an app update: last accepted sequence was 100.
