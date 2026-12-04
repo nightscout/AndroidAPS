@@ -69,6 +69,36 @@ object DexcomOnePlusWarmupCountdown {
         CgmWarmupPhase.FAILED       -> false
     }
 
+    /**
+     * The sensor itself has said something: it warms up, it is ready, or the end of its warm-up is
+     * known. The other phases are steps of the phone and prove nothing about the sensor.
+     */
+    fun sensorAnswered(state: CgmWarmupInfo): Boolean =
+        state.phase == CgmWarmupPhase.WARMING ||
+            state.phase == CgmWarmupPhase.READY ||
+            state.endsAtEpochMs != null
+
+    /**
+     * Whether the warm-up screen keeps the phone's screen on.
+     *
+     * Only while the phone still tries to reach a sensor that has not answered since the screen was
+     * opened. That is when Android can ask to pair, and with the screen off the question is only a
+     * notification that is easy to miss. Not for the rest of the warm-up, which takes about half an
+     * hour, and not after a failure.
+     *
+     * @param answered [sensorAnswered] was true at least once while the screen was open
+     */
+    fun keepScreenOn(phase: CgmWarmupPhase, answered: Boolean): Boolean = !answered && when (phase) {
+        CgmWarmupPhase.PAIRING,
+        CgmWarmupPhase.CONNECTING,
+        CgmWarmupPhase.RECONNECTING -> true
+
+        CgmWarmupPhase.WARMING,
+        CgmWarmupPhase.READY,
+        CgmWarmupPhase.IDLE,
+        CgmWarmupPhase.FAILED       -> false
+    }
+
     fun formatMmSs(remainingMs: Long): String {
         val totalSec = (remainingMs / 1000L).coerceAtLeast(0L)
         val minutes = totalSec / 60L
