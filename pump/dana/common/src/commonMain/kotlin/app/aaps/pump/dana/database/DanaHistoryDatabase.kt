@@ -9,7 +9,7 @@ import androidx.room.RoomDatabaseConstructor
  * The Dana pump history, read from the pump and shown on its history screen.
  *
  * The class is shared so that Room can build it on every platform (`@ConstructedBy`). Each platform opens its own
- * file named [FILE_NAME]: Android in `DanaHistoryBindings`.
+ * file named [FILE_NAME]: Android in `DanaHistoryBindings`, iOS in `DanaHistoryIosBindings`.
  */
 @Database(
     entities = [DanaHistoryRecord::class],
