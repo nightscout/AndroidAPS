@@ -270,6 +270,52 @@ class DanaRsPacketApsHistoryEventsTest : DanaRSTestBase() {
         verifyNoMoreInteractions(pumpSync)
     }
 
+    /**
+     * Acceptance T1, AAPS log of 2026-12-04: a profile written to the pump at 11:25 leaves a PROFILE_CHANGE record (profile
+     * 0, 21.60 U of basal a day at 90 %) and a BASAL_RATE_CHANGE with reason 7. Both are only logged.
+     */
+    @Test fun aRealProfileWriteIsOnlyLogged() {
+        feed(
+            realRecord(0x00, 0x4C, 0x0D, 0x6B, 0x12, 0x95, 0x1D, 0x00, 0x00, 0x08, 0x70), // PROFILE_CHANGE, profile 0, 21.60 U a day
+            realRecord(0x00, 0x4B, 0x13, 0x6B, 0x12, 0x95, 0x1D, 0x00, 0x00, 0x00, 0x07)  // BASAL_RATE_CHANGE to 0.00 U/h (a 0 % temp basal ran), reason 7
+        )
+
+        verifyNoInteractions(pumpSync)
+    }
+
+    /**
+     * Acceptance T1, AAPS log of 2026-12-04: an extended bolus of 0.50 U for 30 minutes started at 11:28:38 and was
+     * cancelled at 11:30:16, when the pump had given 0.05 U in 1 minute. Newest record first.
+     */
+    @Test fun aRealExtendedBolusAndItsCancel() {
+        feed(
+            realRecord(0x00, 0x50, 0x04, 0x6B, 0x12, 0x96, 0x38, 0x00, 0x05, 0x00, 0x01), // EXTENDED_STOP, 0.05 U given in 1 min
+            realRecord(0x00, 0x4F, 0x03, 0x6B, 0x12, 0x95, 0xD6, 0x00, 0x32, 0x00, 0x1E)  // EXTENDED_START 0.50 U for 30 min
+        )
+
+        verifyBlocking(pumpSync) {
+            syncExtendedBolusWithPumpId(eq(utc("2026-12-04T10:28:38Z")), argThat { abs(cU - 0.50) < 0.001 }, eq(T.mins(30).msecs()), eq(false), any(), any(), any())
+        }
+        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(eq(utc("2026-12-04T10:30:16Z")), any(), any(), any()) }
+        verifyNoMoreInteractions(pumpSync)
+    }
+
+    /**
+     * Acceptance T1, AAPS log of 2026-12-04: a bolus of 2.00 U asked by hand at 11:33:46 and stopped by the user. The pump
+     * recorded the command and the 0.85 U it gave, and AAPS stores the 0.85 U as a normal bolus.
+     */
+    @Test fun aRealBolusStoppedByTheUser() {
+        feed(
+            realRecord(0x00, 0x52, 0x05, 0x6B, 0x12, 0x97, 0x14, 0x00, 0x55, 0x00, 0x00), // BOLUS 0.85 U
+            realRecord(0x00, 0x51, 0x12, 0x6B, 0x12, 0x97, 0x0A, 0x00, 0xC8, 0x00, 0x00)  // STEP_BOLUS_COMMAND 2.00 U, by hand
+        )
+
+        verifyBlocking(pumpSync) {
+            syncBolusWithPumpId(eq(utc("2026-12-04T10:33:56Z")), argThat { abs(cU - 0.85) < 0.001 }, eq(BS.Type.NORMAL), any(), any(), any())
+        }
+        verifyNoMoreInteractions(pumpSync)
+    }
+
     private fun utc(time: String): Long = Instant.parse(time).toEpochMilli()
 
     private fun packet() =

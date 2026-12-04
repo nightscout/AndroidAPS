@@ -54,6 +54,7 @@ import app.aaps.pump.dana.keys.DanaLongKey
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.comm.DanaRSPacket
+import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
 import app.aaps.pump.danars.compose.DanaRSComposeContent
 import app.aaps.pump.danars.services.DanaRSService
 import dev.zacsweers.metro.AppScope
@@ -415,12 +416,13 @@ class DanaRSPlugin(
                 }
             }
             temporaryBasalStorage.add(PumpSync.PumpState.TemporaryBasal(dateUtil.now(), T.mins(durationInMinutes.toLong()).msecs(), percentRate.toDouble(), false, tbrType, 0L, 0L))
-            // Convert duration from minutes to hours
-            aapsLogger.debug(LTag.PUMP, "setTempBasalAbsolute: Setting temp basal $percentRate% for $durationInMinutes minutes (doLowTemp || doHighTemp)")
             val result = if (percentRate == 0 && durationInMinutes > 30) {
+                aapsLogger.debug(LTag.PUMP, "setTempBasalAbsolute: Setting temp basal $percentRate% for $durationInMinutes minutes (doLowTemp || doHighTemp)")
                 setTempBasalPercent(percentRate, durationInMinutes, enforceNew, tbrType)
             } else {
-                // use special APS temp basal call ... 100+/15min .... 100-/30min
+                // The special APS temp basal call runs a fixed time on the pump, not the asked one
+                val pumpMinutes = DanaRSPacketAPSBasalSetTemporaryBasal.durationMinutes(percentRate)
+                aapsLogger.debug(LTag.PUMP, "setTempBasalAbsolute: Setting temp basal $percentRate% for $pumpMinutes minutes, $durationInMinutes asked (doLowTemp || doHighTemp)")
                 setHighTempBasalPercent(percentRate)
             }
             if (!result.success) {
