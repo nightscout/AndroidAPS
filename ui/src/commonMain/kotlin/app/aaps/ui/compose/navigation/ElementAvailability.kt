@@ -26,7 +26,7 @@ class ElementAvailability(
 ) {
 
     fun isAvailable(elementType: ElementType): Boolean = when (elementType) {
-        ElementType.CALIBRATION    -> xDripSource.isEnabled() || isCalibrationOverrideActive()
+        ElementType.CALIBRATION    -> xDripSource.isEnabled() || isCalibrationDialogRequired()
         ElementType.CGM_XDRIP      -> xDripSource.isEnabled()
         ElementType.CGM_DEX        -> dexcomBoyda.isEnabled()
 
@@ -41,10 +41,17 @@ class ElementAvailability(
     }
 
     /**
+     * True when the calibration dialog is the only way to enter a fingerstick: a real calibration
+     * plugin is active, or the BG source sends the value to the sensor.
+     * Used to bypass the user-pref gate on the calibration button, so the button stays visible.
+     */
+    fun isCalibrationDialogRequired(): Boolean =
+        isCalibrationOverrideActive() || activePlugin.activeBgSource.calibratesInSensor()
+
+    /**
      * True when the active calibration plugin is a real (non-default) override.
-     * Used to bypass the user-pref gate on the calibration button: when a real
-     * calibration plugin is enabled, the dialog is the only way to feed it
-     * fingerstick entries, so the button must remain visible.
+     * When a real calibration plugin is enabled, the dialog is the only way to feed it
+     * fingerstick entries.
      */
     fun isCalibrationOverrideActive(): Boolean {
         val plugin = activePlugin.activeCalibration as? PluginBase ?: return false

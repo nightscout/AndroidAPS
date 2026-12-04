@@ -113,10 +113,16 @@ class CalibrationDialogViewModel(
             .launchIn(viewModelScope)
     }
 
+    /**
+     * A value that goes to the sensor never reaches the calibration plugin, so the plugin's conditions
+     * (its own warm-up, a missing sensor change) must not block the dialog. The sensor's own conditions
+     * are checked by the master when the value is sent.
+     */
     private fun refreshPreconditions() {
         viewModelScope.launch {
-            val result = activePlugin.activeCalibration.checkPreconditions()
-            _uiState.update { it.copy(preconditions = result) }
+            val goesToSensor = activePlugin.activeBgSource.calibratesInSensor()
+            val result = if (goesToSensor) AddEntryResult.Accepted else activePlugin.activeCalibration.checkPreconditions()
+            _uiState.update { it.copy(preconditions = result, goesToSensor = goesToSensor) }
         }
     }
 
