@@ -10,6 +10,9 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.implementation.alerts.IosAlertPlatform
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelTimeSensitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -381,5 +384,40 @@ class IosSystemNotificationPlatformTest {
         platform.onAppForeground(true)
 
         assertEquals(emptyList<String>(), alarmPlayer.calls)
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // A quiet alert card makes no banner
+    // ---------------------------------------------------------------------------------------------
+
+    private fun alertCard(sound: AlarmSound?) = AapsNotification(
+        id = NotificationId.ALERT,
+        instanceKey = 10_001,
+        text = "Low",
+        level = NotificationLevel.URGENT,
+        sound = sound
+    )
+
+    /**
+     * The card of a paused or silenced alert, of a WARNING (its chime is a notification of its own) and of a kind set
+     * to Silent. It was posted again with every reading, and each time iOS showed a banner and lit the screen.
+     */
+    @Test
+    fun `the card of an alert with no sound is passive`() {
+        assertEquals(UNNotificationInterruptionLevelPassive, platform.interruptionLevelOf(alertCard(sound = null)))
+    }
+
+    /** In the background the sound of this card is the alarm, so it must still come through Focus. */
+    @Test
+    fun `the card of an alert that rings is not passive`() {
+        assertEquals(UNNotificationInterruptionLevelTimeSensitive, platform.interruptionLevelOf(alertCard(sound = AlarmSound.ALARM)))
+    }
+
+    /** Only the alert cards are copies. Any other notification without a sound is shown as before. */
+    @Test
+    fun `an ordinary notification without a sound keeps its banner`() {
+        val plain = AapsNotification(id = NotificationId.PUMP_ERROR, instanceKey = 3, text = "test", level = NotificationLevel.NORMAL)
+
+        assertEquals(UNNotificationInterruptionLevelActive, platform.interruptionLevelOf(plain))
     }
 }
