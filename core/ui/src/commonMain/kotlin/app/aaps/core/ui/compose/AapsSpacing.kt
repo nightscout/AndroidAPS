@@ -56,4 +56,7 @@ object AapsSpacing {
     val chipCornerRadius = 8.dp
     val chipHeight = 35.dp
     val chipIconSize = 24.dp
+
+    // A small icon beside a label, as beside the IOB and COB names over their big numbers
+    val smallIconSize = 16.dp
 }

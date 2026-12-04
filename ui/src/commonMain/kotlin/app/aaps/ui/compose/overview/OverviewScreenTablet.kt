@@ -173,6 +173,7 @@ fun OverviewScreenTablet(
                         onTbrChipClick = onTbrChipClick,
                         onIobChipClick = onIobChipClick,
                         commandsAllowed = commandsAllowed,
+                        updateProgress = updateProgressOf(calcProgress),
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = AapsSpacing.small,
                         onMenuClick = onCompactMenuClick,
@@ -188,7 +189,7 @@ fun OverviewScreenTablet(
                                 bgInfo = bgInfoState.bgInfo,
                                 timeAgoText = bgInfoState.timeAgoText,
                                 showTimeAgo = false,
-                                updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                                updateProgress = updateProgressOf(calcProgress)
                             )
                         }
                     )

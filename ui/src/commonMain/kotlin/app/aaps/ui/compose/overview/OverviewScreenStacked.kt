@@ -164,6 +164,7 @@ fun OverviewScreenStacked(
                 onTbrChipClick = onTbrChipClick,
                 onIobChipClick = onIobChipClick,
                 commandsAllowed = commandsAllowed,
+                updateProgress = updateProgressOf(calcProgress),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp, bottom = 8.dp),
@@ -173,7 +174,7 @@ fun OverviewScreenStacked(
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,
                         timeAgoText = bgInfoState.timeAgoText,
-                        updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                        updateProgress = updateProgressOf(calcProgress)
                     )
                 }
             )
