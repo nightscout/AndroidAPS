@@ -240,6 +240,8 @@
     <string name="dexcom_oneplus_staging_connect">Start pre-soak sensor</string>
     <string name="dexcom_oneplus_staging_return_note">The pre-soak sensor collects readings in the background and does not feed the loop. Go back to the overview, and switch to it later, from the overview or the G7 / ONE+ status screen, when it is ready.</string>
     <string name="dexcom_oneplus_staging_state_absent">None</string>
+    <string name="dexcom_oneplus_staging_state_connecting">Connecting</string>
+    <string name="dexcom_oneplus_staging_connecting">Connecting to the sensor. If your phone asks to pair, accept it.</string>
     <string name="dexcom_oneplus_staging_state_warmup">Warming up</string>
     <string name="dexcom_oneplus_staging_state_settling">Settling</string>
     <string name="dexcom_oneplus_staging_state_ready">Ready to switch</string>

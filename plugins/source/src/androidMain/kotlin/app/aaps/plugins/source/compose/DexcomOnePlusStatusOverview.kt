@@ -222,7 +222,9 @@ private fun StagingCard(
     onOpenStart: () -> Unit,
 ) {
     val stateLabel = stringResource(
-        when (card.state) {
+        // Before the first answer of the sensor nothing is known about its warm-up.
+        if (card.connecting) SourceStrings.dexcom_oneplus_staging_state_connecting
+        else when (card.state) {
             StagingState.ABSENT   -> SourceStrings.dexcom_oneplus_staging_state_absent
             StagingState.WARMUP   -> SourceStrings.dexcom_oneplus_staging_state_warmup
             StagingState.SETTLING -> SourceStrings.dexcom_oneplus_staging_state_settling
@@ -231,7 +233,10 @@ private fun StagingCard(
     )
     CgmCard {
         CgmCardHeader(stringResource(SourceStrings.dexcom_oneplus_staging_heading_short)) {
-            CgmStateChip(state = card.state.toUiState(), label = stateLabel)
+            CgmStateChip(
+                state = if (card.connecting) CgmUiState.Waiting else card.state.toUiState(),
+                label = stateLabel,
+            )
         }
         if (card.state == StagingState.ABSENT) {
             // An empty state that explains what the slot is for and offers the way in, instead of
@@ -265,13 +270,21 @@ private fun ColumnScope.StagingDetails(
             stringResource(SourceStrings.dexcom_oneplus_staging_state_settling),
             stringResource(SourceStrings.dexcom_oneplus_staging_state_ready),
         ),
-        reached = when (card.state) {
+        reached = if (card.connecting) -1 else when (card.state) {
             StagingState.ABSENT   -> -1
             StagingState.WARMUP   -> 0
             StagingState.SETTLING -> 1
             StagingState.READY    -> 2
         },
     )
+    // The same row as for the sensor in use. A time of day, not a countdown: the pre-soak sensor is
+    // connected for a few seconds every five minutes, and a countdown would stand still in between.
+    card.warmupEndsAtMs?.let { end ->
+        CgmKeyValueRow(
+            label = stringResource(SourceStrings.dexcom_oneplus_row_warmup_ends),
+            value = formatTime(end),
+        )
+    }
     // Evidence the staging sensor is really alive: without it the user only sees a state label
     // and cannot tell "settling with data" from "settling with a dead radio".
     CgmKeyValueRow(
@@ -287,7 +300,10 @@ private fun ColumnScope.StagingDetails(
         )
     } else {
         Text(
-            text = stringResource(SourceStrings.dexcom_oneplus_staging_no_reading_yet),
+            text = stringResource(
+                if (card.connecting) SourceStrings.dexcom_oneplus_staging_connecting
+                else SourceStrings.dexcom_oneplus_staging_no_reading_yet,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
