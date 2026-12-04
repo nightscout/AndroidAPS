@@ -593,6 +593,10 @@ class OnePlusEgvSession(
                     "cal=${parsed.calibration.name} op=0x${parsed.opcode.toString(16)} flags=${flagsHex(parsed)}",
             )
             onGlucose(sample)
+            // A waiting fingerstick goes out now, before the backfill: this message has just given
+            // the transmitter clock, and the sensor ends the connection right after the backfill.
+            // Sent after it, the write met a link that was already closing and the value was lost.
+            sendPendingCalibration(shouldContinue)
             maybeBackfillAfterEgv(shouldContinue)
             maybeAskSensorInfo(shouldContinue)
         } else {
