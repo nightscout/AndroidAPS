@@ -1418,8 +1418,9 @@ class DexcomOnePlusPlugin @Inject constructor(
         // gated by [stagingPresent] below), while removing first would lose one.
         promoted.addWatcher(this)
         runCatching { promoted.removeWatcher(stagingWatcher) }
-        // 2) New sensor = different EGV sequence space → reset the persistent dedup floor.
-        DexcomOnePlusIngest.reset()
+        // 2) New sensor = different EGV sequence space → reset the persistent dedup floor. The
+        //    timestamps stay, so its backfill is not stored beside the readings of the old sensor.
+        DexcomOnePlusIngest.onSensorChanged()
         // 3) Durability: migrate the staging identity into the production store so a later restart
         //    resumes the promoted sensor on the production driver.
         stagingStore.load()?.let { sensorStore.adopt(it, startMs, runCatching { stagingStore.loadSensorInfo() }.getOrNull()) }

@@ -218,10 +218,23 @@ internal object DexcomOnePlusIngest {
     }
 
     /**
-     * Reset all dedup state (in-memory windows + persistent sequence floor). Call when the loop's
-     * sensor changes — e.g. promoting a staging sensor to production — because the new sensor's EGV
-     * sequence counter restarts from a low value and must not be rejected against the old floor.
+     * The loop's sensor changed: a pre-soak sensor took over. The new sensor counts its readings
+     * from a low number, so the sequence state of the old sensor is dropped, or the new readings
+     * would be refused against the old floor.
+     *
+     * The timestamps stay. At its first connection the new sensor sends its last 3 hours, and the
+     * old sensor has readings for that time already. With the timestamps gone all of them were
+     * stored a few seconds beside the old ones, AAPS saw doubled glucose values and limited the
+     * loop. With them kept, a reading of the new sensor is stored only where the old one left a hole.
      */
+    fun onSensorChanged() {
+        lock.withLock {
+            recentSequences.clear()
+            lastAcceptedSequence = -1L
+        }
+    }
+
+    /** Reset all dedup state: the timestamps, the sequences and the sequence floor. */
     fun reset() {
         lock.withLock {
             recentTimestampsMs.clear()
