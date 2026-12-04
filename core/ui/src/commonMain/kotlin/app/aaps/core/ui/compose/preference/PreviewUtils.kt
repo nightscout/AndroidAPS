@@ -57,7 +57,7 @@ internal fun PreviewTheme(content: @Composable () -> Unit) {
  * Minimal Preferences implementation that returns default values from keys.
  * Only for use in Compose @Preview functions.
  */
-private object PreviewPreferences : Preferences {
+public object PreviewPreferences : Preferences {
 
     override val simpleMode: Boolean = false
     override val apsMode: Boolean = true
