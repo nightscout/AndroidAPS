@@ -135,18 +135,42 @@ class IosSecureEncryptTest {
         assertEquals("", secure.decrypt(movedToOtherAlias))
     }
 
-    /**
-     * After the key is deleted the old ciphertext is unreadable.
-     *
-     * A new key is generated for the alias on the next use, and GCM's tag check rejects the old
-     * data rather than returning rubbish.
-     */
+    /** After the key is deleted the old ciphertext is unreadable. */
     @Test
     fun `deleting the key makes old data undecryptable`() {
         val encrypted = secure.encrypt("secret", "alias1")
         secure.deleteKey("alias1")
 
         assertEquals("", secure.decrypt(encrypted))
+    }
+
+    /** Decrypting only reads: a new key could not read the secret anyway. */
+    @Test
+    fun `decrypting does not make a key`() {
+        val encrypted = secure.encrypt("secret", "alias1")
+        secure.deleteKey("alias1")
+
+        assertEquals("", secure.decrypt(encrypted))
+        assertNull(keychain.load("alias1"))
+    }
+
+    /**
+     * A Keychain that cannot be read but still takes a write. The key is only out of reach, so a new key must not be
+     * stored over it: every secret under the old one would be lost.
+     */
+    @Test
+    fun `a Keychain that cannot be read gets no new key`() {
+        val encrypted = secure.encrypt("secret", "alias1")
+        val oldKey = keychain.load("alias1")
+        val unreadable = UnreadableKeychain(keychain)
+        val cut = IosSecureEncrypt(SilentLogger, unreadable)
+
+        assertEquals("", cut.encrypt("other secret", "alias1"))
+        assertEquals("", cut.decrypt(encrypted))
+
+        assertEquals(0, unreadable.stores)
+        assertTrue(oldKey.contentEquals(keychain.load("alias1")))
+        assertEquals("secret", secure.decrypt(encrypted))
     }
 
     @Test
@@ -200,6 +224,21 @@ class IosSecureEncryptTest {
 
         keychain.unavailableStatus = null
         assertEquals("client secret", secure.decrypt(old))
+    }
+
+    /** Reads fail the way [AppleKeychain] fails them, writes go through to [inner] and are counted. */
+    private class UnreadableKeychain(private val inner: FakeKeychain) : Keychain {
+
+        var stores = 0
+
+        override fun load(alias: String): ByteArray? = null
+        override fun loadStrict(alias: String): ByteArray? = throw KeychainUnavailableException(ERR_SEC_INTERACTION_NOT_ALLOWED)
+        override fun store(alias: String, key: ByteArray) {
+            stores++
+            inner.store(alias, key)
+        }
+
+        override fun delete(alias: String): Boolean = inner.delete(alias)
     }
 
     private companion object {
