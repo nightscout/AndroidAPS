@@ -2,10 +2,14 @@ package app.aaps.implementation.protection
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.protection.encryptedSecretAlias
+import app.aaps.core.interfaces.protection.reencrypt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -131,18 +135,42 @@ class IosSecureEncryptTest {
         assertEquals("", secure.decrypt(movedToOtherAlias))
     }
 
-    /**
-     * After the key is deleted the old ciphertext is unreadable.
-     *
-     * A new key is generated for the alias on the next use, and GCM's tag check rejects the old
-     * data rather than returning rubbish.
-     */
+    /** After the key is deleted the old ciphertext is unreadable. */
     @Test
     fun `deleting the key makes old data undecryptable`() {
         val encrypted = secure.encrypt("secret", "alias1")
         secure.deleteKey("alias1")
 
         assertEquals("", secure.decrypt(encrypted))
+    }
+
+    /** Decrypting only reads: a new key could not read the secret anyway. */
+    @Test
+    fun `decrypting does not make a key`() {
+        val encrypted = secure.encrypt("secret", "alias1")
+        secure.deleteKey("alias1")
+
+        assertEquals("", secure.decrypt(encrypted))
+        assertNull(keychain.load("alias1"))
+    }
+
+    /**
+     * A Keychain that cannot be read but still takes a write. The key is only out of reach, so a new key must not be
+     * stored over it: every secret under the old one would be lost.
+     */
+    @Test
+    fun `a Keychain that cannot be read gets no new key`() {
+        val encrypted = secure.encrypt("secret", "alias1")
+        val oldKey = keychain.load("alias1")
+        val unreadable = UnreadableKeychain(keychain)
+        val cut = IosSecureEncrypt(SilentLogger, unreadable)
+
+        assertEquals("", cut.encrypt("other secret", "alias1"))
+        assertEquals("", cut.decrypt(encrypted))
+
+        assertEquals(0, unreadable.stores)
+        assertTrue(oldKey.contentEquals(keychain.load("alias1")))
+        assertEquals("secret", secure.decrypt(encrypted))
     }
 
     @Test
@@ -152,5 +180,70 @@ class IosSecureEncryptTest {
         secure.encrypt("second", "alias1")
 
         assertTrue(key.contentEquals(keychain.load("alias1")))
+    }
+
+    // ---- moving to a new alias (#5674) -----------------------------------------------------------
+
+    /**
+     * The client-control secrets and the export password move to a new alias at start. The shared code reads the alias
+     * out of the stored string, so this checks that the iOS string names it where that code looks, and that the old key
+     * can go once the secret is moved.
+     */
+    @Test
+    fun `a secret moves to a new alias and still decrypts when the old key is gone`() {
+        val old = secure.encrypt("client secret", "OldAlias")
+
+        val moved = assertNotNull(secure.reencrypt(old, "NewAlias"), "the secret was not moved")
+        secure.deleteKey("OldAlias")
+
+        assertEquals("NewAlias", encryptedSecretAlias(moved))
+        assertEquals("client secret", secure.decrypt(moved))
+    }
+
+    @Test
+    fun `a secret already on the alias is not moved`() {
+        assertNull(secure.reencrypt(secure.encrypt("client secret", "NewAlias"), "NewAlias"))
+    }
+
+    /** The caller keeps the old string then, and keeps the old key: nothing is lost. */
+    @Test
+    fun `a secret the old key cannot read is not moved`() {
+        val old = secure.encrypt("client secret", "OldAlias")
+        secure.deleteKey("OldAlias")
+
+        assertNull(secure.reencrypt(old, "NewAlias"))
+    }
+
+    /** Before the first unlock the Keychain does not answer. The move waits for the next start, the secret is kept. */
+    @Test
+    fun `a Keychain that does not answer moves nothing and the secret survives`() {
+        val old = secure.encrypt("client secret", "OldAlias")
+        keychain.unavailableStatus = ERR_SEC_INTERACTION_NOT_ALLOWED
+
+        assertNull(secure.reencrypt(old, "NewAlias"))
+
+        keychain.unavailableStatus = null
+        assertEquals("client secret", secure.decrypt(old))
+    }
+
+    /** Reads fail the way [AppleKeychain] fails them, writes go through to [inner] and are counted. */
+    private class UnreadableKeychain(private val inner: FakeKeychain) : Keychain {
+
+        var stores = 0
+
+        override fun load(alias: String): ByteArray? = null
+        override fun loadStrict(alias: String): ByteArray? = throw KeychainUnavailableException(ERR_SEC_INTERACTION_NOT_ALLOWED)
+        override fun store(alias: String, key: ByteArray) {
+            stores++
+            inner.store(alias, key)
+        }
+
+        override fun delete(alias: String): Boolean = inner.delete(alias)
+    }
+
+    private companion object {
+
+        /** `errSecInteractionNotAllowed`: the phone has not been unlocked since it started. */
+        const val ERR_SEC_INTERACTION_NOT_ALLOWED = -25308
     }
 }

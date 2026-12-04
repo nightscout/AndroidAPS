@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
 import app.aaps.core.interfaces.notifications.IosNotificationDelegate
+import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.SystemNotificationPlatform
 import app.aaps.implementation.lifecycle.observeAppForeground
@@ -17,7 +18,9 @@ import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationCategory
 import platform.UserNotifications.UNNotificationCategoryOptionCustomDismissAction
 import platform.UserNotifications.UNNotificationDismissActionIdentifier
+import platform.UserNotifications.UNNotificationInterruptionLevel
 import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive
 import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelTimeSensitive
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationSound
@@ -67,17 +70,16 @@ class IosSystemNotificationPlatform(
     /**
      * Two things change with the app leaving or entering the screen.
      *
-     * **A notification posted in the background carries a sound** ([show]), because [AlarmSoundPlayer] cannot start
-     * there. `AVAudioSession` needs the process to be running and the app has no `audio` background mode, so an alarm
-     * that arrives while the app is suspended - which is most of them, on a phone in a pocket - plays nothing at all.
-     * A notification sound is one shot rather than a ramping loop, but it is heard, and that is the whole point of an
-     * alarm.
+     * **A notification posted in the background carries a sound** ([show]), because [AlarmSoundPlayer] may not start
+     * there. It can since the app has the `audio` background mode, but only with the override on, and only mixed with
+     * the other audio of the phone (see `IosAlarmSoundPlayer`); with the override off it cannot. A notification sound
+     * is one shot rather than a ramping loop, but it is heard, and that is the whole point of an alarm.
      *
      * **The ramping alarm is started again on the way in.** The registry calls [setAudibleAlarm] once, when the top
      * alarm changes, and never again for the same alarm (`CommonNotificationManager.refreshAlarmSound`). So a CRITICAL
      * alarm whose audio was refused in the background stayed silent after the user opened the app, with the alarm
-     * still on screen. Starting it here is what closes that gap. `play` stops any previous playback first, so an
-     * alarm that *is* already sounding is not cut in two.
+     * still on screen. Starting it here is what closes that gap. An alarm that already started in the background
+     * keeps ringing: `IosAlarmSoundPlayer` does not restart the same sound for the same owner.
      *
      * `internal` so a test can drive it: the UIKit read behind [observeAppForeground] does not run in a test binary.
      */
@@ -120,7 +122,7 @@ class IosSystemNotificationPlatform(
      * `sound` **is** read, but only to decide whether this notification has to be audible by itself. While an AAPS
      * screen is in front the notification stays silent and the audio is handed to [AlarmSoundPlayer] through
      * [setAudibleAlarm], which is the same split Android uses, so a replaced alarm does not restart the ramp. In the
-     * background the player cannot start at all, so the notification carries the system sound instead - see
+     * background the player may not start, so the notification carries the system sound as well - see
      * [onAppForeground]. (An earlier version of this comment said `sound` was not read and that every notification
      * here was silent. That was true, and it meant a CRITICAL pump alert on a phone in a pocket made no noise.)
      *
@@ -131,19 +133,15 @@ class IosSystemNotificationPlatform(
     override fun show(notification: AapsNotification, title: String) {
         ensureAuthorization()
         rememberIfUnanswered(notification)
-        val breakThroughFocus = breaksThroughFocus(notification.level)
         val content = UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(notification.systemBody)
             // Silent while the app is in front, where setAudibleAlarm drives the ramping player instead; audible when
-            // it is not, where that player cannot start. See onAppForeground.
+            // it is not, where that player may not start. See onAppForeground.
             if (audibleInBackground(notification)) setSound(UNNotificationSound.defaultSound())
             // Without the category the dismiss callback never fires - see onDismissed.
             setCategoryIdentifier(CATEGORY)
-            setInterruptionLevel(
-                if (breakThroughFocus) UNNotificationInterruptionLevelTimeSensitive
-                else UNNotificationInterruptionLevelActive
-            )
+            setInterruptionLevel(interruptionLevelOf(notification))
         }
         // A repeated identifier replaces the delivered notification rather than adding another,
         // which is the behaviour the registry expects when it reposts the same id.
@@ -155,6 +153,24 @@ class IosSystemNotificationPlatform(
         center.addNotificationRequest(request) { error ->
             if (error != null) aapsLogger.error(LTag.NOTIFICATION, "Cannot post notification: $error")
         }
+    }
+
+    /**
+     * How strongly iOS puts this notification in front of the user.
+     *
+     * The card of an alert with no sound of its own is passive: it goes into Notification Centre with no banner, no
+     * sound and no lit screen. The alert core has already decided what is heard - the alarm screen, one chime or
+     * nothing - so the card is only a copy, and Android posts it silent for the same reason. Before, every new reading
+     * posted the card of a paused Low again, and each time iOS showed it as a banner and lit the screen, about every
+     * 5 minutes. A WARNING also showed its card as a second banner next to its chime. An alert card that rings
+     * ([AapsNotification.sound]) is not passive: in the background its sound is the alarm.
+     *
+     * Otherwise [breaksThroughFocus] decides between time sensitive and active, as before.
+     */
+    internal fun interruptionLevelOf(notification: AapsNotification): UNNotificationInterruptionLevel = when {
+        notification.id == NotificationId.ALERT && notification.sound == null -> UNNotificationInterruptionLevelPassive
+        breaksThroughFocus(notification.level)                                -> UNNotificationInterruptionLevelTimeSensitive
+        else                                                                  -> UNNotificationInterruptionLevelActive
     }
 
     /**
@@ -288,8 +304,8 @@ class IosSystemNotificationPlatform(
             alarmSoundPlayer.stop(AlarmSoundPlayer.OWNER_INTERNAL)
             aapsLogger.debug(LTag.NOTIFICATION, "Alarm audio stopped")
         } else {
-            // Remembered, not only played: in the background the start below does nothing, and onAppForeground is
-            // then the only thing that gets the ramp going when the user opens the app.
+            // Remembered, not only played: in the background the start below can fail, and onAppForeground is then
+            // the only thing that gets the ramp going when the user opens the app.
             audibleSound = sound
             audibleBreaksThrough = breakThroughDnd
             alarmSoundPlayer.play(sound, AlarmSoundPlayer.OWNER_INTERNAL, breakThroughDnd)

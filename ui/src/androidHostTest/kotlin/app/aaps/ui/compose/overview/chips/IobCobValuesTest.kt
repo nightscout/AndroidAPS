@@ -1,5 +1,7 @@
 package app.aaps.ui.compose.overview.chips
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -99,23 +101,53 @@ class IobCobValuesTest {
         compose.onNodeWithContentDescription("COB: 12 g 45 g required").assertExists()
     }
 
-    /** As large as fits, only in sizes of the theme, and two lines at the smallest when even that is too wide. */
+    /**
+     * As large as fits, only in sizes of the theme: a step above the name where there is room, so the request is
+     * seen, smaller when not, and two lines at the smallest when even that is too wide.
+     */
     @Test
     fun theCarbsAskedForGetSmallerWhenTheyDoNotFit() {
         val looks = mutableListOf<RequestLook>()
         var name = TextStyle.Default
+        var stepAbove = TextStyle.Default
         compose.setContent {
             screen.Content {
                 name = valueTextSizes().first().name
+                stepAbove = MaterialTheme.typography.titleMedium
                 for (width in listOf(400.dp, 80.dp, 20.dp)) looks += carbsRequestLook("45 g required", width, labelHeight = 30.dp, nameStyle = name)
             }
         }
         compose.waitForIdle()
         val (wide, narrow, tiny) = looks.takeLast(3)
-        assertThat(wide.style.fontSize).isEqualTo(name.fontSize)
+        assertThat(wide.style.fontSize).isEqualTo(stepAbove.fontSize)
+        assertThat(wide.style.fontSize.value).isGreaterThan(name.fontSize.value)
         assertThat(wide.maxLines).isEqualTo(1)
-        assertThat(narrow.style.fontSize.value).isLessThan(name.fontSize.value)
+        assertThat(narrow.style.fontSize.value).isLessThan(wide.style.fontSize.value)
         assertThat(narrow.maxLines).isEqualTo(1)
         assertThat(tiny.maxLines).isEqualTo(2)
+    }
+
+    /** The unit is small, so the number is what is read; the text itself stays as the translation made it. */
+    @Test
+    fun theUnitIsSmallerThanTheNumber() {
+        var size: ValueTextSize? = null
+        compose.setContent {
+            screen.Content {
+                val smallest = valueTextSizes().first()
+                size = smallest
+                IobCobValues(
+                    iobUiState = IobUiState(text = "1.20 U", iobTotal = 1.2),
+                    cobUiState = CobUiState(text = "12 g", cobValue = 12.0),
+                    onIobClick = {},
+                    stacked = true,
+                    size = smallest
+                )
+            }
+        }
+        val shown = compose.onNodeWithText("1.20 U", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        assertThat(shown.text).isEqualTo("1.20 U")
+        val unit = shown.spanStyles.single()
+        assertThat(shown.text.substring(unit.start, unit.end)).isEqualTo(" U")
+        assertThat(unit.item.fontSize.value).isLessThan(size!!.value.fontSize.value)
     }
 }

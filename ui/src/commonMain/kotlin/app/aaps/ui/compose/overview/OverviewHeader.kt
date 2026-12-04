@@ -128,6 +128,12 @@ internal fun besideBgWidth(headerWidth: Dp): Dp {
         headerMinGap() * GAP_WEIGHTS
 }
 
+/**
+ * The calculation's progress in percent as BG's progress ring and the running-mode arrow show it, 0 to 1:
+ * 0 when none runs (0 or 100 %).
+ */
+internal fun updateProgressOf(calcProgress: Int): Float = if (calcProgress in 1..99) calcProgress / 100f else 0f
+
 /** The least of the two gaps around the values in the BG row; the gap left of BG is [LEFT_GAP_WEIGHT] of it. */
 internal val HEADER_MIN_GAP = AapsSpacing.medium
 
@@ -173,7 +179,7 @@ private class VisibleGaps(private val bgStart: Dp, private val bgEnd: Dp) : Arra
 
 /**
  * The top of the overview:
- * - a pill with the profile, and the running mode in words when it is not the normal one,
+ * - a pill with the running mode (the loop icon with SMB in closed loop, else its name and time left) and the profile,
  * - BG with the running mode as an arrow around it, and IOB and COB as big numbers beside it or under it,
  * - the temp target, the temp basal and the sensitivity: beside BG under IOB and COB, or in a row under BG
  *   that wraps when it does not fit. See [HeaderLayout].
@@ -182,6 +188,8 @@ private class VisibleGaps(private val bgStart: Dp, private val bgEnd: Dp) : Arra
  * pill and the chips keep [horizontalPadding] from the edges.
  *
  * @param bg the BG circle
+ * @param updateProgress how far the calculation after the last reading has got, 0 to 1, or 0 when none runs:
+ *   a light runs along the running-mode arrow, see [RunningModeRing]
  * @param clock the large clock of a tablet: beside BG over IOB and COB, which then stand side by side, or
  *   above the pill under BG. A tablet uses only [HeaderLayout.VALUES_BESIDE_BG] and [HeaderLayout.UNDER_BG].
  * @param onMenuClick opens the menu while the top bar is hidden: then the menu button is left of the pill
@@ -216,6 +224,7 @@ internal fun OverviewHeader(
     commandsAllowed: Boolean,
     bg: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    updateProgress: Float = 0f,
     horizontalPadding: Dp = 0.dp,
     clock: (@Composable () -> Unit)? = null,
     onMenuClick: (() -> Unit)? = null
@@ -270,6 +279,9 @@ internal fun OverviewHeader(
                 OverviewPill(
                     runningMode = runningMode,
                     runningModeText = runningModeText,
+                    runningModeRemaining = runningModeRemaining,
+                    runningModeSceneManaged = runningModeSceneManaged,
+                    smbState = smbState,
                     runningModeEnabled = runningModeEnabled,
                     onRunningModeClick = openRunningMode,
                     profileName = profileName.ifEmpty { stringResource(CoreUiStrings.no_profile_set) },
@@ -287,11 +299,9 @@ internal fun OverviewHeader(
                 RunningModeRing(
                     mode = runningMode,
                     modeName = runningModeText,
-                    remaining = runningModeRemaining,
-                    sceneManaged = runningModeSceneManaged,
-                    smbState = smbState,
                     enabled = runningModeEnabled,
                     onClick = openRunningMode,
+                    updateProgress = updateProgress,
                     bg = bg
                 )
             }

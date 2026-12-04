@@ -3,7 +3,6 @@ package app.aaps.pump.danars.emulator
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
@@ -84,7 +83,6 @@ class BLECommIntegrationTest : TestBase() {
     @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
-    @Mock lateinit var profileStoreProvider: dev.zacsweers.metro.Provider<ProfileStore>
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
 
@@ -114,7 +112,7 @@ class BLECommIntegrationTest : TestBase() {
         // Real instances (no Android deps)
         bleEncryption = BleEncryption()
         emulatedPump = EmulatedDanaRs(aapsLogger, deviceName)
-        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
+        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter)
 
         bleComm = BLEComm(
             aapsLogger,

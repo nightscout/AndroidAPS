@@ -336,6 +336,43 @@ internal class DanaRSPairWizardViewModelTest {
     }
 
     @Test
+    fun `the same pump paired again keeps what AAPS knows of it`() {
+        // Real Dana-i2, 2026-12-03: a pairing again ended the 0 % temp basal the pump still ran in AAPS, for 2 minutes
+        whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn(device.name)
+        sut.selectDevice(device)
+
+        sut.finishWizard()
+
+        verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
+        verify(preferences).put(DanaStringNonKey.RsName, device.name)
+        verify(pumpSync, never()).connectNewPump(any())
+        verify(danaRSPlugin).changePump()
+    }
+
+    @Test
+    fun `another pump paired in place of the old one is a new pump`() {
+        whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn("CFL00001TJ")
+        sut.selectDevice(device)
+
+        sut.finishWizard()
+
+        verify(pumpSync).connectNewPump(true)
+        verify(danaRSPlugin).changePump()
+    }
+
+    @Test
+    fun `a pump paired after an unpair is a new pump`() {
+        // The unpair removes the name
+        whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn("")
+        sut.selectDevice(device)
+
+        sut.finishWizard()
+
+        verify(pumpSync).connectNewPump(true)
+        verify(danaRSPlugin).changePump()
+    }
+
+    @Test
     fun `finishWizard pressed again does not change the pump again`() {
         sut.selectDevice(device)
 

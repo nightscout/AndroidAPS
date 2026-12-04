@@ -10,12 +10,26 @@ class ArrowDashesTest {
     private val dashes = arrowDashes()
 
     @Test
-    fun theArrowRunsUpTheLeftSideFromBelow8OClockToAbove9OClock() {
+    fun theArrowRunsUpTheLeftSideFromBelow8OClockToHalfPast10() {
         assertEquals(125f, dashes.first().startAngle)
         val last = dashes.last()
-        assertEquals(195f, last.startAngle + last.sweepAngle, 0.001f)
-        // Never at the top (270°), the right (0°) or the bottom (90°), where the trend arrow sits
+        assertEquals(228f, last.startAngle + last.sweepAngle, 0.001f)
+        // Never at the top (270°), the right (0°) or the bottom (90°), where the trend sits
         assertTrue(dashes.all { it.startAngle > 90f && it.startAngle + it.sweepAngle < 270f })
+    }
+
+    @Test
+    fun theLightIsWhereTheCalculationHasGotAndFadesAroundIt() {
+        assertEquals(1f, lightOn(at = 0.4f, progress = 0.4f), 0.001f)
+        assertTrue(lightOn(at = 0.45f, progress = 0.4f) in 0.01f..0.99f)
+        assertEquals(0f, lightOn(at = 0.9f, progress = 0.4f))
+    }
+
+    @Test
+    fun noLightWhenNoCalculationRuns() {
+        // 0 when none runs; a finished one is not shown either
+        assertEquals(0f, lightOn(at = 0f, progress = 0f))
+        assertEquals(0f, lightOn(at = 1f, progress = 1f))
     }
 
     @Test

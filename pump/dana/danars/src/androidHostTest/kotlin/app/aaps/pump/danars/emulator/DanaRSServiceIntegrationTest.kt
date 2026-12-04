@@ -6,7 +6,6 @@ import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -113,7 +112,6 @@ class DanaRSServiceIntegrationTest : TestBase() {
     @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
-    @Mock lateinit var profileStoreProvider: () -> ProfileStore
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var commandQueue: CommandQueue
@@ -181,7 +179,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         // Real instances
         bleEncryption = BleEncryption()
         emulatedPump = EmulatedDanaRs(aapsLogger, deviceName)
-        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
+        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter)
 
         // Wire up message hash table for bolus notification packets
         val deliveryRatePacket = DanaRSPacketNotifyDeliveryRateDisplay(aapsLogger, ch, bolusProgressData, danaPump)

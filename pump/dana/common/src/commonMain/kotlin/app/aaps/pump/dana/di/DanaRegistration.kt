@@ -16,9 +16,9 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  * What every Dana driver shares in the app: the ViewModels of the overview, the history and the user options, and the
  * Dana kinds of alert. Once for every Dana driver.
  *
- * It is not contributed by itself. A platform that runs Dana pumps includes it (Android: `DanaAndroidRegistration`).
- * A platform without the Dana ports (the history database first) has none of it, rather than screens of a pump it
- * cannot reach.
+ * It is not contributed by itself. A platform that runs Dana pumps includes it (Android: `DanaAndroidRegistration`,
+ * iOS: `DanaIosRegistration`). A platform without the Dana ports (the history database first) has none of it, rather
+ * than screens of a pump it cannot reach.
  */
 @BindingContainer
 object DanaRegistration {

@@ -25,8 +25,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import platform.AVFAudio.AVAudioPlayer
 import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryOptionDuckOthers
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionCategorySoloAmbient
+import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
 import platform.AVFAudio.setActive
 import platform.Foundation.NSBundle
 import platform.Foundation.NSError
@@ -41,8 +43,16 @@ import platform.Foundation.NSURL
  * silenced phone with no special entitlement. That is worth stating clearly because it is easy to
  * conclude the opposite: the Critical Alerts entitlement is needed for a *notification* to make
  * noise when the app is not running, which is a different problem from the app playing a sound
- * itself. While AAPS is alive - which for a looper means whenever it is holding its Bluetooth
- * connection - this is enough.
+ * itself.
+ *
+ * ## In the background
+ *
+ * Holding the Bluetooth connection keeps AAPS running, but that alone does not let it start a sound: iOS refuses to
+ * activate the audio session of a background app ("Session activation failed"). Two things are needed. The app has
+ * the `audio` background mode (`Shared/Info.plist`), and the session must not stop the other audio of the phone,
+ * which iOS refuses to a background app. So when the normal session is refused, it is tried again mixed with the other audio, which is turned down while the alarm rings
+ * ([mixed]). With the override off (SoloAmbient) there is no second try: that category is silenced in the background
+ * anyway, and the notification carries the system sound for that case (`IosSystemNotificationPlatform.show`).
  *
  * What it does **not** cover: the app not running at all. There is no counterpart to Android's
  * foreground service, so an alarm cannot start from nothing. See `_docs/ios_blockers.md`.
@@ -68,6 +78,10 @@ class IosAlarmSoundPlayer(
     private var player: AVAudioPlayer? = null
     private var currentOwner: String? = null
     private var rampJob: Job? = null
+    private var currentSound: AlarmSound? = null
+
+    /** The session is mixed with other audio and turns it down, so it must be ended when the alarm stops. */
+    private var mixed = false
 
     // [ringtoneUri] is never set on iOS: an app can play only the sounds it ships, so the user picks only those
     override fun play(sound: AlarmSound, ownerTag: String, breakThroughDnd: Boolean, ringtoneUri: String?) {
@@ -88,6 +102,10 @@ class IosAlarmSoundPlayer(
     }
 
     private fun doPlay(sound: AlarmSound, ownerTag: String, breakThroughDnd: Boolean) {
+        // The app coming to the front starts the alarm again (`IosSystemNotificationPlatform.onAppForeground`), for an
+        // alarm whose start failed in the background. One that is ringing keeps ringing: a restart would drop a ramping
+        // alarm back to silence just when the user opens the app.
+        if (currentOwner == ownerTag && currentSound == sound && player?.playing == true) return
         doStop()
         val url = urlFor(sound) ?: run {
             aapsLogger.error(LTag.NOTIFICATION, "Alarm sound ${fileName(sound)} is not in the app bundle, cannot alarm")
@@ -123,6 +141,7 @@ class IosAlarmSoundPlayer(
 
         player = created
         currentOwner = ownerTag
+        currentSound = sound
         aapsLogger.debug(LTag.NOTIFICATION, "Alarm ${sound.name} playing for $ownerTag, ramping=$ramping")
         if (ramping) rampJob = scope.launch { runRamp(created) }
     }
@@ -133,8 +152,18 @@ class IosAlarmSoundPlayer(
         player?.stop()
         player = null
         currentOwner = null
+        currentSound = null
         // The session is left active on purpose: deactivating it on every alarm would interrupt
-        // whatever else the phone is playing twice per alarm instead of once.
+        // whatever else the phone is playing twice per alarm instead of once. A mixed session is the exception: while
+        // it is active the other audio stays turned down, so it is ended and the other app told it can play up again.
+        if (mixed) {
+            mixed = false
+            memScoped {
+                val error = alloc<ObjCObjectVar<NSError?>>()
+                if (!AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, error.ptr))
+                    aapsLogger.warn(LTag.NOTIFICATION, "Cannot end the mixed audio session: ${describe(error.value)}")
+            }
+        }
     }
 
     private suspend fun runRamp(target: AVAudioPlayer) {
@@ -172,12 +201,29 @@ class IosAlarmSoundPlayer(
         val override = breakThroughDnd || preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
         val category = if (override) AVAudioSessionCategoryPlayback else AVAudioSessionCategorySoloAmbient
         if (!session.setCategory(category, error = error.ptr)) {
-            aapsLogger.error(LTag.NOTIFICATION, "Cannot set the audio category $category: ${error.value?.localizedDescription}")
+            aapsLogger.error(LTag.NOTIFICATION, "Cannot set the audio category $category: ${describe(error.value)}")
+        }
+        if (session.setActive(true, error = error.ptr)) return@memScoped
+        if (!override) {
+            aapsLogger.error(LTag.NOTIFICATION, "Cannot activate the audio session: ${describe(error.value)}")
+            return@memScoped
+        }
+        // Refused, most likely because the app is in the background and this session would stop the other audio of the
+        // phone. Mixed with it, and turning it down, is allowed there. See the class comment.
+        aapsLogger.warn(LTag.NOTIFICATION, "Audio session refused (${describe(error.value)}), trying again mixed with other audio")
+        if (!session.setCategory(category, withOptions = AVAudioSessionCategoryOptionDuckOthers, error = error.ptr)) {
+            aapsLogger.error(LTag.NOTIFICATION, "Cannot set the mixed audio category: ${describe(error.value)}")
         }
         if (!session.setActive(true, error = error.ptr)) {
-            aapsLogger.error(LTag.NOTIFICATION, "Cannot activate the audio session: ${error.value?.localizedDescription}")
+            aapsLogger.error(LTag.NOTIFICATION, "Cannot activate the audio session: ${describe(error.value)}")
+            return@memScoped
         }
+        mixed = true
     }
+
+    /** The text and the code: the text alone ("Session activation failed") did not say why, the code does. */
+    private fun describe(error: NSError?): String =
+        error?.let { "${it.localizedDescription} (${it.domain} ${it.code})" } ?: "no error given"
 
     private fun urlFor(sound: AlarmSound): NSURL? =
         NSBundle.mainBundle.URLForResource(fileName(sound), withExtension = "mp3")

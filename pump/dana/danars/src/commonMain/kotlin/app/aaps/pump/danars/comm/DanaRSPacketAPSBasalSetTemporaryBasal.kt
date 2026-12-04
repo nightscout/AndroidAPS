@@ -23,13 +23,9 @@ class DanaRSPacketAPSBasalSetTemporaryBasal(
 
     fun with(percent: Int) = this.also {
         temporaryBasalRatio = min(max(percent, 0), 500)
-        if (percent < 100) {
-            temporaryBasalDuration = PARAM30MIN
-            aapsLogger.debug(LTag.PUMPCOMM, "APS Temp basal start percent: $temporaryBasalRatio duration 30 min")
-        } else {
-            temporaryBasalDuration = PARAM15MIN
-            aapsLogger.debug(LTag.PUMPCOMM, "APS Temp basal start percent: $temporaryBasalRatio duration 15 min")
-        }
+        val minutes = durationMinutes(percent)
+        temporaryBasalDuration = if (minutes == 30) PARAM30MIN else PARAM15MIN
+        aapsLogger.debug(LTag.PUMPCOMM, "APS Temp basal start percent: $temporaryBasalRatio duration $minutes min")
     }
 
     override fun getRequestParams(): ByteArray {
@@ -57,5 +53,8 @@ class DanaRSPacketAPSBasalSetTemporaryBasal(
 
         const val PARAM30MIN = 160
         const val PARAM15MIN = 150
+
+        /** The minutes this command runs on the pump, whatever time was asked: 30 below 100 %, else 15. */
+        fun durationMinutes(percent: Int): Int = if (percent < 100) 30 else 15
     }
 }

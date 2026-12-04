@@ -161,7 +161,10 @@ module's plugin. Only a new task name or source-set name needs a change there.
 
 **The iOS CI does not find modules by itself.** A module's first `commonTest` or `iosTest` file
 needs its `iosSimulatorArm64Test` in the run step of `.github/workflows/ios-ci.yml`, a `check()`
-line, and a path in the upload step. Without them, the job's guard fails the iOS CI.
+line, and a path in the upload step. Without them, the job's guard fails the iOS CI. The module's
+folder must also match the `paths` filter at the top of that file, for `push` and for
+`pull_request`: `pump/**` was missing until 2026-12-04, so a push that changed only Dana RS files
+did not start the iOS CI at all.
 
 On Windows, `:module:compileTestKotlinIosSimulatorArm64` compiles the shared tests for iOS. It
 catches Native-only errors, such as a comma in a test name, before the Mac or CI runs them. A
@@ -591,8 +594,8 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **Put what the platform does behind small ports in the driver**, each with the Android implementation in androidMain:
   foreground state (`CarelevoAppForeground`). The Bluetooth check before pairing is one port for every driver,
   `BleReadyCheck` in `:core:ui` (`Check(central, onReady, onFailed)`, a `@Composable`), with `AndroidBleReadyCheck` in
-  `:implementation` around `BlePreCheckHost`; the driver passes its own central. Carelevo still has its own
-  `CarelevoBleReadyCheck` until its iOS class becomes the shared one. The Bluetooth adapter state needs no port: read
+  `:implementation` around `BlePreCheckHost` and `IosBleReadyCheck` on the adapter state; the driver passes its own
+  central. The Bluetooth adapter state needs no port: read
   `BleCentral.adapterState` from the driver's own central, which also covers the emulated patch. Alarms and the phone
   notification need no port either: they go through `Alerts` (`_docs/PUMP_DESIGN.md`, section 2).
 - **Classes that use each other move together, after each is made ready in place.** The Dana RS plugin builds its

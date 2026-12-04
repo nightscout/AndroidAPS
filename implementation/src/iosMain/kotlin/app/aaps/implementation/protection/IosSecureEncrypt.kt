@@ -54,7 +54,7 @@ class IosSecureEncrypt(
     override fun encrypt(plaintextSecret: String, keystoreAlias: String): String {
         if (plaintextSecret.isEmpty()) return ""
         return try {
-            val key = aes.keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, keyFor(keystoreAlias))
+            val key = aes.keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, keyForEncrypt(keystoreAlias))
             // A fresh 12-byte IV per encryption. Reusing one under the same key would leak plaintext
             // relationships, which is the classic way to get GCM wrong.
             //
@@ -81,7 +81,7 @@ class IosSecureEncrypt(
             val parts = encryptedSecret.split(SEPARATOR)
             // header, alias, iv, ciphertext
             if (parts.size != 4) return ""
-            val key = aes.keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, keyFor(parts[1]))
+            val key = aes.keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, keyForDecrypt(parts[1]))
             val iv = parts[2].fromHex()
             val cipherText = parts[3].fromHex()
             key.cipher().decryptWithIvBlocking(iv, cipherText).decodeToString()
@@ -108,9 +108,19 @@ class IosSecureEncrypt(
         }
     }
 
-    /** The key for an alias, generated and stored the first time it is asked for. */
-    private fun keyFor(alias: String): ByteArray =
-        keychain.load(alias) ?: CryptographyRandom.nextBytes(KEY_BYTES).also { keychain.store(alias, it) }
+    /**
+     * The key for an alias, made and stored the first time a secret is encrypted under it.
+     *
+     * Read with [Keychain.loadStrict]: a Keychain that does not answer (before the first unlock, or a passing error)
+     * throws, and the encrypt fails. The lenient read answered "no key" then, and a new key was stored over the one that
+     * was only out of reach, so every secret under the old key was lost.
+     */
+    private fun keyForEncrypt(alias: String): ByteArray =
+        keychain.loadStrict(alias) ?: CryptographyRandom.nextBytes(KEY_BYTES).also { keychain.store(alias, it) }
+
+    /** The key for an alias. Never made here: a new key cannot read anything, so decrypting only reads. */
+    private fun keyForDecrypt(alias: String): ByteArray =
+        keychain.loadStrict(alias) ?: throw IllegalStateException("no key for alias $alias")
 
     private fun sha256(value: String): String = sha.hashBlocking(value.encodeToByteArray()).toHex()
 

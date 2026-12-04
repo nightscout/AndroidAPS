@@ -2,20 +2,15 @@ package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.data.model.RM
 import app.aaps.core.ui.compose.AapsSpacing
@@ -30,7 +25,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * BG with the running mode around it, see [RunningModeRing]: one tap target that opens the running
- * mode, read as the mode, SMB and the time left. BG itself keeps its own stop, read first.
+ * mode, read as the mode. BG itself keeps its own stop, read first. SMB and the time left are in the pill,
+ * see OverviewPillTest.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -45,9 +41,8 @@ class RunningModeRingTest {
     private fun setRing(
         mode: RM.Mode? = RM.Mode.CLOSED_LOOP,
         modeName: String = "Closed Loop",
-        remaining: String = "",
-        smbState: SmbState = SmbState.OFF,
         enabled: Boolean = true,
+        updateProgress: Float = 0f,
         onClick: () -> Unit = {}
     ) {
         compose.setContent {
@@ -55,11 +50,9 @@ class RunningModeRingTest {
                 RunningModeRing(
                     mode = mode,
                     modeName = modeName,
-                    remaining = remaining,
-                    sceneManaged = false,
-                    smbState = smbState,
                     enabled = enabled,
-                    onClick = onClick
+                    onClick = onClick,
+                    updateProgress = updateProgress
                 ) {
                     // As BG: as large as the circle, and no taps of its own
                     Box(Modifier.size(AapsSpacing.bgCircleSize).semantics(mergeDescendants = true) { contentDescription = "Glucose 9.0" })
@@ -89,40 +82,21 @@ class RunningModeRingTest {
         assertThat(clicked).isFalse()
     }
 
+    /** SMB and the time left moved to the pill: the arrow is read as the mode only. */
     @Test
-    fun smbIsSaidInItsThreeStates() {
-        var smb by mutableStateOf(SmbState.ON)
-        compose.setContent {
-            screen.Content {
-                RunningModeRing(
-                    mode = RM.Mode.CLOSED_LOOP, modeName = "Closed Loop", remaining = "", sceneManaged = false,
-                    smbState = smb, enabled = true, onClick = {}
-                ) {}
-            }
-        }
-        assertThat(buttonDescription()).containsExactly("Closed Loop", "SMB").inOrder()
-        smb = SmbState.BLOCKED
-        compose.waitForIdle()
-        assertThat(buttonDescription()).containsExactly("Closed Loop", "SMB not allowed now").inOrder()
-        smb = SmbState.OFF
-        compose.waitForIdle()
+    fun theButtonIsReadAsTheModeOnly() {
+        setRing()
         assertThat(buttonDescription()).containsExactly("Closed Loop")
     }
 
-    /**
-     * The merged tree above keeps a node with no size, but a phone leaves it out of what a screen reader gets:
-     * so SMB was never said on the S10e. On the triangle and as large as it, it is there.
-     */
+    /** The light while the calculation runs is only drawn: nothing more to read, and still one tap target. */
     @Test
-    fun smbIsANodeAScreenReaderGets() {
-        setRing(smbState = SmbState.ON)
-        compose.onNodeWithContentDescription("SMB", useUnmergedTree = true).assertIsDisplayed()
-    }
-
-    @Test
-    fun smbNotAllowedNowIsANodeAScreenReaderGets() {
-        setRing(smbState = SmbState.BLOCKED)
-        compose.onNodeWithContentDescription("SMB not allowed now", useUnmergedTree = true).assertIsDisplayed()
+    fun whileTheCalculationRunsItIsTheSameButton() {
+        var clicked = false
+        setRing(updateProgress = 0.4f, onClick = { clicked = true })
+        assertThat(buttonDescription()).containsExactly("Closed Loop")
+        compose.onNode(hasClickAction()).performClick()
+        assertThat(clicked).isTrue()
     }
 
     @Test
@@ -143,17 +117,8 @@ class RunningModeRingTest {
     }
 
     @Test
-    fun theTimeLeftIsShownAndReadWithTheMode() {
-        setRing(mode = RM.Mode.SUSPENDED_BY_USER, modeName = "Suspended", remaining = "25 min")
-        compose.onNodeWithText("25 min", useUnmergedTree = true).assertExists()
-        val button = compose.onNode(hasClickAction()).fetchSemanticsNode().config
-        assertThat(button.getOrNull(SemanticsProperties.ContentDescription)).containsExactly("Suspended")
-        assertThat(button.getOrNull(SemanticsProperties.Text)?.map { it.text }).containsExactly("25 min")
-    }
-
-    @Test
     fun bgKeepsItsOwnStop() {
-        setRing(smbState = SmbState.ON)
+        setRing()
         compose.onNodeWithContentDescription("Glucose 9.0").assertExists()
         assertThat(buttonDescription()).doesNotContain("Glucose 9.0")
     }
