@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.pump.PumpWithConcentration
+import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.DexcomBoyda
 import app.aaps.core.interfaces.source.XDripSource
 import app.aaps.shared.tests.TestBase
@@ -23,6 +24,7 @@ import org.mockito.kotlin.whenever
  *  - CGM_XDRIP → only when XDrip source plugin is enabled
  *  - CGM_DEX   → only when Dexcom/BYODA source plugin is enabled
  *  - CALIBRATION → when XDrip is enabled OR a non-default calibration override plugin is active
+ *    OR the BG source sends the fingerstick to the sensor
  *  - FILL → only when the pump can be refilled (not on patch pumps)
  *  - BATTERY_CHANGE → when the pump battery is replaceable OR battery change logging is enabled
  *  - everything else → always available
@@ -32,11 +34,14 @@ class ElementAvailabilityTest : TestBase() {
     @Mock lateinit var xDripSource: XDripSource
     @Mock lateinit var dexcomBoyda: DexcomBoyda
     @Mock lateinit var activePlugin: ActivePlugin
+    @Mock lateinit var bgSource: BgSource
 
     private lateinit var elementAvailability: ElementAvailability
 
     @BeforeEach
     fun setUp() {
+        // A BG source that does not calibrate in the sensor, unless a test says so.
+        whenever(activePlugin.activeBgSource).thenReturn(bgSource)
         elementAvailability = ElementAvailability(xDripSource, dexcomBoyda, activePlugin)
     }
 
@@ -104,6 +109,40 @@ class ElementAvailabilityTest : TestBase() {
         whenever(xDripSource.isEnabled()).thenReturn(false)
         whenever(activePlugin.activeCalibration).thenReturn(mock<Calibration>())
         assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isFalse()
+    }
+
+    @Test
+    fun calibration_isAvailable_whenBgSourceCalibratesInSensor_withoutXDripAndOverride() {
+        // The G7 / ONE+ plugin with "Send calibration to sensor" on and the "No calibration" plugin.
+        val plugin = realCalibrationPlugin(defaultPlugin = true)
+        whenever(xDripSource.isEnabled()).thenReturn(false)
+        whenever(activePlugin.activeCalibration).thenReturn(plugin)
+        whenever(bgSource.calibratesInSensor()).thenReturn(true)
+        assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isTrue()
+    }
+
+    // -------- isCalibrationDialogRequired() --------
+
+    @Test
+    fun isCalibrationDialogRequired_falseForDefaultPlugin_andSourceWithoutSensorCalibration() {
+        val plugin = realCalibrationPlugin(defaultPlugin = true)
+        whenever(activePlugin.activeCalibration).thenReturn(plugin)
+        assertThat(elementAvailability.isCalibrationDialogRequired()).isFalse()
+    }
+
+    @Test
+    fun isCalibrationDialogRequired_trueForRealOverridePlugin() {
+        val plugin = realCalibrationPlugin(defaultPlugin = false)
+        whenever(activePlugin.activeCalibration).thenReturn(plugin)
+        assertThat(elementAvailability.isCalibrationDialogRequired()).isTrue()
+    }
+
+    @Test
+    fun isCalibrationDialogRequired_trueWhenBgSourceCalibratesInSensor() {
+        val plugin = realCalibrationPlugin(defaultPlugin = true)
+        whenever(activePlugin.activeCalibration).thenReturn(plugin)
+        whenever(bgSource.calibratesInSensor()).thenReturn(true)
+        assertThat(elementAvailability.isCalibrationDialogRequired()).isTrue()
     }
 
     // -------- isCalibrationOverrideActive() --------
