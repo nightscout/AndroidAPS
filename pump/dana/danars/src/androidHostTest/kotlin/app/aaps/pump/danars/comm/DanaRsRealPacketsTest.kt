@@ -117,6 +117,26 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
         assertThat(danaPump.autoLock).isFalse()
     }
 
+    /**
+     * 2026-12-04, 13:33 (acceptance R11): the backlight time changed from 5 to 6 s on the user options screen and saved.
+     * The other options go back as the pump sent them, with the cannula volume, the refill amount (101: on this Dana-i2
+     * it followed the reservoir, 101.3 U) and the target. The pump took it, and the next read had only the backlight
+     * changed.
+     */
+    @Test
+    fun aUserOptionSaved() {
+        danaPump.hwModel = 0x0B
+        DanaRSPacketOptionGetUserOption(aapsLogger, danaPump)
+            .handleMessage(real("B2 72 00 01  01 05 05 02  01 00 14 28  00 65 00 02  02 02 02 02  26 02 00"))
+        danaPump.userOptionsToWrite = danaPump.userOptionsForWrite().copy(backlightOnTimeSec = 6)
+        val save = DanaRSPacketOptionSetUserOption(aapsLogger, danaPump)
+
+        assertThat(save.getRequestParams()).isEqualTo(real("00 01 01 05  06 02 01 00  14 28 00 65  00 26 02 00"))
+        save.handleMessage(real("B2 73 00"))
+
+        assertThat(save.failed).isFalse()
+    }
+
     @Test
     fun theStepBolusInformation() {
         DanaRSPacketBolusGetStepBolusInformation(aapsLogger, dateUtil, danaPump)
