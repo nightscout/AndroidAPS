@@ -22,8 +22,8 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
  * pump sends by itself and the Bluetooth bindings.
  *
  * It is not contributed by itself. A platform includes it once it has the ports the driver needs (Android:
- * `DanaRSAndroidRegistration`). A platform without them has no Dana RS at all, so it never offers a pump that cannot
- * work.
+ * `DanaRSAndroidRegistration`, iOS: `DanaRSIosRegistration`). A platform without them has no Dana RS at all, so it
+ * never offers a pump that cannot work.
  */
 @BindingContainer(includes = [DanaRSTransportBindings::class])
 object DanaRSRegistration {
