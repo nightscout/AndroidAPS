@@ -311,6 +311,19 @@ class DexcomOnePlusPlugin @Inject constructor(
     @Volatile
     private var healedSensorChangeStartMs: Long = 0L
 
+    /**
+     * Start of a sensor just started in the app whose `SENSOR_CHANGE` is not written yet, 0 when
+     * none waits. The event waits for the start the sensor reports: written at once with the time
+     * of the tap, it was sent to Nightscout and to xDrip+ and then removed again seconds later, and
+     * the removal did not always reach them.
+     */
+    @Volatile
+    private var sensorChangeWaitsForStartMs: Long = 0L
+
+    /** The sensor in use reports its own start (the G7 / ONE+ glucose message). False until it does. */
+    @Volatile
+    private var sensorReportsStart: Boolean = false
+
     /** Last time a Bluetooth session of the sensor in use opened, in this app run. Shown on the status screen. */
     @Volatile
     private var lastSessionUpAtMs: Long = 0L
@@ -642,7 +655,10 @@ class DexcomOnePlusPlugin @Inject constructor(
             LTag.BGSOURCE,
             "DEXCOM_ONEPLUS_WARMUP: phase=${state.phase} remainingMs=${state.remainingMs} msg=${state.message}",
         )
-        state.sensorStartEpochMs?.let(::adoptSensorReportedStart)
+        state.sensorStartEpochMs?.let {
+            sensorReportsStart = true
+            adoptSensorReportedStart(it)
+        }
     }
 
     /** One sensor start check at a time: a reading arrives every 5 minutes, two must not both write. */
@@ -672,12 +688,39 @@ class DexcomOnePlusPlugin @Inject constructor(
                     maxAgeMs = DexcomOnePlusStaging.sessionLengthMs(sensorSessionLengthMs(sensorStore)),
                 )
                 when (decision) {
-                    DexcomOnePlusSensorReportedStart.Decision.IGNORE -> Unit
-                    DexcomOnePlusSensorReportedStart.Decision.SAME   -> sensorStore.markSessionStartSettled()
-                    DexcomOnePlusSensorReportedStart.Decision.MOVE   -> moveToReportedStart(currentStartMs, reportedStartMs)
+                    // A start that cannot be right: the start from the app is the best one known.
+                    DexcomOnePlusSensorReportedStart.Decision.IGNORE -> writeWaitingSensorChange(currentStartMs)
+
+                    // A sensor just started in the app has no event yet, so nothing is moved for a few
+                    // minutes of difference: it takes the start of the sensor like any other. The
+                    // sensor counts from the moment it was applied, which is before the tap.
+                    DexcomOnePlusSensorReportedStart.Decision.SAME   ->
+                        if (sensorChangeWaitsForStartMs != 0L) {
+                            sensorChangeWaitsForStartMs = 0L
+                            moveToReportedStart(currentStartMs, reportedStartMs)
+                        } else {
+                            sensorStore.markSessionStartSettled()
+                        }
+
+                    DexcomOnePlusSensorReportedStart.Decision.MOVE   -> {
+                        // Written by the move, at the start of the sensor.
+                        sensorChangeWaitsForStartMs = 0L
+                        moveToReportedStart(currentStartMs, reportedStartMs)
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Write the `SENSOR_CHANGE` that [onSensorSessionStarted] left waiting, at [startMs]. Does nothing
+     * when none waits. Call it under [reportedStartGate].
+     */
+    private suspend fun writeWaitingSensorChange(startMs: Long) {
+        if (sensorChangeWaitsForStartMs == 0L) return
+        sensorChangeWaitsForStartMs = 0L
+        if (startMs <= 0L) return
+        if (writeSensorChangeIfNoneNear(startMs)) rxBus.send(EventRefreshOverview(from = "DexcomOnePlus sensor start"))
     }
 
     /** Internal for the tests only: they check which sensor change it removes. */
@@ -817,20 +860,25 @@ class DexcomOnePlusPlugin @Inject constructor(
             store.saveLastIngest(sample.sequence, sample.timestampMs)
             // Until the sensor reports its own start, the first reading stands in for it.
             store.saveSessionStartIfAbsent(sample.timestampMs)
+            // A sensor that does not report its start (the older glucose message) never answers:
+            // its first reading ends the wait, and the start from the app is used.
+            if (!sensorReportsStart) reportedStartGate.withLock { writeWaitingSensorChange(store.loadSessionStart()) }
             refreshProductionLifecycle()
         }
     }
 
     /**
      * The user explicitly started [deviceAddress] from the Start screen: anchor the sensor age on
-     * that moment and log a `SENSOR_CHANGE` therapy event.
+     * that moment. The `SENSOR_CHANGE` therapy event is not written here: it waits for the first
+     * glucose message, which says when the sensor really started (see [sensorChangeWaitsForStartMs]).
+     * That message comes during the warm-up too, so the wait is short.
      *
-     * Without it the overview sensor age stayed empty for this source (nothing ever wrote the event)
+     * Without the event the overview sensor age stayed empty for this source (nothing ever wrote it)
      * and had to be entered by hand in Care. Anchoring on the user action rather than on the first
      * reading keeps the age honest — the first reading only arrives after the ~30 min warm-up.
      *
      * No-op when the same sensor is simply re-connected, so re-pairing a running sensor does not
-     * rejuvenate its age. The therapy event is always written (see [logSensorChange]).
+     * rejuvenate its age.
      *
      * @param previousMac MAC stored for the running session before this start, so a sensor anchored
      *   by an older build (session start without its owner MAC) is still seen as the same sensor.
@@ -850,11 +898,12 @@ class DexcomOnePlusPlugin @Inject constructor(
         // on an earlier SENSOR_CHANGE any more: it picked up the previous sensor's event when a sensor
         // was replaced within a day, and moving it later removed that event.
         if (!sensorStore.startSessionForSensor(deviceAddress, startMs, previousMac)) return
-        // Written just below, so the repair that the lifecycle refresh starts must not write it a
-        // second time in parallel.
+        // The sensor change waits for the sensor, so the repair that the lifecycle refresh starts
+        // must not write it now either.
         healedSensorChangeStartMs = startMs
+        sensorReportsStart = false
+        sensorChangeWaitsForStartMs = startMs
         refreshProductionLifecycle()
-        logSensorChange(startMs)
     }
 
     /**
