@@ -2,10 +2,14 @@ package app.aaps.implementation.protection
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.protection.encryptedSecretAlias
+import app.aaps.core.interfaces.protection.reencrypt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -152,5 +156,55 @@ class IosSecureEncryptTest {
         secure.encrypt("second", "alias1")
 
         assertTrue(key.contentEquals(keychain.load("alias1")))
+    }
+
+    // ---- moving to a new alias (#5674) -----------------------------------------------------------
+
+    /**
+     * The client-control secrets and the export password move to a new alias at start. The shared code reads the alias
+     * out of the stored string, so this checks that the iOS string names it where that code looks, and that the old key
+     * can go once the secret is moved.
+     */
+    @Test
+    fun `a secret moves to a new alias and still decrypts when the old key is gone`() {
+        val old = secure.encrypt("client secret", "OldAlias")
+
+        val moved = assertNotNull(secure.reencrypt(old, "NewAlias"), "the secret was not moved")
+        secure.deleteKey("OldAlias")
+
+        assertEquals("NewAlias", encryptedSecretAlias(moved))
+        assertEquals("client secret", secure.decrypt(moved))
+    }
+
+    @Test
+    fun `a secret already on the alias is not moved`() {
+        assertNull(secure.reencrypt(secure.encrypt("client secret", "NewAlias"), "NewAlias"))
+    }
+
+    /** The caller keeps the old string then, and keeps the old key: nothing is lost. */
+    @Test
+    fun `a secret the old key cannot read is not moved`() {
+        val old = secure.encrypt("client secret", "OldAlias")
+        secure.deleteKey("OldAlias")
+
+        assertNull(secure.reencrypt(old, "NewAlias"))
+    }
+
+    /** Before the first unlock the Keychain does not answer. The move waits for the next start, the secret is kept. */
+    @Test
+    fun `a Keychain that does not answer moves nothing and the secret survives`() {
+        val old = secure.encrypt("client secret", "OldAlias")
+        keychain.unavailableStatus = ERR_SEC_INTERACTION_NOT_ALLOWED
+
+        assertNull(secure.reencrypt(old, "NewAlias"))
+
+        keychain.unavailableStatus = null
+        assertEquals("client secret", secure.decrypt(old))
+    }
+
+    private companion object {
+
+        /** `errSecInteractionNotAllowed`: the phone has not been unlocked since it started. */
+        const val ERR_SEC_INTERACTION_NOT_ALLOWED = -25308
     }
 }
