@@ -141,7 +141,7 @@
     <string name="dexcom_oneplus_request_permissions">Allow Bluetooth</string>
     <string name="dexcom_oneplus_permissions_needed">Bluetooth permission is required before starting the sensor</string>
     <string name="dexcom_oneplus_send_calibration_to_sensor">Send calibration to the sensor</string>
-    <string name="dexcom_oneplus_send_calibration_to_sensor_summary">On: a finger prick value is sent to the sensor itself, as the Dexcom app does. The sensor keeps it, and it cannot be edited or deleted. Off: the value is used to correct readings inside the app, and can be removed later.</string>
+    <string name="dexcom_oneplus_send_calibration_to_sensor_summary">On: a value entered with the Calibration button is sent to the sensor itself, as the Dexcom app does. The sensor keeps it, and it cannot be edited or deleted. A BG check is never sent to the sensor. Off: the value goes to the calibration plugin selected in Config builder. With \"No calibration\" it is not used.</string>
     <string name="dexcom_oneplus_calibration_refused_range">The sensor accepts a finger prick value from 40 to 400 mg/dL (2.2 to 22.2 mmol/L) only.</string>
     <string name="dexcom_oneplus_calibration_refused_too_old">This finger prick value is more than one hour old. Measure again.</string>
     <string name="dexcom_oneplus_calibration_refused_not_ready">The sensor is still warming up, or has stopped. Calibrate when it shows readings again.</string>
