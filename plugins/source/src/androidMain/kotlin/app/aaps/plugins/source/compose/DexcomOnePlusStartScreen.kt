@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -23,8 +25,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -687,6 +693,31 @@ private fun ColumnScope.FormPane(
 
     CgmCard {
         CgmCardHeader(stringResource(SourceStrings.dexcom_oneplus_section_pairing_code))
+        // The camera is the usual way, so its button comes first and is the filled one: a scanned
+        // code also carries the serial, and with it the app finds and connects the sensor itself.
+        // The field below always holds a code (the one of the sensor stored for this slot), so the
+        // button must not depend on the field being empty.
+        applicatorScanner?.let { scanner ->
+            Button(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(
+                    imageVector = Icons.Default.QrCodeScanner,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(SourceStrings.dexcom_oneplus_applicator_scan))
+            }
+            if (scanning) {
+                OnePlusApplicatorScanDialog(
+                    scanner = scanner,
+                    onCode = { code ->
+                        scanning = false
+                        onApplicatorScanned(code)
+                    },
+                    onDismiss = { scanning = false },
+                )
+            }
+        }
         OutlinedTextField(
             value = applicatorInput,
             onValueChange = onApplicatorChange,
@@ -702,7 +733,16 @@ private fun ColumnScope.FormPane(
                         ),
                     )
                 } else {
-                    Text(stringResource(SourceStrings.dexcom_oneplus_pairing_code_hint))
+                    Text(
+                        stringResource(
+                            // "Or" only where there is a scan button above to be the other way.
+                            if (applicatorScanner != null) {
+                                SourceStrings.dexcom_oneplus_pairing_code_hint_or_type
+                            } else {
+                                SourceStrings.dexcom_oneplus_pairing_code_hint
+                            },
+                        ),
+                    )
                 }
             },
             // One line and the number keyboard: the field only ever shows the 4 digits. A scanned
@@ -712,21 +752,6 @@ private fun ColumnScope.FormPane(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = errorText != null && parsedIdentity == null,
         )
-        applicatorScanner?.let { scanner ->
-            OutlinedButton(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(SourceStrings.dexcom_oneplus_applicator_scan))
-            }
-            if (scanning) {
-                OnePlusApplicatorScanDialog(
-                    scanner = scanner,
-                    onCode = { code ->
-                        scanning = false
-                        onApplicatorScanned(code)
-                    },
-                    onDismiss = { scanning = false },
-                )
-            }
-        }
     }
 
     if (window.isTwoPane) {
