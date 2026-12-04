@@ -386,6 +386,7 @@ class StatusViewModel(
             PromotionRejectReason.STAGING_NOT_SETTLED       -> UiStrings.overview_second_sensor_switch_refused_not_settled
             PromotionRejectReason.STAGING_NO_VALID_GLUCOSE  -> UiStrings.overview_second_sensor_switch_refused_no_readings
             PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE -> UiStrings.overview_second_sensor_switch_refused_no_recent_reading
+            PromotionRejectReason.STAGING_SENSOR_FAILED     -> UiStrings.overview_second_sensor_switch_refused_sensor_failed
         }
     }
 

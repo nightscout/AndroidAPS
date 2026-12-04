@@ -304,11 +304,61 @@ class DexcomOnePlusPromotionOrderTest : TestBase() {
     }
 
     @Test
+    fun `a pre-soak sensor that has failed writes nothing irreversible`() = runTest {
+        // Everything else would allow the switch: a long soak, READY, a reading one minute old.
+        readyStaging(mac = "AA:BB:CC:DD:EE:32", ageMs = 13L * 60L * 60L * 1000L)
+        setStagingState(StagingState.READY)
+        setPrivate(
+            "stagingLastWarmup",
+            OnePlusWarmupState(phase = OnePlusWarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25),
+        )
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = false))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    @Test
+    fun `a failed pre-soak sensor is refused between two radio windows too`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:33", ageMs = 60_000L)
+        // The driver line is about the link now; the state byte the sensor sent is kept.
+        setPrivate(
+            "stagingLastWarmup",
+            OnePlusWarmupState(
+                phase = OnePlusWarmupState.Phase.RECONNECTING,
+                message = "waiting_for_next_adv",
+                sensorStateCode = 25,
+            ),
+        )
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    @Test
+    fun `a pre-soak sensor with a temporary problem is not refused for its state`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:34", ageMs = 60_000L)
+        setPrivate(
+            "stagingLastWarmup",
+            OnePlusWarmupState(phase = OnePlusWarmupState.Phase.WARMING, message = "Errors", sensorStateCode = 18),
+        )
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true)).isEqualTo(PromotionResult.Ok)
+    }
+
+    @Test
     fun `promotion texts distinguish refusal, a failed bound, and a later failure`() {
         val english = readResource("src/androidMain/res/values/strings.xml")
         assertThat(english).contains(BOUND_FAILED_TEXT)
         assertThat(DexcomOnePlusStatusState.promotionMessage(PromotionResult.Rejected(PromotionRejectReason.STAGING_ABSENT)))
             .isEqualTo(SourceStrings.dexcom_oneplus_staging_promote_rejected_absent)
+        assertThat(DexcomOnePlusStatusState.promotionMessage(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED)))
+            .isEqualTo(SourceStrings.dexcom_oneplus_staging_promote_rejected_sensor_failed)
         assertThat(DexcomOnePlusStatusState.promotionMessage(PromotionResult.OkBoundFailed))
             .isEqualTo(SourceStrings.dexcom_oneplus_staging_promote_bound_failed)
         assertThat(DexcomOnePlusStatusState.promotionMessage(PromotionResult.OkFollowUpFailed(productionIdentityPresent = true)))

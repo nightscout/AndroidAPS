@@ -128,6 +128,16 @@ enum class OnePlusCalibrationState(val value: Int) {
             return entries.firstOrNull { it.value == v } ?: Other
         }
 
+        /**
+         * The sensor state a driver line stands for, or null when it stands for none.
+         *
+         * While the link is up the line names the state. Between two radio windows the line is
+         * about the link, and the driver keeps the last state byte the sensor sent.
+         */
+        fun of(state: OnePlusWarmupState): OnePlusCalibrationState? =
+            state.message?.let { name -> entries.firstOrNull { it.name == name } }
+                ?: state.sensorStateCode?.let { parse(it) }
+
         private val SENSOR_FAILED = setOf(
             SensorFailed, SensorFailed2, SensorFailed3, SensorFailed4, SensorFailed5, SensorFailed6,
             SensorFailed7, SensorFailed8, SensorFailed9, SensorFailed10, SensorFailedStart,

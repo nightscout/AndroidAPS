@@ -43,6 +43,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseWatcher
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
+import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusCalibrationGate
 import app.aaps.plugins.source.compose.DexcomOnePlusComposeContent
@@ -364,6 +365,12 @@ class DexcomOnePlusPlugin @Inject constructor(
      * In memory only, so after an app restart it is false until the sensor answers again.
      */
     @Volatile private var stagingAnswered = false
+
+    /**
+     * The last line of the pre-soak driver, or null before the first one. It carries the state the
+     * sensor reports, see [stagingSensor].
+     */
+    @Volatile private var stagingLastWarmup: OnePlusWarmupState? = null
 
     /** Count of valid staging EGVs collected (promotion gate). Distinct moments, not backfill replays. */
     @Volatile private var stagingValidEgvCount = 0
@@ -1174,6 +1181,7 @@ class DexcomOnePlusPlugin @Inject constructor(
         stagingPresent = false
         stagingWarmupDone = false
         stagingAnswered = false
+        stagingLastWarmup = null
         stagingValidEgvCount = 0
         stagingNewestCountedMs = 0L
         stagingLastValueMgdl = null
@@ -1240,6 +1248,7 @@ class DexcomOnePlusPlugin @Inject constructor(
             // Another sensor: everything the previous soak collected is void.
             stagingWarmupDone = false
             stagingAnswered = false
+            stagingLastWarmup = null
             stagingValidEgvCount = 0
             stagingNewestCountedMs = 0L
             stagingLastValueMgdl = null
@@ -1289,6 +1298,7 @@ class DexcomOnePlusPlugin @Inject constructor(
             // the staging start from the Start screen.
             runCatching { stagingDriver.removeWatcher(stagingWatcher) }
             stagingPresent = false
+            stagingLastWarmup = null
             stagingWarming = false
             _stagingLifecycle.value = null
             _stagingState.value = StagingState.ABSENT
@@ -1335,6 +1345,7 @@ class DexcomOnePlusPlugin @Inject constructor(
         stagingWarming = false
         stagingWarmupDone = false
         stagingAnswered = false
+        stagingLastWarmup = null
         stagingValidEgvCount = 0
         stagingNewestCountedMs = 0L
         stagingLastValueMgdl = null
@@ -1374,6 +1385,12 @@ class DexcomOnePlusPlugin @Inject constructor(
     private suspend fun promoteLocked(allowEarly: Boolean, byAuto: Boolean): PromotionResult {
         cancelStagingReconnectWatchdog()
         if (!stagingPresent) return rejectPromotion(PromotionRejectReason.STAGING_ABSENT, allowEarly)
+        // A sensor that says it has failed, or that its session is over, must never replace the one
+        // that feeds the loop: for up to thirty minutes after the failure its last reading is still
+        // fresh enough for the checks below. A problem the sensor can come back from (noise, a
+        // temporary problem) is not refused here; the reading checks below decide for it.
+        if (stagingLastWarmup?.let { OnePlusCalibrationState.of(it) }?.failed() == true)
+            return rejectPromotion(PromotionRejectReason.STAGING_SENSOR_FAILED, allowEarly)
         if (stagingValidEgvCount < DexcomOnePlusStaging.STAGING_MIN_VALID_EGV)
             return rejectPromotion(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE, allowEarly)
         // Defense-in-depth: re-verify the REAL soak time from the trusted persisted start rather than
@@ -1431,6 +1448,7 @@ class DexcomOnePlusPlugin @Inject constructor(
         stagingWarming = false
         stagingWarmupDone = false
         stagingAnswered = false
+        stagingLastWarmup = null
         stagingValidEgvCount = 0
         stagingNewestCountedMs = 0L
         stagingLastValueMgdl = null
@@ -1547,6 +1565,7 @@ class DexcomOnePlusPlugin @Inject constructor(
         // promoteStagingToProduction), so from that moment this is only ever called for a genuinely
         // new pre-soak.
         if (!stagingPresent) return
+        stagingLastWarmup = state
         // Only these two phases come from the sensor itself. The others are steps of the phone.
         if (state.phase == OnePlusWarmupState.Phase.WARMING || state.phase == OnePlusWarmupState.Phase.READY) {
             stagingAnswered = true
@@ -1561,7 +1580,8 @@ class DexcomOnePlusPlugin @Inject constructor(
         refreshStagingState()
         aapsLogger.info(
             LTag.BGSOURCE,
-            "DEXCOM_ONEPLUS_STAGING: warmup phase=${state.phase} warmupDone=$stagingWarmupDone",
+            "DEXCOM_ONEPLUS_STAGING: warmup phase=${state.phase} warmupDone=$stagingWarmupDone " +
+                "msg=${state.message} sensorState=${state.sensorStateCode}",
         )
     }
 
@@ -1579,6 +1599,13 @@ class DexcomOnePlusPlugin @Inject constructor(
     fun stagingConnecting(): Boolean =
         stagingPresent && !stagingAnswered &&
             stagingDriver.warmupState().phase != OnePlusWarmupState.Phase.FAILED
+
+    /**
+     * The last line of the pre-soak driver, or null: no pre-soak sensor, or it has said nothing yet.
+     * The pre-soak card reads the state of the sensor from it, as the status screen does for the
+     * sensor in use.
+     */
+    fun stagingSensor(): OnePlusWarmupState? = stagingLastWarmup.takeIf { stagingPresent }
 
     /** Latch (and persist) "this staging sensor has left warm-up" — see [handleStagingWarmup]. */
     private fun markStagingWarmupDone() {
