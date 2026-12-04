@@ -70,6 +70,7 @@ class DexcomOnePlusStatusStateTest {
         stagingWarmupEndsAtMs: Long? = null,
         stagingConnecting: Boolean = false,
         sensorStateCode: Int? = null,
+        stagingSensor: OnePlusWarmupState? = null,
     ) = DexcomOnePlusStatusInput(
         phase = phase,
         driverMessage = driverMessage,
@@ -87,6 +88,7 @@ class DexcomOnePlusStatusStateTest {
         stagingWarmupEndsAtMs = stagingWarmupEndsAtMs,
         stagingConnecting = stagingConnecting,
         sensorStateCode = sensorStateCode,
+        stagingSensor = stagingSensor,
     )
 
     private fun facts(
@@ -585,6 +587,77 @@ class DexcomOnePlusStatusStateTest {
         val readySilent = offer(StagingState.READY, silent)
         assertEquals(DexcomOnePlusPromoteOffer.NONE, readySilent.promote)
         assertEquals(true, readySilent.needsReconnect)
+    }
+
+    /**
+     * A pre-soak sensor that has failed keeps a fresh reading for up to thirty minutes. The card
+     * must say that it failed, with the state number, and must not offer the switch.
+     */
+    @Test
+    fun presoakCardShowsAFailedSensorAndOffersNoSwitch() {
+        val fresh = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - 60_000L)
+        fun card(state: StagingState, sensor: OnePlusWarmupState?, evidence: CgmStagingEvidence = fresh) =
+            DexcomOnePlusStatusState.build(
+                input(stagingState = state, stagingEvidence = evidence, stagingSensor = sensor),
+                format,
+                actions,
+            ).staging
+
+        val failedNow = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
+        val ready = card(StagingState.READY, failedNow)
+        assertEquals(DexcomOnePlusPromoteOffer.NONE, ready.promote)
+        assertTrue(ready.sensorOver)
+        assertEquals("dexcom_oneplus_sensor_state_failed_code(25)", ready.sensorProblem?.let { NameResolver.gs(it) })
+        // The early way out is closed too.
+        assertEquals(DexcomOnePlusPromoteOffer.NONE, card(StagingState.SETTLING, failedNow).promote)
+
+        // Between two radio windows the driver line is about the link; the kept state byte holds.
+        val failedBetweenRounds = OnePlusWarmupState(
+            phase = OnePlusWarmupState.Phase.RECONNECTING,
+            message = "waiting_for_next_adv",
+            sensorStateCode = 25,
+        )
+        val betweenRounds = card(StagingState.READY, failedBetweenRounds)
+        assertEquals(DexcomOnePlusPromoteOffer.NONE, betweenRounds.promote)
+        assertTrue(betweenRounds.sensorOver)
+
+        // A sensor that is over will not connect again, so the card does not ask for that.
+        val silent = fresh.copy(lastValueAtEpochMs = NOW - 2 * HOUR)
+        assertFalse(card(StagingState.READY, failedNow, silent).needsReconnect)
+
+        // A session that is over counts the same.
+        val ended = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.FAILED, message = "SensorExpired", sensorStateCode = 24)
+        assertTrue(card(StagingState.READY, ended).sensorOver)
+    }
+
+    /** A problem the sensor can come back from is shown, but it does not close the switch. */
+    @Test
+    fun presoakCardShowsATemporaryProblemAndKeepsTheSwitch() {
+        val fresh = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - 60_000L)
+        val temporary = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.WARMING, message = "Errors", sensorStateCode = 18)
+        val card = DexcomOnePlusStatusState.build(
+            input(stagingState = StagingState.READY, stagingEvidence = fresh, stagingSensor = temporary),
+            format,
+            actions,
+        ).staging
+
+        assertEquals("dexcom_oneplus_sensor_state_temporary_code(18)", card.sensorProblem?.let { NameResolver.gs(it) })
+        assertFalse(card.sensorOver)
+        assertEquals(DexcomOnePlusPromoteOffer.NORMAL, card.promote)
+    }
+
+    /** A healthy pre-soak sensor, and an empty slot, show no sensor problem. */
+    @Test
+    fun presoakCardShowsNoProblemForAHealthySensor() {
+        val ok = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.READY, message = "Ok", sensorStateCode = 6)
+        val healthy = DexcomOnePlusStatusState.build(input(stagingState = StagingState.READY, stagingSensor = ok), format, actions).staging
+        assertNull(healthy.sensorProblem)
+        assertFalse(healthy.sensorOver)
+
+        val failed = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
+        val empty = DexcomOnePlusStatusState.build(input(stagingState = StagingState.ABSENT, stagingSensor = failed), format, actions).staging
+        assertNull(empty.sensorProblem)
+        assertFalse(empty.sensorOver)
     }
 
     /** The pre-soak card says when the warm-up ends, and only while the sensor warms up. */
