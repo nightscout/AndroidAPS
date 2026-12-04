@@ -192,7 +192,12 @@
     <string name="dexcom_oneplus_sensor_state_ok">OK</string>
     <string name="dexcom_oneplus_sensor_state_warming">Warming up</string>
     <string name="dexcom_oneplus_sensor_state_noise">Noisy signal, readings paused</string>
-    <string name="dexcom_oneplus_sensor_state_failed">Sensor failed</string>
+    <string name="dexcom_oneplus_sensor_state_failed_code" comment="%1$d=the state number the sensor sent. Example: Sensor failed (code 25). Replace the sensor.">Sensor failed (code %1$d). Replace the sensor.</string>
+    <string name="dexcom_oneplus_sensor_state_transmitter_failed_code" comment="%1$d=the state number the sensor sent. Example: Transmitter failed (code 27). Replace the sensor.">Transmitter failed (code %1$d). Replace the sensor.</string>
+    <string name="dexcom_oneplus_sensor_state_transmitter_code" comment="%1$d=the state number the sensor sent. Example: The sensor reports a transmitter problem (code 17).">The sensor reports a transmitter problem (code %1$d).</string>
+    <string name="dexcom_oneplus_sensor_state_temporary_code" comment="%1$d=the state number the sensor sent. Example: Temporary sensor problem, readings paused (code 18).">Temporary sensor problem, readings paused (code %1$d).</string>
+    <string name="dexcom_oneplus_sensor_state_calibration_problem_code" comment="%1$d=the state number the sensor sent. Example: The sensor did not accept the calibration (code 8).">The sensor did not accept the calibration (code %1$d).</string>
+    <string name="dexcom_oneplus_sensor_state_unknown_code" comment="%1$d=the state number the sensor sent. Example: The sensor reports a state the app does not know (code 31).">The sensor reports a state the app does not know (code %1$d).</string>
     <string name="dexcom_oneplus_sensor_state_ended">Sensor ended</string>
     <string name="dexcom_oneplus_sensor_state_stopped">Session stopped</string>
     <string name="dexcom_oneplus_phase_idle">Inactive</string>
@@ -202,6 +207,7 @@
     <string name="dexcom_oneplus_phase_warming">Warming up</string>
     <string name="dexcom_oneplus_phase_ready">Active</string>
     <string name="dexcom_oneplus_phase_failed">Failed</string>
+    <string name="dexcom_oneplus_phase_sensor_problem">Sensor problem</string>
     <string name="dexcom_oneplus_warmup_countdown_unknown">—</string>
     <string name="dexcom_oneplus_warmup_local_fallback_note">This is the app\'s own timer of about 30 minutes, because the sensor has not sent the time left yet.</string>
     <string name="dexcom_oneplus_warmup_connecting_note">Connecting over Bluetooth. Keep the app open and stay close to the sensor. If your phone asks to pair, accept it. This can take up to a minute.</string>

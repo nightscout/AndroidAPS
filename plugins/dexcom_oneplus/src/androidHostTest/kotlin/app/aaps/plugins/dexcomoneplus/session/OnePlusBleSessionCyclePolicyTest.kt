@@ -160,6 +160,43 @@ class OnePlusBleSessionCyclePolicyTest {
     }
 
     @Test
+    fun `the state the sensor sent holds between two radio windows until it sends another one`() {
+        val failed = 0x19
+
+        // What the sensor says now always wins.
+        assertThat(
+            OnePlusBleSessionCyclePolicy.sensorStateCodeAfter(
+                previousCode = failed,
+                state = OnePlusWarmupState(phase = OnePlusWarmupState.Phase.READY, sensorStateCode = 0x06),
+            ),
+        ).isEqualTo(0x06)
+
+        // Kept while the phone works on the link, and through a failure the phone concluded itself:
+        // a session that gives up on a failed sensor is still a failed sensor.
+        listOf(
+            OnePlusWarmupState.Phase.PAIRING,
+            OnePlusWarmupState.Phase.CONNECTING,
+            OnePlusWarmupState.Phase.RECONNECTING,
+            OnePlusWarmupState.Phase.FAILED,
+        ).forEach { phase ->
+            assertThat(
+                OnePlusBleSessionCyclePolicy.sensorStateCodeAfter(previousCode = failed, state = OnePlusWarmupState(phase = phase)),
+            ).isEqualTo(failed)
+        }
+
+        // Forgotten when the sensor says something without its byte, and when the session stops.
+        listOf(
+            OnePlusWarmupState.Phase.WARMING,
+            OnePlusWarmupState.Phase.READY,
+            OnePlusWarmupState.Phase.IDLE,
+        ).forEach { phase ->
+            assertThat(
+                OnePlusBleSessionCyclePolicy.sensorStateCodeAfter(previousCode = failed, state = OnePlusWarmupState(phase = phase)),
+            ).isNull()
+        }
+    }
+
+    @Test
     fun `the warm-up deadline survives the connection phases and is dropped when warm-up ends`() {
         val endsAt = 1_700_000_000_000L
 

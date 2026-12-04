@@ -77,6 +77,12 @@ object OnePlusGlucoseParser {
         val predictedGlucose: Int? = null,
         /** Byte 18 of a 0x4E packet, raw, for the log. Null for 0x4F. */
         val flags: Int? = null,
+        /**
+         * The state byte as the sensor sent it. [calibration] can differ: it is
+         * [OnePlusCalibrationState.Other] for a number without a name, and a young "stopped"
+         * session is read as a warm-up.
+         */
+        val stateCode: Int? = null,
     )
 
     /**
@@ -131,6 +137,7 @@ object OnePlusGlucoseParser {
             opcode = OPCODE_EGV1,
             glucoseIsDisplayOnly = glucoseIsDisplayOnly,
             predictedGlucose = predicted,
+            stateCode = state,
         )
     }
 
@@ -188,6 +195,7 @@ object OnePlusGlucoseParser {
             glucoseIsDisplayOnly = glucoseIsDisplayOnly,
             predictedGlucose = predicted,
             flags = flags,
+            stateCode = state,
         )
     }
 

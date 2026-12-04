@@ -26,6 +26,26 @@ class DexcomOnePlusReconnectNoticeTest {
         staleMacSuspected = staleMac,
     )
 
+    // A sensor with a problem has the phase of a warm-up, and the notification said "Sensor warming up".
+    @Test
+    fun `a problem the sensor reports takes the place of the warm-up and of the normal wait`() {
+        fun shows(phase: OnePlusWarmupState.Phase, notice: DexcomOnePlusReconnectNotice? = null) =
+            DexcomOnePlusReconnectNotice.showsSensorProblem(phase, notice)
+
+        assertThat(shows(OnePlusWarmupState.Phase.WARMING)).isTrue()
+        assertThat(shows(OnePlusWarmupState.Phase.FAILED)).isTrue()
+        // Between two rounds, also where nothing would be shown: the problem holds until the next round.
+        assertThat(shows(OnePlusWarmupState.Phase.RECONNECTING, DexcomOnePlusReconnectNotice.HIDE)).isTrue()
+        assertThat(shows(OnePlusWarmupState.Phase.RECONNECTING, DexcomOnePlusReconnectNotice.WARMUP_COUNTDOWN)).isTrue()
+        assertThat(shows(OnePlusWarmupState.Phase.RECONNECTING, DexcomOnePlusReconnectNotice.RECONNECTING)).isTrue()
+        // What the phone knows about the link comes first.
+        assertThat(shows(OnePlusWarmupState.Phase.RECONNECTING, DexcomOnePlusReconnectNotice.BLUETOOTH_OFF)).isFalse()
+        assertThat(shows(OnePlusWarmupState.Phase.RECONNECTING, DexcomOnePlusReconnectNotice.NO_SIGNAL)).isFalse()
+        assertThat(shows(OnePlusWarmupState.Phase.RECONNECTING, DexcomOnePlusReconnectNotice.STALE_MAC)).isFalse()
+        assertThat(shows(OnePlusWarmupState.Phase.PAIRING)).isFalse()
+        assertThat(shows(OnePlusWarmupState.Phase.CONNECTING)).isFalse()
+    }
+
     @Test
     fun `the wait between two readings shows nothing`() {
         for (minutes in 0L..5L) {

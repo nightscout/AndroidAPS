@@ -12,10 +12,12 @@ import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
 import app.aaps.plugins.source.activities.DexcomOnePlusStatusActivity
 import app.aaps.plugins.source.activities.DexcomOnePlusWarmupActivity
+import app.aaps.plugins.source.compose.DexcomOnePlusStatusState
 import app.aaps.plugins.source.compose.DexcomOnePlusWarmupCountdown
 import app.aaps.plugins.source.compose.toCgmWarmupInfo
 import java.util.Date
@@ -55,7 +57,10 @@ class DexcomOnePlusWarmupNotification(private val context: Context) {
         val reconnect = if (state.phase == OnePlusWarmupState.Phase.RECONNECTING) {
             DexcomOnePlusReconnectNotice.of(state, now, bluetoothOff = !phoneBluetoothOn(context))
         } else null
-        if (reconnect == DexcomOnePlusReconnectNotice.HIDE) {
+        // What the sensor itself says is wrong, when that is what this notification has to tell.
+        val sensorProblem = sensorProblemText(state)
+            ?.takeIf { DexcomOnePlusReconnectNotice.showsSensorProblem(state.phase, reconnect) }
+        if (reconnect == DexcomOnePlusReconnectNotice.HIDE && sensorProblem == null) {
             cancel()
             return
         }
@@ -67,9 +72,16 @@ class DexcomOnePlusWarmupNotification(private val context: Context) {
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)
-            .setContentIntent(openDetailIntent(DexcomOnePlusReconnectNotice.opensWarmupPage(state, now)))
+            // A sensor with a problem is no warm-up: the tap opens the status screen.
+            .setContentIntent(openDetailIntent(sensorProblem == null && DexcomOnePlusReconnectNotice.opensWarmupPage(state, now)))
 
-        when (state.phase) {
+        if (sensorProblem != null) {
+            // No countdown and no busy bar: nothing is counted down, and the sensor is not being
+            // searched for. It reports this state on its own, round after round.
+            builder.setContentText(sensorProblem)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(sensorProblem))
+                .setShowWhen(false)
+        } else when (state.phase) {
             OnePlusWarmupState.Phase.PAIRING      ->
                 builder.setContentText(context.getString(R.string.dexcom_oneplus_notif_pairing))
                     .setProgress(0, 0, true)
@@ -129,6 +141,18 @@ class DexcomOnePlusWarmupNotification(private val context: Context) {
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS denied on Android 13+ — nothing to show, session continues.
         }
+    }
+
+    /**
+     * The text of the sensor state when it says something is wrong, or null. The same text as on
+     * the status screen (`DexcomOnePlusStatusState.sensorProblemRef`), resolved here from its name:
+     * this class is built around a bare `Context` and has no text resolver.
+     */
+    private fun sensorProblemText(state: OnePlusWarmupState): String? {
+        val ref = DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode, state.phase)
+            as? TextRef.Named ?: return null
+        val id = SourceStringIds.idOf(ref.name) ?: return null
+        return context.getString(id, *ref.args.toTypedArray())
     }
 
     /** The warm-up title and text, with a live countdown when the end is known. */
@@ -406,6 +430,31 @@ internal enum class DexcomOnePlusReconnectNotice {
                 (state.endsAtEpochMs ?: 0L) > nowMs            -> WARMUP_COUNTDOWN
                 else                                           -> HIDE
             }
+        }
+
+        /**
+         * Whether a state of the sensor that says something is wrong takes the place of what the
+         * phase would show.
+         *
+         * It does where the notification would otherwise be about a warm-up, a failure, or the
+         * normal wait between two rounds (also when that wait is hidden: the problem holds between
+         * two rounds, and a notification that comes and goes every five minutes helps nobody).
+         * It does not where the phone has something more urgent to say about the link: Bluetooth
+         * off, no signal for a long time, or a sensor that may be the wrong one.
+         *
+         * @param notice [of] for a `RECONNECTING` state, null in every other phase
+         */
+        fun showsSensorProblem(phase: OnePlusWarmupState.Phase, notice: DexcomOnePlusReconnectNotice?): Boolean = when (phase) {
+            OnePlusWarmupState.Phase.WARMING,
+            OnePlusWarmupState.Phase.FAILED       -> true
+
+            OnePlusWarmupState.Phase.RECONNECTING ->
+                notice == HIDE || notice == WARMUP_COUNTDOWN || notice == RECONNECTING
+
+            OnePlusWarmupState.Phase.PAIRING,
+            OnePlusWarmupState.Phase.CONNECTING,
+            OnePlusWarmupState.Phase.READY,
+            OnePlusWarmupState.Phase.IDLE         -> false
         }
 
         /**
