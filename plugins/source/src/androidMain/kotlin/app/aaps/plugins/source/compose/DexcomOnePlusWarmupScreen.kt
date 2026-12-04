@@ -93,7 +93,10 @@ fun DexcomOnePlusWarmupScreen(
             val info = state.toCgmWarmupInfo()
             sessionUp = driver.isSessionUp()
             if (DexcomOnePlusWarmupCountdown.sensorAnswered(info)) sensorAnswered = true
-            if (DexcomOnePlusWarmupCountdown.shouldStartLocalFallback(info) && localFallbackEndsAt == null) {
+            // No own clock for a sensor that reports a problem: it sends no value, but it is not
+            // warming up, and a 30 minute countdown would promise something that will not come.
+            val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode, state.phase) != null
+            if (!sensorProblem && DexcomOnePlusWarmupCountdown.shouldStartLocalFallback(info) && localFallbackEndsAt == null) {
                 // Local fallback ONLY if remainingMs (and endsAt) are null — documented above.
                 localFallbackEndsAt = now + DexcomOnePlusWarmupCountdown.LOCAL_FALLBACK_DURATION_MS
             }
@@ -133,7 +136,14 @@ fun DexcomOnePlusWarmupScreen(
     )
 
     CgmScaffold(
-        title = stringResource(SourceStrings.dexcom_oneplus_warmup_title),
+        // A sensor that says something is wrong is not in a warm-up, whatever brought the user here.
+        title = stringResource(
+            if (DexcomOnePlusStatusState.sensorProblemRef(state.message, state.sensorStateCode, state.phase) != null) {
+                SourceStrings.dexcom_oneplus_row_sensor_state
+            } else {
+                SourceStrings.dexcom_oneplus_warmup_title
+            },
+        ),
         onNavigate = onBack,
         actions = {
             if (onOpenLog != null) {
@@ -298,10 +308,15 @@ private fun RingCenter(model: WarmupUiModel) {
 
 @Composable
 private fun StateChips(model: WarmupUiModel) {
+    // A sensor that sends, but reports a problem, has the phase of a warm-up. The chip must not
+    // call it one. A failure keeps its own word.
+    val sensorProblem = model.state.phase != OnePlusWarmupState.Phase.FAILED &&
+        DexcomOnePlusStatusState.sensorProblemRef(model.state.message, model.state.sensorStateCode, model.state.phase) != null
     Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
         CgmStateChip(
             state = model.state.phase.toUiState(),
-            label = DexcomOnePlusUiLabels.phaseLabel(model.state.phase),
+            label = if (sensorProblem) stringResource(SourceStrings.dexcom_oneplus_phase_sensor_problem)
+            else DexcomOnePlusUiLabels.phaseLabel(model.state.phase),
         )
         CgmStateChip(
             state = if (model.sessionUp) CgmUiState.Ready else CgmUiState.Waiting,
@@ -334,6 +349,18 @@ private fun ColumnScope.WarmupDetails(
         )
     }
 
+    val sensorProblem = DexcomOnePlusStatusState.sensorProblemRef(model.state.message, model.state.sensorStateCode, model.state.phase)
+    // A sensor that sends, but reports a problem, has the phase of a warm-up, and between two radio
+    // windows the phase of a link. Say what it reports. A failure has its own card below.
+    if (sensorProblem != null && model.state.phase != OnePlusWarmupState.Phase.FAILED) {
+        CgmCard(tone = CgmCardTone.Warning) {
+            Text(
+                text = stringResource(sensorProblem),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+
     when (model.state.phase) {
         OnePlusWarmupState.Phase.READY  -> {
             Text(
@@ -349,16 +376,27 @@ private fun ColumnScope.WarmupDetails(
             // the button at the top right of the screen.
             CgmCard(tone = CgmCardTone.Warning) {
                 CgmCardHeader(stringResource(SourceStrings.cgm_warmup_what_happened))
+                // The sensor's own word first: "Sensor failed (code 25)" says more than a general line.
                 Text(
-                    text = DexcomOnePlusUiLabels.userMessage(model.state.message),
+                    text = sensorProblem?.let { stringResource(it) }
+                        ?: DexcomOnePlusUiLabels.userMessage(model.state.message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Button(onClick = links.onRetry, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(SourceStrings.dexcom_oneplus_warmup_retry))
+            // "Try connecting again" is for a failure of the link. A sensor that says itself that it
+            // has failed or ended will say so again, so the way on is another sensor.
+            val sensorIsDone = sensorProblem != null
+            if (!sensorIsDone) {
+                Button(onClick = links.onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(SourceStrings.dexcom_oneplus_warmup_retry))
+                }
             }
             links.onOpenStart?.let { openStart ->
-                TextButton(onClick = openStart, modifier = Modifier.fillMaxWidth()) {
+                if (sensorIsDone) {
+                    Button(onClick = openStart, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(SourceStrings.dexcom_oneplus_warmup_start_other))
+                    }
+                } else TextButton(onClick = openStart, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(SourceStrings.dexcom_oneplus_warmup_start_other))
                 }
             }
@@ -375,7 +413,9 @@ private fun ColumnScope.WarmupDetails(
             )
         }
 
-        else                            -> {
+        // Not for a sensor that reports a problem: "wait until warm-up finishes" would promise an
+        // end that this state does not have. The card above says what the sensor reports.
+        else                            -> if (sensorProblem == null) {
             Text(
                 text = stringResource(SourceStrings.dexcom_oneplus_warmup_no_loop_bg),
                 style = MaterialTheme.typography.bodyMedium,
