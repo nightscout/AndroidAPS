@@ -140,6 +140,32 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
         assertThat(danaPump.zoneOffset).isEqualTo(1)
     }
 
+    /**
+     * 2026-12-04 (acceptance R8): the clock of the phone set 30 s back, so the pump was 29 s ahead. The driver set the
+     * pump to the phone's time in UTC with the zone (+1), the pump took it, and the read after it was 1 s later. Then the
+     * phone in London: the same command with zone 0, read back with zone 0.
+     */
+    @Test
+    fun thePumpClockAndZoneSet() {
+        val set = DanaRSPacketOptionSetPumpUTCAndTimeZone(aapsLogger, dateUtil).with(Instant.parse("2026-12-04T12:15:34Z").toEpochMilli(), 1)
+        val read = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
+
+        assertThat(set.getRequestParams()).isEqualTo(real("1A 0C 04 0C  0F 22 01"))
+        set.handleMessage(real("B2 79 00"))
+        assertThat(set.failed).isFalse()
+        read.handleMessage(real("B2 78 1A 0C  04 0C 0F 23  01"))
+        assertThat(danaPump.pumpTime).isEqualTo(Instant.parse("2026-12-04T12:15:35Z").toEpochMilli())
+        assertThat(danaPump.zoneOffset).isEqualTo(1)
+
+        val inLondon = DanaRSPacketOptionSetPumpUTCAndTimeZone(aapsLogger, dateUtil).with(Instant.parse("2026-12-04T12:17:07Z").toEpochMilli(), 0)
+        assertThat(inLondon.getRequestParams()).isEqualTo(real("1A 0C 04 0C  11 07 00"))
+        inLondon.handleMessage(real("B2 79 00"))
+        assertThat(inLondon.failed).isFalse()
+        read.handleMessage(real("B2 78 1A 0C  04 0C 11 07  00"))
+        assertThat(danaPump.pumpTime).isEqualTo(Instant.parse("2026-12-04T12:17:07Z").toEpochMilli())
+        assertThat(danaPump.zoneOffset).isEqualTo(0)
+    }
+
     @Test
     fun theBolusOptions() {
         DanaRSPacketBolusGetBolusOption(aapsLogger, notificationManager, danaPump)
