@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +35,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.ui.CoreUiStrings
@@ -131,7 +135,7 @@ internal fun CobUiState.spokenText(): String =
     carbsRequiredText(carbsReq)?.let { stringResource(CoreUiStrings.value_with_unit, text, it) } ?: text
 
 /**
- * The width the values need beside BG, at this font: the widest of the wide but usual values ("9.99 U",
+ * The width the values need beside BG, at this font: the widest of the wide but usual values ("-9.99 U",
  * "100 g") and the names with their icons. The carbs asked for ("100 g required") take the size that fits,
  * down to two lines at the smallest one, see [carbsRequestLook], so only their amount and their longest
  * word at that size have to fit. Only the font decides, never the live values, so the header does not
@@ -222,9 +226,32 @@ internal fun largestValueSize(available: Dp, sideBySide: Boolean): ValueTextSize
     return sizes.indices.lastOrNull { needed[it] <= available }?.let { sizes[it] } ?: sizes.first()
 }
 
-/** Wide but usual values: IOB above 10 U or COB above 100 g may need the layout under BG, as before. */
-private const val EXAMPLE_IOB = 9.99
+/**
+ * Wide but usual values. With its minus: a negative IOB is usual, after a time with less basal, and it must
+ * not get a smaller number than a positive one. IOB of 10 U or more gets a smaller number, see [BigValue].
+ */
+private const val EXAMPLE_IOB = -9.99
 private const val EXAMPLE_COB = 100
+
+/** How finely a value too wide for its place is made smaller. */
+private val VALUE_SIZE_STEP = 1.sp
+
+/**
+ * [max] whenever the text fits at it, else as large as fits from [min] up. [TextAutoSize.StepBased] alone can
+ * miss its top size: it counts the steps in pixels, and with some fonts (1.15) the last step falls a hair above
+ * [max] and is not tried, so a value that fits was drawn a step smaller (seen in CompactHeaderFitTest).
+ */
+private data class FullSizeFirst(val min: TextUnit, val max: TextUnit) : TextAutoSize {
+
+    private val steps = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = VALUE_SIZE_STEP)
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        val full = performLayout(constraints, text, max)
+        // As StepBased checks a text that is clipped, so both agree on what fits
+        if (!full.didOverflowWidth && !full.didOverflowHeight) return max
+        return with(steps) { getFontSize(constraints, text) }
+    }
+}
 
 /** How the carbs asked for are shown in the place of the COB name: the style, one or two lines, and how high. */
 @Immutable
@@ -317,11 +344,16 @@ private fun BigValue(
                     )
                 }
             }
+            // Always one line: the place is made for the usual values ([iobCobValuesWidth]), and a wider one,
+            // IOB above 10 U, gets a smaller number rather than its unit on a second line. Never smaller than the
+            // unit; if even that is too wide, the unit is what is not shown, never a part of the number.
             Text(
                 text = valueWithSmallUnit(value, size.unit.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant)),
                 style = size.value,
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                autoSize = FullSizeFirst(min = size.unit.fontSize, max = size.value.fontSize)
             )
         }
     }
