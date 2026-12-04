@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Nightscout-tokenet på denne telefon er ikke et admin-token, så den kan ikke oprette et token til klienten. Brug et admin-token her, eller tilføj klienten med PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout har et token med dette navn og andre rettigheder. Vælg et andet navn.</string>
     <string name="authorized_clients_token_problem_name_in_use">En klient med dette navn er allerede på listen. Vælg et andet navn, eller fjern den klient først.</string>
+    <string name="authorized_clients_secret_not_stored">Denne telefon kunne ikke gemme parringsnøglen, så klienten blev ikke tilføjet. En PIN eller QR-kode til den ville ikke virke. Detaljerne står i AAPS-loggen.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout listede ikke det nye token, så det blev fjernet igen. Intet blev efterladt. Prøv igen.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout listede ikke det nye token og det kunne ikke fjernes igen. Slet token %1$s i Nightscout, og prøv igen.</string>
     <string name="authorized_clients_tokens_header">Læser kun Nightscout</string>
