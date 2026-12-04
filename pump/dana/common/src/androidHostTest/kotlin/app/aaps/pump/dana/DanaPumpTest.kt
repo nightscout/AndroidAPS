@@ -14,7 +14,7 @@ class DanaPumpTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setup() {
-        sut = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
+        sut = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter)
     }
 
     // 1.2 / 0.8 * 100 is 149.99999...: a plain cut gave 149, which the step down to 10 % made 140 % for a temp basal of

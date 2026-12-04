@@ -2,7 +2,6 @@ package app.aaps.pump.danars.emulator
 
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
@@ -56,7 +55,6 @@ class BLECommBLE5IntegrationTest : TestBase() {
     @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
-    @Mock lateinit var profileStoreProvider: dev.zacsweers.metro.Provider<ProfileStore>
 
     private lateinit var danaPump: DanaPump
     private lateinit var bleEncryption: BleEncryption
@@ -87,7 +85,7 @@ class BLECommBLE5IntegrationTest : TestBase() {
         // Set hwModel to Dana-i (0x09) for BLE5
         emulatedPump.pumpState.hwModel = 0x09
         emulatedPump.pumpState.ble5PairingKey = ble5PairingKey
-        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
+        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter)
 
         bleComm = BLEComm(
             aapsLogger, rh, rxBus,

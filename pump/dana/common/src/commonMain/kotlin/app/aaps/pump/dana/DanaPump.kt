@@ -8,7 +8,6 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.TextResolver
@@ -34,11 +33,10 @@ import kotlin.math.roundToLong
 @SingleIn(AppScope::class)
 @Inject
 class DanaPump(
-    internal val aapsLogger: AAPSLogger,
+    private val aapsLogger: AAPSLogger,
     private val preferences: Preferences,
     private val dateUtil: DateUtil,
-    private val decimalFormatter: DecimalFormatter,
-    internal val profileStoreProvider: () -> ProfileStore
+    private val decimalFormatter: DecimalFormatter
 ) {
 
     @Suppress("unused")
@@ -552,7 +550,6 @@ class DanaPump(
         const val DELIVERY_STEP_BOLUS = 0x02
         const val DELIVERY_BASAL = 0x04
         const val DELIVERY_EXT_BOLUS = 0x08
-        const val PROFILE_PREFIX = "DanaR-"
 
         /**
          * How long after the end of a bolus the pump has it in its history and in its status. A real DanaRv2 wrote the

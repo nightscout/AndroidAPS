@@ -3,7 +3,6 @@ package app.aaps.pump.danars.emulator
 import android.util.Base64
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
@@ -61,7 +60,6 @@ class BLECommRSv3IntegrationTest : TestBase() {
     @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var danaAlerts: DanaAlerts
     @Mock lateinit var decimalFormatter: DecimalFormatter
-    @Mock lateinit var profileStoreProvider: dev.zacsweers.metro.Provider<ProfileStore>
 
     private lateinit var danaPump: DanaPump
     private lateinit var bleEncryption: BleEncryption
@@ -121,7 +119,7 @@ class BLECommRSv3IntegrationTest : TestBase() {
         emulatedPump = EmulatedDanaRs(aapsLogger, deviceName, EncryptionType.ENCRYPTION_RSv3, linkThread.asCoroutineDispatcher())
         // Set hwModel to Dana RS (0x05) for RSv3
         emulatedPump.pumpState.hwModel = 0x05
-        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
+        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter)
 
         bleComm = BLEComm(
             aapsLogger, rh, rxBus,

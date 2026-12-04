@@ -36,6 +36,8 @@ on:
       - 'ios/**'
       - 'shared/**'
       - 'plugins/**'
+      # The pump drivers in shared code (Dana RS, Carelevo) have tests that run on iOS
+      - 'pump/**'
       - 'implementation/**'
       - 'ui/**'
       - 'gradle/libs.versions.toml'
@@ -48,6 +50,7 @@ on:
       - 'ios/**'
       - 'shared/**'
       - 'plugins/**'
+      - 'pump/**'
       - 'implementation/**'
       - 'ui/**'
       - 'gradle/libs.versions.toml'
