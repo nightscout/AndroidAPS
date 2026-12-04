@@ -163,7 +163,9 @@ again for what a change touches. The result goes in the PR, with the date and th
   temp basal of it.
 - **R14** A pump alarm the pump can raise without harm (for example one of its reminders) rings in AAPS with its alarm
   screen. One tap on a length (15 min or 30 min, also 1 h when it is not critical) silences it and closes the screen;
-  the card stays, without sound. The alert's action, on the alarm screen or on the card, clears it on the pump.
+  the card stays, without sound. The alert's action, on the alarm screen or on the card, clears it on the pump. An
+  alarm that is an event (the user's answer ends it) has no lengths: "Mute for 5 minutes" quiets it and brings it back
+  in 5 minutes, and "Silence alarm" ends it in AAPS.
 
 ## C. CI and coverage
 
@@ -198,7 +200,9 @@ Known exceptions in drivers that are in the tree now:
   status (bolus block, a large time difference, the daily limit near) are conditions and keep their time over a
   restart.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
-- **Dana, R14:** not run yet.
+- **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
+  make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real
+  Dana-i sends an alarm, at once or only at the next connection, is still not known.
 
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
