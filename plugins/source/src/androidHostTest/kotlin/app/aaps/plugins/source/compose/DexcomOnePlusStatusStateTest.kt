@@ -67,6 +67,8 @@ class DexcomOnePlusStatusStateTest {
         driverMessage: String? = null,
         sensor: DexcomOnePlusSensorFacts? = null,
         warmupEndsAtMs: Long? = null,
+        stagingWarmupEndsAtMs: Long? = null,
+        stagingConnecting: Boolean = false,
     ) = DexcomOnePlusStatusInput(
         phase = phase,
         driverMessage = driverMessage,
@@ -81,6 +83,8 @@ class DexcomOnePlusStatusStateTest {
         nowMs = NOW,
         sensor = sensor,
         warmupEndsAtMs = warmupEndsAtMs,
+        stagingWarmupEndsAtMs = stagingWarmupEndsAtMs,
+        stagingConnecting = stagingConnecting,
     )
 
     private fun facts(
@@ -489,6 +493,47 @@ class DexcomOnePlusStatusStateTest {
         val readySilent = offer(StagingState.READY, silent)
         assertEquals(DexcomOnePlusPromoteOffer.NONE, readySilent.promote)
         assertEquals(true, readySilent.needsReconnect)
+    }
+
+    /** The pre-soak card says when the warm-up ends, and only while the sensor warms up. */
+    @Test
+    fun presoakCardShowsTheEndOfTheWarmupOnlyWhileWarmingUp() {
+        val end = NOW + 20 * 60_000L
+        fun card(state: StagingState, endsAt: Long? = end) =
+            DexcomOnePlusStatusState.build(input(stagingState = state, stagingWarmupEndsAtMs = endsAt), format, actions).staging
+
+        assertEquals(end, card(StagingState.WARMUP).warmupEndsAtMs)
+        // The sensor has not said how long it needs yet.
+        assertEquals(null, card(StagingState.WARMUP, endsAt = null).warmupEndsAtMs)
+        // A value left over from the warm-up must not show once the sensor has left it.
+        assertEquals(null, card(StagingState.SETTLING).warmupEndsAtMs)
+        assertEquals(null, card(StagingState.READY).warmupEndsAtMs)
+        assertEquals(null, card(StagingState.ABSENT).warmupEndsAtMs)
+    }
+
+    /** Before the first answer of the pre-soak sensor the card says it connects, not that it warms up. */
+    @Test
+    fun presoakCardSaysConnectingUntilTheSensorAnswers() {
+        val end = NOW + 20 * 60_000L
+        fun card(state: StagingState, connecting: Boolean) = DexcomOnePlusStatusState.build(
+            input(stagingState = state, stagingWarmupEndsAtMs = end, stagingConnecting = connecting),
+            format,
+            actions,
+        ).staging
+
+        val waiting = card(StagingState.WARMUP, connecting = true)
+        assertEquals(true, waiting.connecting)
+        // No end of the warm-up next to "Connecting": the sensor has not said anything yet.
+        assertEquals(null, waiting.warmupEndsAtMs)
+
+        val answered = card(StagingState.WARMUP, connecting = false)
+        assertEquals(false, answered.connecting)
+        assertEquals(end, answered.warmupEndsAtMs)
+
+        // A sensor that has left the warm-up has its own text for a lost link.
+        assertEquals(false, card(StagingState.SETTLING, connecting = true).connecting)
+        assertEquals(false, card(StagingState.READY, connecting = true).connecting)
+        assertEquals(false, card(StagingState.ABSENT, connecting = true).connecting)
     }
 
     /** A second sensor only makes sense when there is a first one. */
