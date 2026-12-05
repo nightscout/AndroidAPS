@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="resetpairing">重置配对信息？</string>
-    <string name="diaconn_pairing">断开泵配对</string>
-    <string name="diaconn_g8_history_alarm">报警</string>
+    <string name="diaconn_pairing">Diaconn 泵配对</string>
+    <string name="diaconn_g8_history_alarm">警报</string>
     <string name="diaconn_g8_history_basalhours">基础率 小时</string>
     <string name="diaconn_g8_history_bolus">大剂量</string>
     <string name="diaconn_g8_history_dailyinsulin">每日胰岛素用量</string>
@@ -56,10 +56,10 @@
     <string name="needbatteryreplace">需要更换电池</string>
     <string name="needinsullinreplace">需要更换胰岛素</string>
     <string name="diaconn_g8_loginsulinchange_title">记录储药器更换</string>
-    <string name="diaconn_g8_loginsulinchange_summary">在历史记录中检测到时，在护理中添加\"胰岛素更换\" 事件</string>
+    <string name="diaconn_g8_loginsulinchange_summary">在历史记录中检测到时，向护理记录添加“胰岛素更换”事件</string>
     <string name="diaconn_g8_logcanulachange_title">记录针头更换</string>
-    <string name="diaconn_g8_logcanulachange_summary">在历史记录中检测到时，在护理中添加\"输注位置变更\" 事件</string>
-    <string name="diaconn_g8_logbatterychange_summary">在历史记录中检测到时，在护理中添加\"电池更换\" 事件</string>
+    <string name="diaconn_g8_logcanulachange_summary">在历史记录中检测到时，向护理记录添加“输注位置变更”事件</string>
+    <string name="diaconn_g8_logbatterychange_summary">在历史记录中检测到时，向护理记录添加“电池更换”事件</string>
     <string name="diaconn_g8_logbatterychange_title">记录电池更换</string>
     <string name="diaconn_g8_logsyncinprogress">正在同步日志</string>
     <string name="diaconn_g8_loginsulinshorage">胰岛素不足</string>
@@ -103,7 +103,7 @@
     <string name="diaconn_g8_errorcode_1">由于数据包CRC校验错误，找不到设备。</string>
     <string name="diaconn_g8_errorcode_2">无法设置：输入参数错误。</string>
     <string name="diaconn_g8_errorcode_3">无法设置：协议规范错误。</string>
-    <string name="diaconn_g8_errorcode_4">Eating timed, cannot be injected.</string>
+    <string name="diaconn_g8_errorcode_4">进餐定时中，无法输注。</string>
     <string name="diaconn_g8_errorcode_6">被泵取消</string>
     <string name="diaconn_g8_errorcode_7">受应用程序设置限制，请采取其他操作。</string>
     <string name="diaconn_g8_errorcode_8">另外一个大剂量输注期间，注射受到限制。</string>

@@ -1048,6 +1048,7 @@
     <string name="unsaved_changes">Osparade ändringar</string>
     <string name="unsaved_changes_message">Du har osparade ändringar. Vad vill du göra?</string>
     <string name="discard">Kassera</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Kassera</string>
     <string name="ic_dynamic_label_warning">Din algoritm kan beräkna IC dynamiskt. Värdena nedan används endast som reserv om data saknas eller endast som referensvärde</string>
     <string name="isf_dynamic_label_warning">Din algoritm erbjuder dynamisk beräkning av ISF. Värden nedan används endast som reservlösning vid avsaknad av data eller som referensvärde</string>
     <string name="add_time_block">Lägg till tidsblock</string>
@@ -1144,7 +1145,6 @@
     <string name="graph_bg">BG-graf</string>
     <string name="graph_height">Grafhöjd [dp]</string>
     <string name="predictions_shortname" comment="Short label for Predictions graph series">PRED</string>
-    <string name="basal_shortname" comment="Short label for Basal, used in graph labels">BAS</string>
     <!-- Graph series short names (used as graph labels, keep very short) -->
     <string name="deviation_shortname" comment="Short label for Deviations graph series">AVVIK</string>
     <string name="activity_shortname" comment="Short label for Activity graph series">AKT</string>

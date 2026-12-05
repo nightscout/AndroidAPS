@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,8 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,6 +33,7 @@ import app.aaps.ui.compose.main.VersionOverlay
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
+import app.aaps.ui.compose.overview.chips.spokenText
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.graphs.GraphsSection
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
@@ -55,12 +53,11 @@ fun OverviewScreenStacked(
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
-    runningModeProgress: Float,
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
     tbrText: String = "",
     tbrProgress: Float = 0f,
-    smbEnabled: Boolean,
+    smbState: SmbState,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
     chipsViewModel: ChipsViewModel,
@@ -86,8 +83,8 @@ fun OverviewScreenStacked(
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
     calcProgress: Int = 100,
     /**
-     * Opens the menu while the top bar is hidden: then the menu button sits in the empty top left corner
-     * of the BG circle, where it is in the full bar too. Null while the full bar shows.
+     * Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null
+     * while the bar shows.
      */
     onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -105,12 +102,18 @@ fun OverviewScreenStacked(
     // all the state stays in view while the graphs are read. That needs height, see PINNED_LAYOUT_MIN_HEIGHT:
     // in a short window everything scrolls together. Measured outside the padding, so showing and hiding
     // the top bar does not switch it. Above them the version has its own line, so it is not drawn over BG.
+    // With the compact header (a large font) everything scrolls too: that header is tall, and pinned it
+    // left the graphs only a strip.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val pinned = maxHeight >= PINNED_LAYOUT_MIN_HEIGHT
+        val layout = headerLayout(maxWidth)
+        val compact = layout == HeaderLayout.UNDER_BG
+        // The pinned part grows with the font, the window does not
+        val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val scrollState = rememberScrollState()
+        ScrollToTopOnStart(scrollState, enabled = !pinned)
         val graphs: @Composable () -> Unit = {
             GraphsSection(
-                graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
+                graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.spokenText(),
                 overlaidBarsHeight = overlaidBarsHeight
             )
         }
@@ -120,17 +123,9 @@ fun OverviewScreenStacked(
                 .padding(paddingValues)
                 .then(if (pinned) Modifier else Modifier.verticalScroll(scrollState))
         ) {
-            // The version above the content, in its own line, so it is not drawn over BG. While the top bar
-            // is hidden the menu button is on the left of this line, its lines level with the version text
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (onCompactMenuClick != null) VERSION_LINE_MIN_HEIGHT else 0.dp)
-            ) {
+            // The version above the content, in its own line, so it is not drawn over BG
+            Box(modifier = Modifier.fillMaxWidth()) {
                 VersionOverlay(modifier = Modifier.align(Alignment.CenterEnd))
-                if (onCompactMenuClick != null) {
-                    CompactMenuButton(onClick = onCompactMenuClick, modifier = ZeroSizeInLine, iconLift = COMPACT_MENU_ICON_LIFT)
-                }
             }
             ActiveSceneBanner(
                 activeState = activeSceneState,
@@ -142,55 +137,47 @@ fun OverviewScreenStacked(
                 formatDuration = formatDuration
             )
             eatReminderBanner()
-            // Right under the version line and at the top of the row: BG is the first thing on the screen. The
-            // chips column is taller than the circle, so bottom alignment pushed the circle down.
-            Row(
+            // Right under the version line: the pill, then BG, the first thing looked at
+            OverviewHeader(
+                layout = layout,
+                runningMode = runningMode,
+                runningModeText = runningModeText,
+                runningModeRemaining = runningModeRemaining,
+                runningModeSceneManaged = runningModeSceneManaged,
+                smbState = smbState,
+                profileName = profileName,
+                isProfileModified = isProfileModified,
+                profileProgress = profileProgress,
+                profileSceneManaged = profileSceneManaged,
+                tempTargetText = tempTargetText,
+                tempTargetState = tempTargetState,
+                tempTargetProgress = tempTargetProgress,
+                tempTargetReason = tempTargetReason,
+                tempTargetSceneManaged = tempTargetSceneManaged,
+                tbrState = tbrState,
+                tbrText = tbrText,
+                tbrProgress = tbrProgress,
+                iobUiState = iobUiState,
+                cobUiState = cobUiState,
+                sensitivityUiState = sensitivityUiState,
+                onNavigate = onNavigate,
+                onTbrChipClick = onTbrChipClick,
+                onIobChipClick = onIobChipClick,
+                commandsAllowed = commandsAllowed,
+                updateProgress = updateProgressOf(calcProgress),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                    .padding(top = 2.dp, bottom = 8.dp),
+                horizontalPadding = 8.dp,
+                onMenuClick = onCompactMenuClick,
+                bg = {
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,
                         timeAgoText = bgInfoState.timeAgoText,
-                        updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                        updateProgress = updateProgressOf(calcProgress)
                     )
                 }
-
-                OverviewChipsColumn(
-                    runningMode = runningMode,
-                    runningModeText = runningModeText,
-                    runningModeRemaining = runningModeRemaining,
-                    runningModeProgress = runningModeProgress,
-                    runningModeSceneManaged = runningModeSceneManaged,
-                    smbEnabled = smbEnabled,
-                    profileName = profileName,
-                    isProfileModified = isProfileModified,
-                    profileProgress = profileProgress,
-                    profileSceneManaged = profileSceneManaged,
-                    tempTargetText = tempTargetText,
-                    tempTargetState = tempTargetState,
-                    tempTargetProgress = tempTargetProgress,
-                    tempTargetReason = tempTargetReason,
-                    tempTargetSceneManaged = tempTargetSceneManaged,
-                    tbrState = tbrState,
-                    tbrText = tbrText,
-                    tbrProgress = tbrProgress,
-                    iobUiState = iobUiState,
-                    cobUiState = cobUiState,
-                    sensitivityUiState = sensitivityUiState,
-                    onNavigate = onNavigate,
-                    onTbrChipClick = onTbrChipClick,
-                    onIobChipClick = onIobChipClick,
-                    commandsAllowed = commandsAllowed,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)
-                )
-            }
+            )
 
             // On a client, the client status card comes before the status lights
             if (config.AAPSCLIENT) {
@@ -240,25 +227,9 @@ fun OverviewScreenStacked(
  * Least height of the whole overview area, also under the top and bottom bars, for BG, the chips and the
  * status lights to stay at the top while only the graphs scroll. Phones in portrait have it. Landscape
  * that is too narrow for two columns and split screen do not: there the pinned part left the graphs
- * almost no room, so the whole overview scrolls.
+ * almost no room, so the whole overview scrolls. At the normal font: with a larger one the pinned part is
+ * higher, so the least height grows with the font. At font 2.0 it squeezed the status lights in a 638 dp
+ * window.
  */
 private val PINNED_LAYOUT_MIN_HEIGHT = 600.dp
 
-/**
- * The menu button on the left of the version line. It takes no space in the line, so the line does not
- * grow: its touch area reaches down over the empty top left corner of the round BG circle. The icon is
- * moved up so its three lines span the height of the version line.
- */
-private val ZeroSizeInLine = Modifier.layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints())
-    layout(0, 0) { placeable.place(0, 0) }
-}
-
-/** Least height of the version line while the menu button is on it, also in a build that shows no version. */
-private val VERSION_LINE_MIN_HEIGHT = 12.dp
-
-/**
- * The icon's lines start 6 dp below the top of its box. Lifted by 2 dp they sit about level with the
- * version text; lifted more, the top line went under the status bar.
- */
-private val COMPACT_MENU_ICON_LIFT = 2.dp

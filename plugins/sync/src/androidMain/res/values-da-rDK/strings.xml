@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Scan kode for at opsætte AAPS OTP-koder</string>
     <string name="smscommunicator_otp_step3_test_header">3. Test engangsadgangskode</string>
     <string name="smscommunicator_otp_reset_header">Nulstil autentificering</string>
-    <string name="smscommunicator_otp_install_info">På hver follower telefon installeres Authenticator app, der understøtter RFC 6238 TOTP tokens. Populære gratis apps er:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Installér en godkendelsesapp, der understøtter RFC 6238 TOTP-tokens, på hver følgers telefon. Populære gratis apps er:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Når du nulstiller Authenticator, bliver alle Authenticators, der allerede er sat op, ugyldige. Du skal sætte dem op igen!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">FORKERT STØRRELSE!</string>

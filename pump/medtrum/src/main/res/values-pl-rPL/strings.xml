@@ -95,12 +95,12 @@
     <string name="medtrum_deactivate_pump_confirm">Jesteś pewien? Tej akcji nie można cofnąć!!</string>
     <string name="press_next_or_cancel">Naciśnij <b>Dalej</b>, aby dezaktywować lub <b>Anuluj</b>, aby powrócić do ekranu głównego.</string>
     <string name="deactivating_pump">Dezaktywacja Patcha. Proszę czekać.</string>
-    <string name="deactivating_error">Nie udało się dezaktywować, naciśnij przycisk <b>Odrzuć</b>, aby zapomnieć o Patchu.</string>
+    <string name="deactivating_error">Nie udało się dezaktywować, naciśnij przycisk <b>Usuń</b>, aby zapomnieć o Patchu.</string>
     <string name="retract_needle">Wycofaj igłę. Usuń Patch z ciała.</string>
     <string name="remove_base_discard_patch">Zdejmij podstawę pompy i zutylizuj zużyty Patch w odpowiedni sposób.</string>
     <string name="press_next_or_OK">Naciśnij <b>OK</b>, aby powrócić do ekranu głównego. Naciśnij <b>Dalej</b>, aby rozpocząć aktywację nowego Patcha.</string>
     <string name="activation_in_progress">Ups! Coś poszło nie tak. Wygląda na to, że aktywacja jest już w toku.</string>
-    <string name="press_retry_or_discard">Naciśnij <b>Dalej</b> aby wznowić aktywację lub <b>Odrzuć</b> aby zresetować stan aktywacji.</string>
+    <string name="press_retry_or_discard">Naciśnij <b>Dalej</b> aby wznowić aktywację lub <b>Usuń</b> aby zresetować stan aktywacji.</string>
     <string name="reading_activation_status">Proszę czekać, odczytywanie stanu aktywacji z pompy.</string>
     <!-- settings-->
     <string name="alarm_setting_title">Ustawienia alarmu</string>

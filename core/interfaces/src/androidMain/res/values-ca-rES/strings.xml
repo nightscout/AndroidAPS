@@ -89,8 +89,8 @@
     <string name="pref_show_complication3">Mostrar complicació 3</string>
     <string name="pref_show_complication4">Mostrar complicació 4</string>
     <string name="pref_show_complication5">Mostrar complicació 5</string>
-    <string name="default_custom_watchface_comment">Watchface per defecte, podeu prémer el botó EXPORTAR PLANTILLA per generar una plantilla</string>
-    <string name="default_custom_watchface_external_comment">Watchface per defecte amb vistes externes per a seguidors, podeu prémer el botó EXPORTAR PLANTILLA per generar una plantilla</string>
+    <string name="default_custom_watchface_comment">Watchface per defecte, toqueu el botó EXPORTAR PLANTILLA per generar una plantilla</string>
+    <string name="default_custom_watchface_external_comment">Watchface per defecte amb vistes externes per a seguidors, toqueu el botó EXPORTAR PLANTILLA per generar una plantilla</string>
     <string name="wear_default_watchface">Watchface per defecte</string>
     <string name="wear_more_watchfaces">Més watchfaces</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>

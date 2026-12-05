@@ -237,7 +237,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. סרקו את הקוד כדי להגדיר את קודי ה-OTP של AAPS</string>
     <string name="smscommunicator_otp_step3_test_header">3. בדיקת סיסמה חד-פעמית</string>
     <string name="smscommunicator_otp_reset_header">איפוס מאמתים</string>
-    <string name="smscommunicator_otp_install_info">בכל אחד מהטלפונים העוקבים, התקינו יישום מאמת התומך באסימוני RFC 6238 TOTP. יישומים פופולריים בחינם הם:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">בכל אחד מהטלפונים העוקבים, התקינו יישום מאמת (Authenticator) התומך באסימוני RFC 6238 TOTP. יישומים פופולריים בחינם הם:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">איפוס המאמת הופך את כל המאמתים הקיימים לבלתי תקפים. יש להגדיר אותם מחדש!</string>
     <string name="smscommunicator_otp_verification_ok">אישור</string>
     <string name="smscommunicator_otp_verification_ivalid_size">אורך לא תקין!</string>

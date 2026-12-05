@@ -68,4 +68,7 @@ object AapsSpacing {
     // buttons high, so the photo does not make the editor longer)
     val foodThumbnailSize = 48.dp
     val foodPhotoSize = 96.dp
+
+    // A small icon beside a label, as beside the IOB and COB names over their big numbers
+    val smallIconSize = 16.dp
 }

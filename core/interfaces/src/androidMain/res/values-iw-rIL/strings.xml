@@ -92,8 +92,8 @@
     <string name="pref_show_complication3">הצגת רכיב 3</string>
     <string name="pref_show_complication4">הצגת רכיב 4</string>
     <string name="pref_show_complication5">הצגת רכיב 5</string>
-    <string name="default_custom_watchface_comment">ברירת המחדל של פני השעון, ניתן ללחוץ על כפתור ייצוא פני שעון כדי ליצור תבנית</string>
-    <string name="default_custom_watchface_external_comment">תצוגת השעון המוגדרת כברירת מחדל, כולל תצוגות חיצוניות עבור עוקבים. ניתן ללחוץ על לחצן \'ייצוא תצוגת השעון\' כדי ליצור דגם</string>
+    <string name="default_custom_watchface_comment">תצוגת השעון המוגדרת כברירת מחדל. הקישו על הלחצן \'ייצוא תבנית\' כדי ליצור תבנית</string>
+    <string name="default_custom_watchface_external_comment">תצוגת השעון המוגדרת כברירת מחדל, כולל תצוגות חיצוניות עבור עוקבים. הקישו על הלחצן \'ייצוא תבנית\' כדי ליצור תבנית</string>
     <string name="wear_default_watchface">פני שעון ברירת מחדל</string>
     <string name="wear_more_watchfaces">עוד פני שעון</string>
     <string name="temp_basal_absolute_rate">%1$.2f יח\'/שעה ב-%2$s %3$d/%4$d\'</string>

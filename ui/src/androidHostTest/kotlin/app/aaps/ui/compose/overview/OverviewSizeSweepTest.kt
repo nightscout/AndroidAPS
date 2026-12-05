@@ -13,14 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.GlucoseUnit
@@ -35,6 +30,7 @@ import app.aaps.ui.compose.overview.statusLights.StatusViewModel
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import app.aaps.ui.compose.testing.OverviewViewModelFixture
 import app.aaps.ui.compose.testing.OverviewViewModelFixture.Companion.NOW
+import app.aaps.ui.compose.testing.textProblems
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -60,14 +56,16 @@ import app.aaps.core.ui.R as CoreUiR
 
 /**
  * The overview at every window size from a small phone to a big tablet, in every shape from very wide
- * to very tall, with the normal and a large system font.
+ * to very tall, with the normal, a large and the largest system font.
  *
  * Issue #5355 was found on one folding phone, but the fault was general: whatever did not fit was cut
  * or broken instead of giving way. So this does not test a list of devices - the next new screen is
- * somewhere in this range. On every size it checks what must hold everywhere:
- *  - no text breaks inside a word ("Cann / ula"),
- *  - no text is cut off without an ellipsis ("23:36(" for "23:36(-1)"),
- *  - no text is taller than the place it has (the second line of a chip cut in half).
+ * somewhere in this range. On every size it checks what must hold everywhere, see [textProblems]: no
+ * text breaks inside a word ("Cann / ula"), is cut off without an ellipsis, or is taller than the place
+ * it has (the second line of a chip cut in half).
+ *
+ * At the largest font the narrow windows get the compact header, BG above the chips (see
+ * `isCompactHeader`), so both headers are checked.
  *
  * The status rows have the widest age on purpose, "8d23h", and a cannula usage beside it.
  *
@@ -138,42 +136,11 @@ class OverviewSizeSweepTest {
                             compose.waitForIdle()
                         }
                     }
-                    problems += textProblems("$width x $height dp, font $fontScale")
+                    problems += compose.textProblems("$width x $height dp, font $fontScale")
                 }
             }
         }
         return problems.distinct()
-    }
-
-    /** Every text on the screen that is broken inside a word, cut without an ellipsis, or too tall. */
-    private fun textProblems(where: String): List<String> =
-        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .flatMap { node ->
-                val results = mutableListOf<TextLayoutResult>()
-                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-                val shown = node.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
-                results.mapNotNull { result -> problemOf(result)?.let { "$where: \"${shown.ifEmpty { result.layoutInput.text.text }}\" $it" } }
-            }
-
-    private fun problemOf(result: TextLayoutResult): String? {
-        val text = result.layoutInput.text.text
-        val lastLine = result.lineCount - 1
-        // Not didOverflowHeight: that is also true for a text cut with an ellipsis on purpose. This is the
-        // box being lower than the lines in it, so they are cut at the top or the bottom.
-        if (result.size.height < result.multiParagraph.height) {
-            return "is taller than its place: ${result.multiParagraph.height.roundToInt()} px high in ${result.size.height} px, " +
-                "${result.size.width} px wide"
-        }
-        // Not didOverflowWidth: a centred text reports that even when it fits (see ActionButtonsTest).
-        if (result.multiParagraph.didExceedMaxLines && !result.isLineEllipsized(lastLine)) return "is cut off without an ellipsis"
-        for (line in 0 until lastLine) {
-            val end = result.getLineEnd(line)
-            if (end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()) {
-                return "breaks inside a word, after \"${text.substring(0, end)}\""
-            }
-        }
-        return null
     }
 
     /** "8d23h" on every status row and a cannula usage, like the screen in issue #5355. */
@@ -202,8 +169,8 @@ class OverviewSizeSweepTest {
             tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.Active,
             tempTargetProgress = 0.5f, tempTargetReason = null,
             runningMode = RM.Mode.CLOSED_LOOP, runningModeText = RM_TEXT,
-            runningModeRemaining = "", runningModeProgress = 0f,
-            tbrState = TbrState.NONE, smbEnabled = true, isSimpleMode = false, calcProgress = 100,
+            runningModeRemaining = "",
+            tbrState = TbrState.NONE, smbState = SmbState.ON, isSimpleMode = false, calcProgress = 100,
             graphViewModel = viewModels.graphViewModel, chipsViewModel = viewModels.chipsViewModel,
             manageViewModel = viewModels.manageViewModel, statusViewModel = status,
             statusLightsDef = PreferenceSubScreenDef(key = "statuslights", titleResId = CoreUiR.string.statuslights),
@@ -252,8 +219,8 @@ class OverviewSizeSweepTest {
         private const val MIN_SIDE = 320
         private const val MAX_SIDE = 1600
 
-        /** The normal font, and a large one as some users set it. */
-        private val FONT_SCALES = listOf(1f, 1.3f)
+        /** The normal font, a large one as some users set it, and the largest: 2.0 on Samsung and from Android 14. */
+        private val FONT_SCALES = listOf(1f, 1.3f, 2f)
 
         // Long on purpose: the texts from the screen in issue #5355
         private const val PROFILE_NAME = "Vsedni den copy (95%)"

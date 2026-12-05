@@ -10,6 +10,8 @@ import app.aaps.core.interfaces.overview.graph.CarbsGraphPoint
 import app.aaps.core.interfaces.overview.graph.TherapyEventGraphPoint
 import app.aaps.core.interfaces.overview.graph.TherapyEventType
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * Placement of the treatment markers drawn inside the BG graph. Pure functions, no Compose and no
@@ -57,7 +59,7 @@ internal const val COB_FAILOVER_STEP_MS = 5 * 60_000L
 
 /**
  * The stretches in which carbs absorption fell back to the minimum rate, as x ranges in minutes from
- * [minTimestamp], for the bar the treatment belt draws along its bottom edge.
+ * [minTimestamp], for the dots the treatment belt draws along its bottom edge, see [cobFailoverDotXs].
  *
  * Each point stands for one calculation step, so it covers half a step on each side, and points no
  * more than one and a half steps apart join into one stretch: a missed step does not split it, a
@@ -81,6 +83,27 @@ internal fun cobFailoverStretches(timestamps: List<Long>, minTimestamp: Long): L
     }
     stretches += x(start - half)..x(last + half)
     return stretches
+}
+
+/**
+ * Where the dots of one COB failover stretch go, as x on the canvas. [start] and [end] are the
+ * stretch on the canvas, [pitch] is the space from one dot centre to the next.
+ *
+ * The dots keep the same space on the screen at every zoom. One dot per failover point ran together
+ * into a line when the graph was zoomed out. The row is centred in the stretch and starts from the
+ * stretch, not from the edge of the screen, so the dots move with the graph when it scrolls. A
+ * stretch shorter than [pitch] still gets one dot, in its middle: zoomed out, one guessed step is
+ * narrower than a dot. Only the dots with their centre in [visibleLeft]..[visibleRight] are returned.
+ */
+internal fun cobFailoverDotXs(start: Float, end: Float, pitch: Float, visibleLeft: Float, visibleRight: Float): List<Float> {
+    if (end < start || pitch <= 0f) return emptyList()
+    val length = end - start
+    val count = floor(length / pitch).toInt() + 1
+    val first = start + (length - (count - 1) * pitch) / 2
+    // Only the dots on screen: zoomed in, a long stretch has far more dots than the screen shows
+    val firstVisible = ceil((visibleLeft - first) / pitch).toInt().coerceAtLeast(0)
+    val lastVisible = floor((visibleRight - first) / pitch).toInt().coerceAtMost(count - 1)
+    return (firstVisible..lastVisible).map { first + it * pitch }
 }
 
 /**

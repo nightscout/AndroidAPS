@@ -223,15 +223,16 @@ fun MainScreen(
             var topBarHeightPx by remember { mutableIntStateOf(0) }
             var bottomBarHeightPx by remember { mutableIntStateOf(0) }
 
-            // Over the one-column overview the top bar (menu, search, settings) is a switch with two
+            // Over the overview, in every layout, the top bar (menu, search, settings) is a switch with two
             // states, shown or hidden, never half. A push up in the scrolling part hides it; a pull down
             // when that part is already at its top shows it again. The content moves down and up by its
             // height, nothing is drawn over anything. At the start of the app it shows, then hides (a
-            // peek), so everyone sees where it is. It stays while a search is open. A tap on the menu
-            // button left while it is hidden shows it again too, behind the opening menu.
+            // peek), so everyone sees where it is. It stays while a search is open. While it is hidden the
+            // menu button is left of the profile pill; a tap on it shows the bar again too, behind the
+            // opening menu.
             //
             // In preview mode (a short window, a phone in landscape) the same gestures show and hide all
-            // the bars, which then lie over the content, and the menu button stays in the top left corner.
+            // the bars, which then lie over the content.
             // The content takes every touch: a layer over it that only woke the bars ate the first touch,
             // so a swipe on the graphs did not scroll them.
             var overviewStacked by remember { mutableStateOf(false) }
@@ -239,8 +240,8 @@ fun MainScreen(
             var topBarPeekDone by rememberSaveable { mutableStateOf(false) }
             val searchActive by rememberUpdatedState(searchUiState.isSearchActive)
             val inPreviewMode by rememberUpdatedState(previewMode)
-            LaunchedEffect(overviewStacked) {
-                if (!overviewStacked || topBarPeekDone) return@LaunchedEffect
+            LaunchedEffect(Unit) {
+                if (topBarPeekDone) return@LaunchedEffect
                 delay(TOP_BAR_PEEK_MS)
                 if (!searchActive) topBarHidden = true
                 topBarPeekDone = true
@@ -257,7 +258,7 @@ fun MainScreen(
                         val pullDown = userInput && available.y > TOP_BAR_SCROLL_THRESHOLD_PX
                         if (inPreviewMode) {
                             if (pushUp) chromeVisible = false else if (pullDown) chromeVisible = true
-                        } else if (overviewStacked) {
+                        } else {
                             if (pushUp) topBarHidden = true else if (pullDown) topBarHidden = false
                         }
                         return Offset.Zero
@@ -266,7 +267,7 @@ fun MainScreen(
             }
             // In preview mode the top bar comes and goes with the other bars
             val topBarShown = if (previewMode) showChrome
-            else showChrome && !(overviewStacked && topBarHidden && !searchUiState.isSearchActive)
+            else showChrome && !(topBarHidden && !searchUiState.isSearchActive)
 
             // Auto-hide chrome after timeout, reset when leaving preview mode. Not while the menu or a search
             // is open: the bars shown behind the menu are there when it closes, and the timeout starts then
@@ -345,12 +346,11 @@ fun MainScreen(
                         runningMode = uiState.runningMode,
                         runningModeText = uiState.runningModeText,
                         runningModeRemaining = uiState.runningModeRemaining,
-                        runningModeProgress = uiState.runningModeProgress,
                         runningModeRecordId = uiState.runningModeRecordId,
                         tbrState = uiState.tbrState,
                         tbrText = uiState.tbrText,
                         tbrProgress = uiState.tbrProgress,
-                        smbEnabled = uiState.smbEnabled,
+                        smbState = uiState.smbState,
                         isSimpleMode = uiState.isSimpleMode,
                         calcProgress = calcProgress,
                         graphViewModel = graphViewModel,
@@ -395,7 +395,7 @@ fun MainScreen(
                         isPumpCommunicating = isPumpCommunicating,
                         onStopBolus = onStopBolus,
                         onStackedLayout = { overviewStacked = it },
-                        // While the full bar is hidden the menu button stays, in the corner of the BG circle.
+                        // While the full bar is hidden the menu button stays, left of the profile pill.
                         // A tap opens the menu and shows the bar again behind it (in preview mode all the bars):
                         // when the menu closes, search and settings are there, which reminds where they live.
                         // The menu still takes one tap. The bar comes after the menu is open: shown at the tap,
@@ -455,7 +455,7 @@ fun MainScreen(
                     }
 
                     // Version overlay. Fixed to the screen, not to the scrolling content. With the top
-                    // bar shown it is lifted into the bar's empty band under the search bar, so it sits
+                    // bar shown (not hidden over the overview) it is lifted into the bar's empty band under the search bar, so it sits
                     // above the profile chip instead of level with the chip's text. In preview mode the
                     // content starts right under the status bar, so there it stays at the content's edge.
                     // The one-column overview shows the version in its own strip, see OverviewScreenStacked
@@ -464,7 +464,7 @@ fun MainScreen(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(contentPadding)
-                                .offset(y = if (showChrome) -VERSION_LABEL_LIFT else 0.dp)
+                                .offset(y = if (topBarShown) -VERSION_LABEL_LIFT else 0.dp)
                         )
                     }
 
