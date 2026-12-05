@@ -19,6 +19,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.extensions.directionToDescription
 import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationState
 import app.aaps.plugins.source.DexcomOnePlusCalibrationText
@@ -40,6 +41,8 @@ data class DexcomOnePlusStatusInput(
     val newestGlucose: GV?,
     val calibrationOutcome: OnePlusCalibrationOutcome?,
     val calibrationWaiting: Boolean,
+    /** The last value written to the sensor in use, or null when none was. */
+    val sentCalibration: OnePlusSentCalibration? = null,
     /** `DexcomOnePlusBooleanKey.SendCalibrationToSensor`. */
     val sendCalibrationToSensor: Boolean,
     val stagingState: StagingState,
@@ -118,6 +121,8 @@ data class DexcomOnePlusCalibrationCard(
     /** The raw answer of the sensor, or null. */
     val detail: String?,
     val warning: Boolean,
+    /** The last value written to the sensor with its time, as text, or null when none was written. */
+    val lastSent: String? = null,
 )
 
 /** The pre-soak card: the second sensor slot. */
@@ -194,7 +199,7 @@ object DexcomOnePlusStatusState {
         )
         return DexcomOnePlusStatusView(
             overview = overview,
-            calibration = if (input.sendCalibrationToSensor) calibrationCard(input) else null,
+            calibration = if (input.sendCalibrationToSensor) calibrationCard(input, format) else null,
             // Offer a pre-soak exactly when it is useful: the sensor in use is near its end and no
             // replacement is warming up yet.
             endOfLifePrompt = input.lifecycle?.endOfLife == true && input.stagingState == StagingState.ABSENT,
@@ -589,11 +594,15 @@ object DexcomOnePlusStatusState {
      * The texts come from [DexcomOnePlusCalibrationText], as for the plugin.
      *
      * [OnePlusCalibrationOutcome.Unknown] is not softened: the value was written and the answer was
-     * lost or unreadable, so it is neither a failure of the app nor a success.
+     * lost or unreadable, so it is neither a failure of the app nor a success. While the sensor is
+     * still asked for its calibration state, the card says so, and that the value must wait.
      * [OnePlusCalibrationOutcome.NotSent] says the opposite: nothing reached the sensor, and the
      * value may be entered again.
+     *
+     * The last value that was written stays on the card with its time, also while a newer one waits
+     * or was dropped: it is the calibration the sensor works with.
      */
-    private fun calibrationCard(input: DexcomOnePlusStatusInput): DexcomOnePlusCalibrationCard {
+    private fun calibrationCard(input: DexcomOnePlusStatusInput, format: DexcomOnePlusStatusFormat): DexcomOnePlusCalibrationCard {
         val outcome = input.calibrationOutcome
         val detail = when (outcome) {
             is OnePlusCalibrationOutcome.Accepted -> outcome.detail
@@ -606,10 +615,23 @@ object DexcomOnePlusStatusState {
             ?.let { DexcomOnePlusCalibrationText.notSentReason(it.reason) }
         return DexcomOnePlusCalibrationCard(
             request = calibrationRequest(input.driverMessage),
-            outcome = DexcomOnePlusCalibrationText.status(outcome, input.calibrationWaiting),
+            outcome = DexcomOnePlusCalibrationText.status(
+                outcome = outcome,
+                waiting = input.calibrationWaiting,
+                askingAgain = input.sentCalibration?.wantsStateRead() == true,
+            ),
             notSentReason = notSentReason,
             detail = detail?.takeIf { it.isNotBlank() },
-            warning = outcome is OnePlusCalibrationOutcome.Refused || outcome is OnePlusCalibrationOutcome.NotSent,
+            warning = outcome is OnePlusCalibrationOutcome.Refused ||
+                outcome is OnePlusCalibrationOutcome.NotSent ||
+                outcome is OnePlusCalibrationOutcome.NotArrived,
+            lastSent = input.sentCalibration?.let { sent ->
+                format.rh.gs(
+                    SourceStrings.dexcom_oneplus_calibration_last_sent,
+                    format.glucose(sent.glucoseMgdl.toDouble()),
+                    format.dateTime(sent.bloodAtMs),
+                )
+            },
         )
     }
 

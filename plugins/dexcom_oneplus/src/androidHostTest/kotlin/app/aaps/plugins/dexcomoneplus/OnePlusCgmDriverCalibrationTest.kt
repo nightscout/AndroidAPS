@@ -186,6 +186,59 @@ class OnePlusCgmDriverCalibrationTest {
         production.shutdown()
     }
 
+    // The last value written to the sensor is read from the slot store, so it is still there after
+    // an app restart, and it never follows the driver to another sensor.
+
+    @Test
+    fun `the last value written is shown again after an app restart`() {
+        val platform = NoRadioPlatform()
+        val sent = OnePlusSentCalibration(
+            glucoseMgdl = 171,
+            bloodAtMs = now,
+            dexTimeSeconds = 9_970,
+            outcome = OnePlusCalibrationOutcome.Accepted("Accepted (34000100)", OnePlusCalibrationOutcome.Progress.DONE),
+            stateReadsLeft = 0,
+        )
+        OnePlusCgmDriverReal().apply {
+            attach(platform)
+            sensorStore()?.saveLastMac("AA:BB:CC:DD:EE:01")
+            sensorStore()?.saveCalibration(sent)
+        }
+
+        // A new driver on the same files is what an app restart gives.
+        val restarted = OnePlusCgmDriverReal().apply { attach(platform) }
+
+        assertThat(restarted.lastSentCalibration()).isEqualTo(sent)
+        assertThat(restarted.lastCalibrationOutcome()).isEqualTo(sent.outcome)
+    }
+
+    @Test
+    fun `a newer value that waits is the news, and the last value written is kept`() {
+        val production = OnePlusCgmDriverReal().apply { attach(NoRadioPlatform()) }
+        val sent = OnePlusSentCalibration.written(glucoseMgdl = 171, bloodAtMs = now, dexTimeSeconds = 9_970)
+        production.sensorStore()?.saveLastMac("AA:BB:CC:DD:EE:01")
+        production.sensorStore()?.saveCalibration(sent)
+        setSession(production, DownSession)
+
+        assertThat(production.offerCalibration(glucoseMgdl = 150, bloodAtMs = now)).isTrue()
+
+        assertThat(production.lastCalibrationOutcome()).isEqualTo(OnePlusCalibrationOutcome.Pending)
+        assertThat(production.lastSentCalibration()).isEqualTo(sent)
+    }
+
+    @Test
+    fun `another sensor in the slot does not show the old sensor's calibration`() {
+        val production = OnePlusCgmDriverReal().apply { attach(NoRadioPlatform()) }
+        production.sensorStore()?.saveLastMac("AA:BB:CC:DD:EE:01")
+        production.sensorStore()?.saveCalibration(OnePlusSentCalibration.written(glucoseMgdl = 171, bloodAtMs = now, dexTimeSeconds = 9_970))
+
+        // The start screen writes the new sensor's address straight into the store.
+        production.sensorStore()?.saveLastMac("AA:BB:CC:DD:EE:02")
+
+        assertThat(production.lastSentCalibration()).isNull()
+        assertThat(production.lastCalibrationOutcome()).isNull()
+    }
+
     private fun productionWithWaitingValue(): OnePlusCgmDriverReal {
         val production = OnePlusCgmDriverReal()
         setSession(production, DownSession)

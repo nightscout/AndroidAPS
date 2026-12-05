@@ -4,6 +4,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
 import app.aaps.plugins.dexcomoneplus.OnePlusLog
 import app.aaps.plugins.dexcomoneplus.OnePlusLogMarkers
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.gatt.OnePlusGattClient
 import app.aaps.plugins.dexcomoneplus.onePlusSleep
@@ -78,6 +79,18 @@ class OnePlusEgvSession(
     /** A waiting value was dropped before anything was written, and why. The sensor never saw it. */
     private val onCalibrationNotSent: (OnePlusCalibrationOutcome.NotSent.Reason) -> Unit = {},
     /**
+     * Called right before a value is written, with the glucose, the time of the blood and that time
+     * on the sensor's clock, so the driver can keep what was sent.
+     */
+    private val onCalibrationWrite: (Int, Long, Int) -> Unit = { _, _, _ -> },
+    /**
+     * The value whose calibration state (0x32) should be read again now, or null. The sensor says
+     * "in progress" right after it takes a value, so the state is asked again in the next
+     * connections until it says it is done. The driver counts the try when it hands the value out,
+     * which caps the reads also for a sensor that stays silent.
+     */
+    private val takeCalibrationToFollow: () -> OnePlusSentCalibration? = { null },
+    /**
      * True when the session length of this sensor is still unknown and may be asked (0x52). The
      * driver answers from the slot store, which also caps the number of tries per sensor.
      */
@@ -111,6 +124,10 @@ class OnePlusEgvSession(
     /** 0x52 is asked at most once per connection. */
     @Volatile
     private var sensorInfoAsked = false
+
+    /** The calibration state of an earlier value is read again at most once per connection. */
+    @Volatile
+    private var calibrationFollowed = false
 
     /** Fingerstick already reported as "waiting for the transmitter clock", so it is said once. */
     @Volatile
@@ -293,6 +310,9 @@ class OnePlusEgvSession(
             reportNotSent(OnePlusCalibrationOutcome.NotSent.Reason.OUT_OF_RANGE)
             return false
         }
+        // The state read right after is for this value. An earlier one is not followed any more.
+        calibrationFollowed = true
+        onCalibrationWrite(pending.glucoseMgdl, pending.bloodAtMs, dexTime)
         try {
             gatt.writeControl(packet)
             OnePlusLog.i(
@@ -327,6 +347,18 @@ class OnePlusEgvSession(
     private fun reportNotSent(reason: OnePlusCalibrationOutcome.NotSent.Reason) {
         OnePlusLog.w("${OnePlusLogMarkers.SESSION}: calibration dropped before the write — $reason")
         onCalibrationNotSent(reason)
+    }
+
+    /**
+     * Read the calibration state again for a value the sensor took in an earlier connection and
+     * was still working in. Once per connection, after the reading and before the backfill, like a
+     * waiting value: the sensor ends the connection right after the backfill.
+     */
+    private fun followCalibration(shouldContinue: () -> Boolean) {
+        if (calibrationFollowed) return
+        calibrationFollowed = true
+        val sent = takeCalibrationToFollow() ?: return
+        readCalibrationState(sent.glucoseMgdl, sent.dexTimeSeconds, shouldContinue)
     }
 
     /**
@@ -597,6 +629,7 @@ class OnePlusEgvSession(
             // the transmitter clock, and the sensor ends the connection right after the backfill.
             // Sent after it, the write met a link that was already closing and the value was lost.
             sendPendingCalibration(shouldContinue)
+            followCalibration(shouldContinue)
             maybeBackfillAfterEgv(shouldContinue)
             maybeAskSensorInfo(shouldContinue)
         } else {

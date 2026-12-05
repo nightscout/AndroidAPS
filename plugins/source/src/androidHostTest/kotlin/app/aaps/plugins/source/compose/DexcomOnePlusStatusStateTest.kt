@@ -11,6 +11,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusAuthRefusalPolicy
 import app.aaps.plugins.source.SourceStrings
@@ -61,6 +62,7 @@ class DexcomOnePlusStatusStateTest {
         newestGlucose: GV? = null,
         calibrationOutcome: OnePlusCalibrationOutcome? = null,
         calibrationWaiting: Boolean = false,
+        sentCalibration: OnePlusSentCalibration? = null,
         sendCalibrationToSensor: Boolean = false,
         stagingState: StagingState = StagingState.ABSENT,
         stagingEvidence: CgmStagingEvidence? = null,
@@ -79,6 +81,7 @@ class DexcomOnePlusStatusStateTest {
         newestGlucose = newestGlucose,
         calibrationOutcome = calibrationOutcome,
         calibrationWaiting = calibrationWaiting,
+        sentCalibration = sentCalibration,
         sendCalibrationToSensor = sendCalibrationToSensor,
         stagingState = stagingState,
         stagingEvidence = stagingEvidence,
@@ -514,6 +517,82 @@ class DexcomOnePlusStatusStateTest {
         assertEquals(SourceStrings.dexcom_oneplus_calibration_unknown, card?.outcome)
         assertNull(card?.detail)
         assertFalse(card?.warning ?: true)
+    }
+
+    private fun sent(outcome: OnePlusCalibrationOutcome) =
+        OnePlusSentCalibration(glucoseMgdl = 171, bloodAtMs = 5_000L, dexTimeSeconds = 9_970, outcome = outcome, stateReadsLeft = 0)
+
+    private fun calibrationCard(outcome: OnePlusCalibrationOutcome?, sent: OnePlusSentCalibration?, waiting: Boolean = false) = assertNotNull(
+        DexcomOnePlusStatusState.build(
+            input(sendCalibrationToSensor = true, calibrationOutcome = outcome, sentCalibration = sent, calibrationWaiting = waiting),
+            format,
+            actions,
+        ).calibration,
+    )
+
+    @Test
+    fun acceptedCalibrationSaysHowFarTheSensorIsInPlainText() {
+        val working = OnePlusCalibrationOutcome.Accepted("Accepted (34000100)", OnePlusCalibrationOutcome.Progress.WORKING)
+        val card = calibrationCard(working, sent(working))
+        // One line that says both: the sensor took the value, and how far it is with it.
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_accepted_working, card.outcome)
+        // The raw answer stays as it came, without the state name in it.
+        assertEquals("Accepted (34000100)", card.detail)
+        assertFalse(card.warning)
+
+        val done = working.copy(progress = OnePlusCalibrationOutcome.Progress.DONE)
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_accepted_done, calibrationCard(done, sent(done)).outcome)
+
+        // The sensor never said it was done: only "took your value", no "working" that stays for ever.
+        val plain = working.copy(progress = OnePlusCalibrationOutcome.Progress.NOT_KNOWN)
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_accepted, calibrationCard(plain, sent(plain)).outcome)
+    }
+
+    @Test
+    fun unclearAnswerSaysTheAppAsksAgainUntilTheTriesAreUsed() {
+        val unknown = OnePlusCalibrationOutcome.Unknown("The sensor did not answer")
+        val asking = calibrationCard(unknown, sent(unknown).copy(stateReadsLeft = 2))
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_unknown_asking, asking.outcome)
+        assertFalse(asking.warning)
+
+        // No tries left: the sensor never settled it, so the full "cannot tell" text is back.
+        val afterTheTries = calibrationCard(unknown, sent(unknown))
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_unknown, afterTheTries.outcome)
+    }
+
+    @Test
+    fun aValueThatDidNotReachTheSensorWarnsAndNamesTheValue() {
+        val card = calibrationCard(OnePlusCalibrationOutcome.NotArrived, sent(OnePlusCalibrationOutcome.NotArrived))
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_not_arrived, card.outcome)
+        assertTrue(card.warning)
+        assertNull(card.detail)
+        // Which value it was about is still on the card.
+        assertEquals("dexcom_oneplus_calibration_last_sent(171 mg/dl|t5000)", card.lastSent)
+    }
+
+    @Test
+    fun lastSentCalibrationIsShownWithItsValueAndTime() {
+        val done = OnePlusCalibrationOutcome.Accepted("Accepted", OnePlusCalibrationOutcome.Progress.DONE)
+        // No time format was given for a date, so the test format falls back to the time.
+        assertEquals("dexcom_oneplus_calibration_last_sent(171 mg/dl|t5000)", calibrationCard(done, sent(done)).lastSent)
+        assertNull(calibrationCard(null, null).lastSent)
+    }
+
+    @Test
+    fun lastSentCalibrationStaysWhileANewerValueWaitsOrWasDropped() {
+        val done = OnePlusCalibrationOutcome.Accepted("Accepted", OnePlusCalibrationOutcome.Progress.DONE)
+        val waiting = calibrationCard(OnePlusCalibrationOutcome.Pending, sent(done), waiting = true)
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_waiting, waiting.outcome)
+        assertEquals("dexcom_oneplus_calibration_last_sent(171 mg/dl|t5000)", waiting.lastSent)
+        // The raw answer belongs to the older value, not to the one that waits.
+        assertNull(waiting.detail)
+
+        val dropped = calibrationCard(
+            OnePlusCalibrationOutcome.NotSent(OnePlusCalibrationOutcome.NotSent.Reason.TOO_OLD),
+            sent(done),
+        )
+        assertEquals(SourceStrings.dexcom_oneplus_calibration_dropped, dropped.outcome)
+        assertEquals("dexcom_oneplus_calibration_last_sent(171 mg/dl|t5000)", dropped.lastSent)
     }
 
     @Test

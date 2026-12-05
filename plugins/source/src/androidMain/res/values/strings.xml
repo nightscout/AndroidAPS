@@ -155,8 +155,13 @@
     <string name="dexcom_oneplus_calibration_accepted">The sensor says it took your value.</string>
     <string name="dexcom_oneplus_calibration_refused">The sensor says it did not take your value. Your reading was not changed.</string>
     <string name="dexcom_oneplus_calibration_unknown">The sensor did not give a clear answer, so it is not possible to say whether your value was used. It is not an app error and it is not a success. Do not send the value again. Compare the sensor with a finger prick within the next hour before you rely on its readings, and ask your care team if you are unsure.</string>
+    <string name="dexcom_oneplus_calibration_unknown_asking">The sensor did not give a clear answer yet. The app asks the sensor again with the next readings, and this card will then say if your value arrived. Do not send the value again before that.</string>
     <string name="dexcom_oneplus_calibration_dropped">Your value was not sent to the sensor. Nothing reached the sensor, so you can enter the value again.</string>
     <string name="dexcom_oneplus_calibration_dropped_sensor_changed">The sensor or its connection changed before the value went out.</string>
+    <string name="dexcom_oneplus_calibration_accepted_working">The sensor took your value and is still working it in. The next readings can still be as before.</string>
+    <string name="dexcom_oneplus_calibration_accepted_done">The sensor took your value and is done with it.</string>
+    <string name="dexcom_oneplus_calibration_not_arrived">Your value did not reach the sensor. The sensor does not use it, so you can enter the value again.</string>
+    <string name="dexcom_oneplus_calibration_last_sent" comment="%1$s=the finger prick value with its unit, %2$s=date and time of that value. Example: Last value sent to the sensor: 9.5 mmol/L, 05.12.2026 14:32">Last value sent to the sensor: %1$s, %2$s</string>
     <string name="dexcom_oneplus_calibration_detail" comment="%1$s=what the sensor answered, as a short technical line, often raw bytes.">Sensor answer: %1$s</string>
     <string name="dexcom_oneplus_calibration_state_needs">The sensor is asking for a calibration.</string>
     <string name="dexcom_oneplus_calibration_state_needs_first">The sensor is asking for its first calibration.</string>

@@ -70,6 +70,12 @@ interface OnePlusCgmDriver {
     /** What became of the last fingerstick offered, or null when none ever was. */
     fun lastCalibrationOutcome(): OnePlusCalibrationOutcome? = null
 
+    /**
+     * The last fingerstick that was written to the sensor in use, with its value and time, or null
+     * when none was. Kept across an app restart, and forgotten with the sensor.
+     */
+    fun lastSentCalibration(): OnePlusSentCalibration? = null
+
     /** True while a fingerstick is still waiting to be written. */
     fun calibrationPending(): Boolean = false
 

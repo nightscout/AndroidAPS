@@ -196,6 +196,13 @@ private fun SensorCalibrationCard(card: DexcomOnePlusCalibrationCard) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        card.lastSent?.let { lastSent ->
+            Text(
+                text = lastSent,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         card.detail?.let { detail ->
             Text(
                 text = stringResource(SourceStrings.dexcom_oneplus_calibration_detail, detail),

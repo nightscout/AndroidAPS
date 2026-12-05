@@ -1,7 +1,9 @@
 package app.aaps.plugins.dexcomoneplus.identity
 
+import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
 import app.aaps.plugins.dexcomoneplus.OnePlusLog
 import app.aaps.plugins.dexcomoneplus.OnePlusLogMarkers
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.parse.OnePlusExtendedVersionRx
 import app.aaps.plugins.dexcomoneplus.session.OnePlusAuthRefusals
 import kotlin.io.encoding.Base64
@@ -250,6 +252,61 @@ class OnePlusSensorStore(private val prefs: OnePlusSensorPrefs) {
         }
     }
 
+    /**
+     * The last fingerstick written to the sensor stored now, or null when there is none.
+     *
+     * Kept with the MAC of the sensor it was sent to, like [loadSensorInfo], so it can never be
+     * shown for another sensor, or followed up on one.
+     */
+    fun loadCalibration(): OnePlusSentCalibration? {
+        if (!ownedByCurrentSensor(KEY_CALIBRATION_MAC)) return null
+        val detail = prefs.getString(KEY_CALIBRATION_DETAIL).orEmpty()
+        val outcome = when (prefs.getString(KEY_CALIBRATION_ANSWER)) {
+            ANSWER_ACCEPTED -> OnePlusCalibrationOutcome.Accepted(
+                detail = detail,
+                progress = OnePlusCalibrationOutcome.Progress.entries
+                    .firstOrNull { it.name == prefs.getString(KEY_CALIBRATION_PROGRESS) }
+                    ?: OnePlusCalibrationOutcome.Progress.NOT_KNOWN,
+            )
+
+            ANSWER_REFUSED     -> OnePlusCalibrationOutcome.Refused(detail)
+            ANSWER_UNKNOWN     -> OnePlusCalibrationOutcome.Unknown(detail)
+            ANSWER_NOT_ARRIVED -> OnePlusCalibrationOutcome.NotArrived
+            else               -> return null
+        }
+        return OnePlusSentCalibration(
+            glucoseMgdl = prefs.getInt(KEY_CALIBRATION_GLUCOSE, 0),
+            bloodAtMs = prefs.getLong(KEY_CALIBRATION_BLOOD_AT, 0L),
+            dexTimeSeconds = prefs.getInt(KEY_CALIBRATION_DEX_TIME, 0),
+            outcome = outcome,
+            stateReadsLeft = prefs.getInt(KEY_CALIBRATION_READS_LEFT, 0),
+        )
+    }
+
+    /** Ignored while no sensor MAC is stored: the value could not be tied to a sensor. */
+    fun saveCalibration(sent: OnePlusSentCalibration) {
+        val mac = prefs.getString(KEY_MAC)?.takeIf { it.isNotBlank() } ?: return
+        val accepted = sent.outcome as? OnePlusCalibrationOutcome.Accepted
+        val (answer, detail) = when (val outcome = sent.outcome) {
+            is OnePlusCalibrationOutcome.Accepted -> ANSWER_ACCEPTED to outcome.detail
+            is OnePlusCalibrationOutcome.Refused  -> ANSWER_REFUSED to outcome.detail
+            is OnePlusCalibrationOutcome.Unknown  -> ANSWER_UNKNOWN to outcome.detail
+            OnePlusCalibrationOutcome.NotArrived  -> ANSWER_NOT_ARRIVED to ""
+            // Not written to the sensor, so there is nothing to keep.
+            else                                  -> return
+        }
+        prefs.edit {
+            putString(KEY_CALIBRATION_MAC, mac)
+            putInt(KEY_CALIBRATION_GLUCOSE, sent.glucoseMgdl)
+            putLong(KEY_CALIBRATION_BLOOD_AT, sent.bloodAtMs)
+            putInt(KEY_CALIBRATION_DEX_TIME, sent.dexTimeSeconds)
+            putString(KEY_CALIBRATION_ANSWER, answer)
+            putString(KEY_CALIBRATION_DETAIL, detail)
+            putString(KEY_CALIBRATION_PROGRESS, (accepted?.progress ?: OnePlusCalibrationOutcome.Progress.NOT_KNOWN).name)
+            putInt(KEY_CALIBRATION_READS_LEFT, sent.stateReadsLeft)
+        }
+    }
+
     private fun ownedByCurrentSensor(ownerKey: String): Boolean {
         val owner = prefs.getString(ownerKey)?.takeIf { it.isNotBlank() } ?: return false
         val mac = prefs.getString(KEY_MAC)?.takeIf { it.isNotBlank() } ?: return false
@@ -340,6 +397,9 @@ class OnePlusSensorStore(private val prefs: OnePlusSensorPrefs) {
                 remove(KEY_SESSION_LENGTH_S)
                 remove(KEY_WARMUP_S)
             }
+            // A pre-soak sensor is never calibrated, so the promoted sensor has no calibration yet.
+            remove(KEY_CALIBRATION_MAC)
+            remove(KEY_CALIBRATION_ANSWER)
         }
         OnePlusLog.i("${OnePlusLogMarkers.SESSION}: adopted promoted sensor serial=${maskSerial(session.identity.serial)}")
     }
@@ -422,6 +482,20 @@ class OnePlusSensorStore(private val prefs: OnePlusSensorPrefs) {
         private const val KEY_SENSOR_INFO_MAC = "sensor_info_mac"
         private const val KEY_SENSOR_INFO_ASKS = "sensor_info_asks"
         private const val KEY_SENSOR_INFO_ASKS_MAC = "sensor_info_asks_mac"
+
+        /** The last fingerstick written to the sensor, and the MAC of that sensor. */
+        private const val KEY_CALIBRATION_MAC = "calibration_mac"
+        private const val KEY_CALIBRATION_GLUCOSE = "calibration_glucose_mgdl"
+        private const val KEY_CALIBRATION_BLOOD_AT = "calibration_blood_at_ms"
+        private const val KEY_CALIBRATION_DEX_TIME = "calibration_dex_time_s"
+        private const val KEY_CALIBRATION_ANSWER = "calibration_answer"
+        private const val KEY_CALIBRATION_DETAIL = "calibration_detail"
+        private const val KEY_CALIBRATION_PROGRESS = "calibration_progress"
+        private const val KEY_CALIBRATION_READS_LEFT = "calibration_state_reads_left"
+        private const val ANSWER_ACCEPTED = "accepted"
+        private const val ANSWER_REFUSED = "refused"
+        private const val ANSWER_UNKNOWN = "unknown"
+        private const val ANSWER_NOT_ARRIVED = "not_arrived"
 
         /** Tries per sensor to read its session length (0x52). */
         const val MAX_SENSOR_INFO_ASKS = 3

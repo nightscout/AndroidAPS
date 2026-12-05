@@ -26,6 +26,35 @@ class DexcomOnePlusCalibrationTextTest {
     }
 
     @Test
+    fun `an unclear answer says the app asks again, while it still does`() {
+        val unknown = OnePlusCalibrationOutcome.Unknown("no answer")
+
+        assertThat(DexcomOnePlusCalibrationText.status(unknown, waiting = false, askingAgain = true))
+            .isEqualTo(SourceStrings.dexcom_oneplus_calibration_unknown_asking)
+        // Asking again only changes the text of an unclear answer.
+        assertThat(DexcomOnePlusCalibrationText.status(OnePlusCalibrationOutcome.Refused("Rejected"), waiting = false, askingAgain = true))
+            .isEqualTo(SourceStrings.dexcom_oneplus_calibration_refused)
+    }
+
+    @Test
+    fun `a value the sensor took says how far the sensor is with it, in one line`() {
+        fun text(progress: OnePlusCalibrationOutcome.Progress) =
+            DexcomOnePlusCalibrationText.status(OnePlusCalibrationOutcome.Accepted("Accepted", progress), waiting = false)
+
+        assertThat(text(OnePlusCalibrationOutcome.Progress.NOT_KNOWN)).isEqualTo(SourceStrings.dexcom_oneplus_calibration_accepted)
+        assertThat(text(OnePlusCalibrationOutcome.Progress.WORKING)).isEqualTo(SourceStrings.dexcom_oneplus_calibration_accepted_working)
+        assertThat(text(OnePlusCalibrationOutcome.Progress.DONE)).isEqualTo(SourceStrings.dexcom_oneplus_calibration_accepted_done)
+    }
+
+    @Test
+    fun `a value that did not reach the sensor has its own text, not the unknown one`() {
+        val text = DexcomOnePlusCalibrationText.status(OnePlusCalibrationOutcome.NotArrived, waiting = false)
+
+        assertThat(text).isEqualTo(SourceStrings.dexcom_oneplus_calibration_not_arrived)
+        assertThat(text).isNotEqualTo(SourceStrings.dexcom_oneplus_calibration_unknown)
+    }
+
+    @Test
     fun `not sent and unknown never share a text`() {
         val notSentTexts = OnePlusCalibrationOutcome.NotSent.Reason.entries.map {
             DexcomOnePlusCalibrationText.status(OnePlusCalibrationOutcome.NotSent(it), waiting = false)

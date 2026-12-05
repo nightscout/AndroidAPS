@@ -200,9 +200,44 @@ class OnePlusCgmDriverReal(
      */
     private val calibrationQueue = OnePlusCalibrationQueue()
 
-    /** Last answer a sensor gave to a calibration, for the status screen. Null = nothing sent yet. */
+    /**
+     * News about a value that did not reach the sensor: it is waiting, or it was dropped before the
+     * write. Null once a value is written. What became of a written value is kept in the slot store
+     * ([sentCalibration]), with the sensor it went to.
+     */
     @Volatile
-    private var lastCalibrationResult: OnePlusCalibrationOutcome? = null
+    private var unwrittenCalibration: OnePlusCalibrationOutcome? = null
+
+    /**
+     * The last value written to the sensor of this slot. Read from the slot store on every call,
+     * never kept here: the store ties it to the sensor's MAC, and the start screen and a promotion
+     * change that sensor without telling this instance.
+     */
+    private fun sentCalibration(): OnePlusSentCalibration? = runCatching { sensorStore?.loadCalibration() }.getOrNull()
+
+    /** Changes the stored value with [change] and returns the result, or null when there is none. */
+    private fun updateSentCalibration(change: (OnePlusSentCalibration) -> OnePlusSentCalibration): OnePlusSentCalibration? {
+        val next = change(sentCalibration() ?: return null)
+        runCatching { sensorStore?.saveCalibration(next) }
+        return next
+    }
+
+    /** Right before the write: from here on the value counts as sent, whatever happens next. */
+    private fun onCalibrationWrite(glucoseMgdl: Int, bloodAtMs: Long, dexTimeSeconds: Int) {
+        unwrittenCalibration = null
+        runCatching { sensorStore?.saveCalibration(OnePlusSentCalibration.written(glucoseMgdl, bloodAtMs, dexTimeSeconds)) }
+    }
+
+    /**
+     * Hands out the value whose calibration state should be read again, and counts the try before
+     * the answer: a sensor that stays silent is asked [OnePlusSentCalibration.STATE_READS] times at
+     * most. Null when the sensor is done, was never working, or the tries are used up.
+     */
+    private fun takeCalibrationToFollow(): OnePlusSentCalibration? {
+        val sent = sentCalibration()?.takeIf { it.wantsStateRead() } ?: return null
+        runCatching { sensorStore?.saveCalibration(sent.stateReadStarted()) }
+        return sent
+    }
 
     /**
      * Newest reading of this instance's sensor, for the checks run again right before a value is
@@ -227,14 +262,14 @@ class OnePlusCgmDriverReal(
      */
     private fun dropPendingCalibration(why: String) {
         if (calibrationQueue.take() == null) return
-        lastCalibrationResult = OnePlusCalibrationOutcome.NotSent(OnePlusCalibrationOutcome.NotSent.Reason.SENSOR_CHANGED)
+        unwrittenCalibration = OnePlusCalibrationOutcome.NotSent(OnePlusCalibrationOutcome.NotSent.Reason.SENSOR_CHANGED)
         OnePlusLog.w("${OnePlusLogMarkers.SESSION}: [$slot] calibration dropped before the write — $why")
     }
 
     /** A waiting value failed the checks at send time and was dropped before any write. */
     private fun onCalibrationNotSent(reason: OnePlusCalibrationOutcome.NotSent.Reason) {
-        lastCalibrationResult = OnePlusCalibrationOutcome.NotSent(reason)
-        OnePlusLog.i("${OnePlusLogMarkers.SESSION}: [$slot] calibration outcome = $lastCalibrationResult")
+        unwrittenCalibration = OnePlusCalibrationOutcome.NotSent(reason)
+        OnePlusLog.i("${OnePlusLogMarkers.SESSION}: [$slot] calibration outcome = $unwrittenCalibration")
     }
 
     override fun offerCalibration(glucoseMgdl: Int, bloodAtMs: Long): Boolean {
@@ -260,49 +295,37 @@ class OnePlusCgmDriverReal(
         OnePlusLog.i(
             "${OnePlusLogMarkers.SESSION}: [$slot] calibration queued=$accepted glucose=$glucoseMgdl",
         )
-        if (accepted) lastCalibrationResult = OnePlusCalibrationOutcome.Pending
+        if (accepted) unwrittenCalibration = OnePlusCalibrationOutcome.Pending
         return accepted
     }
 
-    override fun lastCalibrationOutcome(): OnePlusCalibrationOutcome? = lastCalibrationResult
+    override fun lastCalibrationOutcome(): OnePlusCalibrationOutcome? = unwrittenCalibration ?: sentCalibration()?.outcome
+
+    override fun lastSentCalibration(): OnePlusSentCalibration? = sentCalibration()
 
     /**
-     * Turn what came back on the wire into something the user can be told.
-     *
-     * A null reply means the write itself failed, or nothing came back before the loop gave up. It
-     * is [OnePlusCalibrationOutcome.Unknown] and not a refusal: the packet may well have reached a
-     * sensor whose answer was lost. The calibration state read just after can still settle it.
+     * What the sensor answered to the calibration itself, see [OnePlusSentCalibration.outcomeOf].
+     * The calibration state read just after can still settle an answer that was lost.
      */
     private fun onCalibrationAnswered(reply: OnePlusCalibrateRx?) {
-        lastCalibrationResult = when (reply?.outcome()) {
-            OnePlusCalibrateRx.Outcome.ACCEPTED -> OnePlusCalibrationOutcome.Accepted(reply.message())
-            OnePlusCalibrateRx.Outcome.REFUSED  -> OnePlusCalibrationOutcome.Refused(reply.message())
-            OnePlusCalibrateRx.Outcome.UNKNOWN  -> OnePlusCalibrationOutcome.Unknown(reply.message())
-            null                                -> OnePlusCalibrationOutcome.Unknown("The sensor did not answer")
-        }
+        val sent = updateSentCalibration { it.answered(reply) }
         OnePlusLog.i(
-            "${OnePlusLogMarkers.SESSION}: [$slot] calibration outcome = $lastCalibrationResult",
+            "${OnePlusLogMarkers.SESSION}: [$slot] calibration outcome = " +
+                "${sent?.outcome ?: OnePlusSentCalibration.outcomeOf(reply)}",
         )
     }
 
     /**
-     * The sensor's calibration state, read right after a calibration was sent.
+     * The sensor's calibration state, read right after a calibration was sent, and again in the
+     * next connections while the sensor says it is still working the value in.
      *
-     * When the answer to the calibration itself was lost, a state that holds exactly the value and
-     * time we sent is the sensor saying it took it. The value is never sent again either way.
+     * See [OnePlusSentCalibration.withState]. The value is never sent again, whatever comes back.
      */
     private fun onCalibrationState(state: OnePlusCalibrationBoundsRx, matchesSent: Boolean) {
-        val current = lastCalibrationResult
-        lastCalibrationResult = when {
-            matchesSent && current is OnePlusCalibrationOutcome.Unknown  ->
-                OnePlusCalibrationOutcome.Accepted("Found in the sensor's calibration state (${state.processing})")
-            matchesSent && current is OnePlusCalibrationOutcome.Accepted ->
-                OnePlusCalibrationOutcome.Accepted("${current.detail}, ${state.processing}")
-            else                                                         -> current
-        }
+        val sent = updateSentCalibration { it.withState(state.processing, matchesSent) }
         OnePlusLog.i(
             "${OnePlusLogMarkers.SESSION}: [$slot] calibration state matchesSent=$matchesSent " +
-                "processing=${state.processing} outcome=$lastCalibrationResult",
+                "processing=${state.processing} readsLeft=${sent?.stateReadsLeft} outcome=${sent?.outcome}",
         )
     }
 
@@ -796,6 +819,8 @@ class OnePlusCgmDriverReal(
             onCalibrationState = { state, matchesSent -> onCalibrationState(state, matchesSent) },
             calibrationSendCheck = { glucoseMgdl, bloodAtMs, nowMs -> calibrationSendCheck(glucoseMgdl, bloodAtMs, nowMs) },
             onCalibrationNotSent = { reason -> onCalibrationNotSent(reason) },
+            onCalibrationWrite = { glucoseMgdl, bloodAtMs, dexTimeSeconds -> onCalibrationWrite(glucoseMgdl, bloodAtMs, dexTimeSeconds) },
+            takeCalibrationToFollow = { takeCalibrationToFollow() },
             refusalLedger = refusalLedger,
             refusalPolicy = refusalPolicy,
             // Read `sensorStore` on every call, like savedSharedKeyProvider: a promotion rebinds it.

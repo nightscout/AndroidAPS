@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.OnePlusCgmDrivers
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
@@ -70,6 +71,7 @@ class DexcomOnePlusStatusViewModel(
         val sessionUp: Boolean,
         val calibrationOutcome: OnePlusCalibrationOutcome?,
         val calibrationWaiting: Boolean,
+        val sentCalibration: OnePlusSentCalibration?,
         val sendCalibrationToSensor: Boolean,
         val nowMs: Long,
         val sensor: DexcomOnePlusSensorFacts,
@@ -96,6 +98,7 @@ class DexcomOnePlusStatusViewModel(
                     sessionUp = driver.isSessionUp(),
                     calibrationOutcome = driver.lastCalibrationOutcome(),
                     calibrationWaiting = driver.calibrationPending(),
+                    sentCalibration = driver.lastSentCalibration(),
                     sendCalibrationToSensor = preferences.get(DexcomOnePlusBooleanKey.SendCalibrationToSensor),
                     nowMs = dateUtil.now(),
                     sensor = plugin.sensorFacts(),
@@ -131,6 +134,7 @@ class DexcomOnePlusStatusViewModel(
             newestGlucose = glucose,
             calibrationOutcome = driver.calibrationOutcome,
             calibrationWaiting = driver.calibrationWaiting,
+            sentCalibration = driver.sentCalibration,
             sendCalibrationToSensor = driver.sendCalibrationToSensor,
             stagingState = stagingState,
             stagingEvidence = stagingEvidence,

@@ -6,6 +6,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
 import app.aaps.plugins.dexcomoneplus.OnePlusLog
 import app.aaps.plugins.dexcomoneplus.OnePlusLogMarkers
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.gatt.OnePlusGattClient
 import app.aaps.plugins.dexcomoneplus.oem.DeviceProfileRegistry
@@ -529,6 +530,10 @@ class OnePlusBleSessionSkeleton(
     },
     /** A waiting value was dropped before any write, and why. */
     private val onCalibrationNotSent: (OnePlusCalibrationOutcome.NotSent.Reason) -> Unit = {},
+    /** A value is about to be written: glucose, time of the blood, and that time on the sensor's clock. */
+    private val onCalibrationWrite: (Int, Long, Int) -> Unit = { _, _, _ -> },
+    /** The value whose calibration state should be read again in this connection, see `OnePlusEgvSession`. */
+    private val takeCalibrationToFollow: () -> OnePlusSentCalibration? = { null },
     /**
      * Where the refusals in a row of this slot's sensor are kept. The driver backs it with the slot
      * store, so the count outlives this session and an app restart. See [OnePlusAuthRefusals].
@@ -1283,6 +1288,8 @@ class OnePlusBleSessionSkeleton(
                 onCalibrationState = onCalibrationState,
                 calibrationSendCheck = calibrationSendCheck,
                 onCalibrationNotSent = onCalibrationNotSent,
+                onCalibrationWrite = onCalibrationWrite,
+                takeCalibrationToFollow = takeCalibrationToFollow,
                 askSensorInfo = askSensorInfo,
                 onSensorInfoAsked = onSensorInfoAsked,
                 onSensorInfo = onSensorInfo,

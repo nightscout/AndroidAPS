@@ -2,6 +2,7 @@ package app.aaps.plugins.dexcomoneplus.session
 
 import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
+import app.aaps.plugins.dexcomoneplus.OnePlusSentCalibration
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.gatt.OnePlusGattClient
 import app.aaps.plugins.dexcomoneplus.gatt.OnePlusKeksNotify
@@ -143,6 +144,54 @@ class OnePlusEgvCalibrationGateTest {
         assertThat(queue.peek()).isNull()
     }
 
+    /**
+     * Right after it takes a value the sensor says "in progress". The state is asked again in a
+     * later connection, between the reading and the backfill, and only once per connection.
+     */
+    @Test
+    fun `a value the sensor was working in gets its state read again, after the reading and before the backfill`() {
+        val gatt = ReadingThenStateGatt(
+            first = glucosePacket(sessionAgeSeconds = 100_000),
+            statePacket = boundsPacket(glucose = 150, timeSeconds = 9_970),
+        )
+        val working = OnePlusSentCalibration.written(glucoseMgdl = 150, bloodAtMs = 1_000L, dexTimeSeconds = 9_970)
+            .copy(outcome = OnePlusCalibrationOutcome.Accepted("Accepted", OnePlusCalibrationOutcome.Progress.WORKING))
+        var handedOut = 0
+        val states = mutableListOf<Pair<OnePlusCalibrationBoundsRx, Boolean>>()
+        val session = OnePlusEgvSession(
+            gatt = gatt,
+            onCalibrationState = { state, matches -> states += state to matches },
+            takeCalibrationToFollow = {
+                handedOut++
+                working
+            },
+        )
+
+        runTurns(session, calls = 100)
+
+        val opcodes = gatt.writes.map { it[0] }
+        assertThat(handedOut).isEqualTo(1)
+        assertThat(opcodes.count { it == OnePlusCalibrationBoundsRx.OPCODE }).isEqualTo(1)
+        assertThat(opcodes).contains(BACKFILL_OPCODE)
+        assertThat(opcodes.indexOf(OnePlusCalibrationBoundsRx.OPCODE)).isLessThan(opcodes.indexOf(BACKFILL_OPCODE))
+        assertThat(states).hasSize(1)
+        assertThat(states.single().second).isTrue()
+        // The value itself is never sent again.
+        assertThat(opcodes).doesNotContain(OnePlusCalibrateTx.OPCODE)
+    }
+
+    @Test
+    fun `with no value to follow the calibration state is not asked`() {
+        val gatt = ReadingThenSilentGatt(glucosePacket(sessionAgeSeconds = 100_000))
+        val session = OnePlusEgvSession(gatt = gatt)
+
+        runTurns(session, calls = 100)
+
+        val opcodes = gatt.writes.map { it[0] }
+        assertThat(opcodes).contains(BACKFILL_OPCODE)
+        assertThat(opcodes).doesNotContain(OnePlusCalibrationBoundsRx.OPCODE)
+    }
+
     @Test
     fun `a sensor back in warm-up at send time drops the value as not sent, before any write`() {
         val gatt = RecordingGatt()
@@ -277,6 +326,28 @@ class OnePlusEgvCalibrationGateTest {
 
         override fun writeControl(payload: ByteArray?) {
             if (payload != null && payload.isNotEmpty()) writes.add(payload.copyOf())
+        }
+
+        override fun enableControlIndications() = Unit
+
+        override fun enableControlNotifications() = Unit
+
+        override fun enableBackfillNotifications() = Unit
+
+        override fun awaitControlNotify(timeoutMs: Long): ByteArray? = next.also { next = null }
+    }
+
+    /** Answers the first Control wait with [first], and a calibration state request with [statePacket]. */
+    private class ReadingThenStateGatt(first: ByteArray, private val statePacket: ByteArray) : OnePlusGattClient by IdleGatt() {
+        val writes = mutableListOf<ByteArray>()
+        private var next: ByteArray? = first
+
+        override fun isConnected(): Boolean = true
+
+        override fun writeControl(payload: ByteArray?) {
+            if (payload == null || payload.isEmpty()) return
+            writes.add(payload.copyOf())
+            if (payload[0] == OnePlusCalibrationBoundsRx.OPCODE) next = statePacket
         }
 
         override fun enableControlIndications() = Unit
