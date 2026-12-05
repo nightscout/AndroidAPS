@@ -716,7 +716,7 @@ internal fun WizardDialogContent(
                                             },
                                             // Was the enum name ("BREAD"), untranslated and saying
                                             // nothing about what the choice does to the carbs.
-                                            contentDescription = carbsTypeEffect(type),
+                                            contentDescription = carbsTypeEffect(type, uiState.fastInsulin),
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -739,7 +739,7 @@ internal fun WizardDialogContent(
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = carbsTypeEffect(uiState.carbsType),
+                                                text = carbsTypeEffect(uiState.carbsType, uiState.fastInsulin),
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -1059,12 +1059,14 @@ private fun ProfileRow(
 
 /** What a carbs type does to the entered carbs, said on its button and shown in the info tooltip. */
 @Composable
-private fun carbsTypeEffect(type: CarbsType): String =
-    if (type == CarbsType.BREAD) stringResource(UiStrings.wizard_carbs_type_bread_desc)
-    else stringResource(
+private fun carbsTypeEffect(type: CarbsType, fastInsulin: Boolean): String {
+    if (type == CarbsType.BREAD) return stringResource(UiStrings.wizard_carbs_type_bread_desc)
+    val split = type.split(fastInsulin)
+    return stringResource(
         UiStrings.wizard_carbs_type_desc,
-        100 - type.carbsPercent,
-        type.eCarbsPercent,
-        type.eCarbsDelayMinutes,
-        type.eCarbsDurationHours
+        100 - split.carbsPercent,
+        split.eCarbsPercent,
+        split.eCarbsDelayMinutes,
+        split.eCarbsDurationHours
     )
+}

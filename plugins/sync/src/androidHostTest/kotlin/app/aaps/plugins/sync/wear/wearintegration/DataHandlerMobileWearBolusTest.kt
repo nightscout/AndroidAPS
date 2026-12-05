@@ -1,6 +1,7 @@
 package app.aaps.plugins.sync.wear.wearintegration
 import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -363,6 +364,25 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         assertThat(inputs.eCarbsGrams).isEqualTo(22)
         assertThat(inputs.eCarbsDelayMinutes).isEqualTo(60)
         assertThat(inputs.eCarbsDurationHours).isEqualTo(3)
+    }
+
+    @Test fun `wizard precheck with pizza and fast insulin uses the fast split`() = runTest {
+        // Lyumjev peaks at 45 min: pizza = 25 % now, 90 % as eCarbs after 60 min over 4 h.
+        val ads = mock<AutosensDataStore>()
+        whenever(iobCobCalculator.ads).thenReturn(ads)
+        whenever(ads.actualBg()).thenReturn(mock())
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        whenever(profileFunction.getRunningOrRequestedICfg()).thenReturn(ICfg("Lyumjev", peak = 45, dia = 8.0, concentration = 1.0))
+        whenever(preferences.get(any<BooleanKey>())).thenReturn(true)
+        stubWizardPrepared(555L, lines = emptyList())
+        capturedConfirm { sut.handleWizardPreCheck(EventData.ActionWizardPreCheck(carbs = 65, percentage = 100, carbsType = CarbsType.PIZZA)) }
+        val captor = argumentCaptor<WizardExecutor.WizardSource>()
+        verifyBlocking(wizardExecutor) { prepare(captor.capture(), any()) }
+        val inputs = (captor.firstValue as WizardExecutor.WizardSource.Manual).inputs
+        assertThat(inputs.carbs).isEqualTo(16)
+        assertThat(inputs.eCarbsGrams).isEqualTo(58)
+        assertThat(inputs.eCarbsDelayMinutes).isEqualTo(60)
+        assertThat(inputs.eCarbsDurationHours).isEqualTo(4)
     }
 
     @Test fun `wizard precheck with a carb time starts the eat reminder and moves the eCarbs with the meal`() = runTest {

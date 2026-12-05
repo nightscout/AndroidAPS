@@ -71,6 +71,8 @@ class WizardActivity : WearMetroActivity() {
         super.onCreate(savedInstanceState)
 
         val hasCarbsType = sp.getBoolean(getString(R.string.key_wizard_carbs_type), false)
+        // Sent by the phone. The phone splits the carbs again itself, this only keeps the preview the same.
+        val fastInsulin = sp.getBoolean(getString(R.string.key_fast_insulin), false)
         val hasCarbTime = sp.getBoolean(getString(R.string.key_wizard_carb_time), false)
         val hasPercentage = sp.getBoolean(getString(R.string.key_wizard_percentage), false)
         val pages = buildList {
@@ -118,6 +120,7 @@ class WizardActivity : WearMetroActivity() {
                             Page.CARBS_TYPE -> CarbsTypeScreen(
                                 carbs = carbs.toInt(),
                                 selected = carbsType,
+                                fastInsulin = fastInsulin,
                                 onSelect = { carbsType = it },
                                 enabled = !pagerState.isScrollInProgress,
                             )
@@ -153,6 +156,7 @@ class WizardActivity : WearMetroActivity() {
                             Page.CONFIRM    -> WizardConfirmScreen(
                                 carbs = carbs.toInt(),
                                 carbsType = if (hasCarbsType) carbsType else null,
+                                fastInsulin = fastInsulin,
                                 carbTime = if (hasCarbTime) carbTime.toInt() else 0,
                                 alarm = alarm,
                                 percentage = if (hasPercentage) percentage.toInt() else null,
@@ -188,9 +192,9 @@ class WizardActivity : WearMetroActivity() {
  * with the carbs from the page before, "52+22 g", so the user sees the result before the request page.
  */
 @Composable
-private fun CarbsTypeScreen(carbs: Int, selected: CarbsType, onSelect: (CarbsType) -> Unit, enabled: Boolean) {
-    val carbsNow = selected.carbsNow(carbs)
-    val eCarbs = selected.eCarbs(carbs)
+private fun CarbsTypeScreen(carbs: Int, selected: CarbsType, fastInsulin: Boolean, onSelect: (CarbsType) -> Unit, enabled: Boolean) {
+    val carbsNow = selected.split(fastInsulin).carbsNow(carbs)
+    val eCarbs = selected.split(fastInsulin).eCarbs(carbs)
     val haptic = LocalHapticFeedback.current
 
     Column(
@@ -301,11 +305,11 @@ private fun CarbsType.nameRes(): Int = when (this) {
  * [carbTime] is shown when it is not zero, with the bell when the alarm will be set.
  */
 @Composable
-private fun WizardConfirmScreen(carbs: Int, carbsType: CarbsType?, carbTime: Int, alarm: Boolean, percentage: Int?, onConfirm: () -> Unit) {
+private fun WizardConfirmScreen(carbs: Int, carbsType: CarbsType?, fastInsulin: Boolean, carbTime: Int, alarm: Boolean, percentage: Int?, onConfirm: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     var confirmationSent by remember { mutableStateOf(false) }
-    val carbsNow = carbsType?.carbsNow(carbs) ?: carbs
-    val eCarbs = carbsType?.eCarbs(carbs) ?: 0
+    val carbsNow = carbsType?.split(fastInsulin)?.carbsNow(carbs) ?: carbs
+    val eCarbs = carbsType?.split(fastInsulin)?.eCarbs(carbs) ?: 0
 
     Column(
         modifier = Modifier

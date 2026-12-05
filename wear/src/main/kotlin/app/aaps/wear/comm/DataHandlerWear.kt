@@ -256,6 +256,8 @@ class DataHandlerWear(
                 TileService.getUpdater(context).requestUpdate(UserActionTileService::class.java)
             }
             sp.putBoolean(R.string.key_units_mgdl, it.unitsMgdl)
+            // The phone's insulin, so the wizard's pizza split on the watch matches the one the phone uses
+            sp.putBoolean(R.string.key_fast_insulin, it.fastInsulin)
             sp.putInt(R.string.key_bolus_wizard_percentage, it.bolusPercentage)
             sp.putInt(R.string.key_treatments_safety_max_carbs, it.maxCarbs)
             sp.putDouble(R.string.key_treatments_safety_max_bolus, it.maxBolus)

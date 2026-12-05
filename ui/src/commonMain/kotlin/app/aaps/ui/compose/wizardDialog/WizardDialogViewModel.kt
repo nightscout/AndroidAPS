@@ -458,8 +458,11 @@ class WizardDialogViewModel(
 
         // Carbs type split: effective carbs for wizard, eCarbs for later scheduling
         val carbsType = state.carbsType
-        val effectiveCarbs = carbsType.carbsNow(state.carbs)
-        val eCarbs = carbsType.eCarbs(state.carbs)
+        // The insulin in use, also when the wizard computes with another stored profile
+        val fastInsulin = CarbsType.isFastInsulin(profileFunction.getRunningOrRequestedICfg()?.peak)
+        val split = carbsType.split(fastInsulin)
+        val effectiveCarbs = split.carbsNow(state.carbs)
+        val eCarbs = split.eCarbs(state.carbs)
 
         // Carbs constraint check (on effective carbs only)
         val carbsAfterConstraint = constraintChecker.applyCarbsConstraints(ConstraintObject(effectiveCarbs, aapsLogger)).value()
@@ -533,10 +536,11 @@ class WizardDialogViewModel(
                 hasResult = true,
                 okVisible = w.data.calculatedTotalInsulin > 0.0 || carbsAfterConstraint > 0,
                 hasTempTarget = hasTT,
+                fastInsulin = fastInsulin,
                 effectiveCarbs = effectiveCarbs,
                 eCarbs = eCarbs,
-                eCarbsDelayMinutes = carbsType.eCarbsDelayMinutes,
-                eCarbsDurationHours = carbsType.eCarbsDurationHours
+                eCarbsDelayMinutes = split.eCarbsDelayMinutes,
+                eCarbsDurationHours = split.eCarbsDurationHours
             )
         }
     }
@@ -590,7 +594,7 @@ class WizardDialogViewModel(
      */
     fun deliverManualWizard() {
         val state = uiState.value
-        val effectiveCarbs = state.carbsType.carbsNow(state.carbs)
+        val effectiveCarbs = state.carbsType.split(state.fastInsulin).carbsNow(state.carbs)
         // null → recompute on the master's active profile (index 0 = "Active"); else the selected stored profile by name.
         val profileName = if (state.selectedProfileIndex == 0) null else state.profileNames.getOrNull(state.selectedProfileIndex)
         val inputs = MasterActionExecutor.WizardInputs(
