@@ -301,9 +301,11 @@
     <string name="dexcom_oneplus_row_message">Status message</string>
     <string name="dexcom_oneplus_log_note_file">These are the lines of this driver in the app log file. They are kept when the app restarts.</string>
     <string name="dexcom_oneplus_applicator_scan">Scan the applicator code</string>
-    <string name="dexcom_oneplus_applicator_scan_hint">Hold the code on the sensor applicator in front of the camera. The field is filled as soon as the code is read.</string>
+    <string name="dexcom_oneplus_applicator_scan_hint">Place the QR code on the sensor applicator inside the box.</string>
     <string name="dexcom_oneplus_applicator_scan_camera_refused">The app may not use the camera, so the code cannot be scanned. You can still type it.</string>
     <string name="dexcom_oneplus_applicator_scan_retry">Ask again</string>
+    <string name="dexcom_oneplus_applicator_scan_torch_on">Turn flashlight on</string>
+    <string name="dexcom_oneplus_applicator_scan_torch_off">Turn flashlight off</string>
     <string name="dexcom_oneplus_staging_readings_label">Readings collected</string>
     <string name="dexcom_oneplus_staging_last_label">Last reading</string>
     <string name="dexcom_oneplus_end_of_life_title">Sensor is near its end</string>

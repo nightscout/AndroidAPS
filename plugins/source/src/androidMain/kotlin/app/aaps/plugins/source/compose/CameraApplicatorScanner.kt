@@ -1,11 +1,17 @@
 package app.aaps.plugins.source.compose
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.util.Size
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -13,11 +19,19 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,8 +44,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size as ComposeSize
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -41,13 +65,17 @@ import app.aaps.plugins.source.SourceStrings
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
-import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.ReaderException
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
 
 /**
  * The applicator scanner on Android: a CameraX preview, each frame read by ZXing.
@@ -99,6 +127,23 @@ object CameraApplicatorScanner : OnePlusApplicatorScanner {
     }
 }
 
+/**
+ * Minimum zoom allowed via pinch: keep at 1x (or the device's supported floor if higher) so phones
+ * with a fixed-focus ultrawide below 1x stay on the main autofocus lens.
+ */
+internal fun minPinchZoom(minZoomRatio: Float, maxZoomRatio: Float): Float =
+    1f.coerceIn(minZoomRatio, maxZoomRatio)
+
+/**
+ * Default opening zoom: 2x lets the user hold the phone at a comfortable focus distance while
+ * making the small ~9 mm applicator Data Matrix large enough in pixels for ZXing.
+ */
+internal fun defaultZoomRatio(minZoomRatio: Float, maxZoomRatio: Float): Float =
+    2f.coerceIn(minPinchZoom(minZoomRatio, maxZoomRatio), maxZoomRatio)
+
+private const val VIEWFINDER_FRACTION = 0.55f
+
+@SuppressLint("ClickableViewAccessibility")
 @Composable
 private fun CameraPreview(onScanned: (String) -> Boolean, modifier: Modifier) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -107,43 +152,201 @@ private fun CameraPreview(onScanned: (String) -> Boolean, modifier: Modifier) {
     // Set once a code was taken, so the frames still in flight do not deliver it a second time.
     val done = remember { AtomicBoolean(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var currentZoom by remember { mutableStateOf(1f) }
+    var hasFlash by remember { mutableStateOf(false) }
+    var torchOn by remember { mutableStateOf(false) }
+    var focusTapOffset by remember { mutableStateOf<Offset?>(null) }
+
+    LaunchedEffect(focusTapOffset) {
+        if (focusTapOffset != null) {
+            delay(800)
+            focusTapOffset = null
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
+            boundCamera?.cameraControl?.enableTorch(false)
             cameraProvider?.unbindAll()
             analysisExecutor.shutdown()
         }
     }
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            val previewView = PreviewView(viewContext).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
-            val mainExecutor = ContextCompat.getMainExecutor(viewContext)
-            val providerFuture = ProcessCameraProvider.getInstance(viewContext)
-            providerFuture.addListener({
-                val provider = providerFuture.get()
-                cameraProvider = provider
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                val analysis = ImageAnalysis.Builder()
-                    .setResolutionSelector(
-                        ResolutionSelector.Builder()
-                            .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
-                            .build()
-                    )
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                    .also { analysis ->
-                        analysis.setAnalyzer(analysisExecutor, ApplicatorCodeAnalyzer { text ->
-                            mainExecutor.execute {
-                                if (!done.get() && currentOnScanned(text)) done.set(true)
-                            }
-                        })
+
+    Box(modifier = modifier) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                val previewView = PreviewView(viewContext).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+                val mainExecutor = ContextCompat.getMainExecutor(viewContext)
+
+                val scaleDetector = ScaleGestureDetector(
+                    viewContext,
+                    object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                        override fun onScale(detector: ScaleGestureDetector): Boolean {
+                            val camera = boundCamera ?: return false
+                            val zoomState = camera.cameraInfo.zoomState.value ?: return false
+                            val minZoom = minPinchZoom(zoomState.minZoomRatio, zoomState.maxZoomRatio)
+                            val target = (currentZoom * detector.scaleFactor).coerceIn(minZoom, zoomState.maxZoomRatio)
+                            currentZoom = target
+                            camera.cameraControl.setZoomRatio(target)
+                            return true
+                        }
+                    },
+                )
+
+                val tapDetector = GestureDetector(
+                    viewContext,
+                    object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onDown(e: MotionEvent): Boolean = true
+
+                        override fun onSingleTapUp(e: MotionEvent): Boolean {
+                            if (scaleDetector.isInProgress) return false
+                            val camera = boundCamera ?: return false
+                            focusAt(camera, previewView, e.x, e.y)
+                            focusTapOffset = Offset(e.x, e.y)
+                            return true
+                        }
+                    },
+                )
+
+                previewView.setOnTouchListener { _, event ->
+                    val scaled = scaleDetector.onTouchEvent(event)
+                    val tapped = tapDetector.onTouchEvent(event)
+                    scaled || tapped
+                }
+
+                val providerFuture = ProcessCameraProvider.getInstance(viewContext)
+                providerFuture.addListener({
+                    val provider = providerFuture.get()
+                    cameraProvider = provider
+                    val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                    val analysis = ImageAnalysis.Builder()
+                        .setResolutionSelector(
+                            ResolutionSelector.Builder()
+                                .setResolutionStrategy(
+                                    ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                                )
+                                .build()
+                        )
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { analysis ->
+                            analysis.setAnalyzer(analysisExecutor, ApplicatorCodeAnalyzer { text ->
+                                mainExecutor.execute {
+                                    if (!done.get() && currentOnScanned(text)) done.set(true)
+                                }
+                            })
+                        }
+                    provider.unbindAll()
+                    val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                    boundCamera = camera
+                    hasFlash = camera.cameraInfo.hasFlashUnit()
+
+                    camera.cameraInfo.zoomState.value?.let { zoomState ->
+                        val initial = defaultZoomRatio(zoomState.minZoomRatio, zoomState.maxZoomRatio)
+                        currentZoom = initial
+                        camera.cameraControl.setZoomRatio(initial)
                     }
-                provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-            }, mainExecutor)
-            previewView
+
+                    previewView.post {
+                        if (previewView.width > 0 && previewView.height > 0) {
+                            focusAt(camera, previewView, previewView.width / 2f, previewView.height / 2f)
+                        }
+                    }
+                }, mainExecutor)
+                previewView
+            },
+        )
+
+        ScannerViewfinderOverlay(
+            focusTapOffset = focusTapOffset,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        if (hasFlash) {
+            FilledTonalIconButton(
+                onClick = {
+                    val next = !torchOn
+                    boundCamera?.cameraControl?.enableTorch(next)
+                    torchOn = next
+                },
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = Color.Black.copy(alpha = 0.55f),
+                    contentColor = Color.White,
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AapsSpacing.medium),
+            ) {
+                Icon(
+                    imageVector = if (torchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                    contentDescription = stringResource(
+                        if (torchOn) SourceStrings.dexcom_oneplus_applicator_scan_torch_off
+                        else SourceStrings.dexcom_oneplus_applicator_scan_torch_on
+                    ),
+                )
+            }
         }
-    )
+    }
+}
+
+private fun focusAt(camera: Camera, previewView: PreviewView, x: Float, y: Float) {
+    val point = previewView.meteringPointFactory.createPoint(x, y)
+    val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+        .build()
+    camera.cameraControl.startFocusAndMetering(action)
+}
+
+@Composable
+private fun ScannerViewfinderOverlay(focusTapOffset: Offset?, modifier: Modifier = Modifier) {
+    Canvas(
+        modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+    ) {
+        val boxSide = minOf(size.width, size.height) * VIEWFINDER_FRACTION
+        val left = (size.width - boxSide) / 2f
+        val top = (size.height - boxSide) / 2f
+        val right = left + boxSide
+        val bottom = top + boxSide
+        val cornerRadius = 4.dp.toPx()
+
+        // Dim outside the centered reticle so the user aims the Data Matrix into the center crop.
+        drawRect(color = Color.Black.copy(alpha = 0.45f))
+        drawRoundRect(
+            color = Color.Transparent,
+            topLeft = Offset(left, top),
+            size = ComposeSize(boxSide, boxSide),
+            cornerRadius = CornerRadius(cornerRadius, cornerRadius),
+            blendMode = BlendMode.Clear,
+        )
+
+        val strokeWidth = 3.dp.toPx()
+        val bracketLength = 24.dp.toPx()
+        val bracketColor = Color.White
+
+        // Top-left bracket
+        drawLine(bracketColor, Offset(left, top + bracketLength), Offset(left, top), strokeWidth, StrokeCap.Round)
+        drawLine(bracketColor, Offset(left, top), Offset(left + bracketLength, top), strokeWidth, StrokeCap.Round)
+        // Top-right bracket
+        drawLine(bracketColor, Offset(right - bracketLength, top), Offset(right, top), strokeWidth, StrokeCap.Round)
+        drawLine(bracketColor, Offset(right, top), Offset(right, top + bracketLength), strokeWidth, StrokeCap.Round)
+        // Bottom-left bracket
+        drawLine(bracketColor, Offset(left, bottom - bracketLength), Offset(left, bottom), strokeWidth, StrokeCap.Round)
+        drawLine(bracketColor, Offset(left, bottom), Offset(left + bracketLength, bottom), strokeWidth, StrokeCap.Round)
+        // Bottom-right bracket
+        drawLine(bracketColor, Offset(right - bracketLength, bottom), Offset(right, bottom), strokeWidth, StrokeCap.Round)
+        drawLine(bracketColor, Offset(right, bottom), Offset(right, bottom - bracketLength), strokeWidth, StrokeCap.Round)
+
+        focusTapOffset?.let { tap ->
+            drawCircle(
+                color = Color.White.copy(alpha = 0.85f),
+                radius = 28.dp.toPx(),
+                center = tap,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        }
+    }
 }
 
 /**
@@ -155,6 +358,37 @@ private fun CameraPreview(onScanned: (String) -> Boolean, modifier: Modifier) {
  */
 private class ApplicatorCodeAnalyzer(private val onDecoded: (String) -> Unit) : ImageAnalysis.Analyzer {
 
+    private val decoder = ApplicatorCodeDecoder()
+    private var yBuffer = ByteArray(0)
+
+    override fun analyze(image: ImageProxy) {
+        try {
+            val plane = image.planes.firstOrNull() ?: return
+            val buffer = plane.buffer.duplicate().apply { rewind() }
+            // The last row is often shorter than the stride, so the block is padded to full rows.
+            val needed = plane.rowStride * image.height
+            if (yBuffer.size < needed) yBuffer = ByteArray(needed)
+            buffer.get(yBuffer, 0, minOf(buffer.remaining(), needed))
+            val text = decoder.decode(yBuffer, plane.rowStride, image.width, image.height)
+            if (!text.isNullOrEmpty()) onDecoded(text)
+        } catch (_: Exception) {
+            // A frame that cannot be read (a damaged code, a checksum error): the next frame is tried.
+        } finally {
+            image.close()
+        }
+    }
+}
+
+/**
+ * Multi-pass ZXing decoder for the applicator luminance plane.
+ *
+ * ZXing's `DataMatrixReader` starts `WhiteRectangleDetector` at the exact image center and fails
+ * when surrounding label text or edges merge into the search box. Cropping to centered squares
+ * matching the on-screen reticle isolates the Data Matrix, and trying both `HybridBinarizer` and
+ * `GlobalHistogramBinarizer` handles small high-contrast labels under uneven lighting.
+ */
+internal class ApplicatorCodeDecoder {
+
     private val reader = MultiFormatReader().apply {
         setHints(
             mapOf(
@@ -164,26 +398,56 @@ private class ApplicatorCodeAnalyzer(private val onDecoded: (String) -> Unit) : 
         )
     }
 
-    override fun analyze(image: ImageProxy) {
-        try {
-            val plane = image.planes.firstOrNull() ?: return
-            val buffer = plane.buffer.duplicate().apply { rewind() }
-            // The last row is often shorter than the stride, so the block is padded to full rows.
-            val bytes = ByteArray(plane.rowStride * image.height)
-            buffer.get(bytes, 0, minOf(buffer.remaining(), bytes.size))
-            val source = PlanarYUVLuminanceSource(bytes, plane.rowStride, image.height, 0, 0, image.width, image.height, false)
-            val text = try {
-                reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
-            } catch (_: NotFoundException) {
-                null
-            } finally {
-                reader.reset()
-            }
-            if (!text.isNullOrEmpty()) onDecoded(text)
-        } catch (_: Exception) {
-            // A frame that cannot be read (a damaged code, a checksum error): the next frame is tried.
+    private var frameCount = 0
+
+    fun decode(bytes: ByteArray, rowStride: Int, width: Int, height: Int): String? {
+        if (width <= 0 || height <= 0 || rowStride < width) return null
+        if (bytes.size < rowStride * height) return null
+        val frame = frameCount++
+        val shortSide = minOf(width, height)
+
+        // 1. Tight center square (~50% of short side) matching the viewfinder reticle.
+        val tight = centerSquare(bytes, rowStride, width, height, (shortSide * 0.50f).toInt())
+        decodeWith(tight, useGlobalHistogram = false)?.let { return it }
+        decodeWith(tight, useGlobalHistogram = true)?.let { return it }
+
+        // 2. Medium center square (~75% of short side) for closer or slightly off-center codes.
+        val medium = centerSquare(bytes, rowStride, width, height, (shortSide * 0.75f).toInt())
+        decodeWith(medium, useGlobalHistogram = false)?.let { return it }
+
+        // 3. Alternating fallback passes to stay well within the per-frame budget:
+        //    even frames -> full frame (larger / off-center QR or Data Matrix)
+        //    odd frames  -> inverted tight crop (glare / light-on-dark codes)
+        if (frame % 2 == 0) {
+            val full = PlanarYUVLuminanceSource(bytes, rowStride, height, 0, 0, width, height, false)
+            decodeWith(full, useGlobalHistogram = false)?.let { return it }
+        } else {
+            decodeWith(tight.invert(), useGlobalHistogram = false)?.let { return it }
+        }
+        return null
+    }
+
+    private fun centerSquare(
+        bytes: ByteArray,
+        rowStride: Int,
+        width: Int,
+        height: Int,
+        targetSide: Int,
+    ): PlanarYUVLuminanceSource {
+        val side = targetSide.coerceIn(1, minOf(width, height))
+        val left = (width - side) / 2
+        val top = (height - side) / 2
+        return PlanarYUVLuminanceSource(bytes, rowStride, height, left, top, side, side, false)
+    }
+
+    private fun decodeWith(source: LuminanceSource, useGlobalHistogram: Boolean): String? {
+        val binarizer = if (useGlobalHistogram) GlobalHistogramBinarizer(source) else HybridBinarizer(source)
+        return try {
+            reader.decodeWithState(BinaryBitmap(binarizer)).text?.takeIf { it.isNotEmpty() }
+        } catch (_: ReaderException) {
+            null
         } finally {
-            image.close()
+            reader.reset()
         }
     }
 }
