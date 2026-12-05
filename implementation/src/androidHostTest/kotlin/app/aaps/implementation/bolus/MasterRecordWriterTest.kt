@@ -2,7 +2,9 @@ package app.aaps.implementation.bolus
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.CAL
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.IDs
+import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
@@ -28,6 +30,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -251,5 +254,65 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
 
         assertThat(failure?.comment).isEqualTo("warming up")
         verify(calibration, never()).addEntry(any(), any())
+    }
+
+    // ---- The BG check of a value that goes to the sensor ----
+
+    @Test
+    fun `a value on its way to the sensor is also kept as a BG check`() = runTest {
+        whenever(bgSource.calibratesInSensor()).thenReturn(true)
+        whenever(bgSource.calibrateSensor(eq(128), any())).thenReturn(SensorCalibrationResult.Queued)
+        val note = baseText.gs(CoreUiStrings.calibration_bg_check_note)
+
+        sut.addCalibration(BatchAction.Calibration(127.8), Sources.CalibrationDialog) { }
+
+        val event = argumentCaptor<TE>()
+        val bloodAt = argumentCaptor<Long>()
+        verify(bgSource).calibrateSensor(eq(128), bloodAt.capture())
+        verify(persistenceLayer).insertPumpTherapyEventIfNewByTimestamp(
+            event.capture(), any(), eq(Action.CAREPORTAL), eq(Sources.CalibrationDialog), eq(note), any()
+        )
+        assertThat(event.firstValue.type).isEqualTo(TE.Type.FINGER_STICK_BG_VALUE)
+        // The value as it was entered, not the whole number the sensor gets.
+        assertThat(event.firstValue.glucose).isEqualTo(127.8)
+        assertThat(event.firstValue.glucoseUnit).isEqualTo(GlucoseUnit.MGDL)
+        assertThat(event.firstValue.glucoseType).isEqualTo(TE.MeterType.FINGER)
+        assertThat(event.firstValue.note).isEqualTo(note)
+        // One time for both: the BG check is at the time the sensor is told the blood was taken.
+        assertThat(event.firstValue.timestamp).isEqualTo(bloodAt.firstValue)
+    }
+
+    @Test
+    fun `a value the sensor side refuses is not kept as a BG check`() = runTest {
+        whenever(bgSource.calibratesInSensor()).thenReturn(true)
+        whenever(bgSource.calibrateSensor(eq(120), any())).thenReturn(SensorCalibrationResult.Refused("warming up"))
+
+        sut.addCalibration(BatchAction.Calibration(120.0), Sources.CalibrationDialog) { }
+
+        verify(persistenceLayer, never()).insertPumpTherapyEventIfNewByTimestamp(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `a calibration stored in the app is not kept as a BG check`() = runTest {
+        whenever(calibration.addEntry(eq(120.0), any())).thenReturn(AddEntryResult.Accepted)
+
+        sut.addCalibration(BatchAction.Calibration(120.0), Sources.CalibrationDialog) { }
+
+        verify(persistenceLayer, never()).insertPumpTherapyEventIfNewByTimestamp(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `a BG check that cannot be stored does not turn the calibration into an error`() = runTest {
+        whenever(bgSource.calibratesInSensor()).thenReturn(true)
+        whenever(bgSource.calibrateSensor(eq(120), any())).thenReturn(SensorCalibrationResult.Queued)
+        whenever(persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(any(), any(), any(), any(), anyOrNull(), any()))
+            .thenThrow(IllegalStateException("database"))
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.addCalibration(BatchAction.Calibration(120.0), Sources.CalibrationDialog) { failure = it }
+
+        // The value is already on its way to the sensor: an error would make the user send it again.
+        assertThat(failure).isNull()
+        verify(uel).log(eq(Action.CALIBRATION), eq(Sources.CalibrationDialog), eq(baseText.gs(CoreUiStrings.calibration_sent_to_sensor)), any<ValueWithUnit>())
     }
 }

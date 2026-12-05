@@ -43,6 +43,7 @@ import app.aaps.core.ui.extensions.toStringFull
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -385,14 +386,18 @@ class MasterRecordWriter(
      * BG source calibrates in the sensor. Never both: a sensor that holds a calibration re-bases its own readings,
      * and a line fitted in the app on top would correct them twice. The conditions are checked again here (time has
      * passed since the prepare); a refusal goes to [onError] so the user is told.
+     *
+     * A value that is on its way to the sensor is also kept as a BG check, see [storeBgCheck].
      */
     suspend fun addCalibration(calibration: BatchAction.Calibration, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
         val value = ValueWithUnit.fromGlucoseUnit(profileUtil.fromMgdlToUnits(calibration.glucoseMgdl), profileUtil.units)
         val bgSource = activePlugin.activeBgSource
         if (bgSource.calibratesInSensor()) {
-            when (val sent = bgSource.calibrateSensor(calibration.glucoseMgdl.roundToInt(), dateUtil.now())) {
+            val bloodAtMs = dateUtil.now()
+            when (val sent = bgSource.calibrateSensor(calibration.glucoseMgdl.roundToInt(), bloodAtMs)) {
                 SensorCalibrationResult.Queued       -> {
                     uel.log(action = Action.CALIBRATION, source = source, note = rh.gs(CoreUiStrings.calibration_sent_to_sensor), value = value)
+                    storeBgCheck(calibration.glucoseMgdl, bloodAtMs, source)
                     return
                 }
 
@@ -417,6 +422,42 @@ class MasterRecordWriter(
                 uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)
                 onError(MasterActionExecutor.Failure(message))
             }
+        }
+    }
+
+    /**
+     * Keeps a value that goes to the sensor as a BG check too, so it is on the graph and in the treatments.
+     *
+     * The value was measured in blood, so the record is true whatever the sensor does with it later: it stays
+     * when the sensor refuses the value and when the value never reaches the sensor. The note says where the
+     * value came from. A failure here is only logged: the value is already on its way to the sensor, and an
+     * error message would make the user send it again.
+     */
+    private suspend fun storeBgCheck(glucoseMgdl: Double, timestamp: Long, source: Sources) {
+        val note = rh.gs(CoreUiStrings.calibration_bg_check_note)
+        val event = TE(timestamp = timestamp, type = TE.Type.FINGER_STICK_BG_VALUE, glucoseUnit = GlucoseUnit.MGDL).apply {
+            glucose = glucoseMgdl
+            glucoseType = TE.MeterType.FINGER
+            this.note = note
+            enteredBy = "AAPS"
+        }
+        try {
+            persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
+                therapyEvent = event,
+                action = Action.CAREPORTAL,
+                source = source,
+                note = note,
+                listValues = listOf(
+                    ValueWithUnit.Timestamp(timestamp),
+                    ValueWithUnit.TEType(event.type),
+                    ValueWithUnit.fromGlucoseUnit(glucoseMgdl, GlucoseUnit.MGDL),
+                    ValueWithUnit.TEMeterType(TE.MeterType.FINGER)
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.DATABASE, "The BG check of a sensor calibration was not stored", e)
         }
     }
 
