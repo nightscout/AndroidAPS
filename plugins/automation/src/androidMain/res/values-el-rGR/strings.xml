@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Σενάρια</string>
     <string name="action_run_scene">Εκτέλεση σεναρίου</string>
     <string name="action_run_scene_short">Εκτέλεση σεναρίου: %1$s</string>
+    <string name="action_stop_scene">Διακοπή σεναρίου</string>
+    <string name="action_stop_scene_short">Διακοπή σεναρίου: %1$s</string>
+    <string name="action_scene_not_running">Το σενάριο δεν εκτελείται</string>
+    <string name="precondition_scene_running_name">Σενάριο σε εκτέλεση</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Το σενάριο %1$s εκτελείται</string>
     <string name="action_enable_scene">Ενεργοποίηση σεναρίου</string>
     <string name="action_enable_scene_short">Ενεργοποίηση σεναρίου: %1$s</string>
     <string name="action_disable_scene">Απενεργοποίηση σεναρίου</string>

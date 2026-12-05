@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Сценарии</string>
     <string name="action_run_scene">Стартирай сценарий</string>
     <string name="action_run_scene_short">Стартиране на сценарий: %1$s</string>
+    <string name="action_stop_scene">Спри сценарий</string>
+    <string name="action_stop_scene_short">Спиране на сценарий: %1$s</string>
+    <string name="action_scene_not_running">Сценарият не е активен</string>
+    <string name="precondition_scene_running_name">Активен сценарий</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Сценарий %1$s е активен</string>
     <string name="action_enable_scene">Разреши сценарий</string>
     <string name="action_enable_scene_short">Разреши сценарий: %1$s</string>
     <string name="action_disable_scene">Забрани сценарий</string>

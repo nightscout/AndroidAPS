@@ -17,6 +17,21 @@
     <string name="hoursago">pre %1$.1f h</string>
     <string name="days_ago">pre %1$.1f dana</string>
     <string name="days_ago_round">pre %1$.0f dana</string>
+    <plurals name="plurals_day_hour_ago">
+        <item quantity="one">pre %1$s dan i %2$s h</item>
+        <item quantity="few">pre %1$s dana i %2$s h</item>
+        <item quantity="other">pre %1$s dana i %2$s h</item>
+    </plurals>
+    <plurals name="plurals_hour_ago">
+        <item quantity="one">pre %1$s sat</item>
+        <item quantity="few">pre %1$s sata</item>
+        <item quantity="other">pre %1$s sati</item>
+    </plurals>
+    <plurals name="plurals_minute_ago">
+        <item quantity="one">pre %1$s minut</item>
+        <item quantity="few">pre %1$s minuta</item>
+        <item quantity="other">pre %1$s minuta</item>
+    </plurals>
     <string name="seconds_ago">pre nekoliko sekundi</string>
     <string name="in_days">za %1$.0f dana</string>
     <string name="in_days_round">za %1$.0f dana</string>

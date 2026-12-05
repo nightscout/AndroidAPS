@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">장면</string>
     <string name="action_run_scene">장면 실행</string>
     <string name="action_run_scene_short">장면 실행: %1$s</string>
+    <string name="action_stop_scene">장면 중지</string>
+    <string name="action_stop_scene_short">장면 중지: %1$s</string>
+    <string name="action_scene_not_running">장면이 실행 중이 아님</string>
+    <string name="precondition_scene_running_name">장면 실행 중</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">장면 %1$s 실행 중</string>
     <string name="action_enable_scene">장면 활성화</string>
     <string name="action_enable_scene_short">장면 활성화: %1$s</string>
     <string name="action_disable_scene">장면 비활성화</string>
