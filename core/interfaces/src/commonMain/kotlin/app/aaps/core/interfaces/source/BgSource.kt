@@ -1,5 +1,7 @@
 package app.aaps.core.interfaces.source
 
+import app.aaps.core.keys.interfaces.NonPreferenceKey
+
 interface BgSource {
 
     /**
@@ -25,6 +27,14 @@ interface BgSource {
      * sensor's readings, or the correction is applied twice.
      */
     fun calibratesInSensor(): Boolean = false
+
+    /**
+     * The preference keys that can change the answer of [calibratesInSensor].
+     *
+     * The master tells its clients the answer, because a client has no sensor of its own. A change of
+     * one of these keys makes the master tell them again.
+     */
+    fun calibratesInSensorKeys(): List<NonPreferenceKey> = emptyList()
 
     /**
      * Hand a fingerstick to the sensor's own algorithm.

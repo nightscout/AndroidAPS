@@ -1,6 +1,7 @@
 package app.aaps.plugins.configuration.configBuilder
 
 import app.aaps.core.data.model.SceneLifecycle
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
@@ -18,6 +19,7 @@ import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
@@ -92,6 +94,9 @@ class RunningConfigurationImpl(
             // Computed from cold settings (the autosens and dynamic ISF switches, the APS plugin), so it goes in the cold
             // doc, which is sent when they change. The hot doc is sent only when the scene changes.
             put("usedAutosensOnMainPhone", constraintsChecker.isAutosensModeEnabled().value())
+            // A client has no sensor of its own, so it cannot work this out. It is sent again when the BG source is
+            // switched (a plugin switch) or one of its keys changes, see observableKeys.
+            put("calibratesInSensor", activePlugin.activeBgSource.calibratesInSensor())
             put("version", config.VERSION_NAME)
         }
     }
@@ -126,7 +131,13 @@ class RunningConfigurationImpl(
     // All cold-synced values (plugin selection, plugin settings, scene/quick-wizard/automation/insulin
     // definitions) are declared via SyncSpec — a change to any republishes the cold doc. Their domain
     // objects self-reload from the key, so there's no reloadInternalState hook.
-    override fun observableKeys(): List<NonPreferenceKey> = coldSyncKeys()
+    // The keys of the BG sources are not synced themselves. They are here because they change `calibratesInSensor`,
+    // a value the cold doc carries.
+    override fun observableKeys(): List<NonPreferenceKey> = coldSyncKeys() + calibratesInSensorKeys()
+
+    /** From every BG source, not only the active one: this list is read once, and the source can be switched later. */
+    private fun calibratesInSensorKeys(): List<NonPreferenceKey> =
+        activePlugin.getSpecificPluginsList(PluginType.BGSOURCE).filterIsInstance<BgSource>().flatMap { it.calibratesInSensorKeys() }
 
     /** Plain preference keys declared to ride the cold running-config doc via [SyncChannel.Cold]. */
     private fun coldSyncKeys(): List<NonPreferenceKey> =
@@ -216,6 +227,11 @@ class RunningConfigurationImpl(
         // activePumpInternal (the real plugin) — NOT activePump, which is a PumpWithConcentration wrapper that isn't a VirtualPump.
         configuration.isFakingTempsByExtendedBoluses?.let { (activePlugin.activePumpInternal as? VirtualPump)?.fakeDataDetected = it }
         configuration.usedAutosensOnMainPhone?.let { preferences.put(BooleanNonKey.AutosensUsedOnMainPhone, it) }
+        // Null is an older master that does not send it: then the client must not keep a "true" from another master.
+        // Written only when it changes, so a doc that says the same does not wake the observers of the key.
+        val calibratesInSensor = configuration.calibratesInSensor == true
+        if (preferences.get(BooleanNonKey.SensorCalibrationOnMainPhone) != calibratesInSensor)
+            preferences.put(BooleanNonKey.SensorCalibrationOnMainPhone, calibratesInSensor)
     }
 
     // called in NSClient mode only — apply the hot doc (the active scene and the "time to eat" timer).

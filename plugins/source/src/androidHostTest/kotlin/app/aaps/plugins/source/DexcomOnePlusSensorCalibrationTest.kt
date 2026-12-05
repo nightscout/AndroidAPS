@@ -74,6 +74,12 @@ class DexcomOnePlusSensorCalibrationTest : TestBase() {
         assertThat(DexcomOnePlusBooleanKey.SendCalibrationToSensor.exportable).isFalse()
     }
 
+    /** The master tells its clients whether a fingerstick goes to the sensor, and again when this switch is flipped. */
+    @Test
+    fun `the switch is the key that changes whether a fingerstick goes to the sensor`() {
+        assertThat(plugin.calibratesInSensorKeys()).containsExactly(DexcomOnePlusBooleanKey.SendCalibrationToSensor)
+    }
+
     @Test
     fun `switch off returns NotSupported and queues nothing`() {
         whenever(preferences.get(DexcomOnePlusBooleanKey.SendCalibrationToSensor)).thenReturn(false)

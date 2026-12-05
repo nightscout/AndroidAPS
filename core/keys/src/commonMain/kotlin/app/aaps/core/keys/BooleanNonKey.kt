@@ -21,6 +21,10 @@ enum class BooleanNonKey(
     ObjectivesTempTargetUsed("ObjectivesTempTargetUsed", false),
     AutosensUsedOnMainPhone("used_autosens_on_main_phone", false),
 
+    // Client: the master says that its BG source sends a fingerstick to the sensor. Copied from each configuration
+    // doc of the master, so it is the master's state and not a setting of this phone → not exportable.
+    SensorCalibrationOnMainPhone("sensor_calibration_on_main_phone", false, exportable = false),
+
     // Wizard toggle states (persisted across restarts, not user-facing preferences)
     WizardIncludeCob("wizard_include_cob", false),
     WizardIncludeTrend("wizard_include_trend_bg", false),

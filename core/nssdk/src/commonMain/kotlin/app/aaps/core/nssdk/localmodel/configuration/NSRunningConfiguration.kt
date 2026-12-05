@@ -30,6 +30,10 @@ data class NSRunningConfiguration(
     // Whether autosens is in use on the master, computed there from cold settings. In the cold doc, because the hot doc
     // ([activeScene], [eatReminder]) is sent only when one of them changes.
     val usedAutosensOnMainPhone: Boolean? = null,
+    // Whether the master's BG source sends a fingerstick to the sensor (BgSource.calibratesInSensor), worked out on
+    // the master. A client has no sensor of its own, so without this it does not know that its Calibration dialog
+    // is the way to calibrate. Null = an older master that does not send it → the client takes it as false.
+    val calibratesInSensor: Boolean? = null,
     val authorizedClients: NSAuthorizedClients? = null
 )
 
