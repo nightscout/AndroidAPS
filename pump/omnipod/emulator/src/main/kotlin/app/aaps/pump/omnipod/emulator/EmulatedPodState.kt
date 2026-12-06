@@ -31,7 +31,7 @@ class EmulatedPodState : Serializable {
     /** Pulses left in the reservoir. */
     var reservoirPulses: Int = NEW_POD_PULSES
 
-    /** Every pulse the pod gave: priming, basal, temp basal and bolus. */
+    /** Pulses counted by the pod: priming, basal, temp basal and bolus. */
     var totalPulses: Int = 0
 
     /** The sequence number of the last command that changed what the pod does. The driver confirms a command with it. */
@@ -49,6 +49,10 @@ class EmulatedPodState : Serializable {
      */
     val alertEnabled: BooleanArray = BooleanArray(8)
     val alertTrigger: IntArray = IntArray(8)
+
+    /** The activation reminder's deadline and whether it has fired, or 0 when it is not programmed. */
+    var activationReminderAt: Long = 0
+    var activationReminderFired: Boolean = false
 
     /** How many beep commands the pod took, as the test beep of the screens. */
     var beepCommands: Int = 0
