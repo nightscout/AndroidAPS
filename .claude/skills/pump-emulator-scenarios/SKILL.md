@@ -59,7 +59,8 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
 ## Order of work for a new pump
 
 The steps below are the order that worked for the Diaconn G8 (2026-11). The code pieces each step needs are in
-"Adding a pump" below.
+"Adding a pump" below. A driver that is in the tree already and moves to alerts, Bluetooth version 2 and shared code
+follows the `pump-driver-v2` skill.
 
 1. **Read the current driver against the protocol.** List each message, what the driver expects of it, and the bugs
    you can see. Fix nothing yet: each bug gets a scenario first, so the fix is proven.

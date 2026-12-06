@@ -263,7 +263,8 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 2. Carelevo, because it is shared code already and iOS needs it first. Real-patch test.
 3. The other drivers, one change each, each with a real-pump test (see the `pump-emulator-scenarios` skill). Not a
    task of its own (decided 2026-11-19): a driver moves to pump alerts, to Bluetooth version 2 and to shared code
-   when it is brought to the acceptance file's current requirements (A1-A10, T2, T4, K1-K3).
+   when it is brought to the acceptance file's current requirements (A1-A10, T2, T4, K1-K3). How: the
+   `pump-driver-v2` skill, written from Carelevo and Dana RS.
 4. The scenario check for an alarm (`PumpScenario.checkUrgentAlarmSince`) reads `Alerts.active` instead of any
    URGENT card.
 5. Add the requirements below to `PUMP_DRIVER_ACCEPTANCE.md`.

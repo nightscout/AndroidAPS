@@ -6,7 +6,8 @@ these requirements, or a requirement is marked as not possible for that pump, wi
 Each requirement has an id (D1, E1, S1, ...) so a review, a PR or a test can name it. **Must** is required. **Should**
 is expected; a driver that does not do it says why.
 
-How to build the emulator and the tests is in the skill `.claude/skills/pump-emulator-scenarios/SKILL.md`. This file
+How to build the emulator and the tests is in the skill `.claude/skills/pump-emulator-scenarios/SKILL.md`, and how to
+bring a driver that passed an older version of this file to it in `.claude/skills/pump-driver-v2/SKILL.md`. This file
 says what has to pass, not how.
 
 ## D. Driver rules (checked in review)
