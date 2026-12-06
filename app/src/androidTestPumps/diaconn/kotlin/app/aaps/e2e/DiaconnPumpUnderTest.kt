@@ -47,6 +47,7 @@ class DiaconnPumpUnderTest : PumpUnderTest {
 
     /** As the wizard pairs: a scan, the pump picked, then the status read the plugin starts for a new pump. */
     override fun pair(scenario: PumpScenario) {
+        forgetEarlierPumps()
         // A test pump never goes to the Diaconn cloud. The driver also refuses it while the emulator is on.
         testGraphs.preferences.put(DiaconnBooleanKey.SendLogsToCloud, false)
         withViewModel(scenario, DiaconnPairWizardViewModel::class.java) { wizard ->
@@ -84,9 +85,17 @@ class DiaconnPumpUnderTest : PumpUnderTest {
         }
     }
 
-    private companion object {
+    companion object {
 
         /** The status read of a new pump with its pump log, and a profile write with the 30 s the driver waits after it. */
-        const val PAIR_TIMEOUT = 90_000L
+        private const val PAIR_TIMEOUT = 90_000L
+
+        /**
+         * A new pump is paired to a phone that never saw it. The driver keeps the pump log it read in its own database, a
+         * file that outlives the test, by pump. An emulated pump draws its serial at random: one that drew the serial of
+         * a pump of an earlier test took that pump's log as read, and its own new records were never read (2026-12-07,
+         * after some 160 emulated pumps on one emulator). A real pump has a serial of its own.
+         */
+        fun forgetEarlierPumps() = (testGraphs.rootGraph as DiaconnAccessors).diaconnG8Plugin.clearAllTables()
     }
 }

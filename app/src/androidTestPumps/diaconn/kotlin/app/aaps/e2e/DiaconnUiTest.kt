@@ -97,6 +97,7 @@ object DiaconnScreens : PumpScreens {
     override val pairedMark = "Unpair"
 
     override fun pair(screen: ScreenDriver, scenario: PumpScenario) {
+        DiaconnPumpUnderTest.forgetEarlierPumps()
         // The emulator advertises one pump, "DIACONN-" and its serial number.
         screen.openVia(unpairedMark, expect = "DIACONN-")
         screen.openVia("DIACONN-", expect = "Pairing successful!")
