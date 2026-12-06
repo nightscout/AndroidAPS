@@ -196,6 +196,7 @@
     <string name="notconfigured">Niet ingesteld</string>
     <string name="loop_suspended_by_dst">Loop onderbroken voor zomer/wintertijd (DST)</string>
     <string name="required">nodig</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s benodigd</string>
     <string name="a11y_arrow_triple_down">heel snel dalend</string>
     <string name="a11y_arrow_double_down">snel dalend</string>
     <string name="a11y_arrow_single_down">dalend</string>
