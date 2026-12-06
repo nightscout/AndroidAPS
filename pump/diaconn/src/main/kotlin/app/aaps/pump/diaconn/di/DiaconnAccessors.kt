@@ -1,6 +1,6 @@
 package app.aaps.pump.diaconn.di
 
-import app.aaps.core.interfaces.pump.ble.BleTransport
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import dev.zacsweers.metro.AppScope
@@ -13,8 +13,8 @@ import dev.zacsweers.metro.ContributesTo
 @ContributesTo(AppScope::class)
 interface DiaconnAccessors {
 
-    /** The real Bluetooth link, or the emulator when the `emulate_diaconn` option is on. */
-    @DiaconnBle val diaconnBleTransport: BleTransport
+    /** The phone's Bluetooth central, or the emulated one that holds the emulator when the `emulate_diaconn` option is on. */
+    @DiaconnCentral val diaconnCentral: BleCentral
 
     val diaconnG8Pump: DiaconnG8Pump
     val diaconnG8Plugin: DiaconnG8Plugin

@@ -15,8 +15,8 @@ import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import kotlinx.coroutines.delay
 
 /**
- * The version 2 Bluetooth front of the emulated Diaconn G8: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and
- * connects to. The pump itself is [pumpSide], the same one the version 1 front [DiaconnEmulatorBleTransport] drives.
+ * The Bluetooth front of the emulated Diaconn G8: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and connects
+ * to. The pump itself is [pumpSide].
  *
  * The pump sends on one characteristic, with notifications, and is written on another, one 20-byte request each.
  */

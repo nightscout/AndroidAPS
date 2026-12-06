@@ -90,7 +90,10 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - The emulator raises the pump's alarms with the real bytes, so S9 runs. Before, the Dana RS emulator sent none and
   S9 was `@Ignore`d, which looked like a pass.
 - R14 needs an alarm that does no harm on the real pump. With none, test the alarm screen on the emulator
-  (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`, `acf2d5105f`) and write the exception.
+  (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`, `acf2d5105f`) and write the exception. Only a CRITICAL alert
+  opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for
+  the queue after it (`awaitQueueIdle`): a pump that writes its profile after the pairing keeps the link up meanwhile,
+  the Diaconn G8 for 30 s, and `readStatusOnNewLink` waits for the link to close.
 
 ## Step 2: emulator
 
@@ -99,7 +102,11 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   side, so the scenarios keep running at every step. The version 1 radio goes in step 4.
 - The peripheral is short: copy `DanaRsEmulatorPeripheral` (device, services, advertisement, `onConnect`,
   `onWrite`, `onDisconnect`). It advertises what the real pump advertises, and nothing while it is out of range.
-  Only the link that is up now may end the pump side's link: a late end of an older link must not.
+  Only the link that is up now may end the pump side's link: a late end of an older link must not. Give the pump
+  side's link a number, and end only that number (`DiaconnPumpSide.linkDown`).
+- `EmulatedBleCentral` records a subscription only after `onSubscribe` has returned. A pump side that sends at once
+  from a thread of its own, as an alarm it held for the next link, sends before that and the packet is lost. Send a
+  packet that did not arrive again for a short while, as long as its link is up (`DiaconnPumpSide`).
 - The emulator module depends on the driver's common module, never on the driver. Then the driver can depend on the
   emulator without a cycle.
 
@@ -148,6 +155,8 @@ How Dana RS runs a link (`BLEComm.runLink`):
   it; in a coroutine it ends the link, or the app.
 - A failed write is logged. `WITHOUT_RESPONSE` Ok means only that the phone sent it: whether the pump got it shows in
   its answer.
+- Subscribe with the kind version 1 turned on. `Subscription.AUTO` takes indications where the pump offers them: the
+  Diaconn driver wrote `ENABLE_NOTIFICATION_VALUE`, so it subscribes with `Subscription.NOTIFY`.
 - The pairing steps are a `SharedFlow` with `replay = 1`, not a `StateFlow`: a `StateFlow` gives a slow collector
   only the last value, and the wizard missed "wrong password" when "idle" came right after it.
 
@@ -175,6 +184,11 @@ What the central does now, so the driver must not do it again:
 - the bond state read every 100 ms while a bond is awaited: the bond broadcast came 3 s late, and the Carelevo patch
   had dropped the link by then. This and the receivers made Carelevo's first two pairings fail (`fa097fa1fd`);
 - the bond order a device needs (`ConnectOptions.androidBondBeforeDiscovery`, for Carelevo).
+
+How the Diaconn G8 sorted its fixed waits (December 2026, before its real-pump test): kept, with "not known whether the
+pump needs it", the 50 ms before each write and the 1.6 s after the notifications are on before the pump counts as
+connected; dropped the 200 ms twice around a reconnect and the 2 s after a disconnect (both for the Android stack, which
+the central now waits for), and the 10 s after a bond request (it held the queue; the bond goes on by itself).
 
 ## Steps 5 and 6: shared code
 
@@ -240,10 +254,6 @@ button on the pump. The rest can run from the phone over adb:
 
 Remove a line when its driver has moved.
 
-- **Diaconn G8** (`DiaconnBleTransportImpl`, `BLECommonService`): many fixed waits in the service and the transport
-  (`SystemClock.sleep` from 200 ms to 10 s, and the write delay). Sort each one: a wait for the Android stack goes,
-  a wait the pump needs stays, with a comment. A real G8 starts or stops a temp basal 1.2 to 1.8 s after its confirm
-  and holds requests until then (`pump-emulator-scenarios`). Its emulator must never reach the vendor cloud (E5).
 - **Equil** (and Lumipod, the same driver): reads the pump's state at fixed offsets 11 to 27 of the raw scan record
   (`EquilManager.decodeData`: clock, battery, insulin, basal rate, history index, newest history event; the wizard
   takes the history index from bytes 23 and 24). Version 2 has no raw record, because iOS has none: capture a real

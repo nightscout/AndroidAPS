@@ -25,10 +25,7 @@ import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * The emulated Diaconn G8 on [EmulatedBleCentral]: the link as the version 2 driver sees it. The same pump side as
- * [DiaconnEmulatorBleTransportTest], so the same answers, order and delays.
- */
+/** The emulated Diaconn G8 on [EmulatedBleCentral]: the link as the driver sees it, with its answers, order and delays. */
 class DiaconnEmulatorPeripheralTest {
 
     // The real G8 whose answers these tests copy.

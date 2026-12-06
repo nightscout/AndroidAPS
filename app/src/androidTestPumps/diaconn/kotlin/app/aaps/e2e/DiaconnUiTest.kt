@@ -13,7 +13,7 @@ import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.e2e.ui.AbstractPumpUiTest
 import app.aaps.e2e.ui.PumpScreens
-import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
+import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
@@ -125,7 +125,7 @@ object DiaconnScreens : PumpScreens {
         if (!screen.waitForExact(pairedMark)) throw AssertionError("System Back on the pump settings did not lead to the pump overview")
 
         screen.openVia("Diaconn pump Settings", expect = "LCD on time")
-        val pump = (scenario.control as DiaconnEmulatorBleTransport).pumpState
+        val pump = (scenario.control as DiaconnEmulatorPeripheral).pumpState
         screen.click("vibrate")
         // The first Save on the screen is the one of the alarm.
         screen.click("Save")

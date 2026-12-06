@@ -12,10 +12,9 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
- * The emulated Diaconn G8 as each radio sees it: the version 1 transport ([DiaconnEmulatorBleTransport]) and the
- * version 2 peripheral ([DiaconnEmulatorPeripheral]) both drive this one pump side. The pump itself is [emulator]; this
- * class keeps its link: the one link that is up, the order and the times of what the pump sends on it, and the alarms
- * it holds for the next link.
+ * The emulated Diaconn G8 as its radio, [DiaconnEmulatorPeripheral], sees it. The pump itself is [emulator]; this class
+ * keeps its link: the one link that is up, the order and the times of what the pump sends on it, and the alarms it
+ * holds for the next link. (While the driver moved to Bluetooth version 2, the version 1 transport drove it too.)
  *
  * Threads, as on a real radio: each answer and report goes out on one sender thread, in the order the pump made them,
  * each after its delay. So an answer goes out before any report the same request caused, as on the real pump. A link

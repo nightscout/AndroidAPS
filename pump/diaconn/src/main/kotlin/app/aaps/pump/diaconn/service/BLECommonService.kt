@@ -1,16 +1,21 @@
 package app.aaps.pump.diaconn.service
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.SystemClock
-import androidx.core.app.ActivityCompat
+import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.pump.ble.BleTransport
-import app.aaps.core.interfaces.pump.ble.BleTransportListener
+import app.aaps.core.interfaces.pump.ble.AdapterState
+import app.aaps.core.interfaces.pump.ble.BleBonding
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleLink
+import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.LinkState
+import app.aaps.core.interfaces.pump.ble.Subscription
+import app.aaps.core.interfaces.pump.ble.WriteType
+import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
@@ -19,7 +24,7 @@ import app.aaps.core.utils.waitMillis
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.alerts.DiaconnAlertKind
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
-import app.aaps.pump.diaconn.di.DiaconnBle
+import app.aaps.pump.diaconn.di.DiaconnCentral
 import app.aaps.pump.diaconn.packet.BatteryWarningReportPacket
 import app.aaps.pump.diaconn.packet.BigLogInquirePacket
 import app.aaps.pump.diaconn.packet.BigLogInquireResponsePacket
@@ -31,10 +36,30 @@ import app.aaps.pump.diaconn.packet.InsulinLackReportPacket
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Bluetooth link to the Diaconn G8 pump. It sends request packets and passes each answer from the pump to the packet
- * that reads it. The radio is [bleTransport]: the real Bluetooth one, or the in-tree emulator.
+ * that reads it.
+ *
+ * It talks through the driver's Bluetooth central (version 2, [BleCentral]): the phone's, or the emulated one of the
+ * in-tree emulator. A connection is one [BleLink]: the pump sends on its notify characteristic and is written on its
+ * write characteristic, without response, one 20-byte request each ([DiaconnGatt]).
  */
 @Suppress("SpellCheckingInspection")
 @SingleIn(AppScope::class)
@@ -42,25 +67,31 @@ import dev.zacsweers.metro.SingleIn
 class BLECommonService internal constructor(
     private val injector: MetroMemberInjector,
     private val aapsLogger: AAPSLogger,
-    private val context: Context,
+    private val rh: ResourceHelper,
     private val rxBus: RxBus,
     private val diaconnG8ResponseMessageHashTable: DiaconnG8ResponseMessageHashTable,
     private val diaconnG8SettingResponseMessageHashTable: DiaconnG8SettingResponseMessageHashTable,
     private val diaconnG8Pump: DiaconnG8Pump,
     private val diaconnAlerts: DiaconnAlerts,
-    @param:DiaconnBle private val bleTransport: BleTransport
+    @param:DiaconnCentral private val central: BleCentral,
+    @param:ApplicationScope private val appScope: CoroutineScope
 ) {
 
     private var processedMessage: DiaconnG8Packet? = null
     private var processedMessageByte: ByteArray? = null
     private val mSendQueue = ArrayList<ByteArray>()
-    private var connectDeviceName: String? = null
 
-    // A link was opened and not closed yet: requests can be written.
-    private var linkOpen = false
+    /** The pump of the connection, for the log. */
+    private var connectAddress: String? = null
 
-    var isConnected = false
-    var isConnecting = false
+    /** The job that connects and runs the link of now (see [runLink]). */
+    @Volatile private var linkJob: Job? = null
+
+    /** The requests to write on the link of now, in order: a writer of the link sends them. Null while no link is up. */
+    @Volatile private var writes: Channel<ByteArray>? = null
+
+    @Volatile var isConnected = false
+    @Volatile var isConnecting = false
 
     private var mSequence: Int = 0
 
@@ -73,34 +104,11 @@ class BLECommonService internal constructor(
         return seq
     }
 
-    private val transportListener = object : BleTransportListener {
-        override fun onConnectionStateChanged(connected: Boolean) = onConnectionStateChangeSynchronized(connected)
-
-        override fun onServicesDiscovered(success: Boolean) {
-            aapsLogger.debug(LTag.PUMPBTCOMM, "onServicesDiscovered")
-            if (success) {
-                if (bleTransport.gatt.findCharacteristics()) bleTransport.gatt.enableNotifications()
-                SystemClock.sleep(1600)
-                isConnected = true
-                isConnecting = false
-            }
-        }
-
-        override fun onDescriptorWritten() {}
-
-        override fun onCharacteristicChanged(data: ByteArray) = onAnswer(data)
-
-        override fun onCharacteristicWritten() {}
-    }
-
-    init {
-        bleTransport.setListener(transportListener)
-    }
-
     @Synchronized
     fun connect(from: String, address: String?): Boolean {
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            rxBus.send(EventShowSnackbar(context.getString(app.aaps.core.ui.R.string.need_connect_permission), EventShowSnackbar.Type.Error))
+        // As the central last saw it. The queue checks the permission before each connect too.
+        if (central.adapterState.value == AdapterState.UNAUTHORIZED) {
+            rxBus.send(EventShowSnackbar(rh.gs(CoreUiR.string.need_connect_permission), EventShowSnackbar.Type.Error))
             aapsLogger.error(LTag.PUMPBTCOMM, "missing permission: $from")
             return false
         }
@@ -110,58 +118,159 @@ class BLECommonService internal constructor(
             return false
         }
 
-        if (bleTransport.adapter.bondState(address) == BondState.NONE) {
-            bleTransport.adapter.createBond(address)
-            SystemClock.sleep(10000)
+        // No bond yet: ask for one. It goes on by itself, and a later connect finds the pump bonding or bonded. (Version 1
+        // waited 10 s here, and the queue with it.) Without app bonding, on iOS, the system pairs by itself.
+        val device = DeviceId(address)
+        val bonding = central.bonding
+        if (bonding != null && bondStateNow(bonding, device) == BondState.NONE) {
+            appScope.launch { bonding.createBond(device, BOND_TIMEOUT) }
+            aapsLogger.debug(LTag.PUMPBTCOMM, "Bond requested, will retry after bonding completes from: $from")
             return false
         }
 
         aapsLogger.debug(LTag.PUMPBTCOMM, "Trying to create a new connection from: $from")
-        connectDeviceName = bleTransport.adapter.getDeviceName(address)
-        if (!bleTransport.gatt.connect(address)) {
-            aapsLogger.error("Device not found.  Unable to connect from: $from")
-            return false
-        }
-        linkOpen = true
-
+        connectAddress = address
         isConnected = false
         isConnecting = true
+
+        // One link at a time: a link of before is closed before the new connect. The new job is the link of now before the
+        // old one is cancelled, so the end of the old one does not reset the new connection.
+        val before = linkJob
+        val job = appScope.launch(start = CoroutineStart.LAZY) {
+            before?.join()
+            runLink(device, from)
+        }
+        linkJob = job
+        writes = null
+        before?.cancel()
+        job.start()
         return true
     }
+
+    /**
+     * Connects to [device], turns on the pump's notifications and runs the link until it ends: what the pump sends goes to
+     * [onAnswer], what is written goes out in order. However the link ends - lost, closed or this job cancelled -
+     * [linkEnded] follows.
+     */
+    private suspend fun runLink(device: DeviceId, from: String) {
+        val self = currentCoroutineContext()[Job]
+        var current: BleLink? = null
+        val requests = Channel<ByteArray>(Channel.UNLIMITED)
+        try {
+            current = when (val result = central.connect(device)) {
+                is BleResult.Ok     -> result.value
+                is BleResult.Failed -> {
+                    aapsLogger.error(LTag.PUMPBTCOMM, "Connect failed from $from: ${result.failure}")
+                    return
+                }
+            }
+            if (!current.services.has(DiaconnGatt.NOTIFY) || !current.services.has(DiaconnGatt.WRITE)) {
+                aapsLogger.error(LTag.PUMPBTCOMM, "Not a Diaconn G8: its characteristics are missing")
+                return
+            }
+            if (!linkUp(self, requests)) return
+            val up = current
+            coroutineScope {
+                // What comes on an old link once a newer connection has started is not for that connection
+                launch { up.incoming.collect { if (it.characteristic == DiaconnGatt.NOTIFY && linkJob === self) onAnswer(it.data) } }
+                launch {
+                    for (request in requests) {
+                        delay(WRITE_DELAY)
+                        val result = up.write(DiaconnGatt.WRITE, request, WriteType.WITHOUT_RESPONSE)
+                        if (result is BleResult.Failed) aapsLogger.error(LTag.PUMPBTCOMM, "Write failed: ${result.failure}")
+                    }
+                }
+                // Notifications, as version 1 turned on: the default would take indications where the pump offers them.
+                when (val subscribed = up.subscribe(DiaconnGatt.NOTIFY, Subscription.NOTIFY)) {
+                    is BleResult.Ok     -> {
+                        delay(NOTIFICATIONS_ON_WAIT)
+                        onNotificationsOn(self)
+                    }
+
+                    is BleResult.Failed -> {
+                        aapsLogger.error(LTag.PUMPBTCOMM, "Notifications not turned on: ${subscribed.failure}")
+                        up.close()
+                    }
+                }
+                up.state.first { it != LinkState.Up }
+                coroutineContext.cancelChildren()
+            }
+        } finally {
+            requests.close()
+            withContext(NonCancellable) { current?.close() }
+            linkEnded(self)
+        }
+    }
+
+    /** The link of [job] is up: what is written from now on goes out on it. False when a newer connection has started. */
+    @Synchronized
+    private fun linkUp(job: Job?, requests: Channel<ByteArray>): Boolean {
+        if (linkJob !== job) return false
+        writes = requests
+        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTED))
+        return true
+    }
+
+    /** The pump can send to us on the link of [job]: AAPS takes it as connected. Not for an old link. */
+    @Synchronized
+    private fun onNotificationsOn(job: Job?) {
+        if (linkJob !== job) return
+        isConnected = true
+        isConnecting = false
+    }
+
+    /**
+     * The link of [job] ended - lost, closed, or a connect that did not come up - and AAPS takes the pump as
+     * disconnected. Unless a newer connection has started meanwhile: its state is not this link's to reset. Checked
+     * under the lock that [connect] holds while it starts the newer one.
+     */
+    @Synchronized
+    private fun linkEnded(job: Job?) {
+        if (linkJob !== job) {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "An older link ended")
+            return
+        }
+        writes = null
+        isConnected = false
+        isConnecting = false
+        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
+        aapsLogger.debug(LTag.PUMPBTCOMM, "Device was disconnected $connectAddress")
+    }
+
+    /** The bond state now. A device the phone cannot use (no Bluetooth, not an address) counts as not bonded. */
+    private fun bondStateNow(bonding: BleBonding, device: DeviceId): BondState =
+        try {
+            runBlocking { bonding.bondState(device).first() }
+        } catch (e: BleException) {
+            aapsLogger.error(LTag.PUMPBTCOMM, "Bond state of ${device.value} not known: ${e.failure}")
+            BondState.NONE
+        }
 
     @Synchronized
     fun stopConnecting() {
         isConnecting = false
     }
 
+    // No permission check: closing a link of the central needs none.
     @Synchronized
     fun disconnect(from: String) {
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            aapsLogger.error(LTag.PUMPBTCOMM, "missing permission: $from")
-            return
-        }
         aapsLogger.debug(LTag.PUMPBTCOMM, "disconnect from: $from")
-        if (!linkOpen) {
+        val job = linkJob
+        if (job == null || !job.isActive) {
             aapsLogger.error("disconnect is not possible: no link")
             isConnected = false
             return
         }
-        bleTransport.gatt.disconnect()
+        // Ends the link, or a connect still running: runLink closes the link, and linkEnded resets the rest. (Version 1
+        // waited 2 s here for the Android stack; the central waits for the old link to be down before the next connect.)
+        job.cancel()
         isConnected = false
-        SystemClock.sleep(2000)
-    }
-
-    @Synchronized
-    fun close() {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "BluetoothAdapter close")
-        bleTransport.gatt.close()
-        linkOpen = false
     }
 
     // An answer or a report from the pump.
     private fun onAnswer(data: ByteArray) {
         aapsLogger.debug(LTag.PUMPBTCOMM, "(answer) onCharacteristicChanged: " + DiaconnG8Packet.toHex(data))
-        // Android drops an exception thrown here and logs it only as a warning of its own, so it is logged here.
+        // An exception here would end the link: it is logged, and the link goes on.
         try {
             // handle the big log answer.
             if (data[1] == 0xb2.toByte()) {
@@ -187,21 +296,6 @@ class BLECommonService internal constructor(
         }
     }
 
-    @Synchronized
-    private fun onConnectionStateChangeSynchronized(connected: Boolean) {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "onConnectionStateChange connected : $connected")
-        if (connected) {
-            bleTransport.gatt.discoverServices()
-            rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTED))
-        } else {
-            close()
-            isConnected = false
-            isConnecting = false
-            rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
-            aapsLogger.debug(LTag.PUMPBTCOMM, "Device was disconnected $connectDeviceName") //Device was disconnected
-        }
-    }
-
     // the rest of packets
     /** Sends [message] to the pump and waits for its answer, at most [waitMillis]. */
     fun sendMessage(message: DiaconnG8Packet, waitMillis: Long) {
@@ -213,7 +307,8 @@ class BLECommonService internal constructor(
         val bytes = message.encode(sequence)
         processedMessageByte = bytes
 
-        if (!linkOpen) {
+        val requests = writes
+        if (requests == null) {
             aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> IGNORING (NOT CONNECTED) " + message.friendlyName)
             return
         }
@@ -224,7 +319,8 @@ class BLECommonService internal constructor(
             if (mSendQueue.size > 10) mSendQueue.clear()
             mSendQueue.add(bytes)
         }
-        bleTransport.gatt.writeCharacteristic(bytes)
+        // Written in order after what is queued before, by the writer of the link
+        if (requests.trySend(bytes).isFailure) aapsLogger.warn(LTag.PUMPBTCOMM, "The link ended, " + message.friendlyName + " not sent")
 
         // Waits until the answer is in, at most waitMillis. The answer wakes this request in processResponseMessage. It woke
         // only the answer packet, so each request waited its whole time: 5 s a message, a status read 41 s on a real G8
@@ -344,4 +440,22 @@ class BLECommonService internal constructor(
     private fun raiseReport(report: DiaconnG8Packet, kind: DiaconnAlertKind, grade: Int, process: Int) =
         if (report.failed) diaconnAlerts.report(kind, DiaconnAlertKind.GRADE_CRITICAL, DiaconnAlertKind.PROCESS_STOP)
         else diaconnAlerts.report(kind, grade, process)
+
+    private companion object {
+
+        /**
+         * The wait before each request is written, as the version 1 transport had it. Not known whether the pump needs it;
+         * kept so the move to version 2 does not change the timing the pump was tested with.
+         */
+        val WRITE_DELAY = 50.milliseconds
+
+        /**
+         * The wait after the notifications are on, before the pump counts as connected, as version 1 had it. Not known
+         * whether the pump needs it.
+         */
+        val NOTIFICATIONS_ON_WAIT = 1600.milliseconds
+
+        /** How long the wait for a bond may take. The connect does not wait for it: the queue connects again. */
+        val BOND_TIMEOUT = 60.seconds
+    }
 }

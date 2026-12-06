@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
@@ -14,7 +15,7 @@ import app.aaps.pump.diaconn.compose.DiaconnOverviewViewModel
 import app.aaps.pump.diaconn.compose.DiaconnPairStep
 import app.aaps.pump.diaconn.compose.DiaconnPairWizardViewModel
 import app.aaps.pump.diaconn.di.DiaconnAccessors
-import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
+import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
 
@@ -34,7 +35,9 @@ class DiaconnPumpUnderTest : PumpUnderTest {
     private val accessors get() = testGraphs.rootGraph as DiaconnAccessors
 
     override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.diaconnBleTransport as? DiaconnEmulatorBleTransport) { "The Diaconn emulator is not active" }
+        checkNotNull((accessors.diaconnCentral as? EmulatedBleCentral)?.devices?.singleOrNull() as? DiaconnEmulatorPeripheral) {
+            "The Diaconn emulator is not active"
+        }
 
     /** The driver talks to the pump through its service, which Android binds a moment after the plugin start. */
     override fun awaitStarted(scenario: PumpScenario) {

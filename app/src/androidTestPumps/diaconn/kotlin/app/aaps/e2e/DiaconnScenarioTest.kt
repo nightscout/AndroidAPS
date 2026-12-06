@@ -7,7 +7,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.diaconn.alerts.DiaconnAlertKind
-import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
+import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpState
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.runBlocking
@@ -24,7 +24,7 @@ class DiaconnScenarioTest : AbstractPumpScenarioTest() {
 
     override fun pumpUnderTest(): PumpUnderTest = DiaconnPumpUnderTest()
 
-    private val pumpState: DiaconnPumpState get() = (scenario.control as DiaconnEmulatorBleTransport).pumpState
+    private val pumpState: DiaconnPumpState get() = (scenario.control as DiaconnEmulatorPeripheral).pumpState
 
     @Ignore("The report a real G8 sends for an empty reservoir was never seen, so the emulator does not send one")
     @Test

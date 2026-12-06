@@ -846,7 +846,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         } else state.nextLogNumber = number + 1
     }
 
-    // --- Hooks for tests, see DiaconnEmulatorBleTransport ---
+    // --- Hooks for tests, see DiaconnPumpSide ---
 
     /** The next [command] never reaches the pump. */
     fun loseCommand(command: EmulatedCommand): Boolean = synchronized(state) { lostCommands.add(command) }

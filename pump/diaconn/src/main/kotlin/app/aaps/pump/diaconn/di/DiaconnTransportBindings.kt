@@ -5,24 +5,17 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
-import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
-import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
 import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.emulator.DiaconnPumpSide
-import app.aaps.pump.diaconn.service.DiaconnBleTransportImpl
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
-
-/** The version 1 Bluetooth link of the Diaconn G8. Goes when the driver talks through [DiaconnCentral]. */
-@Qualifier
-annotation class DiaconnBle
 
 /**
  * The Bluetooth central the Diaconn G8 driver talks through (version 2): the phone's, or an emulated one that holds the
@@ -31,10 +24,7 @@ annotation class DiaconnBle
 @Qualifier
 annotation class DiaconnCentral
 
-/**
- * The emulated Diaconn G8 of this run, or none when the real one is used: the pump, and the emulated central it is on.
- * While the driver moves to version 2, the version 1 transport drives the same pump.
- */
+/** The emulated Diaconn G8 of this run, or none when the real one is used: the pump, and the emulated central it is on. */
 class DiaconnEmulation(val pumpSide: DiaconnPumpSide?, aapsLogger: AAPSLogger) {
 
     /** The emulated pump is bonded, as it always was. */
@@ -42,8 +32,8 @@ class DiaconnEmulation(val pumpSide: DiaconnPumpSide?, aapsLogger: AAPSLogger) {
 }
 
 /**
- * Picks the Diaconn G8 radio: the in-tree emulator when the `emulate_diaconn` option is on, otherwise the real
- * Bluetooth. The choice is read once, when the graph is built.
+ * Picks the Diaconn G8 central: one that holds the in-tree emulator when the `emulate_diaconn` option is on, otherwise
+ * the phone's. The choice is read once, when the graph is built.
  */
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -60,12 +50,6 @@ object DiaconnTransportBindings {
         } else {
             DiaconnEmulation(null, aapsLogger)
         }
-
-    @Provides
-    @SingleIn(AppScope::class)
-    @DiaconnBle
-    fun provideBleTransport(emulation: DiaconnEmulation, diaconnBleTransportImpl: DiaconnBleTransportImpl): BleTransport =
-        emulation.pumpSide?.let { DiaconnEmulatorBleTransport(it) } ?: diaconnBleTransportImpl
 
     @Provides
     @SingleIn(AppScope::class)
