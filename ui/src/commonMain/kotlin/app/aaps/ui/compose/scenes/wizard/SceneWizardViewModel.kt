@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.scenes.SceneStore
 import app.aaps.core.interfaces.tempTargets.toTTPresets
+import app.aaps.core.interfaces.tempTargets.withPresetValue
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.keys.StringNonKey
@@ -174,7 +175,7 @@ class SceneWizardViewModel(
         // Determine default TT action: use user's preset matching the template reason, or null (no pre-selection)
         val templateTt = template.defaultActions.filterIsInstance<SceneAction.TempTarget>().firstOrNull()
         val matchingPreset = templateTt?.let { tt -> ttPresets.firstOrNull { it.reason == tt.reason } }
-        val ttAction = matchingPreset?.let { SceneAction.TempTarget(reason = it.reason, targetMgdl = it.targetValue) }
+        val ttAction = matchingPreset?.let { SceneAction.TempTarget(reason = it.reason, targetMgdl = it.targetValue, presetId = it.id) }
 
         val carePortalAction = template.defaultActions.filterIsInstance<SceneAction.CarePortalEvent>().firstOrNull()
             ?: SceneAction.CarePortalEvent(type = TE.Type.EXERCISE)
@@ -295,7 +296,9 @@ class SceneWizardViewModel(
 
         val actions = buildList {
             if (s.profileEnabled) add(s.profileAction)
-            if (s.ttEnabled && s.ttAction != null) add(s.ttAction)
+            // Stored with the value the preset has now: it is what the scene falls back to if the preset is
+            // deleted later. A scene from before the link existed gets its preset id here too.
+            if (s.ttEnabled && s.ttAction != null) add(s.ttAction.withPresetValue(ttPresets))
             if (s.smbEnabled) add(s.smbAction)
             if (s.runningModeEnabled) add(s.runningModeAction)
             if (s.carePortalEnabled) add(s.carePortalAction)

@@ -33,6 +33,8 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.tempTargets.ttPresets
+import app.aaps.core.interfaces.tempTargets.withPresetValue
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.keys.BooleanKey
@@ -141,15 +143,30 @@ class SceneExecutor(
      */
     suspend fun prepareScene(scene: Scene, durationMinutes: Int?, owner: String? = null): MasterActionExecutor.PrepareResult {
         validateActivation(scene)?.let { return MasterActionExecutor.PrepareResult.Error(it) }
-        val effective = durationMinutes ?: scene.defaultDurationMinutes
+        // Read the preset once, here. The lines the user confirms and the scene parked for the commit then
+        // carry the same target, also when the preset is edited between the two steps.
+        val current = scene.withPresetValues()
+        val effective = durationMinutes ?: current.defaultDurationMinutes
         val bolusId = dateUtil.now()
         // Trim abandoned parks (user cancelled / app killed) so a stale prepare can't be committed minutes later.
         pendingScenes.evictParkedBefore(bolusId - PARK_TTL_MS)
-        pendingScenes.park(bolusId, ParkedScene(scene, effective, bolusId, owner))
+        pendingScenes.park(bolusId, ParkedScene(current, effective, bolusId, owner))
         return MasterActionExecutor.PrepareResult.Preview(
             insulin = 0.0, carbs = 0, bolusId = bolusId,
-            lines = buildSceneLines(scene, effective), advisorApplies = false, advisorLines = emptyList()
+            lines = buildSceneLines(current, effective), advisorApplies = false, advisorLines = emptyList()
         )
+    }
+
+    /**
+     * The scene with the target its temp target preset has now (#5706). The scene stores a target too, but
+     * that is only the last value it saw: the preset wins while it exists.
+     *
+     * The presets are read only for a scene that sets a temp target.
+     */
+    private fun Scene.withPresetValues(): Scene {
+        if (actions.none { it is SceneAction.TempTarget }) return this
+        val presets = preferences.ttPresets()
+        return copy(actions = actions.map { if (it is SceneAction.TempTarget) it.withPresetValue(presets) else it })
     }
 
     /**
@@ -159,7 +176,8 @@ class SceneExecutor(
      */
     suspend fun commitScene(bolusId: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String? = null): MasterActionExecutor.ConfirmResult {
         val parked = pendingScenes.takeFor(bolusId, owner) ?: return MasterActionExecutor.ConfirmResult.NoPending
-        val result = activate(parked.scene, parked.durationMinutes)
+        // The parked scene already has the target the user confirmed, so the preset is not read again.
+        val result = activateAsGiven(parked.scene, parked.durationMinutes)
         if (!result.success) onError(MasterActionExecutor.Failure(result.errorMessage ?: rh.gs(CoreUiStrings.scene_some_actions_failed)))
         return MasterActionExecutor.ConfirmResult.Delivered
     }
@@ -196,7 +214,11 @@ class SceneExecutor(
      * @param durationMinutes Override duration in minutes (0 = indefinite)
      * @return Result of the execution
      */
-    suspend fun activate(scene: Scene, durationMinutes: Int = scene.defaultDurationMinutes): SceneExecutionResult {
+    suspend fun activate(scene: Scene, durationMinutes: Int = scene.defaultDurationMinutes): SceneExecutionResult =
+        activateAsGiven(scene.withPresetValues(), durationMinutes)
+
+    /** [activate] for a scene whose temp target is already the one to set: no preset is read here. */
+    private suspend fun activateAsGiven(scene: Scene, durationMinutes: Int): SceneExecutionResult {
 
         // Defensive precondition gate — covers automation rules and races
         // where UI state lagged behind reality. UI normally disables the entry

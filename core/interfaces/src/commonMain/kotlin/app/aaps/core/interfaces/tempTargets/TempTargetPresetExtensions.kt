@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.tempTargets
 
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.keys.StringNonKey
@@ -17,8 +18,8 @@ import kotlinx.serialization.json.put
 
 /**
  * Parse JSON string into a list of TTPreset.
- * Note: nameRes is NOT set here — it depends on core:ui R strings.
- * Use [withNameRes] to set nameRes for display purposes.
+ * Note: the display name is NOT set here — it depends on core:ui strings.
+ * Use `withDisplayName` in the ui module to set it for display purposes.
  * @return List of TTPreset objects, or empty list if parsing fails
  */
 fun String.toTTPresets(): List<TTPreset> {
@@ -85,6 +86,29 @@ fun Preferences.ttTargetMgdl(reason: TT.Reason): Double =
 fun Preferences.ttDurationMinutes(reason: TT.Reason): Int =
     ttPresets().firstOrNull { it.reason == reason }?.let { (it.duration / 60_000).toInt() }
         ?: defaultTTDurationMinutes(reason)
+
+/**
+ * The preset this scene action is linked to, or null when there is none.
+ *
+ * A scene saved before the link existed has no preset id. Its reason still names the preset when the
+ * reason is activity, eating soon or hypo: there is one fixed preset for each, and it cannot be
+ * deleted. A custom preset cannot be found this way, because all custom presets share one reason.
+ * Such a scene stays on its stored value until the user picks the preset again.
+ */
+fun SceneAction.TempTarget.linkedPreset(presets: List<TTPreset>): TTPreset? =
+    if (presetId != null) presets.firstOrNull { it.id == presetId }
+    else presets.firstOrNull { !it.isDeletable && it.reason == reason }
+
+/**
+ * This action with the value its preset has now. The action comes back unchanged when it has no
+ * preset, or the preset was deleted - the stored value is then the best one there is.
+ *
+ * The editor, the confirmation and the run all read the target through here, so they cannot disagree.
+ */
+fun SceneAction.TempTarget.withPresetValue(presets: List<TTPreset>): SceneAction.TempTarget {
+    val preset = linkedPreset(presets) ?: return this
+    return copy(reason = preset.reason, targetMgdl = preset.targetValue, presetId = preset.id)
+}
 
 private fun defaultTTTargetMgdl(reason: TT.Reason): Double = when (reason) {
     TT.Reason.EATING_SOON  -> Constants.DEFAULT_TT_EATING_SOON_TARGET

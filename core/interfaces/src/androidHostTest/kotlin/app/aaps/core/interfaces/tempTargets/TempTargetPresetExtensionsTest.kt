@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.tempTargets
 
+import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import com.google.common.truth.Truth.assertThat
@@ -90,5 +91,73 @@ class TempTargetPresetExtensionsTest {
         val json = listOf(presets[1]).toJson()
 
         assertThat(json).doesNotContain("name")
+    }
+
+    // --- Scene action linked to a preset (#5706) ---
+
+    /** The list a real install has: the three fixed presets and two custom ones that share a reason. */
+    private val installed = listOf(
+        TTPreset(id = "eatingsoon", reason = TT.Reason.EATING_SOON, targetValue = 90.0, duration = 2_700_000L, isDeletable = false),
+        TTPreset(id = "activity", reason = TT.Reason.ACTIVITY, targetValue = 140.0, duration = 5_400_000L, isDeletable = false),
+        TTPreset(id = "hypo", reason = TT.Reason.HYPOGLYCEMIA, targetValue = 160.0, duration = 3_600_000L, isDeletable = false),
+        TTPreset(id = "c1", name = "Football", reason = TT.Reason.CUSTOM, targetValue = 150.0, duration = 3_600_000L, isDeletable = true),
+        TTPreset(id = "c2", name = "Sleep", reason = TT.Reason.CUSTOM, targetValue = 110.0, duration = 3_600_000L, isDeletable = true)
+    )
+
+    /** The bug: the preset was lowered after the scene was saved, and the scene kept the old value. */
+    @Test
+    fun `a linked scene action takes the value its preset has now`() {
+        val saved = SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 126.0, presetId = "activity")
+
+        val now = saved.withPresetValue(installed)
+
+        assertThat(now.targetMgdl).isEqualTo(140.0)
+        assertThat(now.presetId).isEqualTo("activity")
+    }
+
+    /** Custom presets share one reason, so only the id can tell them apart. */
+    @Test
+    fun `a custom preset is found by its id and not by its reason`() {
+        val saved = SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 100.0, presetId = "c2")
+
+        assertThat(saved.linkedPreset(installed)?.id).isEqualTo("c2")
+        assertThat(saved.withPresetValue(installed).targetMgdl).isEqualTo(110.0)
+    }
+
+    /** A deleted preset must not stop the scene or change its target: the stored value is used. */
+    @Test
+    fun `a scene action whose preset was deleted keeps its stored value`() {
+        val saved = SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 100.0, presetId = "gone")
+
+        assertThat(saved.linkedPreset(installed)).isNull()
+        assertThat(saved.withPresetValue(installed)).isEqualTo(saved)
+    }
+
+    /** A scene from before the link existed. The fixed presets are one per reason, so the reason is enough. */
+    @Test
+    fun `a scene action without an id is linked to the fixed preset of its reason`() {
+        val saved = SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 126.0)
+
+        val now = saved.withPresetValue(installed)
+
+        assertThat(now.targetMgdl).isEqualTo(140.0)
+        assertThat(now.presetId).isEqualTo("activity")
+    }
+
+    /** Which custom preset an old scene meant cannot be known, so nothing is guessed. */
+    @Test
+    fun `a scene action without an id and with a custom reason is not linked`() {
+        val saved = SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 150.0)
+
+        assertThat(saved.linkedPreset(installed)).isNull()
+        assertThat(saved.withPresetValue(installed)).isEqualTo(saved)
+    }
+
+    /** An unreadable preset list reads as empty. The scene then runs on its stored value. */
+    @Test
+    fun `with no presets a scene action keeps its stored value`() {
+        val saved = SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 126.0, presetId = "activity")
+
+        assertThat(saved.withPresetValue(emptyList())).isEqualTo(saved)
     }
 }

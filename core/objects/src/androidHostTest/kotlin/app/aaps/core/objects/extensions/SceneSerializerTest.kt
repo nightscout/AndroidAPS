@@ -192,6 +192,56 @@ class SceneSerializerTest : TestBase() {
         }
     }
 
+    // #5706: the scene is linked to its temp target preset by id, so the id has to survive a save.
+    @Test
+    fun tempTarget_presetId_roundTrip() {
+        val scene = Scene(
+            id = "s1",
+            name = "Exercise",
+            actions = listOf(SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 140.0, presetId = "preset-1"))
+        )
+
+        val tt = listOf(scene).toJson().toScenes().single().actions.single() as SceneAction.TempTarget
+
+        assertThat(tt.presetId).isEqualTo("preset-1")
+        assertThat(tt.targetMgdl).isEqualTo(140.0)
+    }
+
+    // What every scene saved before the link existed looks like. It must still read, and without a link.
+    @Test
+    fun tempTarget_missingPresetId_readsAsNotLinked() {
+        val json = JSONArray().apply {
+            put(JSONObject().apply {
+                put("id", "legacy")
+                put("name", "Legacy")
+                put("actions", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("type", "temp_target")
+                        put("reason", TT.Reason.ACTIVITY.text)
+                        put("targetMgdl", 140.0)
+                    })
+                })
+            })
+        }.toString()
+
+        val tt = json.toScenes().single().actions.single() as SceneAction.TempTarget
+
+        assertThat(tt.presetId).isNull()
+        assertThat(tt.reason).isEqualTo(TT.Reason.ACTIVITY)
+        assertThat(tt.targetMgdl).isEqualTo(140.0)
+    }
+
+    @Test
+    fun tempTarget_withoutPresetId_writesNoPresetId() {
+        val scene = Scene(
+            id = "s1",
+            name = "Exercise",
+            actions = listOf(SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0))
+        )
+
+        assertThat(listOf(scene).toJson()).doesNotContain("presetId")
+    }
+
     @Test
     fun loopMode_allModes_roundTrip() {
         for (mode in RM.Mode.entries) {

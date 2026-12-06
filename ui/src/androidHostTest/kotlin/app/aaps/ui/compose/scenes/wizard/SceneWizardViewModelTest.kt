@@ -3,9 +3,12 @@ package app.aaps.ui.compose.scenes.wizard
 import androidx.lifecycle.SavedStateHandle
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.model.TT
+import app.aaps.core.data.model.TTPreset
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.scenes.SceneStore
+import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.keys.StringNonKey
@@ -24,6 +27,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -197,5 +202,66 @@ internal class SceneWizardViewModelTest {
 
         assertThat(edit.progress(edit.state.value)).isEqualTo(SceneWizardViewModel.Progress(step = 0, total = 8))
         assertThat(edit.progressOn(SceneWizardViewModel.STEP_NAME_ICON)).isEqualTo(SceneWizardViewModel.Progress(step = 7, total = 8))
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Temp target linked to a preset (#5706). The scene kept a copy of the preset's value, so a later
+    // edit of the preset never reached the scene.
+    // ---------------------------------------------------------------------------------------------
+
+    private fun activityPresetIs(targetMgdl: Double) {
+        val presets = listOf(
+            TTPreset(id = "activity", reason = TT.Reason.ACTIVITY, targetValue = targetMgdl, duration = 5_400_000L, isDeletable = false)
+        )
+        whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn(presets.toJson())
+    }
+
+    private fun editorFor(scene: Scene): SceneWizardViewModel {
+        whenever(sceneRepository.getScene(scene.id)).thenReturn(scene)
+        return SceneWizardViewModel(
+            SavedStateHandle(mapOf("sceneId" to scene.id)), sceneRepository, profileRepository, profileUtil,
+            preferences, translator, dateUtil, generatedTextResolver()
+        )
+    }
+
+    private fun savedTempTarget(): SceneAction.TempTarget {
+        val captor = argumentCaptor<Scene>()
+        verify(sceneRepository).saveScene(captor.capture())
+        return captor.firstValue.actions.filterIsInstance<SceneAction.TempTarget>().single()
+    }
+
+    @Test
+    fun `a scene from a template is linked to the preset of that reason`() {
+        activityPresetIs(150.0)
+
+        sut.selectTemplate(SceneTemplate.EXERCISE)
+
+        assertThat(sut.state.value.ttAction)
+            .isEqualTo(SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 150.0, presetId = "activity"))
+    }
+
+    // A scene from before the link existed: saving it writes the link, and the value the preset has now.
+    @Test
+    fun `saving an old scene links it to its fixed preset`() {
+        activityPresetIs(150.0)
+        val edit = editorFor(
+            Scene(id = "s1", name = "Bike", actions = listOf(SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 126.0)))
+        )
+
+        assertThat(edit.save()).isTrue()
+
+        assertThat(savedTempTarget())
+            .isEqualTo(SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 150.0, presetId = "activity"))
+    }
+
+    // Saving must not drop the target of a scene whose preset is gone, or change it to something else.
+    @Test
+    fun `saving a scene whose preset was deleted keeps its stored target`() {
+        val orphan = SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 126.0, presetId = "gone")
+        val edit = editorFor(Scene(id = "s1", name = "Bike", actions = listOf(orphan)))
+
+        assertThat(edit.save()).isTrue()
+
+        assertThat(savedTempTarget()).isEqualTo(orphan)
     }
 }
