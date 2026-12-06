@@ -1,18 +1,20 @@
 package app.aaps.pump.diaconn.emulator
 
-import java.io.Serializable
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * All a Diaconn G8 holds. Plain fields, so a test can set up any pump before it starts. [DiaconnPumpEmulator] changes it
- * only while it holds the lock of this object.
+ * only while it holds its lock (`DiaconnPumpEmulator.lock`).
  *
- * Java serialization of this object is the saved emulator (`DiaconnPumpEmulator.saveState`), with the bolus that runs.
+ * Its JSON is the saved emulator (`DiaconnPumpEmulator.saveState`), with the bolus that runs.
  */
-class DiaconnPumpState : Serializable {
+@Serializable
+class DiaconnPumpState {
 
     // Who the pump is. Real G8 (2026-11-11), SerialNum answer: '1', '1', 2020-06-09, lot 1, serial 64004, fw 2.50.
 
@@ -50,7 +52,7 @@ class DiaconnPumpState : Serializable {
     var clockNeverSet: Boolean = false
 
     /** When the pump was switched on, for a clock that was never set. */
-    var poweredOnAt: Long = System.currentTimeMillis()
+    var poweredOnAt: Long = Clock.System.now().toEpochMilliseconds()
 
     // Insulin, battery and limits.
 
@@ -159,8 +161,6 @@ class DiaconnPumpState : Serializable {
 
     companion object {
 
-        private const val serialVersionUID = 1L
-
         /** Serial numbers for emulated pumps. Not 64004, the real G8 whose answers these tests copy. */
         private val EMULATED_SERIALS = 10000..19999
 
@@ -175,8 +175,9 @@ class DiaconnPumpState : Serializable {
          * UNVERIFIED: that the first record of a new pump is a reset before shipment, and its values.
          */
         fun newPump(): DiaconnPumpState = DiaconnPumpState().apply {
-            val clock = LocalDateTime.ofInstant(Instant.ofEpochMilli(poweredOnAt / 1000 * 1000), ZoneId.systemDefault())
-            val record = DiaconnLog.record(clock.toEpochSecond(ZoneOffset.UTC), DiaconnLog.RESET_SYS) {
+            // The wall clock of the pump, written as if it were UTC (see DiaconnLog)
+            val clock = Instant.fromEpochMilliseconds(poweredOnAt / 1000 * 1000).toLocalDateTime(TimeZone.currentSystemDefault())
+            val record = DiaconnLog.record(clock.toInstant(TimeZone.UTC).epochSeconds, DiaconnLog.RESET_SYS) {
                 u8(battery).u8(RESET_BEFORE_SHIPMENT).u16(0).u16(0)
             }
             log.add(LogRecord(0, wrappingCount, record))
@@ -190,6 +191,7 @@ class DiaconnPumpState : Serializable {
  * @param stopAtHundredths the pump stops it there by itself, as at an occlusion, or null
  * @param logSeconds the time of its log record, see [DiaconnLog]
  */
+@Serializable
 class RunningBolus(
     val setHundredths: Int,
     val confirmedAt: Long,
@@ -197,7 +199,7 @@ class RunningBolus(
     val msPerHundredth: Long,
     val stopAtHundredths: Int?,
     val logSeconds: Long
-) : Serializable {
+) {
 
     var givenHundredths: Int = 0
 
@@ -211,42 +213,23 @@ class RunningBolus(
     }
 
     val endsAt: Long get() = confirmedAt + startDelayMs + targetHundredths * msPerHundredth
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
 }
 
 /** An extended (square) bolus of [amountHundredths] over [minutes], from [startedAt]. */
-class RunningExtendedBolus(val amountHundredths: Int, val minutes: Int, val startedAt: Long) : Serializable {
+@Serializable
+class RunningExtendedBolus(val amountHundredths: Int, val minutes: Int, val startedAt: Long) {
 
     val endsAt: Long get() = startedAt + minutes * 60_000L
 
     /** What is given by [now], in 0.01 U. */
     fun givenHundredths(now: Long): Int =
         (amountHundredths.toLong() * (now - startedAt).coerceIn(0, minutes * 60_000L) / (minutes * 60_000L)).toInt()
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
 }
 
 /** A bolus for the status answers: kind (2 snack, 3 square), time as in the log, amount in 0.01 U. */
-class RecentBolus(val kind: Int, val logSeconds: Long, val amountHundredths: Int) : Serializable {
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
-}
+@Serializable
+class RecentBolus(val kind: Int, val logSeconds: Long, val amountHundredths: Int)
 
 /** A record of the pump log: its number 0..9999, the wrapping count it was written with, and its 12 bytes. */
-class LogRecord(val number: Int, val wrappingCount: Int, val data: ByteArray) : Serializable {
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
-}
+@Serializable
+class LogRecord(val number: Int, val wrappingCount: Int, val data: ByteArray)

@@ -1,5 +1,8 @@
 package app.aaps.pump.diaconn.emulator
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -9,22 +12,27 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedPumpState
 import app.aaps.core.interfaces.pump.emulator.EmulatedTempBasal
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.temporal.ChronoUnit
-import java.util.Random
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * A Diaconn G8 insulin pump: it answers the requests of the driver, gives insulin and keeps the pump log.
@@ -73,7 +81,10 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
     private enum class BolusEnd { DONE, USER_STOP, OCCLUSION }
 
-    // All below under the lock of state.
+    /** Held while the pump changes [state], also by a test that changes it from outside. */
+    internal val lock = AapsLock()
+
+    // All below under the lock.
     private val pending = HashMap<Int, PendingSetting>()
 
     // Settings the pump carries out a moment after the answer to their confirm.
@@ -92,22 +103,22 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
      * one, and from where.
      */
     private var ownSeq = 0x20
-    private var bolusTimer: ScheduledFuture<*>? = null
-    private val random = Random()
+    private var bolusTimer: Job? = null
+    private val random: Random = Random.Default
 
     private val lostCommands = ArrayList<EmulatedCommand>()
     private val lostAnswers = ArrayList<EmulatedCommand>()
 
     init {
         // The bolus of a restored pump goes on.
-        synchronized(state) { armBolusTimer() }
+        lock.withLock { armBolusTimer() }
     }
 
     // --- Requests ---
 
     /** The pump gets [request] from the driver. */
-    internal fun receive(request: ByteArray): Exchange = synchronized(state) {
-        val now = System.currentTimeMillis()
+    internal fun receive(request: ByteArray): Exchange = lock.withLock {
+        val now = nowMs()
         // Real G8 fw 2.50 (2026-11-11): a request that comes while the pump has yet to carry out a setting it confirmed
         // mostly waits until it is carried out, and is answered after its reports. A log status sent 0.2 s after the
         // confirm of a temp basal start was answered 1.9 s later, and a start sent right after the confirm of a stop was
@@ -129,7 +140,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     }
 
     /** A new link: a setting that was not confirmed on the old one is gone. UNVERIFIED: a real pump drops it. */
-    internal fun newLink() = synchronized(state) {
+    internal fun newLink() = lock.withLock {
         pending.clear()
         basalGroups.fill(null)
     }
@@ -241,11 +252,11 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     private fun PacketData.clock(now: Long): PacketData {
         if (state.clockNeverSet) {
             val seconds = ((now - state.poweredOnAt) / 1000).coerceAtLeast(0)
-            return u8(NEVER_SET_DATE.year - 2000).u8(NEVER_SET_DATE.monthValue).u8(NEVER_SET_DATE.dayOfMonth).u8(0)
+            return u8(NEVER_SET_DATE.year - 2000).u8(NEVER_SET_DATE.month.number).u8(NEVER_SET_DATE.day).u8(0)
                 .u8((seconds / 60).toInt()).u8((seconds % 60).toInt())
         }
         val time = pumpLocal(now)
-        return u8(time.year - 2000).u8(time.monthValue).u8(time.dayOfMonth).u8(time.hour).u8(time.minute).u8(time.second)
+        return u8(time.year - 2000).u8(time.month.number).u8(time.day).u8(time.hour).u8(time.minute).u8(time.second)
     }
 
     /** Bytes 5..46 of both main info answers. */
@@ -344,7 +355,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         val setting = parseSetting(request, now) ?: return result(msgType, seq, PROTOCOL_ERROR)
         val refusal = setting.refusal()
         if (refusal != OK) {
-            log("setting 0x%02x refused with %d".format(msgType, refusal))
+            log("setting 0x${hex(msgType)} refused with $refusal")
             return result(msgType, seq, refusal)
         }
         pending[msgType] = setting
@@ -361,12 +372,12 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         val setting = pending.remove(target)
         if (setting == null || setting.otp != otp) {
             // UNVERIFIED: the code for a confirm with no setting waiting; 10 is the code for an OTP that does not match.
-            log("confirm of 0x%02x with OTP %d: no setting waits for it".format(target, otp))
+            log("confirm of 0x${hex(target)} with OTP $otp: no setting waits for it")
             return result(APP_CONFIRM_SETTING, seq, OTP_MISMATCH)
         }
         val refusal = setting.refusal().takeIf { it != OK } ?: setting.confirmRefusal()
         if (refusal != OK) {
-            log("confirm of 0x%02x refused with %d".format(target, refusal))
+            log("confirm of 0x${hex(target)} refused with $refusal")
             return result(APP_CONFIRM_SETTING, seq, refusal)
         }
         if (setting.command in CARRIED_OUT_LATER) {
@@ -380,7 +391,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
                 setting.apply(at)
             }
             // With no request in between, the pump carries it out by itself and sends its reports.
-            timer.schedule({ atNow {} }, delay, TimeUnit.MILLISECONDS)
+            schedule(delay) { atNow {} }
         } else {
             setting.apply(now)
         }
@@ -404,7 +415,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         basalReadyAt = now + if (fast) FAST_BASAL_READY_MS else REAL_BASAL_READY_MS
         val delay = if (fast) FAST_BASAL_REPORT_MS else REAL_BASAL_REPORT_MS
         delayed += DelayedSetting(now + delay, now, holdsRequests = false) { outbox += report(BASAL_SETTING_REPORT) { u8(OK) } }
-        timer.schedule({ atNow {} }, delay, TimeUnit.MILLISECONDS)
+        schedule(delay) { atNow {} }
     }
 
     private fun pendingOf(command: EmulatedCommand?, refusal: () -> Int, confirmRefusal: () -> Int = { OK }, apply: (Long) -> Unit) =
@@ -528,8 +539,9 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
      * at the confirm.
      */
     private fun timeSetting(request: ByteArray, now: Long): PendingSetting {
-        val time = runCatching { LocalDateTime.of(2000 + request.u8(4), request.u8(5), request.u8(6), request.u8(7), request.u8(8), request.u8(9)) }.getOrNull()
-        val offset = time?.let { it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() - now }
+        val time = runCatching { LocalDateTime(2000 + request.u8(4), request.u8(5), request.u8(6), request.u8(7), request.u8(8), request.u8(9)) }.getOrNull()
+        // A time that the clock skips in spring moves on by the skipped hour; one it runs twice in autumn is the first
+        val offset = time?.let { it.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() - now }
         return pendingOf(null, { if (offset == null) PARAMETER_ERROR else OK }) {
             state.clockOffsetMs = offset ?: state.clockOffsetMs
             state.clockNeverSet = false
@@ -623,13 +635,13 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
     /** Under the lock of state. The next look at the running bolus: its end, or the next progress report. */
     private fun armBolusTimer() {
-        bolusTimer?.cancel(false)
+        bolusTimer?.cancel()
         bolusTimer = null
         val bolus = state.runningBolus ?: return
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         var next = bolus.endsAt
         if (firmwareAtLeast(3, 53)) next = minOf(next, now + if (speed == EmulatorSpeed.FAST) FAST_PROGRESS_MS else REAL_PROGRESS_MS)
-        bolusTimer = timer.schedule({ onBolusTimer() }, (next - now).coerceAtLeast(1), TimeUnit.MILLISECONDS)
+        bolusTimer = schedule((next - now).coerceAtLeast(1)) { onBolusTimer() }
     }
 
     private fun onBolusTimer() = atNow {
@@ -817,22 +829,17 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     private fun patternRate(at: Long): Double = state.basalRates[pumpLocal(at).hour]
 
     /** The wall clock of the pump at phone time [at], in whole seconds. */
-    private fun pumpLocal(at: Long): LocalDateTime =
-        LocalDateTime.ofInstant(Instant.ofEpochMilli(Math.floorDiv(at + state.clockOffsetMs, 1000L) * 1000L), ZoneId.systemDefault())
+    private fun pumpLocal(at: Long): LocalDateTime = pumpLocal(at, state.clockOffsetMs, TimeZone.currentSystemDefault())
 
-    private fun nextHourStart(at: Long): Long {
-        val zone = ZoneId.systemDefault()
-        val next = LocalDateTime.ofInstant(Instant.ofEpochMilli(at + state.clockOffsetMs), zone).truncatedTo(ChronoUnit.HOURS).plusHours(1)
-        return maxOf(next.atZone(zone).toInstant().toEpochMilli() - state.clockOffsetMs, at + 1)
-    }
+    private fun nextHourStart(at: Long): Long = nextHourStart(at, state.clockOffsetMs, TimeZone.currentSystemDefault())
 
     /**
      * The time of a log record at phone time [at], see [DiaconnLog]. UNVERIFIED: a clock that was never set counts the
      * seconds since the power-on from 2025-03-19.
      */
     private fun logSeconds(at: Long): Long =
-        if (state.clockNeverSet) NEVER_SET_DATE.toEpochSecond(ZoneOffset.UTC) + (at - state.poweredOnAt).coerceAtLeast(0) / 1000
-        else pumpLocal(at).toEpochSecond(ZoneOffset.UTC)
+        if (state.clockNeverSet) NEVER_SET_DATE.toInstant(TimeZone.UTC).epochSeconds + (at - state.poweredOnAt).coerceAtLeast(0) / 1000
+        else pumpLocal(at).toInstant(TimeZone.UTC).epochSeconds
 
     // --- The log ---
 
@@ -849,10 +856,10 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     // --- Hooks for tests, see DiaconnPumpSide ---
 
     /** The next [command] never reaches the pump. */
-    fun loseCommand(command: EmulatedCommand): Boolean = synchronized(state) { lostCommands.add(command) }
+    fun loseCommand(command: EmulatedCommand): Boolean = lock.withLock { lostCommands.add(command) }
 
     /** The pump does the next [command] and its answer is lost. For a setting, the answer to its confirm is lost. */
-    fun loseAnswer(command: EmulatedCommand): Boolean = synchronized(state) { lostAnswers.add(command) }
+    fun loseAnswer(command: EmulatedCommand): Boolean = lock.withLock { lostAnswers.add(command) }
 
     /** Only the first fault can fire, so faults fire in the order the test set them. */
     private fun take(faults: MutableList<EmulatedCommand>, command: EmulatedCommand?): Boolean =
@@ -967,15 +974,15 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     fun saveState(): ByteArray = atNow {
         // A setting the pump carries out in a moment is carried out now: it is code, which is not saved.
         carryOut(delayed.toList())
-        ByteArrayOutputStream().also { bytes -> ObjectOutputStream(bytes).use { it.writeObject(state) } }.toByteArray()
+        Json.encodeToString(DiaconnPumpState.serializer(), state).encodeToByteArray()
     }
 
     // --- Helpers ---
 
     /** Brings the pump up to now, runs [block] under the lock, then sends what the pump sent meanwhile. */
     private fun <T> atNow(block: (now: Long) -> T): T {
-        val (result, reports) = synchronized(state) {
-            val now = System.currentTimeMillis()
+        val (result, reports) = lock.withLock {
+            val now = nowMs()
             settle(now)
             block(now) to drainOutbox()
         }
@@ -1012,7 +1019,9 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
     private fun log(message: String) = aapsLogger?.debug(LTag.PUMPEMULATOR, "Diaconn emulator: $message")
 
-    private fun hex(bytes: ByteArray): String = bytes.joinToString(" ") { "%02x".format(it) }
+    private fun hex(bytes: ByteArray): String = bytes.joinToString(" ") { hex(it.toInt() and 0xFF) }
+
+    private fun hex(value: Int): String = value.toString(16).padStart(2, '0')
 
     companion object {
 
@@ -1021,11 +1030,37 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
         /** The pump of [saveState], in a new process. Its bolus goes on. */
         fun restore(saved: ByteArray, aapsLogger: AAPSLogger? = null): DiaconnPumpEmulator =
-            DiaconnPumpEmulator(ObjectInputStream(ByteArrayInputStream(saved)).use { it.readObject() } as DiaconnPumpState, aapsLogger)
+            DiaconnPumpEmulator(Json.decodeFromString(DiaconnPumpState.serializer(), saved.decodeToString()), aapsLogger)
 
-        /** The times of the pump: the bolus timer and the advertisements. One daemon thread for all. */
-        internal val timer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
-            Thread(runnable, "DiaconnEmulatorPumpTimer").apply { isDaemon = true }
+        /**
+         * The times of the pump: the bolus timer and the settings it carries out later. An error in one ends only that one.
+         * On the IO threads, as the thread of its own it had: the app blocks threads of the default dispatcher while it waits
+         * for an answer of the pump, and the pump must not wait behind them.
+         */
+        private val timers = CoroutineScope(SupervisorJob() + aapsIoDispatcher + CoroutineExceptionHandler { _, _ -> })
+
+        /** Runs [block] in [delayMs]. */
+        private fun schedule(delayMs: Long, block: () -> Unit): Job = timers.launch {
+            delay(delayMs)
+            block()
+        }
+
+        /** The phone clock. */
+        internal fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+        /** The wall clock of a pump [offsetMs] ahead of the phone, at phone time [at] in [zone], in whole seconds. */
+        internal fun pumpLocal(at: Long, offsetMs: Long, zone: TimeZone): LocalDateTime =
+            Instant.fromEpochMilliseconds((at + offsetMs).floorDiv(1000L) * 1000L).toLocalDateTime(zone)
+
+        /**
+         * The phone time at which the next hour of such a pump's wall clock starts, at least 1 ms after [at]. An hour that
+         * the clock skips in spring starts when the skip ends, as `java.time` takes a local time in the gap.
+         */
+        internal fun nextHourStart(at: Long, offsetMs: Long, zone: TimeZone): Long {
+            val local = Instant.fromEpochMilliseconds(at + offsetMs).toLocalDateTime(zone)
+            val next = if (local.hour == 23) LocalDateTime(local.date.plus(1, DateTimeUnit.DAY), LocalTime(0, 0))
+            else LocalDateTime(local.date, LocalTime(local.hour + 1, 0))
+            return maxOf(next.toInstant(zone).toEpochMilliseconds() - offsetMs, at + 1)
         }
 
         /** In 0.01 U, rounded down as the pump fields are. */
@@ -1194,6 +1229,6 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         private const val MAX_SETTLE_MS = 7 * 24 * 3_600_000L
 
         /** See [DiaconnPumpState.clockNeverSet]. */
-        private val NEVER_SET_DATE: LocalDateTime = LocalDateTime.of(2025, 3, 19, 0, 0)
+        private val NEVER_SET_DATE: LocalDateTime = LocalDateTime(2025, 3, 19, 0, 0)
     }
 }

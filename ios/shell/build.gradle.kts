@@ -49,6 +49,7 @@ val migratedModules = listOf(
     ":pump:dana:common",
     ":pump:dana:danars",
     ":pump:dana:danars:emulator",
+    ":pump:diaconn:emulator",
     ":pump:virtual",
     ":shared:clientbindings",
     ":shared:impl",

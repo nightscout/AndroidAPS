@@ -1,5 +1,6 @@
 package app.aaps.pump.diaconn.emulator
 
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatedExtendedBolus
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
@@ -397,7 +398,7 @@ class DiaconnPumpEmulatorTest {
         assertThat(ask(BIG_MAIN_INFO).u8(14)).isEqualTo(1)
 
         // Ten minutes of the stop went by.
-        synchronized(state) { state.tempBasalStartedAt -= 10 * 60_000L }
+        emulator.lock.withLock { state.tempBasalStartedAt -= 10 * 60_000L }
         assertThat(emulator.suspendOnPump(false)).isTrue()
 
         assertThat(records().last().u8(4)).isEqualTo(0x44)
@@ -405,7 +406,7 @@ class DiaconnPumpEmulatorTest {
         assertThat(ask(TEMP_BASAL).u16(9)).isEqualTo(10)
 
         // Its first end goes by: the pump ends it as completed.
-        synchronized(state) { state.tempBasalStartedAt -= 25 * 60_000L }
+        emulator.lock.withLock { state.tempBasalStartedAt -= 25 * 60_000L }
         assertThat(ask(TEMP_BASAL).u8(5)).isEqualTo(2)
         val end = records().last()
         assertThat(end.u8(4)).isEqualTo(0x93)
@@ -526,7 +527,7 @@ class DiaconnPumpEmulatorTest {
 
     @Test
     fun theHoursThatWentByAreLogged() {
-        synchronized(state) { state.lastSettleAt = System.currentTimeMillis() - 2 * 3_600_000L }
+        emulator.lock.withLock { state.lastSettleAt = System.currentTimeMillis() - 2 * 3_600_000L }
 
         ask(BIG_MAIN_INFO)
 
@@ -644,11 +645,11 @@ class DiaconnPumpEmulatorTest {
         }
 
     /** The log records, oldest first, without the hourly and daily ones: an hour may end while a test runs. */
-    private fun records(): List<ByteArray> = synchronized(state) {
+    private fun records(): List<ByteArray> = emulator.lock.withLock {
         state.log.sortedBy { it.number }.map { it.data }.filter { it.u8(4) and 0x3F !in PERIODIC_KINDS }
     }
 
-    private fun allRecords(): List<ByteArray> = synchronized(state) { state.log.map { it.data } }
+    private fun allRecords(): List<ByteArray> = emulator.lock.withLock { state.log.map { it.data } }
 
     private fun awaitReport(msgType: Int): ByteArray {
         awaitTrue { reports.any { it.u8(1) == msgType } }

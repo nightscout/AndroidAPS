@@ -1,7 +1,5 @@
 package app.aaps.pump.diaconn.emulator
 
-import java.io.ByteArrayOutputStream
-
 /**
  * The framing of a Diaconn G8 packet: start byte, message type, sequence number, a "more follows" byte, the data, 0xFF
  * up to the last byte, and a CRC-8 as the last byte. All numbers are little-endian.
@@ -67,9 +65,9 @@ internal object DiaconnPacket {
 /** The data of a packet, written little-endian. */
 internal class PacketData {
 
-    private val out = ByteArrayOutputStream()
+    private val out = ArrayList<Byte>()
 
-    fun u8(value: Int): PacketData = apply { out.write(value and 0xFF) }
+    fun u8(value: Int): PacketData = apply { out.add(value.toByte()) }
     fun u16(value: Int): PacketData = apply { u8(value).u8(value shr 8) }
     fun u32(value: Long): PacketData = apply { u16((value and 0xFFFF).toInt()).u16(((value shr 16) and 0xFFFF).toInt()) }
     fun bytes(): ByteArray = out.toByteArray()
