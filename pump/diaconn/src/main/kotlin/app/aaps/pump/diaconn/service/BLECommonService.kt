@@ -8,19 +8,17 @@ import androidx.core.app.ActivityCompat
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.pump.ble.BleTransport
 import app.aaps.core.interfaces.pump.ble.BleTransportListener
 import app.aaps.core.interfaces.pump.ble.BondState
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.utils.notifyAll
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.alerts.DiaconnAlertKind
+import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.di.DiaconnBle
 import app.aaps.pump.diaconn.packet.BatteryWarningReportPacket
 import app.aaps.pump.diaconn.packet.BigLogInquirePacket
@@ -44,13 +42,12 @@ import dev.zacsweers.metro.SingleIn
 class BLECommonService internal constructor(
     private val injector: MetroMemberInjector,
     private val aapsLogger: AAPSLogger,
-    private val rh: ResourceHelper,
     private val context: Context,
     private val rxBus: RxBus,
     private val diaconnG8ResponseMessageHashTable: DiaconnG8ResponseMessageHashTable,
     private val diaconnG8SettingResponseMessageHashTable: DiaconnG8SettingResponseMessageHashTable,
     private val diaconnG8Pump: DiaconnG8Pump,
-    private val uiInteraction: UiInteraction,
+    private val diaconnAlerts: DiaconnAlerts,
     @param:DiaconnBle private val bleTransport: BleTransport
 ) {
 
@@ -265,24 +262,25 @@ class BLECommonService internal constructor(
         // handle a report that the pump sent
         if (receivedType == 3) {
             message = diaconnG8ResponseMessageHashTable.findMessage(receivedCommand)
+            // The pump's alarm reports: alerts the user answers (DiaconnAlerts).
             // injection Blocked Report
             if (message is InjectionBlockReportPacket) {
                 message.handleMessage(data)
                 diaconnG8Pump.bolusBlocked = true
-                uiInteraction.runAlarm("diaconn-injection-blocked", rh.gs(R.string.injectionblocked), rh.gs(R.string.injectionblocked), AlarmSound.BOLUS_ERROR)
+                raiseReport(message, DiaconnAlertKind.INJECTION_BLOCKED, diaconnG8Pump.injectionBlockGrade, diaconnG8Pump.injectionBlockProcess)
                 return
             }
             // battery warning report
             if (message is BatteryWarningReportPacket) {
                 message.handleMessage(data)
-                uiInteraction.runAlarm("diaconn-battery", rh.gs(R.string.needbatteryreplace), rh.gs(R.string.batterywarning), AlarmSound.BOLUS_ERROR)
+                raiseReport(message, DiaconnAlertKind.BATTERY, diaconnG8Pump.batteryWaningGrade, diaconnG8Pump.batteryWaningProcess)
                 return
             }
 
             // insulin lack warning report
             if (message is InsulinLackReportPacket) {
                 message.handleMessage(data)
-                uiInteraction.runAlarm("diaconn-insulin", rh.gs(R.string.needinsullinreplace), rh.gs(R.string.insulinlackwarning), AlarmSound.BOLUS_ERROR)
+                raiseReport(message, DiaconnAlertKind.INSULIN_LACK, diaconnG8Pump.insulinWarningGrade, diaconnG8Pump.insulinWarningProcess)
                 return
             }
 
@@ -338,4 +336,12 @@ class BLECommonService internal constructor(
             }
         } ?: aapsLogger.error("Unknown message received " + DiaconnG8Packet.toHex(data))
     }
+
+    /**
+     * Raises the alert of an alarm [report] with the [grade] and [process] it had. A report that could not be read
+     * keeps the values of an older one, so it is raised as the worst it can be: a broken field must not hide an alarm.
+     */
+    private fun raiseReport(report: DiaconnG8Packet, kind: DiaconnAlertKind, grade: Int, process: Int) =
+        if (report.failed) diaconnAlerts.report(kind, DiaconnAlertKind.GRADE_CRITICAL, DiaconnAlertKind.PROCESS_STOP)
+        else diaconnAlerts.report(kind, grade, process)
 }

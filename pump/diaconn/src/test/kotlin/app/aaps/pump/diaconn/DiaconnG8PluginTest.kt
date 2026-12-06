@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -21,6 +22,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class DiaconnG8PluginTest : TestBaseWithProfile() {
@@ -31,6 +34,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var diaconnAlerts: DiaconnAlerts
 
     lateinit var diaconnG8Pump: DiaconnG8Pump
 
@@ -48,7 +52,8 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         diaconnG8Plugin = DiaconnG8Plugin(
             aapsLogger, rh, preferences, commandQueue, rxBus, context, diaconnG8Pump,
             pumpSync, detailedBolusInfoStorage, temporaryBasalStorage, dateUtil,
-            diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), blePreCheck, mock()
+            diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), blePreCheck,
+            diaconnAlerts, mock()
         )
     }
 
@@ -164,4 +169,37 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         assertThat(result.enacted).isFalse()
     }
 
+    private fun paired(address: String) {
+        whenever(preferences.get(DiaconnStringNonKey.Address)).thenReturn(address)
+        whenever(preferences.get(DiaconnStringNonKey.Name)).thenReturn(if (address.isEmpty()) "" else "TestPump")
+        diaconnG8Plugin.changePump()
+    }
+
+    @Test
+    fun anUnpairDropsTheAlertsOfTheOldPump() {
+        paired("AA:BB:CC:DD:EE:FF")
+        paired("")
+        verify(diaconnAlerts).pumpRemoved()
+    }
+
+    @Test
+    fun anotherPumpDropsTheAlertsOfTheOldPump() {
+        paired("AA:BB:CC:DD:EE:FF")
+        paired("11:22:33:44:55:66")
+        verify(diaconnAlerts).pumpRemoved()
+    }
+
+    /** At an app start and after the same pump was paired again, the alerts of the pump stay. */
+    @Test
+    fun theSamePumpKeepsItsAlerts() {
+        paired("AA:BB:CC:DD:EE:FF")
+        paired("AA:BB:CC:DD:EE:FF")
+        verify(diaconnAlerts, never()).pumpRemoved()
+    }
+
+    @Test
+    fun aStoppedDriverLeavesNoAlert() = runBlocking<Unit> {
+        diaconnG8Plugin.onStop()
+        verify(diaconnAlerts).resolveAll()
+    }
 }

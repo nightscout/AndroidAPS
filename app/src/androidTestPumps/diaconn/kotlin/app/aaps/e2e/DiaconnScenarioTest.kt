@@ -1,9 +1,12 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.diaconn.alerts.DiaconnAlertKind
 import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
 import app.aaps.pump.diaconn.emulator.DiaconnPumpState
 import com.google.common.truth.Truth.assertWithMessage
@@ -28,9 +31,27 @@ class DiaconnScenarioTest : AbstractPumpScenarioTest() {
     override fun anEmptyReservoirRaisesAnAlarm() {
     }
 
-    @Ignore("Acceptance A1: Diaconn alarms are not pump alerts yet; it moves with acceptance v2")
+    /**
+     * Low insulin and a low battery while the pump still gives insulin: each is a warning of its own kind, not a
+     * critical alarm as an occlusion is. The emulator sends both as grade 2 with process 1 (UNVERIFIED on a real G8).
+     */
     @Test
-    override fun anOcclusionIsARingingAlert() {
+    fun lowInsulinAndALowBatteryAreWarnings() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("the pump reports low insulin").that(scenario.control.raise(EmulatedAlarm.LOW_RESERVOIR)).isTrue()
+        assertWithMessage("the pump reports a low battery").that(scenario.control.raise(EmulatedAlarm.LOW_BATTERY)).isTrue()
+        // AAPS learns of them at the latest at its next connection to the pump.
+        scenario.readStatusOnNewLink()
+        scenario.checkAlarm(DiaconnAlertKind.INSULIN_LACK)
+        scenario.checkAlarm(DiaconnAlertKind.BATTERY)
+        val severities = testGraphs.alerts.active.value.filter { it.source == DiaconnAlertKind.SOURCE }.associate { it.kind to it.severity }
+        assertWithMessage("the alerts of the pump").that(severities).containsExactly(
+            DiaconnAlertKind.INSULIN_LACK, AlertSeverity.WARNING,
+            DiaconnAlertKind.BATTERY, AlertSeverity.WARNING
+        )
+        // A notification would stay into the next test.
+        testGraphs.uiInteraction.stopAlarm("scenario end")
     }
 
     /**

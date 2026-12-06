@@ -12,6 +12,7 @@
     <string name="largetimediff">Large time difference:\nTime in pump is off by more than 1.5 hours.\nPlease adjust the time manually on the pump and make sure that reading the history from the pump does not cause unexpected behaviour.\nIf possible, remove the history from the pump before changing the time or disable the closed loop for one DIA after the last wrong history entry but minimum one DIA from now.</string>
     <string name="largetimedifftitle">Large time difference</string>
     <string name="approachingdailylimit">Approaching insulin daily limit</string>
+    <string name="diaconn_daily_total_of_max" comment="%1$.2f = insulin given today in units (U), %2$d = the most insulin the pump gives in one day, in units. Example: 23.50 U of 25 U today">%1$.2f U of %2$d U today</string>
     <string name="startingbolus">Starting bolus delivery</string>
     <string name="waitingforbolusend">Waiting for estimated bolus end</string>
     <string name="gettingbolusstatus">Getting bolus status</string>

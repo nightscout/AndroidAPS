@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
-import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.configuration.Config
@@ -14,9 +13,6 @@ import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -34,7 +30,6 @@ import app.aaps.core.interfaces.rx.events.EventAppExit
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -43,6 +38,7 @@ import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
 import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.api.DiaconnApiService
 import app.aaps.pump.diaconn.api.DiaconnLogUploader
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
@@ -119,15 +115,13 @@ class DiaconnG8Service : MetroService() {
     @Inject lateinit var dateUtil: DateUtil
     @Inject lateinit var diaconnLogUploader: DiaconnLogUploader
     @Inject lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
-    @Inject lateinit var uiInteraction: UiInteraction
-    @Inject lateinit var notificationManager: NotificationManager
+    @Inject lateinit var diaconnAlerts: DiaconnAlerts
     @Inject lateinit var pumpEnactResultProvider: () -> PumpEnactResult
     @Inject lateinit var ch: ConcentrationHelper
     @Inject lateinit var bolusProgressData: BolusProgressData
 
     private var scope: CoroutineScope? = null
     private val mBinder: IBinder = LocalBinder()
-    private var lastApproachingDailyLimit: Long = 0
 
     private var updateBolusSpeedInPump = false
 
@@ -243,7 +237,7 @@ class DiaconnG8Service : MetroService() {
             if (timeDiff != null && abs(timeDiff) > 60 * 60 * 1.5) {
                 aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds - large difference")
                 //If time-diff is very large, warn user until we can synchronize history readings properly
-                uiInteraction.runAlarm("diaconn-time-diff", rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), AlarmSound.ERROR)
+                diaconnAlerts.timeDifference(large = true)
 
                 //de-initialize pump
                 diaconnG8Pump.reset()
@@ -266,13 +260,14 @@ class DiaconnG8Service : MetroService() {
                 // Still no real time on the pump: it was not set while a temp basal ran. The pump history would get wrong
                 // times, so the user is told, as for a clock far off. With no answer to the clock read, it is only tried
                 // again at the next connection.
-                if (diaconnG8Pump.pumpClockImpossible)
-                    uiInteraction.runAlarm("diaconn-time-diff", rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), AlarmSound.ERROR)
+                if (diaconnG8Pump.pumpClockImpossible) diaconnAlerts.timeDifference(large = true)
                 diaconnG8Pump.reset()
                 rxBus.send(EventDiaconnG8NewStatus())
                 rxBus.send(EventInitializationChanged())
                 return
             }
+            // The pump clock is right, or AAPS set it: a large difference from before has ended
+            diaconnAlerts.timeDifference(large = false)
             loadHistory()
             // The pump history gives the exact times of a stop of the insulin on the pump. The status (1 = stopped) ends or
             // starts what the history did not give, as for Dana.
@@ -296,19 +291,7 @@ class DiaconnG8Service : MetroService() {
                 )
             rxBus.send(EventDiaconnG8NewStatus())
             rxBus.send(EventInitializationChanged())
-            if (diaconnG8Pump.dailyTotalUnits > diaconnG8Pump.maxDailyTotalUnits * Constants.DAILY_RESERVOIR_LIMIT_WARNING) {
-                aapsLogger.debug(LTag.PUMPCOMM, "Approaching daily limit: " + diaconnG8Pump.dailyTotalUnits + "/" + diaconnG8Pump.maxDailyTotalUnits)
-                if (System.currentTimeMillis() > lastApproachingDailyLimit + 30 * 60 * 1000) {
-                    notificationManager.post(NotificationId.APPROACHING_DAILY_LIMIT, TextRef.AndroidRes(R.string.approachingdailylimit))
-                    pumpSync.insertAnnouncement(
-                        rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.approachingdailylimit), rh.gs(app.aaps.core.interfaces.R.string.values_with_slash, diaconnG8Pump.dailyTotalUnits.toString(), rh.gs(app.aaps.core.ui.R.string.units_format_insulin_int, diaconnG8Pump.maxDailyTotalUnits))),
-                        null,
-                        PumpType.DIACONN_G8,
-                        diaconnG8Pump.serialNo.toString()
-                    )
-                    lastApproachingDailyLimit = System.currentTimeMillis()
-                }
-            }
+            diaconnAlerts.dailyTotal(diaconnG8Pump.dailyTotalUnits, diaconnG8Pump.maxDailyTotalUnits)
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMPCOMM, "Unhandled exception", e)
         }

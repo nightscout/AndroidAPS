@@ -187,8 +187,8 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Carelevo and the Dana drivers, A1-A10 and T4:** they still raise alarms on their own. They move to
-  `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, the Dana drivers and Diaconn G8, A1-A10 and T4:** they still raise alarms on their own.
+  They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
 - **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
@@ -200,6 +200,14 @@ Known exceptions in drivers that are in the tree now:
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
   status (bolus block, a large time difference, the daily limit near) are conditions and keep their time over a
   restart.
+- **Diaconn G8, A4 and A5 for the pump's reports:** the reports (injection blocked, battery, insulin lack) are
+  messages; the pump does not say which alarms it still holds, and AAPS has no command to answer one on the pump. So a
+  report is an event the user's answer ends, with no action. A large time difference and the daily limit near are
+  conditions and keep their time over a restart. The meaning of a report's grade and process fields comes from the
+  driver's old parser and was not checked on a real G8: a report counts as stopped insulin (critical) when the pump
+  says it stopped or the grade is critical (`DiaconnAlertKind.effectOf`).
+- **Diaconn G8, R14:** run on the emulator (`DiaconnUiTest.aPumpAlarmIsAnsweredOrMuted`); a real G8 sends a report
+  only when its reservoir or battery is low or the insulin is blocked. Not checked on a real G8 yet.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real

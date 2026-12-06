@@ -49,6 +49,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginDiaconn
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.compose.DiaconnComposeContent
 import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
 import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
@@ -96,6 +97,7 @@ class DiaconnG8Plugin(
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
     private val blePreCheck: BlePreCheck,
+    private val diaconnAlerts: DiaconnAlerts,
     notificationManager: NotificationManager
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
@@ -149,6 +151,8 @@ class DiaconnG8Plugin(
         // onServiceDisconnected is not called after unbindService, so drop the reference here.
         // Otherwise the destroyed service stays alive after a pump switch or config change.
         diaconnG8Service = null
+        // No alert of a pump that AAPS does not use. The states come back with the first status after a start.
+        diaconnAlerts.resolveAll()
         super.onStop()
     }
 
@@ -171,6 +175,8 @@ class DiaconnG8Plugin(
 
         // Check if device actually changed by comparing addresses
         val isDeviceChanged = mDeviceAddress.isNotEmpty() && mDeviceAddress != newAddress
+        // Unpaired, or another pump paired: nothing of the old pump is left. The same pump paired again keeps its alerts.
+        if (isDeviceChanged) diaconnAlerts.pumpRemoved()
 
         // Firmware 3.58+: force disconnect since disconnect() is skipped for permanent connection
         if (isDeviceChanged && diaconnG8Pump.isPumpVersionGe3_58) {
