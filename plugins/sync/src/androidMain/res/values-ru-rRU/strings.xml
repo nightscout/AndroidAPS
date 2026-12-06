@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Токен Nightscout этого телефона не является токеном администратора, поэтому он не может создать токен для клиента. Используйте здесь токен администратора или добавьте клиента с помощью PIN-кода.</string>
     <string name="authorized_clients_token_problem_name_taken">В Nightscout уже есть токен с этим именем и другими правами. Выберите другое имя.</string>
     <string name="authorized_clients_token_problem_name_in_use">Клиент с этим именем уже есть в списке. Выберите другое имя или сначала удалите этого клиента.</string>
+    <string name="authorized_clients_secret_not_stored">Не удалось сохранить секретный ключ сопряжения на этом телефоне, поэтому клиент не добавлен. PIN-код или QR-код для него не будет работать. Подробности смотрите в журнале AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout не показал новый токен в списке, поэтому токен снова удален. Ничего не осталось. Повторите попытку.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout не показал новый токен в списке, и его не удалось удалить. Удалите токен %1$s в Nightscout и повторите попытку.</string>
     <string name="authorized_clients_tokens_header">Только чтение Nightscout</string>

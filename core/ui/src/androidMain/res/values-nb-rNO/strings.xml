@@ -196,6 +196,7 @@
     <string name="notconfigured">Ikke konfigurert</string>
     <string name="loop_suspended_by_dst">Loop pauset pga. klokkeomstilling</string>
     <string name="required">nødv</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s kreves</string>
     <string name="a11y_arrow_triple_down">faller svært raskt</string>
     <string name="a11y_arrow_double_down">synker raskt</string>
     <string name="a11y_arrow_single_down">synker</string>
@@ -591,6 +592,7 @@
     <string name="absolute">Absolutt</string>
     <string name="waitingforpumpresult">Venter på resultat</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB ikke tillatt nå</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g ekstra karbohydrater kreves innen %2$d minutter</string>
     <string name="basalrate">Basal</string>

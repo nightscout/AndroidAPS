@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scenarii</string>
     <string name="action_run_scene">Rulați scenariul</string>
     <string name="action_run_scene_short">Rulați scenariul: %1$s</string>
+    <string name="action_stop_scene">Opriți scenariul</string>
+    <string name="action_stop_scene_short">Opriți scenariul: %1$s</string>
+    <string name="action_scene_not_running">Scenariul nu este în derulare</string>
+    <string name="precondition_scene_running_name">Scenariu în derulare</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scenariul %1$s este în derulare</string>
     <string name="action_enable_scene">Activați scenariul</string>
     <string name="action_enable_scene_short">Activați scenariul: %1$s</string>
     <string name="action_disable_scene">Dezactivați scenariul</string>
