@@ -399,6 +399,8 @@ Rules that follow from that:
 
 - **For migrations**: Follow procedures in `.claude/procedures/migration.md`
 - **For flipping a module to Kotlin Multiplatform**: use the `kmp-module-flip` skill.
+- **For bringing a pump driver to the current acceptance (alerts, Bluetooth version 2, shared code)**: use the
+  `pump-driver-v2` skill.
 
 ### Kotlin Multiplatform migration rules
 

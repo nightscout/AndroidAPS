@@ -251,7 +251,7 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 | Insight | The alert service, alert screen, channel and vibration go. Alerts raise with Confirm as the action; snooze sends the snooze to the pump too. |
 | Combo | `notifyAboutComboAlert` raises: errors CRITICAL, warnings WARNING. The automatic CHECK press for warnings stays. |
 | DanaRS, DanaR | Done 2026-12-01: one list of kinds for every Dana driver (`DanaAlertKind` in `:pump:dana:common`), raised by `DanaAlerts`. AAPS reacts only to what the pump sends, and the user confirms an alarm on the pump: the pump's alarms (Notify 0x03, the "PUMP" answer to the pump check, DanaR `MsgError`) are events the answer ends, with no action. The bolus block, a large time difference and the daily limit near are conditions while the status shows them. Sorted by the rule above: what stops the insulin or gives less than set (basal compare), and what is not known to be harmless (basal max, daily max, the Dana-i2 pump check error), is NOW; low battery, low reservoir and the daily limit near are SOON; the BG check and missed bolus reminders are ACTION. |
-| Diaconn | The report packets raise, with the severity taken from the report's grade. |
+| Diaconn | Done 2026-12-06 (`DiaconnAlerts`, not yet tested on a real G8): the three report packets (injection blocked 0xD8, battery 0xD7, insulin lack 0xD9) are events the answer ends, with no action, as for the Dana pumps. Sorted by the rule above, with the report's fields as input: an injection block is NOW; a battery or insulin report is SOON while the pump gives insulin, NOW when it says it stopped or the grade is critical. A large time difference (NOW) and the daily limit near (SOON) are conditions while the status read finds them. |
 | Medtronic | The one `runAlarm` raises. The configuration cards stay plain cards. |
 | Virtual | Nothing. |
 
@@ -263,7 +263,8 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 2. Carelevo, because it is shared code already and iOS needs it first. Real-patch test.
 3. The other drivers, one change each, each with a real-pump test (see the `pump-emulator-scenarios` skill). Not a
    task of its own (decided 2026-11-19): a driver moves to pump alerts, to Bluetooth version 2 and to shared code
-   when it is brought to the acceptance file's current requirements (A1-A10, T2, T4, K1-K3).
+   when it is brought to the acceptance file's current requirements (A1-A10, T2, T4, K1-K3). How: the
+   `pump-driver-v2` skill, written from Carelevo and Dana RS.
 4. The scenario check for an alarm (`PumpScenario.checkUrgentAlarmSince`) reads `Alerts.active` instead of any
    URGENT card.
 5. Add the requirements below to `PUMP_DRIVER_ACCEPTANCE.md`.

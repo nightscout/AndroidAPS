@@ -270,10 +270,13 @@ dependency. A Robolectric Compose test must call
 
 Three more test traps from the same swap:
 
-- `whenever(rh.gs(eq(XxxStrings.x), anyVararg()))` **calls the mock while it stubs**. With
-  `stubTextRefResolution(rh)` on the mock, that call runs its answer, which throws for an owner it
-  does not know (and for a known string with no `Int` stub) - at the stubbing line, before the test
-  does anything. Write `doReturn("...").whenever(rh).gs(eq(XxxStrings.x), anyVararg())`.
+- `whenever(rh.gs(XxxStrings.x))` and `whenever(rh.gs(eq(XxxStrings.x), anyVararg()))` **call the
+  mock while they stub**. With `stubTextRefResolution(rh)` on the mock (`TestBaseWithProfile` has it),
+  that call runs its answer, which throws for an owner it does not know (and for a known string with
+  no `Int` stub) - at the stubbing line, before the test does anything. Write
+  `doReturn("...").whenever(rh).gs(eq(XxxStrings.x), anyVararg())`, or give the class under test a
+  `TextResolver` of its own: `generatedTextResolver("xxx" to XxxStringsValues::textOf)` for the real
+  English text, or a plain `TextResolver` mock (Diaconn G8, 2026-12-07).
 - Mockito's Java `ArgumentMatchers.eq` returns null for an object, so `eq(XxxStrings.x)` fails as
   `eq(...) must not be null`. Use `org.mockito.kotlin.eq`, which also works for the `Int` ids.
 - Change a stub only where the code under test changed. A caller still in an Android module (in the
@@ -520,6 +523,14 @@ accepted unseen). What those tests found is worth knowing before the next move:
     takes the earlier: try `local.toInstant(zone.offsetAt(start))` first. In the gap it moves forward
     by the gap and does not throw. `minusDays()` keeps the wall-clock time and takes the earlier instant.
   - Read the zone with `SystemTimeZone.current()`, not `TimeZone.currentSystemDefault()`.
+- **Java's calendar to kotlinx-datetime** (`SimpleDateFormat`, Apache `DateUtils`, `GregorianCalendar`
+  reading a local time): Java takes a time that the change to summer time skips **and** a time that the
+  change back runs twice as standard time, the later of the two. Android's own `GregorianCalendar` does
+  the same (see `adjustDstOffsetForInvalidWallClock` in the SDK source), so a JVM test of it stands for
+  Android. kotlinx moves a skipped time on by the gap, which is the same instant, but takes the earlier
+  of a twice-run time. Take the second one: `local.toInstant(zone.offsetAt(first + 3.hours))` when it is
+  later and maps back to the same local time (`DiaconnTime.logMillis`, checked against Apache in
+  `DiaconnTimeParityTest` over every 7 minutes of a year in 6 zones).
 - **A test that changes the zone with joda only (`DateTimeZone.setDefault`) no longer moves the moved
   code,** which reads the JVM default. Set `java.util.TimeZone` too and call `SystemTimeZone.invalidate()`
   (`DanaRSTestBase.inTimeZone`).

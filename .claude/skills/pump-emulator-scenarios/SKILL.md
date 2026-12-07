@@ -59,7 +59,8 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
 ## Order of work for a new pump
 
 The steps below are the order that worked for the Diaconn G8 (2026-11). The code pieces each step needs are in
-"Adding a pump" below.
+"Adding a pump" below. A driver that is in the tree already and moves to alerts, Bluetooth version 2 and shared code
+follows the `pump-driver-v2` skill.
 
 1. **Read the current driver against the protocol.** List each message, what the driver expects of it, and the bugs
    you can see. Fix nothing yet: each bug gets a scenario first, so the fix is proven.
@@ -211,7 +212,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   thread as the alarm screen. `checkUrgentAlarmSince` accepts either.
 - A driver's own database, as the stored pump log of Aaruy (the driver lives on the `aaruy` branch, not on dev), is a
   file. It outlives the test graph, so a test finds the rows of the tests before it. A driver must not take an old row
-  for a new event; Aaruy tells them apart by the row id.
+  for a new event; Aaruy tells them apart by the row id. It also outlives a run: `adb install -r` keeps it. The Diaconn
+  driver keeps its rows by pump id, and an emulated G8 draws its serial at random from 10000 to 19999: after some 160
+  emulated pumps on one emulator, a new pump drew the serial of an old one, took that pump's log as read and never read
+  its own new records (two missing boluses, 2026-12-07). Two pumps with one id cannot exist for real, so the adapter
+  clears the driver's database before it pairs (`DiaconnPumpUnderTest.forgetEarlierPumps`).
 - After a profile write AAPS stores the switch with the basal the pump reports (`deliveredBasal`), not the asked one. A
   write the driver took as done by mistake therefore does not show as the new basal: AAPS runs the switch with the old
   basal. Check whether AAPS stored the switch (`profileWrittenOnce`), not its basal. A report further than

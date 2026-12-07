@@ -172,6 +172,7 @@ danars_v3_randomsync_key_%s|DanaStringComposedKey|true
 device_type|MedtrumIntNonKey|true
 dexcom_lognssensorchange|BooleanKey|true
 dexcomg5_nsupload|BooleanKey|true
+diaconn_alerts_raised_at|DiaconnStringNonKey|false
 diaconn_bt_selector|DiaconnIntentKey|false
 diaconn_g8_appuid|DiaconnStringNonKey|true
 diaconn_g8_cloudsend|DiaconnBooleanKey|true
