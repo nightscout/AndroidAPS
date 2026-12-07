@@ -76,7 +76,6 @@ import app.aaps.pump.diaconn.packet.TimeInquireResponsePacket
 import app.aaps.pump.diaconn.packet.TimeReportPacket
 import app.aaps.pump.diaconn.packet.TimeSettingPacket
 import app.aaps.pump.diaconn.packet.TimeSettingResponsePacket
-import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ClassKey
 import dev.zacsweers.metro.ContributesTo
@@ -92,7 +91,6 @@ import dev.zacsweers.metro.Provides
  * One line per packet, the same as the `@ContributesAndroidInjector` line it replaces. If a packet is
  * missing, `DiaconnG8Packet`'s init throws by name rather than leaving fields null.
  */
-@ContributesTo(AppScope::class)
 @BindingContainer
 object DiaconnMemberInjectors {
 

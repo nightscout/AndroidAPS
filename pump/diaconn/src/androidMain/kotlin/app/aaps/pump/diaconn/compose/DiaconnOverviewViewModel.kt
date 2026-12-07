@@ -41,11 +41,7 @@ import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -67,10 +63,7 @@ sealed class DiaconnOverviewEvent {
     data object ConfirmUnpair : DiaconnOverviewEvent()
 }
 
-// Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
-// unscoped so each screen gets its own.
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
+// Registered in DiaconnRegistration, and unscoped so each screen gets its own.
 @Stable
 @Inject
 class DiaconnOverviewViewModel(

@@ -12,7 +12,6 @@ import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.emulator.DiaconnPumpSide
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -35,7 +34,6 @@ class DiaconnEmulation(val pumpSide: DiaconnPumpSide?, aapsLogger: AAPSLogger) {
  * Picks the Diaconn G8 central: one that holds the in-tree emulator when the `emulate_diaconn` option is on, otherwise
  * the phone's. The choice is read once, when the graph is built.
  */
-@ContributesTo(AppScope::class)
 @BindingContainer
 object DiaconnTransportBindings {
 
