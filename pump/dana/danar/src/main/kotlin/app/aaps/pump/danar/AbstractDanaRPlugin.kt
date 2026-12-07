@@ -38,6 +38,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
@@ -76,7 +77,8 @@ abstract class AbstractDanaRPlugin protected constructor(
     notificationManager: NotificationManager,
     protected var danaHistoryDatabase: DanaHistoryDatabase,
     protected var decimalFormatter: DecimalFormatter,
-    protected var pumpEnactResultProvider: () -> PumpEnactResult
+    protected var pumpEnactResultProvider: () -> PumpEnactResult,
+    protected val danaAlerts: DanaAlerts
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -117,6 +119,8 @@ abstract class AbstractDanaRPlugin protected constructor(
 
         preferences.observe(DanaStringNonKey.RName).drop(1).onEach {
             danaPump.reset()
+            // Another pump, or none: no alert of the old pump is left
+            danaAlerts.pumpRemoved()
             pumpSync.connectNewPump(true)
             commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.device_changed))
         }.launchIn(newScope)
@@ -127,6 +131,8 @@ abstract class AbstractDanaRPlugin protected constructor(
         super.onStop()
         scope?.cancel()
         scope = null
+        // Acceptance A6: the driver stops, so none of its alerts is left
+        danaAlerts.resolveAll()
     }
 
     override fun isSuspended(): Boolean {

@@ -73,9 +73,9 @@ class StatusLightsSettingsContentTest {
     @Config(qualifiers = "w360dp-h300dp")
     fun anOpenedGroupCanBeScrolledToItsLastRowInAShortWindow() {
         val switches = listOf(
-            BooleanKey.AlertMissedBgReading,
+            BooleanKey.AlertOverrideDoNotDisturb,
             BooleanKey.AlertPumpUnreachable,
-            BooleanKey.AlertCarbsRequired,
+            BooleanKey.AlertIncreaseVolume,
             BooleanKey.OverviewShowTreatmentButton,
             BooleanKey.OverviewShowWizardButton,
             BooleanKey.OverviewShowInsulinButton,

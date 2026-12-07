@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.notificationsSheet
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.NotificationsPaused
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -18,6 +21,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -26,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.NotificationCategory
 import app.aaps.core.interfaces.notifications.NotificationLevel
@@ -42,6 +47,7 @@ import app.aaps.core.ui.compose.icons.IcPluginVirtualPump
 import app.aaps.core.ui.compose.icons.IcProfile
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
+import app.aaps.ui.UiStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,9 +55,20 @@ fun NotificationBottomSheet(
     notifications: List<AapsNotification>,
     onDismissSheet: () -> Unit,
     onDismissNotification: (AapsNotification) -> Unit,
-    onNotificationActionClick: (AapsNotification) -> Unit
+    onNotificationActionClick: (AapsNotification) -> Unit,
+    /** How many kinds of alert are silent or off on this phone, so a choice is not forgotten (`_docs/ALARMS.md`). */
+    silentAlertKinds: Int = 0,
+    /**
+     * Until when (epoch ms) the BG alarms are paused on this phone, or null. Its own line: counted with the silent ones,
+     * a pause of 7 kinds read as 7 changed settings (2026-11-27).
+     */
+    bgAlarmsPausedUntil: Long? = null,
+    /** Ends that pause now: the Resume on its line, so undoing a pause is one tap. Null: no button. */
+    onResumeBgAlarms: (() -> Unit)? = null,
+    /** Opens the list of alert kinds. Null where the platform has no alerts: then the lines are not shown. */
+    onOpenAlertKinds: (() -> Unit)? = null
 ) {
-    LocalDateUtil.current
+    val dateUtil = LocalDateUtil.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -67,6 +84,37 @@ fun NotificationBottomSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                 )
+            }
+
+            if (silentAlertKinds > 0 && onOpenAlertKinds != null) {
+                item(key = "alert_kinds") {
+                    ListItem(
+                        headlineContent = { Text(stringResource(UiStrings.alert_kinds_silent_or_off, silentAlertKinds)) },
+                        leadingContent = { Icon(Icons.Filled.NotificationsOff, contentDescription = null) },
+                        modifier = Modifier.clickable {
+                            onDismissSheet()
+                            onOpenAlertKinds()
+                        }
+                    )
+                }
+            }
+
+            if (bgAlarmsPausedUntil != null && onOpenAlertKinds != null) {
+                item(key = "bg_alarms_paused") {
+                    ListItem(
+                        // Two lines, so the time is never split next to Resume ("…until 10:04" / "PM" on a phone, 2026-11-27)
+                        overlineContent = { Text(stringResource(InterfacesStrings.alert_kinds_group_bg)) },
+                        headlineContent = { Text(stringResource(UiStrings.bg_alarm_paused_until, dateUtil.timeString(bgAlarmsPausedUntil))) },
+                        leadingContent = { Icon(Icons.Filled.NotificationsPaused, contentDescription = null) },
+                        trailingContent = onResumeBgAlarms?.let { resume ->
+                            { TextButton(onClick = resume) { Text(stringResource(UiStrings.bg_alarm_resume)) } }
+                        },
+                        modifier = Modifier.clickable {
+                            onDismissSheet()
+                            onOpenAlertKinds()
+                        }
+                    )
+                }
             }
 
             items(

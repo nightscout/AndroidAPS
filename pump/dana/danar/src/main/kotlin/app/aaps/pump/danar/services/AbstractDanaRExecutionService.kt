@@ -34,6 +34,7 @@ import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.dana.DanaPump
 import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.pump.dana.R
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danar.SerialIOThread
@@ -87,6 +88,7 @@ abstract class AbstractDanaRExecutionService : MetroService() {
     @Inject lateinit var pumpEnactResultProvider: () -> PumpEnactResult
     @Inject lateinit var rfcommTransport: RfcommTransport
     @Inject lateinit var bolusProgressData: BolusProgressData
+    @Inject lateinit var danaAlerts: DanaAlerts
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     // Service lifetime. appScope above is the application scope and must not be cancelled here.
@@ -104,7 +106,6 @@ abstract class AbstractDanaRExecutionService : MetroService() {
     protected var mBinder: IBinder? = null
     abstract fun messageHashTable(): MessageHashTableBase
 
-    protected var lastApproachingDailyLimit: Long = 0
     abstract suspend fun updateBasalsInPump(profile: Profile): Boolean
     abstract suspend fun getPumpStatus()
     abstract fun loadEvents(): PumpEnactResult?
@@ -426,5 +427,8 @@ abstract class AbstractDanaRExecutionService : MetroService() {
 
         /** The pump keeps a rate in hundredths of a unit; the record sent to it adds 0.00001 against a cut. */
         const val BASAL_TOLERANCE = 0.005
+
+        /** A pump clock off by more than this (1.5 h) is not set by AAPS: the user sets it on the pump. */
+        const val LARGE_TIME_DIFFERENCE_SECONDS = 60 * 60 * 1.5
     }
 }
