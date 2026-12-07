@@ -1,16 +1,10 @@
 plugins {
-    alias(libs.plugins.android.library)
+    id("kmp-android-library")
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
+    // Metro builds this module's classes into the graph.
     alias(libs.plugins.metro)
-    id("android-module-dependencies")
-    id("test-module-dependencies")
-    id("jacoco-module-dependencies")
-}
-
-android {
-
-    namespace = "app.aaps.pump.diaconn"
 }
 
 ksp {
@@ -18,27 +12,65 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The Diaconn G8 driver. Its code moves from androidMain to commonMain step by step.
+kotlin {
+    android {
+        namespace = "app.aaps.pump.diaconn"
+        androidResources { enable = true }
+        withHostTest {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+
+    sourceSets {
+        commonMain {
+            dependencies {
+                implementation(project(":core:data"))
+                implementation(project(":core:interfaces"))
+                implementation(project(":core:keys"))
+                implementation(project(":core:objects"))
+                implementation(project(":core:utils"))
+                implementation(project(":core:ui"))
+                // The in-tree emulator, picked by the `emulate_diaconn` option (DiaconnTransportBindings).
+                implementation(project(":pump:diaconn:emulator"))
+            }
+        }
+        androidMain {
+            dependencies {
+                // The app version that the Diaconn cloud gets (DiaconnRetrofitCloud).
+                implementation(project(":shared:impl"))
+                // The pump history of the driver. It goes to shared code later, with Room for every target.
+                api(libs.androidx.room.runtime)
+                // The Diaconn cloud (DiaconnRetrofitCloud).
+                api(libs.com.squareup.okhttp3.okhttp)
+                api(libs.com.squareup.retrofit2.retrofit)
+                implementation(libs.com.squareup.retrofit2.converter.gson)
+            }
+        }
+        // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so
+        // cannot be used here.
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(project(":shared:tests"))
+                implementation(kotlin("test"))
+                implementation(libs.org.junit.jupiter)
+                implementation(libs.org.junit.jupiter.api)
+                implementation(libs.org.mockito.junit.jupiter)
+                implementation(libs.org.mockito.kotlin)
+                implementation(libs.joda.time)
+                implementation(libs.com.google.truth)
+                implementation(libs.org.skyscreamer.jsonassert)
+                implementation(libs.kotlinx.coroutines.test)
+                // The profiles of TestBaseWithProfile are read from JSON, which the Android stub would give as null.
+                implementation(libs.org.json.android)
+                runtimeOnly(libs.org.junit.platform.launcher)
+            }
+        }
+    }
+}
+
 dependencies {
-    implementation(project(":core:data"))
-    implementation(project(":core:interfaces"))
-    implementation(project(":core:keys"))
-    implementation(project(":core:objects"))
-    implementation(project(":core:utils"))
-    implementation(project(":core:ui"))
-    // The in-tree emulator, picked by the `emulate_diaconn` option (DiaconnTransportBindings).
-    implementation(project(":pump:diaconn:emulator"))
-    implementation(project(":shared:impl"))
-
-    api(libs.androidx.room.runtime)
-    ksp(libs.androidx.room.compiler)
-
-    api(libs.com.squareup.okhttp3.okhttp)
-    api(libs.com.squareup.retrofit2.retrofit)
-    implementation(libs.com.squareup.retrofit2.converter.gson)
-
-    testImplementation(project(":shared:tests"))
-    // The shared Bluetooth transport contract runs on Robolectric, a JUnit 4 runner.
-    testImplementation(libs.org.robolectric)
-    testRuntimeOnly(libs.org.junit.vintage.engine)
-
+    // Room writes the database's constructor. Android only while the database is in androidMain.
+    add("kspAndroid", libs.androidx.room.compiler)
 }
