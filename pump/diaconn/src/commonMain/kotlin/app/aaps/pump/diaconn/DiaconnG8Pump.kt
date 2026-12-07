@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import app.aaps.pump.diaconn.common.DiaconnTime
+import kotlin.concurrent.Volatile
 import kotlin.math.max
 import kotlin.math.roundToInt
 

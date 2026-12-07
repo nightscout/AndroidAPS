@@ -3,6 +3,7 @@ package app.aaps.pump.diaconn.service
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
@@ -74,7 +75,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
@@ -88,6 +88,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 /**
  * The commands of the Diaconn G8 over [BLECommonService]: status and history read, bolus, temp basal, extended bolus,
@@ -130,7 +131,7 @@ class DiaconnG8Service @Inject constructor() {
      */
     fun start() {
         stop()
-        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val newScope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
         scope = newScope
         preferences.observe(DiaconnIntKey.BolusSpeed).drop(1).onEach {
             diaconnG8Pump.bolusSpeed = preferences.get(DiaconnIntKey.BolusSpeed)
@@ -191,7 +192,7 @@ class DiaconnG8Service @Inject constructor() {
                 sendMessage(LanguageInquirePacket(injector)) // language
             }
 
-            diaconnG8Pump.lastConnection = System.currentTimeMillis()
+            diaconnG8Pump.lastConnection = Clock.System.now().toEpochMilliseconds()
 
             val profile = pumpSync.expectedPumpState().profile
             if (profile != null && abs(diaconnG8Pump.baseAmount - profile.getBasal()) >= pump.pumpDescription.basalStep) {
@@ -364,7 +365,7 @@ class DiaconnG8Service @Inject constructor() {
             }
         }
         result.success(allPagesRead)
-        if (allPagesRead) diaconnG8Pump.lastConnection = System.currentTimeMillis()
+        if (allPagesRead) diaconnG8Pump.lastConnection = Clock.System.now().toEpochMilliseconds()
         // upload pump log to Diaconn Cloud
         // Never from the emulator: it sent the log of an emulated pump to the Diaconn cloud, under the identity of a real one.
         if (preferences.get(DiaconnBooleanKey.SendLogsToCloud) && !config.isEnabled(ExternalOptions.EMULATE_DIACONN)) {
@@ -489,7 +490,7 @@ class DiaconnG8Service @Inject constructor() {
         diaconnG8Pump.bolusStopForced = false
         diaconnG8Pump.bolusProgressLastTimeStamp = dateUtil.now()
         val start = InjectionSnackSettingPacket(injector, hundredths(insulin))
-        val bolusStart = System.currentTimeMillis()
+        val bolusStart = Clock.System.now().toEpochMilliseconds()
         if (insulin > 0) {
             if (!diaconnG8Pump.bolusStopped) {
                 sendMessage(start, 100)
@@ -502,7 +503,7 @@ class DiaconnG8Service @Inject constructor() {
         }
         val bolusDurationInMSec = (insulin * diaconnG8Pump.secondsPerUnit * 1000).toLong()
         val expectedEnd = bolusStart + bolusDurationInMSec + 3500L
-        val totalwaitTime = (expectedEnd - System.currentTimeMillis()) / 1000
+        val totalwaitTime = (expectedEnd - Clock.System.now().toEpochMilliseconds()) / 1000
         // reset bolus progress history
         diaconnG8Pump.bolusingInjProgress = 0
         diaconnG8Pump.bolusingSetAmount = 0.0
@@ -519,7 +520,7 @@ class DiaconnG8Service @Inject constructor() {
         var connectionBroken = false
         if (insulin > 0) {
             while (!diaconnG8Pump.bolusDone) {
-                if (!isConnected || System.currentTimeMillis() > giveUpAt) {
+                if (!isConnected || Clock.System.now().toEpochMilliseconds() > giveUpAt) {
                     aapsLogger.error(LTag.PUMPCOMM, "Bolus end not received (connected=$isConnected), giving up")
                     connectionBroken = true
                     break
@@ -529,7 +530,7 @@ class DiaconnG8Service @Inject constructor() {
                     bolusProgressData.updateProgress(delivered = delivered)
                 } else {
                     var progressPercent = 0
-                    val waitTime = (expectedEnd - System.currentTimeMillis()) / 1000
+                    val waitTime = (expectedEnd - Clock.System.now().toEpochMilliseconds()) / 1000
                     if (totalwaitTime > waitTime && totalwaitTime > 0) {
                         progressPercent = ((totalwaitTime - waitTime) * 100 / totalwaitTime).toInt()
                     }
@@ -566,8 +567,8 @@ class DiaconnG8Service @Inject constructor() {
             if (processConfirm(stop.msgType) == Confirm.NOT_DONE) return
             // Bounded like DanaR's bolusStop: a lost stop report or a link drop must not keep this
             // thread waiting forever (#5209).
-            val giveUpAt = System.currentTimeMillis() + 10 * 1000L
-            while (!diaconnG8Pump.bolusStopped && isConnected && System.currentTimeMillis() < giveUpAt) {
+            val giveUpAt = Clock.System.now().toEpochMilliseconds() + 10 * 1000L
+            while (!diaconnG8Pump.bolusStopped && isConnected && Clock.System.now().toEpochMilliseconds() < giveUpAt) {
                 sleepBlocking(200)
             }
             if (!diaconnG8Pump.bolusStopped) {
@@ -897,11 +898,11 @@ class DiaconnG8Service @Inject constructor() {
      * extended bolus came before that, so AAPS had no extended bolus until the next read, and the user could not cancel it.
      */
     private fun awaitCarriedOut(what: String) {
-        val start = System.currentTimeMillis()
-        while (diaconnG8Pump.confirmReports == confirmReportsBefore && isConnected && System.currentTimeMillis() - start < CARRY_OUT_WAIT_MS)
+        val start = Clock.System.now().toEpochMilliseconds()
+        while (diaconnG8Pump.confirmReports == confirmReportsBefore && isConnected && Clock.System.now().toEpochMilliseconds() - start < CARRY_OUT_WAIT_MS)
             sleepBlocking(CARRY_OUT_POLL_MS)
-        if (diaconnG8Pump.confirmReports != confirmReportsBefore) aapsLogger.debug(LTag.PUMPCOMM, "$what carried out after ${System.currentTimeMillis() - start} ms")
-        else aapsLogger.warn(LTag.PUMPCOMM, "$what: no confirm report from the pump in ${System.currentTimeMillis() - start} ms")
+        if (diaconnG8Pump.confirmReports != confirmReportsBefore) aapsLogger.debug(LTag.PUMPCOMM, "$what carried out after ${Clock.System.now().toEpochMilliseconds() - start} ms")
+        else aapsLogger.warn(LTag.PUMPCOMM, "$what: no confirm report from the pump in ${Clock.System.now().toEpochMilliseconds() - start} ms")
     }
 
     companion object {

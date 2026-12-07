@@ -212,7 +212,10 @@ real pump:
 5. Move them together (`8d058db1b1`). Register the driver per platform: `DanaRSRegistration`, included by
    `DanaRSAndroidRegistration` and later by `DanaRSIosRegistration`.
 6. The history database in shared code: Room for every target, suspend DAO calls (`5a90da2ee0`). Check on the real
-   pump that the old records are still there after the update.
+   pump that the old records are still there after the update. When the database is in the driver's own module, as
+   Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its
+   DAO cannot go to shared code without it. Diaconn's order was: database (`a4967605d2`), then a
+   `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move.
 
 Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path);
 changes under `pump/**` start the iOS CI already. The iOS parts (opening the database on iOS, the iOS registration)

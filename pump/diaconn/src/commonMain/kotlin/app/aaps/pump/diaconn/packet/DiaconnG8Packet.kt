@@ -9,6 +9,7 @@ import app.aaps.pump.diaconn.common.LeBuffer
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CompletableDeferred
+import kotlin.concurrent.Volatile
 
 /**
  * Base class of all Diaconn G8 packets, requests and answers. A normal packet is 20 bytes long, a big one 182 bytes.

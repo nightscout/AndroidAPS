@@ -189,7 +189,11 @@ Known exceptions in drivers that are in the tree now:
 
 - **Every driver but Carelevo, the Dana drivers and Diaconn G8, A1-A10 and T4:** they still raise alarms on their own.
   They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo, Dana RS and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
+- **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
+  next reworked.
+- **Diaconn G8, K2 and K3:** its code, its emulator and its history database are shared code since 2026-12-07, but only
+  Android registers it (`DiaconnAndroidRegistration`). iOS needs two ports first: the history database file, as Dana's,
+  and the Diaconn cloud, which only Android has (`DiaconnRetrofitCloud`). Its tests run on the JVM only.
 - **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
   history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. iOS registers Dana RS

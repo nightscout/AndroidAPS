@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 sealed class DiaconnOverviewEvent {
     data object StartPairWizard : DiaconnOverviewEvent()
@@ -93,15 +94,15 @@ class DiaconnOverviewViewModel(
         // write a timestamp, so the dispatcher does not matter. UNDISPATCHED because RxBus has no
         // replay, so a scheduled collector could miss an event sent before it starts.
         rxBus.toFlow(EventDiaconnG8NewStatus::class)
-            .collectResilient(viewModelScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { rxTrigger.value = System.currentTimeMillis() }
+            .collectResilient(viewModelScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { rxTrigger.value = Clock.System.now().toEpochMilliseconds() }
         rxBus.toFlow(EventInitializationChanged::class)
-            .collectResilient(viewModelScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { rxTrigger.value = System.currentTimeMillis() }
+            .collectResilient(viewModelScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { rxTrigger.value = Clock.System.now().toEpochMilliseconds() }
 
         persistenceLayer.observeChanges(EB::class)
-            .onEach { rxTrigger.value = System.currentTimeMillis() }
+            .onEach { rxTrigger.value = Clock.System.now().toEpochMilliseconds() }
             .launchIn(viewModelScope)
         persistenceLayer.observeChanges(TB::class)
-            .onEach { rxTrigger.value = System.currentTimeMillis() }
+            .onEach { rxTrigger.value = Clock.System.now().toEpochMilliseconds() }
             .launchIn(viewModelScope)
     }
 
@@ -153,7 +154,7 @@ class DiaconnOverviewViewModel(
         preferences.remove(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Name)
         rxBus.send(EventDiaconnG8DeviceChange())
-        rxTrigger.value = System.currentTimeMillis()
+        rxTrigger.value = Clock.System.now().toEpochMilliseconds()
     }
 
     private fun buildInitialState(): PumpOverviewUiState = buildUiState(
@@ -202,7 +203,7 @@ class DiaconnOverviewViewModel(
 
         // Last connection
         val lastConnection = if (lastConnectionTime != 0L) {
-            val agoMinutes = ((System.currentTimeMillis() - lastConnectionTime) / 60_000).toInt()
+            val agoMinutes = ((Clock.System.now().toEpochMilliseconds() - lastConnectionTime) / 60_000).toInt()
             rh.gs(InterfacesStrings.value_with_detail, dateUtil.timeString(lastConnectionTime), rh.gs(InterfacesStrings.minago, agoMinutes))
         } else ""
 
@@ -230,7 +231,7 @@ class DiaconnOverviewViewModel(
 
         // Warn levels
         val lastConnectionLevel = if (lastConnectionTime != 0L) {
-            val agoMinutes = ((System.currentTimeMillis() - lastConnectionTime) / 60_000).toInt()
+            val agoMinutes = ((Clock.System.now().toEpochMilliseconds() - lastConnectionTime) / 60_000).toInt()
             when {
                 agoMinutes >= 31 -> StatusLevel.CRITICAL
                 agoMinutes >= 16 -> StatusLevel.WARNING
