@@ -46,6 +46,7 @@ fun UserEntry.Sources.fromDb(): Sources =
         UserEntry.Sources.Ottai               -> Sources.Ottai
         UserEntry.Sources.SyaiTag             -> Sources.SyaiTag
         UserEntry.Sources.SiBionic            -> Sources.SiBionic
+        UserEntry.Sources.Sibionics           -> Sources.Sibionics
         UserEntry.Sources.Sino                -> Sources.Sino
         UserEntry.Sources.Instara             -> Sources.Instara
         UserEntry.Sources.NotificationReader  -> Sources.NotificationReader
@@ -134,6 +135,7 @@ fun Sources.toDb(): UserEntry.Sources =
         Sources.Ottai               -> UserEntry.Sources.Ottai
         Sources.SyaiTag             -> UserEntry.Sources.SyaiTag
         Sources.SiBionic            -> UserEntry.Sources.SiBionic
+        Sources.Sibionics           -> UserEntry.Sources.Sibionics
         Sources.Sino                -> UserEntry.Sources.Sino
         Sources.Instara             -> UserEntry.Sources.Instara
         Sources.NotificationReader  -> UserEntry.Sources.NotificationReader
