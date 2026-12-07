@@ -39,7 +39,7 @@ class DiaconnPumpUnderTest : PumpUnderTest {
             "The Diaconn emulator is not active"
         }
 
-    /** The driver talks to the pump through its service, which Android binds a moment after the plugin start. */
+    /** The driver talks to the pump through its service, which the plugin takes at its start. */
     override fun awaitStarted(scenario: PumpScenario) {
         val service = DiaconnG8Plugin::class.java.getDeclaredField("diaconnG8Service").apply { isAccessible = true }
         scenario.awaitTrue("the Diaconn service is bound") { service.get(accessors.diaconnG8Plugin) != null }

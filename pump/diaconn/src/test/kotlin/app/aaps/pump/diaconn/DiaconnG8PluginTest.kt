@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
+import app.aaps.pump.diaconn.service.DiaconnG8Service
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var blePreCheck: BlePreCheck
     @Mock lateinit var diaconnAlerts: DiaconnAlerts
+    @Mock lateinit var diaconnG8Service: DiaconnG8Service
 
     lateinit var diaconnG8Pump: DiaconnG8Pump
 
@@ -53,7 +55,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
             aapsLogger, rh, preferences, commandQueue, rxBus, context, diaconnG8Pump,
             pumpSync, detailedBolusInfoStorage, temporaryBasalStorage, dateUtil,
             diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), blePreCheck,
-            diaconnAlerts, mock()
+            diaconnAlerts, lazy { diaconnG8Service }, mock()
         )
     }
 
@@ -201,5 +203,17 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
     fun aStoppedDriverLeavesNoAlert() = runBlocking<Unit> {
         diaconnG8Plugin.onStop()
         verify(diaconnAlerts).resolveAll()
+    }
+
+    /** The service runs while the driver runs: it was an Android service the start bound and the stop unbound. */
+    @Test
+    fun theServiceRunsWhileTheDriverRuns() = runBlocking<Unit> {
+        diaconnG8Plugin.onStart()
+        verify(diaconnG8Service).start()
+        verify(diaconnG8Service, never()).stop()
+
+        diaconnG8Plugin.onStop()
+
+        verify(diaconnG8Service).stop()
     }
 }

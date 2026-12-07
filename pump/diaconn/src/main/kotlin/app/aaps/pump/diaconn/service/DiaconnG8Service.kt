@@ -1,9 +1,5 @@
 package app.aaps.pump.diaconn.service
 
-import android.content.Context
-import android.content.Intent
-import android.os.Binder
-import android.os.IBinder
 import android.os.SystemClock
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
@@ -25,15 +21,12 @@ import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.collectResilient
-import app.aaps.core.interfaces.rx.events.EventAppExit
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
@@ -75,7 +68,9 @@ import app.aaps.pump.diaconn.packet.TempBasalSettingPacket
 import app.aaps.pump.diaconn.packet.TimeInquirePacket
 import app.aaps.pump.diaconn.packet.TimeSettingPacket
 import app.aaps.pump.diaconn.pumplog.PumpLogUtil
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -93,10 +88,14 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Android service that runs the Diaconn G8 commands over [BLECommonService]: status and history read, bolus, temp
- * basal, extended bolus, basal profile and user settings.
+ * The commands of the Diaconn G8 over [BLECommonService]: status and history read, bolus, temp basal, extended bolus,
+ * basal profile and user settings. One for the app; the plugin uses it while it runs ([start], [stop]).
+ *
+ * It was an Android service, bound by the plugin, only to get its fields filled. The graph fills them now, after
+ * construction (member injection).
  */
-class DiaconnG8Service : MetroService() {
+@SingleIn(AppScope::class)
+class DiaconnG8Service @Inject constructor() {
 
     @Inject lateinit var injector: MetroMemberInjector
     @Inject lateinit var aapsLogger: AAPSLogger
@@ -105,7 +104,6 @@ class DiaconnG8Service : MetroService() {
     @Inject lateinit var config: Config
     @Inject lateinit var rh: ResourceHelper
     @Inject lateinit var commandQueue: CommandQueue
-    @Inject lateinit var context: Context
     @Inject lateinit var diaconnG8Plugin: DiaconnG8Plugin
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var activePlugin: ActivePlugin
@@ -119,20 +117,19 @@ class DiaconnG8Service : MetroService() {
     @Inject lateinit var ch: ConcentrationHelper
     @Inject lateinit var bolusProgressData: BolusProgressData
 
+    /** While the plugin runs, see [start]. */
     private var scope: CoroutineScope? = null
-    private val mBinder: IBinder = LocalBinder()
 
     private var updateBolusSpeedInPump = false
 
-    override fun onCreate() {
-        super.onCreate()
+    /**
+     * The plugin started: from now on a new bolus speed in the settings goes to the pump with the next status read. It
+     * was done when Android created the service, which the plugin start bound.
+     */
+    fun start() {
+        stop()
         val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope = newScope
-        // Same scope as the preference observer below: IO, like the io scheduler used before, and
-        // cancelled in onDestroy like the CompositeDisposable was cleared. UNDISPATCHED because
-        // RxBus has no replay, so a scheduled collector could miss an exit sent before it starts.
-        rxBus.toFlow(EventAppExit::class)
-            .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { stopSelf() }
         preferences.observe(DiaconnIntKey.BolusSpeed).drop(1).onEach {
             diaconnG8Pump.bolusSpeed = preferences.get(DiaconnIntKey.BolusSpeed)
             diaconnG8Pump.speed = preferences.get(DiaconnIntKey.BolusSpeed)
@@ -140,24 +137,10 @@ class DiaconnG8Service : MetroService() {
         }.launchIn(newScope)
     }
 
-    inner class LocalBinder : Binder() {
-
-        val serviceInstance: DiaconnG8Service
-            get() = this@DiaconnG8Service
-    }
-
-    override fun onBind(intent: Intent): IBinder {
-        return mBinder
-    }
-
-    override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
-        return START_STICKY
-    }
-
-    override fun onDestroy() {
+    /** The plugin stopped, or the app ends. It was done when Android destroyed the service. */
+    fun stop() {
         scope?.cancel()
         scope = null
-        super.onDestroy()
     }
 
     val isConnected: Boolean

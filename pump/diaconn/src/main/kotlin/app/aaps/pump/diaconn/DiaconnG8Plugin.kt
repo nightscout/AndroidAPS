@@ -1,10 +1,6 @@
 package app.aaps.pump.diaconn
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
-import android.os.IBinder
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -98,6 +94,8 @@ class DiaconnG8Plugin(
     private val bolusProgressData: BolusProgressData,
     private val blePreCheck: BlePreCheck,
     private val diaconnAlerts: DiaconnAlerts,
+    /** Lazy: the service has this plugin among its fields. */
+    private val service: Lazy<DiaconnG8Service>,
     notificationManager: NotificationManager
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
@@ -125,15 +123,15 @@ class DiaconnG8Plugin(
 
     override suspend fun onStart() {
         super.onStart()
-        val intent = Intent(context, DiaconnG8Service::class.java)
-        context.bindService(intent, mConnection, Context.BIND_AUTO_CREATE)
+        // The driver talks to the pump only while it runs: no service before onStart and after onStop
+        diaconnG8Service = service.value.also { it.start() }
         // Own scope on IO, like the io scheduler used before, cancelled in onStop like the
         // CompositeDisposable was cleared. UNDISPATCHED because RxBus has no replay, so a scheduled
         // collector could miss an event sent before it starts.
         val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope = newScope
         rxBus.toFlow(EventAppExit::class)
-            .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { context.unbindService(mConnection) }
+            .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { stopService() }
         rxBus.toFlow(EventConfigBuilderChange::class)
             .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { diaconnG8Pump.reset() }
         rxBus.toFlow(EventDiaconnG8DeviceChange::class)
@@ -147,26 +145,16 @@ class DiaconnG8Plugin(
     override suspend fun onStop() {
         scope?.cancel()
         scope = null
-        context.unbindService(mConnection)
-        // onServiceDisconnected is not called after unbindService, so drop the reference here.
-        // Otherwise the destroyed service stays alive after a pump switch or config change.
-        diaconnG8Service = null
+        // A stopped driver does not talk to the pump any more
+        stopService()
         // No alert of a pump that AAPS does not use. The states come back with the first status after a start.
         diaconnAlerts.resolveAll()
         super.onStop()
     }
 
-    private val mConnection: ServiceConnection = object : ServiceConnection {
-        override fun onServiceDisconnected(name: ComponentName) {
-            aapsLogger.debug(LTag.PUMP, "Service is disconnected")
-            diaconnG8Service = null
-        }
-
-        override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            aapsLogger.debug(LTag.PUMP, "Service is connected")
-            val mLocalBinder = service as DiaconnG8Service.LocalBinder
-            diaconnG8Service = mLocalBinder.serviceInstance
-        }
+    private fun stopService() {
+        diaconnG8Service?.stop()
+        diaconnG8Service = null
     }
 
     fun changePump() {

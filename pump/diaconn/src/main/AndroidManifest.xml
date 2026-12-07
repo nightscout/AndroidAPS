@@ -6,12 +6,4 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
 
-    <application android:supportsRtl="true">
-
-        <service
-            android:name=".service.DiaconnG8Service"
-            android:enabled="true"
-            android:exported="false" />
-    </application>
-
 </manifest>
