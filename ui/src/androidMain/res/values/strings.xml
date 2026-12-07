@@ -384,4 +384,22 @@
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
 
+    <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">Resistant +%1$d%%</string>
+    <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">Sensitive −%1$d%%</string>
+    <string name="sensitivity_normal" comment="Sensitivity chip in the overview: insulin works as the profile expects (less than 5% away). One short word.">Normal</string>
+    <string name="sensitivity_off" comment="Sensitivity chip in the overview: autosens is switched off or has no result yet. One short word.">Off</string>
+    <string name="sensitivity_summary_resistant" comment="First line of the sensitivity dialog, after a tap on the chip Resistant +5%. %1$d = how much, in percent. Example: Insulin works about 5% weaker than your profile expects. The loop uses about 5% more.">Insulin works about %1$d%% weaker than your profile expects. The loop uses about %1$d%% more.</string>
+    <string name="sensitivity_summary_sensitive" comment="First line of the sensitivity dialog, after a tap on the chip Sensitive −10%. %1$d = how much, in percent. Example: Insulin works about 10% stronger than your profile expects. The loop uses about 10% less.">Insulin works about %1$d%% stronger than your profile expects. The loop uses about %1$d%% less.</string>
+    <string name="sensitivity_summary_normal" comment="First line of the sensitivity dialog, after a tap on the chip Normal.">Insulin works as your profile expects.</string>
+    <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Autosens is off. The loop uses your profile as it is.</string>
+    <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">There is no autosens result yet. The loop uses your profile as it is.</string>
+    <string name="sensitivity_summary_variable_isf" comment="Last line of the sensitivity dialog when Dynamic ISF is used: the ISF in use changes with the glucose level, which is not the same as being resistant.">With Dynamic ISF the ISF in use also changes with your BG.</string>
+
+    <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">Loop adds insulin</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">Loop removes insulin</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">No change to insulin</string>
+
 </resources>
