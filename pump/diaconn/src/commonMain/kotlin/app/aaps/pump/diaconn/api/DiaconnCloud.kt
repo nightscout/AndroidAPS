@@ -2,7 +2,7 @@ package app.aaps.pump.diaconn.api
 
 /**
  * The Diaconn cloud, where the driver sends the pump log when the user turned on "Send pump logs to the Diaconn Cloud".
- * Never used while the pump is emulated. The Android one is [DiaconnRetrofitCloud].
+ * Never used while the pump is emulated. Every platform uses [DiaconnHttpCloud].
  */
 interface DiaconnCloud {
 

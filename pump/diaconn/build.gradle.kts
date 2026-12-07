@@ -39,22 +39,36 @@ kotlin {
                 // The pump history. The entity, the DAO and the database class are common; each platform opens its own
                 // file (Android: DiaconnHistoryBindings).
                 api(libs.androidx.room.runtime)
+                // The Diaconn cloud (DiaconnHttpCloud): Ktor, and the JSON it sends and reads. Each platform adds its
+                // HTTP engine below.
+                implementation(libs.io.ktor.client.core)
+                implementation(project.dependencies.platform(libs.kotlinx.serialization.bom))
+                implementation(libs.kotlinx.serialization.json)
             }
         }
         // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
         commonTest {
             dependencies {
+                implementation(project(":shared:tests"))
                 implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+                // The fake Diaconn cloud of DiaconnHttpCloudTest.
+                implementation(libs.io.ktor.client.mock)
             }
         }
         androidMain {
             dependencies {
-                // The app version that the Diaconn cloud gets (DiaconnRetrofitCloud).
-                implementation(project(":shared:impl"))
-                // The Diaconn cloud (DiaconnRetrofitCloud).
-                api(libs.com.squareup.okhttp3.okhttp)
-                api(libs.com.squareup.retrofit2.retrofit)
-                implementation(libs.com.squareup.retrofit2.converter.gson)
+                implementation(libs.io.ktor.client.okhttp)
+            }
+        }
+        jvmMain {
+            dependencies {
+                implementation(libs.io.ktor.client.okhttp)
+            }
+        }
+        iosMain {
+            dependencies {
+                implementation(libs.io.ktor.client.darwin)
             }
         }
         // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so

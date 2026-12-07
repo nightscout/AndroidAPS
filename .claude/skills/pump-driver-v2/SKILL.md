@@ -216,6 +216,13 @@ real pump:
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its
    DAO cannot go to shared code without it. Diaconn's order was: database (`a4967605d2`), then a
    `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move.
+7. A vendor cloud on Retrofit goes to Ktor in commonMain, with the platform's engine behind an `expect val` (OkHttp on
+   Android and the JVM, Darwin on iOS), as Eversense's `DmsHttpClient`. First capture what the old client sends and how
+   it takes each answer: a test that is not committed, with an OkHttp interceptor in front of the old Retrofit
+   interface. Then test the new client against that capture with Ktor's `MockEngine` in commonTest
+   (`DiaconnHttpCloudTest`). Retrofit gives an HTTP error and a 204 as no body, and calls `onFailure` only when there
+   is no connection or the answer cannot be read; keep that. The real cloud is tested only with the real pump, because
+   the emulator never reaches it (E5).
 
 Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path);
 changes under `pump/**` start the iOS CI already. The iOS parts (opening the database on iOS, the iOS registration)
@@ -231,6 +238,7 @@ iPhone yet.
 | The driver's link | R1-R12 |
 | Each shared-code part | a status read, every pump screen, a bolus, the loop's temp basals for an hour |
 | History database | old records shown, every category read, today's boluses and daily totals stored |
+| Vendor cloud client | the cloud setting on: the log shows the cloud's last log number and the upload accepted |
 
 R7 and R9 test the history parsing. A move that does not change it needs them only once. A person at the pump runs R7
 (a bolus given on the pump), R9 (insulin stopped on the pump), R13 (pump switched off) and any alarm that needs a
