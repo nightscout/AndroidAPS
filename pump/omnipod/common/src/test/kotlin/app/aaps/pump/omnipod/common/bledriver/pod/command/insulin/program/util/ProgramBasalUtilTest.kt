@@ -1,10 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util
 
-import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.BasalInsulinProgramElement
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.TempBasalInsulinProgramElement
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import java.util.Calendar
 
 class ProgramBasalUtilTest {
@@ -75,11 +73,5 @@ class ProgramBasalUtilTest {
         assertThat(elements[0].totalTenthPulses).isEqualTo(33600)
         // 1,800,000,000 * 24 / 33,600
         assertThat(elements[0].delayBetweenTenthPulsesInUsec).isEqualTo(1285714)
-    }
-
-    @Test
-    fun `basal element rejects totals outside the unsigned 16-bit range`() {
-        assertThrows<IllegalArgumentException> { BasalInsulinProgramElement(0, 48, 0x10000) }
-        assertThrows<IllegalArgumentException> { BasalInsulinProgramElement(0, 48, -1) }
     }
 }

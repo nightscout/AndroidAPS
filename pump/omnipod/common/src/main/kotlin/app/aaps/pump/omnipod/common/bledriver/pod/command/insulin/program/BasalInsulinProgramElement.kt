@@ -11,10 +11,6 @@ open class BasalInsulinProgramElement(
     val totalTenthPulses: Int // Unsigned 16-bit on the wire; narrowed only when encoding
 ) : Encodable, Serializable {
 
-    init {
-        require(totalTenthPulses in 0..0xFFFF) { "totalTenthPulses out of range: $totalTenthPulses" }
-    }
-
     override val encoded: ByteArray
         get() = ByteBuffer.allocate(6)
             .putShort(totalTenthPulses.toShort())

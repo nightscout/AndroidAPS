@@ -91,23 +91,23 @@ class ProgramTempBasalCommand private constructor(
     override val encoded: ByteArray
         get() {
             val firstProgramElement = insulinProgramElements[0]
-            val remainingTenthPulsesInFirstElement: Short
+            val remainingTenthPulsesInFirstElement: Int
             val delayUntilNextTenthPulseInUsec: Int
             if (firstProgramElement.totalTenthPulses == 0) {
-                remainingTenthPulsesInFirstElement = firstProgramElement.numberOfSlots.toShort()
+                remainingTenthPulsesInFirstElement = firstProgramElement.numberOfSlots.toInt()
                 delayUntilNextTenthPulseInUsec =
                     ProgramBasalUtil.MAX_DELAY_BETWEEN_TENTH_PULSES_IN_USEC_AND_USECS_IN_BASAL_SLOT
             } else {
-                remainingTenthPulsesInFirstElement = firstProgramElement.totalTenthPulses.toShort()
+                remainingTenthPulsesInFirstElement = firstProgramElement.totalTenthPulses
                 delayUntilNextTenthPulseInUsec =
-                    (firstProgramElement.numberOfSlots.toLong() * 1800.0 / firstProgramElement.totalTenthPulses * 1000000).toInt()
+                    (firstProgramElement.numberOfSlots.toLong() * 1800.0 / remainingTenthPulsesInFirstElement * 1000000).toInt()
             }
             val buffer = ByteBuffer.allocate(getLength().toInt())
                 .put(commandType.value)
                 .put(getBodyLength())
                 .put(programReminder.encoded)
                 .put(0x00.toByte()) // Current slot index
-                .putShort(remainingTenthPulsesInFirstElement)
+                .putShort(remainingTenthPulsesInFirstElement.toShort())
                 .putInt(delayUntilNextTenthPulseInUsec)
             for (element in insulinProgramElements) {
                 buffer.put(element.encoded)
