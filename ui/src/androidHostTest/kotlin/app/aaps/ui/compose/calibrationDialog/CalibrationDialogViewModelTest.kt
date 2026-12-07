@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileUtil
+import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.shared.tests.generatedTextResolver
@@ -60,6 +61,7 @@ internal class CalibrationDialogViewModelTest {
     @Mock private lateinit var batchExecutor: BatchExecutor
     @Mock private lateinit var config: Config
     @Mock private lateinit var calibration: Calibration
+    @Mock private lateinit var bgSource: BgSource
 
     private lateinit var dispatcher: TestDispatcher
     private lateinit var sut: CalibrationDialogViewModel
@@ -76,11 +78,16 @@ internal class CalibrationDialogViewModelTest {
         whenever(persistenceLayer.observeChanges(TE::class)).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeChanges(CAL::class)).thenReturn(emptyFlow())
         whenever(activePlugin.activeCalibration).thenReturn(calibration)
+        // A BG source that does not calibrate in the sensor, unless a test says so.
+        whenever(activePlugin.activeBgSource).thenReturn(bgSource)
         runBlocking { whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Accepted) }
-        sut = CalibrationDialogViewModel(
-            profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config
-        )
+        sut = newViewModel()
     }
+
+    /** The conditions are read when the view model is made, so a test that changes them makes a new one. */
+    private fun newViewModel() = CalibrationDialogViewModel(
+        profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config
+    )
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
@@ -97,6 +104,31 @@ internal class CalibrationDialogViewModelTest {
 
         assertThat(sut.uiState.value.bg).isEqualTo(120.0)
         assertThat(sut.hasAction()).isTrue()
+    }
+
+    @Test
+    fun `the calibration plugin's refusal blocks the dialog when the value stays in the app`() = runTest(dispatcher) {
+        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSession)
+        sut = newViewModel()
+        sut.updateBg(120.0)
+
+        advanceUntilIdle()
+
+        assertThat(sut.uiState.value.goesToSensor).isFalse()
+        assertThat(sut.uiState.value.canSubmit).isFalse()
+    }
+
+    @Test
+    fun `the calibration plugin's refusal does not block a value that goes to the sensor`() = runTest(dispatcher) {
+        whenever(bgSource.calibratesInSensor()).thenReturn(true)
+        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSession)
+        sut = newViewModel()
+        sut.updateBg(120.0)
+
+        advanceUntilIdle()
+
+        assertThat(sut.uiState.value.goesToSensor).isTrue()
+        assertThat(sut.uiState.value.canSubmit).isTrue()
     }
 
     @Test

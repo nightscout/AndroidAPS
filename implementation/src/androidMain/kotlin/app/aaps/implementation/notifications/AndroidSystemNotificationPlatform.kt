@@ -92,6 +92,7 @@ class AndroidSystemNotificationPlatform(
                 title = title,
                 body = notification.text,
                 urgent = true,
+                alarmAction = notification.id.alarmAction,
                 deleteIntent = if (notification.actions.isEmpty()) deleteIntent(notification.instanceKey) else null
             )
         } else if (preferences.get(BooleanKey.AlertUrgentAsAndroidNotification) && notification.actions.isEmpty()) {
