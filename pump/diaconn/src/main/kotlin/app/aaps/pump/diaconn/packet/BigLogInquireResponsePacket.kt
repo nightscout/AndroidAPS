@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.packet
 
-import android.content.Context
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
@@ -22,16 +21,12 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.R
-import app.aaps.pump.diaconn.api.ApiResponse
-import app.aaps.pump.diaconn.api.DiaconnApiService
-import app.aaps.pump.diaconn.api.DiaconnLogUploader
-import app.aaps.pump.diaconn.api.PumpLog
-import app.aaps.pump.diaconn.api.PumpLogDto
+import app.aaps.pump.diaconn.api.DiaconnCloud
+import app.aaps.pump.diaconn.api.DiaconnCloudLog
 import app.aaps.pump.diaconn.common.RecordTypes
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecord
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
-import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.pump.diaconn.pumplog.LogAlarmBattery
 import app.aaps.pump.diaconn.pumplog.LogAlarmBlock
 import app.aaps.pump.diaconn.pumplog.LogAlarmShortAge
@@ -58,14 +53,10 @@ import app.aaps.pump.diaconn.pumplog.LogSuspendV2
 import app.aaps.pump.diaconn.pumplog.LogTbStartV3
 import app.aaps.pump.diaconn.pumplog.LogTbStopV3
 import app.aaps.pump.diaconn.pumplog.PumpLogUtil
-import app.aaps.shared.impl.extensions.safeGetPackageInfo
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.lang3.time.DateUtils
-import org.joda.time.DateTime
-import retrofit2.Call
-import retrofit2.Response
-import java.util.UUID
+import app.aaps.pump.diaconn.common.DiaconnTime
 import kotlin.math.max
 
 /**
@@ -84,8 +75,7 @@ class BigLogInquireResponsePacket(
     @Inject lateinit var preferences: Preferences
     @Inject lateinit var pumpSync: PumpSync
     @Inject lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
-    @Inject lateinit var diaconnLogUploader: DiaconnLogUploader
-    @Inject lateinit var context: Context
+    @Inject lateinit var diaconnCloud: DiaconnCloud
 
     private var pumpDesc = PumpDescription().fillFor(PumpType.DIACONN_G8)
 
@@ -113,7 +103,7 @@ class BigLogInquireResponsePacket(
         // initialize
         val dailyMaxValInfo = mutableMapOf<String, MutableMap<String, Double>>()
         dailyMaxValInfo[""] = mutableMapOf()
-        val pumpLogs: MutableList<PumpLog> = mutableListOf()
+        val pumpLogs: MutableList<DiaconnCloudLog> = mutableListOf()
 
         // one 15-byte log at a time
         runBlocking {
@@ -144,13 +134,7 @@ class BigLogInquireResponsePacket(
                 if (diaconnG8Pump.isPlatformUploadStarted) {
                     // Diaconn Platform upload start
                     aapsLogger.debug(LTag.PUMPCOMM, "make api upload parameter")
-                    val pumpLog = PumpLog(
-                        pumplog_no = logNum.toLong(),
-                        pumplog_wrapping_count = wrappingCount,
-                        pumplog_data = logDataToHexString,
-                        act_type = "1"
-                    )
-                    pumpLogs.add(pumpLog)
+                    pumpLogs.add(DiaconnCloudLog(number = logNum.toLong(), wrappingCount = wrappingCount, data = logDataToHexString, actType = "1"))
                     continue
 
                 } else {
@@ -634,7 +618,7 @@ class BigLogInquireResponsePacket(
                             val logDateTime = logStartDate.time
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_DAILY
-                            diaconnG8HistoryRecord.timestamp = DateTime(logDateTime).withTimeAtStartOfDay().millis
+                            diaconnG8HistoryRecord.timestamp = DiaconnTime.startOfDay(logDateTime)
                             diaconnG8HistoryRecord.dailyBolus = logItem.extAmount / 100.0 + logItem.mealAmount / 100.0
 
                             val recordDateStr = "" + diaconnG8HistoryRecord.timestamp
@@ -683,7 +667,7 @@ class BigLogInquireResponsePacket(
                             val logDateTime = logStartDate.time
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_DAILY
-                            diaconnG8HistoryRecord.timestamp = DateTime(logDateTime).withTimeAtStartOfDay().millis
+                            diaconnG8HistoryRecord.timestamp = DiaconnTime.startOfDay(logDateTime)
                             diaconnG8HistoryRecord.dailyBasal = logItem.amount / 100.0
 
                             val recordDateStr = "" + diaconnG8HistoryRecord.timestamp
@@ -929,40 +913,8 @@ class BigLogInquireResponsePacket(
         // when this is the sync to the Diaconn cloud
         if (diaconnG8Pump.isPlatformUploadStarted) {
             aapsLogger.debug(LTag.PUMPCOMM, "Diaconn api upload start!!")
-            var appUid: String = preferences.get(DiaconnStringNonKey.AppUuid)
-            if (appUid.isEmpty()) {
-                appUid = UUID.randomUUID().toString()
-                preferences.put(DiaconnStringNonKey.AppUuid, appUid)
-            }
-            //api send
-            val retrofit = diaconnLogUploader.getRetrofitInstance()
-            val api = retrofit?.create(DiaconnApiService::class.java)
-            val pumpLogDto = PumpLogDto(
-                app_uid = appUid,
-                app_version = context.packageManager.safeGetPackageInfo(context.packageName, 0).versionName ?: "",
-                pump_uid = diaconnG8Pump.pumpUid,
-                pump_version = diaconnG8Pump.pumpVersion,
-                incarnation_num = diaconnG8Pump.pumpIncarnationNum,
-                pumplog_info = pumpLogs,
-            )
-            try {
-                api?.uploadPumpLogs(pumpLogDto)?.enqueue(
-                    object : retrofit2.Callback<ApiResponse> {
-                        override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
-                            if (response.body()?.ok == true) {
-                                aapsLogger.debug(LTag.PUMPCOMM, "logs upload Success")
-                            }
-                        }
-
-                        override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
-                            aapsLogger.error(LTag.PUMPCOMM, "api uploadPumpLogs failed")
-                            diaconnG8Pump.isPumpLogUploadFailed = true
-                            t.printStackTrace()
-                        }
-                    }
-                )
-            } catch (e: Exception) {
-                aapsLogger.error("Unhandled exception", e)
+            diaconnCloud.upload(diaconnG8Pump.pumpUid, diaconnG8Pump.pumpVersion, diaconnG8Pump.pumpIncarnationNum, pumpLogs) {
+                diaconnG8Pump.isPumpLogUploadFailed = true
             }
         }
     }

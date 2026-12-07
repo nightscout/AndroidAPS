@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 당일 주입 총량 (기저)
@@ -36,8 +35,7 @@ class LogInjection1DayBasal private constructor(
         const val LOG_KIND: Byte = 0x2E
         fun parse(data: String): LogInjection1DayBasal {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogInjection1DayBasal(
                 data,
                 PumpLogUtil.getDttm(buffer),

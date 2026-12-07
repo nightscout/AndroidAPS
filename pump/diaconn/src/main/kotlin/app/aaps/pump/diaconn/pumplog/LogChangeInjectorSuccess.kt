@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 주사기 교체 성공
@@ -37,8 +36,7 @@ class LogChangeInjectorSuccess private constructor(
         const val LOG_KIND: Byte = 0x1A
         fun parse(data: String): LogChangeInjectorSuccess {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogChangeInjectorSuccess(
                 data,
                 PumpLogUtil.getDttm(buffer),

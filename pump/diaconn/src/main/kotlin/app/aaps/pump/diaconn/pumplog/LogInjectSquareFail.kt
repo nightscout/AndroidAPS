@@ -1,8 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import app.aaps.pump.common.utils.and
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 스퀘어주입 실패
@@ -45,8 +43,7 @@ class LogInjectSquareFail private constructor(
         const val LOG_KIND: Byte = 0x0E
         fun parse(data: String): LogInjectSquareFail {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogInjectSquareFail(
                 data,
                 PumpLogUtil.getDttm(buffer),

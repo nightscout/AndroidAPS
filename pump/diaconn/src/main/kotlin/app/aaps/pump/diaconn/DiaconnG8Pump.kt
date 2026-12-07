@@ -14,7 +14,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.joda.time.DateTime
+import app.aaps.pump.diaconn.common.DiaconnTime
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -83,11 +83,9 @@ class DiaconnG8Pump(
         this.minute = minute
         this.second = second
         pumpTimeReadAt = dateUtil.now()
-        pumpTime = try {
-            DateTime(year, month, day, hour, minute, second).millis
-        } catch (e: IllegalArgumentException) {
-            // Also a local time that a change to summer time skips.
-            aapsLogger.warn(LTag.PUMPCOMM, "The pump clock is no real time: $year-$month-$day $hour:$minute:$second (${e.message})")
+        // Also a local time that a change to summer time skips is no real time.
+        pumpTime = DiaconnTime.localMillis(year, month, day, hour, minute, second) ?: run {
+            aapsLogger.warn(LTag.PUMPCOMM, "The pump clock is no real time: $year-$month-$day $hour:$minute:$second")
             0L
         }
         pumpClockImpossible = pumpTime == 0L

@@ -39,8 +39,7 @@ import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
 import app.aaps.pump.diaconn.R
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
-import app.aaps.pump.diaconn.api.DiaconnApiService
-import app.aaps.pump.diaconn.api.DiaconnLogUploader
+import app.aaps.pump.diaconn.api.DiaconnCloud
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
@@ -113,7 +112,7 @@ class DiaconnG8Service : MetroService() {
     @Inject lateinit var bleCommonService: BLECommonService
     @Inject lateinit var pumpSync: PumpSync
     @Inject lateinit var dateUtil: DateUtil
-    @Inject lateinit var diaconnLogUploader: DiaconnLogUploader
+    @Inject lateinit var diaconnCloud: DiaconnCloud
     @Inject lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
     @Inject lateinit var diaconnAlerts: DiaconnAlerts
     @Inject lateinit var pumpEnactResultProvider: () -> PumpEnactResult
@@ -387,12 +386,9 @@ class DiaconnG8Service : MetroService() {
             SystemClock.sleep(1000)
             try {
                 // getting last uploaded log number
-                val retrofit = diaconnLogUploader.getRetrofitInstance()
-                val api = retrofit?.create(DiaconnApiService::class.java)
-                val response = api?.getPumpLastNo(diaconnG8Pump.pumpUid, diaconnG8Pump.pumpVersion, diaconnG8Pump.pumpIncarnationNum)?.execute()
-                if (response?.body()?.ok == true) {
-                    aapsLogger.debug(LTag.PUMPCOMM, "pumplog_no = ${response.body()?.info?.pumplog_no}")
-                    val platformLastNo = response.body()?.info?.pumplog_no!!
+                val platformLastNo = diaconnCloud.lastLogNumber(diaconnG8Pump.pumpUid, diaconnG8Pump.pumpVersion, diaconnG8Pump.pumpIncarnationNum)
+                if (platformLastNo != null) {
+                    aapsLogger.debug(LTag.PUMPCOMM, "pumplog_no = $platformLastNo")
                     val platformWrappingCount: Int = floor(platformLastNo / 10000.0).toInt()
                     val platformLogNo: Int = if (platformLastNo.toInt() == -1) {
                         9999

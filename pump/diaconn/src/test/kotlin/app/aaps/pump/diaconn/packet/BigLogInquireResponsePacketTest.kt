@@ -5,7 +5,8 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.api.DiaconnLogUploader
+import app.aaps.pump.diaconn.api.DiaconnCloud
+import app.aaps.pump.diaconn.api.DiaconnCloudLog
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -17,6 +18,7 @@ import org.mockito.Mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -28,7 +30,7 @@ class BigLogInquireResponsePacketTest : TestBaseWithProfile() {
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
-    @Mock lateinit var diaconnLogUploader: DiaconnLogUploader
+    @Mock lateinit var diaconnCloud: DiaconnCloud
 
     private lateinit var diaconnG8Pump: DiaconnG8Pump
 
@@ -45,8 +47,7 @@ class BigLogInquireResponsePacketTest : TestBaseWithProfile() {
                 it.preferences = preferences
                 it.pumpSync = pumpSync
                 it.diaconnHistoryRecordDao = diaconnHistoryRecordDao
-                it.diaconnLogUploader = diaconnLogUploader
-                it.context = context
+                it.diaconnCloud = diaconnCloud
         }
         true
     }
@@ -238,6 +239,22 @@ class BigLogInquireResponsePacketTest : TestBaseWithProfile() {
         // Each processed record updates the pump's sync cursor to the latest log number / wrapping count.
         assertThat(diaconnG8Pump.apslastLogNum).isEqualTo(5)
         assertThat(diaconnG8Pump.apsWrappingCount).isEqualTo(7)
+    }
+
+    /** A sync to the Diaconn cloud sends the records as they are, and does not touch the history of AAPS. */
+    @Test
+    fun aCloudSyncSendsTheRecordsToTheCloud() {
+        diaconnG8Pump.isPlatformUploadStarted = true
+        diaconnG8Pump.pumpIncarnationNum = 2
+
+        BigLogInquireResponsePacket(packetInjector).handleMessage(bigLogRecordPacket(4125, "f8d9f46a8a640064000153ff"))
+
+        verify(diaconnCloud).upload(
+            eq(diaconnG8Pump.pumpUid), eq(diaconnG8Pump.pumpVersion), eq(2),
+            eq(listOf(DiaconnCloudLog(number = 4125, wrappingCount = 0, data = "f8d9f46a8a640064000153ff", actType = "1"))),
+            any()
+        )
+        assertThat(mockingDetails(pumpSync).invocations).isEmpty()
     }
 
     // A stop of the insulin on the pump and its end. They went only to the driver's own history list, and AAPS counted

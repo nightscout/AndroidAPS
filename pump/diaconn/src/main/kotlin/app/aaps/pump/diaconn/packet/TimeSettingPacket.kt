@@ -3,8 +3,9 @@ package app.aaps.pump.diaconn.packet
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.common.DiaconnTime
 import dev.zacsweers.metro.Inject
-import org.joda.time.DateTime
+import kotlinx.datetime.number
 
 /**
  * TimeSettingPacket Request Packet. The pump keeps the local time of the phone at [time].
@@ -26,13 +27,13 @@ class TimeSettingPacket(
         val buffer = prefixEncode(msgType, msgSeq, MSG_CON_END)
         // The local fields, as Dana RS sets its clock. The UTC hour plus the whole hours of the zone gave hour 24 and the day
         // before around midnight, a negative hour west of UTC, and 30 minutes off in a zone such as India.
-        val date = DateTime(time)
+        val date = DiaconnTime.local(time)
         buffer.put((date.year - 2000 and 0xff).toByte())
-        buffer.put((date.monthOfYear and 0xff).toByte())
-        buffer.put((date.dayOfMonth and 0xff).toByte())
-        buffer.put((date.hourOfDay and 0xff).toByte())
-        buffer.put((date.minuteOfHour and 0xff).toByte())
-        buffer.put((date.secondOfMinute and 0xff).toByte())
+        buffer.put((date.month.number and 0xff).toByte())
+        buffer.put((date.day and 0xff).toByte())
+        buffer.put((date.hour and 0xff).toByte())
+        buffer.put((date.minute and 0xff).toByte())
+        buffer.put((date.second and 0xff).toByte())
 
         return suffixEncode(buffer)
     }

@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 일시정지 중지 (기저정지 해제)
@@ -48,8 +47,7 @@ class LogSuspendReleaseV2 private constructor(
         const val LOG_KIND: Byte = 0x04
         fun parse(data: String): LogSuspendReleaseV2 {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogSuspendReleaseV2(
                 data,
                 PumpLogUtil.getDttm(buffer),

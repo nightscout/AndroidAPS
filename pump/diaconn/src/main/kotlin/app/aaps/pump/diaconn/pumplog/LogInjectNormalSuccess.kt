@@ -1,8 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import app.aaps.pump.common.utils.and
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 일반주입 성공
@@ -44,8 +42,7 @@ class LogInjectNormalSuccess private constructor(
         const val LOG_KIND: Byte = 0x0A
         fun parse(data: String): LogInjectNormalSuccess {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogInjectNormalSuccess(
                 data,
                 PumpLogUtil.getDttm(buffer),

@@ -1,12 +1,11 @@
 package app.aaps.pump.diaconn.pumplog
 
-import android.annotation.SuppressLint
-import org.apache.commons.lang3.RegExUtils
-import org.apache.commons.lang3.StringUtils
-import java.nio.ByteBuffer
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.TimeZone
+import app.aaps.pump.diaconn.common.LeBuffer
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /*
  * 디아콘 G8 펌프 로그 유틸리티 클래스
@@ -15,40 +14,31 @@ import java.util.TimeZone
 object PumpLogUtil {
 
     /**
-     * 바이트버퍼에서 4바이트 날짜를 구한다.
-     * @param buffer 바이트버퍼
-     * @return GMT 날짜 문자열
+     * The time of a log record from the next 4 bytes of [buffer], see [dttm].
      */
-    @SuppressLint("SimpleDateFormat")
-    fun getDttm(buffer: ByteBuffer): String {
-        val b0 = buffer.get()
-        val b1 = buffer.get()
-        val b2 = buffer.get()
-        val b3 = buffer.get()
-        val pumpTime = String.format("%02x%02x%02x%02x", b3, b2, b1, b0).toLong(16)
-        val epochTime = Date(0).time // 1970-01-01
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-        sdf.timeZone = TimeZone.getTimeZone("UCT")
-        return sdf.format(Date(epochTime + pumpTime * 1000))
+    fun getDttm(buffer: LeBuffer): String = dttm(buffer.get(), buffer.get(), buffer.get(), buffer.get())
+
+    /**
+     * The time of a log record from the first 4 bytes of the record [data] in hex, see [dttm].
+     */
+    fun getDttm(data: String): String {
+        val bytes: ByteArray = hexStringToByteArray(data)
+        return dttm(bytes[0], bytes[1], bytes[2], bytes[3])
+    }
+
+    /** As the log writes it: "2026-11-11 18:55:12". */
+    private val DTTM_FORMAT = LocalDateTime.Format {
+        year(); char('-'); monthNumber(); char('-'); day(); char(' ')
+        hour(); char(':'); minute(); char(':'); second()
     }
 
     /**
-     * 바이트버퍼에서 4바이트 날짜를 구한다.
-     * @param data 로그데이터
-     * @return GMT 날짜 문자열
+     * The time of a log record: 4 bytes, little-endian, the wall clock of the pump as seconds since 1970 read as UTC
+     * (a real G8 logged a stop at 18:55:12 local time as `10 ba f4 6a`, 2026-11-11 18:55:12 read as UTC).
      */
-    @SuppressLint("SimpleDateFormat")
-    fun getDttm(data: String): String {
-        val bytes: ByteArray = hexStringToByteArray(data)
-        val b0 = bytes[0]
-        val b1 = bytes[1]
-        val b2 = bytes[2]
-        val b3 = bytes[3]
-        val pumpTime = String.format("%02x%02x%02x%02x", b3, b2, b1, b0).toLong(16)
-        val epochTime = Date(0).time // 1970-01-01
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-        sdf.timeZone = TimeZone.getTimeZone("UTC")
-        return sdf.format(Date(epochTime + pumpTime * 1000))
+    private fun dttm(b0: Byte, b1: Byte, b2: Byte, b3: Byte): String {
+        val seconds = (b0.toLong() and 0xFF) or ((b1.toLong() and 0xFF) shl 8) or ((b2.toLong() and 0xFF) shl 16) or ((b3.toLong() and 0xFF) shl 24)
+        return DTTM_FORMAT.format(Instant.fromEpochSeconds(seconds).toLocalDateTime(TimeZone.UTC))
     }
 
     /**
@@ -56,7 +46,7 @@ object PumpLogUtil {
      * @param buffer 바이트버퍼
      * @return byte
      */
-    fun getByte(buffer: ByteBuffer): Byte {
+    fun getByte(buffer: LeBuffer): Byte {
         return buffer.get()
     }
 
@@ -65,7 +55,7 @@ object PumpLogUtil {
      * @param buffer 바이트버퍼
      * @return short
      */
-    fun getShort(buffer: ByteBuffer): Short {
+    fun getShort(buffer: LeBuffer): Short {
         return buffer.getShort()
     }
 
@@ -128,9 +118,10 @@ object PumpLogUtil {
      * 펌프 버전이 해당 버전보다 크거나 같은지 여부 확인(새로운 기능이 추가된 버전을 체크하기 위함)
      */
     fun isPumpVersionGe(pumpVersion: String?, major: Int, minor: Int): Boolean {
-        val version = RegExUtils.replaceAll(pumpVersion, "[^\\d\\.]", "")
-        val pumpMajor = StringUtils.split(version, ".")[0].toInt()
-        val pumpMinor = StringUtils.split(version, ".")[1].toInt()
+        // The digits and dots only, split at the dots, with no empty parts (as Apache's StringUtils.split did)
+        val parts = pumpVersion.orEmpty().replace(Regex("[^\\d.]"), "").split('.').filter { it.isNotEmpty() }
+        val pumpMajor = parts[0].toInt()
+        val pumpMinor = parts[1].toInt()
         return if (pumpMajor > major) { // 메이저 버전이 클 때
             true
         } else if (pumpMajor < major) { // 메이저 버전이 작을 때

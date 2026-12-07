@@ -1,8 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import app.aaps.pump.common.utils.and
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 임시기저 설정(시작)
@@ -43,8 +41,7 @@ class LogTbStartV3 private constructor(
         const val LOG_KIND: Byte = 0x12
         fun parse(data: String): LogTbStartV3 {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogTbStartV3(
                 data,
                 PumpLogUtil.getDttm(buffer),

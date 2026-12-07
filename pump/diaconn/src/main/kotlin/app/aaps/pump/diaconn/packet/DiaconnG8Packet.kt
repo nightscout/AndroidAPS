@@ -6,8 +6,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /**
  * Base class of all Diaconn G8 packets, requests and answers. A normal packet is 20 bytes long, a big one 182 bytes.
@@ -39,9 +38,8 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
     }
 
     /** Start of the packet encoding: the start byte, [msgType], [msgSeq] and [msgConEnd]. The data comes after them. */
-    fun prefixEncode(msgType: Byte, msgSeq: Int, msgConEnd: Byte): ByteBuffer {
-        val buffer = ByteBuffer.allocate(MSG_LEN)
-        buffer.order(ByteOrder.LITTLE_ENDIAN)
+    fun prefixEncode(msgType: Byte, msgSeq: Int, msgConEnd: Byte): LeBuffer {
+        val buffer = LeBuffer.allocate(MSG_LEN)
         buffer.put(SOP)
         buffer.put(msgType)
         buffer.put(msgSeq.toByte())
@@ -50,7 +48,7 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
     }
 
     /** End of the packet encoding: fills the free space with [MSG_PAD] and adds the CRC as the last byte. */
-    fun suffixEncode(buffer: ByteBuffer): ByteArray {
+    fun suffixEncode(buffer: LeBuffer): ByteArray {
         val remainSize = MSG_LEN - buffer.position() - 1
         (0 until remainSize).forEach { buffer.put(MSG_PAD) }
         val crc = getCRC(buffer.array(), MSG_LEN - 1)
@@ -169,22 +167,21 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
         )
 
         /** Start of the packet decoding: a little-endian buffer, placed at the start of the data. */
-        fun prefixDecode(bytes: ByteArray): ByteBuffer {
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+        fun prefixDecode(bytes: ByteArray): LeBuffer {
+            val buffer = LeBuffer.wrap(bytes)
             buffer.position(BT_MSG_DATA_LOC.toInt())
             return buffer
         }
 
-        fun getByteToInt(buffer: ByteBuffer): Int {
+        fun getByteToInt(buffer: LeBuffer): Int {
             return buffer.get().toInt() and 0xff
         }
 
-        fun getShortToInt(buffer: ByteBuffer): Int {
+        fun getShortToInt(buffer: LeBuffer): Int {
             return buffer.getShort().toInt() and 0xffff
         }
 
-        fun getIntToInt(buffer: ByteBuffer): Int {
+        fun getIntToInt(buffer: LeBuffer): Int {
             return buffer.getInt()
         }
 

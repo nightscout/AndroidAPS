@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * Injection Blocked Alarm Log
@@ -41,8 +40,7 @@ class LogAlarmBlock private constructor(
         const val LOG_KIND: Byte = 0x29
         fun parse(data: String): LogAlarmBlock {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogAlarmBlock(
                 data,
                 PumpLogUtil.getDttm(buffer),

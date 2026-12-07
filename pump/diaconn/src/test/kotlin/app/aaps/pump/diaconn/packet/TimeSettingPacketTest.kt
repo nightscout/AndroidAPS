@@ -8,6 +8,7 @@ import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.TimeZone
 
 class TimeSettingPacketTest : TestBaseWithProfile() {
 
@@ -71,13 +72,13 @@ class TimeSettingPacketTest : TestBaseWithProfile() {
 
     /** Year (from 2000), month, day, hour, minute and second the packet sends for [time], with the phone in [zone]. */
     private fun encodedIn(zone: String, time: Long): List<Int> {
-        val phoneZone = DateTimeZone.getDefault()
-        DateTimeZone.setDefault(DateTimeZone.forID(zone))
+        val phoneZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
         try {
             val encoded = TimeSettingPacket(packetInjector, time).encode(1)
             return (4..9).map { encoded[it].toInt() and 0xff }
         } finally {
-            DateTimeZone.setDefault(phoneZone)
+            TimeZone.setDefault(phoneZone)
         }
     }
 

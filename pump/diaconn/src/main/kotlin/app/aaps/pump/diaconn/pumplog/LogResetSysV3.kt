@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
  * System Reset Log
@@ -40,8 +39,7 @@ class LogResetSysV3 private constructor(
         const val LOG_KIND: Byte = 0x01
         fun parse(data: String): LogResetSysV3 {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogResetSysV3(
                 data,
                 PumpLogUtil.getDttm(buffer),

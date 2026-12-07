@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 바늘 공기빼기 성공
@@ -38,8 +37,7 @@ class LogChangeNeedleSuccess private constructor(
         const val LOG_KIND: Byte = 0x1C
         fun parse(data: String): LogChangeNeedleSuccess {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogChangeNeedleSuccess(
                 data,
                 PumpLogUtil.getDttm(buffer),

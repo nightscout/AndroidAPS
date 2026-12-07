@@ -1,5 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
+import app.aaps.pump.diaconn.common.LeBuffer
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -142,10 +143,9 @@ class PumpLogUtilTest {
     }
 
     @Test
-    fun getDttmShouldConvertTimestampFromByteBuffer() {
-        // Test timestamp conversion from ByteBuffer
-        val buffer = java.nio.ByteBuffer.wrap(byteArrayOf(0x23, 0xC1.toByte(), 0xAB.toByte(), 0x64))
-        buffer.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    fun getDttmShouldConvertTimestampFromABuffer() {
+        // Test timestamp conversion from a buffer
+        val buffer = LeBuffer.wrap(byteArrayOf(0x23, 0xC1.toByte(), 0xAB.toByte(), 0x64))
 
         val result = PumpLogUtil.getDttm(buffer)
 
@@ -163,8 +163,7 @@ class PumpLogUtilTest {
         assertThat(result).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")
 
         // The same timestamp should produce the same result
-        val buffer = java.nio.ByteBuffer.wrap(byteArrayOf(0x23, 0xC1.toByte(), 0xAB.toByte(), 0x64))
-        buffer.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val buffer = LeBuffer.wrap(byteArrayOf(0x23, 0xC1.toByte(), 0xAB.toByte(), 0x64))
         val bufferResult = PumpLogUtil.getDttm(buffer)
 
         assertThat(result).isEqualTo(bufferResult)

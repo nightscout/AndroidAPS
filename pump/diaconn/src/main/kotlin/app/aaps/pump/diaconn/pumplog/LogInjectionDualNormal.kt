@@ -1,8 +1,6 @@
 package app.aaps.pump.diaconn.pumplog
 
-import app.aaps.pump.common.utils.and
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.aaps.pump.diaconn.common.LeBuffer
 
 /*
 * 듀얼(일반) 주입량: 듀얼(일반) 주입 완료 시 기록하는 방식
@@ -44,8 +42,7 @@ class LogInjectionDualNormal private constructor(
         const val LOG_KIND: Byte = 0x35
         fun parse(data: String): LogInjectionDualNormal {
             val bytes = PumpLogUtil.hexStringToByteArray(data)
-            val buffer = ByteBuffer.wrap(bytes)
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            val buffer = LeBuffer.wrap(bytes)
             return LogInjectionDualNormal(
                 data,
                 PumpLogUtil.getDttm(buffer),
