@@ -6,6 +6,7 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -33,7 +34,7 @@ import app.aaps.core.interfaces.pump.actions.CustomActionType
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.pump.mapState
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventAppExit
@@ -42,7 +43,7 @@ import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginDiaconn
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
@@ -79,7 +80,7 @@ import kotlin.math.max
 @Inject
 class DiaconnG8Plugin(
     aapsLogger: AAPSLogger,
-    override val rh: ResourceHelper,
+    override val rh: TextResolver,
     preferences: Preferences,
     commandQueue: CommandQueue,
     private val rxBus: RxBus,
@@ -102,14 +103,14 @@ class DiaconnG8Plugin(
         .mainType(PluginType.PUMP)
         .composeContent { _ ->
             DiaconnComposeContent(
-                pluginName = rh.gs(R.string.diaconn_g8_pump),
+                pluginName = rh.gs(DiaconnStrings.diaconn_g8_pump),
                 context = context,
                 blePreCheck = blePreCheck
             )
         }
         .icon(IcPluginDiaconn)
-        .pluginName(TextRef.AndroidRes(R.string.diaconn_g8_pump))
-        .description(TextRef.AndroidRes(R.string.description_pump_diaconn_g8)),
+        .pluginName(DiaconnStrings.diaconn_g8_pump)
+        .description(DiaconnStrings.description_pump_diaconn_g8),
     ownPreferences = DiaconnIntentKey.entries + DiaconnIntKey.entries + DiaconnBooleanKey.entries + DiaconnStringNonKey.entries +
         DiaconnIntNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
@@ -177,9 +178,9 @@ class DiaconnG8Plugin(
 
         // Use different message for app start vs actual device change
         val reason = if (isDeviceChanged)
-            rh.gs(app.aaps.core.ui.R.string.device_changed)
+            rh.gs(CoreUiStrings.device_changed)
         else
-            rh.gs(R.string.gettingpumpsettings)
+            rh.gs(DiaconnStrings.gettingpumpsettings)
         pluginScope.launch { commandQueue.readStatus(reason) }
     }
 
@@ -187,7 +188,7 @@ class DiaconnG8Plugin(
         aapsLogger.debug(LTag.PUMP, "Diaconn G8 connect from: $reason")
         if (diaconnG8Service != null && mDeviceAddress != "" && mDeviceName != "") {
             val success = diaconnG8Service?.connect(reason, mDeviceAddress) == true
-            if (!success) rxBus.send(EventShowSnackbar(rh.gs(app.aaps.core.ui.R.string.ble_not_supported), EventShowSnackbar.Type.Error))
+            if (!success) rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.ble_not_supported), EventShowSnackbar.Type.Error))
         }
     }
 
@@ -260,12 +261,12 @@ class DiaconnG8Plugin(
             // (OK / clear-failed) are owned centrally by CommandQueueImplementation.onProfileChanged.
             result.success = false
             result.cancelled = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)
+            result.comment = rh.gs(CoreUiStrings.pump_not_initialized_profile_not_set)
             return result
         }
         return if (diaconnG8Service?.updateBasalsInPump(profile) != true) {
             // FAILED_UPDATE_PROFILE posted centrally (onProfileChanged) from success=false; comment carries the reason.
-            result.comment = rh.gs(app.aaps.core.ui.R.string.failed_update_basal_profile)
+            result.comment = rh.gs(CoreUiStrings.failed_update_basal_profile)
             result
         } else {
             result.success = true
@@ -324,9 +325,9 @@ class DiaconnG8Plugin(
         if (result.success) result.enacted = true
         if (!result.success) {
             if (diaconnG8Pump.bolusStoppedByPump)
-                result.comment = rh.gs(app.aaps.core.ui.R.string.pump_stopped_bolus, rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, diaconnG8Pump.lastBolusAmount))
+                result.comment = rh.gs(CoreUiStrings.pump_stopped_bolus, rh.gs(InterfacesStrings.format_insulin_units, diaconnG8Pump.lastBolusAmount))
             else setErrorMsg(diaconnG8Pump.resultErrorCode, result)
-        } else result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+        } else result.comment = rh.gs(CoreUiStrings.ok)
         aapsLogger.debug(LTag.PUMP, "deliverTreatment: OK. Asked: " + detailedBolusInfo.insulin + " Delivered: " + result.bolusDelivered)
         return result
     }
@@ -387,7 +388,7 @@ class DiaconnG8Plugin(
             if (connectionOK && diaconnG8Pump.isTempBasalInProgress && diaconnG8Pump.tempBasalAbsoluteRate == absoluteRate) {
                 result.enacted = true
                 result.success = true
-                result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+                result.comment = rh.gs(CoreUiStrings.ok)
                 result.isTempCancel = false
                 result.duration = diaconnG8Pump.tempBasalRemainingMin
                 result.absolute = diaconnG8Pump.tempBasalAbsoluteRate
@@ -399,7 +400,7 @@ class DiaconnG8Plugin(
 
         result.enacted = false
         result.success = false
-        result.comment = rh.gs(app.aaps.core.ui.R.string.temp_basal_delivery_error)
+        result.comment = rh.gs(CoreUiStrings.temp_basal_delivery_error)
         aapsLogger.error("setTempBasalAbsolute: Failed to set temp basal")
         return result
     }
@@ -416,7 +417,7 @@ class DiaconnG8Plugin(
         if (diaconnG8Pump.isExtendedInProgress && abs(diaconnG8Pump.extendedBolusAmount - insulinAfterConstraint) < pumpDescription.extendedBolusStep) {
             result.enacted = false
             result.success = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.duration = diaconnG8Pump.extendedBolusRemainingMinutes
             result.absolute = diaconnG8Pump.extendedBolusAbsoluteRate
             result.isPercent = false
@@ -429,7 +430,7 @@ class DiaconnG8Plugin(
         if (connectionOK) {
             result.enacted = true
             result.success = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             result.isTempCancel = false
             result.duration = diaconnG8Pump.extendedBolusRemainingMinutes
             result.absolute = diaconnG8Pump.extendedBolusAbsoluteRate
@@ -458,7 +459,7 @@ class DiaconnG8Plugin(
             result.success = true
             result.enacted = false
             result.isTempCancel = true
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             aapsLogger.debug(LTag.PUMP, "cancelRealTempBasal: OK")
         }
         return result
@@ -478,7 +479,7 @@ class DiaconnG8Plugin(
         } else {
             result.success = true
             result.enacted = false
-            result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
+            result.comment = rh.gs(CoreUiStrings.ok)
             aapsLogger.debug(LTag.PUMP, "cancelExtendedBolus: OK")
         }
         return result
@@ -503,25 +504,25 @@ class DiaconnG8Plugin(
 
     fun setErrorMsg(errorCode: Int, result: PumpEnactResult) {
         when (errorCode) {
-            1    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_1)
-            2    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_2)
-            3    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_3)
-            4    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_4)
-            6    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_6)
-            7    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_7)
-            8    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_8)
-            9    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_9)
-            10   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_10)
-            11   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_11)
-            12   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_12)
-            13   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_13)
-            14   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_14)
-            15   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_15)
-            32   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_32)
-            33   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_33)
-            34   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_34)
-            35   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_35)
-            36   -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_36)
+            1    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_1)
+            2    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_2)
+            3    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_3)
+            4    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_4)
+            6    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_6)
+            7    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_7)
+            8    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_8)
+            9    -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_9)
+            10   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_10)
+            11   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_11)
+            12   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_12)
+            13   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_13)
+            14   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_14)
+            15   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_15)
+            32   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_32)
+            33   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_33)
+            34   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_34)
+            35   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_35)
+            36   -> result.comment = rh.gs(DiaconnStrings.diaconn_g8_errorcode_36)
             else -> result.comment = "not defined Error code: $errorCode"
         }
     }
@@ -530,7 +531,7 @@ class DiaconnG8Plugin(
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "diaconn_settings",
-        titleResId = R.string.diaconn_g8_pump,
+        title = DiaconnStrings.diaconn_g8_pump,
         items = listOf(
             DiaconnIntKey.BolusSpeed,
             DiaconnBooleanKey.LogInsulinChange,

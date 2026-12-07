@@ -5,15 +5,16 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.DiaconnStringsValues
 import app.aaps.pump.diaconn.api.DiaconnCloud
 import app.aaps.pump.diaconn.api.DiaconnCloudLog
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
@@ -34,12 +35,15 @@ class BigLogInquireResponsePacketTest : TestBaseWithProfile() {
 
     private lateinit var diaconnG8Pump: DiaconnG8Pump
 
+    /** The real English texts, of the driver too. */
+    private val textResolver = generatedTextResolver("diaconn" to DiaconnStringsValues::textOf)
+
     private val packetInjector = MetroMemberInjector {
         if (it is BigLogInquireResponsePacket) {
                 it.aapsLogger = aapsLogger
                 it.dateUtil = dateUtil
                 it.rxBus = rxBus
-                it.rh = rh
+                it.rh = textResolver
                 it.activePlugin = activePlugin
                 it.diaconnG8Pump = diaconnG8Pump
                 it.detailedBolusInfoStorage = detailedBolusInfoStorage
@@ -55,10 +59,9 @@ class BigLogInquireResponsePacketTest : TestBaseWithProfile() {
     @BeforeEach
     fun setup() {
         diaconnG8Pump = DiaconnG8Pump(aapsLogger, dateUtil, decimalFormatter)
-        // The per-log branches call rh.gs(<diaconn string>) (non-null String) and dateUtil date-string helpers.
-        // The base leaves single-arg rh.gs unstubbed (→ null → Kotlin non-null NPE) and dateUtil is a real spy
-        // whose android formatters can misbehave off-device. Stub both so the branches run to completion.
-        whenever(rh.gs(anyInt())).thenReturn("x")
+        // The per-log branches write texts (the real English ones, textResolver) and times. dateUtil is a real spy
+        // whose android formatters can misbehave off-device: its date strings are stubbed so the branches run to
+        // completion.
         doReturn("t").whenever(dateUtil).timeString(any())
         doReturn("dt").whenever(dateUtil).dateAndTimeString(any())
         // Every pumpSync.* method the branches call is `suspend fun … : Boolean`; suspend funcs return Object at

@@ -5,10 +5,11 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
@@ -16,7 +17,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.ui.compose.pump.PumpHistoryType
 import app.aaps.core.ui.compose.pump.PumpHistoryUiState
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.common.RecordTypes
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecord
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
 @Inject
 class DiaconnHistoryViewModel(
     private val aapsLogger: AAPSLogger,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val commandQueue: CommandQueue,
     private val diaconnHistoryRecordDao: DiaconnHistoryRecordDao,
     private val dateUtil: DateUtil,
@@ -53,13 +54,13 @@ class DiaconnHistoryViewModel(
 
     init {
         val types = listOf(
-            PumpHistoryType(RecordTypes.RECORD_TYPE_ALARM, rh.gs(R.string.diaconn_g8_history_alarm)),
-            PumpHistoryType(RecordTypes.RECORD_TYPE_BASALHOUR, rh.gs(R.string.diaconn_g8_history_basalhours)),
-            PumpHistoryType(RecordTypes.RECORD_TYPE_BOLUS, rh.gs(R.string.diaconn_g8_history_bolus)),
-            PumpHistoryType(RecordTypes.RECORD_TYPE_TB, rh.gs(R.string.diaconn_g8_history_tempbasal)),
-            PumpHistoryType(RecordTypes.RECORD_TYPE_DAILY, rh.gs(R.string.diaconn_g8_history_dailyinsulin)),
-            PumpHistoryType(RecordTypes.RECORD_TYPE_REFILL, rh.gs(R.string.diaconn_g8_history_refill)),
-            PumpHistoryType(RecordTypes.RECORD_TYPE_SUSPEND, rh.gs(R.string.diaconn_g8_history_suspend))
+            PumpHistoryType(RecordTypes.RECORD_TYPE_ALARM, rh.gs(DiaconnStrings.diaconn_g8_history_alarm)),
+            PumpHistoryType(RecordTypes.RECORD_TYPE_BASALHOUR, rh.gs(DiaconnStrings.diaconn_g8_history_basalhours)),
+            PumpHistoryType(RecordTypes.RECORD_TYPE_BOLUS, rh.gs(DiaconnStrings.diaconn_g8_history_bolus)),
+            PumpHistoryType(RecordTypes.RECORD_TYPE_TB, rh.gs(DiaconnStrings.diaconn_g8_history_tempbasal)),
+            PumpHistoryType(RecordTypes.RECORD_TYPE_DAILY, rh.gs(DiaconnStrings.diaconn_g8_history_dailyinsulin)),
+            PumpHistoryType(RecordTypes.RECORD_TYPE_REFILL, rh.gs(DiaconnStrings.diaconn_g8_history_refill)),
+            PumpHistoryType(RecordTypes.RECORD_TYPE_SUSPEND, rh.gs(DiaconnStrings.diaconn_g8_history_suspend))
         )
 
         _uiState.value = PumpHistoryUiState(availableTypes = types, selectedType = types.firstOrNull())
@@ -102,13 +103,13 @@ class DiaconnHistoryViewModel(
     }
 
     fun formatDailyTotal(record: DiaconnHistoryRecord): String =
-        rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, record.dailyBolus + record.dailyBasal)
+        rh.gs(InterfacesStrings.format_insulin_units, record.dailyBolus + record.dailyBasal)
 
     fun formatDailyBolus(record: DiaconnHistoryRecord): String =
-        rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, record.dailyBolus)
+        rh.gs(InterfacesStrings.format_insulin_units, record.dailyBolus)
 
     fun formatDailyBasal(record: DiaconnHistoryRecord): String =
-        rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, record.dailyBasal)
+        rh.gs(InterfacesStrings.format_insulin_units, record.dailyBasal)
 
     // Room runs the suspend query on its own executor, so no dispatcher switch is needed here.
     private suspend fun loadRecords(type: Byte) {

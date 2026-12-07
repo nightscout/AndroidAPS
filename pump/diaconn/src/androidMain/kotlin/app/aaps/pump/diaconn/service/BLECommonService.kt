@@ -17,10 +17,11 @@ import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.Subscription
 import app.aaps.core.interfaces.pump.ble.WriteType
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.alerts.DiaconnAlertKind
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
@@ -52,7 +53,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Bluetooth link to the Diaconn G8 pump. It sends request packets and passes each answer from the pump to the packet
@@ -68,7 +68,7 @@ import app.aaps.core.ui.R as CoreUiR
 class BLECommonService internal constructor(
     private val injector: MetroMemberInjector,
     private val aapsLogger: AAPSLogger,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val rxBus: RxBus,
     private val diaconnG8ResponseMessageHashTable: DiaconnG8ResponseMessageHashTable,
     private val diaconnG8SettingResponseMessageHashTable: DiaconnG8SettingResponseMessageHashTable,
@@ -114,7 +114,7 @@ class BLECommonService internal constructor(
     fun connect(from: String, address: String?): Boolean = lock.withLock {
         // As the central last saw it. The queue checks the permission before each connect too.
         if (central.adapterState.value == AdapterState.UNAUTHORIZED) {
-            rxBus.send(EventShowSnackbar(rh.gs(CoreUiR.string.need_connect_permission), EventShowSnackbar.Type.Error))
+            rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.need_connect_permission), EventShowSnackbar.Type.Error))
             aapsLogger.error(LTag.PUMPBTCOMM, "missing permission: $from")
             return false
         }

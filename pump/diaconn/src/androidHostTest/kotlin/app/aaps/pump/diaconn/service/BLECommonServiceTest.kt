@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.DiaconnStringsValues
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.api.DiaconnCloud
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
@@ -22,6 +23,7 @@ import app.aaps.pump.diaconn.packet.DiaconnG8SettingResponseMessageHashTable
 import app.aaps.pump.diaconn.packet.LogStatusInquirePacket
 import app.aaps.pump.diaconn.packet.LogStatusInquireResponsePacket
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,6 @@ import kotlinx.coroutines.cancel
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -65,6 +66,9 @@ class BLECommonServiceTest : TestBaseWithProfile() {
     private lateinit var diaconnG8Pump: DiaconnG8Pump
     private lateinit var service: BLECommonService
 
+    /** The real English texts, of the driver too. */
+    private val textResolver = generatedTextResolver("diaconn" to DiaconnStringsValues::textOf)
+
     private val packetInjector = MetroMemberInjector {
         if (it is DiaconnG8Packet) {
             it.aapsLogger = aapsLogger
@@ -76,7 +80,7 @@ class BLECommonServiceTest : TestBaseWithProfile() {
             is BigLogInquirePacket            -> it.diaconnG8Pump = diaconnG8Pump
             is BigLogInquireResponsePacket    -> {
                 it.rxBus = rxBus
-                it.rh = rh
+                it.rh = textResolver
                 it.activePlugin = activePlugin
                 it.diaconnG8Pump = diaconnG8Pump
                 it.detailedBolusInfoStorage = detailedBolusInfoStorage
@@ -92,13 +96,12 @@ class BLECommonServiceTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun connect() {
-        // The log answer writes texts and times into the pump history.
-        whenever(rh.gs(anyInt())).thenReturn("x")
+        // The log answer writes times into the pump history.
         doReturn("t").whenever(dateUtil).timeString(any())
         doReturn("dt").whenever(dateUtil).dateAndTimeString(any())
         diaconnG8Pump = DiaconnG8Pump(aapsLogger, dateUtil, decimalFormatter)
         service = BLECommonService(
-            packetInjector, aapsLogger, rh, rxBus, DiaconnG8ResponseMessageHashTable(packetInjector), DiaconnG8SettingResponseMessageHashTable(packetInjector),
+            packetInjector, aapsLogger, textResolver, rxBus, DiaconnG8ResponseMessageHashTable(packetInjector), DiaconnG8SettingResponseMessageHashTable(packetInjector),
             diaconnG8Pump, diaconnAlerts, central, appScope
         )
         service.connect("test", DiaconnPumpSide.ADDRESS)

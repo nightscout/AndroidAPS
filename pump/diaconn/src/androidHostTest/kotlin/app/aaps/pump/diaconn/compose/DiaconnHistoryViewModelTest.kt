@@ -3,11 +3,12 @@ package app.aaps.pump.diaconn.compose
 import android.content.Context
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.diaconn.common.RecordTypes
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecord
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
@@ -23,10 +24,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyByte
 import org.mockito.ArgumentMatchers.anyDouble
-import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.stub
@@ -36,7 +37,7 @@ import org.mockito.kotlin.whenever
 internal class DiaconnHistoryViewModelTest {
 
     @Mock private lateinit var aapsLogger: AAPSLogger
-    @Mock private lateinit var rh: ResourceHelper
+    @Mock private lateinit var rh: TextResolver
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var dateUtil: DateUtil
     @Mock private lateinit var decimalFormatter: DecimalFormatter
@@ -54,7 +55,7 @@ internal class DiaconnHistoryViewModelTest {
         // init runs synchronously (not in a launch): builds the type list, subscribes to status events,
         // and starts the record load for the first type — every collaborator it touches must be
         // stubbed. The load itself runs on viewModelScope, so the StandardTestDispatcher defers it.
-        whenever(rh.gs(anyInt())).thenReturn("")
+        whenever(rh.gs(any<TextRef>())).thenReturn("")
         whenever(rxBus.toFlow(EventPumpStatusChanged::class)).thenReturn(emptyFlow())
         whenever(dateUtil.now()).thenReturn(0L)
         diaconnHistoryRecordDao.stub {

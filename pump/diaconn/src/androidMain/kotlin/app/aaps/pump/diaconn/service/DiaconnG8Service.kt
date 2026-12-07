@@ -2,6 +2,7 @@ package app.aaps.pump.diaconn.service
 
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
@@ -19,19 +20,18 @@ import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.utils.toHex
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
-import app.aaps.pump.diaconn.R
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.api.DiaconnCloud
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
@@ -103,7 +103,7 @@ class DiaconnG8Service @Inject constructor() {
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var preferences: Preferences
     @Inject lateinit var config: Config
-    @Inject lateinit var rh: ResourceHelper
+    @Inject lateinit var rh: TextResolver
     @Inject lateinit var commandQueue: CommandQueue
     @Inject lateinit var diaconnG8Plugin: DiaconnG8Plugin
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
@@ -174,7 +174,7 @@ class DiaconnG8Service @Inject constructor() {
     suspend fun readPumpStatus() {
         try {
             val pump = activePlugin.activePump
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.gettingpumpsettings)))
             sendMessage(SerialNumInquirePacket(injector))
 
             val pumpFirmwareVersion = preferences.get(DiaconnStringNonKey.PumpVersion)
@@ -194,7 +194,7 @@ class DiaconnG8Service @Inject constructor() {
 
             val profile = pumpSync.expectedPumpState().profile
             if (profile != null && abs(diaconnG8Pump.baseAmount - profile.getBasal()) >= pump.pumpDescription.basalStep) {
-                rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
+                rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.gettingpumpsettings)))
 
                 if (!diaconnG8Plugin.isThisProfileSet(profile) && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)) {
                     rxBus.send(EventProfileChangeRequested())
@@ -202,7 +202,7 @@ class DiaconnG8Service @Inject constructor() {
             }
 
             // time setting
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumptime)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.gettingpumptime)))
             // A clock read now, not the one of the main info: each message since then moved it further off.
             diaconnG8Pump.clearPumpClock()
             sendMessage(TimeInquirePacket(injector))
@@ -389,7 +389,7 @@ class DiaconnG8Service @Inject constructor() {
                             if (diaconnG8Pump.isPumpLogUploadFailed) {
                                 break
                             }
-                            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.diaconn_g8_cloud_sync_progress, i, platformLoopSize)))
+                            rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.diaconn_g8_cloud_sync_progress, i, platformLoopSize)))
                             val startLogNo: Int = platformStart + i * pumpLogPageSize
                             val endLogNo: Int = startLogNo + min(platformEnd - startLogNo, pumpLogPageSize)
                             val msg = BigLogInquirePacket(injector, startLogNo, endLogNo, 100)
@@ -467,7 +467,7 @@ class DiaconnG8Service @Inject constructor() {
     fun bolus(detailedBolusInfo: DetailedBolusInfo): Boolean {
         if (!isConnected) return false
         if (bolusProgressData.isStopPressed) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.startingbolus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.startingbolus)))
 
         // aps speed check
         if (updateBolusSpeedInPump) {
@@ -533,7 +533,7 @@ class DiaconnG8Service @Inject constructor() {
                         progressPercent = ((totalwaitTime - waitTime) * 100 / totalwaitTime).toInt()
                     }
                     val percent = min(progressPercent, 100)
-                    bolusProgressData.updateProgress(percent, TextRef.AndroidRes(R.string.waitingforbolusend))
+                    bolusProgressData.updateProgress(percent, DiaconnStrings.waitingforbolusend)
                 }
                 sleepBlocking(200)
             }
@@ -544,9 +544,9 @@ class DiaconnG8Service @Inject constructor() {
         scope?.launch(start = CoroutineStart.UNDISPATCHED) {
             commandQueue.loadEvents()
             // reread bolus status
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingbolusstatus)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.gettingbolusstatus)))
             sendMessage(InjectionSnackInquirePacket(injector), 2000) // last bolus
-            rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.interfaces.R.string.disconnecting)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(InterfacesStrings.disconnecting)))
         }
         diaconnG8Pump.bolusingDetailedBolusInfo = null
         // A bolus the pump stopped itself, as at an occlusion, is not given: it was reported as given, so the user was
@@ -593,7 +593,7 @@ class DiaconnG8Service @Inject constructor() {
         } else {
 
             if (diaconnG8Pump.tbStatus == 1) {
-                rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
+                rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.stoppingtempbasal)))
                 val tbrPacket = TempBasalSettingPacket(injector, 2, diaconnG8Pump.tbTime, diaconnG8Pump.tbInjectRateRatio)
                 // tempbasal stop
                 sendMessage(tbrPacket, 100)
@@ -601,7 +601,7 @@ class DiaconnG8Service @Inject constructor() {
                 if (processConfirm(tbrPacket.msgType) == Confirm.NOT_DONE) return false
                 diaconnG8Pump.tempBasalStart = dateUtil.now()
             }
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
+            rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.settingtempbasal)))
             val tbrPacket = TempBasalSettingPacket(injector, 1, steps, tbInjectRate)
             sendMessage(tbrPacket, 100)
             confirm = processConfirm(tbrPacket.msgType)
@@ -636,7 +636,7 @@ class DiaconnG8Service @Inject constructor() {
 
     fun tempBasalStop(): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.stoppingtempbasal)))
         // temp state check
         sendMessage(TempBasalInquirePacket(injector))
         if (diaconnG8Pump.tbStatus == 1) {
@@ -675,7 +675,7 @@ class DiaconnG8Service @Inject constructor() {
 
     fun extendedBolus(insulin: Double, durationInMinutes: Int): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingextendedbolus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.settingextendedbolus)))
         aapsLogger.debug(LTag.PUMPCOMM, "insulin: $insulin durationInMinutes: $durationInMinutes")
 
         val msgExtended = InjectionExtendedBolusSettingPacket(injector, hundredths(insulin), durationInMinutes, dateUtil.now())
@@ -709,7 +709,7 @@ class DiaconnG8Service @Inject constructor() {
 
     fun extendedBolusStop(): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingextendedbolus)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.stoppingextendedbolus)))
         val msgType = if (diaconnG8Pump.dualStatus == 1) 0x09.toByte() else 0x08.toByte()
         val msgStop = InjectionCancelSettingPacket(injector, msgType)
         sendMessage(msgStop)
@@ -763,7 +763,7 @@ class DiaconnG8Service @Inject constructor() {
 
     suspend fun updateBasalsInPump(profile: Profile): Boolean {
         if (!isConnected) return false
-        rxBus.send(EventPumpStatusChanged(rh.gs(R.string.updatingbasalrates)))
+        rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.updatingbasalrates)))
         val basalList = diaconnG8Pump.buildDiaconnG8ProfileRecord(profile)
 
         val requestReqPacket1 = BasalSettingPacket(

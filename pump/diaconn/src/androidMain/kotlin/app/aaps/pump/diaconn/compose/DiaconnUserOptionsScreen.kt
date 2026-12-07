@@ -22,11 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.aaps.pump.diaconn.R
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.diaconn.DiaconnStrings
 import kotlin.math.roundToInt
 
 @Composable
@@ -43,12 +44,12 @@ fun DiaconnUserOptionsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Alarm section
-        SectionHeader(stringResource(R.string.diaconn_g8_pumpalarm))
+        SectionHeader(stringResource(DiaconnStrings.diaconn_g8_pumpalarm))
         RadioGroup(
             options = listOf(
-                1 to stringResource(R.string.diaconn_g8_pumpalarm_sound),
-                2 to stringResource(R.string.diaconn_g8_pumpalarm_vibrate),
-                3 to stringResource(R.string.diaconn_g8_pumpalarm_silent)
+                1 to stringResource(DiaconnStrings.diaconn_g8_pumpalarm_sound),
+                2 to stringResource(DiaconnStrings.diaconn_g8_pumpalarm_vibrate),
+                3 to stringResource(DiaconnStrings.diaconn_g8_pumpalarm_silent)
             ),
             selected = state.beepAndAlarm,
             onSelect = viewModel::updateBeepAndAlarm
@@ -58,9 +59,9 @@ fun DiaconnUserOptionsScreen(
         if (state.beepAndAlarm != 3) {
             RadioGroup(
                 options = listOf(
-                    1 to stringResource(R.string.diaconn_g8_pumpalarm_intensity_low),
-                    2 to stringResource(R.string.diaconn_g8_pumpalarm_intensity_middle),
-                    3 to stringResource(R.string.diaconn_g8_pumpalarm_intensity_high)
+                    1 to stringResource(DiaconnStrings.diaconn_g8_pumpalarm_intensity_low),
+                    2 to stringResource(DiaconnStrings.diaconn_g8_pumpalarm_intensity_middle),
+                    3 to stringResource(DiaconnStrings.diaconn_g8_pumpalarm_intensity_high)
                 ),
                 selected = state.alarmIntensity,
                 onSelect = viewModel::updateAlarmIntensity
@@ -71,18 +72,18 @@ fun DiaconnUserOptionsScreen(
             onClick = viewModel::saveAlarm,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(app.aaps.core.ui.R.string.save))
+            Text(stringResource(CoreUiStrings.save))
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
         // Screen timeout section
-        SectionHeader(stringResource(R.string.diaconn_g8_screentimeout))
+        SectionHeader(stringResource(DiaconnStrings.diaconn_g8_screentimeout))
         RadioGroup(
             options = listOf(
-                1 to stringResource(R.string.diaconn_g8_pumpscreentimeout_10),
-                2 to stringResource(R.string.diaconn_g8_pumpscreentimeout_20),
-                3 to stringResource(R.string.diaconn_g8_pumpscreentimeout_30)
+                1 to stringResource(DiaconnStrings.diaconn_g8_pumpscreentimeout_10),
+                2 to stringResource(DiaconnStrings.diaconn_g8_pumpscreentimeout_20),
+                3 to stringResource(DiaconnStrings.diaconn_g8_pumpscreentimeout_30)
             ),
             selected = state.lcdOnTimeSec,
             onSelect = viewModel::updateLcdOnTimeSec
@@ -92,18 +93,18 @@ fun DiaconnUserOptionsScreen(
             onClick = viewModel::saveLcdOnTime,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(app.aaps.core.ui.R.string.save))
+            Text(stringResource(CoreUiStrings.save))
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
         // Language section
-        SectionHeader(stringResource(R.string.diaconn_g8_language))
+        SectionHeader(stringResource(DiaconnStrings.diaconn_g8_language))
         RadioGroup(
             options = listOf(
-                1 to stringResource(R.string.diaconn_g8_pumplang_chiness),
-                2 to stringResource(R.string.diaconn_g8_pumplang_korean),
-                3 to stringResource(R.string.diaconn_g8_pumplang_english)
+                1 to stringResource(DiaconnStrings.diaconn_g8_pumplang_chiness),
+                2 to stringResource(DiaconnStrings.diaconn_g8_pumplang_korean),
+                3 to stringResource(DiaconnStrings.diaconn_g8_pumplang_english)
             ),
             selected = state.selectedLanguage,
             onSelect = viewModel::updateSelectedLanguage
@@ -113,13 +114,13 @@ fun DiaconnUserOptionsScreen(
             onClick = viewModel::saveLanguage,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(app.aaps.core.ui.R.string.save))
+            Text(stringResource(CoreUiStrings.save))
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
         // Bolus speed section
-        SectionHeader(stringResource(R.string.diaconn_g8_bolus_speed))
+        SectionHeader(stringResource(DiaconnStrings.diaconn_g8_bolus_speed))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +143,7 @@ fun DiaconnUserOptionsScreen(
             onClick = viewModel::saveBolusSpeed,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(app.aaps.core.ui.R.string.save))
+            Text(stringResource(CoreUiStrings.save))
         }
 
         Spacer(modifier = Modifier.height(16.dp))

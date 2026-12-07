@@ -4,6 +4,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -15,12 +16,12 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.core.interfaces.pump.defs.fillFor
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.api.DiaconnCloud
 import app.aaps.pump.diaconn.api.DiaconnCloudLog
 import app.aaps.pump.diaconn.common.RecordTypes
@@ -66,7 +67,7 @@ class BigLogInquireResponsePacket(
 ) : DiaconnG8Packet(injector) {
 
     @Inject lateinit var rxBus: RxBus
-    @Inject lateinit var rh: ResourceHelper
+    @Inject lateinit var rh: TextResolver
     @Inject lateinit var activePlugin: ActivePlugin
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
@@ -167,7 +168,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.value = logItem.injectAmount / 100.0
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
                             diaconnG8HistoryRecord.bolusType = "M" // meal bolus
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logmealsuccess)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logmealsuccess)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -203,7 +204,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.value = if ((logItem.injectAmount / 100.0) < 0) 0.0 else (logItem.injectAmount / 100.0)
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
                             diaconnG8HistoryRecord.bolusType = "M" // Meal bolus
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logmealfail)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logmealfail)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -240,7 +241,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.value = logItem.injectAmount / 100.0
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
                             diaconnG8HistoryRecord.bolusType = "B" // bolus
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logsuccess)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logsuccess)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -312,7 +313,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.setAmount / 100.0
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logsquarestart)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logsquarestart)
                             diaconnG8HistoryRecord.bolusType = "E" // Extended
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
@@ -328,7 +329,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_BOLUS
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logsquaresuccess)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logsquaresuccess)
                             diaconnG8HistoryRecord.bolusType = "E" // Extended
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
@@ -387,7 +388,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.setSquareAmount / 100.0
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime() * 10 // (1~30) 1:10min 30:300min
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logdualsquarestart)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logdualsquarestart)
                             diaconnG8HistoryRecord.bolusType = "D" // Extended
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
@@ -426,7 +427,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.value = logItem.injectAmount / 100.0
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
                             diaconnG8HistoryRecord.bolusType = "D" // bolus
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logdualnormalsuccess)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logdualnormalsuccess)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -448,7 +449,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.value = logItem.injectSquareAmount / 100.0
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
                             diaconnG8HistoryRecord.bolusType = "D"
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logdualsquaresuccess)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logdualsquaresuccess)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -509,7 +510,7 @@ class BigLogInquireResponsePacket(
                             aapsLogger.debug(LTag.PUMPCOMM, "${if (newRecord) "**NEW** " else ""}EVENT SUSPEND ($pumpLogKind) ${dateUtil.dateAndTimeString(logDateTime)} ($logDateTime)")
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_SUSPEND
                             diaconnG8HistoryRecord.timestamp = logDateTime
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_lgosuspend, logItem.getBasalPattern())
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_lgosuspend, logItem.getBasalPattern())
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -527,7 +528,7 @@ class BigLogInquireResponsePacket(
                             aapsLogger.debug(LTag.PUMPCOMM, "${if (newRecord) "**NEW** " else ""}EVENT SUSPEND_RELEASE ($pumpLogKind) ${dateUtil.dateAndTimeString(logDateTime)} ($logDateTime)")
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_SUSPEND
                             diaconnG8HistoryRecord.timestamp = logDateTime
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_lgorelease, logItem.getBasalPattern())
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_lgorelease, logItem.getBasalPattern())
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -555,7 +556,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_REFILL
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.remainAmount / 100.0
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_loginjectorprime, logItem.primeAmount / 100.0)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_loginjectorprime, logItem.primeAmount / 100.0)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -571,7 +572,7 @@ class BigLogInquireResponsePacket(
                                 val newRecord = pumpSync.insertTherapyEventIfNewWithTimestamp(
                                     timestamp = logDateTime,
                                     type = TE.Type.NOTE,
-                                    note = rh.gs(R.string.diaconn_g8_logtubeprime, logItem.primeAmount / 100.0),
+                                    note = rh.gs(DiaconnStrings.diaconn_g8_logtubeprime, logItem.primeAmount / 100.0),
                                     pumpId = logDateTime,
                                     pumpType = PumpType.DIACONN_G8,
                                     pumpSerial = diaconnG8Pump.serialNo.toString()
@@ -586,7 +587,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_REFILL
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.remainAmount / 100.0
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logtubeprime, logItem.primeAmount / 100.0)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logtubeprime, logItem.primeAmount / 100.0)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -711,7 +712,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_REFILL
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.remainAmount / 100.0
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logneedleprime, logItem.primeAmount / 100.0)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logneedleprime, logItem.primeAmount / 100.0)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -754,7 +755,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.duration = logItem.tbTime * 15
                             diaconnG8HistoryRecord.value = absoluteRate
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logtempstart)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logtempstart)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -802,7 +803,7 @@ class BigLogInquireResponsePacket(
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logbatteryshorage)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logbatteryshorage)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -819,7 +820,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.amount / 100.0
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_logalarmblock, getReasonName(pumpLogKind, logItem.reason))
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_logalarmblock, getReasonName(pumpLogKind, logItem.reason))
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -836,7 +837,7 @@ class BigLogInquireResponsePacket(
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.remain.toDouble()
-                            diaconnG8HistoryRecord.stringValue = rh.gs(R.string.diaconn_g8_loginsulinshorage)
+                            diaconnG8HistoryRecord.stringValue = rh.gs(DiaconnStrings.diaconn_g8_loginsulinshorage)
                             diaconnG8HistoryRecord.lognum = logNum
                             diaconnG8HistoryRecord.wrappingCount = wrappingCount
                             diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
@@ -873,12 +874,12 @@ class BigLogInquireResponsePacket(
                         }
 
                         else                              -> {
-                            status = rh.gs(R.string.diaconn_g8_logsyncinprogress)
+                            status = rh.gs(DiaconnStrings.diaconn_g8_logsyncinprogress)
                             rxBus.send(EventPumpStatusChanged(status))
                             continue
                         }
                     }
-                    rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.processinghistory), status)))
+                    rxBus.send(EventPumpStatusChanged(rh.gs(InterfacesStrings.confirmation_line, rh.gs(DiaconnStrings.processinghistory), status)))
                 }
 
             }
@@ -914,40 +915,40 @@ class BigLogInquireResponsePacket(
     private fun failLog(reason: Byte): String {
         return when (reason) {
             //1=Injection blockage, 2=Battery shortage, 3=Drug shortage, 4=User shutdown, 5=System reset, 6=Other, 7=Emergency shutdown
-            0.toByte() -> rh.gs(R.string.diaconn_g8_reasoncomplete)
-            1.toByte() -> rh.gs(R.string.diaconn_g8_reasoninjectonblock)
-            2.toByte() -> rh.gs(R.string.diaconn_g8_reasonbatteryshortage)
-            3.toByte() -> rh.gs(R.string.diaconn_g8_reasoninsulinshortage)
-            4.toByte() -> rh.gs(R.string.diaconn_g8_reasonuserstop)
-            5.toByte() -> rh.gs(R.string.diaconn_g8_reasonsystemreset)
-            6.toByte() -> rh.gs(R.string.diaconn_g8_reasonother)
-            7.toByte() -> rh.gs(R.string.diaconn_g8_reasonemergencystop)
+            0.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasoncomplete)
+            1.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasoninjectonblock)
+            2.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasonbatteryshortage)
+            3.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasoninsulinshortage)
+            4.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasonuserstop)
+            5.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasonsystemreset)
+            6.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasonother)
+            7.toByte() -> rh.gs(DiaconnStrings.diaconn_g8_reasonemergencystop)
             else       -> "No Reason"
         }
     }
 
     private fun resetLog(reason: Byte): String {
         return when (reason.toInt()) {
-            1    -> rh.gs(R.string.diaconn_g8_resetfactoryreset)
-            2    -> rh.gs(R.string.diaconn_g8_resetemergencyoff)
-            3    -> rh.gs(R.string.diaconn_g8_resetbatteryreplacement)
-            4    -> rh.gs(R.string.diaconn_g8_resetaftercalibration)
-            5    -> rh.gs(R.string.diaconn_g8_resetpreshipment)
-            9    -> rh.gs(R.string.diaconn_g8_resetunexpected)
+            1    -> rh.gs(DiaconnStrings.diaconn_g8_resetfactoryreset)
+            2    -> rh.gs(DiaconnStrings.diaconn_g8_resetemergencyoff)
+            3    -> rh.gs(DiaconnStrings.diaconn_g8_resetbatteryreplacement)
+            4    -> rh.gs(DiaconnStrings.diaconn_g8_resetaftercalibration)
+            5    -> rh.gs(DiaconnStrings.diaconn_g8_resetpreshipment)
+            9    -> rh.gs(DiaconnStrings.diaconn_g8_resetunexpected)
             else -> ""
         }
     }
 
     private fun blockLog(reason: Byte): String {
         return when (reason.toInt()) {
-            1    -> rh.gs(R.string.diacon_g8_blockbasal)
-            2    -> rh.gs(R.string.diacon_g8_blockmealbolus)
-            3    -> rh.gs(R.string.diacon_g8_blocknormalbolus)
-            4    -> rh.gs(R.string.diacon_g8_blocksquarebolus)
-            5    -> rh.gs(R.string.diacon_g8_blockdualbolus)
-            6    -> rh.gs(R.string.diacon_g8_blockreplacetube)
-            7    -> rh.gs(R.string.diacon_g8_blockreplaceneedle)
-            8    -> rh.gs(R.string.diacon_g8_blockreplacesyringe)
+            1    -> rh.gs(DiaconnStrings.diacon_g8_blockbasal)
+            2    -> rh.gs(DiaconnStrings.diacon_g8_blockmealbolus)
+            3    -> rh.gs(DiaconnStrings.diacon_g8_blocknormalbolus)
+            4    -> rh.gs(DiaconnStrings.diacon_g8_blocksquarebolus)
+            5    -> rh.gs(DiaconnStrings.diacon_g8_blockdualbolus)
+            6    -> rh.gs(DiaconnStrings.diacon_g8_blockreplacetube)
+            7    -> rh.gs(DiaconnStrings.diacon_g8_blockreplaceneedle)
+            8    -> rh.gs(DiaconnStrings.diacon_g8_blockreplacesyringe)
             else -> ""
         }
     }

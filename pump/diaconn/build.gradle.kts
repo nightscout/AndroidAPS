@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.metro)
 }
 
+registerKeyStrings("diaconn")
+
 ksp {
     arg("room.incremental", "true")
     arg("room.schemaLocation", "$projectDir/schemas")

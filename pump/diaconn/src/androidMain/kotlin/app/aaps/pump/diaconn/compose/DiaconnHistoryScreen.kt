@@ -12,12 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.pump.PumpHistoryScreen
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.diaconn.common.RecordTypes
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecord
 
@@ -75,7 +77,7 @@ private fun DiaconnHistoryItem(
                     ) {
                         Text(text = record.bolusType, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            text = stringResource(app.aaps.core.ui.R.string.value_with_unit, viewModel.formatValue(record), stringResource(app.aaps.core.ui.R.string.insulin_unit_shortname)),
+                            text = stringResource(CoreUiStrings.value_with_unit, viewModel.formatValue(record), stringResource(CoreUiStrings.insulin_unit_shortname)),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -98,9 +100,9 @@ private fun DiaconnHistoryItem(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        LabeledValue(label = stringResource(app.aaps.core.interfaces.R.string.bolus), value = viewModel.formatDailyBolus(record))
-                        LabeledValue(label = stringResource(app.aaps.core.ui.R.string.basal), value = viewModel.formatDailyBasal(record))
-                        LabeledValue(label = stringResource(app.aaps.core.ui.R.string.wizard_total), value = viewModel.formatDailyTotal(record))
+                        LabeledValue(label = stringResource(InterfacesStrings.bolus), value = viewModel.formatDailyBolus(record))
+                        LabeledValue(label = stringResource(CoreUiStrings.basal), value = viewModel.formatDailyBasal(record))
+                        LabeledValue(label = stringResource(CoreUiStrings.wizard_total), value = viewModel.formatDailyTotal(record))
                     }
                 }
 

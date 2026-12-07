@@ -12,7 +12,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -88,12 +88,12 @@ class DiaconnAlerts(
     fun dailyTotal(given: Double, max: Int) {
         val near = given > max * Constants.DAILY_RESERVOIR_LIMIT_WARNING
         if (near) aapsLogger.debug(LTag.PUMPCOMM, "Approaching daily limit: $given/$max")
-        condition(DiaconnAlertKind.DAILY_LIMIT_NEAR, near, TextRef.AndroidRes(R.string.diaconn_daily_total_of_max).withArgs(given, max))
+        condition(DiaconnAlertKind.DAILY_LIMIT_NEAR, near, DiaconnStrings.diaconn_daily_total_of_max.withArgs(given, max))
     }
 
     /** The pump clock is off by more than AAPS sets by itself or has no real time, or it is right again. */
     fun timeDifference(large: Boolean) =
-        condition(DiaconnAlertKind.TIME_DIFFERENCE, large, TextRef.AndroidRes(R.string.largetimediff))
+        condition(DiaconnAlertKind.TIME_DIFFERENCE, large, DiaconnStrings.largetimediff)
 
     /** The driver stops: none of its alerts is left. The states come back with the first status after a start. */
     fun resolveAll() = alerts.resolveAll(DiaconnAlertKind.SOURCE)
@@ -105,8 +105,8 @@ class DiaconnAlerts(
     }
 
     private fun reportText(kind: DiaconnAlertKind): TextRef? = when (kind) {
-        DiaconnAlertKind.BATTERY      -> TextRef.AndroidRes(R.string.needbatteryreplace)
-        DiaconnAlertKind.INSULIN_LACK -> TextRef.AndroidRes(R.string.needinsullinreplace)
+        DiaconnAlertKind.BATTERY      -> DiaconnStrings.needbatteryreplace
+        DiaconnAlertKind.INSULIN_LACK -> DiaconnStrings.needinsullinreplace
         else                          -> null
     }
 

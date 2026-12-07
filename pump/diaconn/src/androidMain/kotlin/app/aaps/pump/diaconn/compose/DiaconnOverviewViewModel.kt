@@ -14,6 +14,7 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -23,12 +24,13 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
@@ -36,7 +38,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.tickerFlow
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
@@ -58,8 +60,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import app.aaps.core.interfaces.R as InterfacesR
-import app.aaps.core.ui.R as CoreUiR
 
 sealed class DiaconnOverviewEvent {
     data object StartPairWizard : DiaconnOverviewEvent()
@@ -76,7 +76,7 @@ sealed class DiaconnOverviewEvent {
 @Inject
 class DiaconnOverviewViewModel(
     private val aapsLogger: AAPSLogger,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val rxBus: RxBus,
     private val commandQueue: CommandQueue,
     private val dateUtil: DateUtil,
@@ -149,7 +149,7 @@ class DiaconnOverviewViewModel(
     fun onRefreshClick() {
         aapsLogger.debug(LTag.PUMP, "Clicked connect to pump")
         diaconnG8Pump.lastConnection = 0
-        viewModelScope.launch { commandQueue.readStatus(rh.gs(CoreUiR.string.clicked_connect_to_pump)) }
+        viewModelScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.clicked_connect_to_pump)) }
     }
 
     fun onHistoryClick() = _events.tryEmit(DiaconnOverviewEvent.StartHistory)
@@ -212,7 +212,7 @@ class DiaconnOverviewViewModel(
         // Last connection
         val lastConnection = if (lastConnectionTime != 0L) {
             val agoMinutes = ((System.currentTimeMillis() - lastConnectionTime) / 60_000).toInt()
-            rh.gs(InterfacesR.string.value_with_detail, dateUtil.timeString(lastConnectionTime), rh.gs(InterfacesR.string.minago, agoMinutes))
+            rh.gs(InterfacesStrings.value_with_detail, dateUtil.timeString(lastConnectionTime), rh.gs(InterfacesStrings.minago, agoMinutes))
         } else ""
 
         // Last bolus
@@ -232,7 +232,7 @@ class DiaconnOverviewViewModel(
         val extendedBolusText = extendedBolusToString()
 
         // Battery
-        val batteryText = battery?.let { rh.gs(CoreUiR.string.units_format_percent, it) }
+        val batteryText = battery?.let { rh.gs(CoreUiStrings.units_format_percent, it) }
 
         // Reservoir
         val reservoirText = ch.insulinAmountString(PumpInsulin(pump.systemRemainInsulin)) // "/ 307 U" removed
@@ -265,23 +265,23 @@ class DiaconnOverviewViewModel(
 
         // Info rows
         val infoRows = if (!isConfigured) emptyList() else buildList {
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.serial_number), value = pump.serialNo.toString()))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.serial_number), value = pump.serialNo.toString()))
 
             batteryText?.let {
-                add(PumpInfoRow(label = rh.gs(CoreUiR.string.battery_label), value = it, level = batteryLevel))
+                add(PumpInfoRow(label = rh.gs(CoreUiStrings.battery_label), value = it, level = batteryLevel))
             }
 
             if (lastConnection.isNotEmpty()) {
-                add(PumpInfoRow(label = rh.gs(CoreUiR.string.last_connection_label), value = lastConnection, level = lastConnectionLevel))
+                add(PumpInfoRow(label = rh.gs(CoreUiStrings.last_connection_label), value = lastConnection, level = lastConnectionLevel))
             }
 
             lastBolus?.let {
-                add(PumpInfoRow(label = rh.gs(CoreUiR.string.last_bolus_label), value = it))
+                add(PumpInfoRow(label = rh.gs(CoreUiStrings.last_bolus_label), value = it))
             }
 
             add(
                 PumpInfoRow(
-                    label = rh.gs(CoreUiR.string.daily_units),
+                    label = rh.gs(CoreUiStrings.daily_units),
                     value = ch.insulinAmountString(PumpInsulin(todayInsulinAmount)), // "/ $todayInsulinLimitAmount U" removed
                     level = when {
                         todayInsulinAmount > todayInsulinLimitAmount * 0.9 -> StatusLevel.CRITICAL
@@ -292,31 +292,31 @@ class DiaconnOverviewViewModel(
             )
             add(
                 PumpInfoRow(
-                    label = rh.gs(CoreUiR.string.max_daily_units),
+                    label = rh.gs(CoreUiStrings.max_daily_units),
                     value = ch.insulinAmountString(PumpInsulin(todayInsulinLimitAmount.toDouble()))
                 )
             )
 
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.base_basal_rate_label), value = baseBasalRate))
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.tempbasal_label), value = tempBasalText, visible = tempBasalText.isNotEmpty()))
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.extended_bolus_label), value = extendedBolusText, visible = extendedBolusText.isNotEmpty()))
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.reservoir_label), value = reservoirText, level = reservoirLevel))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.base_basal_rate_label), value = baseBasalRate))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.tempbasal_label), value = tempBasalText, visible = tempBasalText.isNotEmpty()))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.extended_bolus_label), value = extendedBolusText, visible = extendedBolusText.isNotEmpty()))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = reservoirText, level = reservoirLevel))
             add(
                 PumpInfoRow(
-                    label = rh.gs(InterfacesR.string.values_with_slash, rh.gs(R.string.basal_step), rh.gs(R.string.bolus_step)),
-                    value = rh.gs(InterfacesR.string.values_with_slash, ch.fromPump(PumpInsulin(pump.basalStep)).toString(), ch.fromPump(PumpInsulin(pump.bolusStep)).toString())
+                    label = rh.gs(InterfacesStrings.values_with_slash, rh.gs(DiaconnStrings.basal_step), rh.gs(DiaconnStrings.bolus_step)),
+                    value = rh.gs(InterfacesStrings.values_with_slash, ch.fromPump(PumpInsulin(pump.basalStep)).toString(), ch.fromPump(PumpInsulin(pump.bolusStep)).toString())
                 )
             )
 
             // Firmware. The field names are technical and were never translated.
             val firmware = listOf(
-                rh.gs(R.string.diaconn_g8_pump),
-                rh.gs(InterfacesR.string.confirmation_line, "Version", "${pump.majorVersion}.${pump.minorVersion}"),
-                rh.gs(InterfacesR.string.confirmation_line, "Country", pump.country.toString()),
-                rh.gs(InterfacesR.string.confirmation_line, "ProductType", pump.productType.toString()),
-                rh.gs(InterfacesR.string.confirmation_line, "Manufacture", "${pump.makeYear}.${pump.makeMonth}.${pump.makeDay}")
+                rh.gs(DiaconnStrings.diaconn_g8_pump),
+                rh.gs(InterfacesStrings.confirmation_line, "Version", "${pump.majorVersion}.${pump.minorVersion}"),
+                rh.gs(InterfacesStrings.confirmation_line, "Country", pump.country.toString()),
+                rh.gs(InterfacesStrings.confirmation_line, "ProductType", pump.productType.toString()),
+                rh.gs(InterfacesStrings.confirmation_line, "Manufacture", "${pump.makeYear}.${pump.makeMonth}.${pump.makeDay}")
             ).joinToString("\n")
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.firmware), value = firmware))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.firmware), value = firmware))
         }
 
         // Actions
@@ -324,13 +324,13 @@ class DiaconnOverviewViewModel(
             // As soon as a pump is paired: after a first status read that failed (a real G8 whose clock showed 00:70), it
             // is the way to try again.
             ScreenAction(
-                label = rh.gs(CoreUiR.string.refresh),
+                label = rh.gs(CoreUiStrings.refresh),
                 icon = Icons.Filled.Refresh,
                 visible = isConfigured,
                 onClick = { onRefreshClick() }
             ),
             ScreenAction(
-                label = rh.gs(CoreUiR.string.pump_history),
+                label = rh.gs(CoreUiStrings.pump_history),
                 icon = Icons.AutoMirrored.Filled.List,
                 visible = isInitialized,
                 onClick = { onHistoryClick() }
@@ -340,7 +340,7 @@ class DiaconnOverviewViewModel(
         val managementActions = buildList {
             add(
                 ScreenAction(
-                    label = rh.gs(R.string.diaconng8_pump_settings),
+                    label = rh.gs(DiaconnStrings.diaconng8_pump_settings),
                     icon = Icons.Filled.Settings,
                     visible = isInitialized,
                     onClick = { onUserSettingsClick() }
@@ -350,7 +350,7 @@ class DiaconnOverviewViewModel(
             if (isConfigured) {
                 add(
                     ScreenAction(
-                        label = rh.gs(CoreUiR.string.pump_unpair),
+                        label = rh.gs(CoreUiStrings.pump_unpair),
                         icon = Icons.Filled.Bluetooth,
                         onClick = { onUnpairClick() }
                     )
@@ -358,7 +358,7 @@ class DiaconnOverviewViewModel(
             } else {
                 add(
                     ScreenAction(
-                        label = rh.gs(CoreUiR.string.pump_pair),
+                        label = rh.gs(CoreUiStrings.pump_pair),
                         icon = Icons.Filled.Bluetooth,
                         onClick = { onPairClick() }
                     )

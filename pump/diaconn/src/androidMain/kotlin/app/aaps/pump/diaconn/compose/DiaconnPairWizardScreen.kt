@@ -14,14 +14,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.pump.BleScanStep
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardScreen
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.diaconn.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.diaconn.DiaconnStrings
 
 @Composable
 fun DiaconnPairWizardScreen(
@@ -38,8 +39,8 @@ fun DiaconnPairWizardScreen(
         currentStepIndex = state.step.ordinal,
         canGoBack = true,
         onBack = onCancel,
-        cancelDialogTitle = stringResource(R.string.diaconn_pairing),
-        cancelDialogText = stringResource(app.aaps.core.ui.R.string.cancel)
+        cancelDialogTitle = stringResource(DiaconnStrings.diaconn_pairing),
+        cancelDialogText = stringResource(CoreUiStrings.cancel)
     ) { step, wizardCancel ->
         when (step) {
             DiaconnPairStep.BLE_SCAN -> {
@@ -73,7 +74,7 @@ private fun PairingCompleteStep(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.ok),
+            text = stringResource(CoreUiStrings.ok),
             onClick = onFinish
         )
     ) {
@@ -91,11 +92,11 @@ private fun PairingCompleteStep(
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = stringResource(R.string.diaconn_pairing_successful),
+                text = stringResource(DiaconnStrings.diaconn_pairing_successful),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                text = stringResource(R.string.diaconn_pairing_successful_message),
+                text = stringResource(DiaconnStrings.diaconn_pairing_successful_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

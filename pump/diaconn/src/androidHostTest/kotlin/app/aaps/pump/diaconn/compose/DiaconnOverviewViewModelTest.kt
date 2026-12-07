@@ -11,7 +11,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
@@ -19,10 +19,12 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.schedulers.Schedulers
@@ -42,7 +44,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Unit test for [DiaconnOverviewViewModel] state assembly. Constructs the VM directly with mocked
@@ -54,7 +55,7 @@ import app.aaps.core.ui.R as CoreUiR
 internal class DiaconnOverviewViewModelTest {
 
     @Mock private lateinit var aapsLogger: AAPSLogger
-    @Mock private lateinit var rh: ResourceHelper
+    @Mock private lateinit var rh: TextResolver
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var aapsSchedulers: AapsSchedulers
     @Mock private lateinit var commandQueue: CommandQueue
@@ -101,27 +102,27 @@ internal class DiaconnOverviewViewModelTest {
         whenever(activePump.baseBasalRate).thenReturn(PumpRate(0.0))
 
         // action labels (built regardless of configured state)
-        whenever(rh.gs(CoreUiR.string.refresh)).thenReturn("Refresh")
-        whenever(rh.gs(CoreUiR.string.pump_history)).thenReturn("History")
-        whenever(rh.gs(R.string.diaconng8_pump_settings)).thenReturn("Settings")
-        whenever(rh.gs(CoreUiR.string.pump_pair)).thenReturn("Pair")
-        whenever(rh.gs(CoreUiR.string.pump_unpair)).thenReturn("Unpair")
+        whenever(rh.gs(CoreUiStrings.refresh)).thenReturn("Refresh")
+        whenever(rh.gs(CoreUiStrings.pump_history)).thenReturn("History")
+        whenever(rh.gs(DiaconnStrings.diaconng8_pump_settings)).thenReturn("Settings")
+        whenever(rh.gs(CoreUiStrings.pump_pair)).thenReturn("Pair")
+        whenever(rh.gs(CoreUiStrings.pump_unpair)).thenReturn("Unpair")
 
         // info-row labels rendered in the configured state (unstubbed -> null label -> NPE)
-        whenever(rh.gs(CoreUiR.string.serial_number)).thenReturn("Serial number")
-        whenever(rh.gs(CoreUiR.string.battery_label)).thenReturn("Battery")
-        whenever(rh.gs(CoreUiR.string.daily_units)).thenReturn("Daily units")
-        whenever(rh.gs(CoreUiR.string.max_daily_units)).thenReturn("Max daily units")
-        whenever(rh.gs(CoreUiR.string.base_basal_rate_label)).thenReturn("Base basal")
-        whenever(rh.gs(CoreUiR.string.tempbasal_label)).thenReturn("Temp basal")
-        whenever(rh.gs(CoreUiR.string.extended_bolus_label)).thenReturn("Extended bolus")
-        whenever(rh.gs(CoreUiR.string.reservoir_label)).thenReturn("Reservoir")
-        whenever(rh.gs(CoreUiR.string.firmware)).thenReturn("Firmware")
-        whenever(rh.gs(R.string.basal_step)).thenReturn("Basal step")
-        whenever(rh.gs(R.string.bolus_step)).thenReturn("Bolus step")
-        whenever(rh.gs(R.string.diaconn_g8_pump)).thenReturn("Diaconn G8")
+        whenever(rh.gs(CoreUiStrings.serial_number)).thenReturn("Serial number")
+        whenever(rh.gs(CoreUiStrings.battery_label)).thenReturn("Battery")
+        whenever(rh.gs(CoreUiStrings.daily_units)).thenReturn("Daily units")
+        whenever(rh.gs(CoreUiStrings.max_daily_units)).thenReturn("Max daily units")
+        whenever(rh.gs(CoreUiStrings.base_basal_rate_label)).thenReturn("Base basal")
+        whenever(rh.gs(CoreUiStrings.tempbasal_label)).thenReturn("Temp basal")
+        whenever(rh.gs(CoreUiStrings.extended_bolus_label)).thenReturn("Extended bolus")
+        whenever(rh.gs(CoreUiStrings.reservoir_label)).thenReturn("Reservoir")
+        whenever(rh.gs(CoreUiStrings.firmware)).thenReturn("Firmware")
+        whenever(rh.gs(DiaconnStrings.basal_step)).thenReturn("Basal step")
+        whenever(rh.gs(DiaconnStrings.bolus_step)).thenReturn("Bolus step")
+        whenever(rh.gs(DiaconnStrings.diaconn_g8_pump)).thenReturn("Diaconn G8")
         // texts with values: battery, last connection, steps, firmware
-        whenever(rh.gs(any<Int>(), anyVararg())).thenReturn("formatted")
+        whenever(rh.gs(any<TextRef>(), anyVararg())).thenReturn("formatted")
     }
 
     @AfterEach

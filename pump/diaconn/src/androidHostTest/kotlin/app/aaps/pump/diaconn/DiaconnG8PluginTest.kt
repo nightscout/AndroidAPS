@@ -14,6 +14,7 @@ import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.pump.diaconn.service.DiaconnG8Service
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,17 +43,14 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     private lateinit var diaconnG8Plugin: DiaconnG8Plugin
 
+    /** The real English texts, of the driver too. */
+    private val textResolver = generatedTextResolver("diaconn" to DiaconnStringsValues::textOf)
+
     @BeforeEach
     fun prepareMocks() {
-        whenever(rh.gs(app.aaps.core.ui.R.string.pumplimit)).thenReturn("pump limit")
-        whenever(rh.gs(app.aaps.core.ui.R.string.itmustbepositivevalue)).thenReturn("it must be positive value")
-        whenever(rh.gs(app.aaps.core.ui.R.string.limitingbasalratio)).thenReturn("Limiting max basal rate to %1\$.2f U/h because of %2\$s")
-        whenever(rh.gs(app.aaps.core.ui.R.string.limitingpercentrate)).thenReturn("Limiting max percent rate to %1\$d%% because of %2\$s")
-        whenever(rh.gs(app.aaps.core.ui.R.string.limitingbolus)).thenReturn("Limiting bolus to %1\$.1f U because of %2\$s")
-
         diaconnG8Pump = DiaconnG8Pump(aapsLogger, dateUtil, decimalFormatter)
         diaconnG8Plugin = DiaconnG8Plugin(
-            aapsLogger, rh, preferences, commandQueue, rxBus, context, diaconnG8Pump,
+            aapsLogger, textResolver, preferences, commandQueue, rxBus, context, diaconnG8Pump,
             pumpSync, detailedBolusInfoStorage, temporaryBasalStorage, dateUtil,
             diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), blePreCheck,
             diaconnAlerts, lazy { diaconnG8Service }, mock()
@@ -164,7 +162,6 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         // not run, and cancelled=true keeps it out of the central failure alarm.
         diaconnG8Pump.lastConnection = 0
         diaconnG8Pump.maxBasal = 0.0
-        whenever(rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)).thenReturn("Pump not initialized, profile not set")
         val result = runBlocking { diaconnG8Plugin.setNewBasalProfile(mock()) }
         assertThat(result.success).isFalse()
         assertThat(result.cancelled).isTrue()

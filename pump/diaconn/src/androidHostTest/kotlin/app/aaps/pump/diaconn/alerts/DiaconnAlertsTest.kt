@@ -11,10 +11,9 @@ import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import app.aaps.pump.diaconn.R
+import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -125,7 +124,7 @@ class DiaconnAlertsTest : TestBase() {
         val alert = alerts.raised.single()
         assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
         assertThat(alert.lifetime).isEqualTo(AlertLifetime.EVENT)
-        assertThat(alert.text).isEqualTo(TextRef.AndroidRes(R.string.needbatteryreplace))
+        assertThat(alert.text).isEqualTo(DiaconnStrings.needbatteryreplace)
     }
 
     @Test
@@ -134,7 +133,7 @@ class DiaconnAlertsTest : TestBase() {
 
         val alert = alerts.raised.single()
         assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
-        assertThat(alert.text).isEqualTo(TextRef.AndroidRes(R.string.needinsullinreplace))
+        assertThat(alert.text).isEqualTo(DiaconnStrings.needinsullinreplace)
     }
 
     @Test
@@ -175,7 +174,7 @@ class DiaconnAlertsTest : TestBase() {
         assertThat(alert.kind).isEqualTo(DiaconnAlertKind.TIME_DIFFERENCE)
         assertThat(alert.lifetime).isEqualTo(AlertLifetime.CONDITION)
         assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
-        assertThat(alert.text).isEqualTo(TextRef.AndroidRes(R.string.largetimediff))
+        assertThat(alert.text).isEqualTo(DiaconnStrings.largetimediff)
 
         sut.timeDifference(large = false)
 
@@ -240,7 +239,7 @@ class DiaconnAlertsTest : TestBase() {
         val alert = alerts.active.value.single()
         assertThat(alert.kind).isEqualTo(DiaconnAlertKind.DAILY_LIMIT_NEAR)
         assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
-        assertThat(alert.text).isEqualTo(TextRef.AndroidRes(R.string.diaconn_daily_total_of_max).withArgs(47.6, 50))
+        assertThat(alert.text).isEqualTo(DiaconnStrings.diaconn_daily_total_of_max.withArgs(47.6, 50))
     }
 
     /** It was a card every 30 minutes; a condition rings once and shows the newest total. */
@@ -251,7 +250,7 @@ class DiaconnAlertsTest : TestBase() {
         sut.dailyTotal(given = 48.2, max = 50)
 
         assertThat(alerts.raised.map { it.raisedAt }.toSet()).containsExactly(START)
-        assertThat(alerts.active.value.single().text).isEqualTo(TextRef.AndroidRes(R.string.diaconn_daily_total_of_max).withArgs(48.2, 50))
+        assertThat(alerts.active.value.single().text).isEqualTo(DiaconnStrings.diaconn_daily_total_of_max.withArgs(48.2, 50))
 
         sut.dailyTotal(given = 0.0, max = 50)
 
