@@ -41,6 +41,12 @@ kotlin {
                 api(libs.androidx.room.runtime)
             }
         }
+        // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         androidMain {
             dependencies {
                 // The app version that the Diaconn cloud gets (DiaconnRetrofitCloud).
