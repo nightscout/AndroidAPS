@@ -24,7 +24,7 @@ wearCompose = "1.7.2"
 lifecycleRuntimeKtx = "2.11.1"
 # Compose Multiplatform. It decides the androidx Compose version on Android too, because its Android
 # variants point to fixed androidx libraries and nothing here overrides them.
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 jetbrainsLifecycle = "2.11.0"
 
 [plugins]
