@@ -4,9 +4,10 @@ import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.pump.diaconn.common.LeBuffer
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
-import app.aaps.pump.diaconn.common.LeBuffer
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Base class of all Diaconn G8 packets, requests and answers. A normal packet is 20 bytes long, a big one 182 bytes.
@@ -21,9 +22,12 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var dateUtil: DateUtil
 
-    // Set on the Bluetooth thread when the answer is in, read by the thread that sent the request.
+    // Set on the reader of the link when the answer is in, read by the sender after its wait.
     @Volatile var isReceived = false
         private set
+
+    /** Completed when the sender that waits for the answer may go on, see [wakeSender]. */
+    private val senderWoken = CompletableDeferred<Unit>()
     var failed: Boolean = false
     var msgType: Byte = 0
     open val friendlyName = "UNKNOWN_PACKET"
@@ -33,8 +37,24 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
     }
 
     fun success(): Boolean = !failed
+
+    /** The answer is in. The sender that waits for it goes on only at [wakeSender]. */
     fun setReceived() {
         isReceived = true
+    }
+
+    /**
+     * The sender that waits for the answer goes on ([awaitWake]), as `notifyAll` on this packet did before. The reader
+     * calls it when it is done with the answer, after [setReceived]: the sender of a log page must not go on before the
+     * records of the page are stored.
+     */
+    fun wakeSender() {
+        senderWoken.complete(Unit)
+    }
+
+    /** Waits until [wakeSender]; at once when it was called already. */
+    suspend fun awaitWake() {
+        senderWoken.await()
     }
 
     /** Start of the packet encoding: the start byte, [msgType], [msgSeq] and [msgConEnd]. The data comes after them. */

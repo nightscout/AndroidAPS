@@ -203,6 +203,12 @@ real pump:
 4. Make each class ready where it is: the service a plain class (`8d9f2e7059`), the link with `AapsLock` and
    coroutine waits (`78c52e7ce9`, `f55981a0ea`), plugin and screens with `TextRef` (`4a130f8456`, `5371a12e66`), time
    helpers that take the zone (`6db4a99e1d`), `sleepBlocking` in place of `runBlocking { delay }` (`7053d7c4bc`).
+   When a wait on a packet's monitor becomes a coroutine wait, wake the sender where the old code called `notifyAll`,
+   not where it set the "received" flag. Diaconn set the flag of a log page before it stored the page's records and
+   woke the sender after them. A `CompletableDeferred` completed with the flag let the history read end before the
+   records were stored, and a scenario check found no temp basal while the pump ran one (2026-12-07). Keep the flag
+   and the wake apart (`DiaconnG8Packet.setReceived` and `wakeSender`), and test the order on the JVM
+   (`BLECommonServiceTest`).
 5. Move them together (`8d058db1b1`). Register the driver per platform: `DanaRSRegistration`, included by
    `DanaRSAndroidRegistration` and later by `DanaRSIosRegistration`.
 6. The history database in shared code: Room for every target, suspend DAO calls (`5a90da2ee0`). Check on the real

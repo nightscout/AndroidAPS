@@ -1,5 +1,7 @@
 package app.aaps.pump.diaconn.service
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,8 +21,6 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
-import app.aaps.core.utils.notifyAll
-import app.aaps.core.utils.waitMillis
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.alerts.DiaconnAlertKind
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import app.aaps.core.ui.R as CoreUiR
@@ -81,6 +82,12 @@ class BLECommonService internal constructor(
     private var processedMessageByte: ByteArray? = null
     private val mSendQueue = ArrayList<ByteArray>()
 
+    /** For the link and the connection state: [connect] holds it while it starts a newer link, see [linkEnded]. */
+    private val lock = AapsLock()
+
+    /** For [mSendQueue] only. */
+    private val sendQueueLock = AapsLock()
+
     /** The pump of the connection, for the log. */
     private var connectAddress: String? = null
 
@@ -104,8 +111,7 @@ class BLECommonService internal constructor(
         return seq
     }
 
-    @Synchronized
-    fun connect(from: String, address: String?): Boolean {
+    fun connect(from: String, address: String?): Boolean = lock.withLock {
         // As the central last saw it. The queue checks the permission before each connect too.
         if (central.adapterState.value == AdapterState.UNAUTHORIZED) {
             rxBus.send(EventShowSnackbar(rh.gs(CoreUiR.string.need_connect_permission), EventShowSnackbar.Type.Error))
@@ -203,8 +209,7 @@ class BLECommonService internal constructor(
     }
 
     /** The link of [job] is up: what is written from now on goes out on it. False when a newer connection has started. */
-    @Synchronized
-    private fun linkUp(job: Job?, requests: Channel<ByteArray>): Boolean {
+    private fun linkUp(job: Job?, requests: Channel<ByteArray>): Boolean = lock.withLock {
         if (linkJob !== job) return false
         writes = requests
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTED))
@@ -212,8 +217,7 @@ class BLECommonService internal constructor(
     }
 
     /** The pump can send to us on the link of [job]: AAPS takes it as connected. Not for an old link. */
-    @Synchronized
-    private fun onNotificationsOn(job: Job?) {
+    private fun onNotificationsOn(job: Job?): Unit = lock.withLock {
         if (linkJob !== job) return
         isConnected = true
         isConnecting = false
@@ -224,8 +228,7 @@ class BLECommonService internal constructor(
      * disconnected. Unless a newer connection has started meanwhile: its state is not this link's to reset. Checked
      * under the lock that [connect] holds while it starts the newer one.
      */
-    @Synchronized
-    private fun linkEnded(job: Job?) {
+    private fun linkEnded(job: Job?): Unit = lock.withLock {
         if (linkJob !== job) {
             aapsLogger.debug(LTag.PUMPBTCOMM, "An older link ended")
             return
@@ -246,14 +249,12 @@ class BLECommonService internal constructor(
             BondState.NONE
         }
 
-    @Synchronized
-    fun stopConnecting() {
+    fun stopConnecting(): Unit = lock.withLock {
         isConnecting = false
     }
 
     // No permission check: closing a link of the central needs none.
-    @Synchronized
-    fun disconnect(from: String) {
+    fun disconnect(from: String): Unit = lock.withLock {
         aapsLogger.debug(LTag.PUMPBTCOMM, "disconnect from: $from")
         val job = linkJob
         if (job == null || !job.isActive) {
@@ -286,8 +287,10 @@ class BLECommonService internal constructor(
                 message.handleMessage(data)
 
                 // reset
-                mSendQueue.clear()
-                request?.let { synchronized(it) { it.notifyAll() } }
+                sendQueueLock.withLock { mSendQueue.clear() }
+                // The request goes on only now, with the records of the page stored. A history read that ended before
+                // them let a check find no temp basal while the pump ran one (scenario test, 2026-12-07).
+                request?.wakeSender()
             } else {
                 processResponseMessage(data)
             }
@@ -315,7 +318,7 @@ class BLECommonService internal constructor(
 
         // The request is in the send queue before it is written: an answer is matched to it there, and one that came
         // before the add was dropped as an unknown message.
-        synchronized(mSendQueue) {
+        sendQueueLock.withLock {
             if (mSendQueue.size > 10) mSendQueue.clear()
             mSendQueue.add(bytes)
         }
@@ -324,16 +327,10 @@ class BLECommonService internal constructor(
 
         // Waits until the answer is in, at most waitMillis. The answer wakes this request in processResponseMessage. It woke
         // only the answer packet, so each request waited its whole time: 5 s a message, a status read 41 s on a real G8
-        // that answered each one in 0.1 s.
-        synchronized(message) {
-            if (!message.isReceived) {
-                try {
-                    message.waitMillis(waitMillis)
-                } catch (e: InterruptedException) {
-                    aapsLogger.error("sendMessage InterruptedException", e)
-                }
-            }
-        }
+        // that answered each one in 0.1 s. This blocks the thread as the wait on the packet's monitor did. That wait was
+        // skipped when the answer was marked received before it started, so the sender of a log page could go on before
+        // the page's records were stored. This one waits for the wake, which comes after them.
+        runBlocking { withTimeoutOrNull(waitMillis) { message.awaitWake() } }
     }
 
     // process common packet response
@@ -382,7 +379,7 @@ class BLECommonService internal constructor(
 
         } else {
             // find the waiting request in the send queue.
-            synchronized(mSendQueue) {
+            sendQueueLock.withLock {
                 val sendQueueSize = mSendQueue.size
                 if (sendQueueSize > 0) {
                     for (i in sendQueueSize - 1 downTo 0) {
@@ -418,17 +415,11 @@ class BLECommonService internal constructor(
                 aapsLogger.error(LTag.PUMPBTCOMM, "The answer " + it.friendlyName + " could not be read", e)
             }
             it.setReceived()
-            synchronized(it) {
-                // notify to sendMessage
-                it.notifyAll()
-            }
             // The answer is another packet than the request that sendMessage waits on: wake the request it answers.
             val request = processedMessage
             if (receivedType != 3 && request != null && originalMessageSeq == receivedSeq) {
-                synchronized(request) {
-                    request.setReceived()
-                    request.notifyAll()
-                }
+                request.setReceived()
+                request.wakeSender()
             }
         } ?: aapsLogger.error("Unknown message received " + DiaconnG8Packet.toHex(data))
     }
