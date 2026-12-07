@@ -3,8 +3,11 @@ package app.aaps.pump.diaconn.common
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.format.char
+import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /**
@@ -36,4 +39,25 @@ object DiaconnTime {
     /** The local wall clock of [millis] in [zone]. */
     fun local(millis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): LocalDateTime =
         Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone)
+
+    /** The time of a pump log record as the driver writes it: "2026-11-11 18:55:12". */
+    val LOG_TIME = LocalDateTime.Format {
+        year(); char('-'); monthNumber(); char('-'); day(); char(' ')
+        hour(); char(':'); minute(); char(':'); second()
+    }
+
+    /**
+     * The time of a pump log record ([LOG_TIME]), local wall clock in [zone], as epoch milliseconds. It gives what the
+     * calendar of Java gave before (Apache DateUtils, `DiaconnTimeParityTest`): a time that the change to summer time
+     * skips counts as standard time, and so does a time that the change back runs twice: the later of the two. The
+     * Android calendar does the same.
+     */
+    fun logMillis(dttm: String, zone: TimeZone = TimeZone.currentSystemDefault()): Long {
+        val local = LOG_TIME.parse(dttm)
+        // A skipped time is moved on by the skipped hour, which is standard time. A time that runs twice is the first.
+        val first = local.toInstant(zone)
+        // The second one has the offset after the change, which comes less than 3 hours after the first one
+        val second = local.toInstant(zone.offsetAt(first + 3.hours))
+        return (if (second > first && second.toLocalDateTime(zone) == local) second else first).toEpochMilliseconds()
+    }
 }

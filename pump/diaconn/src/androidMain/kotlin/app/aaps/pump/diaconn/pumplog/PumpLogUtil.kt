@@ -1,9 +1,8 @@
 package app.aaps.pump.diaconn.pumplog
 
+import app.aaps.pump.diaconn.common.DiaconnTime
 import app.aaps.pump.diaconn.common.LeBuffer
-import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -26,19 +25,13 @@ object PumpLogUtil {
         return dttm(bytes[0], bytes[1], bytes[2], bytes[3])
     }
 
-    /** As the log writes it: "2026-11-11 18:55:12". */
-    private val DTTM_FORMAT = LocalDateTime.Format {
-        year(); char('-'); monthNumber(); char('-'); day(); char(' ')
-        hour(); char(':'); minute(); char(':'); second()
-    }
-
     /**
      * The time of a log record: 4 bytes, little-endian, the wall clock of the pump as seconds since 1970 read as UTC
      * (a real G8 logged a stop at 18:55:12 local time as `10 ba f4 6a`, 2026-11-11 18:55:12 read as UTC).
      */
     private fun dttm(b0: Byte, b1: Byte, b2: Byte, b3: Byte): String {
         val seconds = (b0.toLong() and 0xFF) or ((b1.toLong() and 0xFF) shl 8) or ((b2.toLong() and 0xFF) shl 16) or ((b3.toLong() and 0xFF) shl 24)
-        return DTTM_FORMAT.format(Instant.fromEpochSeconds(seconds).toLocalDateTime(TimeZone.UTC))
+        return DiaconnTime.LOG_TIME.format(Instant.fromEpochSeconds(seconds).toLocalDateTime(TimeZone.UTC))
     }
 
     /**
