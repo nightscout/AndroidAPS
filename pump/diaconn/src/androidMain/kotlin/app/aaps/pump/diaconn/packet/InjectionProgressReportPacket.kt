@@ -2,7 +2,6 @@ package app.aaps.pump.diaconn.packet
 
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import dev.zacsweers.metro.Inject
@@ -14,7 +13,6 @@ class InjectionProgressReportPacket(injector: MetroMemberInjector) : DiaconnG8Pa
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var rxBus: RxBus
-    @Inject lateinit var rh: ResourceHelper
 
     init {
         msgType = 0xEA.toByte()

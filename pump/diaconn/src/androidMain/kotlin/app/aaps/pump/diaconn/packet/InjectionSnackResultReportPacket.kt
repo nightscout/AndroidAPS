@@ -4,7 +4,6 @@ import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.PumpInsulin
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import dev.zacsweers.metro.Inject
@@ -17,7 +16,6 @@ class InjectionSnackResultReportPacket(injector: MetroMemberInjector) : DiaconnG
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var rxBus: RxBus
-    @Inject lateinit var rh: ResourceHelper
     @Inject lateinit var bolusProgressData: BolusProgressData
 
     init {

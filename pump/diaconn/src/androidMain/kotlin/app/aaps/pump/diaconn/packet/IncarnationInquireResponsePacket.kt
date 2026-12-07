@@ -2,7 +2,6 @@ package app.aaps.pump.diaconn.packet
 
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
@@ -19,7 +18,6 @@ open class IncarnationInquireResponsePacket(
 ) : DiaconnG8Packet(injector) {
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
-    @Inject lateinit var rh: ResourceHelper
 
     init {
         msgType = 0xBA.toByte()

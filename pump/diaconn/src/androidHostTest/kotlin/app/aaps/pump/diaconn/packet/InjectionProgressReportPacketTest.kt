@@ -17,7 +17,6 @@ class InjectionProgressReportPacketTest : TestBaseWithProfile() {
                 it.dateUtil = dateUtil
                 it.diaconnG8Pump = diaconnG8Pump
                 it.rxBus = rxBus
-                it.rh = rh
         }
         true
     }

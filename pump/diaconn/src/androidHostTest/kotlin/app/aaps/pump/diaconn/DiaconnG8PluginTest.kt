@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -9,6 +8,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
@@ -35,7 +35,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
     @Mock lateinit var diaconnHistoryDatabase: DiaconnHistoryDatabase
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
-    @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var bleReadyCheck: BleReadyCheck
     @Mock lateinit var diaconnAlerts: DiaconnAlerts
     @Mock lateinit var diaconnG8Service: DiaconnG8Service
 
@@ -50,9 +50,9 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
     fun prepareMocks() {
         diaconnG8Pump = DiaconnG8Pump(aapsLogger, dateUtil, decimalFormatter)
         diaconnG8Plugin = DiaconnG8Plugin(
-            aapsLogger, textResolver, preferences, commandQueue, rxBus, context, diaconnG8Pump,
+            aapsLogger, textResolver, preferences, commandQueue, rxBus, diaconnG8Pump,
             pumpSync, detailedBolusInfoStorage, temporaryBasalStorage, dateUtil,
-            diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), blePreCheck,
+            diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), bleReadyCheck,
             diaconnAlerts, lazy { diaconnG8Service }, mock()
         )
     }

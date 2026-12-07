@@ -19,7 +19,6 @@ class SerialNumInquireResponsePacketTest : TestBaseWithProfile() {
                 it.dateUtil = dateUtil
                 it.diaconnG8Pump = diaconnG8Pump
                 it.preferences = preferences
-                it.rh = rh
         }
         true
     }

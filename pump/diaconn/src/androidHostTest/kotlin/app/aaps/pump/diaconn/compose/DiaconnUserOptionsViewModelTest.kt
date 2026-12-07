@@ -2,7 +2,6 @@ package app.aaps.pump.diaconn.compose
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.keys.DiaconnIntKey
@@ -36,7 +35,6 @@ import org.mockito.kotlin.whenever
 internal class DiaconnUserOptionsViewModelTest {
 
     @Mock private lateinit var aapsLogger: AAPSLogger
-    @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var preferences: Preferences
 
@@ -58,7 +56,7 @@ internal class DiaconnUserOptionsViewModelTest {
         whenever(diaconnG8Pump.selectedLanguage).thenReturn(2)
         whenever(preferences.get(DiaconnIntKey.BolusSpeed)).thenReturn(5)
 
-        sut = DiaconnUserOptionsViewModel(aapsLogger, rh, commandQueue, diaconnG8Pump, preferences)
+        sut = DiaconnUserOptionsViewModel(aapsLogger, commandQueue, diaconnG8Pump, preferences)
     }
 
     @AfterEach

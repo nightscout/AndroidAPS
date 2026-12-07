@@ -16,7 +16,6 @@ class IncarnationInquireResponsePacketTest : TestBaseWithProfile() {
                 it.aapsLogger = aapsLogger
                 it.dateUtil = dateUtil
                 it.diaconnG8Pump = diaconnG8Pump
-                it.rh = rh
         }
         true
     }

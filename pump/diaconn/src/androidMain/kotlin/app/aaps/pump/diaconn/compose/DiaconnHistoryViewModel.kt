@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.compose
 
-import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -45,8 +44,7 @@ class DiaconnHistoryViewModel(
     private val diaconnHistoryRecordDao: DiaconnHistoryRecordDao,
     private val dateUtil: DateUtil,
     private val decimalFormatter: DecimalFormatter,
-    private val rxBus: RxBus,
-    private val context: Context
+    private val rxBus: RxBus
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PumpHistoryUiState<DiaconnHistoryRecord>())

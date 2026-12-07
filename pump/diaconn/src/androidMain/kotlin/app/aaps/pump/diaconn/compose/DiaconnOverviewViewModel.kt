@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.compose
 
-import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Bluetooth
@@ -85,8 +84,7 @@ class DiaconnOverviewViewModel(
     private val persistenceLayer: PersistenceLayer,
     private val uel: UserEntryLogger,
     private val preferences: Preferences,
-    private val ch: ConcentrationHelper,
-    private val context: Context
+    private val ch: ConcentrationHelper
 ) : ViewModel() {
 
 

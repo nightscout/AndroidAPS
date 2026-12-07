@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn
 
-import android.content.Context
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -16,7 +15,6 @@ import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
@@ -46,6 +44,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginDiaconn
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.compose.DiaconnComposeContent
 import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
@@ -84,7 +83,6 @@ class DiaconnG8Plugin(
     preferences: Preferences,
     commandQueue: CommandQueue,
     private val rxBus: RxBus,
-    private val context: Context,
     private val diaconnG8Pump: DiaconnG8Pump,
     private val pumpSync: PumpSync,
     private val detailedBolusInfoStorage: DetailedBolusInfoStorage,
@@ -93,7 +91,7 @@ class DiaconnG8Plugin(
     private val diaconnHistoryDatabase: DiaconnHistoryDatabase,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
-    private val blePreCheck: BlePreCheck,
+    private val bleReadyCheck: BleReadyCheck,
     private val diaconnAlerts: DiaconnAlerts,
     /** Lazy: the service has this plugin among its fields. */
     private val service: Lazy<DiaconnG8Service>,
@@ -104,8 +102,7 @@ class DiaconnG8Plugin(
         .composeContent { _ ->
             DiaconnComposeContent(
                 pluginName = rh.gs(DiaconnStrings.diaconn_g8_pump),
-                context = context,
-                blePreCheck = blePreCheck
+                bleReadyCheck = bleReadyCheck
             )
         }
         .icon(IcPluginDiaconn)

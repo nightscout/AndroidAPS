@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.compose
 
-import android.content.Context
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.TB
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -65,7 +64,6 @@ internal class DiaconnOverviewViewModelTest {
     @Mock private lateinit var uel: UserEntryLogger
     @Mock private lateinit var preferences: Preferences
     @Mock private lateinit var ch: ConcentrationHelper
-    @Mock private lateinit var context: Context
 
     private val diaconnG8Pump: DiaconnG8Pump = mock()
     private val activePump: PumpWithConcentration = mock()
@@ -132,7 +130,7 @@ internal class DiaconnOverviewViewModelTest {
 
     private fun createViewModel() = DiaconnOverviewViewModel(
         aapsLogger, rh, rxBus, commandQueue, dateUtil, diaconnG8Pump,
-        activePlugin, persistenceLayer, uel, preferences, ch, context
+        activePlugin, persistenceLayer, uel, preferences, ch
     )
 
     @Test

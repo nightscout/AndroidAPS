@@ -2,7 +2,6 @@ package app.aaps.pump.diaconn.packet
 
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
@@ -21,7 +20,6 @@ class BigAPSMainInfoInquireResponsePacket(
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var preferences: Preferences
-    @Inject lateinit var rh: ResourceHelper
 
     init {
         msgType = 0x94.toByte()

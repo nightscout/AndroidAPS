@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.compose
 
-import android.content.Context
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -42,7 +41,6 @@ internal class DiaconnHistoryViewModelTest {
     @Mock private lateinit var dateUtil: DateUtil
     @Mock private lateinit var decimalFormatter: DecimalFormatter
     @Mock private lateinit var rxBus: RxBus
-    @Mock private lateinit var context: Context
 
     private val diaconnHistoryRecordDao: DiaconnHistoryRecordDao = mock()
 
@@ -62,8 +60,7 @@ internal class DiaconnHistoryViewModelTest {
             on { allFromByType(anyLong(), anyByte()) } doReturn emptyList()
         }
         sut = DiaconnHistoryViewModel(
-            aapsLogger, rh, commandQueue, diaconnHistoryRecordDao, dateUtil, decimalFormatter, rxBus,
-            context
+            aapsLogger, rh, commandQueue, diaconnHistoryRecordDao, dateUtil, decimalFormatter, rxBus
         )
     }
 

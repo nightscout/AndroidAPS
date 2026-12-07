@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleException
 import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -55,8 +56,12 @@ class DiaconnPairWizardViewModel(
     private val aapsLogger: AAPSLogger,
     private val preferences: Preferences,
     private val rxBus: RxBus,
-    @param:DiaconnCentral private val central: BleCentral
+    /** The driver's central: the phone's, or the emulated one of the in-tree emulator. */
+    @param:DiaconnCentral val central: BleCentral
 ) : ViewModel() {
+
+    /** The pump is the in-tree emulator: there is no radio of the phone to check before a scan. */
+    val isEmulating: Boolean get() = central is EmulatedBleCentral
 
     private val _uiState = MutableStateFlow(DiaconnPairWizardUiState())
     val uiState: StateFlow<DiaconnPairWizardUiState> = _uiState

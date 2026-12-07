@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.keys.DiaconnIntKey
@@ -43,7 +42,6 @@ sealed class DiaconnUserOptionsEvent {
 @Inject
 class DiaconnUserOptionsViewModel(
     private val aapsLogger: AAPSLogger,
-    private val rh: ResourceHelper,
     private val commandQueue: CommandQueue,
     private val diaconnG8Pump: DiaconnG8Pump,
     private val preferences: Preferences

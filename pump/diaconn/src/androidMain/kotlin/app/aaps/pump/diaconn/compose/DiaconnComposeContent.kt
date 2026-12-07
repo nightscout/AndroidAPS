@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.compose
 
-import android.content.Context
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,14 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.dialogs.OkDialog
 import app.aaps.core.ui.compose.metroViewModel
-import app.aaps.core.ui.compose.pump.BlePreCheckHost
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.diaconn.DiaconnStrings
@@ -38,8 +36,7 @@ private enum class DiaconnScreen {
 
 class DiaconnComposeContent(
     private val pluginName: String,
-    private val context: Context,
-    private val blePreCheck: BlePreCheck
+    private val bleReadyCheck: BleReadyCheck
 ) : ComposablePluginContent {
 
     @Composable
@@ -148,16 +145,16 @@ class DiaconnComposeContent(
 
                 // The wizard starts a BLE scan as soon as it is shown. Without the Bluetooth
                 // permissions that scan crashes the app, so show the wizard only after the check.
-                var bleReady by remember { mutableStateOf(false) }
+                // The emulator has no radio to check.
+                val wizardViewModel: DiaconnPairWizardViewModel = metroViewModel()
+                var bleReady by remember { mutableStateOf(wizardViewModel.isEmulating) }
                 if (!bleReady) {
-                    BlePreCheckHost(
-                        blePreCheck = blePreCheck,
+                    bleReadyCheck.Check(
+                        central = wizardViewModel.central,
                         onReady = { bleReady = true },
                         onFailed = { currentScreen = DiaconnScreen.OVERVIEW }
                     )
                 } else {
-                    val wizardViewModel: DiaconnPairWizardViewModel = metroViewModel()
-
                     LaunchedEffect(wizardViewModel) {
                         wizardViewModel.events.collect { event ->
                             when (event) {
