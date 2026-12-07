@@ -592,6 +592,7 @@
     <string name="absolute">Absoluut</string>
     <string name="waitingforpumpresult">Wachtend op resultaat</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB is nu niet toegestaan</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g extra koolhydraten nodig binnen %2$d minuten</string>
     <string name="basalrate">Basaal</string>
@@ -1002,7 +1003,7 @@
     <!-- Site Rotation -->
     <string name="select_location">Tik op de plek van aanbrengen</string>
     <!-- About -->
-    <string name="cta_dont_kill_my_app_info">Sluit mijn app niet af?</string>
+    <string name="cta_dont_kill_my_app_info">Don\'t kill my app?</string>
     <string name="fabric_upload_disabled">Upload van crashrapporten is uitgeschakeld!</string>
     <string name="about_link_urls">\n\nDocumentatie:\nhttps://wiki.aaps.app\n\nFacebook:\nhttps://www.facebook.com/groups/AndroidAPSUsers</string>
     <plurals name="days">
