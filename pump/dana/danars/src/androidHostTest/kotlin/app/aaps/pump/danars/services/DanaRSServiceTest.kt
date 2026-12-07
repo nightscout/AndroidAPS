@@ -13,7 +13,9 @@ import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.comm.DanaRSPacketAPSBasalSetTemporaryBasal
 import app.aaps.pump.danars.comm.DanaRSPacketBasalSetCancelTemporaryBasal
 import app.aaps.pump.danars.comm.DanaRSPacketBolusSetStepBolusStop
+import app.aaps.pump.danars.comm.DanaRSPacket
 import app.aaps.pump.danars.comm.DanaRSPacketGeneralInitialScreenInformation
+import app.aaps.pump.danars.comm.DanaRSPacketOptionGetUserOption
 import app.aaps.pump.danars.comm.DanaRSPacketOptionSetUserOption
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
@@ -28,6 +30,8 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
 import org.mockito.Mockito.`when`
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 
@@ -41,11 +45,13 @@ class DanaRSServiceTest : TestBaseWithProfile() {
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var danaRSPacketGeneralInitialScreenInformationProvider: () -> DanaRSPacketGeneralInitialScreenInformation
+    @Mock lateinit var danaRSPacketOptionGetUserOptionProvider: () -> DanaRSPacketOptionGetUserOption
     @Mock lateinit var danaRSPacketOptionSetUserOptionProvider: () -> DanaRSPacketOptionSetUserOption
     @Mock lateinit var danaRSPacketBolusSetStepBolusStopProvider: () -> DanaRSPacketBolusSetStepBolusStop
     @Mock lateinit var danaRSPacketAPSBasalSetTemporaryBasalProvider: () -> DanaRSPacketAPSBasalSetTemporaryBasal
     @Mock lateinit var danaRSPacketBasalSetCancelTemporaryBasalProvider: () -> DanaRSPacketBasalSetCancelTemporaryBasal
     @Mock lateinit var packetGeneralInitialScreenInfo: DanaRSPacketGeneralInitialScreenInformation
+    @Mock lateinit var packetOptionGetUserOption: DanaRSPacketOptionGetUserOption
     @Mock lateinit var packetOptionSetUserOption: DanaRSPacketOptionSetUserOption
     @Mock lateinit var packetBolusSetStepBolusStop: DanaRSPacketBolusSetStepBolusStop
     @Mock lateinit var packetAPSBasalSetTemporaryBasal: DanaRSPacketAPSBasalSetTemporaryBasal
@@ -73,6 +79,7 @@ class DanaRSServiceTest : TestBaseWithProfile() {
         danaRSService.detailedBolusInfoStorage = detailedBolusInfoStorage
         danaRSService.pumpEnactResultProvider = pumpEnactResultProvider
         danaRSService.danaRSPacketGeneralInitialScreenInformation = danaRSPacketGeneralInitialScreenInformationProvider
+        danaRSService.danaRSPacketOptionGetUserOption = danaRSPacketOptionGetUserOptionProvider
         danaRSService.danaRSPacketOptionSetUserOption = danaRSPacketOptionSetUserOptionProvider
         danaRSService.danaRSPacketBolusSetStepBolusStop = danaRSPacketBolusSetStepBolusStopProvider
         danaRSService.danaRSPacketAPSBasalSetTemporaryBasal = danaRSPacketAPSBasalSetTemporaryBasalProvider
@@ -85,6 +92,7 @@ class DanaRSServiceTest : TestBaseWithProfile() {
 
         // Setup packet providers
         `when`(danaRSPacketGeneralInitialScreenInformationProvider()).thenReturn(packetGeneralInitialScreenInfo)
+        `when`(danaRSPacketOptionGetUserOptionProvider()).thenReturn(packetOptionGetUserOption)
         `when`(danaRSPacketOptionSetUserOptionProvider()).thenReturn(packetOptionSetUserOption)
         `when`(danaRSPacketBolusSetStepBolusStopProvider()).thenReturn(packetBolusSetStepBolusStop)
         `when`(danaRSPacketAPSBasalSetTemporaryBasalProvider()).thenReturn(packetAPSBasalSetTemporaryBasal)
@@ -92,6 +100,8 @@ class DanaRSServiceTest : TestBaseWithProfile() {
 
         // Setup packet behavior
         `when`(packetGeneralInitialScreenInfo.failed).thenReturn(true)
+        `when`(packetOptionGetUserOption.isReceived).thenReturn(true)
+        `when`(packetOptionGetUserOption.success()).thenReturn(true)
         `when`(packetOptionSetUserOption.success()).thenReturn(true)
         `when`(packetAPSBasalSetTemporaryBasal.with(anyInt())).thenReturn(packetAPSBasalSetTemporaryBasal)
         `when`(packetAPSBasalSetTemporaryBasal.success()).thenReturn(false)
@@ -150,7 +160,28 @@ class DanaRSServiceTest : TestBaseWithProfile() {
     fun testSetUserSettings() {
         val result = danaRSService.setUserSettings()
 
-        assertThat(result).isNotNull()
+        assertThat(result.success).isTrue()
+    }
+
+    /** The options are read in the same connection right before the write, so the write sends no old value back. */
+    @Test
+    fun theOptionsAreReadRightBeforeTheWrite() {
+        danaRSService.setUserSettings()
+
+        val sent = argumentCaptor<DanaRSPacket>()
+        verify(bleComm, times(2)).sendMessage(sent.capture())
+        assertThat(sent.allValues).containsExactly(packetOptionGetUserOption, packetOptionSetUserOption).inOrder()
+    }
+
+    /** No answer to the read: the write would send the values of an old read, so nothing is written. */
+    @Test
+    fun aWriteWhoseReadGotNoAnswerIsNotSent() {
+        `when`(packetOptionGetUserOption.isReceived).thenReturn(false)
+
+        val result = danaRSService.setUserSettings()
+
+        assertThat(result.success).isFalse()
+        verify(danaRSPacketOptionSetUserOptionProvider, never()).invoke()
     }
 
     @Test
