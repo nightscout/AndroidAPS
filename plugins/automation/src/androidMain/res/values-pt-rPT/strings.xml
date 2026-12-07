@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Cenas</string>
     <string name="action_run_scene">Executar cena</string>
     <string name="action_run_scene_short">Executar cena: %1$s</string>
+    <string name="action_stop_scene">Parar cena</string>
+    <string name="action_stop_scene_short">Parar cena: %1$s</string>
+    <string name="action_scene_not_running">A cena não está em curso</string>
+    <string name="precondition_scene_running_name">Cena em curso</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">A cena %1$s está em curso</string>
     <string name="action_enable_scene">Ativar cena</string>
     <string name="action_enable_scene_short">Ativar cena: %1$s</string>
     <string name="action_disable_scene">Desativar cena</string>

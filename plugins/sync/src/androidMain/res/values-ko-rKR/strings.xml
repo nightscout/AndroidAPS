@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">이 휴대폰의 Nightscout 토큰은 관리자 토큰이 아니므로 클라이언트용 토큰을 만들 수 없습니다. 여기에서 관리자 토큰을 사용하거나 PIN으로 클라이언트를 추가하십시오.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout에 이 이름의 토큰이 이미 있으며 권한이 다릅니다. 다른 이름을 선택하십시오.</string>
     <string name="authorized_clients_token_problem_name_in_use">이 이름의 클라이언트가 이미 목록에 있습니다. 다른 이름을 선택하거나 먼저 그 클라이언트를 삭제하십시오.</string>
+    <string name="authorized_clients_secret_not_stored">이 휴대폰이 페어링 비밀 키를 저장하지 못해 클라이언트가 추가되지 않았습니다. 이 클라이언트용 PIN이나 QR 코드는 작동하지 않습니다. 자세한 내용은 AAPS 로그를 확인하십시오.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout 목록에 새 토큰이 없어서 토큰을 다시 삭제했습니다. 남은 것은 없습니다. 다시 시도하십시오.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout 목록에 새 토큰이 없고, 토큰을 다시 삭제할 수도 없었습니다. Nightscout에서 %1$s 토큰을 삭제한 다음 다시 시도하십시오.</string>
     <string name="authorized_clients_tokens_header">Nightscout 읽기만</string>

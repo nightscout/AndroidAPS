@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">El token de Nightscout d\'aquest telèfon no és un token d\'administrador, així que no pot crear un token per al client. Feu servir aquí un token d\'administrador, o afegiu el client amb el PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout ja té un token amb aquest nom i altres permisos. Trieu un altre nom.</string>
     <string name="authorized_clients_token_problem_name_in_use">Ja hi ha un client amb aquest nom a la llista. Trieu un altre nom o elimineu primer aquest client.</string>
+    <string name="authorized_clients_secret_not_stored">Aquest telèfon no ha pogut desar el secret d\'emparellament, així que no s\'ha afegit el client. Un PIN o un codi QR per a aquest client no funcionaria. Trobareu els detalls al registre d\'AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout no ha mostrat el token nou a la llista, així que s\'ha tornat a eliminar. No ha quedat res. Torneu-ho a provar.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout no ha mostrat el token nou a la llista i no s\'ha pogut eliminar. Elimineu el token %1$s a Nightscout i torneu-ho a provar.</string>
     <string name="authorized_clients_tokens_header">Només lectura de Nightscout</string>

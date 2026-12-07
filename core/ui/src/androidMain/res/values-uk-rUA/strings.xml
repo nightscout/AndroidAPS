@@ -196,6 +196,7 @@
     <string name="notconfigured">Не налаштовано</string>
     <string name="loop_suspended_by_dst">Петлю призупинено через перехід на літній/зимовий час</string>
     <string name="required">потрібно</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Потрібно %1$s</string>
     <string name="a11y_arrow_triple_down">дуже швидко падає</string>
     <string name="a11y_arrow_double_down">швидко падає</string>
     <string name="a11y_arrow_single_down">падає</string>
@@ -591,6 +592,7 @@
     <string name="absolute">Абсолютний</string>
     <string name="waitingforpumpresult">Очікування результату</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB зараз не дозволено</string>
     <!--    CarbsReq-->
     <string name="carbsreq">Потрібно %1$d г додаткових вуглеводів протягом %2$d хвилин</string>
     <string name="basalrate">Базал</string>
