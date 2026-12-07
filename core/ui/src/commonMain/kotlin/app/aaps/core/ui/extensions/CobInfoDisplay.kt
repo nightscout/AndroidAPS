@@ -4,6 +4,8 @@ import app.aaps.core.data.iob.CobInfo
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.ui.CoreUiStrings
+import kotlin.math.roundToInt
 
 /**
  * Text for a [CobInfo] on screen.
@@ -22,9 +24,10 @@ fun CobInfo.generateCOBString(decimalFormatter: DecimalFormatter): String {
     return cobStringResult
 }
 
-fun CobInfo.displayText(rh: TextResolver, decimalFormatter: DecimalFormatter): String? =
+/** "16 g", or "16 g (50 g)" with carbs entered for a later time; null when COB is not known. */
+fun CobInfo.displayText(rh: TextResolver): String? =
     displayCob?.let { displayCob ->
-        var cobText = rh.gs(InterfacesStrings.format_carbs, displayCob.toInt())
-        if (futureCarbs > 0) cobText += "(" + decimalFormatter.to0Decimal(futureCarbs) + ")"
-        cobText
+        val cob = rh.gs(InterfacesStrings.format_carbs, displayCob.toInt())
+        val later = futureCarbs.roundToInt()
+        if (later > 0) rh.gs(CoreUiStrings.cob_with_future_carbs, cob, rh.gs(InterfacesStrings.format_carbs, later)) else cob
     }

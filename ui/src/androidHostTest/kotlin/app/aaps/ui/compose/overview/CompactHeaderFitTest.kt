@@ -44,8 +44,8 @@ import app.aaps.core.ui.R as CoreUiR
  *
  * Beside BG the values and their names must stay on one line: a value broken as "-0.05 / U" or a name cut
  * in two is wrong, and so is a number drawn smaller to fit (a value too wide for its place gets a smaller
- * number, which is for IOB of 10 U and more, not for the usual values). The carbs asked for, in the place
- * of the COB name, may take two lines at the smallest size, "100 g / required", but not break inside a word
+ * number, which is for IOB of 10 U and more, not for the usual values). The carbs asked for and the carbs for
+ * later, in the place of the COB name, may take two lines at the smallest size, "100 g / required", but not break inside a word
  * or between the amount and its unit. The rule switches exactly where they stop fitting, for the example
  * values it is built on, negative IOB among them. This pins both directions, so the rule and the values
  * cannot drift apart: beside BG they always fit, and they never go under BG while they would still have
@@ -64,6 +64,7 @@ class CompactHeaderFitTest {
     private lateinit var smallNegativeIob: String
     private lateinit var cob: String
     private lateinit var note: String
+    private lateinit var laterNote: String
 
     @Before
     fun setUp() {
@@ -72,6 +73,7 @@ class CompactHeaderFitTest {
         iob = app.getString(InterfacesR.string.format_insulin_units, -9.99)
         cob = app.getString(InterfacesR.string.format_carbs, 100)
         note = app.getString(CoreUiR.string.carbs_required_amount, cob)
+        laterNote = app.getString(CoreUiR.string.carbs_later_amount, cob)
         // As a tester saw it broken, on 2026-12-04
         smallNegativeIob = app.getString(InterfacesR.string.format_insulin_units, -0.05)
     }
@@ -123,11 +125,12 @@ class CompactHeaderFitTest {
                         lineWidth(measurer.measure(valueWithSmallUnit(text, size.unit.toSpanStyle()), size.value, density = density))
                     }
                     Column(Modifier.requiredWidth(beside)) {
-                        // With the name COB, and with the carbs asked for in its place: both have to fit
-                        for ((iobText, carbsReq) in listOf(iob to 0, iob to 100, smallNegativeIob to 0)) {
+                        // With the name COB, and with the carbs asked for or the carbs for later in its place: all have to fit
+                        val cases = listOf(Triple(iob, 0, 0), Triple(iob, 100, 0), Triple(iob, 0, 100), Triple(smallNegativeIob, 0, 0))
+                        for ((iobText, carbsReq, futureCarbs) in cases) {
                             IobCobValues(
                                 iobUiState = IobUiState(text = iobText),
-                                cobUiState = CobUiState(text = cob, carbsReq = carbsReq),
+                                cobUiState = CobUiState(text = cob, futureCarbs = futureCarbs, carbsReq = carbsReq),
                                 onIobClick = {},
                                 stacked = !sideBySide,
                                 size = size
@@ -144,7 +147,7 @@ class CompactHeaderFitTest {
             for (headerWidth in widths) {
                 window = headerWidth to fontScale
                 compose.waitForIdle()
-                val misfits = misfitsBesideBg(note, fullWidths)
+                val misfits = misfitsBesideBg(setOf(note, laterNote), fullWidths)
                 val fits = misfits.isEmpty()
                 if (!compact && !fits) problems += "$headerWidth dp, font $fontScale: beside BG, but the values do not fit: $misfits"
                 // Going under BG two pixels early is fine: the rule rounds the text up to whole pixels and adds
@@ -161,12 +164,13 @@ class CompactHeaderFitTest {
     }
 
     /**
-     * Every text in one line, except [note], the carbs asked for, which may wrap: but neither it nor anything
-     * else may break inside a word or between a number and its unit, see `textProblems`. Each value as wide
+     * Every text in one line, except the [notes] in the place of the COB name, the carbs asked for and the carbs
+     * for later, which may wrap: but neither they nor anything else may break inside a word or between a number
+     * and its unit, see `textProblems`. Each value as wide
      * as in [fullWidths], at the size the header chose: one that only fits drawn smaller does not fit. Told by
      * its width, because the layout a test gets keeps the style as given, not the size it was drawn at.
      */
-    private fun misfitsBesideBg(note: String, fullWidths: Map<String, Float>): List<String> =
+    private fun misfitsBesideBg(notes: Set<String>, fullWidths: Map<String, Float>): List<String> =
         compose.textProblems("beside BG") +
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -177,7 +181,7 @@ class CompactHeaderFitTest {
                         val text = result.layoutInput.text.text
                         val full = fullWidths[text]
                         when {
-                            result.lineCount > 1 && text != note                           -> "\"$text\" takes ${result.lineCount} lines"
+                            result.lineCount > 1 && text !in notes                         -> "\"$text\" takes ${result.lineCount} lines"
                             full != null && lineWidth(result) < full - SHRUNK_TOLERANCE_PX -> "\"$text\" is drawn smaller: ${lineWidth(result)} px wide, not $full px"
                             else                                                           -> null
                         }

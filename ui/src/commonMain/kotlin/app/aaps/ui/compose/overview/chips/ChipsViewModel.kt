@@ -13,13 +13,12 @@ import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
-import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.objects.extensions.round
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.extensions.displayText
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +38,6 @@ class ChipsViewModel(
     private val persistenceLayer: PersistenceLayer,
     private val sensitivityOverview: SensitivityOverview,
     private val rh: TextResolver,
-    private val decimalFormatter: DecimalFormatter,
     private val rxBus: RxBus
 ) : ViewModel() {
 
@@ -72,8 +70,10 @@ class ChipsViewModel(
 
     val cobUiState: StateFlow<CobUiState> = iobCobTicker.combine(cache.cobGraphFlow) { _, _ ->
         val cobInfo = iobCobCalculator.getCobInfo("ChipsViewModel COB")
-        val cobText = cobInfo.displayText(rh, decimalFormatter)
+        // COB and the carbs for later apart: the overview shows them in two places
+        val cobText = cobInfo.displayCob?.let { rh.gs(InterfacesStrings.format_carbs, it.toInt()) }
             ?: rh.gs(CoreUiStrings.value_unavailable_short)
+        val futureCarbs = if (cobInfo.displayCob != null) cobInfo.futureCarbs.roundToInt() else 0
         var carbsReq = 0
 
         // Carbs the last loop run asked for, until carbs are eaten after that run: then the request is
@@ -85,7 +85,7 @@ class ChipsViewModel(
             if (lastCarbsTime < lastRun.lastAPSRun) carbsReq = constraintsProcessed.carbsReq
         }
 
-        CobUiState(text = cobText, carbsReq = carbsReq, cobValue = cobInfo.displayCob ?: 0.0)
+        CobUiState(text = cobText, futureCarbs = futureCarbs, carbsReq = carbsReq, cobValue = cobInfo.displayCob ?: 0.0)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
