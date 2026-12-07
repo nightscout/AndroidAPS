@@ -1,8 +1,8 @@
 package app.aaps.pump.diaconn.service
 
-import android.os.SystemClock
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.di.MetroMemberInjector
@@ -27,6 +27,7 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.utils.toHex
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
@@ -366,7 +367,7 @@ class DiaconnG8Service @Inject constructor() {
         // upload pump log to Diaconn Cloud
         // Never from the emulator: it sent the log of an emulated pump to the Diaconn cloud, under the identity of a real one.
         if (preferences.get(DiaconnBooleanKey.SendLogsToCloud) && !config.isEnabled(ExternalOptions.EMULATE_DIACONN)) {
-            SystemClock.sleep(1000)
+            sleepBlocking(1000)
             try {
                 // getting last uploaded log number
                 val platformLastNo = diaconnCloud.lastLogNumber(diaconnG8Pump.pumpUid, diaconnG8Pump.pumpVersion, diaconnG8Pump.pumpIncarnationNum)
@@ -394,7 +395,7 @@ class DiaconnG8Service @Inject constructor() {
                             val msg = BigLogInquirePacket(injector, startLogNo, endLogNo, 100)
                             sendMessage(msg, 500)
                         }
-                        SystemClock.sleep(1000)
+                        sleepBlocking(1000)
                         diaconnG8Pump.isPlatformUploadStarted = false
                         diaconnG8Pump.isPumpLogUploadFailed = false
                     }
@@ -534,7 +535,7 @@ class DiaconnG8Service @Inject constructor() {
                     val percent = min(progressPercent, 100)
                     bolusProgressData.updateProgress(percent, TextRef.AndroidRes(R.string.waitingforbolusend))
                 }
-                SystemClock.sleep(200)
+                sleepBlocking(200)
             }
         }
 
@@ -566,7 +567,7 @@ class DiaconnG8Service @Inject constructor() {
             // thread waiting forever (#5209).
             val giveUpAt = System.currentTimeMillis() + 10 * 1000L
             while (!diaconnG8Pump.bolusStopped && isConnected && System.currentTimeMillis() < giveUpAt) {
-                SystemClock.sleep(200)
+                sleepBlocking(200)
             }
             if (!diaconnG8Pump.bolusStopped) {
                 aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: no stop report (connected=$isConnected), treating as stopped after timeout")
@@ -746,7 +747,7 @@ class DiaconnG8Service @Inject constructor() {
         repeat(STATE_READS) {
             read()
             if (shows()) return true
-            SystemClock.sleep(STATE_READ_GAP_MS)
+            sleepBlocking(STATE_READ_GAP_MS)
         }
         return false
     }
@@ -821,7 +822,7 @@ class DiaconnG8Service @Inject constructor() {
         if (basalConfirm == Confirm.NOT_DONE) return false
         // pump saving time about 30 second
         aapsLogger.debug(LTag.PUMPCOMM, "30 seconds Waiting!!")
-        SystemClock.sleep(30000)
+        sleepBlocking(30000)
 
         val msgPacket = InjectionBasalSettingPacket(injector, 1)
         sendMessage(msgPacket)
@@ -861,7 +862,7 @@ class DiaconnG8Service @Inject constructor() {
         var loopCnt = 0
         // waits up to 3 seconds for the OTP (30 loops of 100 ms)
         while (loopCnt < 30 && diaconnG8Pump.otpNumber == 0) {
-            SystemClock.sleep(100)
+            sleepBlocking(100)
             aapsLogger.debug(LTag.PUMPCOMM, "OTP waiting 100ms $loopCnt / 30")
             loopCnt++
         }
@@ -881,7 +882,7 @@ class DiaconnG8Service @Inject constructor() {
             diaconnG8Pump.confirmResult == 0 -> Confirm.DONE
             else                                -> Confirm.NOT_DONE
         }
-        aapsLogger.debug(LTag.PUMPCOMM, "Confirm of 0x${"%02X".format(msgType)}: $result (pump result ${diaconnG8Pump.confirmResult})")
+        aapsLogger.debug(LTag.PUMPCOMM, "Confirm of 0x${byteArrayOf(msgType).toHex().uppercase()}: $result (pump result ${diaconnG8Pump.confirmResult})")
         return result
     }
 
@@ -897,7 +898,7 @@ class DiaconnG8Service @Inject constructor() {
     private fun awaitCarriedOut(what: String) {
         val start = System.currentTimeMillis()
         while (diaconnG8Pump.confirmReports == confirmReportsBefore && isConnected && System.currentTimeMillis() - start < CARRY_OUT_WAIT_MS)
-            SystemClock.sleep(CARRY_OUT_POLL_MS)
+            sleepBlocking(CARRY_OUT_POLL_MS)
         if (diaconnG8Pump.confirmReports != confirmReportsBefore) aapsLogger.debug(LTag.PUMPCOMM, "$what carried out after ${System.currentTimeMillis() - start} ms")
         else aapsLogger.warn(LTag.PUMPCOMM, "$what: no confirm report from the pump in ${System.currentTimeMillis() - start} ms")
     }

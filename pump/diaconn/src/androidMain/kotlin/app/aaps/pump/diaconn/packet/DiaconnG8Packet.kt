@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.utils.toHex
 import app.aaps.pump.diaconn.common.LeBuffer
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
@@ -33,7 +34,7 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
     open val friendlyName = "UNKNOWN_PACKET"
 
     init {
-        check(injector.injectMembers(this)) { "No member injector for ${this::class.java.name}" }
+        check(injector.injectMembers(this)) { "No member injector for ${this::class.simpleName}" }
     }
 
     fun success(): Boolean = !failed
@@ -235,16 +236,10 @@ open class DiaconnG8Packet(protected val injector: MetroMemberInjector) {
             return result
         }
 
-        fun toHex(bytes: ByteArray): String {
-            val sb = StringBuilder()
-            for (b in bytes) sb.append(String.format("%02x ", b.toInt() and 0xff))
-            return sb.toString()
-        }
+        /** The bytes as hex for the log: two small letters or digits and a space each, "ef 8a 2c ". */
+        fun toHex(bytes: ByteArray): String = bytes.joinToString("") { byteArrayOf(it).toHex() + " " }
 
-        fun toNarrowHex(packet: ByteArray): String {
-            val sb = StringBuilder()
-            for (b in packet) sb.append(String.format("%02x", b.toInt() and 0xff))
-            return sb.toString()
-        }
+        /** The bytes as hex with no space, "ef8a2c". */
+        fun toNarrowHex(packet: ByteArray): String = packet.toHex()
     }
 }

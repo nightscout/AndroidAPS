@@ -125,6 +125,16 @@ class DiaconnG8PacketTest : TestBaseWithProfile() {
         assertThat(hex).isEqualTo("ef6e01")
     }
 
+    /** The hex of the log was written with String.format, which is JVM only: the same for every byte. */
+    @Test
+    fun hexIsAsStringFormatWroteIt() {
+        val every = ByteArray(256) { it.toByte() }
+
+        assertThat(DiaconnG8Packet.toHex(every)).isEqualTo(every.joinToString("") { String.format("%02x ", it.toInt() and 0xff) })
+        assertThat(DiaconnG8Packet.toNarrowHex(every)).isEqualTo(every.joinToString("") { String.format("%02x", it.toInt() and 0xff) })
+        assertThat(DiaconnG8Packet.toHex(ByteArray(0))).isEmpty()
+    }
+
     @Test
     fun getByteToIntShouldHandleUnsignedValues() {
         // Given

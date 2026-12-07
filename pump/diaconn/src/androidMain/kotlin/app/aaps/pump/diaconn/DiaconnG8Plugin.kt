@@ -501,7 +501,6 @@ class DiaconnG8Plugin(
         return preferences.get(DiaconnBooleanKey.LogBatteryChange)
     }
 
-    @Synchronized
     fun setErrorMsg(errorCode: Int, result: PumpEnactResult) {
         when (errorCode) {
             1    -> result.comment = rh.gs(R.string.diaconn_g8_errorcode_1)
