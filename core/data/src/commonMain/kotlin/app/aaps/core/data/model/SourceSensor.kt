@@ -30,6 +30,13 @@ enum class SourceSensor(val text: String, val aliases: Set<String> = emptySet())
     SIBIONIC_UNKNOWN("SI App"),
     SIBIONIC_GS1("GS1Sb"),
     SIBIONIC_GS3("GS3"),
+
+    /**
+     * Sibionics sensor read directly over BLE by the AAPS native source. The `SIBIONIC_*` values
+     * above describe the same sensor family when the reading arrives through the vendor app,
+     * Juggluco or Nightscout. Keeping the native path separate lets exports and duplicate
+     * detection tell them apart; the concrete model is carried in the sensor's display name.
+     */
     SIBIONICS_NATIVE("SibionicsNative"),
     ACCU_CHEK("AccuChek"),
     CARESENS_AIR("CareSenseAir"),
