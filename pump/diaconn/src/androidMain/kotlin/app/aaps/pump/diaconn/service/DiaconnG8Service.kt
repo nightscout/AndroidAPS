@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -303,7 +304,7 @@ class DiaconnG8Service @Inject constructor() {
         var apsLastLogNum = 9999
         var apsWrappingCount = -1
         // get saved last log info
-        val diaconnHistoryRecord = diaconnHistoryRecordDao.getLastRecord(diaconnG8Pump.pumpUid)
+        val diaconnHistoryRecord = runBlocking { diaconnHistoryRecordDao.getLastRecord(diaconnG8Pump.pumpUid) }
         aapsLogger.debug(LTag.PUMPCOMM, "diaconnHistoryRecord :: $diaconnHistoryRecord")
 
         if (diaconnHistoryRecord != null) {

@@ -10,7 +10,7 @@ import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
-import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
+import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.pump.diaconn.service.DiaconnG8Service
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -26,13 +26,14 @@ import org.mockito.Mock
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 class DiaconnG8PluginTest : TestBaseWithProfile() {
 
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var pumpSync: PumpSync
-    @Mock lateinit var diaconnHistoryDatabase: DiaconnHistoryDatabase
+    @Mock lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
     @Mock lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Mock lateinit var temporaryBasalStorage: TemporaryBasalStorage
     @Mock lateinit var bleReadyCheck: BleReadyCheck
@@ -52,7 +53,7 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         diaconnG8Plugin = DiaconnG8Plugin(
             aapsLogger, textResolver, preferences, commandQueue, rxBus, diaconnG8Pump,
             pumpSync, detailedBolusInfoStorage, temporaryBasalStorage, dateUtil,
-            diaconnHistoryDatabase, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), bleReadyCheck,
+            diaconnHistoryRecordDao, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), bleReadyCheck,
             diaconnAlerts, lazy { diaconnG8Service }, mock()
         )
     }
@@ -194,6 +195,13 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         paired("AA:BB:CC:DD:EE:FF")
         paired("AA:BB:CC:DD:EE:FF")
         verify(diaconnAlerts, never()).pumpRemoved()
+    }
+
+    /** The history goes through the DAO: Room on iOS has no clearAllTables of the database. */
+    @Test
+    fun clearAllTablesEmptiesTheHistory() {
+        diaconnG8Plugin.clearAllTables()
+        verifyBlocking(diaconnHistoryRecordDao) { deleteAll() }
     }
 
     @Test

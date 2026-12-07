@@ -37,6 +37,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 import org.mockito.stubbing.Answer
 import java.util.concurrent.CountDownLatch
@@ -136,11 +137,13 @@ class BLECommonServiceTest : TestBaseWithProfile() {
     fun aLogPageGoesOnOnlyWhenItsRecordsAreStored() {
         assertThat(emulator.bolusOnPump(1.0)).isTrue()
         val stored = AtomicBoolean(false)
-        doAnswer {
-            Thread.sleep(STORE_TIME)
-            stored.set(true)
-            null
-        }.whenever(diaconnHistoryRecordDao).createOrUpdate(any())
+        diaconnHistoryRecordDao.stub {
+            on { createOrUpdate(any()) } doAnswer {
+                Thread.sleep(STORE_TIME)
+                stored.set(true)
+                Unit
+            }
+        }
         val page = BigLogInquirePacket(packetInjector, FIRST_LOG_NUMBER, emulator.state.nextLogNumber, 100)
 
         service.sendMessage(page, LONG_WAIT)
@@ -155,11 +158,13 @@ class BLECommonServiceTest : TestBaseWithProfile() {
         assertThat(emulator.bolusOnPump(1.0)).isTrue()
         val release = CountDownLatch(1)
         val stored = CountDownLatch(1)
-        doAnswer {
-            release.await(5, TimeUnit.SECONDS)
-            stored.countDown()
-            null
-        }.whenever(diaconnHistoryRecordDao).createOrUpdate(any())
+        diaconnHistoryRecordDao.stub {
+            on { createOrUpdate(any()) } doAnswer {
+                release.await(5, TimeUnit.SECONDS)
+                stored.countDown()
+                Unit
+            }
+        }
         val page = BigLogInquirePacket(packetInjector, FIRST_LOG_NUMBER, emulator.state.nextLogNumber, 100)
 
         service.sendMessage(page, SHORT_WAIT)

@@ -47,7 +47,7 @@ import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.compose.DiaconnComposeContent
-import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
+import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
 import app.aaps.pump.diaconn.keys.DiaconnIntKey
@@ -68,6 +68,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -88,7 +89,7 @@ class DiaconnG8Plugin(
     private val detailedBolusInfoStorage: DetailedBolusInfoStorage,
     private val temporaryBasalStorage: TemporaryBasalStorage,
     private val dateUtil: DateUtil,
-    private val diaconnHistoryDatabase: DiaconnHistoryDatabase,
+    private val diaconnHistoryRecordDao: DiaconnHistoryRecordDao,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
     private val bleReadyCheck: BleReadyCheck,
@@ -524,7 +525,7 @@ class DiaconnG8Plugin(
         }
     }
 
-    override fun clearAllTables() = diaconnHistoryDatabase.clearAllTables()
+    override fun clearAllTables() = runBlocking { diaconnHistoryRecordDao.deleteAll() }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "diaconn_settings",

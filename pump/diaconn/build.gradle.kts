@@ -36,14 +36,15 @@ kotlin {
                 implementation(project(":core:ui"))
                 // The in-tree emulator, picked by the `emulate_diaconn` option (DiaconnTransportBindings).
                 implementation(project(":pump:diaconn:emulator"))
+                // The pump history. The entity, the DAO and the database class are common; each platform opens its own
+                // file (Android: DiaconnHistoryBindings).
+                api(libs.androidx.room.runtime)
             }
         }
         androidMain {
             dependencies {
                 // The app version that the Diaconn cloud gets (DiaconnRetrofitCloud).
                 implementation(project(":shared:impl"))
-                // The pump history of the driver. It goes to shared code later, with Room for every target.
-                api(libs.androidx.room.runtime)
                 // The Diaconn cloud (DiaconnRetrofitCloud).
                 api(libs.com.squareup.okhttp3.okhttp)
                 api(libs.com.squareup.retrofit2.retrofit)
@@ -73,6 +74,10 @@ kotlin {
 }
 
 dependencies {
-    // Room writes the database's constructor. Android only while the database is in androidMain.
+    // Room writes the database's constructor for each target the class is compiled for. A target without the
+    // processor still compiles, and fails only when the database is first opened (see database/impl).
     add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+    add("kspJvm", libs.androidx.room.compiler)
 }
