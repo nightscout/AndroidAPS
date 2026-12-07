@@ -1,0 +1,46 @@
+THIRD-PARTY / UPSTREAM NOTICE
+=============================
+Module: :plugins:source:sibionics (Sibionics native CGM driver)
+
+This AndroidAPS tree is licensed under the GNU Affero General Public License
+v3 (see the repository root LICENSE.txt). Substantial portions of this module
+are derived from JugglucoNG (GNU GPL v3), which is a fork of Juggluco
+(GNU GPL v3). Combined distribution of this app remains under AGPL-3 with the
+GPL-3 obligations respected for the derived parts (GPLv3 section 13, AGPL
+compatibility).
+
+Upstream projects
+-----------------
+JugglucoNG
+  Repository:  https://github.com/ctqvva/JugglucoNG
+  License:     GNU General Public License v3.0 (LICENSE.txt in that repository)
+  Lineage:     fork of Juggluco by Jaap Korthals Altes
+  Port state:  the files listed in plugins/source/sibionics/PORT-NOTES.md
+
+Juggluco
+  Repository:  https://github.com/j-kaltes/Juggluco
+  Author:      Jaap Korthals Altes
+  License:     GNU General Public License v3.0
+
+What was ported
+---------------
+The Sibionics protocol, BLE state machine and timers, session/reset policy,
+V115G and V116A exact algorithm cores, the adaptive V2 estimator, the source
+journal and rebuild path, noise/trend/battery helpers, and the pairing/settings
+screens were translated from the JugglucoNG Kotlin sources into this AAPS
+module. The algorithm cores deliberately stay close to the upstream structure
+and naming. Plugins/source/sibionics/PORT-NOTES.md records what was ported,
+what was not, and where this module intentionally differs.
+
+Copyright
+---------
+The upstream sources do not carry a consistent per-file copyright header.
+Copyright in the derived code remains with the upstream authors and
+contributors. This NOTICE does not transfer or relicense their work; it records
+the provenance required by the GPL and AGPL.
+
+Source availability
+-------------------
+The complete corresponding source for this module is in this repository, and
+the upstream projects above remain the authoritative reference for the
+original implementation.
