@@ -17,6 +17,7 @@ import java.io.ObjectOutputStream
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.Calendar
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -220,7 +221,7 @@ class PodEmulator(
                 when (program.type) {
                     CMD_PROGRAM_BOLUS      -> if (!startBolus(program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
                     CMD_PROGRAM_TEMP_BASAL -> if (!startTempBasal(first.body, program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
-                    CMD_PROGRAM_BASAL      -> setBasal(first.body)
+                    CMD_PROGRAM_BASAL      -> if (basalElementsValid(program.body)) setBasal(first.body) else return nak(NAK_ILLEGAL_PARAM)
                     else                   -> return nak(NAK_ILLEGAL_PARAM)
                 }
             }
@@ -357,6 +358,43 @@ class PodEmulator(
         val pulsesPerHour = if (delay < 0) 0.0 else Math.round(USEC_PER_HOUR / TENTHS / delay * 1000.0) / 1000.0
         s.tempBasal = RunningPodTempBasal(pulsesPerHour, now() + slots * SLOT_MS)
         return true
+    }
+
+    /**
+     * Whether the elements of the 0x13 block describe a basal the pod can run. Each element holds the tenth pulses of a
+     * run of half hours (unsigned 16 bits) and the microseconds between two of them, so the two multiplied are a whole
+     * number of half hours, to within the rounding of the delay. Before the elements comes where the pod is now: the
+     * element, the tenth pulses left in it and the microseconds to the next one. An element with no pulses carries only
+     * a marker in its delay, so it is not checked.
+     *
+     * A real Omnipod 5 pod answers ILLEGAL_PARAM to an element of 33,600 tenth pulses with a negative delay, as the
+     * driver built it when it kept the total in a signed Short (seen on 2026-12-07). These checks refuse that command
+     * and accept every one the driver builds.
+     */
+    private fun basalElementsValid(program: ByteArray): Boolean {
+        if (program.size < BASAL_FIRST_ELEMENT + BASAL_ELEMENT_SIZE) return false
+        val buffer = ByteBuffer.wrap(program)
+        val currentElement = program[BASAL_ELEMENT_INDEX_OFFSET].toInt() and 0xff
+        val remainingInCurrent = buffer.getShort(BASAL_REMAINING_OFFSET).toInt() and 0xffff
+        val delayUntilNext = buffer.getInt(BASAL_DELAY_UNTIL_NEXT_OFFSET)
+        var slots = 0
+        var index = 0
+        var at = BASAL_FIRST_ELEMENT
+        while (at + BASAL_ELEMENT_SIZE <= program.size) {
+            val total = buffer.getShort(at).toInt() and 0xffff
+            val delay = buffer.getInt(at + 2)
+            if (total != 0) {
+                if (delay <= 0) return false
+                val product = total.toLong() * delay
+                val elementSlots = ((product + USEC_PER_SLOT / 2) / USEC_PER_SLOT).toInt()
+                if (elementSlots < 1 || abs(product - elementSlots * USEC_PER_SLOT) > total) return false
+                slots += elementSlots
+                if (index == currentElement && (delayUntilNext <= 0 || remainingInCurrent > total)) return false
+            }
+            index++
+            at += BASAL_ELEMENT_SIZE
+        }
+        return currentElement < index && slots <= SLOTS_PER_DAY
     }
 
     /**
@@ -719,6 +757,13 @@ class PodEmulator(
         /** In the body of a 0x16 block: after the reminder (1), the slot index (1), the tenth pulses (2) and the delay (4). */
         private const val TEMP_BASAL_FIRST_ELEMENT = 8
         private const val TEMP_BASAL_BODY_MIN = TEMP_BASAL_FIRST_ELEMENT + 6
+        /** In the body of a 0x13 block: the same layout as the 0x16 block, then elements of 6 bytes. */
+        private const val BASAL_ELEMENT_INDEX_OFFSET = 1
+        private const val BASAL_REMAINING_OFFSET = 2
+        private const val BASAL_DELAY_UNTIL_NEXT_OFFSET = 4
+        private const val BASAL_FIRST_ELEMENT = 8
+        private const val BASAL_ELEMENT_SIZE = 6
+        private const val USEC_PER_SLOT = 1_800_000_000L
 
         private const val TENTHS = 10
         /** Microseconds between two tenth pulses, to milliseconds between two pulses. */

@@ -22,10 +22,12 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.NakErrorType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
+import app.aaps.pump.omnipod.common.bledriver.pod.response.NakResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
@@ -102,6 +104,40 @@ class PodEmulatorTest {
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
         assertEquals(1000, status.reservoirPulsesRemaining.toInt())
         assertEquals(62, status.totalPulsesDelivered.toInt())
+    }
+
+    /**
+     * A flat 7.0 U/h basal is 33,600 tenth pulses in one element, above Short.MAX_VALUE. When the driver kept that total
+     * in a signed Short, it sent a negative delay and a real Omnipod 5 pod refused the command at the Insert Cannula step.
+     */
+    @Test
+    fun `a flat basal above 32767 tenth pulses is accepted at activation`() {
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 52_000
+
+        val answer = send(basal(700))
+
+        assertTrue(answer is DefaultStatusResponse, "the pod refused the basal program: $answer")
+        assertEquals(PodStatus.BASAL_PROGRAM_SET, (answer as DefaultStatusResponse).podStatus)
+    }
+
+    @Test
+    fun `a basal element with a negative delay is refused with ILLEGAL_PARAM`() {
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 52_000
+        val encoded = basal(700).encoded
+        // After the 6 header bytes come the 0x1a block, then the 0x13 block with its first element 8 bytes into its body.
+        val basalBlock = 6 + 2 + (encoded[7].toInt() and 0xff)
+        assertEquals(0x13, encoded[basalBlock].toInt() and 0xff)
+        // The delay that the real pod refused, as the driver sent it when it kept the total in a signed Short.
+        byteArrayOf(0xff.toByte(), 0xd6.toByte(), 0xb7.toByte(), 0xfe.toByte()).copyInto(encoded, basalBlock + 2 + 8 + 2)
+
+        val answer = emulator.handleCommand(encoded)?.let { ResponseUtil.parseResponse(it.copyOfRange(6, it.size - 2)) }
+
+        assertEquals(NakErrorType.ILLEGAL_PARAM, (answer as NakResponse).nakErrorType)
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status().podStatus)
     }
 
     @Test

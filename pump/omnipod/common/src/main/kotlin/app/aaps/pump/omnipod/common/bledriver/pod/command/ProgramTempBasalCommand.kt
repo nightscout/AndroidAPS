@@ -93,14 +93,14 @@ class ProgramTempBasalCommand private constructor(
             val firstProgramElement = insulinProgramElements[0]
             val remainingTenthPulsesInFirstElement: Short
             val delayUntilNextTenthPulseInUsec: Int
-            if (firstProgramElement.totalTenthPulses.toInt() == 0) {
+            if (firstProgramElement.totalTenthPulses == 0) {
                 remainingTenthPulsesInFirstElement = firstProgramElement.numberOfSlots.toShort()
                 delayUntilNextTenthPulseInUsec =
                     ProgramBasalUtil.MAX_DELAY_BETWEEN_TENTH_PULSES_IN_USEC_AND_USECS_IN_BASAL_SLOT
             } else {
-                remainingTenthPulsesInFirstElement = firstProgramElement.totalTenthPulses
+                remainingTenthPulsesInFirstElement = firstProgramElement.totalTenthPulses.toShort()
                 delayUntilNextTenthPulseInUsec =
-                    (firstProgramElement.numberOfSlots.toLong() * 1800.0 / remainingTenthPulsesInFirstElement * 1000000).toInt()
+                    (firstProgramElement.numberOfSlots.toLong() * 1800.0 / firstProgramElement.totalTenthPulses * 1000000).toInt()
             }
             val buffer = ByteBuffer.allocate(getLength().toInt())
                 .put(commandType.value)
