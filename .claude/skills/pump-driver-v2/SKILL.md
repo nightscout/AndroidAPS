@@ -125,6 +125,9 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - **The same pump paired again is not a new pump.** Call `pumpSync.connectNewPump()` only when the serial differs
   from the stored one. Otherwise AAPS ends the temp basal that the pump still runs (`40124b33af`, with
   `DanaRSScenarioTest.theSamePumpPairedAgainKeepsItsTempBasal`). Check this in every wizard.
+- **Another pump paired removes the old one**, so no alert of the old pump stays (A6). Compare with the name stored
+  before the pairing, not with what the driver holds: the Dana RS wizard sets the new name for the handshake, so the
+  plugin compared the new name with itself and kept the old pump's alerts (`DanaRSPlugin.changePump(previousName)`).
 
 ## Step 4: the driver's link
 

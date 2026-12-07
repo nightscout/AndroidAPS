@@ -159,8 +159,14 @@ class DanaRSPlugin(
         super.onStop()
     }
 
-    fun changePump() {
-        val previousName = mDeviceName
+    /**
+     * Loads the paired pump from the preferences.
+     *
+     * @param previousName the pump paired before: the name loaded last, or, from the pair wizard, the name stored before
+     * the pairing. The wizard sets [mDeviceName] to the new pump for the handshake, so the name loaded last is already
+     * the new one there, and the alerts of the old pump would stay.
+     */
+    fun changePump(previousName: String = mDeviceName) {
         val wasPaired = previousName.isNotEmpty()
         mDeviceAddress = preferences.get(DanaStringNonKey.MacAddress)
         mDeviceName = preferences.get(DanaStringNonKey.RsName)
