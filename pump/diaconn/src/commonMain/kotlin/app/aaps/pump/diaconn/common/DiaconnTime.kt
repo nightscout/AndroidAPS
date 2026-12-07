@@ -1,5 +1,6 @@
 package app.aaps.pump.diaconn.common
 
+import app.aaps.core.data.time.SystemTimeZone
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -13,6 +14,9 @@ import kotlin.time.Instant
 /**
  * The local time maths of the Diaconn G8 driver, on every platform. It did this with joda time, and gives the same
  * results (`DiaconnTimeParityTest`): the pump clock is local wall clock time, without a zone.
+ *
+ * The phone's zone comes from [SystemTimeZone]: on iOS every read of `TimeZone.currentSystemDefault()` reads the zone
+ * file from disk, and a pump log page has many records.
  */
 object DiaconnTime {
 
@@ -21,7 +25,7 @@ object DiaconnTime {
      * such time exists: a field out of range (a clock never set answered minute 65), or a time that the change to
      * summer time skips. A time that the change back runs twice is the first of the two.
      */
-    fun localMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int, zone: TimeZone = TimeZone.currentSystemDefault()): Long? {
+    fun localMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int, zone: TimeZone = SystemTimeZone.current()): Long? {
         val local = try {
             LocalDateTime(year, month, day, hour, minute, second)
         } catch (_: IllegalArgumentException) {
@@ -33,11 +37,11 @@ object DiaconnTime {
     }
 
     /** The start of the local day of [millis] in [zone]: midnight, or the first time of a day that skips midnight. */
-    fun startOfDay(millis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): Long =
+    fun startOfDay(millis: Long, zone: TimeZone = SystemTimeZone.current()): Long =
         Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).date.atStartOfDayIn(zone).toEpochMilliseconds()
 
     /** The local wall clock of [millis] in [zone]. */
-    fun local(millis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): LocalDateTime =
+    fun local(millis: Long, zone: TimeZone = SystemTimeZone.current()): LocalDateTime =
         Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone)
 
     /** The time of a pump log record as the driver writes it: "2026-11-11 18:55:12". */
@@ -52,7 +56,7 @@ object DiaconnTime {
      * skips counts as standard time, and so does a time that the change back runs twice: the later of the two. The
      * Android calendar does the same.
      */
-    fun logMillis(dttm: String, zone: TimeZone = TimeZone.currentSystemDefault()): Long {
+    fun logMillis(dttm: String, zone: TimeZone = SystemTimeZone.current()): Long {
         val local = LOG_TIME.parse(dttm)
         // A skipped time is moved on by the skipped hour, which is standard time. A time that runs twice is the first.
         val first = local.toInstant(zone)

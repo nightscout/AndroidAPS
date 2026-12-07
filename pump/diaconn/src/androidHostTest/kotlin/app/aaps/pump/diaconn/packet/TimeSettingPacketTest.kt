@@ -1,5 +1,6 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -74,11 +75,14 @@ class TimeSettingPacketTest : TestBaseWithProfile() {
     private fun encodedIn(zone: String, time: Long): List<Int> {
         val phoneZone = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        // The driver reads the zone through SystemTimeZone, which keeps it for a while
+        SystemTimeZone.invalidate()
         try {
             val encoded = TimeSettingPacket(packetInjector, time).encode(1)
             return (4..9).map { encoded[it].toInt() and 0xff }
         } finally {
             TimeZone.setDefault(phoneZone)
+            SystemTimeZone.invalidate()
         }
     }
 
