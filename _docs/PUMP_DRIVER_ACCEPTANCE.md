@@ -192,11 +192,11 @@ Known exceptions in drivers that are in the tree now:
 - **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
   next reworked.
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
-  2026-12-07, but only Android registers it (`DiaconnAndroidRegistration`). iOS needs one port first: the history
-  database file, as Dana's. The cloud client is the same on every platform (`DiaconnHttpCloud`, Ktor); it has not
-  reached the real Diaconn cloud from an iPhone. 31 of its tests are shared and run on the iOS simulator in the iOS CI
-  (alert kinds, log ranges, amounts, the pump log helpers, the cloud client); the others use Mockito or a JVM reference
-  and run on the JVM only.
+  2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
+  its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
+  one. On the iOS simulator, the iOS CI opens its history database (`DiaconnHistoryIosBindingsTest`) and runs its 31
+  shared tests (alert kinds, log ranges, amounts, the pump log helpers, the cloud client); the others use Mockito or a
+  JVM reference and run on the JVM only.
 - **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
   history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. iOS registers Dana RS

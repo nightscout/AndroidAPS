@@ -172,11 +172,12 @@ interface IosAppGraph : MetroViewModelMultibindings {
 
     /**
      * The pump drivers, keyed by their order. CareLevo registers here through
-     * `CarelevoIosRegistration`, Dana RS and Dana-i through `DanaRSIosRegistration`.
+     * `CarelevoIosRegistration`, Dana RS and Dana-i through `DanaRSIosRegistration`, the Diaconn
+     * G8 through `DiaconnIosRegistration`.
      *
      * `@Multibinds(allowEmpty = true)` for the reason `AppRootGraph` gives: a map with no
      * contributions has no binding at all, and Metro reports "no binding found" rather than an empty
-     * map. Every other driver is still Android-only, so on a build without these two this is
+     * map. Every other driver is still Android-only, so on a build without these drivers this is
      * legitimately empty.
      */
     @Multibinds(allowEmpty = true)

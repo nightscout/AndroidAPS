@@ -19,8 +19,8 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  * its packets, its alert kinds, the Bluetooth bindings and the cloud client.
  *
  * It is not contributed by itself. A platform includes it once it has the ports the driver needs (Android:
- * `DiaconnAndroidRegistration`). A platform without them has no Diaconn G8 at all, so it never offers a pump that cannot
- * work.
+ * `DiaconnAndroidRegistration`, iOS: `DiaconnIosRegistration`). A platform without them has no Diaconn G8 at all, so it
+ * never offers a pump that cannot work.
  */
 @BindingContainer(
     includes = [DiaconnTransportBindings::class, DiaconnMemberInjectors::class, DiaconnAlertBindings::class, DiaconnCloudBindings::class]

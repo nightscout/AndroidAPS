@@ -11,7 +11,7 @@ const val TABLE_DIACONN_HISTORY = "diaconnHistory"
  * The Diaconn G8 pump history, read from the pump log and shown on the history screen.
  *
  * The class is shared so that Room can build it on every platform (`@ConstructedBy`). Each platform opens its own file
- * named [FILE_NAME]: Android in `DiaconnHistoryBindings`.
+ * named [FILE_NAME]: Android in `DiaconnHistoryBindings`, iOS in `DiaconnHistoryIosBindings`.
  */
 @Database(
     entities = [DiaconnHistoryRecord::class],

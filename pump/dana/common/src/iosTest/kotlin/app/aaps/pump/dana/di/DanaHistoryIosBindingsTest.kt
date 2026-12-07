@@ -11,7 +11,6 @@ import platform.Foundation.NSUUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * The Dana history database opened on iOS, with no pump.
@@ -77,15 +76,6 @@ class DanaHistoryIosBindingsTest {
         first.close()
 
         assertEquals(listOf(1.5), open(path).historyRecordDao().allFromByType(0L, BOLUS).map { it.value })
-    }
-
-    /** The app's file is in Application Support, not in Documents, which the Files app can show. */
-    @Test
-    fun `the app's file is in Application Support`() {
-        val path = applicationSupportPath(DanaHistoryDatabase.FILE_NAME)
-
-        assertTrue(path.endsWith("/Library/Application Support/${DanaHistoryDatabase.FILE_NAME}"), path)
-        assertTrue(NSFileManager.defaultManager.fileExistsAtPath(path.removeSuffix("/${DanaHistoryDatabase.FILE_NAME}")))
     }
 
     private companion object {

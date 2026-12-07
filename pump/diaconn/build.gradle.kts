@@ -37,7 +37,7 @@ kotlin {
                 // The in-tree emulator, picked by the `emulate_diaconn` option (DiaconnTransportBindings).
                 implementation(project(":pump:diaconn:emulator"))
                 // The pump history. The entity, the DAO and the database class are common; each platform opens its own
-                // file (Android: DiaconnHistoryBindings).
+                // file (Android: DiaconnHistoryBindings, iOS: DiaconnHistoryIosBindings).
                 api(libs.androidx.room.runtime)
                 // The Diaconn cloud (DiaconnHttpCloud): Ktor, and the JSON it sends and reads. Each platform adds its
                 // HTTP engine below.
@@ -69,6 +69,9 @@ kotlin {
         iosMain {
             dependencies {
                 implementation(libs.io.ktor.client.darwin)
+                // The history database is opened with the bundled SQLite, as the AAPS database is
+                // (DiaconnHistoryIosBindings).
+                implementation(libs.androidx.sqlite.bundled)
             }
         }
         // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so

@@ -229,6 +229,13 @@ changes under `pump/**` start the iOS CI already. The iOS parts (opening the dat
 are built and run on the Mac. Write in the acceptance exceptions that the driver has not run with a real pump on an
 iPhone yet.
 
+Before the iOS registration, compile the iOS app's graph on Windows: `:ios:shell:compileKotlinIosArm64` runs Metro's
+check of the whole graph, so a binding that only Android has fails there and not at the Mac. Diaconn's did: its packets
+fill their own fields through `MetroMemberInjector`, which Android's `MainApp` provides and iOS had not. iOS has it now
+(`IosMemberInjection` in `:ios:shell`, tested with a Diaconn packet in `IosMemberInjectionTest`). Dana RS passes its
+dependencies to its packets and needs none. The database file goes in Application Support
+(`applicationSupportPath` in `:core:interfaces`).
+
 ## Real-pump tests per change
 
 | Change | Run on the real pump |
