@@ -243,6 +243,6 @@ jetbrains-androidx-compose-navigation = { module = "org.jetbrains.androidx.navig
 # The JetBrains republish, not `androidx.navigationevent:navigationevent-compose` - the plain androidx
 # one ships Android/JVM variants only and cannot be used from commonMain.
 jetbrains-androidx-navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version = "1.1.0" }
-jetbrains-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version = "1.9.0" }
+jetbrains-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version = "1.13.0" }
 jetbrains-compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version = "1.7.3" }
 
