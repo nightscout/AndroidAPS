@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Escenas</string>
     <string name="action_run_scene">Ejecutar escena</string>
     <string name="action_run_scene_short">Ejecutar escena: %1$s</string>
+    <string name="action_stop_scene">Detener escena</string>
+    <string name="action_stop_scene_short">Detener escena: %1$s</string>
+    <string name="action_scene_not_running">La escena no se está ejecutando</string>
+    <string name="precondition_scene_running_name">Escena en ejecución</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">La escena %1$s se está ejecutando</string>
     <string name="action_enable_scene">Activar escena</string>
     <string name="action_enable_scene_short">Activar escena: %1$s</string>
     <string name="action_disable_scene">Desactivar escena</string>
@@ -88,7 +93,7 @@
     <string name="add_short">AÑADIR</string>
     <string name="temptargetcompared">Objetivo temporal %1$s</string>
     <string name="btdevicecompared">Conexión Bluetooth con el dispositivo %1$s %2$s</string>
-    <string name="btdevice">Conectar con dispositivo Bluetooth </string>
+    <string name="btdevice">Conexión al dispositivo Bluetooth</string>
     <string name="wifissidcompared">SSID WiFi %1$s %2$s</string>
     <string name="autosenscompared">Autosens %1$s %2$s %%</string>
     <string name="autosenslabel">Autosens %</string>

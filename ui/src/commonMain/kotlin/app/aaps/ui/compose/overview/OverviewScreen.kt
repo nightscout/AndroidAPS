@@ -1,21 +1,17 @@
 package app.aaps.ui.compose.overview
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,10 +58,11 @@ fun OverviewScreen(
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
-    runningModeProgress: Float,
     runningModeRecordId: Long = 0,
     tbrState: TbrState,
-    smbEnabled: Boolean,
+    tbrText: String = "",
+    tbrProgress: Float = 0f,
+    smbState: SmbState,
     isSimpleMode: Boolean,
     calcProgress: Int,
     graphViewModel: GraphViewModel,
@@ -104,6 +101,16 @@ fun OverviewScreen(
     queueStatusText: AnnotatedString? = null,
     isPumpCommunicating: Boolean = false,
     onStopBolus: () -> Unit = {},
+    /**
+     * Called with true while the one-column layout is shown. It has its own line for the version and the
+     * calculation progress in the BG circle, and the main screen can hide the top bar over it.
+     */
+    onStackedLayout: (Boolean) -> Unit = {},
+    /**
+     * Opens the menu while the top bar is hidden, in every layout: then the menu button is left of the
+     * profile pill. Null while the bar shows.
+     */
+    onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var showNotificationSheet by remember { mutableStateOf(false) }
@@ -151,6 +158,10 @@ fun OverviewScreen(
             // true for the larger tablet text (see `typographyScaleFor`). Without the width check a nearly
             // square tablet window got two columns narrower than any phone has.
             val twoColumns = isLandscape && maxWidth >= SPLIT_LAYOUT_MIN_WIDTH
+            val currentOnStackedLayout by rememberUpdatedState(onStackedLayout)
+            LaunchedEffect(twoColumns) {
+                currentOnStackedLayout(!twoColumns)
+            }
             if (twoColumns && isTablet) {
                 OverviewScreenTablet(
                     profileName = profileName,
@@ -165,10 +176,11 @@ fun OverviewScreen(
                     runningMode = runningMode,
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,
-                    runningModeProgress = runningModeProgress,
                     runningModeSceneManaged = runningModeSceneManaged,
                     tbrState = tbrState,
-                    smbEnabled = smbEnabled,
+                    tbrText = tbrText,
+                    tbrProgress = tbrProgress,
+                    smbState = smbState,
                     isSimpleMode = isSimpleMode,
                     graphViewModel = graphViewModel,
                     chipsViewModel = chipsViewModel,
@@ -188,7 +200,9 @@ fun OverviewScreen(
                     commandsAllowed = commandsAllowed,
                     formatDuration = formatDuration,
                     eatReminderBanner = eatReminderBanner,
-                    overlaidBarsHeight = overlaidBarsHeight
+                    overlaidBarsHeight = overlaidBarsHeight,
+                    calcProgress = calcProgress,
+                    onCompactMenuClick = onCompactMenuClick
                 )
             } else if (twoColumns) {
                 OverviewScreenSplit(
@@ -204,10 +218,11 @@ fun OverviewScreen(
                     runningMode = runningMode,
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,
-                    runningModeProgress = runningModeProgress,
                     runningModeSceneManaged = runningModeSceneManaged,
                     tbrState = tbrState,
-                    smbEnabled = smbEnabled,
+                    tbrText = tbrText,
+                    tbrProgress = tbrProgress,
+                    smbState = smbState,
                     isSimpleMode = isSimpleMode,
                     graphViewModel = graphViewModel,
                     chipsViewModel = chipsViewModel,
@@ -227,7 +242,9 @@ fun OverviewScreen(
                     commandsAllowed = commandsAllowed,
                     formatDuration = formatDuration,
                     eatReminderBanner = eatReminderBanner,
-                    overlaidBarsHeight = overlaidBarsHeight
+                    overlaidBarsHeight = overlaidBarsHeight,
+                    calcProgress = calcProgress,
+                    onCompactMenuClick = onCompactMenuClick
                 )
             } else {
                 OverviewScreenStacked(
@@ -243,10 +260,11 @@ fun OverviewScreen(
                     runningMode = runningMode,
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,
-                    runningModeProgress = runningModeProgress,
                     runningModeSceneManaged = runningModeSceneManaged,
                     tbrState = tbrState,
-                    smbEnabled = smbEnabled,
+                    tbrText = tbrText,
+                    tbrProgress = tbrProgress,
+                    smbState = smbState,
                     isSimpleMode = isSimpleMode,
                     graphViewModel = graphViewModel,
                     chipsViewModel = chipsViewModel,
@@ -266,28 +284,11 @@ fun OverviewScreen(
                     commandsAllowed = commandsAllowed,
                     formatDuration = formatDuration,
                     eatReminderBanner = eatReminderBanner,
-                    overlaidBarsHeight = overlaidBarsHeight
+                    overlaidBarsHeight = overlaidBarsHeight,
+                    calcProgress = calcProgress,
+                    onCompactMenuClick = onCompactMenuClick
                 )
             }
-        }
-
-        // Calculation progress (IOB / graph data). Overlaid on top of content so it never reflows
-        // the layout — previously a flow child of the content Column which caused the screen to jump.
-        AnimatedVisibility(
-            visible = calcProgress < 100,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(paddingValues)
-                .fillMaxWidth()
-        ) {
-            LinearProgressIndicator(
-                progress = { calcProgress / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-            )
         }
 
         PumpActivityFab(

@@ -1,6 +1,7 @@
 package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,6 +35,7 @@ import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
+import app.aaps.ui.compose.overview.chips.spokenText
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.graphs.GraphsSection
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
@@ -54,10 +55,11 @@ fun OverviewScreenSplit(
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
-    runningModeProgress: Float,
     runningModeSceneManaged: Boolean = false,
     tbrState: TbrState,
-    smbEnabled: Boolean,
+    tbrText: String = "",
+    tbrProgress: Float = 0f,
+    smbState: SmbState,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
     chipsViewModel: ChipsViewModel,
@@ -80,6 +82,13 @@ fun OverviewScreenSplit(
     eatReminderBanner: @Composable () -> Unit = {},
     /** Height of the bars drawn over the content in preview mode; both columns need it as extra space at their end. */
     overlaidBarsHeight: Dp = 0.dp,
+    /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
+    calcProgress: Int = 100,
+    /**
+     * Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null
+     * while the bar shows.
+     */
+    onCompactMenuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -112,98 +121,100 @@ fun OverviewScreenSplit(
                 .fillMaxSize()
                 .padding(horizontal = 4.dp)
         ) {
-            // Left column — BG + chips + status + NS card, own scroll
-            Column(
+            // Left column — BG + chips + status + NS card, own scroll. The menu button lies over its top left
+            // corner while the bars are hidden, fixed, not scrolling with the column
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(end = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
+                // The same rule as in portrait, for the width of this column: the chips beside BG where they fit,
+                // and with a large font BG above the values. This column scrolls with BG in it, so it goes back
+                // to the top on return.
+                val layout = headerLayout(maxWidth - 4.dp)
+                val scrollState = rememberScrollState()
+                ScrollToTopOnStart(scrollState, enabled = true)
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.Bottom
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(end = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BgInfoSection(
-                            bgInfo = bgInfoState.bgInfo,
-                            timeAgoText = bgInfoState.timeAgoText
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 8.dp)
-                    ) {
-                        // Above the chips, as in the tablet layout. Beside them it had only the width the
-                        // chips left over and was cut off on a narrow screen ("23:36("). No BG age: the
-                        // BG circle here already shows it.
-                        LargeClock(
-                            bgTimestamp = bgInfoState.bgInfo?.timestamp,
-                            showBgAge = false,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OverviewChipsColumn(
-                            runningMode = runningMode,
-                            runningModeText = runningModeText,
-                            runningModeRemaining = runningModeRemaining,
-                            runningModeProgress = runningModeProgress,
-                            runningModeSceneManaged = runningModeSceneManaged,
-                            smbEnabled = smbEnabled,
-                            profileName = profileName,
-                            isProfileModified = isProfileModified,
-                            profileProgress = profileProgress,
-                            profileSceneManaged = profileSceneManaged,
-                            tempTargetText = tempTargetText,
-                            tempTargetState = tempTargetState,
-                            tempTargetProgress = tempTargetProgress,
-                            tempTargetReason = tempTargetReason,
-                            tempTargetSceneManaged = tempTargetSceneManaged,
-                            tbrState = tbrState,
-                            iobUiState = iobUiState,
-                            cobUiState = cobUiState,
-                            sensitivityUiState = sensitivityUiState,
-                            onNavigate = onNavigate,
-                            onTbrChipClick = onTbrChipClick,
-                            onIobChipClick = onIobChipClick,
-                            commandsAllowed = commandsAllowed
-                        )
-                    }
-                }
-
-                OverviewStatusSection(
-                    sensorStatus = statusState.sensorStatus,
-                    insulinStatus = statusState.insulinStatus,
-                    cannulaStatus = statusState.cannulaStatus,
-                    batteryStatus = statusState.batteryStatus,
-                    showFill = statusState.showFill,
-                    showPumpBatteryChange = statusState.showPumpBatteryChange,
-                    commandsAllowed = commandsAllowed,
-                    onNavigate = onNavigate,
-                    statusLightsDef = statusLightsDef,
-                    expanded = statusExpanded,
-                    onExpandedChange = { statusExpanded = it }
-                )
-
-                if (config.AAPSCLIENT) {
-                    val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
-                    val flavorTint = when {
-                        config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
-                        config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
-                        else               -> AapsTheme.generalColors.flavorClient1Tint
-                    }
-                    AapsClientStatusCard(
-                        statusData = nsClientStatus,
-                        flavorTint = flavorTint
+                    // No large clock here, unlike the tablet layout: this layout is lower than 600 dp (a phone in
+                    // landscape, a small window), and the clock row took about a fifth of that height for a time
+                    // the status bar already shows, and pushed BG down. At the top of the row, as in portrait:
+                    // BG is the first thing looked at. While the bars are hidden, the menu button is left of the pill.
+                    OverviewHeader(
+                        layout = layout,
+                        runningMode = runningMode,
+                        runningModeText = runningModeText,
+                        runningModeRemaining = runningModeRemaining,
+                        runningModeSceneManaged = runningModeSceneManaged,
+                        smbState = smbState,
+                        profileName = profileName,
+                        isProfileModified = isProfileModified,
+                        profileProgress = profileProgress,
+                        profileSceneManaged = profileSceneManaged,
+                        tempTargetText = tempTargetText,
+                        tempTargetState = tempTargetState,
+                        tempTargetProgress = tempTargetProgress,
+                        tempTargetReason = tempTargetReason,
+                        tempTargetSceneManaged = tempTargetSceneManaged,
+                        tbrState = tbrState,
+                        tbrText = tbrText,
+                        tbrProgress = tbrProgress,
+                        iobUiState = iobUiState,
+                        cobUiState = cobUiState,
+                        sensitivityUiState = sensitivityUiState,
+                        onNavigate = onNavigate,
+                        onTbrChipClick = onTbrChipClick,
+                        onIobChipClick = onIobChipClick,
+                        commandsAllowed = commandsAllowed,
+                        updateProgress = updateProgressOf(calcProgress),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalPadding = 4.dp,
+                        onMenuClick = onCompactMenuClick,
+                        bg = {
+                            BgInfoSection(
+                                bgInfo = bgInfoState.bgInfo,
+                                timeAgoText = bgInfoState.timeAgoText,
+                                updateProgress = updateProgressOf(calcProgress)
+                            )
+                        }
                     )
+
+                    // On a client, the client status card comes before the status lights
+                    if (config.AAPSCLIENT) {
+                        val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
+                        val flavorTint = when {
+                            config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
+                            config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
+                            else               -> AapsTheme.generalColors.flavorClient1Tint
+                        }
+                        AapsClientStatusCard(
+                            statusData = nsClientStatus,
+                            flavorTint = flavorTint
+                        )
+                    }
+
+                    OverviewStatusSection(
+                        sensorStatus = statusState.sensorStatus,
+                        insulinStatus = statusState.insulinStatus,
+                        cannulaStatus = statusState.cannulaStatus,
+                        batteryStatus = statusState.batteryStatus,
+                        showFill = statusState.showFill,
+                        showPumpBatteryChange = statusState.showPumpBatteryChange,
+                        commandsAllowed = commandsAllowed,
+                        onNavigate = onNavigate,
+                        statusLightsDef = statusLightsDef,
+                        expanded = statusExpanded,
+                        onExpandedChange = { statusExpanded = it }
+                    )
+                    // The QuickLaunch toolbar is centred over both columns, so this one needs space at its end too,
+                    // like the graphs column has
+                    Spacer(Modifier.height(AapsSpacing.fabClearance + overlaidBarsHeight))
                 }
-                // The QuickLaunch toolbar is centred over both columns, so this one needs space at its end too,
-                // like the graphs column has
-                Spacer(Modifier.height(AapsSpacing.fabClearance + overlaidBarsHeight))
             }
 
             // Right column — graphs, own scroll
@@ -215,7 +226,7 @@ fun OverviewScreenSplit(
                     .padding(start = 4.dp)
             ) {
                 GraphsSection(
-                    graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.text,
+                    graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.spokenText(),
                     overlaidBarsHeight = overlaidBarsHeight
                 )
             }

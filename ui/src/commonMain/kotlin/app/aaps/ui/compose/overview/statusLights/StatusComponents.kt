@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledTonalButton
@@ -179,7 +180,8 @@ private fun StatusRow(
                 onClick = onActionClick,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = Modifier
-                    .height(32.dp)
+                    // A least height, not a fixed one: with a large font the verb is taller than 32 dp
+                    .heightIn(min = 32.dp)
                     .semantics { contentDescription = item.label }
             ) {
                 Text(text = actionLabel, style = MaterialTheme.typography.labelMedium)

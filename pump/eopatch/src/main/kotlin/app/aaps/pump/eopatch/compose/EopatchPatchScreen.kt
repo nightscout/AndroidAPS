@@ -169,7 +169,7 @@ private fun CommErrorDialog(
             title = { Text(stringResource(R.string.patch_communication_failed)) },
             text = { Text("${stringResource(R.string.patch_comm_error_during_discard_desc_2)}\n${stringResource(R.string.patch_communication_check_helper_2)}") },
             confirmButton = {
-                TextButton(onClick = { onDismiss(); viewModel.discardPatch() }) { Text(stringResource(app.aaps.core.ui.R.string.discard)) }
+                TextButton(onClick = { onDismiss(); viewModel.discardPatch() }) { Text(stringResource(app.aaps.core.ui.R.string.discard_device)) }
             },
             dismissButton = {
                 TextButton(onClick = { onDismiss(); viewModel.cancelPatchCommCheck() }) { Text(commCheckCancelLabel) }
@@ -254,7 +254,7 @@ private fun DiscardDialog(visible: Boolean, viewModel: EopatchPatchViewModel, on
                         viewModel.handleComplete()
                     }
                 }
-            }) { Text(stringResource(app.aaps.core.ui.R.string.discard)) }
+            }) { Text(stringResource(app.aaps.core.ui.R.string.discard_device)) }
         },
         dismissButton = {
             if (!viewModel.isInAlarmHandling) {

@@ -58,9 +58,9 @@
     <string name="carelevo_insulin_refill_step1">1. Patch blister ambalajının arkasındaki kâğıdı soyun.</string>
     <string name="carelevo_insulin_refill_step2">2. İnsülin flakonunun lastik kapağını alkollü pamukla dezenfekte edin.</string>
     <string name="carelevo_insulin_refill_step3">3. İnsülin şırıngasının iğne koruma kapağını düz bir şekilde çekerek çıkarın.</string>
-    <string name="carelevo_insulin_refill_step4">4. Pistonu geri çekerek şırıngaya yaklaşık 2 mL hava doldurun.</string>
+    <string name="carelevo_insulin_refill_step4">4. Pistonu geri çekerek şırıngaya yaklaşık 1 mL hava doldurun.</string>
     <string name="carelevo_insulin_refill_step5">5. Hava dolu şırıngayı insülin flakonuna batırın ve havayı flakona verin.</string>
-    <string name="carelevo_insulin_refill_step6">6. Şırınga takılıyken flakonu ve şırıngayı birlikte ters çevirin ve basınçtan yararlanarak şırıngaya yaklaşık 2 mL insülin çekin.</string>
+    <string name="carelevo_insulin_refill_step6">6. Şırınga takılıyken flakonu ve şırıngayı birlikte ters çevirin ve basınçtan yararlanarak şırıngaya yaklaşık 1 mL insülin çekin.</string>
     <string name="carelevo_insulin_refill_step7">7. Şırınga iğnesini Patch\'in insülin doldurma girişine (①) dik olarak, dibe ulaşana kadar batırın. Pistonu sonuna kadar yukarı çekin, sonra bırakın. Şırıngayı doldurma girişinden çıkarın.</string>
     <string name="carelevo_insulin_refill_step8">8. Şırıngayı dik tutun ve tüm hava kabarcıklarını üstte toplamak için yanına hafifçe vurun.</string>
     <string name="carelevo_insulin_refill_step9">9. İğneyi tekrar insülin flakonuna batırın, tüm havayı flakona verin ve ardından Patch\'in kullanım süresi boyunca kullanacağınız insülin miktarını çekin.</string>
@@ -76,7 +76,7 @@
     <string name="carelevo_low_reservoir_reminders_title_value">Düşük İnsülin Bildirimi Ayarı</string>
     <string name="carelevo_patch_expiration_reminders_title_value">Patch Kullanım Bildirimi Ayarı</string>
     <string name="carelevo_title_fill_insulin">Patch\'i İnsülinle Doldurun</string>
-    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Kullanım süresini (en fazla 168 saat) göz önünde bulundurarak Patch\'i insülinle doldurun (%1$d–%2$d Ü). Doldurulan insülin için [Doldurma Miktarı] alanına dokunun.</string>
+    <string name="carelevo_notice_fill_insulin_amount" comment="%1$d=minimum fill amount in units (e.g. 50), %2$d=maximum fill amount in units (e.g. 300)">Kullanım süresini (en fazla 168 saat) göz önünde bulundurarak Patch\'i insülinle doldurun (%1$d–%2$d Ü). Ardından [İleri] düğmesine dokunun ve doldurduğunuz insülin miktarını ayarlayın.</string>
     <string name="carelevo_patch_step_1">ADIM 1.</string>
     <string name="carelevo_patch_step_2">ADIM 2.</string>
     <string name="carelevo_patch_step_3">ADIM 3.</string>
@@ -94,7 +94,7 @@
     <string name="carelevo_patch_attach_step1_title">Patch Bölgesini Dezenfekte Edin</string>
     <string name="carelevo_patch_attach_step1_desc">Alkollü pamukla iyice temizleyin.</string>
     <string name="carelevo_patch_attach_step2_title">Koruyucu Bandı Çıkarın</string>
-    <string name="carelevo_patch_attach_step2_desc">Patch\'i blister ambalajdan alın ve iğne kapağını çıkarın.</string>
+    <string name="carelevo_patch_attach_step2_desc">Patch\'in yapışkan tarafındaki koruyucu bandı soyun.</string>
     <string name="carelevo_patch_attach_step3_title">Patch\'i Yapıştırın</string>
     <string name="carelevo_patch_attach_step3_desc">Patch\'i işaretli nokta yukarı bakacak şekilde cildinize yapıştırın.</string>
     <string name="carelevo_patch_attach_step4_desc">Patch\'i yapıştırdıktan sonra İleri\'ye basın.</string>
@@ -111,7 +111,7 @@
     <string name="carelevo_dialog_patch_activation_cancel_title">Patch etkinleştirmesi iptal edilsin mi?</string>
     <string name="carelevo_dialog_patch_activation_cancel_desc">[Tamam] düğmesine basarsanız girdiğiniz bilgiler silinir.</string>
     <string name="carelevo_dialog_patch_connect_message_title">Aşağıda bulunan Patch doğruysa lütfen Onayla düğmesine dokunun.</string>
-    <string name="carelevo_dialog_patch_connect_needle_injected">İğne yerleştirildi, aplikatörü çıkarın</string>
+    <string name="carelevo_dialog_patch_connect_needle_injected">İğne yerleştirildi. Aplikatörü çıkarın.</string>
     <string name="carelevo_dialog_connect_detached">Aplikatör Çıkarıldı</string>
     <string name="carelevo_dialog_connect_detach_applicator_guide">Aplikatörü Patch\'ten ayırmak için iki yanındaki tutamaçlara bastırın,\nardından `Aplikatör Çıkarıldı` düğmesine basın. İnsülin iletimi başlayacaktır.</string>
     <!-- Connection -->
@@ -127,6 +127,7 @@
     <string name="carelevo_toast_msg_needle_check_failed">İğne kontrolü başarısız oldu.</string>
     <!-- Patch Discard -->
     <string name="carelevo_toast_msg_discard_failed">Patch çıkarılamadı. Lütfen tekrar deneyin.</string>
+    <string name="carelevo_discarded_not_reached">Patch\'a ulaşılamıyor. Patch AAPS sisteminden kaldırılmış ancak durdurulmamış. Halen insülin veriyor olabilir. Pompayı vücudunuzdan çıkarın.</string>
     <!-- Basal Delivery -->
     <string name="carelevo_toast_msg_set_basal_failed">Bazal iletim isteği başarısız oldu. Lütfen tekrar deneyin.</string>
     <!-- Delivery Resume/Suspend -->
@@ -180,7 +181,7 @@
     <string name="alarm_notification_desc_warning_low_insulin">10 Ü\'den az insülin kaldı; insülin iletimi durduruldu. [Patch\'i Devre Dışı Bırak] butonuna dokunun ve patch\'i şimdi değiştirin.</string>
     <string name="alarm_notification_desc_warning_expired_patch">Patch\'in süresi doldu; insülin iletimi durduruldu. [Patch\'i Devre Dışı Bırak] butonuna dokunun ve patch\'i şimdi değiştirin.</string>
     <string name="alarm_notification_desc_warning_low_battery">Düşük pil; insülin iletimi durduruldu. [Patch\'i Çıkar] butonuna dokunun ve patch\'i şimdi değiştirin.</string>
-    <string name="alarm_notification_desc_warning_invalid_temperature">İnsülin iletimi durduruldu. Hemen uygun sıcaklıkta bir ortama geçin (40℉ ~ 99℉).</string>
+    <string name="alarm_notification_desc_warning_invalid_temperature">İnsülin iletimi durduruldu. Hemen uygun sıcaklıkta bir ortama geçin (40℉–99℉).</string>
     <string name="alarm_notification_desc_warning_not_used_app">İnsülin iletimi durduruldu. [İnsülini Başlat] butonuna dokunun ve bazal iletimi yeniden başlatın.</string>
     <string name="alarm_notification_desc_warning_incomplete_patch_setting">Patch uygulama süresi doldu. [Patch\'i Devre Dışı Bırak] butonuna dokunun ve patch\'i şimdi değiştirin.</string>
     <string name="alarm_notification_desc_warning_failed_safety_check">Tanılama başarısız oldu. [Patch\'i Devre Dışı Bırak] butonuna dokunun ve patch\'i şimdi değiştirin.</string>
@@ -211,5 +212,7 @@
     <string name="carelevo_profile_update_skip_comment">Atlandı: güncelleme çok erken.</string>
     <string name="carelevo_bolus_stop_not_confirmed">Patch durdurmayı onaylamadı. Bolusun bitmesi bekleniyor…</string>
     <string name="carelevo_bolus_rejected_missed_bolus_recorded">Kaydedilmemiş bir bolus şimdi eklendi. AİNS\'i kontrol edin, sonra tekrar deneyin.</string>
+    <string name="carelevo_bolus_outcome_unknown">Patch, bolusa yanıt vermedi. Patch ne kadar bolus verdiğini bildirene kadar tamamı verilmiş kabul edilir.</string>
     <string name="carelevo_bolus_stop_not_confirmed_full" comment="%1$s=insulin asked for, with unit. Example: The patch did not confirm the stop. The full bolus of 2.00 U is recorded.">Patch durdurmayı onaylamadı. %1$s bolusun tamamı kaydedildi.</string>
+    <string name="carelevo_bolus_stopped_by_patch" comment="%1$s=insulin given, with unit, %2$s=insulin asked for, with unit. Example: The patch stopped the bolus. Given: 0.50 U of 2.00 U">Patch bolusu durdurdu. Verilen: %1$s / %2$s</string>
 </resources>

@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Sceny</string>
     <string name="action_run_scene">Uruchom scenę</string>
     <string name="action_run_scene_short">Uruchom scenę: %1$s</string>
+    <string name="action_stop_scene">Zatrzymaj scenę</string>
+    <string name="action_stop_scene_short">Zatrzymaj scenę: %1$s</string>
+    <string name="action_scene_not_running">Scena nie jest uruchomiona</string>
+    <string name="precondition_scene_running_name">Scena uruchomiona</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scena %1$s jest uruchomiona</string>
     <string name="action_enable_scene">Włącz scenę</string>
     <string name="action_enable_scene_short">Włącz scenę: %1$s</string>
     <string name="action_disable_scene">Wyłącz scenę</string>
@@ -57,7 +62,7 @@
     <string name="sendsmsactiontext">Wyślij SMS z tekstem</string>
     <string name="starttemptarget">Rozpocznij cel tymczasowy</string>
     <string name="islesser">jest mniejsze niż</string>
-    <string name="isequalorlesser">jest mniejsze lub równe</string>
+    <string name="isequalorlesser">jest równe lub mniejsze niż</string>
     <string name="isequal">jest równe</string>
     <string name="isequalorgreater">jest większe lub równe</string>
     <string name="isgreater">jest większe niż</string>
@@ -88,7 +93,7 @@
     <string name="add_short">DODAJ</string>
     <string name="temptargetcompared">Cel tymczasowy %1$s</string>
     <string name="btdevicecompared">Połączenie Bluetooth z urządzeniem %1$s %2$s</string>
-    <string name="btdevice">Połączenie z urządzeniem Bluetooth </string>
+    <string name="btdevice">Połączenie z urządzeniem Bluetooth</string>
     <string name="wifissidcompared">WiFi SSID %1$s %2$s</string>
     <string name="autosenscompared">Autosens %1$s %2$s %%</string>
     <string name="autosenslabel">Autosens %</string>

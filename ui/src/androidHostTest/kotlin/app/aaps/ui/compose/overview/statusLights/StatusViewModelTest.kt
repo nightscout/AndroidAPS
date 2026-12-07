@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.overview.statusLights
 
+import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -34,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -48,6 +50,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -89,8 +92,18 @@ internal class StatusViewModelTest {
         whenever(persistenceLayer.databaseClearedFlow).thenReturn(emptyFlow())
     }
 
+    /** The view models a screen has collected: their refreshes run on other dispatchers, see tearDown. */
+    private val shown = mutableListOf<StatusViewModel>()
+
     @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        // Every refresh of a shown view model must be over before Main goes away. A refresh that a newer one
+        // cancelled can still be in its database read on the IO dispatcher, and it comes back to Main to end.
+        // After resetMain that crashed, and the next runTest in this JVM failed with
+        // UncaughtExceptionsBeforeTest, in an unrelated class (TempBasalViewModelTest, 2026-12-02).
+        runBlocking { withTimeout(5_000) { shown.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
+        Dispatchers.resetMain()
+    }
 
     private fun newViewModel() = StatusViewModel(
         rh, activePlugin, profileFunction, config, persistenceLayer, dateUtil, rxBus, preferences,
@@ -208,9 +221,36 @@ internal class StatusViewModelTest {
         screen.cancelAndJoin()
     }
 
+    /**
+     * The master sends its patch pump's limit with a display override when the reservoir is above what the
+     * pump can measure. The client shows it with a "+", as the master does, not as a measured 50 U (#5572).
+     */
+    @Test
+    fun `AAPSClient shows a reservoir above the master's measuring range with a plus`() = runBlocking<Unit> {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        givenStatusData()
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(processedDeviceStatusData.pumpData).thenReturn(ProcessedDeviceStatusData.PumpData().apply {
+            reservoir = 50.0
+            reservoirDisplayOverride = "50+ U"
+        })
+        // doReturn: whenever(...) would call to0Decimal here, and that call counts as a finished refresh
+        doReturn("50").whenever(decimalFormatter).to0Decimal(50.0)
+        whenever(rh.gs(eq(CoreUiStrings.value_with_unit), eq("50+"), any())).thenReturn("50+ U")
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.insulinStatus?.level).isEqualTo("50+ U")
+        screen.cancelAndJoin()
+    }
+
     /** Collects the state the way a screen does. */
-    private fun CoroutineScope.show(viewModel: StatusViewModel): Job =
-        launch(Dispatchers.Unconfined) { viewModel.uiState.collect { } }
+    private fun CoroutineScope.show(viewModel: StatusViewModel): Job {
+        shown += viewModel
+        return launch(Dispatchers.Unconfined) { viewModel.uiState.collect { } }
+    }
 
     private suspend fun awaitMore(counter: AtomicInteger, than: Int) =
         withTimeout(5_000) { while (counter.get() <= than) delay(10) }

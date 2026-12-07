@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">情境</string>
     <string name="action_run_scene">執行情境</string>
     <string name="action_run_scene_short">執行情境: %1$s</string>
+    <string name="action_stop_scene">停止場景</string>
+    <string name="action_stop_scene_short">停止場景：%1$s</string>
+    <string name="action_scene_not_running">場景未執行</string>
+    <string name="precondition_scene_running_name">場景執行中</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">場景 %1$s 正在執行</string>
     <string name="action_enable_scene">啟用情境</string>
     <string name="action_enable_scene_short">啟用情境: %1$s</string>
     <string name="action_disable_scene">停用情境</string>
@@ -57,7 +62,7 @@
     <string name="sendsmsactiontext">發送簡訊內容</string>
     <string name="starttemptarget">開始臨時目標</string>
     <string name="islesser">小於</string>
-    <string name="isequalorlesser">等於或小於</string>
+    <string name="isequalorlesser">小於或等於</string>
     <string name="isequal">等於</string>
     <string name="isequalorgreater">等於或大於</string>
     <string name="isgreater">大於</string>
@@ -88,7 +93,7 @@
     <string name="add_short">新增</string>
     <string name="temptargetcompared">臨時目標 %1$s</string>
     <string name="btdevicecompared">藍牙連線到設備 %1$s %2$s</string>
-    <string name="btdevice">連線到藍牙設備</string>
+    <string name="btdevice">與藍牙裝置的連線</string>
     <string name="wifissidcompared">WiFi SSID %1$s %2$s</string>
     <string name="autosenscompared">自動敏感度 %1$s %2$s %%</string>
     <string name="autosenslabel">自動敏感度 %</string>

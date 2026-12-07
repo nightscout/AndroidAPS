@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.TextRef
 import com.google.common.truth.Truth.assertThat
@@ -18,7 +19,9 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The lockout after the Combo reports an error (#5263, #4479): the card that names the error must
@@ -72,6 +75,15 @@ class ComboV2PluginErrorLockoutTest {
 
     private val occlusion = AlertScreenContent.Error(4, AlertScreenContent.AlertScreenState.ERROR_TEXT)
 
+    /** The status reads the timer asked for. The first one sees the error again, as a pump that still shows it. */
+    private val statusReads = AtomicInteger()
+    private val commandQueue: CommandQueue = mock {
+        onBlocking { readStatus(any()) } doSuspendableAnswer {
+            if (statusReads.incrementAndGet() == 1) plugin.notifyAboutComboAlert(occlusion)
+            mock()
+        }
+    }
+
     @BeforeEach
     fun setUp() {
         val rh: ResourceHelper = mock {
@@ -85,7 +97,7 @@ class ComboV2PluginErrorLockoutTest {
             aapsLogger = mock(),
             rh = rh,
             preferences = mock(),
-            commandQueue = mock(),
+            commandQueue = commandQueue,
             context = mock(),
             rxBus = mock(),
             sp = mock(),
@@ -148,16 +160,31 @@ class ComboV2PluginErrorLockoutTest {
         plugin.pumpErrorTimeoutMillis = 50
 
         plugin.notifyAboutComboAlert(occlusion)
-        assertThat(waitUntilUnlocked()).isTrue()
+        assertThat(waitUntil { statusReads.get() == 2 && !plugin.pumpErrorObserved }).isTrue()
 
         plugin.notifyAboutComboAlert(occlusion)
         assertThat(plugin.pumpErrorObserved).isTrue()
-        assertThat(waitUntilUnlocked()).isTrue()
+        assertThat(waitUntil { statusReads.get() == 3 && !plugin.pumpErrorObserved }).isTrue()
     }
 
-    private fun waitUntilUnlocked(): Boolean {
+    /**
+     * The status read after the timeout waits for the pump and can see the error again. That error came while the
+     * first timer still held its field, so it started no timer, and the pump stayed locked until Refresh.
+     */
+    @Test
+    fun anErrorSeenByTheStatusReadAfterTheTimeoutEndsItsLockoutToo() {
+        plugin.pumpErrorTimeoutMillis = 50
+
+        plugin.notifyAboutComboAlert(occlusion)
+
+        // The first read sees the error again (locked once more), the second timer ends that lockout and reads again
+        assertThat(waitUntil { statusReads.get() == 2 }).isTrue()
+        assertThat(waitUntil { !plugin.pumpErrorObserved }).isTrue()
+    }
+
+    private fun waitUntil(condition: () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + 5000
-        while (plugin.pumpErrorObserved && System.currentTimeMillis() < deadline) Thread.sleep(10)
-        return !plugin.pumpErrorObserved
+        while (!condition() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        return condition()
     }
 }

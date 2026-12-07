@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Các ngữ cảnh</string>
     <string name="action_run_scene">Chạy ngữ cảnh</string>
     <string name="action_run_scene_short">Chạy ngữ cảnh: %1$s</string>
+    <string name="action_stop_scene">Dừng ngữ cảnh</string>
+    <string name="action_stop_scene_short">Dừng ngữ cảnh: %1$s</string>
+    <string name="action_scene_not_running">Ngữ cảnh hiện không hoạt động</string>
+    <string name="precondition_scene_running_name">Ngữ cảnh đang hoạt động</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Ngữ cảnh %1$s đang hoạt động</string>
     <string name="action_enable_scene">Bật ngữ cảnh</string>
     <string name="action_enable_scene_short">Bật ngữ cảnh: %1$s</string>
     <string name="action_disable_scene">Tắt ngữ cảnh</string>
@@ -56,8 +61,8 @@
     <string name="sendsmsactiondescription">Gửi SMS đến tất cả các số</string>
     <string name="sendsmsactiontext">Gửi SMS với nội dung</string>
     <string name="starttemptarget">Bắt đầu mục tiêu tạm thời</string>
-    <string name="islesser">thấp hơn</string>
-    <string name="isequalorlesser">bằng hoặc nhỏ hơn</string>
+    <string name="islesser">nhỏ hơn</string>
+    <string name="isequalorlesser">nhỏ hơn hoặc bằng</string>
     <string name="isequal">bằng với</string>
     <string name="isequalorgreater">bằng hoặc lớn hơn</string>
     <string name="isgreater">lớn hơn</string>
@@ -88,7 +93,7 @@
     <string name="add_short">THÊM</string>
     <string name="temptargetcompared">Mục tiêu tạm thời %1$s</string>
     <string name="btdevicecompared">Kết nối Bluetooth đến thiết bị %1$s %2$s</string>
-    <string name="btdevice">Kết nối đến thiết bị Bluetooth </string>
+    <string name="btdevice">Kết nối đến thiết bị Bluetooth</string>
     <string name="wifissidcompared">WiFi SSID %1$s %2$s</string>
     <string name="autosenscompared">Autosens %1$s %2$s %%</string>
     <string name="autosenslabel">Autosens %</string>

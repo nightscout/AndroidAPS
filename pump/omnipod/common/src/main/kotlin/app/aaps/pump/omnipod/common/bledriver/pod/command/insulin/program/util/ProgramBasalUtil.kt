@@ -19,7 +19,7 @@ object ProgramBasalUtil {
 
     fun mapTenthPulsesPerSlotToLongInsulinProgramElements(
         tenthPulsesPerSlot: ShortArray,
-        insulinProgramElementFactory: (Byte, Byte, Short) -> BasalInsulinProgramElement = ::BasalInsulinProgramElement
+        insulinProgramElementFactory: (Byte, Byte, Int) -> BasalInsulinProgramElement = ::BasalInsulinProgramElement
     ): List<BasalInsulinProgramElement> {
         require(tenthPulsesPerSlot.size <= NUMBER_OF_BASAL_SLOTS) { "Basal program must contain at most 48 slots" }
         val elements: MutableList<BasalInsulinProgramElement> = ArrayList()
@@ -35,7 +35,7 @@ object ProgramBasalUtil {
                     insulinProgramElementFactory(
                         startSlotIndex,
                         numberOfSlotsInCurrentElement,
-                        (previousTenthPulsesPerSlot * numberOfSlotsInCurrentElement).toShort()
+                        previousTenthPulsesPerSlot * numberOfSlotsInCurrentElement
                     )
                 )
                 startSlotIndex = (numberOfSlotsInCurrentElement + startSlotIndex).toByte()
@@ -49,7 +49,7 @@ object ProgramBasalUtil {
             insulinProgramElementFactory(
                 startSlotIndex,
                 numberOfSlotsInCurrentElement,
-                (previousTenthPulsesPerSlot * numberOfSlotsInCurrentElement).toShort()
+                previousTenthPulsesPerSlot * numberOfSlotsInCurrentElement
             )
         )
         return elements
@@ -220,7 +220,7 @@ object ProgramBasalUtil {
             val startTimeInSeconds = startSlotIndex * 1800
             val endTimeInSeconds = startTimeInSeconds + element.numberOfSlots * 1800
             if (secondOfDay in startTimeInSeconds until endTimeInSeconds) { // TODO Adrian Range check ok
-                var totalNumberOfTenThousandthPulsesInSlot = (element.totalTenthPulses * 1000).toLong()
+                var totalNumberOfTenThousandthPulsesInSlot = element.totalTenthPulses * 1000L
                 if (totalNumberOfTenThousandthPulsesInSlot == 0L) {
                     totalNumberOfTenThousandthPulsesInSlot = (element.numberOfSlots * 1000).toLong()
                 }

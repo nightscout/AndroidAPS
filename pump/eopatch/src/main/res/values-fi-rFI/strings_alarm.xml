@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="string_a002">Säiliö tyhjä\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a003">Patch vanhentunut\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a004">Tukos\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a005">Käynnistyksen itsetestaus epäonnistui\nPatch on poistettu käytöstä. Vaihda patch nyt.</string>
+    <string name="string_a007">Sopimaton lämpötila\nInsuliinin annostelu tai \'Aktivoi patch\' -toiminto pysähtyi. Vältä nyt äärimmäisiä lämpötiloja.</string>
+    <string name="string_a016">Neulan asetusvirhe\nTarkista nupin asento ja napauta \'Yritä uudelleen\'.</string>
+    <string name="string_a018">Patchin paristovirhe\nPatch on poistettu käytöstä ja\ninsuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a019">Patchin paristovirhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a020">Patchin aktivointivirhe\n\'Aktivoi patch\' -toiminnon aika on umpeutunut. Poista nykyinen patch käytöstä napauttamalla \'Vahvista\'. Vaihda patch nyt.</string>
+    <string name="string_a022">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a023">Patch-virhe\nPatch on poistettu käytöstä ja\ninsuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a034">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a041">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a042">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a043">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a044">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a106">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a107">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a108">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a116">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a117">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_a118">Patch-virhe\nPatch on poistettu käytöstä ja insuliinin annostelu on pysäytetty. Vaihda patch nyt.</string>
+    <string name="string_b000">Patchin käyttöaika päättyy %s. Valmistaudu vaihtamaan patch.</string>
+    <string name="string_b001">Insuliinin keskeytys päättyi\nJatka insuliinin annostelua napauttamalla \'Jatka\'.</string>
+    <string name="string_b003">Säiliö vähissä\nVaihda patch pian.</string>
+    <string name="string_b005">Patchin käyttöaika päättynyt\nVaihda patch nyt.</string>
+    <string name="string_b006">Patch vanhenee pian\nVaihda patch nyt.</string>
+    <string name="string_b012">Patchin aktivointi kesken\nViimeistele \'Aktivoi patch\' -toiminto.</string>
+    <string name="string_b018">Patchin paristo vähissä\nValmistaudu vaihtamaan patch.</string>
+</resources>

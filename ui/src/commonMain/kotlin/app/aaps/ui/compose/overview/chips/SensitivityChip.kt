@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -58,7 +59,8 @@ internal fun SensitivityChip(
     val autosensOff = stringResource(CoreUiStrings.autosens_state_off)
     Surface(
         shape = RoundedCornerShape(AapsSpacing.chipCornerRadius),
-        color = ElementType.SENSITIVITY.color().copy(alpha = 0.2f),
+        // A value, not a state: no fill, the icon carries the colour. See chipShade
+        color = Color.Transparent,
         modifier = modifier
             .heightIn(min = AapsSpacing.chipHeight)
             .clickable(onClick = onClick)
@@ -98,7 +100,7 @@ internal fun SensitivityChip(
                     imageVector = selectIsfArrow(state.isfStep),
                     contentDescription = stringResourceOrNull(selectIsfArrowLabel(state.isfStep)),
                     tint = ElementType.SENSITIVITY.color(),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(ISF_ARROW_SIZE)
                 )
                 Text(
                     text = state.isfTo,
@@ -109,6 +111,9 @@ internal fun SensitivityChip(
         }
     }
 }
+
+/** The arrow between the ISF values, smaller than the chip's icon. Also measured by `chipLinesWidth`. */
+internal val ISF_ARROW_SIZE = 16.dp
 
 private fun selectSensIcon(ratio: Double, isEnabled: Boolean): ImageVector =
     if (isEnabled) {

@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Senaryolar</string>
     <string name="action_run_scene">Senaryoyu çalıştır</string>
     <string name="action_run_scene_short">Senaryoyu çalıştır: %1$s</string>
+    <string name="action_stop_scene">Senaryoyu durdur</string>
+    <string name="action_stop_scene_short">Senaryoyu durdur: %1$s</string>
+    <string name="action_scene_not_running">Senaryo çalışmıyor</string>
+    <string name="precondition_scene_running_name">Senaryo çalışıyor</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">%1$s senaryosu çalışıyor</string>
     <string name="action_enable_scene">Senaryoyu etkinleştir</string>
     <string name="action_enable_scene_short">Senaryoyu etkinleştir: %1$s</string>
     <string name="action_disable_scene">Senaryoyu devre dışı bırak</string>
@@ -88,7 +93,7 @@
     <string name="add_short">EKLE</string>
     <string name="temptargetcompared">Geçici hedef %1$s</string>
     <string name="btdevicecompared">%1$s cihazına Bluetooth bağlantısı: %2$s</string>
-    <string name="btdevice">Bluetooth cihazına bağlantı </string>
+    <string name="btdevice">Bluetooth cihazına bağlantı</string>
     <string name="wifissidcompared">WiFi SSID %1$s %2$s</string>
     <string name="autosenscompared">Otoduyarlılık %1$s %2$s %%</string>
     <string name="autosenslabel">Otoduyarlılık %</string>

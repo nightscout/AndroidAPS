@@ -3,7 +3,6 @@
     <!-- AAPSClient -->
     <!-- ns_wifi_ssids moved to core:keys module -->
     <string name="connection_settings_title">Nastavení připojení</string>
-    <!-- ns_wifi_ssids_summary moved to core:keys module -->
     <string name="description_ns_client_v3">Synchronizuje vaše data s Nightscoutem pomocí v3 API</string>
     <string name="blocked_by_charging">Zablokováno možností nabíjení</string>
     <string name="blocked_by_connectivity">Zablokováno možností připojení</string>
@@ -52,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Nightscout token tohoto telefonu není token administrátora, takže nemůže vytvořit token pro klienta. Použijte admin token, nebo přidejte klienta s PINem.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout již má token s tímto jménem a dalšími právy. Zvolte jiné jméno.</string>
     <string name="authorized_clients_token_problem_name_in_use">Klient s tímto jménem je již v seznamu. Vyberte si jiné jméno nebo jej nejprve odstraňte.</string>
+    <string name="authorized_clients_secret_not_stored">Tento telefon nemohl uložit tajný klíč párování, proto klient nebyl přidán. PIN ani QR kód pro něj by nefungoval. Podrobnosti jsou v logu AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout neuvedl nový token, takže byl znovu odstraněn. Nic nebylo ponecháno zapomenuté. Zkuste to znovu.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout nenalezl nový token a nemohl být znovu odstraněn. Odstraňte token %1$s v Nightscoutu a zkuste znovu.</string>
     <string name="authorized_clients_tokens_header">Pouze číst Nightscout</string>
@@ -116,7 +116,7 @@
     <string name="status_label">Stav:</string>
     <string name="clear_log">Vymazat log</string>
     <string name="full_sync">Plná synchronizace</string>
-    <string name="full_sync_comment">Úplná synchronizace? Může to trvat mnoho hodin a dokud neskončíte, nová data v NS neuvidíte.</string>
+    <string name="full_sync_comment">Úplná synchronizace? Může to trvat mnoho hodin a dokud neskončí, neuvidíte v NS nová data.</string>
     <string name="ns_sync_options">Synchronizace</string>
     <string name="ns_alarm_options">Nastavení alarmů</string>
     <string name="ns_remote_control_options">Vzdálené ovládání</string>
@@ -238,7 +238,7 @@
     <string name="smscommunicator_otp_step2_provisioning_header">2. Naskenujte kód pro nastavení AAPS OTP kódů</string>
     <string name="smscommunicator_otp_step3_test_header">3. Otestujte jednorázové heslo</string>
     <string name="smscommunicator_otp_reset_header">Resetovat Authenticatory</string>
-    <string name="smscommunicator_otp_install_info">Na každý telefon následovníka nainstalujte aplikaci Authenticator, která podporuje RFC 6238 TOTP tokeny. Oblíbené bezplatné aplikace jsou:\n  Authy\n  Google Authenticator\n  LastPass Authenticator\n  FreeOTP Authenticator</string>
+    <string name="smscommunicator_otp_install_info">Na každý telefon sledujícího nainstalujte autentizační aplikaci, která podporuje RFC 6238 TOTP tokeny. Oblíbené bezplatné aplikace jsou:\n • Authy\n • Google Authenticator\n • LastPass Authenticator\n • FreeOTP Authenticator</string>
     <string name="smscommunicator_otp_reset_warning">Resetováním autentizátoru znehodnotíte všechny již nakonfigurované autentizátory. Budete je muset nastavit znovu!</string>
     <string name="smscommunicator_otp_verification_ok">OK</string>
     <string name="smscommunicator_otp_verification_ivalid_size">NEPLATNÁ VELIKOST!</string>

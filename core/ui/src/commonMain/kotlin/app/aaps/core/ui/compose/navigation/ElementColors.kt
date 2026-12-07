@@ -148,7 +148,7 @@ val DarkElementColors = ElementColors(
     // Running mode belt graph background colors
     loopClosed = Color(0xFF4CAF50),       // green — normal operating state
     loopOpened = Color(0xFF4983D7),       // blue
-    loopLgs = Color(0xFF800080),          // purple
+    loopLgs = Color(0xFFE59AE8),          // light purple (night): #800080 is about 1.7:1 on a dark surface
     loopDisabled = Color(0xFFFF1313),     // red
     loopSuperBolus = Color(0xFFFFA500),   // orange
     loopDisconnected = Color(0xFF939393), // gray

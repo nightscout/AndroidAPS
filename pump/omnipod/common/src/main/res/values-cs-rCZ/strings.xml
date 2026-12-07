@@ -3,7 +3,7 @@
     <!-- Omnipod - Pod Management -->
     <string name="omnipod_common_pod_management_button_activate_pod">Aktivovat Pod</string>
     <string name="omnipod_common_pod_management_button_deactivate_pod">Deaktivovat Pod</string>
-    <string name="omnipod_common_pod_management_button_discard_pod">Vyřadit Pod</string>
+    <string name="omnipod_common_pod_management_button_discard_pod">Zahodit Pod</string>
     <string name="omnipod_common_pod_management_discard_pod_confirmation">Pokud zahodíte Pod, již s ním nebudete moci komunikovat. Měli byste to udělat pouze tehdy, pokud veškerá komunikace s Podem trvale selhává. Pokud stále můžete komunikovat s Podem, použijte možnost <b>Deaktivovat Pod</b>.\n\nPokud si přejete pokračovat, ujistěte se prosím, že odstraníte Pod z těla!</string>
     <string name="omnipod_common_pod_management_button_play_test_beep">Přehrát testovací pípnutí</string>
     <string name="omnipod_common_pod_management_button_pod_history">Historie Podu</string>
@@ -26,7 +26,7 @@
     <string name="omnipod_common_error_failed_to_verify_activation_progress">Ověření procesu aktivace se nezdařilo. Zkuste to znovu.</string>
     <string name="omnipod_common_error_pod_suspended">Pod pozastavený</string>
     <string name="omnipod_common_error_failed_to_play_test_beep">Nepodařilo se přehrát testovací pípnutí</string>
-    <string name="omnipod_common_error_time_out_of_sync">Čas na Podu není synchronizován. Aktualizujte prosím čas na kartě Omnipod.</string>
+    <string name="omnipod_common_error_time_out_of_sync">Čas na Podu není synchronizován. Aktualizujte prosím čas na obrazovce pumpy.</string>
     <string name="omnipod_common_error_unexpected_exception">Došlo k neočekávané chybě. Prosíme o její nahlášení! (%1$s: %2$s).</string>
     <!-- Omnipod - Confirmation -->
     <string name="omnipod_common_confirmation_expiration_alerts_updated">Nastavení výstrahy bylo v Podu aktualizováno.</string>
@@ -72,16 +72,16 @@
     <string name="omnipod_common_pod_deactivation_wizard_deactivating_pod_text">Deaktivace Podu.\n\nPo úspěšném dokončení deaktivace můžete stisknout <b>Další</b>.</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_title">Pod deaktivován</string>
     <string name="omnipod_common_pod_deactivation_wizard_pod_deactivated_text">Pod deaktivován.\n\nOdstraňte Pod z těla a znehodnoťte jej.</string>
-    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pod vyřazen</string>
-    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Stav Podu byl vyřazen. Výdej inzulínu nebyl pozastaven, protože Pod nebyl řádně deaktivován!\n\nOdstraňte Pod z těla a recyklujte ho.</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Pokud tento Pod vyřadíte, nebudete s ním již moci komunikovat. Tuto operaci byste měli provést pouze v případě, že veškerá komunikace s tímto Pod trvale selhává. Opravdu chcete vyřadit Pod?</string>
-    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Vyřadit Pod</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_title">Pod zahozen</string>
+    <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">Stav Podu byl zahozen. Výdej inzulínu nebyl pozastaven, protože Pod nebyl řádně deaktivován!\n\nOdstraňte Pod z těla a recyklujte ho.</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">Pokud tento Pod zahodíte, nebudete s ním již moci komunikovat. Tuto operaci byste měli provést pouze v případě, že veškerá komunikace s tímto Podem trvale selhává. Opravdu chcete zahodit Pod?</string>
+    <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Zahodit Pod</string>
     <!-- Omnipod - Preferences -->
     <string name="omnipod_common_preferences_bolus_beeps_enabled">Pípnutí při bolusu povoleno</string>
     <string name="omnipod_common_preferences_basal_beeps_enabled">Pípnutí při bazálu povoleno</string>
     <string name="omnipod_common_preferences_smb_beeps_enabled">Pípnutí při SMB povoleno</string>
     <string name="omnipod_common_preferences_tbr_beeps_enabled">Pípnutí při TBR povoleno</string>
-    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Zobrazit tlačítko „Pozastavit dodávku“ na záložce Omnipod</string>
+    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Zobrazit tlačítko „Pozastavit“ na obrazovce pumpy</string>
     <string name="omnipod_common_preferences_time_change_enabled">Detekce letního času / časového pásma povolena</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled">Připomenutí vypršení platnosti povoleno</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled_summary">Pokud je povoleno, pod bude pípat, když bude dosaženo zadaného času</string>
@@ -142,7 +142,7 @@
     <string name="omnipod_common_cmd_cancel_bolus">Zrušit bolus</string>
     <string name="omnipod_common_cmd_set_tbr">Nastavit dočasný bazál</string>
     <string name="omnipod_common_cmd_cancel_tbr_by_driver">Zrušit dočasný bazál</string>
-    <string name="omnipod_common_cmd_discard_pod">Vyřadit Pod</string>
+    <string name="omnipod_common_cmd_discard_pod">Zahodit Pod</string>
     <string name="omnipod_common_cmd_get_pod_status">Zjistit stav Podu</string>
     <string name="omnipod_common_cmd_set_time">Nastavit čas</string>
     <string name="omnipod_common_cmd_configure_alerts">Konfigurovat výstrahy</string>
