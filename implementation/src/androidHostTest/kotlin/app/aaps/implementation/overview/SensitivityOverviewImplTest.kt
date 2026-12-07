@@ -108,6 +108,8 @@ class SensitivityOverviewImplTest : TestBaseWithProfile() {
         assertThat(data.ratio).isEqualTo(1.2)
         assertThat(data.asText).isEqualTo("120%")
         assertThat(data.lines).containsExactly("Autosens Value: 120%", profileIsfLine(), effectiveIsfLine(1.2)).inOrder()
+        // Plain autosens: no variable ISF, so no note about BG in the dialog
+        assertThat(data.isVariableIsf).isFalse()
     }
 
     /**
@@ -259,6 +261,8 @@ class SensitivityOverviewImplTest : TestBaseWithProfile() {
         val data = sut.build()
 
         assertThat(data.lines).contains(baseText.gs(CoreUiStrings.isf_for_carbs, 80.0))
+        // The dialog then says that the ISF in use also changes with BG
+        assertThat(data.isVariableIsf).isTrue()
     }
 
     /** Foreign device status data: a zero would divide by zero, so it counts as no ratio at all. */

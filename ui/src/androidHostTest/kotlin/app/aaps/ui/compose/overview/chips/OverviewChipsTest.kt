@@ -27,10 +27,10 @@ class OverviewChipsTest {
     fun sensitivityChipRendersTextAndFiresClick() {
         var clicked = false
         compose.setContent {
-            MaterialTheme { SensitivityChip(state = SensitivityUiState(asText = "100%"), onClick = { clicked = true }) }
+            MaterialTheme { SensitivityChip(state = SensitivityUiState(ratio = 1.0, hasData = true), onClick = { clicked = true }) }
         }
-        compose.onNodeWithText("100%").assertIsDisplayed()
-        compose.onNodeWithText("100%").performClick()
+        compose.onNodeWithText("Normal").assertIsDisplayed()
+        compose.onNodeWithText("Normal").performClick()
         assertThat(clicked).isTrue()
     }
 }

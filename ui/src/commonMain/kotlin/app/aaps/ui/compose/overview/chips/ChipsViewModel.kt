@@ -108,14 +108,11 @@ class ChipsViewModel(
         // Worked out in one place for the chip, its dialog and the watch - see SensitivityOverview
         val data = sensitivityOverview.build()
         return SensitivityUiState(
-            asText = data.asText,
-            isfFrom = data.isfFrom,
-            isfTo = data.isfTo,
-            isfStep = data.isfStep,
             dialogText = data.lines.joinToString("\n"),
             ratio = data.ratio,
             isEnabled = data.isEnabled,
-            hasData = data.hasData
+            hasData = data.hasData,
+            isVariableIsf = data.isVariableIsf
         )
     }
 

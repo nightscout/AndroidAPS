@@ -1,9 +1,10 @@
 package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,11 +21,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.TT
-import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.ui.compose.main.TempTargetChipState
+import app.aaps.ui.compose.overview.chips.InsulinDirection
+import app.aaps.ui.compose.overview.chips.InsulinNowChip
 import app.aaps.ui.compose.overview.chips.SensitivityChip
 import app.aaps.ui.compose.overview.chips.SensitivityUiState
-import app.aaps.ui.compose.overview.chips.TbrChip
 import app.aaps.ui.compose.overview.chips.TempTargetChip
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import com.google.common.truth.Truth.assertThat
@@ -38,8 +41,9 @@ import app.aaps.core.interfaces.R as InterfacesR
 import app.aaps.core.ui.R as CoreUiR
 
 /**
- * The chips beside BG, see [ChipLines]: always two lines, so the header does not change its height with
- * the live chips, and [chipLinesWidth], which decides whether they go there, in step with the real chips.
+ * The chips beside BG, see [ChipLines]: always two lines in the same order, insulin now alone on the first and the
+ * temp target beside the sensitivity on the second, so the header does not change while it is looked at; and
+ * [chipLinesWidth], which decides whether they go there, in step with the real chips.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -50,17 +54,15 @@ class ChipLinesTest {
     val compose = createComposeRule()
 
     private val screen = AapsScreenFixture()
-    private lateinit var tempTarget: String
     private lateinit var tempBasal: String
-    private lateinit var autosens: String
+    private lateinit var smb: String
 
     @Before
     fun setUp() {
         val app = RuntimeEnvironment.getApplication()
         // The usual texts chipLinesWidth is built on, formatted as the chips show them
-        tempTarget = app.getString(InterfacesR.string.value_with_detail, "10.0", app.getString(InterfacesR.string.time_frame_minutes, 30))
         tempBasal = app.getString(CoreUiR.string.formatPercent, 200.0)
-        autosens = app.getString(CoreUiR.string.formatPercent, 100.0)
+        smb = app.getString(InterfacesR.string.format_insulin_units, 0.4)
     }
 
     /**
@@ -76,16 +78,20 @@ class ChipLinesTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 screen.Content {
                     measured = chipLinesWidth()
-                    Row {
-                        TempTargetChip(
-                            targetText = tempTarget, state = TempTargetChipState.Active, progress = 0f, reason = TT.Reason.ACTIVITY,
-                            onClick = {}, modifier = Modifier.testTag("tt")
+                    // One under the other, each as wide as it likes: in one row the last would be squeezed by the screen
+                    Column {
+                        InsulinNowChip(
+                            direction = InsulinDirection.MORE, rateText = tempBasal, smbText = smb, onClick = {},
+                            modifier = Modifier.wrapContentWidth(unbounded = true).testTag("now")
                         )
-                        TbrChip(state = TbrState.HIGH, onClick = {}, text = tempBasal, modifier = Modifier.testTag("tbr"))
+                        TempTargetChip(
+                            targetText = "10.0", state = TempTargetChipState.Active, progress = 0f, reason = TT.Reason.ACTIVITY,
+                            onClick = {}, modifier = Modifier.wrapContentWidth(unbounded = true).testTag("tt")
+                        )
                         SensitivityChip(
-                            state = SensitivityUiState(asText = autosens, isfFrom = "10.5", isfTo = "12.6"),
+                            state = SensitivityUiState(ratio = 1.05, isEnabled = true, hasData = true),
                             onClick = {},
-                            modifier = Modifier.testTag("sens")
+                            modifier = Modifier.wrapContentWidth(unbounded = true).testTag("sens")
                         )
                     }
                 }
@@ -94,59 +100,64 @@ class ChipLinesTest {
         for (scale in FONT_SCALES) {
             fontScale = scale
             compose.waitForIdle()
-            val firstLine = width("tt") + 4.dp + width("tbr")
-            val needed = maxOf(firstLine, width("sens"))
+            val secondLine = width("tt") + 4.dp + width("sens")
+            val needed = maxOf(width("now"), secondLine)
             assertThat(measured).isAtLeast(needed)
             assertThat(measured - needed).isAtMost(with(compose.density) { TOLERANCE_PX.toDp() })
         }
     }
 
     @Test
-    fun usuallyTheTempTargetAndTheTempBasalShareTheFirstLine() {
-        setLines(first = 100.dp, second = 80.dp, third = 100.dp)
-        assertThat(top("second")).isEqualTo(top("first"))
-        assertThat(top("third")).isGreaterThan(top("first"))
-    }
-
-    @Test
-    fun aLongTempTargetSendsTheTempBasalDownAndTheLinesStayTwo() {
-        setLines(first = 160.dp, second = 80.dp, third = 100.dp)
-        assertThat(top("second")).isEqualTo(top("third"))
+    fun insulinNowHasTheFirstLineAloneAndTheOthersShareTheSecond() {
+        setLines(now = 100.dp, tempTarget = 100.dp, short = 60.dp, sensitivity = 80.dp)
+        assertThat(top("tt")).isGreaterThan(top("now"))
+        assertThat(top("sens")).isEqualTo(top("tt"))
         assertThat(height()).isEqualTo(TWO_LINES)
     }
 
     @Test
     fun withNoTempTargetTheHeightStaysTheSame() {
-        setLines(first = null, second = 80.dp, third = 100.dp)
+        setLines(now = 100.dp, tempTarget = null, short = null, sensitivity = 80.dp)
         assertThat(height()).isEqualTo(TWO_LINES)
     }
 
     @Test
-    fun whenNothingElseFitsTheTempTargetIsShortenedAndTheLinesStayTwo() {
-        setLines(first = 160.dp, second = 80.dp, third = 150.dp)
-        assertThat(top("second")).isEqualTo(top("first"))
-        assertThat(width("first")).isEqualTo(200.dp - 4.dp - 80.dp)
+    fun aTightLineFirstTakesTheTimeLeftAwayAndTheTempTargetStaysInItsPlace() {
+        // 130 + 4 + 100 > 200: the target alone, 60 wide, fits
+        setLines(now = 100.dp, tempTarget = 130.dp, short = 60.dp, sensitivity = 100.dp)
+        compose.onNodeWithTag("short").assertIsDisplayed()
+        compose.onNodeWithTag("tt").assertIsNotDisplayed()
+        assertThat(top("short")).isEqualTo(top("sens"))
+        assertThat(height()).isEqualTo(TWO_LINES)
+    }
+
+    @Test
+    fun whenEvenTheTargetAloneHasNoRoomItIsShortenedAndTheLinesStayTwo() {
+        setLines(now = 100.dp, tempTarget = 130.dp, short = 110.dp, sensitivity = 100.dp)
+        assertThat(width("short")).isEqualTo(200.dp - 4.dp - 100.dp)
+        assertThat(top("short")).isEqualTo(top("sens"))
         assertThat(height()).isEqualTo(TWO_LINES)
     }
 
     @Test
     fun eachLineIsCentred() {
-        setLines(first = 100.dp, second = 80.dp, third = 100.dp)
-        // (200 - 100 - 4 - 80) / 2 = 8, and (200 - 100) / 2 = 50
-        assertThat(compose.onNodeWithTag("first").getBoundsInRoot().left).isEqualTo(8.dp)
-        assertThat(compose.onNodeWithTag("third").getBoundsInRoot().left).isEqualTo(50.dp)
+        setLines(now = 100.dp, tempTarget = 100.dp, short = 60.dp, sensitivity = 80.dp)
+        // (200 - 100) / 2 = 50, and (200 - 100 - 4 - 80) / 2 = 8
+        assertThat(compose.onNodeWithTag("now").getBoundsInRoot().left).isEqualTo(50.dp)
+        assertThat(compose.onNodeWithTag("tt").getBoundsInRoot().left).isEqualTo(8.dp)
     }
 
-    private fun setLines(first: Dp?, second: Dp, third: Dp) {
+    private fun setLines(now: Dp, tempTarget: Dp?, short: Dp?, sensitivity: Dp) {
         compose.setContent {
             screen.Content {
                 Box(Modifier.testTag("lines")) {
                     ChipLines(
                         gap = 4.dp,
                         modifier = Modifier.width(200.dp),
-                        first = first?.let { { Box(Modifier.size(it, CHIP).testTag("first")) } },
-                        second = { Box(Modifier.size(second, CHIP).testTag("second")) },
-                        third = { Box(Modifier.size(third, CHIP).testTag("third")) }
+                        insulinNow = { Box(Modifier.size(now, CHIP).testTag("now")) },
+                        sensitivity = { Box(Modifier.size(sensitivity, CHIP).testTag("sens")) },
+                        tempTarget = tempTarget?.let { { Box(Modifier.size(it, CHIP).testTag("tt")) } },
+                        tempTargetShort = short?.let { { Box(Modifier.size(it, CHIP).testTag("short")) } }
                     )
                 }
             }

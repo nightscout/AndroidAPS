@@ -1,7 +1,6 @@
 package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.runtime.Immutable
-import app.aaps.core.interfaces.overview.IsfStep
 
 /**
  * What the overview chips show.
@@ -28,14 +27,16 @@ data class CobUiState(
     val cobValue: Double = 0.0
 )
 
+/**
+ * @param dialogText the numbers for the chip's dialog, one per line
+ * @param ratio the last autosens ratio, 1.0 when unknown: the chip's words come from it
+ * @param isVariableIsf the algorithm uses a variable ISF (Dynamic ISF): the dialog says it changes with BG
+ */
 @Immutable
 data class SensitivityUiState(
-    val asText: String = "",
-    val isfFrom: String = "",
-    val isfTo: String = "",
-    val isfStep: IsfStep = IsfStep.SAME,
     val dialogText: String = "",
     val ratio: Double = 1.0,
     val isEnabled: Boolean = true,
-    val hasData: Boolean = false
+    val hasData: Boolean = false,
+    val isVariableIsf: Boolean = false
 )

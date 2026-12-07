@@ -26,7 +26,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalAapsScale
@@ -35,10 +34,11 @@ import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.overview.chips.CobUiState
+import app.aaps.ui.compose.overview.chips.InsulinNowChip
+import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 import app.aaps.ui.compose.overview.chips.IobCobValues
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.chips.SensitivityUiState
-import app.aaps.ui.compose.overview.chips.TbrChip
 import app.aaps.ui.compose.overview.chips.TempTargetChip
 import app.aaps.ui.compose.overview.chips.iobCobValuesWidth
 import app.aaps.ui.compose.overview.chips.largestValueSize
@@ -179,10 +179,11 @@ private class VisibleGaps(private val bgStart: Dp, private val bgEnd: Dp) : Arra
 
 /**
  * The top of the overview:
- * - a pill with the running mode (the loop icon with SMB in closed loop, else its name and time left) and the profile,
- * - BG with the running mode as an arrow around it, and IOB and COB as big numbers beside it or under it,
- * - the temp target, the temp basal and the sensitivity: beside BG under IOB and COB, or in a row under BG
- *   that wraps when it does not fit. See [HeaderLayout].
+ * - a pill with the running mode (nothing in the normal closed loop, else its name and time left) and the profile,
+ * - BG with the running mode as an arrow in its ring and SMB at the arrow's tail, and IOB and COB as big
+ *   numbers beside it or under it,
+ * - what the loop does with insulin now, the temp target and the sensitivity: beside BG under IOB and COB
+ *   (see [ChipLines]), or in a row under BG that wraps when it does not fit. See [HeaderLayout].
  *
  * BG and the values reach from window edge to window edge, with the gaps of [gapPositions]. The
  * pill and the chips keep [horizontalPadding] from the edges.
@@ -208,13 +209,12 @@ internal fun OverviewHeader(
     profileProgress: Float,
     profileSceneManaged: Boolean,
     tempTargetText: String,
+    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
     tempTargetSceneManaged: Boolean,
-    tbrState: TbrState,
-    tbrText: String,
-    tbrProgress: Float,
+    insulinNow: InsulinNowUiState = InsulinNowUiState(),
     iobUiState: IobUiState,
     cobUiState: CobUiState,
     sensitivityUiState: SensitivityUiState,
@@ -235,10 +235,11 @@ internal fun OverviewHeader(
     val circle = AapsSpacing.bgCircleSize * LocalAapsScale.current
     val minGap = headerMinGap()
     val compact = layout == HeaderLayout.UNDER_BG
-    val tempTargetChip: (@Composable () -> Unit)? = if (tempTargetText.isEmpty()) null else {
+    // The temp target with its time left, and only the target for a tight line, see ChipLines
+    fun tempTargetChipOf(text: String): (@Composable () -> Unit)? = if (text.isEmpty()) null else {
         {
             TempTargetChip(
-                targetText = tempTargetText,
+                targetText = text,
                 state = tempTargetState,
                 progress = tempTargetProgress,
                 reason = tempTargetReason,
@@ -248,11 +249,13 @@ internal fun OverviewHeader(
             )
         }
     }
-    val tbrChip: @Composable () -> Unit = {
-        TbrChip(
-            state = tbrState,
-            text = tbrText,
-            progress = tbrProgress,
+    val tempTargetChip = tempTargetChipOf(tempTargetText)
+    val tempTargetShortChip = tempTargetChipOf(tempTargetShortText)
+    val insulinNowChip: @Composable () -> Unit = {
+        InsulinNowChip(
+            direction = insulinNow.direction,
+            rateText = insulinNow.rateText,
+            smbText = insulinNow.smbText,
             onClick = onTbrChipClick
         )
     }
@@ -281,7 +284,6 @@ internal fun OverviewHeader(
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,
                     runningModeSceneManaged = runningModeSceneManaged,
-                    smbState = smbState,
                     runningModeEnabled = runningModeEnabled,
                     onRunningModeClick = openRunningMode,
                     profileName = profileName.ifEmpty { stringResource(CoreUiStrings.no_profile_set) },
@@ -301,6 +303,7 @@ internal fun OverviewHeader(
                     modeName = runningModeText,
                     enabled = runningModeEnabled,
                     onClick = openRunningMode,
+                    smbState = smbState,
                     updateProgress = updateProgress,
                     bg = bg
                 )
@@ -357,9 +360,10 @@ internal fun OverviewHeader(
                             IobCobValues(iobUiState = iobUiState, cobUiState = cobUiState, onIobClick = onIobChipClick, stacked = false, size = valueSize)
                             ChipLines(
                                 gap = AapsSpacing.small,
-                                first = tempTargetChip,
-                                second = tbrChip,
-                                third = sensitivityChip,
+                                insulinNow = insulinNowChip,
+                                sensitivity = sensitivityChip,
+                                tempTarget = tempTargetChip,
+                                tempTargetShort = tempTargetShortChip,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -393,7 +397,7 @@ internal fun OverviewHeader(
                         .fillMaxWidth()
                         .padding(horizontal = horizontalPadding),
                     start = tempTargetChip,
-                    middle = tbrChip,
+                    middle = insulinNowChip,
                     end = sensitivityChip
                 )
             }
