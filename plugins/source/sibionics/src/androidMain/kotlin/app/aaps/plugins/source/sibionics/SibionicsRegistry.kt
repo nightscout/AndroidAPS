@@ -46,9 +46,13 @@ class SibionicsRegistry(private val preferences: Preferences) {
         val fields: MutableMap<String, String> = linkedMapOf(),
     )
 
-    private fun load(): State {
+    private val lock = Any()
+    private var cachedState: State? = null
+
+    private fun loadLocked(): State {
+        cachedState?.let { return it }
         val raw = preferences.get(SibionicsRegistryKey.State)
-        if (raw.isBlank()) return State()
+        if (raw.isBlank()) return State().also { cachedState = it }
         val state = State()
         raw.lineSequence().forEach { line ->
             val parts = line.split('|')
@@ -68,10 +72,11 @@ class SibionicsRegistry(private val preferences: Preferences) {
                 "K" -> if (parts.size >= 4) state.fields[parts[1] + "|" + parts[2]] = parts[3]
             }
         }
+        cachedState = state
         return state
     }
 
-    private fun save(state: State) {
+    private fun saveLocked(state: State) {
         val text = buildString {
             appendLine("V|1")
             state.records.forEach {
@@ -81,15 +86,18 @@ class SibionicsRegistry(private val preferences: Preferences) {
             state.fields.forEach { (key, value) -> appendLine("K|$key|$value") }
         }
         preferences.put(SibionicsRegistryKey.State, text)
+        cachedState = state
     }
 
-    private fun field(sensorId: String, name: String): String? = load().fields[sensorId + "|" + name]?.let(::decode)
+    private fun field(sensorId: String, name: String): String? = synchronized(lock) {
+        loadLocked().fields[sensorId + "|" + name]?.let(::decode)
+    }
 
-    private fun setField(sensorId: String, name: String, value: String?) {
-        val state = load()
+    private fun setField(sensorId: String, name: String, value: String?) = synchronized(lock) {
+        val state = loadLocked()
         val key = sensorId + "|" + name
         if (value == null) state.fields.remove(key) else state.fields[key] = encode(value)
-        save(state)
+        saveLocked(state)
     }
 
     private fun encode(value: String): String = Base64.getEncoder().encodeToString(value.toByteArray(Charsets.UTF_8))
@@ -119,16 +127,18 @@ class SibionicsRegistry(private val preferences: Preferences) {
 
     // ---- Sensor records ----
 
-    fun persistedRecords(): List<SensorRecord> = load().records.toList()
+    fun persistedRecords(): List<SensorRecord> = synchronized(lock) { loadLocked().records.toList() }
 
-    fun findRecord(sensorId: String?): SensorRecord? = sensorId?.let { id -> load().records.firstOrNull { it.sensorId == id } }
+    fun findRecord(sensorId: String?): SensorRecord? = synchronized(lock) {
+        sensorId?.let { id -> loadLocked().records.firstOrNull { it.sensorId == id } }
+    }
 
-    fun activeSensorId(): String = load().activeSensorId
+    fun activeSensorId(): String = synchronized(lock) { loadLocked().activeSensorId }
 
-    fun setActiveSensorId(sensorId: String) {
-        val state = load()
+    fun setActiveSensorId(sensorId: String) = synchronized(lock) {
+        val state = loadLocked()
         state.activeSensorId = sensorId
-        save(state)
+        saveLocked(state)
     }
 
     fun activeRecord(): SensorRecord? = findRecord(activeSensorId())
@@ -139,8 +149,8 @@ class SibionicsRegistry(private val preferences: Preferences) {
         displayName: String?,
         variant: SibionicsConstants.Variant,
         bleName: String?,
-    ): SensorRecord {
-        val state = load()
+    ): SensorRecord = synchronized(lock) {
+        val state = loadLocked()
         val identity = SibionicsIdentityCodec.buildIdentity(rawInput, bleName ?: displayName, variant)
         val probe = state.records.indexOfFirst { it.matchesId(identity.sensorId) }
         val locked = SibionicsVariantLock.variantForWrite(
@@ -162,21 +172,21 @@ class SibionicsRegistry(private val preferences: Preferences) {
         )
         if (probe >= 0) state.records[probe] = record else state.records += record
         state.activeSensorId = record.sensorId
-        save(state)
+        saveLocked(state)
         saveVariant(record.sensorId, locked)
         saveShortCode(record.sensorId, record.shortCode)
         if (identity.probeCode.isNotEmpty()) setField(record.sensorId, "probe_code", identity.probeCode)
-        return record
+        record
     }
 
-    fun removeSensor(sensorId: String, preserveResumeState: Boolean = false) {
-        val state = load()
+    fun removeSensor(sensorId: String, preserveResumeState: Boolean = false) = synchronized(lock) {
+        val state = loadLocked()
         state.records.removeAll { it.sensorId == sensorId }
         if (!preserveResumeState) {
             state.fields.keys.removeAll { it.startsWith(sensorId + "|") }
         }
         if (state.activeSensorId == sensorId) state.activeSensorId = ""
-        save(state)
+        saveLocked(state)
     }
 
     // ---- Per-sensor cursors and algorithm state ----
@@ -284,24 +294,36 @@ class SibionicsRegistry(private val preferences: Preferences) {
 
     fun loadProbeCode(sensorId: String): String? = field(sensorId, "probe_code")
 
-    fun saveLastReading(sensorId: String, timestampMs: Long, glucoseMgdl: Float, rawMgdl: Float) {
-        val bytes = ByteArrayOutputStream().apply {
-            DataOutputStream(this).use {
-                it.writeLong(timestampMs)
-                it.writeFloat(glucoseMgdl)
-                it.writeFloat(rawMgdl)
-            }
-        }.toByteArray()
-        setField(sensorId, "last_reading", Base64.getEncoder().encodeToString(bytes))
+    fun saveEmissionFloorMs(sensorId: String, floorMs: Long) =
+        setField(sensorId, "emission_floor", floorMs.toString())
+
+    fun advanceEmissionFloorMs(sensorId: String, floorMs: Long) = synchronized(lock) {
+        val state = loadLocked()
+        val key = sensorId + "|emission_floor"
+        val current = state.fields[key]?.let(::decode)?.toLongOrNull() ?: 0L
+        if (floorMs <= current) return@synchronized
+        state.fields[key] = encode(floorMs.toString())
+        saveLocked(state)
     }
 
-    fun loadLastReading(sensorId: String): Triple<Long, Float, Float>? {
-        val raw = field(sensorId, "last_reading") ?: return null
-        val bytes = Base64.getDecoder().decode(raw)
-        if (bytes.size != 16) return null
-        val buffer = java.nio.ByteBuffer.wrap(bytes)
-        return Triple(buffer.long, buffer.float, buffer.float)
+    fun loadEmissionFloorMs(sensorId: String): Long = longField(sensorId, "emission_floor")
+
+    /** A clean stop means the next manager must start from "now", not backfill the off-window. */
+    fun markCleanStop(sensorId: String) = setField(sensorId, "clean_stop", "1")
+
+    fun consumeCleanStop(sensorId: String): Boolean = synchronized(lock) {
+        val state = loadLocked()
+        val key = sensorId + "|clean_stop"
+        if (state.fields.remove(key) == null) {
+            false
+        } else {
+            saveLocked(state)
+            true
+        }
     }
+
+    /** Drop the in-memory copy so an imported preference blob is re-read on the next access. */
+    fun invalidate() = synchronized(lock) { cachedState = null }
 
     fun loadAutoResetDays(sensorId: String): Int = intField(sensorId, "auto_reset_days", 14)
 

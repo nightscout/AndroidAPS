@@ -1,6 +1,7 @@
 package app.aaps.plugins.source.sibionics
 
 import android.content.Context
+import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TE
@@ -30,6 +31,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class SibionicsPluginTest {
 
@@ -126,6 +129,59 @@ class SibionicsPluginTest {
         assertEquals(SourceSensor.SIBIONICS_NATIVE, values[0].sourceSensor)
         assertEquals(TrendArrow.FORTY_FIVE_UP, values[0].trendArrow)
         assertEquals(2.0, values[0].noise ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun readingsDoNotBlockOnTheDatabaseInsert() {
+        val persistence = mock(PersistenceLayer::class.java)
+        val insertEntered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        runBlocking {
+            whenever(persistence.insertCgmSourceData(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
+                .thenAnswer {
+                    insertEntered.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                    PersistenceLayer.TransactionResult<GV>()
+                }
+        }
+        val prefs = FakePreferences()
+        val plugin = plugin(prefs, persistence)
+        plugin.startCgmInsertConsumer()
+        val returned = CountDownLatch(1)
+        val committed = CountDownLatch(1)
+
+        Thread {
+            plugin.handleReadings(
+                "SIBI:test",
+                listOf(
+                    SibionicsBleManager.EmittedReading(
+                        1_700_000_000L, 123.4f, 98.7f, 34f, 0f, 2, true,
+                    ),
+                ),
+            ) { committed.countDown() }
+            returned.countDown()
+        }.start()
+
+        val returnedBeforeInsert = returned.await(1, TimeUnit.SECONDS)
+        release.countDown()
+        assertTrue("handleReadings waited for the database insert", returnedBeforeInsert)
+        assertTrue("the queued insert never ran", insertEntered.await(5, TimeUnit.SECONDS))
+        assertTrue("the commit callback never ran", committed.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun postponingAResetTargetsTheActiveSensorNotAStaleRecord() {
+        val prefs = FakePreferences()
+        val registry = SibionicsRegistry(prefs.prefs)
+        val old = registry.addSensorAndStart(null, "AA:BB:CC:DD:EE:01", null, SibionicsConstants.Variant.SIBIONICS2, "Sibionics2_001")
+        val active = registry.addSensorAndStart(null, "AA:BB:CC:DD:EE:02", null, SibionicsConstants.Variant.SIBIONICS2, "Sibionics2_002")
+        val plugin = plugin(prefs)
+
+        plugin.postponeReset(1_700_000_000_000L)
+
+        val restored = SibionicsRegistry(prefs.prefs)
+        assertEquals(1_700_000_000_000L, restored.loadResetPostponedUntilMs(active.sensorId))
+        assertEquals(0L, restored.loadResetPostponedUntilMs(old.sensorId))
     }
 
     @Test

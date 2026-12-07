@@ -36,8 +36,11 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Native Sibionics BG source: owns the driver lifecycle and inserts values into AAPS. */
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
@@ -85,8 +88,68 @@ class SibionicsPlugin(
     override var sensorBatteryLevel: Int = -1
 
     private var driverListener: SibionicsPluginListener? = null
+    private var cgmInsertChannel: Channel<CgmBatch>? = null
+    private var cgmInsertJob: Job? = null
 
-    override fun hasSensorError(): Boolean = driverListener?.sensorError ?: false
+    private data class CgmBatch(
+        val sensorId: String,
+        val readings: List<SibionicsBleManager.EmittedReading>,
+        val onCommitted: () -> Unit,
+    )
+
+    internal fun startCgmInsertConsumer() {
+        cgmInsertChannel?.close()
+        val channel = Channel<CgmBatch>(Channel.UNLIMITED)
+        cgmInsertChannel = channel
+        cgmInsertJob = pluginScope.launch {
+            var commitBlocked = false
+            for (batch in channel) {
+                var inserted = false
+                var attempt = 0
+                while (!inserted && attempt < 3) {
+                    inserted = runCatching {
+                        persistenceLayer.insertCgmSourceData(Sources.Sibionics, buildGlucoseValues(batch.readings), emptyList(), null)
+                    }.onFailure {
+                        aapsLogger.error(LTag.BGSOURCE, "Sibionics: CGM insert failed for ${batch.sensorId} (attempt ${attempt + 1})", it)
+                    }.isSuccess
+                    if (!inserted) {
+                        attempt++
+                        delay(500L * attempt)
+                    }
+                }
+                if (inserted) {
+                    // Head-of-line blocking: after a failed batch no later checkpoint may jump over
+                    // it, or a restart would never re-serve the missing minutes.
+                    if (!commitBlocked) batch.onCommitted()
+                } else {
+                    commitBlocked = true
+                }
+            }
+        }
+    }
+
+    internal fun handleReadings(
+        sensorId: String,
+        readings: List<SibionicsBleManager.EmittedReading>,
+        onCommitted: () -> Unit,
+    ) {
+        cgmInsertChannel?.trySend(CgmBatch(sensorId, readings, onCommitted))
+    }
+
+    /** The notification may outlive a re-pair, so act on the active sensor, never a captured record. */
+    internal fun postponeReset(until: Long) {
+        val sensorId = registry.activeSensorId()
+        if (sensorId.isEmpty()) return
+        registry.postponeReset(sensorId, until)
+        registry.markResetReminderShown(sensorId, System.currentTimeMillis())
+    }
+
+    override fun hasSensorError(): Boolean = driverListener?.let { it.sensorError || it.hasSustainedSilence() } ?: false
+
+    /** The import replaces the registry blob; drop the process-lifetime cache before it is used. */
+    override fun afterImport() {
+        registry.invalidate()
+    }
 
     override suspend fun onStart() {
         super.onStart()
@@ -94,6 +157,7 @@ class SibionicsPlugin(
         SibionicsLogBridge.install(aapsLogger)
         consumePairingRequest()
         SibionicsPairingRequest.onSubmitted = { onPairingSubmitted() }
+        startCgmInsertConsumer()
         startDriver()
     }
 
@@ -120,15 +184,10 @@ class SibionicsPlugin(
             resetNowAction = TextRef.AndroidRes(R.string.sibionics_reset_now),
             postponeAction = TextRef.AndroidRes(R.string.sibionics_reset_postpone),
             log = { status -> aapsLogger.debug(LTag.BGSOURCE) { "Sibionics: $status" } },
-            onValues = { readings ->
-                runBlocking { persistenceLayer.insertCgmSourceData(Sources.Sibionics, buildGlucoseValues(readings), emptyList(), null) }
-            },
+            onValues = { readings, onCommitted -> handleReadings(record.sensorId, readings, onCommitted) },
             onBatteryLevel = { sensorBatteryLevel = it },
             onResetNow = { manager?.requestReset() },
-            onPostponeReset = { until ->
-                registry.postponeReset(record.sensorId, until)
-                registry.markResetReminderShown(record.sensorId, System.currentTimeMillis())
-            },
+            onPostponeReset = { until -> postponeReset(until) },
             onSessionStarted = { startMs -> pluginScope.launch { ensureSensorChange(record.sensorId, startMs) } },        )
         driverListener = listener
         manager = SibionicsBleManager.create(
@@ -144,6 +203,10 @@ class SibionicsPlugin(
         SibionicsPairingRequest.onSubmitted = null
         manager?.stop()
         manager = null
+        cgmInsertChannel?.close()
+        withTimeoutOrNull(2_000L) { cgmInsertJob?.join() }
+        cgmInsertChannel = null
+        cgmInsertJob = null
         driverListener = null
         SibionicsLogBridge.uninstall()
         super.onStop()

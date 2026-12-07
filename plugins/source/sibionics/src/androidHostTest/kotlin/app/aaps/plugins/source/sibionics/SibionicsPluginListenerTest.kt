@@ -49,6 +49,13 @@ class SibionicsPluginListenerTest {
             sound: AlarmSound?,
             actions: List<NotificationAction>,
             validityCheck: (() -> Boolean)?,
+            alarmTitle: String?,
+            canMute: Boolean,
+            tellWatch: Boolean,
+            breakThroughDnd: Boolean,
+            ringtoneUri: String?,
+            systemText: String?,
+            vibrateOnly: Boolean,
         ): NotificationHandle = post(id, text, level, 0, sound, actions, validityCheck)
 
         override fun post(
@@ -70,6 +77,8 @@ class SibionicsPluginListenerTest {
         override fun dismiss(handle: NotificationHandle) = Unit
 
         override fun muteAllAlarms() = Unit
+
+        override fun clearLeftovers() = Unit
     }
 
     private val notifications = FakeNotifications()
@@ -86,7 +95,7 @@ class SibionicsPluginListenerTest {
         resetNowAction = TextRef.Literal("Reset now"),
         postponeAction = TextRef.Literal("Postpone"),
         log = {},
-        onValues = { delivered += it },
+        onValues = { readings, _ -> delivered += readings },
         onBatteryLevel = {},
         onResetNow = { resetNow++ },
         onPostponeReset = { postponedUntil = it },
@@ -97,13 +106,27 @@ class SibionicsPluginListenerTest {
     fun readingsDismissTheSignalLostNotification() {
         val l = listener()
         l.onDisconnected()
-        assertTrue(l.sensorError)
+        assertFalse(l.sensorError)
 
         l.onReadings(listOf(SibionicsBleManager.EmittedReading(1_700_000_000L, 123.4f, 98.7f, 34f, 0f, 2, true)))
 
         assertEquals(listOf(NotificationId.SIBIONICS_SENSOR_ERROR, NotificationId.SIBIONICS_SIGNAL_LOST), notifications.dismissed)
         assertEquals(1, delivered.size)
         assertFalse(l.sensorError)
+    }
+
+    @Test
+    fun aDisconnectBecomesAnErrorOnlyAfterSustainedSilence() {
+        val l = listener()
+        l.onReadings(listOf(SibionicsBleManager.EmittedReading(1_700_000_000L, 123.4f, 98.7f, 34f, 0f, 2, true)))
+        l.onDisconnected()
+
+        assertFalse(l.sensorError)
+        assertFalse(l.hasSustainedSilence())
+
+        now += 2L * SibionicsBleManager.STREAMING_TIMEOUT_MS + 1L
+
+        assertTrue(l.hasSustainedSilence())
     }
 
     @Test

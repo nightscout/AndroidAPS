@@ -13,7 +13,9 @@ Exclusion log — every JugglucoNG file NOT ported in P1 gets a line here with i
 Main-corpus files not ported in P1 (by design):
 - SibionicsBleManager.kt — P2 (BLE/connection manager over AAPS plumbing).
 - SibionicsRegistry.kt — P2 (AAPS Preferences registry).
-- SibionicsAdvertisementRecovery.kt — P2 (Android BLE scan, androidMain).
+- SibionicsAdvertisementRecovery.kt — **not ported**. The driver only retries a direct connect; the
+  scan-based advertisement recovery from the reference is absent. The dead `shouldUseAdvertisementRecovery`
+  policy was removed rather than left as a claim of wired behaviour.
 - SibionicsResetReminder.kt — P3 (MainActivity/R/UiRefreshBus UI wiring).
 - SibionicsLegacyMigration.kt — dropped entirely (spec: pure Kotlin, no legacy native migration).
 

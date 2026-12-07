@@ -96,6 +96,10 @@ class SibionicsProtocolTimeoutTest {
             transport.onEvent(SibionicsGattClient.Event.WriteResult(0))
         }
 
+        fun disconnect() {
+            transport.onEvent(SibionicsGattClient.Event.ConnectionState(transport.generation, 0))
+        }
+
         fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     }
 
@@ -144,6 +148,23 @@ class SibionicsProtocolTimeoutTest {
         assertEquals(1, f.ops.closes)
         f.idle(SibionicsBleManager.RECONNECT_DELAY_MS + 1)
         assertEquals(2, f.ops.connects)
+    }
+
+    @Test
+    fun repeatedFailedReconnectsBackOffExponentially() {
+        val f = Fixture(SibionicsConstants.Variant.EU, SibionicsConstants.ProtocolMode.V120)
+        f.ready()
+        assertEquals(1, f.ops.connects)
+
+        f.disconnect()
+        f.idle(SibionicsBleManager.RECONNECT_DELAY_MS + 1)
+        assertEquals(2, f.ops.connects)
+
+        f.disconnect()
+        f.idle(SibionicsBleManager.RECONNECT_DELAY_MS + 1)
+        assertEquals(2, f.ops.connects)
+        f.idle(SibionicsBleManager.RECONNECT_DELAY_MS + 1)
+        assertEquals(3, f.ops.connects)
     }
 
     @Test

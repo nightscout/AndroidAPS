@@ -85,6 +85,78 @@ class SibionicsCalibrationAnchorTest {
         return listener.readings[0].glucoseMgdl to (anchors as? RecordingAnchors)
     }
 
+    private inner class ChineseHarness(
+        selection: SibionicsAlgorithmSelection,
+        anchorSource: SibionicsCalibrationAnchorSource,
+        savedStartMs: Long?,
+    ) {
+        private val prefs = FakePreferences()
+        private val registry = SibionicsRegistry(prefs.prefs)
+        val record = registry.addSensorAndStart(null, "AA:BB:CC:DD:EE:02", null, SibionicsConstants.Variant.SIBIONICS2, "Sibionics_2_002")
+        val listener = RecordingListener()
+        private val transport = SibionicsGattClient("SIBI:test", FakeOps(), object : SibionicsGattClient.Listener {
+            override fun onConnected() = Unit
+            override fun onServicesReady() = Unit
+            override fun onPacket(bytes: ByteArray) = Unit
+            override fun onWriteResult(ok: Boolean) = Unit
+            override fun onBattery(percent: Int?) = Unit
+            override fun onDisconnected(status: Int) = Unit
+        })
+        private val dir = File(System.getProperty("java.io.tmpdir"), "sibionics-anchor-batch-" + System.nanoTime()).apply { mkdirs() }
+        private val manager: SibionicsBleManager
+
+        init {
+            registry.saveAlgorithmSelection(record.sensorId, selection)
+            savedStartMs?.let { registry.saveStartTimeMs(record.sensorId, it) }
+            manager = SibionicsBleManager(record, registry, transport, listener, dir, anchorSource, post = { it.run() }, clock = { baseSeconds * 1000L })
+        }
+
+        fun send(page: ByteArray) {
+            manager.start()
+            transport.onEvent(SibionicsGattClient.Event.ConnectionState(transport.generation, 2))
+            transport.onEvent(SibionicsGattClient.Event.Services(0))
+            transport.onEvent(SibionicsGattClient.Event.NotificationsEnabled(0))
+            transport.onEvent(SibionicsGattClient.Event.Packet(transport.generation, page))
+            manager.stop()
+        }
+    }
+
+    private fun chineseHistoryPage(vararg indexes: Int): ByteArray {
+        val raw = ByteArray(4 + indexes.size * 14 + 1)
+        raw[0] = 0xAA.toByte()
+        raw[1] = 0x55
+        raw[2] = 0x09
+        raw[3] = indexes.size.toByte()
+        indexes.forEachIndexed { i, index ->
+            val o = 4 + i * 14
+            raw[o] = ((index shr 8) and 0xFF).toByte()
+            raw[o + 1] = (index and 0xFF).toByte()
+            raw[o + 6] = 0
+            raw[o + 7] = 100 // 10.0 mmol/L
+            raw[o + 11] = 10 // unreceived minutes: a history record, not live
+        }
+        raw[raw.size - 1] = SibionicsProtocol.checksum(raw, raw.size - 1)
+        return raw
+    }
+
+    @Test
+    fun aSessionWithoutStartDoesNotQueryAnchors() {
+        val source = RecordingAnchors(listOf(SibionicsCalibrationAnchor(8f, 10f, sessionStartMs)))
+        ChineseHarness(SibionicsAlgorithmSelection.STOCK_CALIBRATED, source, savedStartMs = null)
+            .send(chineseHistoryPage(4))
+
+        assertEquals(emptyList<Long>(), source.requestedStarts)
+    }
+
+    @Test
+    fun anchorsAreQueriedOncePerBatch() {
+        val source = RecordingAnchors(listOf(SibionicsCalibrationAnchor(8f, 10f, sessionStartMs)))
+        ChineseHarness(SibionicsAlgorithmSelection.STOCK_CALIBRATED, source, savedStartMs = sessionStartMs)
+            .send(chineseHistoryPage(4, 5, 6))
+
+        assertEquals(listOf(sessionStartMs), source.requestedStarts)
+    }
+
     @Test
     fun aCalibratedSelectionShiftsTheReadingWithAnAapsAnchor() {
         val anchor = SibionicsCalibrationAnchor(sensorMmol = 8f, referenceMmol = 10f, timestampMs = sessionStartMs + index * 60_000L)

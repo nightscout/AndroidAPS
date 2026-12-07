@@ -125,9 +125,9 @@ internal class SibionicsSampleJournal(
                 } catch (_: EOFException) {
                     break
                 }
-                if (record == null) break
+                if (record == null || !isValid(record)) break
                 recordCount++
-                if (isValid(record)) samples[record.index] = record
+                samples[record.index] = record
             }
         }
         val validLength = recordCount.toLong() * RECORD_SIZE

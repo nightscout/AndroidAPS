@@ -121,58 +121,6 @@ class SibionicsSessionPolicyTest {
         )
     }
 
-    @Test
-    fun failedDirectConnectUsesOneAdvertisementRecovery() {
-        assertTrue(
-            SibionicsSessionPolicy.shouldUseAdvertisementRecovery(
-                failedDuringConnect = true,
-                isStopped = false,
-                isPaused = false,
-                hasKnownAddress = true,
-                recoveryAlreadyActive = false,
-            ),
-        )
-        assertFalse(
-            SibionicsSessionPolicy.shouldUseAdvertisementRecovery(
-                failedDuringConnect = true,
-                isStopped = false,
-                isPaused = false,
-                hasKnownAddress = true,
-                recoveryAlreadyActive = true,
-            ),
-        )
-    }
-
-    @Test
-    fun advertisementRecoveryDoesNotHijackNormalDisconnectsOrStoppedSensors() {
-        assertFalse(
-            SibionicsSessionPolicy.shouldUseAdvertisementRecovery(
-                failedDuringConnect = false,
-                isStopped = false,
-                isPaused = false,
-                hasKnownAddress = true,
-                recoveryAlreadyActive = false,
-            ),
-        )
-        assertFalse(
-            SibionicsSessionPolicy.shouldUseAdvertisementRecovery(
-                failedDuringConnect = true,
-                isStopped = true,
-                isPaused = false,
-                hasKnownAddress = true,
-                recoveryAlreadyActive = false,
-            ),
-        )
-        assertFalse(
-            SibionicsSessionPolicy.shouldUseAdvertisementRecovery(
-                failedDuringConnect = true,
-                isStopped = false,
-                isPaused = false,
-                hasKnownAddress = false,
-                recoveryAlreadyActive = false,
-            ),
-        )
-    }
     // --- rebuild deferral during a history transfer (2026-08-24 GC/BLE stall) ---
 
     @Test

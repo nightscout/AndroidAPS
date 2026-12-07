@@ -162,17 +162,4 @@ internal object SibionicsSessionPolicy {
         backfillTurn: Boolean,
     ): Int =
         if (backfillTurn && journalGapIndex in 1 until lastIndex) journalGapIndex else lastIndex.coerceAtLeast(0)
-
-    fun shouldUseAdvertisementRecovery(
-        failedDuringConnect: Boolean,
-        isStopped: Boolean,
-        isPaused: Boolean,
-        hasKnownAddress: Boolean,
-        recoveryAlreadyActive: Boolean,
-    ): Boolean =
-        failedDuringConnect &&
-            !isStopped &&
-            !isPaused &&
-            hasKnownAddress &&
-            !recoveryAlreadyActive
 }

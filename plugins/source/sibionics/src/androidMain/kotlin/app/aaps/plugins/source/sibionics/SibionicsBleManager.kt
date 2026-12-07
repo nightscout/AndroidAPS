@@ -7,6 +7,7 @@ import android.os.Looper
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Sibionics protocol driver.
@@ -30,6 +31,17 @@ internal class SibionicsBleManager(
 
     interface Listener {
         fun onReadings(readings: List<EmittedReading>)
+
+        /**
+         * Same as [onReadings], but [onCommitted] runs only after the readings are durably stored.
+         * The driver uses it to move the restart checkpoint and emission floor behind the insert;
+         * a storage failure must leave both behind so the next manager re-serves the minutes.
+         */
+        fun onReadings(readings: List<EmittedReading>, onCommitted: () -> Unit) {
+            onReadings(readings)
+            onCommitted()
+        }
+
         fun onStatus(status: String)
         fun onBattery(percent: Int?)
         fun onError(message: String)
@@ -89,8 +101,21 @@ internal class SibionicsBleManager(
     private var startTimeMs = registry.loadStartTimeMs(record.sensorId)
     @Volatile
     private var lastSeenMs = 0L
+
+    /**
+     * Anchors apply a linear correction over the whole session, so they are only safe once the
+     * session start is known. Before that the DB query would start at epoch zero and pull in
+     * every fingerstick ever recorded. Once known, the result is reused for [ANCHOR_CACHE_TTL_MS]
+     * instead of querying the database per sample.
+     */
+    private var anchorCacheStartMs = Long.MIN_VALUE
+    private var anchorCacheAtMs = 0L
+    private var anchorCache: List<SibionicsCalibrationAnchor> = emptyList()
     @Volatile
     private var stopped = false
+
+    /** Consecutive reconnect failures; reset as soon as the sensor delivers a page again. */
+    private val reconnectAttempts = AtomicInteger()
 
     private var latestGlucoseMgdl = Float.NaN
     private var latestRateMgdlPerMin = Float.NaN
@@ -119,12 +144,17 @@ internal class SibionicsBleManager(
     private var restartDownloadPending = false
 
     /**
-     * Samples recorded before the driver started are model and journal input, but they are never
+     * Samples recorded before this instant are model and journal input, but they are never
      * emitted to AAPS: enabling the source mid-session must not backfill the graph with history.
-     * The persisted cursor survives a source toggle, so without this floor every re-enable would
-     * re-insert the readings recorded while the source was off (field log 2026-11-22).
+     * After a clean stop the floor restarts at "now", so the minutes the sensor recorded while the
+     * source was off are not inserted. A crash leaves no clean-stop marker: the floor then starts
+     * at the last committed batch, so the readings the app missed while dead are still emitted.
      */
-    private val emissionFloorMs: Long = clock()
+    private var emissionFloorMs: Long = if (registry.consumeCleanStop(record.sensorId)) {
+        clock()
+    } else {
+        registry.loadEmissionFloorMs(record.sensorId).coerceAtMost(clock()).takeIf { it > 0L } ?: clock()
+    }
 
     /** First index below the cursor the source journal is missing, or -1 when it is whole. */
     @Volatile
@@ -209,7 +239,7 @@ internal class SibionicsBleManager(
             marshal { resetBatterySession() }
             resetAwaitingDisconnect = false
             listener.onDisconnected()
-            reconnect(RECONNECT_DELAY_MS)
+            scheduleReconnect()
         }
 
         override fun onError(message: String) = listener.onError(message)
@@ -298,7 +328,7 @@ internal class SibionicsBleManager(
             return
         }
         listener.onStatus("restore-failed-rebuilding-${sources.size}")
-        val anchors = if (selection.calibrationEnabled) anchorSource.anchors(startTimeMs) else emptyList()
+        val anchors = if (selection.calibrationEnabled) anchorsForSession(clock()) else emptyList()
         val calibration = SibionicsAlgorithmContext(record.sensorId).also {
             it.configure(record.shortCode, sensitivity, record.variant, selection)
         }
@@ -345,17 +375,25 @@ internal class SibionicsBleManager(
 
     fun start() {
         stopped = false
+        reconnectAttempts.set(0)
+        handler.removeCallbacks(expiryCheckRunnable)
+        handler.postDelayed(expiryCheckRunnable, EXPIRY_CHECK_INTERVAL_MS)
         scheduleConnectCallbackTimeout(0L)
         transport.connect(0)
     }
 
     fun stop() {
         stopped = true
+        registry.markCleanStop(record.sensorId)
+        emissionFloorMs = clock()
+        registry.saveEmissionFloorMs(record.sensorId, emissionFloorMs)
         handler.removeCallbacksAndMessages(null)
         resetBatterySession()
         transport.close()
         phase = Phase.IDLE
+        val worker = worker
         worker?.quitSafely()
+        if (worker != null && Thread.currentThread() != worker) worker.join(WORKER_JOIN_TIMEOUT_MS)
     }
 
     private fun write(bytes: ByteArray, what: String) {
@@ -420,13 +458,31 @@ internal class SibionicsBleManager(
         batteryStabilizationComplete = false
     }
 
+    private fun hardDeadlineMs(): Long =
+        SibionicsResetPolicy.hardDeadlineMs(startTimeMs, record.variant.expectedLifetimeMs)
+
+    private fun announceExpiryIfDue(nowMs: Long) {
+        if (startTimeMs > 0L && nowMs >= hardDeadlineMs()) listener.onSensorExpired()
+    }
+
+    private val expiryCheckRunnable = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            announceExpiryIfDue(clock())
+            handler.postDelayed(this, EXPIRY_CHECK_INTERVAL_MS)
+        }
+    }
+
     /**
      * Runs the ported Sibionics 2 reset policy on the sensor's own cadence: a reminder inside the
      * four-hour lead window, an early reset once glucose is steady enough to be safe, and a forced
      * reset just before the transmitter would expire.
      */
     private fun runResetMaintenance(nowMs: Long) {
-        if (record.variant != SibionicsConstants.Variant.SIBIONICS2 || startTimeMs <= 0L) return
+        if (startTimeMs <= 0L) return
+        val hardDeadline = hardDeadlineMs()
+        announceExpiryIfDue(nowMs)
+        if (record.variant != SibionicsConstants.Variant.SIBIONICS2) return
         if (autoResetScheduled || pendingResetCommand) return
         if (nowMs < autoResetNotBeforeMs) return
         val decision = SibionicsResetPolicy.evaluate(
@@ -438,8 +494,6 @@ internal class SibionicsBleManager(
             glucoseMgdl = latestGlucoseMgdl,
             rateMgdlPerMin = latestRateMgdlPerMin,
         )
-        val hardDeadline = SibionicsResetPolicy.hardDeadlineMs(startTimeMs)
-        if (nowMs >= hardDeadline) listener.onSensorExpired()
         if (decision.showReminder) {
             registry.markResetReminderShown(record.sensorId, nowMs)
             listener.onResetReminder(
@@ -711,8 +765,27 @@ internal class SibionicsBleManager(
         val deviceTrend: SibionicsProtocol.Trend = SibionicsProtocol.Trend.NOT_DETERMINED,
     )
 
+    private fun anchorsForSession(nowMs: Long): List<SibionicsCalibrationAnchor> {
+        val sessionStartMs = startTimeMs
+        if (sessionStartMs <= 0L) {
+            anchorCacheStartMs = Long.MIN_VALUE
+            anchorCache = emptyList()
+            return emptyList()
+        }
+        if (sessionStartMs == anchorCacheStartMs && nowMs - anchorCacheAtMs < ANCHOR_CACHE_TTL_MS) {
+            return anchorCache
+        }
+        return anchorSource.anchors(sessionStartMs).also {
+            anchorCacheStartMs = sessionStartMs
+            anchorCacheAtMs = nowMs
+            anchorCache = it
+        }
+    }
+
     private fun emitEntries(samples: List<Sample>) {
         if (stopped) return
+        if (emissionFloorMs > clock()) emissionFloorMs = clock()
+        if (samples.isNotEmpty()) reconnectAttempts.set(0)
         if (restartDownloadPending) { listener.onStatus("drop-restart-download-pending"); return }
         if (!handleSessionRestart(samples)) return
         if (samples.isEmpty()) return
@@ -749,7 +822,7 @@ internal class SibionicsBleManager(
             val emit = sample.eventMs >= emissionFloorMs
             if (!emit) listener.onStatus("drop-pre-start-${sample.index}")
             val noiseEstimate = noiseEstimator.observe(sample.eventMs, sample.rawMmol * SibionicsConstants.MGDL_PER_MMOLL)
-            if (startTimeMs <= 0L) {
+            if (startTimeMs <= 0L && sample.live) {
                 startTimeMs = sample.eventMs - sample.index * SibionicsConstants.READING_INTERVAL_MS
                 registry.saveStartTimeMs(record.sensorId, startTimeMs)
                 listener.onSessionStart(startTimeMs)
@@ -760,7 +833,7 @@ internal class SibionicsBleManager(
             } else {
                 algorithm.processStock(sample.rawMmol, sample.temperatureC, sample.index, SibionicsAlgorithmMode.LIVE)
             }
-            val anchors = if (algorithm.calibrationEnabled()) anchorSource.anchors(startTimeMs) else emptyList()
+            val anchors = if (algorithm.calibrationEnabled()) anchorsForSession(clock()) else emptyList()
             val displayMmol = algorithm.processPreparedMeasurement(
                 stockMmol = stockMmol,
                 measurementMmol = algorithm.applyIntegratedCalibration(stockMmol, sample.eventMs, anchors),
@@ -775,14 +848,12 @@ internal class SibionicsBleManager(
             if (!SibionicsConstants.isValidAlgorithmGlucoseMgdl(glucoseMgdl)) { listener.onStatus("drop-glucose-$glucoseMgdl"); return@forEach }
             lastIndex = sample.index + 1
             if (sample.eventMs > lastSeenMs) lastSeenMs = sample.eventMs
-            latestRateMgdlPerMin = if (latestReadingTimeMs > 0L &&
-                latestGlucoseMgdl.isFinite() &&
-                sample.eventMs > latestReadingTimeMs
-            ) {
-                (glucoseMgdl - latestGlucoseMgdl) / ((sample.eventMs - latestReadingTimeMs) / 60_000f)
-            } else {
-                Float.NaN
-            }
+            latestRateMgdlPerMin = SibionicsTrend.rateMgdlPerMin(
+                previousTimeMs = latestReadingTimeMs,
+                previousMgdl = latestGlucoseMgdl,
+                timeMs = sample.eventMs,
+                mgdl = glucoseMgdl,
+            )
             latestReadingTimeMs = sample.eventMs
             latestGlucoseMgdl = glucoseMgdl
             val trendArrow = if (latestRateMgdlPerMin.isFinite()) {
@@ -807,12 +878,19 @@ internal class SibionicsBleManager(
             }
         }
         if (readings.isNotEmpty()) {
-            if (backfillRebuildPending) {
-                registry.saveLastIndex(record.sensorId, lastIndex)
-            } else {
-                registry.saveAlgorithmCheckpoint(record.sensorId, lastIndex, algorithm.snapshot())
+            val checkpointIndex = lastIndex
+            val checkpointState = algorithm.snapshot()
+            val rebuildPending = backfillRebuildPending
+            val lastSampleMs = readings.maxOf { it.sampleMs }
+            emissionFloorMs = minOf(maxOf(emissionFloorMs, lastSampleMs), clock())
+            listener.onReadings(readings) {
+                if (rebuildPending) {
+                    registry.saveLastIndex(record.sensorId, checkpointIndex)
+                } else {
+                    registry.saveAlgorithmCheckpoint(record.sensorId, checkpointIndex, checkpointState)
+                }
+                registry.advanceEmissionFloorMs(record.sensorId, minOf(lastSampleMs, clock()))
             }
-            listener.onReadings(readings)
         }
         val hasLive = samples.any { it.live }
         if (hasLive) {
@@ -871,6 +949,14 @@ internal class SibionicsBleManager(
             handler.removeCallbacks(backfillPageSettleRunnable)
             handler.postDelayed(backfillPageSettleRunnable, JOURNAL_BACKFILL_PAGE_SETTLE_MS)
         }
+    }
+
+    private fun scheduleReconnect() {
+        if (stopped) return
+        val attempts = reconnectAttempts.getAndUpdate { (it + 1).coerceAtMost(MAX_RECONNECT_SHIFT) }
+        val delayMs = (RECONNECT_DELAY_MS shl attempts)
+            .coerceAtMost(MAX_RECONNECT_DELAY_MS)
+        reconnect(delayMs)
     }
 
     private fun reconnect(delayMs: Long) {
@@ -1001,7 +1087,10 @@ internal class SibionicsBleManager(
 
     private fun scheduleConnectCallbackTimeout(delayMs: Long) {
         handler.removeCallbacks(connectCallbackTimeoutRunnable)
-        handler.postDelayed(connectCallbackTimeoutRunnable, delayMs + CONNECT_CALLBACK_TIMEOUT_MS)
+        handler.postDelayed(
+            connectCallbackTimeoutRunnable,
+            SibionicsSessionPolicy.connectCallbackTimeoutDelayMs(delayMs, CONNECT_CALLBACK_TIMEOUT_MS),
+        )
     }
 
     private fun scheduleSetupStageTimeout() {
@@ -1053,7 +1142,7 @@ internal class SibionicsBleManager(
     private val connectCallbackTimeoutRunnable = Runnable {
         if (!stopped && !transport.isConnected) {
             listener.onStatus("connect-callback-timeout")
-            reconnect(0L)
+            scheduleReconnect()
         }
     }
 
@@ -1138,6 +1227,11 @@ internal class SibionicsBleManager(
         const val CHINESE_POLL_INTERVAL_MS = 60_000L
         const val CHINESE_POLL_RETRY_DELAY_MS = 1_000L
         const val UNREQUESTED_PAGE_MAX_CONNECTIONS = 8
+        const val ANCHOR_CACHE_TTL_MS = 5L * 60L * 1000L
+        const val MAX_RECONNECT_DELAY_MS = 5L * 60L * 1000L
+        private const val MAX_RECONNECT_SHIFT = 6
+        const val WORKER_JOIN_TIMEOUT_MS = 2_000L
+        const val EXPIRY_CHECK_INTERVAL_MS = 60L * 60L * 1000L
 
         fun create(
             context: Context,

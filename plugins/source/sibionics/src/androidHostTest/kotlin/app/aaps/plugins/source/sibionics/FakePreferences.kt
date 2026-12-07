@@ -7,14 +7,18 @@ import app.aaps.core.keys.interfaces.LongNonPreferenceKey
 import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.core.keys.interfaces.Preferences
 import org.mockito.Mockito.mock
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 class FakePreferences {
-    val store = mutableMapOf<String, String>()
+    val store = ConcurrentHashMap<String, String>()
+    val getCalls = AtomicInteger()
 
     val prefs: Preferences = mock(Preferences::class.java) { invocation ->
         val key = invocation.arguments.firstOrNull() as? NonPreferenceKey
         when (invocation.method.name) {
             "get", "getIfExists" -> {
+                getCalls.incrementAndGet()
                 val stored = store[key?.key]
                 if (stored == null && invocation.method.name == "getIfExists") {
                     null

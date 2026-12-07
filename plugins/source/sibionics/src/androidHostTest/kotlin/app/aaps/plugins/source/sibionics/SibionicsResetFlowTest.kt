@@ -1,11 +1,17 @@
 package app.aaps.plugins.source.sibionics
 
+import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.io.File
+import java.time.Duration
 
+@RunWith(RobolectricTestRunner::class)
 class SibionicsResetFlowTest {
 
     private class FakeOps : SibionicsGattClient.Ops {
@@ -51,7 +57,10 @@ class SibionicsResetFlowTest {
         }
     }
 
-    private class Fixture(autoResetDays: Int? = null) {
+    private class Fixture(
+        autoResetDays: Int? = null,
+        variant: SibionicsConstants.Variant = SibionicsConstants.Variant.SIBIONICS2,
+    ) {
         var nowMs = START_MS
         val prefs = FakePreferences()
         val registry = SibionicsRegistry(prefs.prefs)
@@ -59,7 +68,7 @@ class SibionicsResetFlowTest {
             null,
             "AA:BB:CC:DD:EE:01",
             null,
-            SibionicsConstants.Variant.SIBIONICS2,
+            variant,
             "Sibionics_2_001",
         )
         val ops = FakeOps()
@@ -95,6 +104,8 @@ class SibionicsResetFlowTest {
             transport.onEvent(SibionicsGattClient.Event.Services(0))
             transport.onEvent(SibionicsGattClient.Event.NotificationsEnabled(0))
         }
+
+        fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
         fun live(rawGlucose: Int = 100) {
             val index = ((nowMs - START_MS) / SibionicsConstants.READING_INTERVAL_MS).toInt()
@@ -201,6 +212,36 @@ class SibionicsResetFlowTest {
                 it.contentEquals(SibionicsProtocol.buildMaintenanceResetPacket(SibionicsConstants.Variant.SIBIONICS2))
             },
         )
+        f.manager.stop()
+    }
+
+    @Test
+    fun anEuSensorAnnouncesExpiryWithoutSendingAReset() {
+        val f = Fixture(variant = SibionicsConstants.Variant.EU)
+        f.ready()
+        f.nowMs = START_MS + SibionicsConstants.Variant.EU.expectedLifetimeMs
+
+        f.live()
+
+        assertEquals(1, f.listener.expired)
+        assertEquals(0, f.listener.resetSent)
+        assertFalse(
+            f.ops.writes.any {
+                it.contentEquals(SibionicsProtocol.buildMaintenanceResetPacket(SibionicsConstants.Variant.EU))
+            },
+        )
+        f.manager.stop()
+    }
+
+    @Test
+    fun anExpiredSensorIsAnnouncedWithoutANewPage() {
+        val f = Fixture(variant = SibionicsConstants.Variant.EU)
+        f.ready()
+        f.nowMs = START_MS + SibionicsConstants.Variant.EU.expectedLifetimeMs
+
+        f.idle(SibionicsBleManager.EXPIRY_CHECK_INTERVAL_MS + 1)
+
+        assertEquals(1, f.listener.expired)
         f.manager.stop()
     }
 

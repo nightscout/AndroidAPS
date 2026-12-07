@@ -41,8 +41,10 @@ internal object SibionicsResetPolicy {
         return startTimeMs + effectiveDays.toLong() * SibionicsConstants.DAY_MS
     }
 
-    fun hardDeadlineMs(startTimeMs: Long): Long =
-        startTimeMs + SibionicsConstants.SIBIONICS2_EXPECTED_LIFETIME_MS - EXPECTED_END_GUARD_MS
+    fun hardDeadlineMs(
+        startTimeMs: Long,
+        expectedLifetimeMs: Long = SibionicsConstants.SIBIONICS2_EXPECTED_LIFETIME_MS,
+    ): Long = startTimeMs + expectedLifetimeMs - EXPECTED_END_GUARD_MS
 
     fun evaluate(
         nowMs: Long,

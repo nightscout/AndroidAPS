@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 
 class SibionicsRegistryTest {
 
@@ -46,17 +47,64 @@ class SibionicsRegistryTest {
     }
 
     @Test
-    fun algorithmCheckpointAndLastReadingRoundTrip() {
+    fun algorithmCheckpointAndEmissionFloorRoundTrip() {
         val record = registry.addSensorAndStart("06830130000001", "AA:BB:CC:DD:EE:01", null, SibionicsConstants.Variant.EU, "Sibionics2_001")
         val state = byteArrayOf(1, 2, 3, 4, 5)
         registry.saveAlgorithmCheckpoint(record.sensorId, 42, state)
-        registry.saveLastReading(record.sensorId, 1_700_000_000_000L, 123.4f, 98.7f)
+        registry.saveEmissionFloorMs(record.sensorId, 1_700_000_000_000L)
 
         assertEquals(42, registry.loadLastIndex(record.sensorId))
         assertTrue(state.contentEquals(registry.loadAlgorithmState(record.sensorId)!!))
-        assertEquals(Triple(1_700_000_000_000L, 123.4f, 98.7f), registry.loadLastReading(record.sensorId))
+        assertEquals(1_700_000_000_000L, registry.loadEmissionFloorMs(record.sensorId))
+        registry.advanceEmissionFloorMs(record.sensorId, 1_600_000_000_000L)
+        assertEquals(1_700_000_000_000L, registry.loadEmissionFloorMs(record.sensorId))
+        registry.advanceEmissionFloorMs(record.sensorId, 1_800_000_000_000L)
+        assertEquals(1_800_000_000_000L, registry.loadEmissionFloorMs(record.sensorId))
         registry.clearAlgorithmState(record.sensorId)
         assertNull(registry.loadAlgorithmState(record.sensorId))
+    }
+
+    @Test
+    fun aLargeStateBlobIsParsedOnceForRepeatedReads() {
+        val record = registry.addSensorAndStart("06830130000001", "AA:BB:CC:DD:EE:01", null, SibionicsConstants.Variant.EU, "Sibionics2_001")
+        val reader = SibionicsRegistry(fake.prefs)
+        fake.getCalls.set(0)
+
+        repeat(100) { reader.loadLastIndex(record.sensorId) }
+
+        assertEquals(1, fake.getCalls.get())
+    }
+
+    @Test
+    fun concurrentWritersDoNotDropEachOthersFields() {
+        val writers = 8
+        val iterations = 200
+        val start = CountDownLatch(1)
+        val threads = (0 until writers).map { writer ->
+            Thread {
+                start.await()
+                repeat(iterations) { registry.saveLastIndex("sensor-$writer", it) }
+            }.apply { start() }
+        }
+        start.countDown()
+        threads.forEach { it.join() }
+
+        (0 until writers).forEach { writer ->
+            assertEquals(iterations - 1, registry.loadLastIndex("sensor-$writer"))
+        }
+    }
+
+    @Test
+    fun invalidatePicksUpAnExternalRegistryWrite() {
+        registry.saveLastIndex("sensor-x", 1)
+        val reader = SibionicsRegistry(fake.prefs)
+        assertEquals(1, reader.loadLastIndex("sensor-x"))
+
+        SibionicsRegistry(fake.prefs).saveLastIndex("sensor-x", 7)
+        assertEquals(1, reader.loadLastIndex("sensor-x"))
+
+        reader.invalidate()
+        assertEquals(7, reader.loadLastIndex("sensor-x"))
     }
 
     @Test

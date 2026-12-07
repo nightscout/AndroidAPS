@@ -12,6 +12,23 @@ import app.aaps.core.data.model.TrendArrow
  */
 internal object SibionicsTrend {
 
+    /** A rate across a longer silence is not a trend; let the next pair of readings establish one. */
+    const val MAX_RATE_GAP_MS = 5L * 60_000L
+
+    /** Rate in mg/dL per minute, or NaN when the pair is unusable or too far apart. */
+    fun rateMgdlPerMin(
+        previousTimeMs: Long,
+        previousMgdl: Float,
+        timeMs: Long,
+        mgdl: Float,
+        maxGapMs: Long = MAX_RATE_GAP_MS,
+    ): Float {
+        if (previousTimeMs <= 0L || timeMs <= previousTimeMs) return Float.NaN
+        if (!previousMgdl.isFinite() || !mgdl.isFinite()) return Float.NaN
+        if (timeMs - previousTimeMs > maxGapMs) return Float.NaN
+        return (mgdl - previousMgdl) / ((timeMs - previousTimeMs) / 60_000f)
+    }
+
     /** Arrow from the measured rate of change, in mg/dL per minute. */
     fun arrowForRate(rateMgdlPerMin: Float): TrendArrow = when {
         !rateMgdlPerMin.isFinite() -> TrendArrow.NONE

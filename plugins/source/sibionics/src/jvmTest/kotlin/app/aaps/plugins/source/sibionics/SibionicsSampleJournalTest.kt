@@ -1,7 +1,11 @@
 package app.aaps.plugins.source.sibionics
 
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.zip.CRC32
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +59,34 @@ class SibionicsSampleJournalTest {
             file.appendBytes(byteArrayOf(1, 2, 3))
 
             assertEquals(listOf(0, 1), SibionicsSampleJournal(file).snapshot().map { it.index })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aRecordWithInvalidFieldsEndsTheJournalSoLaterAppendsStayReadable() {
+        val directory = Files.createTempDirectory("sibionics-journal-invalid").toFile()
+        try {
+            val file = File(directory, "samples.dat")
+            SibionicsSampleJournal(file).appendAll(listOf(sample(1), sample(2), sample(3)))
+            val recordSize = (file.length() / 3).toInt()
+            val payloadSize = recordSize - 4
+            RandomAccessFile(file, "rw").use { raf ->
+                raf.seek(recordSize.toLong())
+                val payload = ByteArray(payloadSize)
+                raf.readFully(payload)
+                ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN).putInt(8, -1)
+                raf.seek(recordSize.toLong())
+                raf.write(payload)
+                raf.writeInt(CRC32().apply { update(payload) }.value.toInt())
+            }
+
+            assertEquals(listOf(1), SibionicsSampleJournal(file).snapshot().map { it.index })
+            assertEquals(recordSize.toLong(), file.length())
+
+            SibionicsSampleJournal(file).append(sample(4))
+            assertEquals(listOf(1, 4), SibionicsSampleJournal(file).snapshot().map { it.index })
         } finally {
             directory.deleteRecursively()
         }

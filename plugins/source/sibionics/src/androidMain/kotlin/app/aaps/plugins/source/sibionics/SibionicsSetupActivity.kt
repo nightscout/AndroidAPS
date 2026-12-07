@@ -77,7 +77,12 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
     var scanning by remember { mutableStateOf(false) }
     var cameraActive by remember { mutableStateOf(false) }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            grants[Manifest.permission.BLUETOOTH_SCAN] == true && grants[Manifest.permission.BLUETOOTH_CONNECT] == true
+        } else {
+            true
+        }
         if (granted) {
             status = context.getString(R.string.sibionics_scan_started)
             scanning = true
@@ -111,7 +116,8 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
         val callback = object : ScanCallback() {
             @SuppressLint("MissingPermission")
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val device = DiscoveredDevice(result.device.name ?: "", result.device.address)
+                val name = runCatching { result.device.name }.getOrNull().orEmpty()
+                val device = DiscoveredDevice(name, result.device.address)
                 if (device.address !in devices.map { it.address }) devices.add(device)
             }
         }
@@ -155,7 +161,9 @@ private fun SetupScreen(onPair: (SibionicsPairingRequest.Pairing) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    permissionLauncher.launch(Manifest.permission.BLUETOOTH_SCAN)
+                    permissionLauncher.launch(
+                        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT),
+                    )
                 } else {
                     status = context.getString(R.string.sibionics_scan_started)
                     scanning = true

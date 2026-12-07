@@ -19,7 +19,7 @@ internal class SibionicsPluginListener(
     private val resetNowAction: TextRef,
     private val postponeAction: TextRef,
     private val log: (String) -> Unit,
-    private val onValues: (List<SibionicsBleManager.EmittedReading>) -> Unit,
+    private val onValues: (List<SibionicsBleManager.EmittedReading>, () -> Unit) -> Unit,
     private val onBatteryLevel: (Int) -> Unit,
     private val onResetNow: () -> Unit,
     private val onPostponeReset: (Long) -> Unit,
@@ -34,11 +34,23 @@ internal class SibionicsPluginListener(
     @Volatile
     private var sensorExpired = false
 
+    @Volatile
+    private var lastReadingAtMs = 0L
+
+    /** A disconnect alone is a reconnect, not a fault; an error needs a sustained silence. */
+    fun hasSustainedSilence(): Boolean =
+        lastReadingAtMs > 0L && clock() - lastReadingAtMs > 2L * SibionicsBleManager.STREAMING_TIMEOUT_MS
+
     override fun onReadings(readings: List<SibionicsBleManager.EmittedReading>) {
+        onReadings(readings) {}
+    }
+
+    override fun onReadings(readings: List<SibionicsBleManager.EmittedReading>, onCommitted: () -> Unit) {
         notifications.dismiss(NotificationId.SIBIONICS_SENSOR_ERROR)
         notifications.dismiss(NotificationId.SIBIONICS_SIGNAL_LOST)
         sensorError = false
-        onValues(readings)
+        lastReadingAtMs = clock()
+        onValues(readings, onCommitted)
     }
 
     override fun onStatus(status: String) = log(status)
@@ -51,7 +63,6 @@ internal class SibionicsPluginListener(
     }
 
     override fun onDisconnected() {
-        sensorError = true
         notifications.post(NotificationId.SIBIONICS_SIGNAL_LOST, signalLostText)
     }
 
