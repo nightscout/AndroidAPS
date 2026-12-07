@@ -7,6 +7,8 @@ import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.model.TT
+import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -18,11 +20,15 @@ import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.profile.SingleProfile
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.utils.Translator
+import app.aaps.core.keys.StringNonKey
 import app.aaps.implementation.profile.ProfileSwitchSilentGate
+import app.aaps.implementation.profile.ProfileUtilImpl
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
@@ -72,12 +78,51 @@ class SceneExecutorTest : TestBaseWithProfile() {
         actions = listOf(SceneAction.SmbToggle(enabled = false))
     )
 
-    @BeforeEach fun prepare() {
-        sut = SceneExecutor(
-            persistenceLayer, profileFunction, profileRepository, preferences, activeSceneManager,
-            uel, dateUtil, aapsLogger, generatedTextResolver(), rxBus, loop, activePlugin, profileUtil, translator,
-            profileSwitchSilentGate, notificationManager, expiryScheduler, sceneChainResolver
+    /**
+     * A scene saved while the Activity preset was 126 mg/dL. The tests below set the preset to another
+     * value, as a user does who edits the preset later (#5706).
+     */
+    private val ttScene = Scene(
+        id = "s4",
+        name = "Run",
+        defaultDurationMinutes = 0,
+        actions = listOf(SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 126.0, presetId = "activity"))
+    )
+
+    private fun newExecutor(profileUtil: ProfileUtil) = SceneExecutor(
+        persistenceLayer, profileFunction, profileRepository, preferences, activeSceneManager,
+        uel, dateUtil, aapsLogger, generatedTextResolver(), rxBus, loop, activePlugin, profileUtil, translator,
+        profileSwitchSilentGate, notificationManager, expiryScheduler, sceneChainResolver
+    )
+
+    /**
+     * The shared `profileUtil` formats a glucose value through the mocked resolver, which has no text for it.
+     * This one gives the real English text, for the tests that read the confirmation lines of a temp target.
+     */
+    private fun realTextProfileUtil(): ProfileUtil = ProfileUtilImpl(preferences, decimalFormatter, generatedTextResolver())
+
+    /** The stored temp target presets: the Activity preset with [targetMgdl], or no preset at all for null. */
+    private fun activityPresetIs(targetMgdl: Double?) {
+        val presets = listOfNotNull(
+            targetMgdl?.let { TTPreset(id = "activity", reason = TT.Reason.ACTIVITY, targetValue = it, duration = 5_400_000L, isDeletable = false) }
         )
+        whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn(presets.toJson())
+    }
+
+    private suspend fun tempTargetWritesSucceed() {
+        whenever(persistenceLayer.insertAndCancelCurrentTemporaryTarget(any(), any(), any(), anyOrNull(), any()))
+            .thenReturn(PersistenceLayer.TransactionResult())
+    }
+
+    /** The temp target the scene wrote to the database. */
+    private suspend fun writtenTempTarget(): TT {
+        val captor = argumentCaptor<TT>()
+        verify(persistenceLayer).insertAndCancelCurrentTemporaryTarget(captor.capture(), any(), any(), anyOrNull(), any())
+        return captor.firstValue
+    }
+
+    @BeforeEach fun prepare() {
+        sut = newExecutor(profileUtil)
         runBlocking {
             // Everything validateActivation() gates on, so the run reaches the action itself.
             whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP)
@@ -205,6 +250,65 @@ class SceneExecutorTest : TestBaseWithProfile() {
 
         assertThat(sut.commitScene(prepared.bolusId, { }, owner = "a")).isEqualTo(MasterActionExecutor.ConfirmResult.NoPending)
         assertThat(sut.commitScene(prepared.bolusId, { })).isEqualTo(MasterActionExecutor.ConfirmResult.Delivered)
+    }
+
+    // #5706: the scene kept the target it was saved with, so a later edit of the preset never reached it.
+    @Test fun `a scene sets the target its preset has now`() = runBlocking {
+        activityPresetIs(140.0)
+        tempTargetWritesSucceed()
+
+        sut.activate(ttScene, durationMinutes = 0)
+
+        val written = writtenTempTarget()
+        assertThat(written.lowTarget).isEqualTo(140.0)
+        assertThat(written.highTarget).isEqualTo(140.0)
+    }
+
+    // The banner and the watch read the running scene from here, so it has to say what was really set.
+    @Test fun `the running scene carries the target that was set`() = runBlocking {
+        activityPresetIs(140.0)
+        tempTargetWritesSucceed()
+
+        sut.activate(ttScene, durationMinutes = 0)
+
+        val captor = argumentCaptor<ActiveSceneState>()
+        verify(activeSceneManager).setActive(captor.capture())
+        assertThat(captor.firstValue.scene.actions.single())
+            .isEqualTo(SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0, presetId = "activity"))
+    }
+
+    // A deleted preset must not stop the scene, least of all one an automation starts with nobody looking.
+    @Test fun `a scene whose preset was deleted sets its stored target`() = runBlocking {
+        activityPresetIs(null)
+        tempTargetWritesSucceed()
+
+        val result = sut.activate(ttScene, durationMinutes = 0)
+
+        assertThat(result.success).isTrue()
+        assertThat(writtenTempTarget().lowTarget).isEqualTo(126.0)
+    }
+
+    // What the issue reported: the summary before the start showed the old value.
+    @Test fun `the confirmation shows the target of the preset`() = runBlocking {
+        activityPresetIs(140.0)
+        val executor = newExecutor(realTextProfileUtil())
+
+        val result = executor.prepareScene(ttScene, durationMinutes = 0) as MasterActionExecutor.PrepareResult.Preview
+
+        assertThat(result.lines).contains(ConfirmationLine(ConfirmationRole.NORMAL, "Temp target: 140 mg/dL"))
+    }
+
+    // The user confirmed 140. An edit of the preset between the two steps must not set something else.
+    @Test fun `a preset edited after the confirmation does not change what was confirmed`() = runBlocking {
+        activityPresetIs(140.0)
+        tempTargetWritesSucceed()
+        val executor = newExecutor(realTextProfileUtil())
+        val prepared = executor.prepareScene(ttScene, durationMinutes = 0) as MasterActionExecutor.PrepareResult.Preview
+
+        activityPresetIs(180.0)
+        executor.commitScene(prepared.bolusId, { })
+
+        assertThat(writtenTempTarget().lowTarget).isEqualTo(140.0)
     }
 
     // Ending a scene early has to drop the pending expiry, or it fires later against whatever is active then.

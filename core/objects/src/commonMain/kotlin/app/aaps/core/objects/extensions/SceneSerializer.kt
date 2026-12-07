@@ -105,6 +105,8 @@ private fun List<SceneAction>.toJsonArray(): JsonArray =
                             put("type", "temp_target")
                             put("reason", action.reason.text)
                             put("targetMgdl", action.targetMgdl)
+                            // Absent rather than null when the scene has no link. An older app skips the name.
+                            action.presetId?.let { put("presetId", it) }
                         }
 
                         is SceneAction.ProfileSwitch   -> {
@@ -142,7 +144,9 @@ private fun JsonArray.toSceneActions(): List<SceneAction> {
             "temp_target"    -> SceneAction.TempTarget(
                 reason = TT.Reason.fromString(obj.lenientString("reason")),
                 // No default: an unreadable target must not silently become 0 mg/dl.
-                targetMgdl = obj.lenientDoubleOrNull("targetMgdl") ?: error("temp target without targetMgdl")
+                targetMgdl = obj.lenientDoubleOrNull("targetMgdl") ?: error("temp target without targetMgdl"),
+                // Missing in a scene saved before the link to the preset existed.
+                presetId = obj.lenientStringOrNull("presetId")
             )
 
             "profile_switch" -> SceneAction.ProfileSwitch(

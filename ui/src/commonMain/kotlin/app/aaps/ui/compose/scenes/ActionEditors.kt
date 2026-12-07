@@ -41,6 +41,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.tempTargets.linkedPreset
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.NumberInputRow
@@ -78,11 +79,9 @@ internal fun TempTargetEditor(
         return
     }
 
-    // Find the currently matching preset (exact match first, then by reason only)
-    val currentPreset = action?.let { a ->
-        ttPresets.firstOrNull { it.reason == a.reason && it.targetValue == a.targetMgdl }
-            ?: ttPresets.firstOrNull { it.reason == a.reason }
-    }
+    // The preset the scene is linked to. Null when the scene has no link or the preset was deleted:
+    // the list then asks the user to pick one, and the stored value is shown below.
+    val currentPreset = action?.linkedPreset(ttPresets)
     val placeholder = stringResource(CoreUiStrings.scene_editor_select_tt_preset)
     val currentPresetName = currentPreset?.let { presetDisplayName(it) } ?: placeholder
 
@@ -94,11 +93,12 @@ internal fun TempTargetEditor(
         options = presetNames.map { it.second },
         onSelect = { selectedName ->
             val preset = presetNames.first { it.second == selectedName }.first
-            onUpdate(SceneAction.TempTarget(reason = preset.reason, targetMgdl = preset.targetValue))
+            onUpdate(SceneAction.TempTarget(reason = preset.reason, targetMgdl = preset.targetValue, presetId = preset.id))
         }
     )
 
-    // Display target value (read-only, only when a preset is selected)
+    // Display target value (read-only). It is the value of the preset now, which is what the scene will
+    // set. Without a preset it is the value stored in the scene.
     if (action != null) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -110,7 +110,7 @@ internal fun TempTargetEditor(
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = formatBgWithUnits(action.targetMgdl),
+                text = formatBgWithUnits(currentPreset?.targetValue ?: action.targetMgdl),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )

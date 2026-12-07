@@ -8,12 +8,19 @@ sealed class SceneAction {
 
     /**
      * Set a temporary target.
+     *
+     * The scene is linked to a temp target preset, so a change of the preset reaches the scene. The
+     * value kept here is only the last one the scene saw.
+     *
      * @param reason TT reason category
-     * @param targetMgdl Target value in mg/dL (converted at display time)
+     * @param targetMgdl Target value in mg/dL (converted at display time). The value of the linked
+     * preset wins while the preset exists; this one is used when the preset is gone.
+     * @param presetId Id of the linked [TTPreset]. Null in a scene saved before the link existed.
      */
     data class TempTarget(
         val reason: TT.Reason,
-        val targetMgdl: Double
+        val targetMgdl: Double,
+        val presetId: String? = null
     ) : SceneAction()
 
     /**
