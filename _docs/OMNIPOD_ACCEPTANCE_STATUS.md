@@ -42,7 +42,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | U. Screens | pass on an emulator (0.6); U2 PARTLY | the same |
 | T2. Bluetooth version 2 | NOT MET | NOT MET |
 | T1, T3. JVM tests | PARTLY | PARTLY |
-| R. Real pod | R1-R4, R6, R11 and R12 passed on 2026-12-08; R8, R10 and R13 not run yet | NOT RUN on this branch |
+| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08; R8 and R13 not run yet | NOT RUN on this branch |
 | C. CI | C1 PARTLY, C3 UNKNOWN | the same |
 
 ## 0. Before anything else: the branch must build and its tests must run
@@ -165,7 +165,7 @@ each result was read from the AAPS log and from the pulse count the pod reports.
 | R7 History read, a bolus given on the pump | to decide: a pod has no history and no buttons | the same |
 | R8 The pump clock | to decide: a pod has no clock | the same |
 | R9 Insulin stopped and started on the pump | to decide: a pod has no buttons. Seen on 2026-12-08: the Dash screens offer no stop of the delivery either. The pod is stopped only inside a profile write, and that was confirmed in R6. | the same |
-| R10 The link lost and back | | |
+| R10 The link lost and back | 2026-12-08, 4.10.0, olorinmaia: passed. The pod was carried out of range for about three minutes: five status reads got no answer (`ConnectException`). Back in range the status read worked again, and a 0.10 U bolus after it was given (2 pulses). | |
 | R11 One setting saved from the screens | 2026-12-08, 4.10.0, olorinmaia: passed. The low reservoir alert changed from 50 U to 49 U in the Dash settings: the command to the pod carried 49.0 U, and the pod confirmed it. | |
 | R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | |
 | R13 A pod out of range, removed in AAPS | | |
