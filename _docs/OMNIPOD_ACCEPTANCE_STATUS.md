@@ -24,7 +24,9 @@ emulator on 2026-12-08. Nothing was run on a real pod.
   share it. Say so in the title of the pull request.
 - Status words: **IN PROGRESS**, **MET**, **PARTLY**, **NOT MET**, **EXCEPTION** (the pod cannot do it; the reason must also be written
   where the acceptance file asks for it), **NOT RUN**, **UNKNOWN**.
-- A real-pod result (section R) has the date, the pod firmware and who ran it.
+- A real-pod result (section R) has the date, the pod firmware and who ran it. A result from a pod simulator is not
+  a real-pod result: a simulator does not always behave as a pod. It goes into section 0 or into the row of its
+  requirement, and it says "simulator".
 - Name classes and functions, not line numbers.
 
 ## Short version
@@ -52,6 +54,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | 0.4 | Build the app and the instrumented tests (`:app:assembleFullDebug`, `:app:assembleFullDebugAndroidTest`). | olorinmaia | passed, 2026-12-07 |
 | 0.5 | The CI unit suite, with the Omnipod modules in it. | olorinmaia | 2026-12-07: the Omnipod modules passed. Three tests failed in other modules, none in code this branch changes: `NumberFormatParityTest` (fails on a PC with a Norwegian locale), and one test each of `BlePreCheckHostTest` and `TidepoolUploaderTest`, which both pass when the class runs alone. |
 | 0.6 | Both scenario classes and both screen tests on an emulator (API 36). | olorinmaia | passed, 2026-12-08: `O5ScenarioTest` 26 tests, `DashScenarioTest` 24 tests, the two restart runs of each, `O5UiTest` 3 tests, `DashUiTest` 3 tests. The screen tests also passed on an emulator made as CI does (API 31, 320 x 640, 160 dpi). |
+| 0.7 | The Dash bolus result fix (D8): the unit tests of the Dash module, `DashScenarioTest` with its two new scenarios, and a run against a pod simulator on an ESP32 (`loudestnoise/ESP32-DiabetesDevice-Simulator`) over real Bluetooth, from a Galaxy Z Flip5 (Android 17). | olorinmaia | passed, 2026-12-08: the 24 scenarios of `DashScenarioTest` in one run, and the two new ones in a run of their own. On the simulator: a plain 0.5 U bolus is reported as given; with `pod crashNextCommand after` (the answer is lost) it is reported as given and the pod gave 0.5 U; with `pod ignoreNextMessages 1` (the pod does not get the command) it is reported as failed, with the "Bolus failed" alarm, and the pod gave nothing. A simulator is not a real pod: not run on a real Dash yet. |
 
 ## D. Driver rules
 
@@ -64,7 +67,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | D5 | MET | MET | Read on 2026-12-08. Both drivers use the same code. Bolus: `Math.round(numberOfUnits * 20)` in `ProgramBolusCommand.Builder`. Temp basal: `(rateInUnitsPerHour * 20).roundToInt()` in `ProgramTempBasalUtil`. Basal program: `roundToInt()` after `determineCorrectBasalSize` in `mapProfileToBasalProgram`. A pod has no percent temp basal. Test: `theAmountsReachThePumpAsAsked`. | |
 | D6 | MET | MET | Read on 2026-12-08. A value to write waits in the command that is not confirmed yet (Dash: `ActiveCommand.basalProgram`, Omnipod 5: `PendingDoseCommand.requestedBasalProgram`) and goes into the pod state only after the pod confirmed it. A status read does not write it. | |
 | D7 | PARTLY | PARTLY | Read on 2026-12-08. A dose command whose answer was lost is checked against the next status of the pod. Not every command is checked this way. The details go to the maintainers, not into this file. | |
-| D8 | PARTLY | PARTLY | Read on 2026-12-08. A bolus the pod stopped is reported as not given, with what it gave counted (`aBolusThePumpStopsCountsWhatItGave`). Some results told to the user do not follow the check of D7. The details go to the maintainers, not into this file. | |
+| D8 | PARTLY | PARTLY | Read on 2026-12-08. A bolus the pod stopped is reported as not given, with what it gave counted (`aBolusThePumpStopsCountsWhatItGave`). Dash, fixed on 2026-12-08: `waitForBolusDeliveryToComplete` takes the amount from the record of the bolus that was sent, so a bolus whose answer was lost is reported as given, and a bolus start the pod never took as not given (`aBolusWhoseAnswerIsLostIsReportedAsGiven`, `aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven`, and 0.7). Some other results told to the user do not follow the check of D7. The details go to the maintainers, not into this file. | olorinmaia |
 | D9 | MET, one question | MET, one question | `aDeadPumpCanBeRemoved` exists for both. After a failed deactivation the user taps "Discard Pod"; the pod is not removed by itself. Dash: `removePod()` and a 0 U/h stop. Omnipod 5: `removeDiscardedPod()` and `recordNoDelivery`. Question: is the tap enough for D9? | |
 
 ## A. Pump alerts, and T4
@@ -186,17 +189,28 @@ From the `pump-driver-v2` skill. One step, one commit, one real-pod test.
 
 ## Questions to decide
 
+The answers to 1-7 are what olorinmaia and nl-ruud agreed on 2026-12-08. premnirmal has not answered yet, and the
+maintainers have the last word.
+
 1. Which driver moves first? The skill says Dash moves last. Both use the same Bluetooth code in
    `:pump:omnipod:common`, so a change to it touches both.
+   **Answer:** the order is free. Both must be ready before the merge.
 2. One set of alert kinds for Dash and Omnipod 5 in `:pump:omnipod:common`, as Dana has, or one per driver?
    `PUMP_DESIGN.md`, section 4, has one row for "Omnipod Dash, Eros" and none for Omnipod 5: it needs a row for
    Omnipod 5, and Eros a row of its own, because Eros does not move now.
+   **Answer:** one set for both, in `:pump:omnipod:common`.
 3. One "Pod fault" kind, or one per fault group (occlusion, empty reservoir, expired, auto off, pod error)?
+   **Answer:** one kind per fault group.
 4. Which alerts are a condition and which an event? A fault stays until the pod is deactivated.
+   **Answer:** a fault is a condition until the pod is deactivated. The reminders are events.
 5. The `DosingEffect` of each cause. Faults and uncertain delivery look like `NOW`, low reservoir and expiry soon like
    `SOON`, the reminders like `ACTION`.
+   **Answer:** as written here.
 6. Does the silence action clear only its own alert or all of them?
+   **Answer:** only its own alert, but it must be checked on a real pod first. Today `silenceAlerts()` of
+   `OmnipodDashPumpPlugin` sends all active alerts at once; the command takes a set of alert slots.
 7. Are "delivery suspended" and "pod not attached" pump alerts or plain cards?
+   **Answer:** plain cards.
 8. Do the sound preferences of Dash go away (A2)?
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
