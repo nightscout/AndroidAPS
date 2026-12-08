@@ -74,6 +74,7 @@ import app.aaps.core.ui.compose.icons.IcPluginNsClientBg
 import app.aaps.core.ui.compose.icons.IcPluginObjectives
 import app.aaps.core.ui.compose.icons.IcPluginPocTec
 import app.aaps.core.ui.compose.icons.IcPluginRandomBg
+import app.aaps.core.ui.compose.icons.IcPluginSibionics
 import app.aaps.core.ui.compose.icons.IcPluginSms
 import app.aaps.core.ui.compose.icons.IcPluginSyai
 import app.aaps.core.ui.compose.icons.IcPluginTomato
@@ -176,7 +177,7 @@ class UserEntryPresentationHelperImpl(
         Sources.SensorInsert        -> IcCgmInsert
         Sources.SettingsExport      -> Icons.Default.FileUpload
         Sources.SiBionic            -> IcGenericCgm
-        Sources.Sibionics           -> IcGenericCgm
+        Sources.Sibionics           -> IcPluginSibionics
         Sources.Sino                -> IcGenericCgm
         Sources.SiteRotationDialog  -> IcSiteRotation
         Sources.Stats               -> IcStats

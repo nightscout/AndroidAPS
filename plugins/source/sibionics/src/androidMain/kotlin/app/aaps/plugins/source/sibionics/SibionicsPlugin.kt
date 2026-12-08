@@ -24,7 +24,7 @@ import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcGenericCgm
+import app.aaps.core.ui.compose.icons.IcPluginSibionics
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.source.sibionics.keys.SibionicsAdvancedBooleanKey
 import app.aaps.plugins.source.sibionics.keys.SibionicsAdvancedDoubleKey
@@ -59,7 +59,7 @@ class SibionicsPlugin(
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
-        .icon(IcGenericCgm)
+        .icon(IcPluginSibionics)
         .pluginName(TextRef.AndroidRes(R.string.sibionics))
         .description(TextRef.AndroidRes(R.string.description_source_sibionics))
         .composeContent { plugin -> SibionicsPluginComposeContent(plugin as SibionicsPlugin) }
