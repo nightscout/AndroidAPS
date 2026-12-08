@@ -89,6 +89,117 @@ every row.
 | A10 | NOT MET | Resolved strings (`rh.gs`) and `alarmType.toString()`. | `TextRef`s. | nl-ruud |
 | T4 | NOT MET | | A test that every cause has a kind. | |
 
+## Step 1: alert kinds (decided 2026-12-08)
+
+This is the plan for step 1. No code is written yet. It follows the answers to questions 1-7 below, with the changes
+to answers 4 and 7 made on 2026-12-08 (written there). Question 6 is still checked on a real pod first.
+
+**Where.** One enum, `OmnipodAlertKind`, in `:pump:omnipod:common`, with the source `omnipod` (ids such as
+`omnipod.occlusion`). Dash and Omnipod 5 use the same kinds: they read the same `AlertType` slots and `AlarmType`
+faults. Eros does not use them and does not change.
+
+**Catalogue.** `:pump:omnipod:common` has no DI module, and `O5PumpPlugin` does not implement `OmnipodDash`. So each
+driver binds a small catalogue of its own with the same kinds: Dash in its bindings with `inUse()` true while
+`OmnipodDash` is the active pump, Omnipod 5 with `inUse()` true while `O5PumpPlugin` is. Only one pump is active, so
+the kinds are never shown twice. The ids are the same, so the user's choice for a kind stays when they move from Dash
+to Omnipod 5. No new core interface is needed.
+
+### Pod faults: the pod has stopped for good
+
+Source: `AlarmType`, grouped by `pdmFaultCategory`. All are a CONDITION, raised while the status shows the fault and
+resolved when the pod is deactivated or discarded. All are `NOW`, so protected. There is no silence action: a pod in
+fault alarms until it is deactivated. The text has the fault code, as the card has today.
+
+| Kind | Fault group | Title |
+|---|---|---|
+| `OCCLUSION` | `ALARM_OCCLUDED` | new: "Occlusion: insulin flow is blocked" |
+| `EMPTY_RESERVOIR` | `ALARM_EMPTY_RESERVOIR` | new: "Pod reservoir is empty" |
+| `POD_EXPIRED` | `ALARM_PUMP_EXPIRED` | new: "Pod has expired and stopped" |
+| `POD_SHUT_OFF` | `ALARM_ALERT0` to `ALARM_ALERT7` (PDM group AUTO_OFF) | new: "Pod stopped: an alert was not answered" |
+| `POD_ERROR` | all other codes | new: "Pod error" |
+
+### Pod alerts: insulin still flows
+
+Source: the `AlertType` slots in the status. A CONDITION while the status reports the slot, resolved when the slot
+is gone. The action is `CommandSilenceAlerts` through the queue, for that slot only if question 6 allows it.
+
+| Kind | Slot | Effect | Title |
+|---|---|---|---|
+| `LOW_RESERVOIR` | `LOW_RESERVOIR` (4) | SOON | "Low Reservoir" (exists) |
+| `POD_EXPIRES` | `EXPIRATION` (7) | SOON | "Pod will expire soon" (exists) |
+| `POD_SHUTS_OFF_SOON` | `EXPIRATION_IMMINENT` (2) | SOON | new: "Pod will stop soon: change it now" |
+| `EXPIRY_REMINDER` | `USER_SET_EXPIRATION` (3) | ACTION | new: "Pod change reminder" |
+| `AUTO_OFF_SOON` | `AUTO_OFF` (0) | SOON | "Shutdown is imminent" (exists) |
+| `DELIVERY_SUSPENDED` | `SUSPEND_IN_PROGRESS` (5), `SUSPEND_ENDED` (6) | NOW | "Insulin delivery is suspended" (exists) |
+| `UNKNOWN_POD_ALERT` | `MULTI_COMMAND` (1), `UNKNOWN` | NOW | "Unknown Alert" (exists) |
+
+### Raised by the driver
+
+| Kind | Effect | Lifetime | Title |
+|---|---|---|---|
+| `DELIVERY_NOT_CONFIRMED` | NOW | CONDITION | new: "Insulin delivery not confirmed". The text says which command. |
+| `TIME_DIFFERENCE` | NOW | CONDITION | new: "Pod time is different from phone time" |
+
+14 kinds: 9 `NOW`, 4 `SOON`, 1 `ACTION`.
+
+### Rules agreed with the list
+
+- **Kinds that should never be raised stay.** AAPS does not program the `AUTO_OFF` slot, so `AUTO_OFF_SOON` and
+  `POD_SHUT_OFF` are not expected. They stay so that T4 covers every cause and a pod that reports one still rings.
+  Each gets a comment that says why.
+- **The pod change reminder is a CONDITION, not an EVENT.** The reminder stays in the pod until AAPS silences it. A9
+  says that an alert that stays while the pump holds it is a CONDITION, and the driver resolves it when the pump
+  drops it. An EVENT is for a message that only needs to be read.
+- **Two expiry kinds, not one.** `EXPIRATION` means "plan a pod change", `EXPIRATION_IMMINENT` means "insulin stops
+  soon". With one kind, a user who sets the first to Silent would also silence the second.
+- **Delivery suspended.** A pod does not suspend itself: delivery stops only on a command from AAPS or by a fault
+  (the fault kinds). But AAPS also suspends as a step of other work: Dash writes a basal profile as "suspend, then
+  program the basal" (`suspendDeliveryIfActive`), and the Omnipod 5 time change does the same
+  (`resumeOrHandleTimeChange`). If the second step fails, the pod stays suspended, and nobody wanted that. So the test
+  is not "did AAPS ask", but "is the insulin meant to be stopped now". `DELIVERY_SUSPENDED` is raised when the pod is
+  suspended and one of these is true:
+  - the pod reports `SUSPEND_ENDED`: it has been suspended for 20 minutes or more, whoever asked for it. Each suspend
+    command sets this alert with a 20 minute timer (`SuspendDeliveryCommand`);
+  - the pod reports `SUSPEND_IN_PROGRESS`. AAPS never programs this slot, so it is not expected, but an alert the
+    pod reports goes through `Alerts` (A1);
+  - the suspend was a step of a profile write or a time change that did not finish;
+  - AAPS has no record of why the pod is suspended (a pod state written from outside, as by a settings import:
+    `reloadPodWrittenFromOutside`).
+
+  No alert while a profile write, a time change or a pod change is running, and none in the first 20 minutes of a
+  suspend the user chose: AAPS knows it and the overview shows it. This ends the alarm on a pod change, a known
+  irritation today. A suspend command whose answer was lost is `DELIVERY_NOT_CONFIRMED`, not this kind. Not known yet:
+  whether `SUSPEND_ENDED` beeps again after a silence while the pod is still suspended. Check it in the real-pod test
+  of question 6.
+- **Delivery not confirmed** replaces the cards `OMNIPOD_UNCERTAIN_SMB` and `OMNIPOD_TBR_ALERTS`, and the suspend and
+  resume use of `FAILED_UPDATE_PROFILE`. It is resolved when the next status read settles the command (D7). If the
+  command did not happen, the user is told what happened (D8). "Setting the basal profile might have failed" raises
+  `CoreAlert.PROFILE_UPDATE_FAILED` and not an Omnipod kind.
+- **Time difference** is raised only when the pod time is wrong and the update of the pod time failed
+  (`PUMP_TIMEZONE_UPDATE_FAILED`). It is resolved when an update works. So a change of daylight saving time does not
+  ring at night.
+- **Plain cards stay cards:** `OMNIPOD_POD_NOT_ATTACHED` (no active pod) and `TIME_OR_TIMEZONE_CHANGE`.
+- **Dash `showErrorDialog`.** The "bolus delivery status uncertain" call becomes `DELIVERY_NOT_CONFIRMED`. The two
+  "temp basal out of sync" calls in `verifyPumpState` raise no alert: the driver already corrects the state, so they
+  write an announcement for the history. They raise `DELIVERY_NOT_CONFIRMED` only when the correction fails. After
+  this, `showErrorDialog` and its `runAlarm` are deleted.
+
+### Differences from olorinmaia's draft
+
+olorinmaia made a draft of the kinds at the same time. Its two questions (the pod alert slots are conditions; the
+pod's suspend slots go through `Alerts`) are answered above as they proposed. Four points differ. olorinmaia, please
+answer in the pull request.
+
+| Point | olorinmaia's draft | This list | Reason |
+|---|---|---|---|
+| Expiry | One kind, "Pod will expire soon", for `EXPIRATION`, `EXPIRATION_IMMINENT` and `USER_SET_EXPIRATION` | Three kinds | A user who sets one kind to Silent to quiet their own reminder would also silence "insulin stops soon". It would also put two effects (`SOON` and `ACTION`) under one kind. |
+| Unknown alert | `ACTION` | `NOW` | An unknown slot is not known to do no harm. Dana and Carelevo make an unknown code `NOW` until it is seen on a real pump. |
+| Delivery not confirmed | Two kinds: bolus or SMB, and temp basal | One kind, also for a suspend or a resume that is not confirmed | Both splits meet A7, because all are `NOW`. The draft has no kind for a suspend or resume that is not confirmed (today under the id `FAILED_UPDATE_PROFILE`). These are not profile writes, so `CoreAlert.PROFILE_UPDATE_FAILED` does not fit them. Whichever split is chosen, they need a kind. |
+| Time zone differs | Stays a plain card | `TIME_DIFFERENCE`, `NOW`, only after the update of the pod time failed | A wrong pod clock gives the basal at the wrong time of day. Raised only after a failed update, it does not ring at night when daylight saving time changes. |
+
+The error dialog of Dash: the draft counts it under "delivery uncertain". This list does that for the bolus call
+only. The two "temp basal out of sync" calls write an announcement, because the driver already corrects the state.
+
 ## K. Shared code
 
 | Req | Dash | Omnipod 5 | What was seen | Who |
@@ -163,7 +274,7 @@ Nothing was run on this branch yet. Each change is tested on a real pod (not on 
 | R11 One setting saved from the screens | | |
 | R12 The app restarted during a bolus | | |
 | R13 A pod out of range, removed in AAPS | | |
-| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod | after section A | after section A |
+| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6) | after section A | after section A |
 
 ## C. CI
 
@@ -190,7 +301,7 @@ From the `pump-driver-v2` skill. One step, one commit, one real-pod test.
 ## Questions to decide
 
 The answers to 1-7 are what olorinmaia and nl-ruud agreed on 2026-12-08. premnirmal has not answered yet, and the
-maintainers have the last word.
+maintainers have the last word.d
 
 1. Which driver moves first? The skill says Dash moves last. Both use the same Bluetooth code in
    `:pump:omnipod:common`, so a change to it touches both.
@@ -202,7 +313,10 @@ maintainers have the last word.
 3. One "Pod fault" kind, or one per fault group (occlusion, empty reservoir, expired, auto off, pod error)?
    **Answer:** one kind per fault group.
 4. Which alerts are a condition and which an event? A fault stays until the pod is deactivated.
-   **Answer:** a fault is a condition until the pod is deactivated. The reminders are events.
+   **Answer:** a fault is a condition until the pod is deactivated. ~~The reminders are events.~~
+   **Changed 2026-12-08 (nl-ruud):** the reminders are conditions too. A reminder stays in the pod until AAPS
+   silences it, and A9 says that an alert that stays while the pump holds it is a CONDITION, resolved when the pump
+   drops it. An EVENT is for a message that only needs to be read. See "Step 1: alert kinds".
 5. The `DosingEffect` of each cause. Faults and uncertain delivery look like `NOW`, low reservoir and expiry soon like
    `SOON`, the reminders like `ACTION`.
    **Answer:** as written here.
@@ -210,7 +324,11 @@ maintainers have the last word.
    **Answer:** only its own alert, but it must be checked on a real pod first. Today `silenceAlerts()` of
    `OmnipodDashPumpPlugin` sends all active alerts at once; the command takes a set of alert slots.
 7. Are "delivery suspended" and "pod not attached" pump alerts or plain cards?
-   **Answer:** plain cards.
+   **Answer:** ~~plain cards.~~
+   **Changed 2026-12-08 (nl-ruud):** "pod not attached" stays a plain card. "Delivery suspended" is a pump alert,
+   `DELIVERY_SUSPENDED`, `NOW`, when the insulin is stopped and is not meant to be: the pod reports `SUSPEND_ENDED`
+   (suspended for 20 minutes or more) or `SUSPEND_IN_PROGRESS`, or a profile write or time change stopped halfway and left the pod suspended,
+   or AAPS has no record of why the pod is suspended. See "Step 1: alert kinds".
 8. Do the sound preferences of Dash go away (A2)?
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
