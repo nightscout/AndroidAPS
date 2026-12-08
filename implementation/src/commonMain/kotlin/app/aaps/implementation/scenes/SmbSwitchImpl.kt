@@ -2,7 +2,6 @@ package app.aaps.implementation.scenes
 
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.SceneAction
-import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.utils.DateUtil
@@ -43,7 +42,7 @@ class SmbSwitchImpl(
  * its time is over, also in the moment before the master has marked it ended.
  */
 internal fun smbSwitchState(scene: ActiveSceneState?, checkbox: Boolean, now: Long): SmbSwitch.State {
-    val running = scene?.takeIf { it.lifecycle == SceneLifecycle.ACTIVE && !it.isExpired(now) }
+    val running = scene?.takeIf { it.isRunning(now) }
     val sceneSmb = running?.scene?.actions?.filterIsInstance<SceneAction.SmbToggle>()?.lastOrNull()
     return if (running != null && sceneSmb != null) SmbSwitch.State(sceneSmb.enabled, running.scene.name)
     else SmbSwitch.State(checkbox, sceneName = null)
