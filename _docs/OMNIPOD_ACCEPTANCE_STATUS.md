@@ -102,7 +102,9 @@ faults. Eros does not use them and does not change.
 driver binds a small catalogue of its own with the same kinds: Dash in its bindings with `inUse()` true while
 `OmnipodDash` is the active pump, Omnipod 5 with `inUse()` true while `O5PumpPlugin` is. Only one pump is active, so
 the kinds are never shown twice. The ids are the same, so the user's choice for a kind stays when they move from Dash
-to Omnipod 5. No new core interface is needed.
+to Omnipod 5. No new core interface is needed. Two catalogues with the same ids work with the core as it is:
+`AlertsImpl` uses `associateBy` on the id, and `AlertKindsSettings` uses `distinctBy` on the id (olorinmaia,
+2026-12-08).
 
 ### Pod faults: the pod has stopped for good
 
@@ -126,7 +128,7 @@ is gone. The action is `CommandSilenceAlerts` through the queue, for that slot o
 | Kind | Slot | Effect | Title |
 |---|---|---|---|
 | `LOW_RESERVOIR` | `LOW_RESERVOIR` (4) | SOON | "Low Reservoir" (exists) |
-| `POD_EXPIRES` | `EXPIRATION` (7) | SOON | "Pod will expire soon" (exists) |
+| `POD_EXPIRES` | `EXPIRATION` (7), only after the activation is complete | SOON | "Pod will expire soon" (exists) |
 | `POD_SHUTS_OFF_SOON` | `EXPIRATION_IMMINENT` (2) | SOON | new: "Pod will stop soon: change it now" |
 | `EXPIRY_REMINDER` | `USER_SET_EXPIRATION` (3) | ACTION | new: "Pod change reminder" |
 | `AUTO_OFF_SOON` | `AUTO_OFF` (0) | SOON | "Shutdown is imminent" (exists) |
@@ -152,25 +154,29 @@ is gone. The action is `CommandSilenceAlerts` through the queue, for that slot o
   drops it. An EVENT is for a message that only needs to be read.
 - **Two expiry kinds, not one.** `EXPIRATION` means "plan a pod change", `EXPIRATION_IMMINENT` means "insulin stops
   soon". With one kind, a user who sets the first to Silent would also silence the second.
+- **`POD_EXPIRES` only after the activation.** During the activation the `EXPIRATION` slot is not "pod will expire
+  soon": both drivers first program it as the timer to finish the setup (5 minutes, lasting 55;
+  `REPROGRAMMED_LUMP_OF_COAL_ALERT` in `OmnipodDashManagerImpl` and in `O5PodActivation`). So `POD_EXPIRES` is not
+  raised before the activation is complete (olorinmaia, 2026-12-08).
 - **Delivery suspended.** A pod does not suspend itself: delivery stops only on a command from AAPS or by a fault
-  (the fault kinds). But AAPS also suspends as a step of other work: Dash writes a basal profile as "suspend, then
+  (the fault kinds). And no user can stop the delivery with these drivers: the suspend button of Dash in
+  `DashOverviewViewModel` is always hidden (`visible = false`), and Omnipod 5 never makes a `CommandSuspendDelivery`
+  (olorinmaia, 2026-12-08). So every suspend is a step of other work: Dash writes a basal profile as "suspend, then
   program the basal" (`suspendDeliveryIfActive`), and the Omnipod 5 time change does the same
-  (`resumeOrHandleTimeChange`). If the second step fails, the pod stays suspended, and nobody wanted that. So the test
-  is not "did AAPS ask", but "is the insulin meant to be stopped now". `DELIVERY_SUSPENDED` is raised when the pod is
-  suspended and one of these is true:
-  - the pod reports `SUSPEND_ENDED`: it has been suspended for 20 minutes or more, whoever asked for it. Each suspend
-    command sets this alert with a 20 minute timer (`SuspendDeliveryCommand`);
-  - the pod reports `SUSPEND_IN_PROGRESS`. AAPS never programs this slot, so it is not expected, but an alert the
-    pod reports goes through `Alerts` (A1);
-  - the suspend was a step of a profile write or a time change that did not finish;
-  - AAPS has no record of why the pod is suspended (a pod state written from outside, as by a settings import:
-    `reloadPodWrittenFromOutside`).
+  (`resumeOrHandleTimeChange`). If the second step fails, the pod stays suspended, and nobody wanted that.
+  `DELIVERY_SUSPENDED` is raised:
+  - when the pod is suspended and no profile write, time change or pod change is running. This covers a profile
+    write or time change that stopped halfway, and a pod state written from outside (`reloadPodWrittenFromOutside`).
+    It rings at once and does not wait for the pod's 20 minute timer;
+  - when the pod reports `SUSPEND_ENDED` (each suspend command sets it with a 20 minute timer,
+    `SuspendDeliveryCommand`) or `SUSPEND_IN_PROGRESS` (AAPS never programs this slot, so it is not expected). An
+    alert the pod reports goes through `Alerts` (A1).
 
-  No alert while a profile write, a time change or a pod change is running, and none in the first 20 minutes of a
-  suspend the user chose: AAPS knows it and the overview shows it. This ends the alarm on a pod change, a known
-  irritation today. A suspend command whose answer was lost is `DELIVERY_NOT_CONFIRMED`, not this kind. Not known yet:
-  whether `SUSPEND_ENDED` beeps again after a silence while the pod is still suspended. Check it in the real-pod test
-  of question 6.
+  No alert while a profile write, a time change or a pod change is running: AAPS knows it and the overview shows it.
+  A suspend command whose answer was lost is
+  `DELIVERY_NOT_CONFIRMED`, not this kind. If a suspend button is ever shown to the user, this rule must be looked at
+  again: a stop the user chose would then ring at once. Not known yet: whether `SUSPEND_ENDED` beeps again after a
+  silence while the pod is still suspended. Check it in the real-pod test of question 6.
 - **Delivery not confirmed** replaces the cards `OMNIPOD_UNCERTAIN_SMB` and `OMNIPOD_TBR_ALERTS`, and the suspend and
   resume use of `FAILED_UPDATE_PROFILE`. It is resolved when the next status read settles the command (D7). If the
   command did not happen, the user is told what happened (D8). "Setting the basal profile might have failed" raises
@@ -187,8 +193,8 @@ is gone. The action is `CommandSilenceAlerts` through the queue, for that slot o
 ### Differences from olorinmaia's draft
 
 olorinmaia made a draft of the kinds at the same time. Its two questions (the pod alert slots are conditions; the
-pod's suspend slots go through `Alerts`) are answered above as they proposed. Four points differ. olorinmaia, please
-answer in the pull request.
+pod's suspend slots go through `Alerts`) are answered above as they proposed. Four points differed. olorinmaia
+agreed with this list on all four on 2026-12-08, so they are closed. The table keeps the reasons.
 
 | Point | olorinmaia's draft | This list | Reason |
 |---|---|---|---|
@@ -301,7 +307,7 @@ From the `pump-driver-v2` skill. One step, one commit, one real-pod test.
 ## Questions to decide
 
 The answers to 1-7 are what olorinmaia and nl-ruud agreed on 2026-12-08. premnirmal has not answered yet, and the
-maintainers have the last word.d
+maintainers have the last word.
 
 1. Which driver moves first? The skill says Dash moves last. Both use the same Bluetooth code in
    `:pump:omnipod:common`, so a change to it touches both.
@@ -326,9 +332,9 @@ maintainers have the last word.d
 7. Are "delivery suspended" and "pod not attached" pump alerts or plain cards?
    **Answer:** ~~plain cards.~~
    **Changed 2026-12-08 (nl-ruud):** "pod not attached" stays a plain card. "Delivery suspended" is a pump alert,
-   `DELIVERY_SUSPENDED`, `NOW`, when the insulin is stopped and is not meant to be: the pod reports `SUSPEND_ENDED`
-   (suspended for 20 minutes or more) or `SUSPEND_IN_PROGRESS`, or a profile write or time change stopped halfway and left the pod suspended,
-   or AAPS has no record of why the pod is suspended. See "Step 1: alert kinds".
+   `DELIVERY_SUSPENDED`, `NOW`, when the pod is suspended and no profile write, time change or pod change is
+   running, or when the pod reports `SUSPEND_ENDED` or `SUSPEND_IN_PROGRESS`. No user can stop the delivery with
+   these drivers, so every suspend is a step of other work. See "Step 1: alert kinds".
 8. Do the sound preferences of Dash go away (A2)?
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
