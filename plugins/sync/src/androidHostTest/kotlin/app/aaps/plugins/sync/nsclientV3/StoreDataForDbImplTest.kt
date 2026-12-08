@@ -73,7 +73,7 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     )
     val eps = EPS(
         timestamp = 100, basalBlocks = emptyList(), isfBlocks = emptyList(), icBlocks = emptyList(), targetBlocks = emptyList(), glucoseUnit = GlucoseUnit.MGDL, originalProfileName = "foo", originalCustomizedName = "bar",
-        originalTimeshift = 0, originalPercentage = 100, originalDuration = 0, originalEnd = 100, iCfg = ICfg("label", 0, 0)
+        originalTimeshift = 0, originalPercentage = 100, iCfg = ICfg("label", 0, 0)
     )
     val ps = PS(
         timestamp = 10000, isValid = true, basalBlocks = emptyList(), isfBlocks = emptyList(), icBlocks = emptyList(), targetBlocks = emptyList(), glucoseUnit = GlucoseUnit.MGDL,

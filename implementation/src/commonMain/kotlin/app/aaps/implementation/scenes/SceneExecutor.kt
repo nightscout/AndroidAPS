@@ -329,8 +329,8 @@ class SceneExecutor(
         // Revert actions whose effect does NOT end on its own once the duration elapses:
         //  - SmbToggle: a preference with no duration model — must be restored explicitly.
         //  - ProfileSwitch: the timed ProfileSwitch record expires, but the EffectiveProfileSwitch it
-        //    produced does NOT — getEffectiveProfileSwitchActiveAt() selects the latest EPS by timestamp
-        //    and ignores originalEnd, so the base profile only resumes once a NEW base-profile EPS exists.
+        //    produced does NOT — an EPS has no end, getEffectiveProfileSwitchActiveAt() selects the latest
+        //    EPS by timestamp, so the base profile only resumes once a NEW base-profile EPS exists.
         //    revertAction() creates it now (cancelProfileSwitch + EventProfileChangeRequested), exactly as
         //    deactivate() does, instead of leaving it to the master's next KeepAliveWorker pass — that pass
         //    can be up to ~5 min late and is skipped entirely while the pump is disconnected, widening the

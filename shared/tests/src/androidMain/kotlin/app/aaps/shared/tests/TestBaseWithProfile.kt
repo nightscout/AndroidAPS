@@ -190,8 +190,6 @@ open class TestBaseWithProfile : TestBase() {
             originalCustomizedName = "",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = someICfg
         )
         effectiveProfile = ProfileSealed.EPS(effectiveProfileSwitch, activePlugin)
