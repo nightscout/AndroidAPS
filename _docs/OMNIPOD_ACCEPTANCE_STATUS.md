@@ -16,13 +16,14 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 - The work is on the branch `phone/feat/omnipod_acceptance_v2` of the fork `olorinmaia/AndroidAPS`. To add to it, open
   a pull request from your own fork into that branch (base repository `olorinmaia/AndroidAPS`, not `nightscout`).
 - When you start on something, open a draft pull request at once. Its first commit puts your GitHub name in "Who"
-  and **IN PROGRESS** on the rows you take. The list of open pull requests on the fork then shows what is being
+  on the rows you take. The status word stays as it is, so the row still says what is missing: a row with a name
+  and an open pull request is in progress. The list of open pull requests on the fork then shows what is being
   worked on, so two people do not do the same work.
 - One open pull request per person at a time. When the work is done and tested, set it to "Ready for review". Its
   last commit sets the final status of the rows.
 - Only one open pull request at a time may change the Bluetooth code in `:pump:omnipod:common`: Dash and Omnipod 5
   share it. Say so in the title of the pull request.
-- Status words: **IN PROGRESS**, **MET**, **PARTLY**, **NOT MET**, **EXCEPTION** (the pod cannot do it; the reason must also be written
+- Status words: **MET**, **PARTLY**, **NOT MET**, **EXCEPTION** (the pod cannot do it; the reason must also be written
   where the acceptance file asks for it), **NOT RUN**, **UNKNOWN**.
 - A real-pod result (section R) has the date, the pod firmware and who ran it. A result from a pod simulator is not
   a real-pod result: a simulator does not always behave as a pod. It goes into section 0 or into the row of its
