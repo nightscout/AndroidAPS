@@ -201,6 +201,8 @@
     <string name="loop_suspended_by_dst">Loop suspended by DST</string>
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s required</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s later</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">falling very rapidly</string>
     <string name="a11y_arrow_double_down">falling rapidly</string>
     <string name="a11y_arrow_single_down">falling</string>

@@ -302,6 +302,16 @@ class DanaRSService @Inject constructor() {
     }
 
     fun setUserSettings(): PumpEnactResult {
+        // The write sends back what the options screen does not show (the refill amount, the cannula volume, the target,
+        // the language) as the pump gave it at the last read, hours ago maybe. A real Dana-i2's refill amount followed
+        // its reservoir (158 at 158.1 U, 103 at 103.2 U, 2026-12-02 to 12-04), so they are read again first. Without
+        // them the write could set old values, so nothing is written.
+        val read = danaRSPacketOptionGetUserOption()
+        sendMessage(read)
+        if (!read.isReceived || !read.success()) {
+            aapsLogger.error(LTag.PUMPCOMM, "User options not read before the write: nothing written")
+            return pumpEnactResultProvider().success(false)
+        }
         val message = danaRSPacketOptionSetUserOption()
         sendMessage(message)
         val done = message.success()

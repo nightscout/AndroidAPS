@@ -136,6 +136,8 @@ internal class DanaRSPairWizardViewModelTest {
         Dispatchers.setMain(testDispatcher)
         whenever(bleComm.pairingState).thenReturn(pairingStateFlow)
         doReturn("error").whenever(rh).gs(any<TextRef>())
+        // No pump paired before, as the preferences give it without a value
+        whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn("")
         sut = createSut(CoroutineScope(Dispatchers.Unconfined)) // runs the finish work right away
     }
 
@@ -320,7 +322,7 @@ internal class DanaRSPairWizardViewModelTest {
         sut.finishWizard()
 
         verify(preferences, never()).put(eq(DanaStringNonKey.MacAddress), any())
-        verify(danaRSPlugin, never()).changePump()
+        verify(danaRSPlugin, never()).changePump(any())
     }
 
     @Test
@@ -332,7 +334,7 @@ internal class DanaRSPairWizardViewModelTest {
         verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
         verify(preferences).put(DanaStringNonKey.RsName, device.name)
         verify(pumpSync).connectNewPump(true)
-        verify(danaRSPlugin).changePump()
+        verify(danaRSPlugin).changePump("")
     }
 
     @Test
@@ -346,7 +348,7 @@ internal class DanaRSPairWizardViewModelTest {
         verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
         verify(preferences).put(DanaStringNonKey.RsName, device.name)
         verify(pumpSync, never()).connectNewPump(any())
-        verify(danaRSPlugin).changePump()
+        verify(danaRSPlugin).changePump(device.name)
     }
 
     @Test
@@ -357,7 +359,8 @@ internal class DanaRSPairWizardViewModelTest {
         sut.finishWizard()
 
         verify(pumpSync).connectNewPump(true)
-        verify(danaRSPlugin).changePump()
+        // The old pump's name, not the new one the handshake set: the plugin ends the alerts of the old pump
+        verify(danaRSPlugin).changePump("CFL00001TJ")
     }
 
     @Test
@@ -369,7 +372,7 @@ internal class DanaRSPairWizardViewModelTest {
         sut.finishWizard()
 
         verify(pumpSync).connectNewPump(true)
-        verify(danaRSPlugin).changePump()
+        verify(danaRSPlugin).changePump("")
     }
 
     @Test
@@ -380,7 +383,7 @@ internal class DanaRSPairWizardViewModelTest {
         sut.finishWizard()
         sut.finishWizard()
 
-        verify(danaRSPlugin, times(1)).changePump()
+        verify(danaRSPlugin, times(1)).changePump(any())
         verify(pumpSync, times(1)).connectNewPump(true)
     }
 
@@ -393,11 +396,11 @@ internal class DanaRSPairWizardViewModelTest {
 
         sut.finishWizard()
         verify(pumpSync, never()).connectNewPump(true)
-        verify(danaRSPlugin, never()).changePump()
+        verify(danaRSPlugin, never()).changePump(any())
 
         appDispatcher.scheduler.runCurrent()
         verify(pumpSync).connectNewPump(true)
-        verify(danaRSPlugin).changePump()
+        verify(danaRSPlugin).changePump(any())
     }
 
     @Test
@@ -409,7 +412,7 @@ internal class DanaRSPairWizardViewModelTest {
         sut.selectDevice(device)
         sut.finishWizard()
 
-        verify(danaRSPlugin, times(2)).changePump()
+        verify(danaRSPlugin, times(2)).changePump(any())
     }
 
     @Test

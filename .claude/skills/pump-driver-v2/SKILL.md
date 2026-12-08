@@ -125,6 +125,9 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - **The same pump paired again is not a new pump.** Call `pumpSync.connectNewPump()` only when the serial differs
   from the stored one. Otherwise AAPS ends the temp basal that the pump still runs (`40124b33af`, with
   `DanaRSScenarioTest.theSamePumpPairedAgainKeepsItsTempBasal`). Check this in every wizard.
+- **Another pump paired removes the old one**, so no alert of the old pump stays (A6). Compare with the name stored
+  before the pairing, not with what the driver holds: the Dana RS wizard sets the new name for the handshake, so the
+  plugin compared the new name with itself and kept the old pump's alerts (`DanaRSPlugin.changePump(previousName)`).
 
 ## Step 4: the driver's link
 
@@ -216,11 +219,25 @@ real pump:
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its
    DAO cannot go to shared code without it. Diaconn's order was: database (`a4967605d2`), then a
    `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move.
+7. A vendor cloud on Retrofit goes to Ktor in commonMain, with the platform's engine behind an `expect val` (OkHttp on
+   Android and the JVM, Darwin on iOS), as Eversense's `DmsHttpClient`. First capture what the old client sends and how
+   it takes each answer: a test that is not committed, with an OkHttp interceptor in front of the old Retrofit
+   interface. Then test the new client against that capture with Ktor's `MockEngine` in commonTest
+   (`DiaconnHttpCloudTest`). Retrofit gives an HTTP error and a 204 as no body, and calls `onFailure` only when there
+   is no connection or the answer cannot be read; keep that. The real cloud is tested only with the real pump, because
+   the emulator never reaches it (E5).
 
 Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path);
 changes under `pump/**` start the iOS CI already. The iOS parts (opening the database on iOS, the iOS registration)
 are built and run on the Mac. Write in the acceptance exceptions that the driver has not run with a real pump on an
 iPhone yet.
+
+Before the iOS registration, compile the iOS app's graph on Windows: `:ios:shell:compileKotlinIosArm64` runs Metro's
+check of the whole graph, so a binding that only Android has fails there and not at the Mac. Diaconn's did: its packets
+fill their own fields through `MetroMemberInjector`, which Android's `MainApp` provides and iOS had not. iOS has it now
+(`IosMemberInjection` in `:ios:shell`, tested with a Diaconn packet in `IosMemberInjectionTest`). Dana RS passes its
+dependencies to its packets and needs none. The database file goes in Application Support
+(`applicationSupportPath` in `:core:interfaces`).
 
 ## Real-pump tests per change
 
@@ -231,6 +248,7 @@ iPhone yet.
 | The driver's link | R1-R12 |
 | Each shared-code part | a status read, every pump screen, a bolus, the loop's temp basals for an hour |
 | History database | old records shown, every category read, today's boluses and daily totals stored |
+| Vendor cloud client | the cloud setting on: the log shows the cloud's last log number and the upload accepted |
 
 R7 and R9 test the history parsing. A move that does not change it needs them only once. A person at the pump runs R7
 (a bolus given on the pump), R9 (insulin stopped on the pump), R13 (pump switched off) and any alarm that needs a

@@ -360,7 +360,8 @@ class DanaRSPairWizardViewModel(
         appScope.launch {
             // The name is the serial number of the pump. An unpair removes it, so the same name means the pump is
             // paired again without an unpair (new keys, the same pump).
-            val samePump = device.name == preferences.get(DanaStringNonKey.RsName)
+            val previousName = preferences.get(DanaStringNonKey.RsName)
+            val samePump = device.name == previousName
 
             // NOW store MAC + name to preferences (pairing succeeded)
             preferences.put(DanaStringNonKey.MacAddress, device.address)
@@ -372,8 +373,8 @@ class DanaRSPairWizardViewModel(
             // still runs in AAPS, and its history would leave it ended.
             if (!samePump) pumpSync.connectNewPump()
 
-            // Trigger normal pump connection flow
-            danaRSPlugin.changePump()
+            // Trigger normal pump connection flow. With the name of before: another pump leaves no alert of the old one.
+            danaRSPlugin.changePump(previousName)
         }
     }
 

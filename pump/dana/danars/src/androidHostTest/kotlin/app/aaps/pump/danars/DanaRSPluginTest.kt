@@ -66,6 +66,33 @@ class DanaRSPluginTest : DanaRSTestBase() {
         verify(pumpSync, after(TIMEOUT_MS).never()).connectNewPump(any())
     }
 
+    /**
+     * The pair wizard paired another pump. It had set the new name for the handshake already, so only the name it passes
+     * tells the old pump: no alert of the old pump is left.
+     */
+    @Test
+    fun anotherPumpPairedLeavesNoAlertOfTheOldOne() {
+        whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn("UHH00002TI")
+        whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn("00:11:22:33:44:55")
+        danaRSPlugin.mDeviceName = "UHH00002TI"
+
+        danaRSPlugin.changePump(previousName = "UHH00001TI")
+
+        verify(danaAlerts).pumpRemoved()
+    }
+
+    /** The same pump paired again: its alerts are still its own and stay. */
+    @Test
+    fun theSamePumpPairedAgainKeepsItsAlerts() {
+        whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn("UHH00002TI")
+        whenever(preferences.get(DanaStringNonKey.MacAddress)).thenReturn("00:11:22:33:44:55")
+        danaRSPlugin.mDeviceName = "UHH00002TI"
+
+        danaRSPlugin.changePump(previousName = "UHH00002TI")
+
+        verify(danaAlerts, never()).pumpRemoved()
+    }
+
     @Test
     fun basalRateShouldBeLimited() {
         danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, true)

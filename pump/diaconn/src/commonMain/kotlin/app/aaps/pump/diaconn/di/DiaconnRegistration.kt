@@ -16,13 +16,15 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 
 /**
  * What makes the Diaconn G8 appear in the app: the pump plugin, the ViewModels of its screens, the member injectors of
- * its packets, its alert kinds and the Bluetooth bindings.
+ * its packets, its alert kinds, the Bluetooth bindings and the cloud client.
  *
  * It is not contributed by itself. A platform includes it once it has the ports the driver needs (Android:
- * `DiaconnAndroidRegistration`). A platform without them has no Diaconn G8 at all, so it never offers a pump that cannot
- * work.
+ * `DiaconnAndroidRegistration`, iOS: `DiaconnIosRegistration`). A platform without them has no Diaconn G8 at all, so it
+ * never offers a pump that cannot work.
  */
-@BindingContainer(includes = [DiaconnTransportBindings::class, DiaconnMemberInjectors::class, DiaconnAlertBindings::class])
+@BindingContainer(
+    includes = [DiaconnTransportBindings::class, DiaconnMemberInjectors::class, DiaconnAlertBindings::class, DiaconnCloudBindings::class]
+)
 object DiaconnRegistration {
 
     // Pump plugin registration - @IntKey range 1000-1200, see AppRootGraph for the overview

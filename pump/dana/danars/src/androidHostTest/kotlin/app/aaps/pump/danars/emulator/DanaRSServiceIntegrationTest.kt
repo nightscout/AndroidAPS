@@ -475,15 +475,34 @@ class DanaRSServiceIntegrationTest : TestBase() {
     fun `setUserSettings sends user options to emulator`() {
         connectAndHandshake()
 
-        danaPump.lcdOnTimeSec = 20
-        danaPump.backlightOnTimeSec = 15
-        danaPump.lowReservoirRate = 10
+        // As the user options screen saves them
+        danaPump.userOptionsToWrite = DanaPump.UserOptions(
+            timeDisplayType24 = true, buttonScrollOnOff = false, beepAndAlarm = 1, lcdOnTimeSec = 20, backlightOnTimeSec = 15,
+            units = DanaPump.UNITS_MGDL, shutdownHour = 0, lowReservoirRate = 10, autoLock = false
+        )
 
         val result = danaRSService.setUserSettings()
 
         assertThat(result.success).isTrue()
         assertThat(emulatedPump.pumpState.lcdOnTimeSec).isEqualTo(20)
         assertThat(emulatedPump.pumpState.backlightOnTimeSec).isEqualTo(15)
+    }
+
+    /**
+     * The write sends back the refill amount, which the screen does not show. A real Dana-i2's followed its reservoir
+     * (158 at 158.1 U, 103 at 103.2 U, 2026-12-02 to 12-04), so the one of the last read can be old by the time the
+     * user saves.
+     */
+    @Test
+    fun `a save sends the refill amount the pump has now and not the one of the last read`() {
+        connectAndHandshake()
+        danaPump.refillAmount = 158 // the last read, hours ago
+        emulatedPump.pumpState.refillAmount = 103
+
+        val result = danaRSService.setUserSettings()
+
+        assertThat(result.success).isTrue()
+        assertThat(emulatedPump.pumpState.refillAmount).isEqualTo(103)
     }
 
     // ========== loadEvents ==========
