@@ -33,6 +33,8 @@ import app.aaps.core.nssdk.interfaces.RunningConfiguration
 import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
+import app.aaps.core.objects.extensions.toJson
+import app.aaps.core.objects.extensions.toScene
 import app.aaps.plugins.configuration.ConfigurationStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -111,7 +113,8 @@ class RunningConfigurationImpl(
                 psNsId = snapshot.psNsId,
                 rmNsId = snapshot.rmNsId,
                 teNsId = snapshot.teNsId,
-                chainSkipReason = snapshot.chainSkipReason
+                chainSkipReason = snapshot.chainSkipReason,
+                scene = snapshot.scene?.toJson()
             )
             // Straight to a JsonElement now - the old code went through text only because org.json
             // could not read a kotlinx tree.
@@ -246,7 +249,8 @@ class RunningConfigurationImpl(
             psNsId = psNsId,
             rmNsId = rmNsId,
             teNsId = teNsId,
-            chainSkipReason = chainSkipReason
+            chainSkipReason = chainSkipReason,
+            scene = scene?.toScene()
         )
 
 }

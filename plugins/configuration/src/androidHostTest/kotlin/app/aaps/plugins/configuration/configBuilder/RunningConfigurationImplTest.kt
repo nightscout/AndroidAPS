@@ -1,5 +1,7 @@
 package app.aaps.plugins.configuration.configBuilder
 
+import app.aaps.core.data.model.Scene
+import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.alerts.EatReminder
@@ -196,6 +198,22 @@ internal class RunningConfigurationImplTest {
         verify(activeSceneSync).applyActiveScene(
             eq(ActiveSceneSnapshot(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, chainSkipReason = "the next scene is disabled"))
         )
+    }
+
+    /**
+     * The scene itself travels with it, as it runs on the master: a client shows what it does now, also when its
+     * own copy of the definition is older, or when there is no definition at all.
+     */
+    @Test
+    fun theSceneAsItRunsTravelsToTheClient() {
+        val running = Scene(id = "scene-1", name = "Sport", actions = listOf(SceneAction.SmbToggle(enabled = false)))
+        whenever(activeSceneSync.activeSceneSnapshot()).thenReturn(ActiveSceneSnapshot(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, scene = running))
+
+        val wire = sut.hotConfiguration()["activeScene"]?.jsonObject
+        val sent = (wire?.get("scene") as JsonPrimitive).content
+        sut.applyHot(NSRunningConfiguration(activeScene = NSActiveScene(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, scene = sent)))
+
+        verify(activeSceneSync).applyActiveScene(eq(ActiveSceneSnapshot(sceneId = "scene-1", activatedAt = 1_000L, durationMs = 60_000L, scene = running)))
     }
 
     /**

@@ -38,23 +38,43 @@ import kotlinx.serialization.json.put
  * @return JSON string representation of scenes
  */
 fun List<Scene>.toJson(): String =
-    buildJsonArray {
-        this@toJson.forEach { scene ->
-            add(
-                buildJsonObject {
-                    put("id", scene.id)
-                    put("name", scene.name)
-                    put("icon", scene.icon)
-                    put("defaultDurationMinutes", scene.defaultDurationMinutes)
-                    put("isDeletable", scene.isDeletable)
-                    put("isEnabled", scene.isEnabled)
-                    put("sortOrder", scene.sortOrder)
-                    put("actions", scene.actions.toJsonArray())
-                    put("endAction", scene.endAction.toJsonObject())
-                }
-            )
-        }
-    }.toString()
+    buildJsonArray { this@toJson.forEach { scene -> add(scene.toJsonObject()) } }.toString()
+
+/**
+ * One scene as text, in the same form as an entry of the list. The running scene is stored and sent to clients
+ * this way, so it keeps what it does now even when its definition changes or it has none.
+ */
+fun Scene.toJson(): String = toJsonObject().toString()
+
+/** One scene from [Scene.toJson], or null when it cannot be read */
+fun String.toScene(): Scene? = runCatching { Json.parseToJsonElement(this).jsonObject.toScene() }.getOrNull()
+
+private fun Scene.toJsonObject(): JsonObject =
+    buildJsonObject {
+        put("id", id)
+        put("name", name)
+        put("icon", icon)
+        put("defaultDurationMinutes", defaultDurationMinutes)
+        put("isDeletable", isDeletable)
+        put("isEnabled", isEnabled)
+        put("sortOrder", sortOrder)
+        put("actions", actions.toJsonArray())
+        put("endAction", endAction.toJsonObject())
+    }
+
+private fun JsonObject.toScene(): Scene =
+    Scene(
+        // id and name have no sensible default, so a missing one drops this scene.
+        id = lenientStringOrNull("id") ?: error("scene without id"),
+        name = lenientStringOrNull("name") ?: error("scene without name"),
+        icon = lenientString("icon", "star"),
+        defaultDurationMinutes = lenientInt("defaultDurationMinutes", 60),
+        isDeletable = lenientBoolean("isDeletable", true),
+        isEnabled = lenientBoolean("isEnabled", true),
+        sortOrder = lenientInt("sortOrder", 0),
+        actions = (this["actions"] as? JsonArray)?.toSceneActions() ?: emptyList(),
+        endAction = (this["endAction"] as? JsonObject)?.toSceneEndAction() ?: SceneEndAction.Notification
+    )
 
 /**
  * Extension function to parse JSON string into a list of Scene.
@@ -70,23 +90,7 @@ fun String.toScenes(): List<Scene> {
             // "id" or "name" threw all the way out to the outer catch below and returned an empty
             // list - a single damaged entry silently wiped the user's whole scene catalogue. This
             // matches how an unknown action type is already handled: skipped, not fatal.
-            jsonArray.mapNotNull { element ->
-                runCatching {
-                    val obj = element.jsonObject
-                    Scene(
-                        // id and name have no sensible default, so a missing one drops this scene.
-                        id = obj.lenientStringOrNull("id") ?: error("scene without id"),
-                        name = obj.lenientStringOrNull("name") ?: error("scene without name"),
-                        icon = obj.lenientString("icon", "star"),
-                        defaultDurationMinutes = obj.lenientInt("defaultDurationMinutes", 60),
-                        isDeletable = obj.lenientBoolean("isDeletable", true),
-                        isEnabled = obj.lenientBoolean("isEnabled", true),
-                        sortOrder = obj.lenientInt("sortOrder", 0),
-                        actions = (obj["actions"] as? JsonArray)?.toSceneActions() ?: emptyList(),
-                        endAction = (obj["endAction"] as? JsonObject)?.toSceneEndAction() ?: SceneEndAction.Notification
-                    )
-                }.getOrNull()
-            }
+            jsonArray.mapNotNull { element -> runCatching { element.jsonObject.toScene() }.getOrNull() }
         }
     } catch (_: Exception) {
         emptyList()
