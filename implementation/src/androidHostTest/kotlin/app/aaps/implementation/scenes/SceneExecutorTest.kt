@@ -7,6 +7,7 @@ import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.model.TT
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -21,6 +22,7 @@ import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.profile.SingleProfile
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.keys.BooleanKey
 import app.aaps.implementation.profile.ProfileSwitchSilentGate
@@ -413,5 +415,141 @@ class SceneExecutorTest : TestBaseWithProfile() {
 
         verifyBlocking(persistenceLayer) { cancelProfileSwitch(eq(30L), eq(now), any(), any(), anyOrNull(), any()) }
         verifyBlocking(persistenceLayer, never()) { cancelProfileSwitch(eq(22L), any(), any(), any(), anyOrNull(), any()) }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Changing the running scene: two steps, like starting one. The end moves only the records' end,
+    // a new value makes a new record, SMB changes only the scene's own setting.
+    // ---------------------------------------------------------------------------------------------
+
+    private val sport = Scene(
+        id = "s9", name = "Sport", actions = listOf(SceneAction.ProfileSwitch(profileName = TESTPROFILENAME, percentage = 80))
+    )
+
+    /** [sport] running since 10 minutes, for an hour, with its profile switch 40 */
+    private fun sportRunning(durationMs: Long = T.hours(1).msecs()): ActiveSceneState {
+        val state = ActiveSceneState(scene = sport, activatedAt = now - T.mins(10).msecs(), durationMs = durationMs, scopedRecords = ScopedRecords(psId = 40))
+        whenever(activeSceneManager.getActiveState()).thenReturn(state)
+        return state
+    }
+
+    private suspend fun prepareAndCommit(change: SceneChange): List<String> {
+        val prepared = sut.prepareChange(change) as MasterActionExecutor.PrepareResult.Preview
+        val errors = mutableListOf<String>()
+        assertThat(sut.commitChange(prepared.bolusId, { errors += it.comment })).isEqualTo(MasterActionExecutor.ConfirmResult.Delivered)
+        return errors
+    }
+
+    private fun changedState(): ActiveSceneState = argumentCaptor<ActiveSceneState>().also { verify(activeSceneManager).setActive(it.capture()) }.lastValue
+
+    @Test fun `a change needs a running scene`() = runBlocking {
+        whenever(activeSceneManager.getActiveState()).thenReturn(null)
+
+        assertThat(sut.prepareChange(SceneChange(smb = false))).isEqualTo(MasterActionExecutor.PrepareResult.Error("No active scene"))
+    }
+
+    @Test fun `no change is no action`() = runBlocking {
+        sportRunning()
+
+        assertThat(sut.prepareChange(SceneChange())).isEqualTo(MasterActionExecutor.PrepareResult.NoAction)
+    }
+
+    @Test fun `a scene without an end keeps none`() = runBlocking {
+        sportRunning(durationMs = 0)
+
+        assertThat(sut.prepareChange(SceneChange(endsAt = now + T.hours(2).msecs())))
+            .isEqualTo(MasterActionExecutor.PrepareResult.Error("This scene has no end, so its end cannot be moved."))
+    }
+
+    @Test fun `the new end must be later than now`() = runBlocking {
+        sportRunning()
+
+        assertThat(sut.prepareChange(SceneChange(endsAt = now - 1)))
+            .isEqualTo(MasterActionExecutor.PrepareResult.Error("The new end must be later than now."))
+    }
+
+    /** Only the end of the records moves, and the expiry with it: no new record, so no pump write */
+    @Test fun `a later end moves the records' end and the expiry`() = runBlocking {
+        val state = sportRunning()
+        val newEnd = now + T.hours(2).msecs()
+
+        assertThat(prepareAndCommit(SceneChange(endsAt = newEnd))).isEmpty()
+
+        verifyBlocking(persistenceLayer) { changeRecordsEnd(null, 40L, null, null, newEnd) }
+        assertThat(expiryScheduler.scheduled).containsExactly("Sport" to T.hours(2).msecs())
+        assertThat(changedState().durationMs).isEqualTo(newEnd - state.activatedAt)
+        verifyBlocking(profileFunction, never()) {
+            createProfileSwitch(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+        }
+    }
+
+    @Test fun `SMB changes only the scene's own setting`() = runBlocking {
+        sportRunning()
+
+        prepareAndCommit(SceneChange(smb = false))
+
+        assertThat(changedState().scene.actions).contains(SceneAction.SmbToggle(enabled = false))
+        verify(preferences, never()).put(eq(BooleanKey.ApsUseSmb), any<Boolean>())
+        verifyBlocking(persistenceLayer, never()) { changeRecordsEnd(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), any()) }
+    }
+
+    /** A new target is a new record from now to the end, and the scene owns it */
+    @Test fun `a target the scene did not set becomes part of it`() = runBlocking {
+        sportRunning()
+        // The confirmation line shows the target with its unit; the shared stubs format a template asked as gs(Int)
+        whenever(rh.gs(app.aaps.core.ui.R.string.bg_mgdl)).thenReturn("%1\$d mg/dL")
+        val inserted = TT(id = 55, timestamp = now, duration = T.mins(50).msecs(), reason = TT.Reason.CUSTOM, lowTarget = 150.0, highTarget = 150.0)
+        whenever(persistenceLayer.insertAndCancelCurrentTemporaryTarget(any(), any(), any(), anyOrNull(), any()))
+            .thenReturn(PersistenceLayer.TransactionResult<TT>().also { it.inserted.add(inserted) })
+
+        prepareAndCommit(SceneChange(targetMgdl = 150.0))
+
+        val changed = changedState()
+        assertThat(changed.scopedRecords.ttId).isEqualTo(55L)
+        assertThat(changed.scene.actions).contains(SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 150.0))
+    }
+
+    /** The new switch is written before the old one is cut: the profile from before the scene is never asked for */
+    @Test fun `a new percentage writes the new switch, then cuts the old one`() = runBlocking {
+        sportRunning()
+        val ps = mock<PS>()
+        whenever(ps.id).thenReturn(77L)
+        whenever(profileFunction.getRunningOrRequestedICfg()).thenReturn(someICfg)
+        whenever(profileFunction.getOriginalProfileName()).thenReturn(TESTPROFILENAME)
+        whenever(
+            profileFunction.createProfileSwitch(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+        ).thenReturn(ps)
+        whenever(persistenceLayer.cancelProfileSwitch(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(PersistenceLayer.TransactionResult())
+
+        prepareAndCommit(SceneChange(profilePercentage = 70))
+
+        val order = inOrder(profileFunction, persistenceLayer)
+        order.verify(profileFunction)
+            .createProfileSwitch(anyOrNull(), anyOrNull(), anyOrNull(), eq(70), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+        order.verify(persistenceLayer).cancelProfileSwitch(eq(40L), eq(now), any(), any(), anyOrNull(), any())
+        assertThat(changedState().scopedRecords.psId).isEqualTo(77L)
+        assertThat(changedState().scene.actions).contains(SceneAction.ProfileSwitch(profileName = TESTPROFILENAME, percentage = 70))
+    }
+
+    /** Prepared for one scene, the change is not made to another that started meanwhile */
+    @Test fun `a change prepared for another scene is not made`() = runBlocking {
+        val state = sportRunning()
+        val prepared = sut.prepareChange(SceneChange(smb = false)) as MasterActionExecutor.PrepareResult.Preview
+        whenever(activeSceneManager.getActiveState()).thenReturn(state.copy(activatedAt = now))
+        val errors = mutableListOf<String>()
+
+        sut.commitChange(prepared.bolusId, { errors += it.comment })
+
+        assertThat(errors).containsExactly("No active scene")
+        verify(activeSceneManager, never()).setActive(any())
+    }
+
+    @Test fun `a change is made once`() = runBlocking {
+        sportRunning()
+        val prepared = sut.prepareChange(SceneChange(smb = false)) as MasterActionExecutor.PrepareResult.Preview
+
+        sut.commitChange(prepared.bolusId, { })
+
+        assertThat(sut.commitChange(prepared.bolusId, { })).isEqualTo(MasterActionExecutor.ConfirmResult.NoPending)
     }
 }

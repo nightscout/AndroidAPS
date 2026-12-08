@@ -936,6 +936,16 @@ interface PersistenceLayer {
     suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
 
     /**
+     * Moves the end of a running scene's records to [end], earlier or later, in one transaction, so they end together
+     * when the scene is made shorter or longer. Only the end moves and no record is added: the pump is not set again.
+     * A record without an end, already over, or not valid is left alone. Each id may be null. The scene logs the
+     * change itself, so nothing is logged here.
+     *
+     * @return how many records were changed
+     */
+    suspend fun changeRecordsEnd(temporaryTargetId: Long?, profileSwitchId: Long?, runningModeId: Long?, therapyEventId: Long?, end: Long): Int
+
+    /**
      * Insert or update new record in database
      *
      * @param runningMode record

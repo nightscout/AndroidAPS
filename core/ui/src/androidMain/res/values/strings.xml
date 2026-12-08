@@ -431,6 +431,9 @@
     <string name="scene_duration_indefinite">Indefinite (manual end)</string>
     <string name="scene_some_actions_failed">Some actions failed</string>
     <string name="scene_no_active">No active scene</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Ends</string>
+    <string name="scene_change_no_end">This scene has no end, so its end cannot be moved.</string>
+    <string name="scene_change_end_not_later">The new end must be later than now.</string>
     <string name="scene_some_reverts_failed">Some revert actions failed</string>
     <string name="scene_no_profile_store">No profile store available</string>
     <string name="scene_no_actions">Scene has no actions</string>
@@ -728,6 +731,7 @@
     <string name="uel_running_mode_updarted">RUNNING MODE UPDATED</string>
     <string name="uel_scene_activated">SCENE ACTIVATED</string>
     <string name="uel_scene_deactivated">SCENE DEACTIVATED</string>
+    <string name="uel_scene_changed">SCENE CHANGED</string>
     <string name="uel_remote_config_changed">REMOTE CONFIG CHANGED</string>
 
     <!-- HardLimits -->

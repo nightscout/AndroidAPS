@@ -1,5 +1,6 @@
 package app.aaps.implementation.scenes
 
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.PS
@@ -33,6 +34,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.keys.BooleanKey
@@ -72,31 +74,43 @@ class SceneExecutor(
     private val sceneChainResolver: SceneChainResolver
 ) {
 
-    /**
-     * A parked scene activation awaiting [commitScene] — the two-step master-authoritative path. [owner] is the clientId
-     * of the paired client it was prepared for (null: the master itself); only that one may commit it.
-     */
-    private data class ParkedScene(val scene: Scene, val durationMinutes: Int, val parkedAt: Long, val owner: String?)
+    /** Something prepared and waiting for its commit. [owner] is the clientId of the paired client it was prepared for (null: the master itself); only that one may commit it. */
+    private interface Parked {
+
+        val parkedAt: Long
+        val owner: String?
+    }
+
+    /** A parked scene activation awaiting [commitScene] — the two-step master-authoritative path. */
+    private data class ParkedScene(val scene: Scene, val durationMinutes: Int, override val parkedAt: Long, override val owner: String?) : Parked
 
     /**
-     * Consume-once parked scenes keyed by bolusId (its OWN id-space, separate from the `pending` slot of `MasterActionExecutorImpl`,
-     * so a scene commit and a bolus commit can never drain each other). [take] is atomic → no double-activate.
+     * A parked change of the running scene awaiting [commitChange]. It is for the scene that ran when it was prepared,
+     * [sceneId] started at [activatedAt]: when another one runs at the commit, the change is not for it.
+     */
+    private data class ParkedChange(
+        val change: SceneChange, val sceneId: String, val activatedAt: Long, override val parkedAt: Long, override val owner: String?
+    ) : Parked
+
+    /**
+     * Consume-once parks keyed by bolusId (their OWN id-space, separate from the `pending` slot of `MasterActionExecutorImpl`,
+     * so a scene commit and a bolus commit can never drain each other). [takeFor] is atomic → no double-activate.
      *
      * A `ConcurrentHashMap` before, which does not exist outside the JVM. The guarantee that matters here is
      * that a commit either gets the parked scene or gets nothing, so a plain map behind one lock is the same
      * promise; there is no per-entry contention to lose, at most a couple of parks at a time.
      */
-    private class ParkedScenes {
+    private class ParkingLot<T : Parked> {
 
         private val lock = AapsLock()
-        private val slots = mutableMapOf<Long, ParkedScene>()
+        private val slots = mutableMapOf<Long, T>()
 
-        fun park(id: Long, scene: ParkedScene) {
-            lock.withLock { slots[id] = scene }
+        fun park(id: Long, parked: T) {
+            lock.withLock { slots[id] = parked }
         }
 
-        /** The scene parked under [id] for [owner], removed; null (and left in place) for anyone else - ids are guessable. */
-        fun takeFor(id: Long, owner: String?): ParkedScene? = lock.withLock {
+        /** What is parked under [id] for [owner], removed; null (and left in place) for anyone else - ids are guessable. */
+        fun takeFor(id: Long, owner: String?): T? = lock.withLock {
             if (slots[id]?.owner == owner) slots.remove(id) else null
         }
 
@@ -106,7 +120,8 @@ class SceneExecutor(
         }
     }
 
-    private val pendingScenes = ParkedScenes()
+    private val pendingScenes = ParkingLot<ParkedScene>()
+    private val pendingChanges = ParkingLot<ParkedChange>()
 
     /**
      * Single source of truth for "can this scene activate right now?".
@@ -162,6 +177,162 @@ class SceneExecutor(
         val result = activate(parked.scene, parked.durationMinutes)
         if (!result.success) onError(MasterActionExecutor.Failure(result.errorMessage ?: rh.gs(CoreUiStrings.scene_some_actions_failed)))
         return MasterActionExecutor.ConfirmResult.Delivered
+    }
+
+    /**
+     * Two-step PREPARE of a [change] of the running scene: checked, its confirmation written here, and parked
+     * consume-once. Nothing changes before [commitChange]. Mirrors [prepareScene].
+     */
+    suspend fun prepareChange(change: SceneChange, owner: String? = null): MasterActionExecutor.PrepareResult {
+        val now = dateUtil.now()
+        val state = activeSceneManager.getActiveState()?.takeIf { it.isRunning(now) }
+            ?: return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_no_active))
+        if (change.isEmpty) return MasterActionExecutor.PrepareResult.NoAction
+        changeRefusal(state, change, now)?.let { return MasterActionExecutor.PrepareResult.Error(it) }
+        pendingChanges.evictParkedBefore(now - PARK_TTL_MS)
+        pendingChanges.park(now, ParkedChange(change, state.scene.id, state.activatedAt, now, owner))
+        return MasterActionExecutor.PrepareResult.Preview(
+            insulin = 0.0, carbs = 0, bolusId = now,
+            lines = buildChangeLines(state, change), advisorApplies = false, advisorLines = emptyList()
+        )
+    }
+
+    /** Two-step COMMIT: applies the change parked under [id] exactly once. Mirrors [commitScene]. */
+    suspend fun commitChange(id: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String? = null): MasterActionExecutor.ConfirmResult {
+        val parked = pendingChanges.takeFor(id, owner) ?: return MasterActionExecutor.ConfirmResult.NoPending
+        val result = change(parked)
+        if (!result.success) onError(MasterActionExecutor.Failure(result.errorMessage ?: rh.gs(CoreUiStrings.scene_some_actions_failed)))
+        return MasterActionExecutor.ConfirmResult.Delivered
+    }
+
+    /** Why [change] cannot be made to the scene of [state], or null */
+    private suspend fun changeRefusal(state: ActiveSceneState, change: SceneChange, now: Long): String? {
+        val newEnd = change.endsAt
+        val target = change.targetMgdl
+        val endsAt = newEnd ?: state.endsAt
+        if (newEnd != null) {
+            if (state.endsAt == null) return rh.gs(CoreUiStrings.scene_change_no_end)
+            if (newEnd <= now) return rh.gs(CoreUiStrings.scene_change_end_not_later)
+            if (T.msecs(newEnd - now).mins().toDouble() !in Constants.ACTION_DURATION) return rh.gs(CoreUiStrings.valueoutofrange, rh.gs(CoreUiStrings.duration))
+        }
+        if (target != null && target !in Constants.TT_RANGE_MGDL)
+            return rh.gs(CoreUiStrings.valueoutofrange, rh.gs(CoreUiStrings.scene_editor_target))
+        change.profilePercentage?.let { percentage ->
+            if (percentage.toDouble() !in Constants.CPP_PERCENTAGE_RANGE) return rh.gs(CoreUiStrings.valueoutofrange, rh.gs(CoreUiStrings.scene_editor_percentage))
+            // The same checks the switch itself runs: the store, the insulin, the pump's basal limits
+            val store = profileRepository.profile.value ?: return rh.gs(CoreUiStrings.scene_no_profile_store)
+            val iCfg = profileFunction.getRunningOrRequestedICfg() ?: return rh.gs(CoreUiStrings.profile_switch_no_insulin)
+            val current = state.scene.actions.filterIsInstance<SceneAction.ProfileSwitch>().firstOrNull()
+            val name = current?.profileName?.ifEmpty { null } ?: profileFunction.getOriginalProfileName()
+            val minutes = endsAt?.let { remainingMinutes(it, now) } ?: 0
+            profileFunction.profileSwitchRefusal(store, name, minutes, percentage, current?.timeShiftHours ?: 0, iCfg)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * Applies a change parked by [prepareChange], to the scene it was prepared for.
+     *
+     * The end: only the end of the scene's records moves ([PersistenceLayer.changeRecordsEnd]), and the expiry moves
+     * with it, so the follow-up scene starts later or earlier too. The pump is not set again for it.
+     * A new percentage or target: a new record from now to the end. The new profile switch is written before the old
+     * one is cut, so the profile from before the scene is never asked for in between; the pump is set once.
+     * SMB: only the scene's own setting changes, see [app.aaps.core.interfaces.aps.SmbSwitch].
+     */
+    private suspend fun change(parked: ParkedChange): SceneExecutionResult {
+        val now = dateUtil.now()
+        val state = activeSceneManager.getActiveState()
+            ?.takeIf { it.isRunning(now) && it.scene.id == parked.sceneId && it.activatedAt == parked.activatedAt }
+            ?: return SceneExecutionResult(success = false, errorMessage = rh.gs(CoreUiStrings.scene_no_active))
+        val change = parked.change
+        val newEnd = change.endsAt
+        val endsAt = newEnd ?: state.endsAt
+        // 0: no end, for the profile switch and the temp target below
+        val minutes = endsAt?.let { remainingMinutes(it, now) } ?: 0
+        var scene = state.scene
+        var records = state.scopedRecords
+        val actionResults = mutableListOf<SceneExecutionResult.ActionResult>()
+
+        if (newEnd != null) persistenceLayer.changeRecordsEnd(records.ttId, records.psId, records.rmId, records.teId, newEnd)
+
+        change.profilePercentage?.let { percentage ->
+            val current = scene.actions.filterIsInstance<SceneAction.ProfileSwitch>().firstOrNull()
+            val action = current?.copy(percentage = percentage) ?: SceneAction.ProfileSwitch(profileName = "", percentage = percentage)
+            val result = executeAction(action, minutes, now)
+            actionResults += result
+            if (result.success && result.recordId != null) {
+                records.psId?.takeIf { it != result.recordId }?.let { old ->
+                    silencedProfileWrite(wroteRow = { it.updated.isNotEmpty() }) {
+                        persistenceLayer.cancelProfileSwitch(id = old, timestamp = now, action = Action.PROFILE_SWITCH, source = Sources.Scene)
+                    }
+                }
+                records = records.copy(psId = result.recordId, psNsId = null)
+                scene = scene.withAction(action)
+            }
+        }
+
+        change.targetMgdl?.let { target ->
+            val current = scene.actions.filterIsInstance<SceneAction.TempTarget>().firstOrNull()
+            val action = current?.copy(targetMgdl = target) ?: SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = target)
+            // Cuts the scene's target and starts the new one
+            val result = executeAction(action, minutes, now)
+            actionResults += result
+            if (result.success && result.recordId != null) {
+                records = records.copy(ttId = result.recordId, ttNsId = null)
+                scene = scene.withAction(action)
+            }
+        }
+
+        change.smb?.let { scene = scene.withAction(SceneAction.SmbToggle(enabled = it)) }
+
+        // The new records were made in whole minutes: let them end exactly with the scene
+        if (endsAt != null && (records.psId != state.scopedRecords.psId || records.ttId != state.scopedRecords.ttId))
+            persistenceLayer.changeRecordsEnd(records.ttId.takeIf { it != state.scopedRecords.ttId }, records.psId.takeIf { it != state.scopedRecords.psId }, null, null, endsAt)
+
+        val changed = state.copy(scene = scene, durationMs = if (endsAt != null) endsAt - state.activatedAt else state.durationMs, scopedRecords = records)
+        activeSceneManager.setActive(changed)
+        if (newEnd != null) sceneExpiryScheduler.schedule(scene.name, newEnd - now)
+
+        uel.log(
+            action = Action.SCENE_CHANGED,
+            source = Sources.Scene,
+            note = scene.name,
+            listValues = listOfNotNull(
+                ValueWithUnit.SimpleString(scene.name),
+                change.profilePercentage?.let { ValueWithUnit.Percent(it) },
+                change.targetMgdl?.let { ValueWithUnit.Mgdl(it) },
+                change.endsAt?.let { ValueWithUnit.Timestamp(it) }
+            )
+        )
+        val allSuccess = actionResults.all { it.success }
+        return SceneExecutionResult(
+            success = allSuccess,
+            actionResults = actionResults,
+            errorMessage = if (!allSuccess) actionResults.firstNotNullOfOrNull { it.errorMessage } ?: rh.gs(CoreUiStrings.scene_some_actions_failed) else null
+        )
+    }
+
+    /** The confirmation of a change: the scene, then only what changes */
+    private fun buildChangeLines(state: ActiveSceneState, change: SceneChange): List<ConfirmationLine> = buildList {
+        add(ConfirmationLine(ConfirmationRole.SCENE, state.scene.name))
+        change.endsAt?.let {
+            add(ConfirmationLine(ConfirmationRole.NORMAL, rh.gs(InterfacesStrings.confirmation_line, rh.gs(CoreUiStrings.scene_change_ends), dateUtil.timeString(it))))
+        }
+        change.profilePercentage?.let { percentage ->
+            val current = state.scene.actions.filterIsInstance<SceneAction.ProfileSwitch>().firstOrNull()
+            add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(current?.copy(percentage = percentage) ?: SceneAction.ProfileSwitch(profileName = "", percentage = percentage))))
+        }
+        change.targetMgdl?.let { add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = it)))) }
+        change.smb?.let { add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(SceneAction.SmbToggle(enabled = it)))) }
+    }
+
+    /** Whole minutes from [now] to [endsAt], at least one: a record made for them ends at the scene's end or just before */
+    private fun remainingMinutes(endsAt: Long, now: Long): Int = maxOf(1, T.msecs(endsAt - now).mins().toInt())
+
+    /** The scene with [action] in place of its action of the same kind, or added */
+    private fun Scene.withAction(action: SceneAction): Scene {
+        val index = actions.indexOfFirst { it::class == action::class }
+        return copy(actions = if (index >= 0) actions.toMutableList().also { it[index] = action } else actions + action)
     }
 
     /**
