@@ -131,6 +131,7 @@
     <string name="taskname">Nome task</string>
     <string name="edit_short">MODIFICA</string>
     <string name="preconditions">Presupposti:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Fermato, non vero adesso: %1$s</string>
     <string name="user_action">Azione utente</string>
     <string name="system_automation">Automazione sistema</string>
     <string name="run_automations">Esegui automazioni</string>
