@@ -1,7 +1,7 @@
 # Omnipod Dash and Omnipod 5: acceptance status
 
 Where the two drivers stand against `_docs/PUMP_DRIVER_ACCEPTANCE.md` (version 2). This is a working file for the
-pull request into `o5`. When the work is done, what is still open goes into the "Exceptions" part of the acceptance
+pull request into `dev41` (nightscout/AndroidAPS #5722). When the work is done, what is still open goes into the "Exceptions" part of the acceptance
 file and this file is deleted.
 
 **Omnipod Eros is not part of this work.** The pod is discontinued, few people still use it, and nobody here can test it on one, so its code and its
@@ -31,7 +31,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 
 | Part | Dash | Omnipod 5 |
 |---|---|---|
-| D. Driver rules | D2 and D9 looked at, the rest not checked again | the same |
+| D. Driver rules | MET, D7 and D8 PARTLY | the same, and D3 PARTLY |
 | A. Pump alerts (A1-A10), T4 | NOT MET | NOT MET |
 | K. Shared code (K1-K3) | NOT MET | NOT MET |
 | E. Emulator | MET, E2 and E6 PARTLY | the same |
@@ -57,9 +57,14 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 
 | Req | Dash | Omnipod 5 | What was seen | Who |
 |---|---|---|---|---|
-| D1 | not checked again | not checked again | | |
+| D1 | MET | MET | Read on 2026-12-08, not run. `onStop` of `OmnipodDashPumpPlugin` and of `O5PumpPlugin` closes the link and calls `podStateManager.onStop()`, which stores the pod state and drops it from memory; the next start loads it again. A pod state written from outside, as by a settings import, is loaded by `reloadPodWrittenFromOutside`. Test: `aDriverReloadKeepsThePump`. | |
 | D2 | MET | MET | Both wizards send `CommandInitializePod`, `CommandInsertCannula` and `CommandDeactivatePod` through the queue (Omnipod 5 also `CommandPairNewPod`). | |
-| D3-D8 | not checked again | not checked again | | |
+| D3 | MET | PARTLY | Read on 2026-12-08. Neither driver has a test or an emulator branch. The emulator is chosen only in DI: `OmnipodDashBindings.provideBleDeviceManager` and `O5RadioBindings.provideO5Radio`. Omnipod 5 keeps three test things in main code: `InMemoryO5PodStateManager` (only tests use it), the hooks `bolusSleep` and `bolusTimeSource` in `O5PumpPlugin`, and `O5EmulatorRadio`, which is in the driver module and not in `:pump:omnipod:emulator`. | |
+| D4 | MET | MET | Read on 2026-12-08. A follow-up command is queued with `pluginScope.launch(start = CoroutineStart.UNDISPATCHED)`, so it is in the queue before the first command ends. Dash: `queueStatusReadWhenUnconfirmed` and `handleCommandConfirmation`. Omnipod 5: `withDoseLock` and `queueBasalCorrectionIfNeeded`. | |
+| D5 | MET | MET | Read on 2026-12-08. Both drivers use the same code. Bolus: `Math.round(numberOfUnits * 20)` in `ProgramBolusCommand.Builder`. Temp basal: `(rateInUnitsPerHour * 20).roundToInt()` in `ProgramTempBasalUtil`. Basal program: `roundToInt()` after `determineCorrectBasalSize` in `mapProfileToBasalProgram`. A pod has no percent temp basal. Test: `theAmountsReachThePumpAsAsked`. | |
+| D6 | MET | MET | Read on 2026-12-08. A value to write waits in the command that is not confirmed yet (Dash: `ActiveCommand.basalProgram`, Omnipod 5: `PendingDoseCommand.requestedBasalProgram`) and goes into the pod state only after the pod confirmed it. A status read does not write it. | |
+| D7 | PARTLY | PARTLY | Read on 2026-12-08. A dose command whose answer was lost is checked against the next status of the pod. Not every command is checked this way. The details go to the maintainers, not into this file. | |
+| D8 | PARTLY | PARTLY | Read on 2026-12-08. A bolus the pod stopped is reported as not given, with what it gave counted (`aBolusThePumpStopsCountsWhatItGave`). Some results told to the user do not follow the check of D7. The details go to the maintainers, not into this file. | |
 | D9 | MET, one question | MET, one question | `aDeadPumpCanBeRemoved` exists for both. After a failed deactivation the user taps "Discard Pod"; the pod is not removed by itself. Dash: `removePod()` and a 0 U/h stop. Omnipod 5: `removeDiscardedPod()` and `recordNoDelivery`. Question: is the tap enough for D9? | |
 
 ## A. Pump alerts, and T4
