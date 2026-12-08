@@ -9,6 +9,7 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.APS
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.CurrentTemp
@@ -55,6 +56,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginOpenAPS
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.aps.ApsStrings
+import app.aaps.plugins.aps.smbOffReason
 import app.aaps.plugins.aps.events.EventOpenAPSUpdateGui
 import app.aaps.plugins.aps.events.EventResetOpenAPSGui
 import app.aaps.plugins.aps.keys.ApsIntentKey
@@ -92,7 +94,8 @@ open class OpenAPSAutoISFPlugin(
     private val determineBasalAutoISF: DetermineBasalAutoISF,
     private val glucoseStatusCalculatorAutoIsf: GlucoseStatusCalculatorAutoIsf,
     private val apsResultProvider: () -> APSResult,
-    private val ch: ConcentrationHelper
+    private val ch: ConcentrationHelper,
+    private val smbSwitch: SmbSwitch
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.APS)
@@ -196,7 +199,8 @@ open class OpenAPSAutoISFPlugin(
         // End of check, start gathering data
 
         val autoIsfMode = usingDynamicIsf()  // preferences.get(BooleanKey.ApsUseAutoIsf)
-        val smbEnabled = preferences.get(BooleanKey.ApsUseSmb)
+        // The switch in force: a running scene can set it, the checkbox otherwise
+        val smbEnabled = smbSwitch.inForce().isOn
         val advancedFiltering = constraintsChecker.isAdvancedFilteringEnabled().also { inputConstraints.copyReasons(it) }.value()
 
         val now = dateUtil.now()
@@ -439,8 +443,8 @@ open class OpenAPSAutoISFPlugin(
     }
 
     override suspend fun isSMBModeEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
-        val enabled = preferences.get(BooleanKey.ApsUseSmb)
-        if (!enabled) value.set(false, rh.gs(ApsStrings.smb_disabled_in_preferences), this)
+        val smb = smbSwitch.inForce()
+        if (!smb.isOn) value.set(false, smbOffReason(smb, rh), this)
         return value
     }
 

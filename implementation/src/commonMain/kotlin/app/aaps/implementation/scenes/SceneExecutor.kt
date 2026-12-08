@@ -226,9 +226,6 @@ class SceneExecutor(
         val now = dateUtil.now()
         val durationMs = T.mins(durationMinutes.toLong()).msecs()
 
-        // Capture pre-activation SMB flag (the only "truly prior" state) before making changes.
-        val priorSmb = capturePriorSmb(scene)
-
         // Execute each action
         val actionResults = mutableListOf<SceneExecutionResult.ActionResult>()
         for (action in scene.actions) {
@@ -249,7 +246,6 @@ class SceneExecutor(
             scene = scene,
             activatedAt = now,
             durationMs = durationMs,
-            priorSmb = priorSmb,
             scopedRecords = scopedRecords
         )
         activeSceneManager.setActive(activeState)
@@ -327,7 +323,8 @@ class SceneExecutor(
         val now = dateUtil.now()
 
         // Revert actions whose effect does NOT end on its own once the duration elapses:
-        //  - SmbToggle: a preference with no duration model — must be restored explicitly.
+        //  - SmbToggle: only for a scene started by a version that still wrote the "Enable SMB" checkbox;
+        //    its value from before is put back once. Today's scenes do not write it, see SmbSwitch.
         //  - ProfileSwitch: the timed ProfileSwitch record expires, but the EffectiveProfileSwitch it
         //    produced does NOT — an EPS has no end, getEffectiveProfileSwitchActiveAt() selects the latest
         //    EPS by timestamp, so the base profile only resumes once a NEW base-profile EPS exists.
@@ -370,15 +367,6 @@ class SceneExecutor(
             ?.scene?.actions?.any { it is SceneAction.ProfileSwitch } == true
         activeSceneManager.clearActive()
         if (hadProfileSwitch) notificationManager.dismiss(NotificationId.PROFILE_SET_OK)
-    }
-
-    private fun capturePriorSmb(scene: Scene): Boolean? {
-        // SMB is the only action without a duration model — capture its prior value so revert
-        // can restore the user's preference. TT/PS/RM revert by shortening their own record;
-        // the resolver picks up whatever was underneath, so no snapshot is needed for them.
-        return scene.actions.firstOrNull { it is SceneAction.SmbToggle }?.let {
-            preferences.get(BooleanKey.ApsUseSmb)
-        }
     }
 
     /**
@@ -477,10 +465,9 @@ class SceneExecutor(
                     }
                 }
 
-                is SceneAction.SmbToggle       -> {
-                    preferences.put(BooleanKey.ApsUseSmb, action.enabled)
-                    SceneExecutionResult.ActionResult(action, success = true)
-                }
+                // Nothing to write: while the scene runs, its SMB setting is the switch in force, see SmbSwitch.
+                // The "Enable SMB" checkbox is not touched, so nothing has to be put back at the end.
+                is SceneAction.SmbToggle       -> SceneExecutionResult.ActionResult(action, success = true)
 
                 is SceneAction.LoopModeChange  -> {
                     val result = persistenceLayer.insertOrUpdateRunningMode(
@@ -595,6 +582,8 @@ class SceneExecutor(
                 }
 
                 is SceneAction.SmbToggle       -> {
+                    // A scene ends its SMB setting by ending. Only one started by a version that still wrote the
+                    // checkbox has a value from before to put back.
                     state.priorSmb?.let { preferences.put(BooleanKey.ApsUseSmb, it) }
                     SceneExecutionResult.ActionResult(action, success = true)
                 }

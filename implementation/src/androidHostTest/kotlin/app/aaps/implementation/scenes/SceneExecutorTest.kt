@@ -22,6 +22,7 @@ import app.aaps.core.interfaces.profile.SingleProfile
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.scenes.SceneChainResolver
 import app.aaps.core.interfaces.utils.Translator
+import app.aaps.core.keys.BooleanKey
 import app.aaps.implementation.profile.ProfileSwitchSilentGate
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
@@ -205,6 +206,38 @@ class SceneExecutorTest : TestBaseWithProfile() {
 
         assertThat(sut.commitScene(prepared.bolusId, { }, owner = "a")).isEqualTo(MasterActionExecutor.ConfirmResult.NoPending)
         assertThat(sut.commitScene(prepared.bolusId, { })).isEqualTo(MasterActionExecutor.ConfirmResult.Delivered)
+    }
+
+    /**
+     * While the scene runs, its SMB setting is the switch in force (SmbSwitch). The "Enable SMB" checkbox is
+     * not written, so a change of it during the scene is not overwritten when the scene ends.
+     */
+    @Test fun `a scene that sets SMB does not write the checkbox`() = runBlocking {
+        val captor = argumentCaptor<ActiveSceneState>()
+
+        sut.activate(smbScene, durationMinutes = 30)
+
+        verify(preferences, never()).put(eq(BooleanKey.ApsUseSmb), any<Boolean>())
+        verify(activeSceneManager).setActive(captor.capture())
+        assertThat(captor.firstValue.priorSmb).isNull()
+    }
+
+    @Test fun `ending a scene that sets SMB writes nothing`() = runBlocking {
+        whenever(activeSceneManager.getActiveState()).thenReturn(ActiveSceneState(scene = smbScene, activatedAt = 1000L, durationMs = T.mins(30).msecs()))
+
+        sut.deactivate()
+
+        verify(preferences, never()).put(eq(BooleanKey.ApsUseSmb), any<Boolean>())
+    }
+
+    /** A scene started by a version that still wrote the checkbox puts its value from before back, once. */
+    @Test fun `ending a scene of the older version puts the checkbox back`() = runBlocking {
+        whenever(activeSceneManager.getActiveState())
+            .thenReturn(ActiveSceneState(scene = smbScene, activatedAt = 1000L, durationMs = T.mins(30).msecs(), priorSmb = true))
+
+        sut.deactivate()
+
+        verify(preferences).put(BooleanKey.ApsUseSmb, true)
     }
 
     // Ending a scene early has to drop the pending expiry, or it fires later against whatever is active then.
