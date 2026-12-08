@@ -77,16 +77,16 @@ every row.
 
 | Req | Status | What was seen | What is missing | Who |
 |---|---|---|---|---|
-| A1 | NOT MET | Pod fault, "delivery suspended" and uncertain delivery are cards (`showNotification`, `notifyUncertain`, `checkPodFault`). Dash also uses `runAlarm` in `showErrorDialog`. The pod's own alerts (low reservoir, expiry, reminders) are only text on the overview. | All of these raise through `Alerts`. | |
-| A2 | PARTLY | No sound file and no channel of its own, but the driver picks the sound and the level. | Remove the sound and level arguments, and the sound preferences. | |
-| A3 | NOT MET | The sound comes from preferences or is fixed. | A `DosingEffect` for each cause. | |
-| A4 | NOT MET | `alarmSynced` lets a fault raise only once; `onStart` raises nothing. | Raise again from the stored pod state. Omnipod 5 stores the pod's times. Dash stores none and needs a store of its own. | |
-| A5 | PARTLY | `CommandSilenceAlerts` runs through the queue, from a button on the overview. It silences all alerts at once. | It becomes the alert's action. | |
-| A6 | NOT MET | Only cards are dismissed. | Resolve when the pod drops the alert, and all of them in `onStop` and when the pod is removed. | |
-| A7 | NOT MET | The causes are in `AlertType` (8 slots) and `AlarmType` (about 190 fault codes, in 5 groups by `pdmFaultCategory`), both in `:pump:omnipod:common`. | The kinds, one per title. | |
-| A8 | NOT MET | | The catalogue and its `@IntoSet` binding. | |
-| A9 | NOT MET | | A lifetime for each kind. | |
-| A10 | NOT MET | Resolved strings (`rh.gs`) and `alarmType.toString()`. | `TextRef`s. | |
+| A1 | NOT MET | Pod fault, "delivery suspended" and uncertain delivery are cards (`showNotification`, `notifyUncertain`, `checkPodFault`). Dash also uses `runAlarm` in `showErrorDialog`. The pod's own alerts (low reservoir, expiry, reminders) are only text on the overview. | All of these raise through `Alerts`. | nl-ruud |
+| A2 | PARTLY | No sound file and no channel of its own, but the driver picks the sound and the level. | Remove the sound and level arguments, and the sound preferences. | nl-ruud |
+| A3 | NOT MET | The sound comes from preferences or is fixed. | A `DosingEffect` for each cause. | nl-ruud |
+| A4 | NOT MET | `alarmSynced` lets a fault raise only once; `onStart` raises nothing. | Raise again from the stored pod state. Omnipod 5 stores the pod's times. Dash stores none and needs a store of its own. | nl-ruud |
+| A5 | PARTLY | `CommandSilenceAlerts` runs through the queue, from a button on the overview. It silences all alerts at once. | It becomes the alert's action. | nl-ruud |
+| A6 | NOT MET | Only cards are dismissed. | Resolve when the pod drops the alert, and all of them in `onStop` and when the pod is removed. | nl-ruud |
+| A7 | NOT MET | The causes are in `AlertType` (8 slots) and `AlarmType` (about 190 fault codes, in 5 groups by `pdmFaultCategory`), both in `:pump:omnipod:common`. | The kinds, one per title. | nl-ruud |
+| A8 | NOT MET | | The catalogue and its `@IntoSet` binding. | nl-ruud |
+| A9 | NOT MET | | A lifetime for each kind. | nl-ruud |
+| A10 | NOT MET | Resolved strings (`rh.gs`) and `alarmType.toString()`. | `TextRef`s. | nl-ruud |
 | T4 | NOT MET | | A test that every cause has a kind. | |
 
 ## K. Shared code
