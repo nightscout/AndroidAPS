@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Jelenetek</string>
     <string name="action_run_scene">Jelenet futtatása</string>
     <string name="action_run_scene_short">Jelenet futtatása: %1$s</string>
+    <string name="action_stop_scene">Jelenet leállítása</string>
+    <string name="action_stop_scene_short">Jelenet leállítása: %1$s</string>
+    <string name="action_scene_not_running">A jelenet nem fut</string>
+    <string name="precondition_scene_running_name">A jelenet fut</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">A(z) %1$s jelenet fut</string>
     <string name="action_enable_scene">Jelenet engedélyezése</string>
     <string name="action_enable_scene_short">Jelenet engedélyezése: %1$s</string>
     <string name="action_disable_scene">Jelenet letiltása</string>
