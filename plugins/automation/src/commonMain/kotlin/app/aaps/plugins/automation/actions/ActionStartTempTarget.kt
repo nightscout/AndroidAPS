@@ -51,7 +51,9 @@ class ActionStartTempTarget(
     var value = InputTempTarget(profileFunction)
     var duration = InputDuration(30, InputDuration.TimeUnit.MINUTES)
 
-    override var precondition: Trigger? = TriggerTempTarget(triggerDeps, ComparatorExists.Compare.NOT_EXISTS)
+    /** No temp target may run, unless an earlier action of the rule stops it */
+    override fun precondition(preceding: List<Action>): Trigger? =
+        if (tempTargetEndedBefore(preceding)) null else TriggerTempTarget(triggerDeps, ComparatorExists.Compare.NOT_EXISTS)
 
     override fun friendlyName(): TextRef = AutomationStrings.starttemptarget
     override fun shortDescription(): String =

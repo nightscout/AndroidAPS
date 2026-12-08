@@ -25,9 +25,10 @@ import kotlinx.serialization.json.put
  * alone, so a rule cannot end a scene the user started for another reason. The follow-up scene of
  * the ended scene is not started.
  *
- * Do not put this in one rule together with [ActionRunScene]: that action needs "no scene is
- * running" and this one needs "the selected scene is running". Both are checked before the first
- * action runs, so such a rule never runs. Use two rules.
+ * It runs before the other actions of its rule, wherever it was added: stopping the scene undoes
+ * what the scene set, and that must not undo what the rule does after it. So one rule can stop a
+ * scene and then start another one with [ActionRunScene], or set a temp target: their "no scene
+ * is running" is not needed for the rule to start, see [Action.precondition].
  */
 class ActionStopScene(
     aapsLogger: AAPSLogger,
@@ -36,14 +37,16 @@ class ActionStopScene(
     private val sceneApi: SceneAutomationApi,
     private val sceneIconResolver: SceneIconResolver,
     // Only to build the Trigger precondition below.
-    triggerDeps: TriggerDeps
+    private val triggerDeps: TriggerDeps
 ) : Action(aapsLogger, rh, pumpEnactResultProvider) {
 
     var scene: InputSceneName = InputSceneName()
 
     // Skip the whole automation (no log entry) while the selected scene is not running —
     // a trigger like "COB lower than 5" stays true and would fire every cycle.
-    override var precondition: Trigger? = TriggerSelectedSceneRunning(triggerDeps, sceneApi) { scene.value }
+    override fun precondition(preceding: List<Action>): Trigger? = TriggerSelectedSceneRunning(triggerDeps, sceneApi) { scene.value }
+
+    override val runsFirst: Boolean = true
 
     override fun friendlyName(): TextRef = AutomationStrings.action_stop_scene
     override fun shortDescription(): String =
@@ -54,7 +57,7 @@ class ActionStopScene(
 
     override suspend fun doAction(): PumpEnactResult {
         // The precondition normally keeps the rule from running at all. This is for a scene that
-        // ended between that check and now, for example by an earlier action of the same rule.
+        // ended between that check and now.
         if (!sceneApi.isSceneActive(scene.value))
             return pumpEnactResultProvider().success(true).comment(AutomationStrings.action_scene_not_running)
         return when (val result = sceneApi.stopScene(scene.value)) {

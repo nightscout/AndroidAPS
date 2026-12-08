@@ -92,15 +92,28 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
         }
     }
 
+    /**
+     * What must be true before this rule starts. Each action is asked with the actions that run before it: a
+     * condition an earlier action makes true, like "no temp target" after Stop temp target, is not needed here.
+     * The rule checks each action's condition again right before the action runs.
+     */
     internal fun getPreconditions(): TriggerConnector {
         val trigger = TriggerConnector(triggerDeps, TriggerConnector.Type.AND)
-        for (action in actions) {
-            action.precondition?.let { trigger.list.add(it) }
+        actions.forEachIndexed { index, action ->
+            action.precondition(actions.take(index))?.let { trigger.list.add(it) }
         }
         return trigger
     }
 
-    fun addAction(action: Action) = actions.add(action)
+    /**
+     * Adds [action] in run order, which is the order shown and stored: an action that runs first
+     * ([Action.runsFirst]) goes after the others that run first and before the rest.
+     */
+    fun addAction(action: Action) {
+        val firstOfTheRest = actions.indexOfFirst { !it.runsFirst }
+        if (action.runsFirst && firstOfTheRest >= 0) actions.add(firstOfTheRest, action)
+        else actions.add(action)
+    }
 
     /**
      * Whether every action of this rule can run.
@@ -156,9 +169,8 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
         actions.clear()
         for (element in array) {
             val child = (element as? JsonPrimitive)?.content ?: continue
-            actionFactory.instantiate(jsonOf(child))?.let {
-                actions.add(it)
-            }
+            // In run order, also for a rule stored before an action could run first
+            actionFactory.instantiate(jsonOf(child))?.let { addAction(it) }
         }
         return this
     }

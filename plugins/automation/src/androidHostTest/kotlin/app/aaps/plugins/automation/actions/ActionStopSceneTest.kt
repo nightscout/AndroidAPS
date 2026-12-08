@@ -73,24 +73,25 @@ class ActionStopSceneTest : ActionsTestBase() {
         whenever(sceneApi.getScene("scene-1")).thenReturn(scene)
         // Selected scene runs -> automation may run
         whenever(sceneApi.isSceneActive("scene-1")).thenReturn(true)
-        assertThat(sut.precondition!!.shouldRun()).isTrue()
+        assertThat(sut.precondition(emptyList())!!.shouldRun()).isTrue()
         // Selected scene does not run -> whole automation is skipped
         whenever(sceneApi.isSceneActive("scene-1")).thenReturn(false)
-        assertThat(sut.precondition!!.shouldRun()).isFalse()
+        assertThat(sut.precondition(emptyList())!!.shouldRun()).isFalse()
     }
 
     @Test fun preconditionFollowsTheSelectedScene() = runTest {
-        // The precondition is built once, before a scene is picked. It must ask about the scene
-        // picked later, not about the empty value from construction time.
+        // A precondition built before a scene is picked must ask about the scene picked later, not
+        // about the empty value from the time it was built.
+        val precondition = sut.precondition(emptyList())!!
         whenever(sceneApi.isSceneActive("scene-2")).thenReturn(true)
         sut.scene.value = "scene-2"
-        assertThat(sut.precondition!!.shouldRun()).isTrue()
+        assertThat(precondition.shouldRun()).isTrue()
     }
 
     @Test fun preconditionDescription() = runTest {
         sut.scene.value = "scene-1"
         whenever(sceneApi.getScene("scene-1")).thenReturn(scene)
-        assertThat(sut.precondition!!.friendlyDescription()).isEqualTo("Scene Driving is running")
+        assertThat(sut.precondition(emptyList())!!.friendlyDescription()).isEqualTo("Scene Driving is running")
     }
 
     @Test fun hasDialog() = runTest {

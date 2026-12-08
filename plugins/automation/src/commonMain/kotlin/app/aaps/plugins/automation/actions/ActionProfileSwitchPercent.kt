@@ -37,7 +37,7 @@ class ActionProfileSwitchPercent(
     var pct = InputPercent()
     var duration = InputDuration(30, InputDuration.TimeUnit.MINUTES)
 
-    override var precondition: Trigger? = TriggerProfilePercent(triggerDeps, 100.0, Comparator.Compare.IS_EQUAL)
+    override fun precondition(preceding: List<Action>): Trigger? = TriggerProfilePercent(triggerDeps, 100.0, Comparator.Compare.IS_EQUAL)
 
     override fun friendlyName(): TextRef = AutomationStrings.profilepercentage
     override fun shortDescription(): String =
