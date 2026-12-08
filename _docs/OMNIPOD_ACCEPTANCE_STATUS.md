@@ -51,7 +51,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | 0.3 | `part_seconds` in `.circleci/scenario-worker.sh` has no line for `DashScenarioTest` and `O5ScenarioTest` (C1). | | open |
 | 0.4 | Build the app and the instrumented tests (`:app:assembleFullDebug`, `:app:assembleFullDebugAndroidTest`). | olorinmaia | passed, 2026-12-07 |
 | 0.5 | The CI unit suite, with the Omnipod modules in it. | olorinmaia | 2026-12-07: the Omnipod modules passed. Three tests failed in other modules, none in code this branch changes: `NumberFormatParityTest` (fails on a PC with a Norwegian locale), and one test each of `BlePreCheckHostTest` and `TidepoolUploaderTest`, which both pass when the class runs alone. |
-| 0.6 | Both scenario classes and both screen tests on an emulator (API 36). | olorinmaia | passed, 2026-12-08: `O5ScenarioTest` 26 tests, `DashScenarioTest` 24 tests, the two restart runs of each, `O5UiTest` 3 tests, `DashUiTest` 3 tests. The screen tests ran on a phone-sized screen, not on the 320 x 640 screen of CI. |
+| 0.6 | Both scenario classes and both screen tests on an emulator (API 36). | olorinmaia | passed, 2026-12-08: `O5ScenarioTest` 26 tests, `DashScenarioTest` 24 tests, the two restart runs of each, `O5UiTest` 3 tests, `DashUiTest` 3 tests. The screen tests also passed on an emulator made as CI does (API 31, 320 x 640, 160 dpi). |
 
 ## D. Driver rules
 
