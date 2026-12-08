@@ -42,7 +42,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | U. Screens | pass on an emulator (0.6); U2 PARTLY | the same |
 | T2. Bluetooth version 2 | NOT MET | NOT MET |
 | T1, T3. JVM tests | PARTLY | PARTLY |
-| R. Real pod | NOT RUN on this branch | NOT RUN on this branch |
+| R. Real pod | R1-R4, R6, R11 and R12 passed on 2026-12-08; R8, R10 and R13 not run yet | NOT RUN on this branch |
 | C. CI | C1 PARTLY, C3 UNKNOWN | the same |
 
 ## 0. Before anything else: the branch must build and its tests must run
@@ -147,22 +147,27 @@ every row.
 
 ## R. Real pod
 
-Nothing was run on this branch yet. Each change is tested on a real pod (not on a body) before it is called done.
+Each change is tested on a real pod (not on a body) before it is called done. Nothing was run on a real Omnipod 5
+pod on this branch yet.
+
+The Dash rows of 2026-12-08 were run by olorinmaia on one real pod filled with water (firmware 4.10.0, Bluetooth
+1.4.0), with the app built from `52c9ccf4ba` on a Galaxy Z Flip5 (Android 17). The phone was driven over adb, and
+each result was read from the AAPS log and from the pulse count the pod reports.
 
 | Req | Dash: date, firmware, who, result | Omnipod 5: date, firmware, who, result |
 |---|---|---|
-| R1 Pairing and a status read | | |
-| R2 A bolus of an odd amount | | |
-| R3 A bolus stopped by the user | | |
-| R4 A temp basal, its cancel, one replaced | | |
+| R1 Pairing and a status read | 2026-12-08, 4.10.0, olorinmaia: passed. Activation from the wizard (priming took 52 s), then status reads. | |
+| R2 A bolus of an odd amount | 2026-12-08, 4.10.0, olorinmaia: passed. 1.15 U was reported as given, and the pod counted 23 pulses. | |
+| R3 A bolus stopped by the user | 2026-12-08, 4.10.0, olorinmaia: passed. A 2.00 U bolus stopped at about 0.45 U on the screen: AAPS counted 0.50 U and the pod gave 10 pulses. The bolus record went from 2.0 U to 0.5 U. | |
+| R4 A temp basal, its cancel, one replaced | 2026-12-08, 4.10.0, olorinmaia: passed. 0.55 U/h for 30 min started and cancelled from the dialog, both confirmed by the pod. The loop replaced a running temp basal by another: the driver cancels and then sets. | |
 | R5 Extended bolus | a pod has none | a pod has none |
-| R6 A profile switch, read back | | |
+| R6 A profile switch, read back | 2026-12-08, 4.10.0, olorinmaia: passed. A switch to 110 %: the driver stopped the delivery, wrote the basal program and turned the "suspended" alert off, and the pod confirmed all three. A pod cannot be read back; `isThisProfileSet` was true after it. | |
 | R7 History read, a bolus given on the pump | to decide: a pod has no history and no buttons | the same |
 | R8 The pump clock | to decide: a pod has no clock | the same |
-| R9 Insulin stopped and started on the pump | to decide: a pod has no buttons | the same |
+| R9 Insulin stopped and started on the pump | to decide: a pod has no buttons. Seen on 2026-12-08: the Dash screens offer no stop of the delivery either. The pod is stopped only inside a profile write, and that was confirmed in R6. | the same |
 | R10 The link lost and back | | |
-| R11 One setting saved from the screens | | |
-| R12 The app restarted during a bolus | | |
+| R11 One setting saved from the screens | 2026-12-08, 4.10.0, olorinmaia: passed. The low reservoir alert changed from 50 U to 49 U in the Dash settings: the command to the pod carried 49.0 U, and the pod confirmed it. | |
+| R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | |
 | R13 A pod out of range, removed in AAPS | | |
 | R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod | after section A | after section A |
 
