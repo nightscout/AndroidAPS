@@ -105,14 +105,12 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
         return trigger
     }
 
-    /**
-     * Adds [action] in run order, which is the order shown and stored: an action that runs first
-     * ([Action.runsFirst]) goes after the others that run first and before the rest.
-     */
-    fun addAction(action: Action) {
-        val firstOfTheRest = actions.indexOfFirst { !it.runsFirst }
-        if (action.runsFirst && firstOfTheRest >= 0) actions.add(firstOfTheRest, action)
-        else actions.add(action)
+    fun addAction(action: Action) = actions.add(action)
+
+    /** Moves an action to another place. The order in the list is the order the rule runs its actions in. */
+    fun moveAction(from: Int, to: Int) {
+        if (from !in actions.indices || to !in actions.indices || from == to) return
+        actions.add(to, actions.removeAt(from))
     }
 
     /**
@@ -169,7 +167,6 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
         actions.clear()
         for (element in array) {
             val child = (element as? JsonPrimitive)?.content ?: continue
-            // In run order, also for a rule stored before an action could run first
             actionFactory.instantiate(jsonOf(child))?.let { addAction(it) }
         }
         return this

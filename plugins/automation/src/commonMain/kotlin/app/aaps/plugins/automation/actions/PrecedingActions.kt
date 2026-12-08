@@ -13,7 +13,7 @@ internal fun tempTargetEndedBefore(preceding: List<Action>): Boolean =
 /**
  * True when, of [preceding], the last one that starts or stops a scene stops it. Stop scene stops only the
  * scene it names, but its own precondition is that this scene runs, and only one scene runs at a time: after
- * it no scene runs.
+ * it no scene runs. Should it fail, the rule stops before the next action that needs no scene running.
  */
 internal fun sceneEndedBefore(preceding: List<Action>): Boolean =
     preceding.lastOrNull { it is ActionRunScene || it is ActionStopScene } is ActionStopScene

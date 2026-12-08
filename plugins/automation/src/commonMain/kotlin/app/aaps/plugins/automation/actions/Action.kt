@@ -36,12 +36,6 @@ abstract class Action(
      */
     open fun precondition(preceding: List<Action>): Trigger? = null
 
-    /**
-     * True for an action that runs before the other actions of its rule, wherever it was added. The rule keeps
-     * its actions in run order, see `AutomationEventObject.addAction`.
-     */
-    open val runsFirst: Boolean = false
-
     abstract fun friendlyName(): TextRef
     abstract fun shortDescription(): String
     abstract suspend fun doAction(): PumpEnactResult

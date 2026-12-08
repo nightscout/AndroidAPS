@@ -25,10 +25,10 @@ import kotlinx.serialization.json.put
  * alone, so a rule cannot end a scene the user started for another reason. The follow-up scene of
  * the ended scene is not started.
  *
- * It runs before the other actions of its rule, wherever it was added: stopping the scene undoes
- * what the scene set, and that must not undo what the rule does after it. So one rule can stop a
- * scene and then start another one with [ActionRunScene], or set a temp target: their "no scene
- * is running" is not needed for the rule to start, see [Action.precondition].
+ * Put it before the actions that need no scene running: then one rule can stop a scene and start
+ * another one with [ActionRunScene], because "no scene is running" is not needed for the rule to
+ * start, see [Action.precondition]. After it, the scene has undone what it set, so it cannot undo
+ * what the rule does next.
  */
 class ActionStopScene(
     aapsLogger: AAPSLogger,
@@ -45,8 +45,6 @@ class ActionStopScene(
     // Skip the whole automation (no log entry) while the selected scene is not running —
     // a trigger like "COB lower than 5" stays true and would fire every cycle.
     override fun precondition(preceding: List<Action>): Trigger? = TriggerSelectedSceneRunning(triggerDeps, sceneApi) { scene.value }
-
-    override val runsFirst: Boolean = true
 
     override fun friendlyName(): TextRef = AutomationStrings.action_stop_scene
     override fun shortDescription(): String =

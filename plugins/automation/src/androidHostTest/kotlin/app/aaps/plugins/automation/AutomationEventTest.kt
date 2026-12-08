@@ -9,10 +9,7 @@ import app.aaps.core.utils.lenientString
 import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.actions.ActionFactory
 import app.aaps.plugins.automation.actions.ActionSMBChange
-import app.aaps.plugins.automation.actions.ActionStartTempTarget
 import app.aaps.plugins.automation.actions.ActionStopProcessing
-import app.aaps.plugins.automation.actions.ActionStopScene
-import app.aaps.plugins.automation.actions.ActionStopTempTarget
 import app.aaps.plugins.automation.triggers.TriggerConnector
 import app.aaps.plugins.automation.triggers.TriggerConnectorTest
 import app.aaps.plugins.automation.triggers.TriggerSelectedSceneRunning
@@ -172,27 +169,32 @@ class AutomationEventTest : TestBase() {
         assertThat(event.hasStopProcessing()).isTrue()
     }
 
-    /** Stop scene runs before the other actions: what the scene undoes must not undo what the rule does after it. */
-    @Test fun stopSceneIsAddedBeforeTheOtherActions() {
+    /** The actions run in the order of the list, so a move is the new run order. */
+    @Test fun movingAnActionChangesTheOrder() {
         val event = eventFactory.newEvent()
-        event.addAction(actionFactory.actionStartTempTarget())
-        event.addAction(actionFactory.actionStopScene())
-        event.addAction(actionFactory.actionStopTempTarget())
+        val start = actionFactory.actionStartTempTarget()
+        val stop = actionFactory.actionStopTempTarget()
+        val scene = actionFactory.actionStopScene()
+        event.addAction(start)
+        event.addAction(stop)
+        event.addAction(scene)
 
-        assertThat(event.actions.map { it::class })
-            .containsExactly(ActionStopScene::class, ActionStartTempTarget::class, ActionStopTempTarget::class).inOrder()
+        event.moveAction(2, 0)
+
+        assertThat(event.actions).containsExactly(scene, start, stop).inOrder()
     }
 
-    @Test fun aStoredRuleWithStopSceneLastLoadsWithItFirst() {
-        // Stored in the order it was added before Stop scene ran first
-        val stored = eventFactory.newEvent().apply {
-            actions.add(actionFactory.actionStopTempTarget())
-            actions.add(actionFactory.actionStopScene())
-        }
+    @Test fun aMoveOutsideTheListChangesNothing() {
+        val event = eventFactory.newEvent()
+        val start = actionFactory.actionStartTempTarget()
+        val stop = actionFactory.actionStopTempTarget()
+        event.addAction(start)
+        event.addAction(stop)
 
-        val loaded = eventFactory.fromJSON(stored.toJSON())
+        event.moveAction(0, 2)
+        event.moveAction(-1, 0)
 
-        assertThat(loaded.actions.map { it::class }).containsExactly(ActionStopScene::class, ActionStopTempTarget::class).inOrder()
+        assertThat(event.actions).containsExactly(start, stop).inOrder()
     }
 
     /** Stop temp target, then start one: before, this rule never ran while a temp target was running. */
@@ -207,9 +209,18 @@ class AutomationEventTest : TestBase() {
     /** Switching scenes in one rule: it needs only the scene it stops to be running, not "no scene". */
     @Test fun stopSceneThenRunSceneNeedsOnlyTheStoppedScene() {
         val event = eventFactory.newEvent()
+        event.addAction(actionFactory.actionStopScene())
+        event.addAction(actionFactory.actionRunScene())
+
+        assertIs<TriggerSelectedSceneRunning>(event.getPreconditions().list.single())
+    }
+
+    /** The other way round, Run scene still needs no scene running: the order is the run order. */
+    @Test fun runSceneBeforeStopSceneNeedsBoth() {
+        val event = eventFactory.newEvent()
         event.addAction(actionFactory.actionRunScene())
         event.addAction(actionFactory.actionStopScene())
 
-        assertIs<TriggerSelectedSceneRunning>(event.getPreconditions().list.single())
+        assertThat(event.getPreconditions().size()).isEqualTo(2)
     }
 }

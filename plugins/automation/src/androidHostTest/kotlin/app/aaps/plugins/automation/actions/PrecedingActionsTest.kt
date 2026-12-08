@@ -41,10 +41,4 @@ class PrecedingActionsTest : ActionsTestBase() {
     @Test fun `a scene started again after the stop needs no scene again`() {
         assertThat(runScene().precondition(listOf(stopScene(), runScene()))).isNotNull()
     }
-
-    @Test fun `stop scene runs first and the others do not`() {
-        assertThat(stopScene().runsFirst).isTrue()
-        assertThat(runScene().runsFirst).isFalse()
-        assertThat(startTempTarget().runsFirst).isFalse()
-    }
 }
