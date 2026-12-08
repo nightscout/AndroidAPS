@@ -24,6 +24,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.LongComposedKey
@@ -423,6 +424,8 @@ class ClientControlReceiver(
             is ClientControlMessage.ScenePrepare      -> onVerifiedScenePrepare(entry, envelope, message, now)
             is ClientControlMessage.SceneCommit       -> onVerifiedSceneCommit(entry, envelope, message, now)
             is ClientControlMessage.SceneStop         -> onVerifiedSceneStop(entry, envelope, message, now)
+            is ClientControlMessage.SceneChangePrepare -> onVerifiedSceneChangePrepare(entry, envelope, message, now)
+            is ClientControlMessage.SceneChangeCommit -> onVerifiedSceneChangeCommit(entry, envelope, message, now)
             is ClientControlMessage.PreferencesUpdate -> onVerifiedPreferencesUpdate(entry, envelope, message, now)
             is ClientControlMessage.BolusPrepare      -> onVerifiedBolusPrepare(entry, envelope, message, now)
             is ClientControlMessage.BolusCommit       -> onVerifiedBolusCommit(entry, envelope, message, now)
@@ -460,7 +463,9 @@ class ClientControlReceiver(
 
         is ClientControlMessage.ScenePrepare,
         is ClientControlMessage.SceneCommit,
-        is ClientControlMessage.SceneStop         -> ClientRole.Caregiver
+        is ClientControlMessage.SceneStop,
+        is ClientControlMessage.SceneChangePrepare,
+        is ClientControlMessage.SceneChangeCommit -> ClientRole.Caregiver
 
         // Presets and synced settings all travel as this one message, so defining them is what an admin may add.
         is ClientControlMessage.PreferencesUpdate -> ClientRole.Admin
@@ -641,6 +646,52 @@ class ClientControlReceiver(
         val result = sceneAutomationApi.commitScene(message.bolusId, { err = it.comment }, owner = entry.clientId)
         val activated = result is MasterActionExecutor.ConfirmResult.Delivered
         nsClientRepository.addLog("◄ CLIENTCTL", "scene.commit id=${message.bolusId} from ${entry.name}: ${if (activated) "activated" else "no-pending"}")
+        return when {
+            result is MasterActionExecutor.ConfirmResult.NoPending -> AckOutcome(AckStatus.Failed, FailureReason.NoPendingBolus.name)
+            err != null                                           -> AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, err)
+            else                                                  -> AckOutcome(AckStatus.Ok, null)
+        }
+    }
+
+    /**
+     * Client asked to PREPARE a change of the running scene: the master checks it against ITS running scene, AUTHORS
+     * the confirmation lines, parks it for this client, and returns the preview in the SIGNED payload, as for a scene
+     * start. Nothing changes yet (a [ClientControlMessage.SceneChangeCommit] follows).
+     */
+    private suspend fun onVerifiedSceneChangePrepare(entry: AuthorizedClient, envelope: SignedEnvelope, message: ClientControlMessage.SceneChangePrepare, now: Long): AckOutcome {
+        authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
+        val change = SceneChange(endsAt = message.endsAt, profilePercentage = message.profilePercentage, targetMgdl = message.targetMgdl, smb = message.smb)
+        return when (val result = sceneAutomationApi.prepareSceneChange(change, owner = entry.clientId)) {
+            is MasterActionExecutor.PrepareResult.Error   -> {
+                nsClientRepository.addLog("◄ CLIENTCTL", "scene.change.prepare from ${entry.name}: ${result.message}")
+                AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, result.message)
+            }
+
+            MasterActionExecutor.PrepareResult.NoAction   -> {
+                nsClientRepository.addLog("◄ CLIENTCTL", "scene.change.prepare from ${entry.name}: no action")
+                AckOutcome(AckStatus.Failed, FailureReason.NoAction.name)
+            }
+
+            is MasterActionExecutor.PrepareResult.Preview -> {
+                val preview = BolusPreview(
+                    bolusId = result.bolusId,
+                    lines = result.lines.map { ConfirmationLineDto(it.role.name, it.text) },
+                    advisorApplies = false,
+                    advisorLines = emptyList()
+                )
+                nsClientRepository.addLog("◄ CLIENTCTL", "scene.change.prepare from ${entry.name}")
+                AckOutcome(AckStatus.Ok, null, json.encodeToString(BolusPreview.serializer(), preview))
+            }
+        }
+    }
+
+    /** Client confirmed a prepared change: applied EXACTLY once, to the scene it was prepared for. */
+    private suspend fun onVerifiedSceneChangeCommit(entry: AuthorizedClient, envelope: SignedEnvelope, message: ClientControlMessage.SceneChangeCommit, now: Long): AckOutcome {
+        authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
+        var err: String? = null
+        val result = sceneAutomationApi.commitSceneChange(message.bolusId, { err = it.comment }, owner = entry.clientId)
+        val changed = result is MasterActionExecutor.ConfirmResult.Delivered && err == null
+        nsClientRepository.addLog("◄ CLIENTCTL", "scene.change.commit id=${message.bolusId} from ${entry.name}: ${if (changed) "changed" else err ?: "no-pending"}")
         return when {
             result is MasterActionExecutor.ConfirmResult.NoPending -> AckOutcome(AckStatus.Failed, FailureReason.NoPendingBolus.name)
             err != null                                           -> AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, err)

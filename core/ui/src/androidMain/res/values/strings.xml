@@ -464,6 +464,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Cancel temp target</string>
     <string name="clientcontrol_action_activate_scene">Activate scene %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">End scene</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Change scene %1$s</string>
     <string name="clientcontrol_action_update_settings">Update settings</string>
     <string name="clientcontrol_action_deliver_bolus">Deliver bolus</string>
     <string name="clientcontrol_action_eat_reminder">Change eat reminder</string>

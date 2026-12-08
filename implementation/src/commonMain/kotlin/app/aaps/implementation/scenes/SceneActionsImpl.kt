@@ -5,9 +5,11 @@ import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.bolus.RoleBranch
 import dev.zacsweers.metro.AppScope
@@ -29,7 +31,8 @@ class SceneActionsImpl(
     private val roleBranch: RoleBranch,
     private val sceneApi: SceneAutomationApi,
     private val sceneExecutor: SceneExecutor,
-    private val rh: TextResolver
+    private val rh: TextResolver,
+    private val activeSceneSync: ActiveSceneSync
 ) : SceneActions {
 
     override suspend fun validateActivation(scene: Scene): String? = sceneExecutor.validateActivation(scene)
@@ -45,6 +48,18 @@ class SceneActionsImpl(
             rh.gs(CoreUiStrings.scene),
             ClientControlActionDispatcher.Command.SceneCommit(id)
         ) { onError -> sceneApi.commitScene(id, onError) }
+
+    override suspend fun prepareChange(change: SceneChange): ActionProgress =
+        roleBranch.prepare(
+            rh.gs(CoreUiStrings.clientcontrol_action_change_scene, activeSceneSync.getActiveState()?.scene?.name.orEmpty()),
+            ClientControlActionDispatcher.Command.SceneChangePrepare(change)
+        ) { sceneApi.prepareSceneChange(change) }
+
+    override suspend fun commitChange(id: Long): ActionProgress =
+        roleBranch.commit(
+            rh.gs(CoreUiStrings.scene),
+            ClientControlActionDispatcher.Command.SceneChangeCommit(id)
+        ) { onError -> sceneApi.commitSceneChange(id, onError) }
 
     override suspend fun stop(triggerChain: Boolean): ActionProgress =
         dispatcher.execute(
