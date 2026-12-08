@@ -1,0 +1,197 @@
+# Omnipod Dash and Omnipod 5: acceptance status
+
+Where the two drivers stand against `_docs/PUMP_DRIVER_ACCEPTANCE.md` (version 2). This is a working file for the
+pull request into `o5`. When the work is done, what is still open goes into the "Exceptions" part of the acceptance
+file and this file is deleted.
+
+**Omnipod Eros is not part of this work.** The pod is discontinued, few people still use it, and nobody here can test it on one, so its code and its
+tests stay as they are. A change in `:pump:omnipod:common` must not change what Eros does.
+
+First filled in on 2026-12-07, on `o5` (`cd36f8f705`) merged with `dev41` (`e696e600e5`). The rows come from reading
+the code. What was built and run is in section 0: the scenario and screen tests that "exist" below passed on an
+emulator on 2026-12-08. Nothing was run on a real pod.
+
+## How to update this file
+
+- The work is on the branch `phone/feat/omnipod_acceptance_v2` of the fork `olorinmaia/AndroidAPS`. To add to it, open
+  a pull request from your own fork into that branch (base repository `olorinmaia/AndroidAPS`, not `nightscout`).
+- When you start on something, open a draft pull request at once. Its first commit puts your GitHub name in "Who"
+  and **IN PROGRESS** on the rows you take. The list of open pull requests on the fork then shows what is being
+  worked on, so two people do not do the same work.
+- One open pull request per person at a time. When the work is done and tested, set it to "Ready for review". Its
+  last commit sets the final status of the rows.
+- Only one open pull request at a time may change the Bluetooth code in `:pump:omnipod:common`: Dash and Omnipod 5
+  share it. Say so in the title of the pull request.
+- Status words: **IN PROGRESS**, **MET**, **PARTLY**, **NOT MET**, **EXCEPTION** (the pod cannot do it; the reason must also be written
+  where the acceptance file asks for it), **NOT RUN**, **UNKNOWN**.
+- A real-pod result (section R) has the date, the pod firmware and who ran it.
+- Name classes and functions, not line numbers.
+
+## Short version
+
+| Part | Dash | Omnipod 5 |
+|---|---|---|
+| D. Driver rules | D2 and D9 looked at, the rest not checked again | the same |
+| A. Pump alerts (A1-A10), T4 | NOT MET | NOT MET |
+| K. Shared code (K1-K3) | NOT MET | NOT MET |
+| E. Emulator | MET, E2 and E6 PARTLY | the same |
+| S. Scenarios | pass on an emulator (0.6); `anOcclusionIsARingingAlert` is ignored until the alarms move | the same |
+| U. Screens | pass on an emulator (0.6); U2 PARTLY | the same |
+| T2. Bluetooth version 2 | NOT MET | NOT MET |
+| T1, T3. JVM tests | PARTLY | PARTLY |
+| R. Real pod | NOT RUN on this branch | NOT RUN on this branch |
+| C. CI | C1 PARTLY, C3 UNKNOWN | the same |
+
+## 0. Before anything else: the branch must build and its tests must run
+
+| # | What | Who | Status |
+|---|---|---|---|
+| 0.1 | `O5ScenarioTest.aProfileWriteBetweenTheActivationStepsDoesNotReachThePod` did not compile: `checkNoAlarm` takes an `AlertKind` now. It checks `CoreAlert.PROFILE_UPDATE_FAILED` with `checkNoAlarm`, and the two cards with `checkNoCard`. | olorinmaia | done, the test passes (0.6) |
+| 0.2 | `anOcclusionIsARingingAlert` (new, A1) would fail for `DashScenarioTest` and `O5ScenarioTest`. Both have an `@Ignore` with the reason until the alarms move (step 1). | olorinmaia | done |
+| 0.3 | `part_seconds` in `.circleci/scenario-worker.sh` has no line for `DashScenarioTest` and `O5ScenarioTest` (C1). | | open |
+| 0.4 | Build the app and the instrumented tests (`:app:assembleFullDebug`, `:app:assembleFullDebugAndroidTest`). | olorinmaia | passed, 2026-12-07 |
+| 0.5 | The CI unit suite, with the Omnipod modules in it. | olorinmaia | 2026-12-07: the Omnipod modules passed. Three tests failed in other modules, none in code this branch changes: `NumberFormatParityTest` (fails on a PC with a Norwegian locale), and one test each of `BlePreCheckHostTest` and `TidepoolUploaderTest`, which both pass when the class runs alone. |
+| 0.6 | Both scenario classes and both screen tests on an emulator (API 36). | olorinmaia | passed, 2026-12-08: `O5ScenarioTest` 26 tests, `DashScenarioTest` 24 tests, the two restart runs of each, `O5UiTest` 3 tests, `DashUiTest` 3 tests. The screen tests ran on a phone-sized screen, not on the 320 x 640 screen of CI. |
+
+## D. Driver rules
+
+| Req | Dash | Omnipod 5 | What was seen | Who |
+|---|---|---|---|---|
+| D1 | not checked again | not checked again | | |
+| D2 | MET | MET | Both wizards send `CommandInitializePod`, `CommandInsertCannula` and `CommandDeactivatePod` through the queue (Omnipod 5 also `CommandPairNewPod`). | |
+| D3-D8 | not checked again | not checked again | | |
+| D9 | MET, one question | MET, one question | `aDeadPumpCanBeRemoved` exists for both. After a failed deactivation the user taps "Discard Pod"; the pod is not removed by itself. Dash: `removePod()` and a 0 U/h stop. Omnipod 5: `removeDiscardedPod()` and `recordNoDelivery`. Question: is the tap enough for D9? | |
+
+## A. Pump alerts, and T4
+
+Neither driver uses `Alerts` yet. There is no `AlertKind` under `pump/omnipod`. Both drivers have the same status in
+every row.
+
+| Req | Status | What was seen | What is missing | Who |
+|---|---|---|---|---|
+| A1 | NOT MET | Pod fault, "delivery suspended" and uncertain delivery are cards (`showNotification`, `notifyUncertain`, `checkPodFault`). Dash also uses `runAlarm` in `showErrorDialog`. The pod's own alerts (low reservoir, expiry, reminders) are only text on the overview. | All of these raise through `Alerts`. | |
+| A2 | PARTLY | No sound file and no channel of its own, but the driver picks the sound and the level. | Remove the sound and level arguments, and the sound preferences. | |
+| A3 | NOT MET | The sound comes from preferences or is fixed. | A `DosingEffect` for each cause. | |
+| A4 | NOT MET | `alarmSynced` lets a fault raise only once; `onStart` raises nothing. | Raise again from the stored pod state. Omnipod 5 stores the pod's times. Dash stores none and needs a store of its own. | |
+| A5 | PARTLY | `CommandSilenceAlerts` runs through the queue, from a button on the overview. It silences all alerts at once. | It becomes the alert's action. | |
+| A6 | NOT MET | Only cards are dismissed. | Resolve when the pod drops the alert, and all of them in `onStop` and when the pod is removed. | |
+| A7 | NOT MET | The causes are in `AlertType` (8 slots) and `AlarmType` (about 190 fault codes, in 5 groups by `pdmFaultCategory`), both in `:pump:omnipod:common`. | The kinds, one per title. | |
+| A8 | NOT MET | | The catalogue and its `@IntoSet` binding. | |
+| A9 | NOT MET | | A lifetime for each kind. | |
+| A10 | NOT MET | Resolved strings (`rh.gs`) and `alarmType.toString()`. | `TextRef`s. | |
+| T4 | NOT MET | | A test that every cause has a kind. | |
+
+## K. Shared code
+
+| Req | Dash | Omnipod 5 | What was seen | Who |
+|---|---|---|---|---|
+| K1 | NOT MET | NOT MET | All Omnipod modules are Android libraries with `src/main` only. In the way: RxJava, `android.bluetooth`, JVM crypto (`javax.crypto`, `java.security`), Room, and for Omnipod 5 the Android Keystore and a WebView. | |
+| K2 | NOT MET | NOT MET | The plugins and their bindings are contributed to the app graph directly. There is no registration per platform. | |
+| K3 | NOT MET | NOT MET | Follows from K1. | |
+
+## E. Emulator (one emulator for both drivers)
+
+| Req | Status | What was seen | Who |
+|---|---|---|---|
+| E1 | MET | `OmnipodEmulatorTransport` is the `PumpEmulatorControl`. `shiftPumpClock`, `bolusOnPump` and `suspendOnPump` return false. `PodEmulator.raise` does occlusion, empty reservoir and low reservoir. | |
+| E2 | PARTLY | 13 `UNVERIFIED` marks. Some behaviour has a real-pod note with a date. | |
+| E3 | MET | FAST only makes the scan shorter. The pod clock is the phone clock. | |
+| E4 | MET | `PodEmulator.saveState` and `restore`. | |
+| E5 | MET | The emulator module has no network code, and the Omnipod 5 emulator radio uses made-up credentials. | |
+| E6 | PARTLY | Priming and pulse timing are real. The rest depends on E2. | |
+
+## S. Scenarios
+
+| Scenario | Dash | Omnipod 5 | Who |
+|---|---|---|---|
+| S1 `fullRun`, S2, S3 | exists | exists | |
+| S4 bolus faults (6) | exist | exist | |
+| S5 temp basal faults (5) | exist | exist | |
+| S6 `aProfileWhoseAnswerIsLostIsKnown` | exists | exists | |
+| S6 the two extended bolus scenarios | skipped by the base: a pod has no extended bolus | the same | |
+| S7 (4) | exist | exist | |
+| S8 (3) | `@Ignore`: a pod has no buttons, no clock and no history | the same | |
+| S9 `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` | exist. The check is stricter now: the card must have a sound. | the same | |
+| S9 `anOcclusionIsARingingAlert` | `@Ignore`: not pump alerts yet (A1). Remove it in step 1. | the same | |
+| S10 `appKilledDuringABolus` | exists | exists | |
+| S11 | none | `aPairingWhoseKeyGivesNoSessionIsMadeAgain`, `aProfileWriteBetweenTheActivationStepsDoesNotReachThePod` | |
+
+## U. Screens
+
+| Req | Dash | Omnipod 5 | What was seen | Who |
+|---|---|---|---|---|
+| U1 | exists | exists | `OmnipodScreens.pair` goes through the activation wizard. | |
+| U2 | PARTLY | PARTLY | The history screen is opened and shows the activation records. There is no Refresh step. A pod has no history to read: is this an exception? | |
+| U3 | exists | exists | AAPS offers only the start: `aStoppedPodIsResumedFromTheScreens`. | |
+| U4 | exists | exists | The low reservoir setting, checked on the emulator. | |
+| U5 | exists | exists | Back on the history screen and on the settings screen. | |
+| U6 | exists | exists | Deactivate with its confirm; discard in `aPodThatDoesNotAnswerIsDiscardedFromTheScreens`. | |
+
+## T. JVM tests
+
+| Req | Dash | Omnipod 5 | What was seen | What is missing | Who |
+|---|---|---|---|---|---|
+| T1 | PARTLY | PARTLY | Dash: about 18 command and response tests with real bytes. Omnipod 5: `SessionResponseCrcTest`, `SessionResponseValidationTest`, `O5AidSetupCommandsTest`. | The date and the firmware on each real packet. Only two comments in `PodEmulatorTest` have both. | |
+| T2 | NOT MET | NOT MET | Both use the Omnipod Bluetooth code in `:pump:omnipod:common` (`SharedBleConnection`, `BleCommCallbacks`, `LegacyBleDeviceManager`, `PodScanner`). Omnipod 5 adds `O5Radio`, `O5Connection` and its own scanner. The emulator plugs in below that, as `OmnipodEmulatorTransport` (Dash) and `O5EmulatorRadio`. | The link on `BleCentral` and `BleLink`, and the emulator as an `EmulatedPeripheral`. | |
+| T3 | PARTLY | PARTLY | `DashEmulatorLinkTest` and `O5EmulatorLinkTest` run the Bluetooth manager against the emulator. | A test of the manager or the plugin against the emulator, as `DanaRSServiceIntegrationTest`. | |
+| T4 | NOT MET | NOT MET | See section A. | | |
+
+## R. Real pod
+
+Nothing was run on this branch yet. Each change is tested on a real pod (not on a body) before it is called done.
+
+| Req | Dash: date, firmware, who, result | Omnipod 5: date, firmware, who, result |
+|---|---|---|
+| R1 Pairing and a status read | | |
+| R2 A bolus of an odd amount | | |
+| R3 A bolus stopped by the user | | |
+| R4 A temp basal, its cancel, one replaced | | |
+| R5 Extended bolus | a pod has none | a pod has none |
+| R6 A profile switch, read back | | |
+| R7 History read, a bolus given on the pump | to decide: a pod has no history and no buttons | the same |
+| R8 The pump clock | to decide: a pod has no clock | the same |
+| R9 Insulin stopped and started on the pump | to decide: a pod has no buttons | the same |
+| R10 The link lost and back | | |
+| R11 One setting saved from the screens | | |
+| R12 The app restarted during a bolus | | |
+| R13 A pod out of range, removed in AAPS | | |
+| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod | after section A | after section A |
+
+## C. CI
+
+| Req | Status | What was seen | Who |
+|---|---|---|---|
+| C1 | PARTLY | Both scenario classes get `@ShardD` from the base class. The `part_seconds` lines are missing (0.3). | |
+| C2 | MET | The screen tests have no shard annotation, so they run in shard C. | |
+| C3 | UNKNOWN | `codecov.yml` has no target per module. The Codecov numbers for `pump/omnipod/*` settle it. | |
+
+## Order of work
+
+From the `pump-driver-v2` skill. One step, one commit, one real-pod test.
+
+| Step | What | Requirements | Who |
+|---|---|---|---|
+| 0 | Capture real packets, timing and alarms, with date and firmware | T1 | |
+| 1 | Alarms through `Alerts` | A1-A10, T4, S9, R14 | |
+| 2 | Emulator: a pod side, and an `EmulatedPeripheral` next to the transport of today | T2 | |
+| 3 | Pairing: scan and bond through the central | T2, R1 | |
+| 4 | The link on `BleCentral` and `BleLink`, the old Bluetooth code deleted | T2, R1-R12 | |
+| 5 | Shared code | K1-K3 | |
+| 6 | What is still missing of T1 and the R list | T1, R | |
+
+## Questions to decide
+
+1. Which driver moves first? The skill says Dash moves last. Both use the same Bluetooth code in
+   `:pump:omnipod:common`, so a change to it touches both.
+2. One set of alert kinds for Dash and Omnipod 5 in `:pump:omnipod:common`, as Dana has, or one per driver?
+   `PUMP_DESIGN.md`, section 4, has one row for "Omnipod Dash, Eros" and none for Omnipod 5: it needs a row for
+   Omnipod 5, and Eros a row of its own, because Eros does not move now.
+3. One "Pod fault" kind, or one per fault group (occlusion, empty reservoir, expired, auto off, pod error)?
+4. Which alerts are a condition and which an event? A fault stays until the pod is deactivated.
+5. The `DosingEffect` of each cause. Faults and uncertain delivery look like `NOW`, low reservoir and expiry soon like
+   `SOON`, the reminders like `ACTION`.
+6. Does the silence action clear only its own alert or all of them?
+7. Are "delivery suspended" and "pod not attached" pump alerts or plain cards?
+8. Do the sound preferences of Dash go away (A2)?
+9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
+10. Is the "Discard Pod" tap after a failed deactivation enough for D9?

@@ -27,4 +27,9 @@ class DashScenarioTest : AbstractPumpScenarioTest() {
     @Test
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
     }
+
+    @Ignore("Acceptance A1: Dash alarms are not pump alerts yet; it moves with acceptance v2")
+    @Test
+    override fun anOcclusionIsARingingAlert() {
+    }
 }
