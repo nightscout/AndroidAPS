@@ -164,6 +164,7 @@ is gone. The action is `CommandSilenceAlerts` through the queue, for that slot o
   (olorinmaia, 2026-12-08). So every suspend is a step of other work: Dash writes a basal profile as "suspend, then
   program the basal" (`suspendDeliveryIfActive`), and the Omnipod 5 time change does the same
   (`resumeOrHandleTimeChange`). If the second step fails, the pod stays suspended, and nobody wanted that.
+  "Suspended" follows the delivery status the pod reports (`deliveryStatus`), not the driver's own flag.
   `DELIVERY_SUSPENDED` is raised:
   - when the pod is suspended and no profile write, time change or pod change is running. This covers a profile
     write or time change that stopped halfway, and a pod state written from outside (`reloadPodWrittenFromOutside`).
