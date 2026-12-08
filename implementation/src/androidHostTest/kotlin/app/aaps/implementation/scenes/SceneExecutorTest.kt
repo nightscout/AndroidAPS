@@ -442,10 +442,44 @@ class SceneExecutorTest : TestBaseWithProfile() {
 
     private fun changedState(): ActiveSceneState = argumentCaptor<ActiveSceneState>().also { verify(activeSceneManager).setActive(it.capture()) }.lastValue
 
-    @Test fun `a change needs a running scene`() = runBlocking {
+    /** With no scene running, a change starts the Ongoing scene, and that one always ends */
+    @Test fun `the ongoing scene needs an end`() = runBlocking {
         whenever(activeSceneManager.getActiveState()).thenReturn(null)
 
-        assertThat(sut.prepareChange(SceneChange(smb = false))).isEqualTo(MasterActionExecutor.PrepareResult.Error("No active scene"))
+        assertThat(sut.prepareChange(SceneChange(smb = false))).isEqualTo(MasterActionExecutor.PrepareResult.Error("An ongoing scene needs an end."))
+    }
+
+    @Test fun `the ongoing scene needs something to set`() = runBlocking {
+        whenever(activeSceneManager.getActiveState()).thenReturn(null)
+
+        assertThat(sut.prepareChange(SceneChange(endsAt = now + T.hours(1).msecs()))).isEqualTo(MasterActionExecutor.PrepareResult.Error("Scene has no actions"))
+    }
+
+    @Test fun `with no scene running a change starts the ongoing scene until its end`() = runBlocking<Unit> {
+        whenever(activeSceneManager.getActiveState()).thenReturn(null)
+        // 90 minutes and 30 seconds: the scene ends at the minute that was set, so the minutes round up
+        val endsAt = now + T.mins(90).msecs() + T.secs(30).msecs()
+
+        assertThat(prepareAndCommit(SceneChange(endsAt = endsAt, smb = false))).isEmpty()
+
+        val started = changedState()
+        assertThat(started.scene.id).isEqualTo(Scene.ONGOING_ID)
+        assertThat(started.scene.name).isEqualTo("Ongoing")
+        assertThat(started.scene.actions).containsExactly(SceneAction.SmbToggle(enabled = false))
+        assertThat(started.durationMs).isEqualTo(T.mins(91).msecs())
+        assertThat(expiryScheduler.scheduled).containsExactly("Ongoing" to T.mins(91).msecs())
+    }
+
+    @Test fun `the ongoing scene is not started over a scene that started first`() = runBlocking {
+        whenever(activeSceneManager.getActiveState()).thenReturn(null)
+        val prepared = sut.prepareChange(SceneChange(endsAt = now + T.hours(1).msecs(), smb = false)) as MasterActionExecutor.PrepareResult.Preview
+        sportRunning()
+        val errors = mutableListOf<String>()
+
+        sut.commitChange(prepared.bolusId, { errors += it.comment })
+
+        assertThat(errors).containsExactly("Another scene was started first, so nothing was changed.")
+        verify(activeSceneManager, never()).setActive(any())
     }
 
     @Test fun `no change is no action`() = runBlocking {

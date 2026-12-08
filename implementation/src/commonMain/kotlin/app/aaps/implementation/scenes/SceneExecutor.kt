@@ -86,10 +86,11 @@ class SceneExecutor(
 
     /**
      * A parked change of the running scene awaiting [commitChange]. It is for the scene that ran when it was prepared,
-     * [sceneId] started at [activatedAt]: when another one runs at the commit, the change is not for it.
+     * [sceneId] started at [activatedAt]: when another one runs at the commit, the change is not for it. Both null: no
+     * scene ran, and the change starts the Ongoing scene, unless one started meanwhile.
      */
     private data class ParkedChange(
-        val change: SceneChange, val sceneId: String, val activatedAt: Long, override val parkedAt: Long, override val owner: String?
+        val change: SceneChange, val sceneId: String?, val activatedAt: Long?, override val parkedAt: Long, override val owner: String?
     ) : Parked
 
     /**
@@ -182,18 +183,27 @@ class SceneExecutor(
     /**
      * Two-step PREPARE of a [change] of the running scene: checked, its confirmation written here, and parked
      * consume-once. Nothing changes before [commitChange]. Mirrors [prepareScene].
+     *
+     * With no scene running, the change starts the Ongoing scene ([ongoingScene]): made of the change, never in the list
+     * of scenes, and it always ends, so [SceneChange.endsAt] is needed. Then it runs like any other scene.
      */
     suspend fun prepareChange(change: SceneChange, owner: String? = null): MasterActionExecutor.PrepareResult {
         val now = dateUtil.now()
-        val state = activeSceneManager.getActiveState()?.takeIf { it.isRunning(now) }
-            ?: return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_no_active))
         if (change.isEmpty) return MasterActionExecutor.PrepareResult.NoAction
+        val state = activeSceneManager.getActiveState()?.takeIf { it.isRunning(now) }
         changeRefusal(state, change, now)?.let { return MasterActionExecutor.PrepareResult.Error(it) }
+        val lines = if (state != null) buildChangeLines(state, change)
+        else {
+            val endsAt = change.endsAt ?: return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_ongoing_needs_end))
+            val scene = ongoingScene(change)
+            validateActivation(scene)?.let { return MasterActionExecutor.PrepareResult.Error(it) }
+            buildSceneLines(scene, ongoingMinutes(endsAt, now))
+        }
         pendingChanges.evictParkedBefore(now - PARK_TTL_MS)
-        pendingChanges.park(now, ParkedChange(change, state.scene.id, state.activatedAt, now, owner))
+        pendingChanges.park(now, ParkedChange(change, state?.scene?.id, state?.activatedAt, now, owner))
         return MasterActionExecutor.PrepareResult.Preview(
             insulin = 0.0, carbs = 0, bolusId = now,
-            lines = buildChangeLines(state, change), advisorApplies = false, advisorLines = emptyList()
+            lines = lines, advisorApplies = false, advisorLines = emptyList()
         )
     }
 
@@ -205,13 +215,13 @@ class SceneExecutor(
         return MasterActionExecutor.ConfirmResult.Delivered
     }
 
-    /** Why [change] cannot be made to the scene of [state], or null */
-    private suspend fun changeRefusal(state: ActiveSceneState, change: SceneChange, now: Long): String? {
+    /** Why [change] cannot be made to the scene of [state], or start the Ongoing scene when [state] is null; null when it can */
+    private suspend fun changeRefusal(state: ActiveSceneState?, change: SceneChange, now: Long): String? {
         val newEnd = change.endsAt
         val target = change.targetMgdl
-        val endsAt = newEnd ?: state.endsAt
+        val endsAt = newEnd ?: state?.endsAt
         if (newEnd != null) {
-            if (state.endsAt == null) return rh.gs(CoreUiStrings.scene_change_no_end)
+            if (state != null && state.endsAt == null) return rh.gs(CoreUiStrings.scene_change_no_end)
             if (newEnd <= now) return rh.gs(CoreUiStrings.scene_change_end_not_later)
             if (T.msecs(newEnd - now).mins().toDouble() !in Constants.ACTION_DURATION) return rh.gs(CoreUiStrings.valueoutofrange, rh.gs(CoreUiStrings.duration))
         }
@@ -222,7 +232,7 @@ class SceneExecutor(
             // The same checks the switch itself runs: the store, the insulin, the pump's basal limits
             val store = profileRepository.profile.value ?: return rh.gs(CoreUiStrings.scene_no_profile_store)
             val iCfg = profileFunction.getRunningOrRequestedICfg() ?: return rh.gs(CoreUiStrings.profile_switch_no_insulin)
-            val current = state.scene.actions.filterIsInstance<SceneAction.ProfileSwitch>().firstOrNull()
+            val current = state?.scene?.actions?.filterIsInstance<SceneAction.ProfileSwitch>()?.firstOrNull()
             val name = current?.profileName?.ifEmpty { null } ?: profileFunction.getOriginalProfileName()
             val minutes = endsAt?.let { remainingMinutes(it, now) } ?: 0
             profileFunction.profileSwitchRefusal(store, name, minutes, percentage, current?.timeShiftHours ?: 0, iCfg)?.let { return it }
@@ -241,8 +251,9 @@ class SceneExecutor(
      */
     private suspend fun change(parked: ParkedChange): SceneExecutionResult {
         val now = dateUtil.now()
-        val state = activeSceneManager.getActiveState()
-            ?.takeIf { it.isRunning(now) && it.scene.id == parked.sceneId && it.activatedAt == parked.activatedAt }
+        val running = activeSceneManager.getActiveState()?.takeIf { it.isRunning(now) }
+        if (parked.sceneId == null) return startOngoing(parked.change, running, now)
+        val state = running?.takeIf { it.scene.id == parked.sceneId && it.activatedAt == parked.activatedAt }
             ?: return SceneExecutionResult(success = false, errorMessage = rh.gs(CoreUiStrings.scene_no_active))
         val change = parked.change
         val newEnd = change.endsAt
@@ -311,6 +322,30 @@ class SceneExecutor(
             errorMessage = if (!allSuccess) actionResults.firstNotNullOfOrNull { it.errorMessage } ?: rh.gs(CoreUiStrings.scene_some_actions_failed) else null
         )
     }
+
+    /** Starts the Ongoing scene prepared when no scene ran, unless one started meanwhile */
+    private suspend fun startOngoing(change: SceneChange, running: ActiveSceneState?, now: Long): SceneExecutionResult {
+        if (running != null) return SceneExecutionResult(success = false, errorMessage = rh.gs(CoreUiStrings.scene_ongoing_other_started))
+        val endsAt = change.endsAt?.takeIf { it > now }
+            ?: return SceneExecutionResult(success = false, errorMessage = rh.gs(CoreUiStrings.scene_change_end_not_later))
+        return activate(ongoingScene(change), ongoingMinutes(endsAt, now))
+    }
+
+    /** The Ongoing scene: what [change] sets, under the reserved [Scene.ONGOING_ID], with no follow-up */
+    private fun ongoingScene(change: SceneChange): Scene = Scene(
+        id = Scene.ONGOING_ID,
+        name = rh.gs(CoreUiStrings.scene_ongoing),
+        icon = Scene.ONGOING_ICON,
+        actions = listOfNotNull(
+            change.profilePercentage?.let { SceneAction.ProfileSwitch(profileName = "", percentage = it) },
+            change.targetMgdl?.let { SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = it) },
+            change.smb?.let { SceneAction.SmbToggle(enabled = it) }
+        ),
+        isDeletable = false
+    )
+
+    /** Whole minutes from [now] to [endsAt], rounded up: the Ongoing scene ends at the minute that was set, not one before */
+    private fun ongoingMinutes(endsAt: Long, now: Long): Int = maxOf(1, ((endsAt - now + T.mins(1).msecs() - 1) / T.mins(1).msecs()).toInt())
 
     /** The confirmation of a change: the scene, then only what changes */
     private fun buildChangeLines(state: ActiveSceneState, change: SceneChange): List<ConfirmationLine> = buildList {

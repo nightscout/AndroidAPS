@@ -57,3 +57,18 @@ fun BooleanPreferenceKey.withChangeGuard(
     guard: (newValue: Boolean) -> String?
 ): BooleanKeyWithChangeGuard =
     BooleanKeyWithChangeGuard(this, guard)
+
+/**
+ * Wrapper that attaches a note to a BooleanPreferenceKey: a line under its summary about the setting now, for example
+ * that a running scene decides it for a while. The setting itself is not changed or blocked.
+ *
+ * @param delegate The original key
+ * @param note The note now, or null for none. Read each time the row is drawn.
+ */
+class BooleanKeyWithNote(
+    private val delegate: BooleanPreferenceKey,
+    val note: () -> String?
+) : BooleanPreferenceKey by delegate
+
+/** Creates a new BooleanPreferenceKey with [note] shown under its summary when it is not null. */
+fun BooleanPreferenceKey.withNote(note: () -> String?): BooleanKeyWithNote = BooleanKeyWithNote(this, note)

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.time.T
@@ -25,6 +26,7 @@ import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.bolus.WizardExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
+import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
@@ -51,6 +53,7 @@ import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneStore
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.ui.UrlOpener
@@ -249,7 +252,6 @@ class MainViewModel(
             showMaintenanceSheet = ev.showMaintenanceSheet,
             isProfileLoaded = chip.isProfileLoaded,
             profileName = chip.profileName,
-            profilePsId = chip.profilePsId,
             isProfileModified = chip.isProfileModified,
             profileProgress = chip.profileProgress,
             tempTargetText = chip.tempTargetText,
@@ -257,7 +259,6 @@ class MainViewModel(
             tempTargetState = chip.tempTargetState,
             tempTargetProgress = chip.tempTargetProgress,
             tempTargetReason = chip.tempTargetReason,
-            tempTargetRecordId = chip.tempTargetRecordId,
             runningMode = chip.runningMode,
             runningModeText = chip.runningModeText,
             runningModeRemaining = chip.runningModeRemaining,
@@ -379,7 +380,6 @@ class MainViewModel(
         return ChipState(
             isProfileLoaded = profileData?.isLoaded ?: false,
             profileName = profileText,
-            profilePsId = profileData?.originalPsId ?: 0,
             isProfileModified = profileData?.isModified ?: false,
             profileProgress = profileProgress,
             tempTargetText = ttText,
@@ -388,7 +388,6 @@ class MainViewModel(
             else ttData?.state?.toChipState() ?: TempTargetChipState.None,
             tempTargetProgress = ttProgress,
             tempTargetReason = if (ttExpired) null else ttData?.reason,
-            tempTargetRecordId = if (ttExpired) 0 else ttData?.recordId ?: 0,
             runningMode = rmData?.mode,
             runningModeText = rmText,
             runningModeRemaining = rmRemaining,
@@ -849,18 +848,45 @@ class MainViewModel(
     }
 
     /** Asks the MASTER to PREPARE the scene, renders the master's authored confirmation lines, commits on OK (role-transparent). */
-    private fun prepareSceneStart(sceneId: String) {
+    private fun prepareSceneStart(sceneId: String) =
+        prepareAndConfirmScene(sceneIcon(sceneStore.getScene(sceneId)?.icon), { sceneActions.prepareStart(sceneId) }) { sceneActions.commitStart(it) }
+
+    /**
+     * Applies what was set on the scene card of the scenes sheet: a change of the running scene, or with none running
+     * the start of the Ongoing scene. It changes the profile, the temp target and SMB like starting a scene, so it asks
+     * for the same protection.
+     */
+    fun requestSceneChange(change: SceneChange) {
+        protectionCheck.requestProtection(ElementType.SCENE.protection) { result ->
+            if (result == ProtectionResult.GRANTED)
+                prepareAndConfirmScene(sceneIcon(activeSceneManager.getActiveState()?.scene?.icon ?: Scene.ONGOING_ICON), { sceneActions.prepareChange(change) }) {
+                    sceneActions.commitChange(it)
+                }
+        }
+    }
+
+    /** Asks the master to prepare, shows its confirmation lines, and commits on OK; or shows why it was refused */
+    private fun prepareAndConfirmScene(icon: ImageVector, prepare: suspend () -> ActionProgress, commit: suspend (Long) -> ActionProgress) {
         val title = rh.gs(CoreUiStrings.scene)
         viewModelScope.launch {
-            when (val prepared = sceneActions.prepareStart(sceneId)) {
+            when (val prepared = prepare()) {
                 is ActionProgress.Prepared ->
                     rxBus.send(
                         EventShowDialog.OkCancel(
-                            // commitStart uses the executor's consume-once prepared.id token, so a double
+                            // The commit uses the executor's consume-once prepared.id token, so a double
                             // onOk (fast double-tap) is idempotent — the second commit hits an already-
                             // consumed id and is discarded.
-                            title = title, message = "", confirmationLines = prepared.lines, icon = sceneIcon(sceneStore.getScene(sceneId)?.icon),
-                            onOk = { appScope.launch { sceneActions.commitStart(prepared.id) } })
+                            title = title, message = "", confirmationLines = prepared.lines, icon = icon,
+                            onOk = {
+                                appScope.launch {
+                                    // A client gets the result in the dialog of its round trip. On the master a
+                                    // failure is shown here, as nothing else tells it; a second tap's "nothing
+                                    // pending" is not one.
+                                    val done = commit(prepared.id)
+                                    if (!config.AAPSCLIENT && done is ActionProgress.Rejected && done.reason == FailureReason.ExecutionFailed)
+                                        rxBus.send(EventShowDialog.Ok(title = title, message = done.detail ?: rh.gs(done.reason.failText())))
+                                }
+                            })
                     )
 
                 is ActionProgress.Rejected ->
@@ -959,7 +985,6 @@ private data class EventState(
 private data class ChipState(
     val isProfileLoaded: Boolean = false,
     val profileName: String = "",
-    val profilePsId: Long = 0,
     val isProfileModified: Boolean = false,
     val profileProgress: Float = 0f,
     val tempTargetText: String = "",
@@ -967,7 +992,6 @@ private data class ChipState(
     val tempTargetState: TempTargetChipState = TempTargetChipState.None,
     val tempTargetProgress: Float = 0f,
     val tempTargetReason: TT.Reason? = null,
-    val tempTargetRecordId: Long = 0,
     val runningMode: RM.Mode? = null,
     val runningModeText: String = "",
     val runningModeRemaining: String = "",

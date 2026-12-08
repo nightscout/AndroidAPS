@@ -685,8 +685,7 @@ class OverviewDataCacheImpl(
                 state = TempTargetState.ACTIVE,
                 timestamp = tempTarget.timestamp,
                 duration = tempTarget.duration,
-                reason = tempTarget.reason,
-                recordId = tempTarget.id
+                reason = tempTarget.reason
             )
         } else {
             // No active TT - check profile
@@ -739,8 +738,7 @@ class OverviewDataCacheImpl(
             isModified = isModified,
             percentage = percentage,
             timestamp = timestamp,
-            duration = duration,
-            originalPsId = (profile as? ProfileSealed.EPS)?.value?.originalPsId
+            duration = duration
         )
     }
 
