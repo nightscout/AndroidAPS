@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Yetkili istemciler</string>
     <string name="authorized_clients_add">İstemci ekle</string>
-    <string name="authorized_clients_comm_switch_title">İstemci kontrolüne izin ver</string>
-    <string name="authorized_clients_comm_switch_summary">Eşleştirilmiş istemcilerin Nightscout üzerinden imzalı komutlar göndermesine izin verin. İstemcileri kaldırmadan iletişimi durdurmak için kapatın.</string>
     <string name="authorized_clients_state_active">Etkin</string>
     <string name="authorized_clients_state_pending">Beklemede</string>
     <string name="authorized_clients_last_seen">Son görülme %1$s</string>
@@ -117,8 +115,8 @@
     <string name="clear_log">Günlüğü temizle</string>
     <string name="full_sync">Tam senkronizasyon</string>
     <string name="full_sync_comment">Tam senkronizasyon? Saatlerce sürebilir ve bitene kadar NS\'de yeni verileri göremezsiniz.</string>
-    <string name="ns_sync_options">Senkronizasyon</string>
     <string name="ns_alarm_options">Alarm seçenekleri</string>
+    <string name="ns_alarms_need_websocket">Yalnızca istemci kontrolü açık olduğunda veya KŞ kaynağı olarak Nightscout kullanıldığında çalışır. Telefon, ancak bu durumlarda Nightscout ile bir WebSocket bağlantısını sürdürür.</string>
     <string name="ns_remote_control_options">Uzaktan kumanda</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Etkinleştirilirse, yüklemeler normal sunucular yerine test sunucularına gider</string>
