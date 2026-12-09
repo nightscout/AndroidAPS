@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.omnipod5.ui
 
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
@@ -22,6 +21,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Base64
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * [O5CredentialImportViewModel] - manipulates the process-wide [O5RegistrationData] registry,
@@ -51,10 +51,10 @@ class O5CredentialImportViewModelTest {
         podStateManager.reset()
         podStateUpdates.value = ""
         whenever(preferences.observe(O5StringNonPreferenceKey.PodState)).thenReturn(podStateUpdates)
-        whenever(rh.gs(R.string.omnipod_5_certificate_import_paste_first)).thenReturn("Paste a certificate string first")
-        whenever(rh.gs(R.string.omnipod_5_certificate_import_empty)).thenReturn("Empty certificate received")
-        whenever(rh.gs(R.string.omnipod_5_certificate_import_parse_error)).thenReturn("Could not parse that certificate")
-        whenever(rh.gs(R.string.omnipod_5_certificate_store_remove_blocked)).thenReturn("Certificate can only be removed when there is no active pod")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_import_paste_first)).thenReturn("Paste a certificate string first")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_import_empty)).thenReturn("Empty certificate received")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_import_parse_error)).thenReturn("Could not parse that certificate")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_store_remove_blocked)).thenReturn("Certificate can only be removed when there is no active pod")
     }
 
     @AfterEach

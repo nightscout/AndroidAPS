@@ -11,7 +11,6 @@ enum class DashBooleanPreferenceKey(
     private val summaryResId: Int? = null,
 ) : BooleanPreferenceKey {
 
-    SoundDeliverySuspendedNotification("AAPS.Omnipod.notification_delivery_suspended_sound_enabled", true, titleResId = R.string.omnipod_common_preferences_notification_delivery_suspended_sound_enabled),
     UseBonding("AAPS.Omnipod.Dash.use_bonding", false, titleResId = R.string.omnipod_dash_use_bonding, summaryResId = R.string.omnipod_dash_use_bonding_summary),
     ;
 

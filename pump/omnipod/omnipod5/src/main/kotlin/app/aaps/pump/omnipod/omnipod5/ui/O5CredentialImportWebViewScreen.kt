@@ -20,8 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.aaps.core.ui.compose.AapsSpacing
-import app.aaps.pump.omnipod.common.R
 import app.aaps.core.ui.R as CoreUiR
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Full-screen content that hosts the Omnipod 5 certificate import WebView (see
@@ -62,8 +62,8 @@ fun O5CredentialImportWebViewScreen(
             ) {
                 Text(
                     text = stringResource(
-                        if (networkUnavailable) R.string.omnipod_5_certificate_internet_required_message
-                        else R.string.omnipod_5_certificate_import_failed
+                        if (networkUnavailable) O5R.string.omnipod_5_certificate_internet_required_message
+                        else O5R.string.omnipod_5_certificate_import_failed
                     ),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
@@ -72,7 +72,7 @@ fun O5CredentialImportWebViewScreen(
                     onClick = retry,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.omnipod_5_certificate_import_try_again))
+                    Text(stringResource(O5R.string.omnipod_5_certificate_import_try_again))
                 }
             }
         } else {

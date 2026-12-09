@@ -16,7 +16,6 @@ import app.aaps.core.interfaces.constraints.PluginConstraints
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -45,13 +44,16 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.utils.DateTimeUtil
+import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
+import app.aaps.pump.omnipod.common.alerts.PodAlertState
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
@@ -61,6 +63,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants.Companion.POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
@@ -91,6 +94,7 @@ import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.ResolvedResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 import app.aaps.pump.omnipod.dash.history.database.DashHistoryDatabase
+import app.aaps.pump.omnipod.dash.ui.compose.DashPodFaultTexts
 import app.aaps.pump.omnipod.dash.ui.compose.OmnipodDashComposeContent
 import app.aaps.pump.omnipod.dash.util.Constants
 import app.aaps.pump.omnipod.dash.util.I8n
@@ -119,6 +123,7 @@ import kotlinx.coroutines.rx3.await
 import kotlinx.coroutines.rx3.rxCompletable
 import java.time.Duration
 import java.time.ZonedDateTime
+import java.util.EnumSet
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -141,7 +146,7 @@ class OmnipodDashPumpPlugin(
     private val pumpSync: PumpSync,
     private val rxBus: RxBus,
     private val aapsSchedulers: AapsSchedulers,
-    private val uiInteraction: UiInteraction,
+    private val omnipodAlerts: OmnipodAlerts,
     notificationManager: NotificationManager,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
@@ -237,7 +242,7 @@ class OmnipodDashPumpPlugin(
      */
     fun removePod() {
         podStateManager.reset()
-        notificationManager.dismiss(NotificationId.OMNIPOD_POD_FAULT)
+        omnipodAlerts.podRemoved()
         pluginScope.launch {
             try {
                 createFakeTBRWhenNoActivePod().await()
@@ -257,20 +262,12 @@ class OmnipodDashPumpPlugin(
                     TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_pod_status_no_active_pod))
             } else {
                 notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
-                if (podStateManager.isSuspended) {
-                    showNotification(
-                        NotificationId.OMNIPOD_POD_SUSPENDED,
-                        rh.gs(R.string.insulin_delivery_suspended),
-                        AlarmSound.BOLUS_ERROR
-                    )
-                } else {
-                    notificationManager.dismiss(NotificationId.OMNIPOD_POD_SUSPENDED)
-                    if (!podStateManager.sameTimeZone) {
-                        notificationManager.post(
-                            NotificationId.OMNIPOD_TIME_OUT_OF_SYNC,
-                            TextRef.AndroidRes(R.string.timezone_on_pod_is_different_from_the_timezone),
-                            level = NotificationLevel.NORMAL)
-                    }
+                // A suspended pod is a pump alert now (OmnipodAlerts), not a card
+                if (!podStateManager.isSuspended && !podStateManager.sameTimeZone) {
+                    notificationManager.post(
+                        NotificationId.OMNIPOD_TIME_OUT_OF_SYNC,
+                        TextRef.AndroidRes(R.string.timezone_on_pod_is_different_from_the_timezone),
+                        level = NotificationLevel.NORMAL)
                 }
             }
             nextPodWarningCheck = DateTimeUtil.getTimeInFutureFromMinutes(15)
@@ -443,24 +440,7 @@ class OmnipodDashPumpPlugin(
                     } ?: aapsLogger.info(LTag.PUMP, "Pod kaput interrupted $bolusType bolus, not synced (no BS.Type equivalent)")
                 }
             }
-            if (!podStateManager.alarmSynced) {
-                podFaultText()?.let { faultText ->
-                    if (!commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)) {
-                        showNotification(
-                            NotificationId.OMNIPOD_POD_FAULT,
-                            faultText,
-                            AlarmSound.BOLUS_ERROR
-                        )
-                    }
-                    pumpSync.insertAnnouncement(
-                        error = faultText,
-                        pumpId = System.currentTimeMillis(),
-                        pumpType = PumpType.OMNIPOD_DASH,
-                        pumpSerial = serialNumber()
-                    )
-                    podStateManager.alarmSynced = true
-                }
-            }
+            // The fault itself is a pump alert (updateAlerts). The alert core writes its announcement.
         }
     }
 
@@ -476,7 +456,8 @@ class OmnipodDashPumpPlugin(
             return pumpEnactResultProvider().success(true).enacted(false)
         }
         aapsLogger.debug(LTag.PUMP, "setNewBasalProfile profile=$profile")
-        return setNewBasalProfile(profile, OmnipodCommandType.SET_BASAL_PROFILE)
+        // Here and not in the private write: the time change runs that write too, and queues its own read once it ends
+        return setNewBasalProfile(profile, OmnipodCommandType.SET_BASAL_PROFILE).also { queueStatusReadWhenLeftStopped() }
     }
 
     private fun setNewBasalProfile(profile: Profile, historyType: OmnipodCommandType): PumpEnactResult {
@@ -502,9 +483,26 @@ class OmnipodDashPumpPlugin(
         ).toPumpEnactResultImpl()
     }
 
+    /**
+     * A profile write, time change or resume that failed can leave the pod stopped. The status read in that command
+     * came while it still ran, so "delivery suspended" was not raised: see [OmnipodAlerts.suspendedNotRaised]. One more
+     * read, queued here, runs after the command and judges the stop. Not when a read for an unconfirmed command is
+     * queued already (`queueStatusReadWhenUnconfirmed`).
+     *
+     * Internal (rather than private) to allow unit testing within this module.
+     */
+    internal fun queueStatusReadWhenLeftStopped() {
+        if (podStateManager.isActivationCompleted && !podStateManager.isPodKaput && podStateManager.activeCommand == null &&
+            omnipodAlerts.suspendedNotRaised(podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED)
+        ) {
+            // Queue-worker deadlock guard - don't unwrap the .launch. See CommandQueue kdoc.
+            pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.readStatus(rh.gs(CommonR.string.omnipod_common_pod_left_stopped)) }
+        }
+    }
+
     private fun failWhenUnconfirmed(deliverySuspended: Boolean): Completable = Completable.defer {
         if (podStateManager.activeCommand != null) {
-            // FAILED_UPDATE_PROFILE is posted centrally (onProfileChanged) from success=false; carry the specific
+            // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; carry the specific
             // reason in the exception so result.comment surfaces it there.
             Completable.error(
                 java.lang.IllegalStateException(
@@ -536,12 +534,7 @@ class OmnipodDashPumpPlugin(
                         }
                     }
             ).doOnComplete {
-                notifyOnUnconfirmed(
-                    NotificationId.FAILED_UPDATE_PROFILE,
-                    rh.gs(R.string.suspend_delivery_is_unconfirmed),
-                    AlarmSound.BOLUS_ERROR,
-                    level = NotificationLevel.IMPORTANT
-                )
+                notifyUnconfirmed(TextRef.AndroidRes(R.string.suspend_delivery_is_unconfirmed))
             }
     }
 
@@ -569,6 +562,10 @@ class OmnipodDashPumpPlugin(
         // A settings import writes the stored pod without stopping a driver that stays enabled.
         preferences.observe(DashStringNonPreferenceKey.PodState).drop(1)
             .collectResilient(newScope, aapsLogger, LTag.PUMP) { reloadPodWrittenFromOutside() }
+        // Each answer of the pod changes the pod state: its faults and alert slots are alerts
+        rxBus.toFlow(EventOmnipodDashPumpValuesChanged::class)
+            .collectResilient(newScope, aapsLogger, LTag.PUMP) { updateAlerts() }
+        // Raises again what the stored pod still holds, with the stored start times (A4)
         syncPumpFlows()
     }
 
@@ -587,6 +584,8 @@ class OmnipodDashPumpPlugin(
         nextPodWarningCheck = 0
         bolusCanceled = false
         timeChangeHandler.reset()
+        // No alert of a driver that does not run. The next start raises again what the pod still holds.
+        omnipodAlerts.resolveAll()
     }
 
     private fun forgetLink() {
@@ -728,7 +727,50 @@ class OmnipodDashPumpPlugin(
     // Omnipod Dash doesn't report its battery level
     override val batteryLevel: StateFlow<Int?> = MutableStateFlow(null)
 
+    /**
+     * Tells [OmnipodAlerts] what the pod reports now: its fault, its alert slots and whether it is suspended. Also ends
+     * "delivery not confirmed" once no command waits for its confirmation any more.
+     *
+     * A fault first found while the pod is being deactivated does not ring: the user is already changing the pod. It
+     * is still written to the history, because it tells why insulin stopped before the pod change.
+     */
+    private fun updateAlerts() {
+        val deactivating = commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)
+        val unannouncedFault = omnipodAlerts.update(
+            PodAlertState(
+                podId = podStateManager.uniqueId,
+                activationComplete = podStateManager.isActivationCompleted,
+                fault = if (podStateManager.podStatus == PodStatus.ALARM) podStateManager.alarmType ?: AlarmType.UNKNOWN else null,
+                faultRef = podStateManager.pdmRef,
+                activeSlots = podStateManager.activeAlerts ?: emptySet(),
+                suspended = podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED,
+                deliveryChangeRunning = commandQueue.isRunning(Command.CommandType.BASAL_PROFILE) ||
+                    commandQueue.isCustomCommandRunning(CommandHandleTimeChange::class) ||
+                    commandQueue.isCustomCommandRunning(CommandResumeDelivery::class) ||
+                    deactivating ||
+                    podStateManager.timeChangeInProgress,
+                deactivating = deactivating
+            ),
+            DashPodFaultTexts
+        ) { slots -> commandQueue.customCommand(CommandSilenceAlerts(slots)).success }
+        if (unannouncedFault != null) {
+            val text = podFaultText() ?: unannouncedFault.toString()
+            val serial = serialNumber()
+            pluginScope.launch {
+                try {
+                    pumpSync.insertAnnouncement(error = text, pumpId = System.currentTimeMillis(), pumpType = PumpType.OMNIPOD_DASH, pumpSerial = serial)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    aapsLogger.error(LTag.PUMP, "Dash could not write the announcement of the fault found during deactivation", e)
+                }
+            }
+        }
+        if (podStateManager.activeCommand == null) omnipodAlerts.deliveryNotConfirmed(false)
+    }
+
     private fun syncPumpFlows() {
+        updateAlerts()
         _lastDataTime.value = podStateManager.lastUpdatedSystem
         _lastBolusTime.value = podStateManager.lastBolus?.startTime
         _lastBolusAmount.value = podStateManager.lastBolus?.requestedUnits?.let { PumpInsulin(it) }
@@ -816,16 +858,14 @@ class OmnipodDashPumpPlugin(
                     .ignoreElement()
             ).doFinally {
                 if (bolusType == BolusType.SMB) {
-                    notifyOnUnconfirmed(
-                        NotificationId.OMNIPOD_UNCERTAIN_SMB,
-                        rh.gs(R.string.smb_delivery_status_uncertain, rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, requestedBolusAmount)),
-                        AlarmSound.BOLUS_ERROR
+                    notifyUnconfirmed(
+                        TextRef.AndroidRes(
+                            R.string.smb_delivery_status_uncertain,
+                            listOf(rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, requestedBolusAmount))
+                        )
                     )
                 } else {
-                    if (podStateManager.activeCommand != null) {
-                        val sound = if (hasBolusErrorBeepEnabled()) AlarmSound.BOLUS_ERROR else null
-                        showErrorDialog(rh.gs(R.string.bolus_delivery_status_uncertain), sound)
-                    }
+                    notifyUnconfirmed(TextRef.AndroidRes(R.string.bolus_delivery_status_uncertain))
                 }
             }.toSingle {
                 // A pod in alarm that gave less than asked stopped the bolus on its own. What it gave is counted, but
@@ -1051,11 +1091,7 @@ class OmnipodDashPumpPlugin(
                 .filter { podEvent -> podEvent.isCommandSent() }
                 .concatMapCompletable { rxCompletable(Dispatchers.IO) { pumpSyncTempBasal(absoluteRate, durationInMinutes.toLong(), tbrType) } },
         ).doOnComplete {
-            notifyOnUnconfirmed(
-                NotificationId.OMNIPOD_TBR_ALERTS,
-                rh.gs(R.string.setting_temp_basal_might_have_basal_failed),
-                AlarmSound.BOLUS_ERROR,
-            )
+            notifyUnconfirmed(TextRef.AndroidRes(R.string.setting_temp_basal_might_have_basal_failed))
         }.andThen(failTempBasalWhenUnconfirmed()).toPumpEnactResultImpl()
 
         if (ret.success && ret.enacted) {
@@ -1136,11 +1172,7 @@ class OmnipodDashPumpPlugin(
                     historyEntry = history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL),
                     command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).ignoreElements()
                 ).doOnComplete {
-                    notifyOnUnconfirmed(
-                        NotificationId.OMNIPOD_TBR_ALERTS,
-                        rh.gs(R.string.cancelling_temp_basal_might_have_failed),
-                        AlarmSound.BOLUS_ERROR,
-                    )
+                    notifyUnconfirmed(TextRef.AndroidRes(R.string.cancelling_temp_basal_might_have_failed))
                 }
             }
         }
@@ -1161,9 +1193,6 @@ class OmnipodDashPumpPlugin(
     private fun hasBasalBeepEnabled(): Boolean =
         preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
 
-    private fun hasBolusErrorBeepEnabled(): Boolean =
-        preferences.get(OmnipodBooleanPreferenceKey.SoundUncertainBolusNotification)
-
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult {
         if (!podStateManager.tempBasalActive &&
             pumpSync.expectedPumpState().temporaryBasal == null
@@ -1176,18 +1205,18 @@ class OmnipodDashPumpPlugin(
             historyEntry = history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL),
             command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).ignoreElements(),
         ).doOnComplete {
-            notifyOnUnconfirmed(
-                NotificationId.OMNIPOD_TBR_ALERTS,
-                rh.gs(R.string.cancel_temp_basal_result_is_uncertain),
-                AlarmSound.BOLUS_ERROR, // TODO: add setting for this
-            )
+            notifyUnconfirmed(TextRef.AndroidRes(R.string.cancel_temp_basal_result_is_uncertain))
         }.andThen(failWhenNotConfirmed(rh.gs(R.string.cancel_temp_basal_result_is_uncertain))).toPumpEnactResultImpl()
     }
 
-    private fun notifyOnUnconfirmed(notificationId: NotificationId, msg: String, sound: AlarmSound?, level: NotificationLevel = NotificationLevel.IMPORTANT) {
+    /**
+     * The pod did not confirm the command that just ran: "delivery not confirmed" rings until a status read confirms
+     * or denies it ([updateAlerts] ends it when no command waits any more).
+     */
+    private fun notifyUnconfirmed(text: TextRef) {
         if (podStateManager.activeCommand != null) {
-            aapsLogger.debug(LTag.PUMP, "Notification for active command: ${podStateManager.activeCommand}")
-            showNotification(notificationId, msg, sound, level = level)
+            aapsLogger.debug(LTag.PUMP, "Unconfirmed command: ${podStateManager.activeCommand}")
+            omnipodAlerts.deliveryNotConfirmed(true, text)
         }
     }
 
@@ -1197,7 +1226,7 @@ class OmnipodDashPumpPlugin(
                 aapsLogger.error(LTag.PUMP, "toPumpEnactResult, error executing command: $throwable")
             }
             // Carry the failure reason (e.g. failWhenUnconfirmed's specific string) into comment so the central
-            // FAILED_UPDATE_PROFILE handler surfaces it instead of the generic fallback.
+            // CoreAlert.PROFILE_UPDATE_FAILED handler surfaces it instead of the generic fallback.
             .onErrorReturn { throwable -> pumpEnactResultProvider().success(false).enacted(false).comment(throwable.message ?: "") }
             .blockingGet()
     }
@@ -1229,10 +1258,10 @@ class OmnipodDashPumpPlugin(
     override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult {
         return when (customCommand) {
             is CommandSilenceAlerts            ->
-                silenceAlerts()
+                silenceAlerts(customCommand.alertTypes)
 
             is CommandResumeDelivery           ->
-                runBlocking { resumeDelivery() }
+                runBlocking { resumeDelivery() }.also { queueStatusReadWhenLeftStopped() }
 
             is CommandDeactivatePod            ->
                 deactivatePod()
@@ -1244,7 +1273,7 @@ class OmnipodDashPumpPlugin(
                 insertCannula()
 
             is CommandHandleTimeChange         ->
-                runBlocking { handleTimeChange(customCommand.requestedByUser) }
+                runBlocking { handleTimeChange(customCommand.requestedByUser) }.also { queueStatusReadWhenLeftStopped() }
 
             is CommandUpdateAlertConfiguration ->
                 updateAlertConfiguration()
@@ -1270,12 +1299,13 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    private fun silenceAlerts(): PumpEnactResult {
-        // TODO filter alert types
-        return podStateManager.activeAlerts?.let {
+    /** Silences [alertTypes] on the pod, or every active slot when null. A slot the pod does not hold is left out. */
+    private fun silenceAlerts(alertTypes: Set<AlertType>?): PumpEnactResult {
+        val active = podStateManager.activeAlerts ?: emptySet()
+        return (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let {
             executeProgrammingCommand(
                 historyEntry = history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS),
-                command = omnipodManager.silenceAlerts(it).ignoreElements(),
+                command = omnipodManager.silenceAlerts(EnumSet.copyOf(it)).ignoreElements(),
                 post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
             ).toPumpEnactResultImpl()
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No active alerts") // TODO i18n
@@ -1315,12 +1345,7 @@ class OmnipodDashPumpPlugin(
                     .ignoreElements(),
                 post = failWhenNotConfirmed(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)),
             ).doFinally {
-                notifyOnUnconfirmed(
-                    NotificationId.FAILED_UPDATE_PROFILE,
-                    rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status),
-                    AlarmSound.BOLUS_ERROR,
-                    level = NotificationLevel.IMPORTANT
-                )
+                notifyUnconfirmed(TextRef.AndroidRes(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status))
             }.toPumpEnactResultImpl()
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No profile active") // TODO i18n
     }
@@ -1639,7 +1664,7 @@ class OmnipodDashPumpPlugin(
     internal suspend fun checkTimeChange() {
         if (!timeCorrectionNeeded()) {
             // Also covers a manual command having fixed it outside this polling loop.
-            timeChangeHandler.resetFailureAlert()
+            omnipodAlerts.timeDifference(false)
             return
         }
         if (!canCorrectTime() || omnipodManager.isActivationRunning ||
@@ -1653,8 +1678,7 @@ class OmnipodDashPumpPlugin(
             if (!result.success) {
                 notifyTimeChangeFailure(result.comment)
             } else if (!timeCorrectionNeeded()) {
-                timeChangeHandler.resetFailureAlert()
-                notificationManager.dismiss(NotificationId.PUMP_TIMEZONE_UPDATE_FAILED)
+                omnipodAlerts.timeDifference(false)
                 notificationManager.post(
                     NotificationId.TIME_OR_TIMEZONE_CHANGE,
                     TextRef.AndroidRes(CommonR.string.omnipod_common_confirmation_time_on_pod_updated),
@@ -1672,14 +1696,8 @@ class OmnipodDashPumpPlugin(
 
     private fun notifyTimeChangeFailure(reason: String?) {
         aapsLogger.error(LTag.PUMP, "Automatic Dash time update failed: $reason")
-        // Only the first of a run of retries sounds an alarm; repeated retries every minute would
-        // otherwise alarm continuously while the pod is unreachable.
-        notificationManager.post(
-            NotificationId.PUMP_TIMEZONE_UPDATE_FAILED,
-            TextRef.AndroidRes(CommonR.string.omnipod_common_automatic_time_update_failed),
-            level = NotificationLevel.IMPORTANT,
-            sound = if (timeChangeHandler.shouldSoundOnFailure()) AlarmSound.BOLUS_ERROR else null
-        )
+        // One condition alert: raising it again on each retry does not ring again. It ends when the time is right.
+        omnipodAlerts.timeDifference(true)
     }
 
     private fun executeProgrammingCommand(
@@ -1759,7 +1777,6 @@ class OmnipodDashPumpPlugin(
                         pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CommandDeliverBasalCorrection()) }
                     }
                 }
-                notificationManager.dismiss(NotificationId.OMNIPOD_TBR_ALERTS)
             }
 
             OmnipodCommandType.RESUME_DELIVERY        -> {
@@ -1774,9 +1791,6 @@ class OmnipodDashPumpPlugin(
                         serialNumber()
                     )
                     podStateManager.tempBasal = null
-                    notificationManager.dismiss(NotificationId.OMNIPOD_POD_SUSPENDED)
-                    notificationManager.dismiss(NotificationId.FAILED_UPDATE_PROFILE)
-                    notificationManager.dismiss(NotificationId.OMNIPOD_TBR_ALERTS)
                     notificationManager.dismiss(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC)
                     // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
                         // UNDISPATCHED: the command is in the queue before this one ends.
@@ -1808,9 +1822,6 @@ class OmnipodDashPumpPlugin(
                     )
                     // The confirmed basal program resumes delivery, so clear the zero basal kept during suspension.
                     podStateManager.tempBasal = null
-                    notificationManager.dismiss(NotificationId.OMNIPOD_POD_SUSPENDED)
-                    notificationManager.dismiss(NotificationId.FAILED_UPDATE_PROFILE)
-                    notificationManager.dismiss(NotificationId.OMNIPOD_TBR_ALERTS)
                     notificationManager.dismiss(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC)
                     // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
                         // UNDISPATCHED: the command is in the queue before this one ends.
@@ -1839,7 +1850,6 @@ class OmnipodDashPumpPlugin(
                         pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CommandDeliverBasalCorrection()) }
                     }
                 }
-                notificationManager.dismiss(NotificationId.OMNIPOD_TBR_ALERTS)
             }
 
             OmnipodCommandType.CONFIGURE_ALERTS       -> sendAlertSettingsAgainWhenSettledLate()
@@ -1890,7 +1900,6 @@ class OmnipodDashPumpPlugin(
                         )
                     }
                 }
-                notificationManager.dismiss(NotificationId.OMNIPOD_UNCERTAIN_SMB)
             }
 
             OmnipodCommandType.CANCEL_BOLUS           -> {
@@ -1937,9 +1946,7 @@ class OmnipodDashPumpPlugin(
         val tbr = expectedState.temporaryBasal
         if (tbr != null && podStateManager.deliveryStatus?.basalActive() == true) {
             aapsLogger.error(LTag.PUMP, "AAPS expected a TBR running but pump has no TBR running! AAPS: ${expectedState.temporaryBasal} Pump: ${podStateManager.deliveryStatus}")
-            // Alert user
-            val sound = if (hasBolusErrorBeepEnabled()) AlarmSound.BOLUS_ERROR else null
-            showErrorDialog(rh.gs(R.string.temp_basal_out_of_sync), sound)
+            announceTempBasalOutOfSync()
             // Sync stopped basal with AAPS
             val ret = pumpSync.syncStopTemporaryBasalWithPumpId(
                 System.currentTimeMillis(), // Note: It would be nice if TBR end could be estimated, but this will add a lot of complexity
@@ -1951,9 +1958,7 @@ class OmnipodDashPumpPlugin(
             podStateManager.tempBasal = null
         } else if (tbr == null && podStateManager.deliveryStatus?.tempBasalActive() == true) {
             aapsLogger.error(LTag.PUMP, "AAPS expected no TBR running but pump has a TBR running! AAPS: ${expectedState.temporaryBasal} Pump: ${podStateManager.deliveryStatus}")
-            // Alert user
-            val sound = if (hasBolusErrorBeepEnabled()) AlarmSound.BOLUS_ERROR else null
-            showErrorDialog(rh.gs(R.string.temp_basal_out_of_sync), sound)
+            announceTempBasalOutOfSync()
             // If this is reached is reached there is probably a something wrong with the time (maybe it has changed?).
             // No way to calculate the TBR end time and update pumpSync properly.
             // Cancel TBR running on Pump
@@ -1965,26 +1970,18 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    private fun showErrorDialog(message: String, sound: AlarmSound?) {
-        uiInteraction.runAlarm("omnipod-dash-alert", message, rh.gs(app.aaps.core.ui.R.string.error), sound)
-    }
-
-    private fun showNotification(id: NotificationId, message: String, sound: AlarmSound?, level: NotificationLevel = id.defaultLevel) {
-        notificationManager.post(
-            id,
-            message,
-            level = level,
-            sound = if (sound != null && soundEnabledForNotificationType(id)) sound else null
+    /**
+     * The driver has already put AAPS right (it ended the temp basal on one side), so nothing is left for the user to
+     * do now: an announcement in the history, not an alarm.
+     */
+    private suspend fun announceTempBasalOutOfSync() {
+        pumpSync.insertAnnouncement(
+            error = rh.gs(R.string.temp_basal_out_of_sync),
+            pumpId = System.currentTimeMillis(),
+            pumpType = PumpType.OMNIPOD_DASH,
+            pumpSerial = serialNumber()
         )
     }
-
-    private fun soundEnabledForNotificationType(notificationType: NotificationId): Boolean =
-        when (notificationType) {
-            NotificationId.OMNIPOD_TBR_ALERTS    -> preferences.get(OmnipodBooleanPreferenceKey.SoundUncertainTbrNotification)
-            NotificationId.OMNIPOD_UNCERTAIN_SMB -> preferences.get(OmnipodBooleanPreferenceKey.SoundUncertainSmbNotification)
-            NotificationId.OMNIPOD_POD_SUSPENDED -> preferences.get(DashBooleanPreferenceKey.SoundDeliverySuspendedNotification)
-            else                                 -> true
-        }
 
     override fun clearAllTables() = dashHistoryDatabase.clearAllTables()
 
@@ -2014,17 +2011,6 @@ class OmnipodDashPumpPlugin(
                     OmnipodIntPreferenceKey.ExpirationAlarmHours,
                     OmnipodBooleanPreferenceKey.LowReservoirAlert,
                     OmnipodIntPreferenceKey.LowReservoirAlertUnits
-                )
-            ),
-            // Notifications subscreen
-            PreferenceSubScreenDef(
-                key = "omnipod_dash_notifications",
-                titleResId = app.aaps.pump.omnipod.common.R.string.omnipod_common_preferences_category_notifications,
-                items = listOf(
-                    OmnipodBooleanPreferenceKey.SoundUncertainTbrNotification,
-                    OmnipodBooleanPreferenceKey.SoundUncertainSmbNotification,
-                    OmnipodBooleanPreferenceKey.SoundUncertainBolusNotification,
-                    DashBooleanPreferenceKey.SoundDeliverySuspendedNotification
                 )
             ),
             // Advanced subscreen

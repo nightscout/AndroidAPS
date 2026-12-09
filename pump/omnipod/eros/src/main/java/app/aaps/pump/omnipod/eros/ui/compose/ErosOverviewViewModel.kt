@@ -294,7 +294,7 @@ class ErosOverviewViewModel(
                 label = rh.gs(CoreUiR.string.refresh),
                 icon = Icons.Filled.Refresh,
                 enabled = podStateManager.isPodInitialized && podStateManager.activationProgress.isAtLeast(ActivationProgress.PAIRING_COMPLETED) && rlReady && queueEmpty,
-                onClick = { runCustomCommandWithErrorDialog(CommandGetPodStatus(), rh.gs(CommonR.string.omnipod_common_error_failed_to_refresh_status)) }
+                onClick = { runCustomCommandWithErrorDialog(CommandGetPodStatus(), rh.gs(R.string.omnipod_eros_error_failed_to_refresh_status)) }
             ),
             ScreenAction(
                 label = rh.gs(CommonR.string.omnipod_common_overview_button_silence_alerts),
@@ -448,9 +448,9 @@ class ErosOverviewViewModel(
                 }
                 status
             } else if (podStateManager.podProgressStatus == PodProgressStatus.FAULT_EVENT_OCCURRED) {
-                rh.gs(CommonR.string.omnipod_common_pod_status_pod_fault)
+                rh.gs(R.string.omnipod_eros_pod_status_pod_fault)
             } else if (podStateManager.podProgressStatus == PodProgressStatus.INACTIVE) {
-                rh.gs(CommonR.string.omnipod_common_pod_status_inactive)
+                rh.gs(R.string.omnipod_eros_pod_status_inactive)
             } else {
                 podStateManager.podProgressStatus.toString()
             }

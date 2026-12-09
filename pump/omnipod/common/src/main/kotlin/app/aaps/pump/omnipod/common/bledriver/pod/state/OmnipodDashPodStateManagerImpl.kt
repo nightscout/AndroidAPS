@@ -474,13 +474,6 @@ class OmnipodDashPodStateManagerImpl(
             return null
         }
 
-    override var alarmSynced: Boolean
-        get() = podState.alarmSynced
-        set(value) {
-            podState.alarmSynced = value
-            store()
-        }
-
     override var bluetoothConnectionState: OmnipodDashPodStateManager.BluetoothConnectionState
         @Synchronized
         get() = podState.bluetoothConnectionState
@@ -1080,7 +1073,6 @@ class OmnipodDashPodStateManagerImpl(
         var timeZoneOffset: Int? = null,
         var timeZoneUpdated: Long? = null,
         var timeChangeInProgress: Boolean = false,
-        var alarmSynced: Boolean = false,
         var suspendAlertsEnabled: Boolean = false,
 
         var bleVersion: SoftwareVersion? = null,

@@ -48,16 +48,6 @@ class OmnipodTimeChangeTest {
     }
 
     @Test
-    fun `only the first of a run of failures sounds an alarm`() {
-        val handler = OmnipodTimeChange()
-        assertThat(handler.shouldSoundOnFailure()).isTrue()
-        assertThat(handler.shouldSoundOnFailure()).isFalse()
-        assertThat(handler.shouldSoundOnFailure()).isFalse()
-        handler.resetFailureAlert()
-        assertThat(handler.shouldSoundOnFailure()).isTrue()
-    }
-
-    @Test
     fun `rate follows the fixed pod offset across both DST transitions`() {
         val program = BasalProgram(listOf(
             BasalProgram.Segment(0, 4, 100),

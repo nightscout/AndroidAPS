@@ -4,7 +4,6 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -17,6 +16,8 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBasalCommand
@@ -29,6 +30,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
+import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
 import app.aaps.pump.omnipod.common.queue.command.CommandHandleTimeChange
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
@@ -43,6 +45,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.nextBasalExpected
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
+import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
@@ -109,6 +112,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     private lateinit var state: O5PodStateManager
     private lateinit var plugin: O5PumpPlugin
+    private val alerts = RecordingAlerts()
 
     @BeforeEach
     fun setup() {
@@ -118,6 +122,10 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             it.cumulativeBolusPulsesDelivered = 0
             it.updateFromDefaultStatusResponse(status(0, DeliveryStatus.BASAL_ACTIVE))
         }
+        // The raise times OmnipodAlerts keeps between app starts
+        var raisedAt = ""
+        whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
+        doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
         plugin = newPlugin()
         whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenReturn(Single.just(7L))
@@ -127,11 +135,11 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         whenever(history.markFailure(any())).thenReturn(Completable.complete())
         whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(Completable.complete())
         whenever(ble.connect()).thenReturn(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus outcome unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal outcome unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Profile outcome unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_uncertain_smb)).thenReturn("SMB outcome unknown: %s")
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus outcome unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal outcome unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Profile outcome unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_uncertain_smb)).thenReturn("SMB outcome unknown: %s")
         runBlocking {
             whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenReturn(true)
             whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)
@@ -141,7 +149,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     private fun newPlugin() = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, ble, state, history, sync,
-            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase
+            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase,
+            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger)
         )
 
     private fun status(sequence: Int, delivery: DeliveryStatus, remaining: Int = 0): DefaultStatusResponse {
@@ -1175,14 +1184,13 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.5; it.bolusType = BS.Type.SMB })
         assertThat(state.pendingDoseCommand).isNotNull()
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
-        verify(notificationManager).post(
-            eq(NotificationId.OMNIPOD_UNCERTAIN_SMB), any<String>(), level = any(), validMinutes = any(),
-            sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-        )
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
         state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.BASAL_ACTIVE))
         plugin.reconcilePendingDose()
         assertThat(state.lastBolusDeliveredUnits).isEqualTo(0.5)
         assertThat(state.pendingDoseCommand).isNull()
+        // Settled: nothing left to report
+        assertThat(alerts.activeKinds()).isEmpty()
     }
 
     @Test
