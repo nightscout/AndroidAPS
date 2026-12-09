@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Overstyr Ikke forstyrr-modus</string>
     <string name="pref_summary_alert_override_dnd">På: Alarmer utløses selv om telefonen er satt på lydløs eller Ikke forstyrr er aktivert. Av: Alarmene lager ikke lyd da. Når Ikke forstyrr er aktivert, vibrerer de bare.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Last opp BS-data til NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Logg sensorbytte</string>
     <string name="pref_summary_bg_source_create_sensor_change">Opprett en sensorbyttehendelse når sensoren settes inn.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Last opp pumpestatus til NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Last opp data til NS</string>
-    <string name="pref_summary_ns_upload_data">Last opp behandlinger, midlertidige basaldoser og andre data til Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Motta BS-data fra NS</string>
-    <string name="pref_summary_ns_receive_cgm">Godta BS-målinger fra Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Motta profiler fra NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Godta profiloppdateringer fra Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Motta midlertidige mål fra NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Godta endringer i midlertidige mål fra Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Motta profilbytter fra NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Godta profilbyttehendelser fra Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Motta insulin fra NS</string>
-    <string name="pref_summary_ns_receive_insulin">Godta insulinbehandlinger fra Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Motta karbo fra NS</string>
-    <string name="pref_summary_ns_receive_carbs">Godta karboregistreringer fra Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Motta helseportal-hendelser fra NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Godta helseportal-hendelser fra Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Motta kjøremodus fra NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Godta endringer i kjøremodus fra Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Motta TBR/EB fra NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Godta midlertidige basaldoser og forlenget bolus fra Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS-alarmer</string>
     <string name="pref_title_ns_notifications_from_announcements">NS-kunngjøringer</string>
     <string name="pref_title_ns_use_cellular">Bruk mobildata</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Lag kunngjøringer fra feil</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Lag kunngjøringer ved behov for karbo</string>
     <string name="pref_title_ns_slow_sync">Bruk langsom synkronisering</string>
-    <string name="pref_title_ns_use_ws">Bruk websockets</string>
-    <string name="pref_summary_ns_use_ws">Bruk websockets for sanntidskommunikasjon med Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Tillat klientstyring</string>
-    <string name="pref_summary_ns_allow_client_control">La sammenkoblede klientenheter sende signerte kommandoer (f.eks. starte/stoppe scener) via Nightscout. Dette aktiverer også herdet modus: Endringer som gjøres direkte i Nightscout, blir ikke lenger tatt i bruk.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Kun WiFi</string>
     <string name="pref_title_openhumans_charging_only">Kun under lading</string>
