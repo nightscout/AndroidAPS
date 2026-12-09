@@ -321,7 +321,7 @@ public class AapsOmnipodErosManager {
 
     @NonNull public PumpEnactResult setBasalProfile(@Nullable Profile profile) {
         if (profile == null) {
-            // FAILED_UPDATE_PROFILE posted centrally (onProfileChanged) from success=false; comment carries the reason.
+            // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; comment carries the reason.
             String note = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_failed_to_set_profile_empty_profile);
             return pumpEnactResultProvider.get().success(false).enacted(false).comment(note);
         }
@@ -342,17 +342,17 @@ public class AapsOmnipodErosManager {
             executeCommand(() -> delegate.setBasalSchedule(basalSchedule, isBasalBeepsEnabled()));
         } catch (CommandFailedAfterChangingDeliveryStatusException ex) {
             createSuspendedFakeTbrIfNotExists();
-            // FAILED_UPDATE_PROFILE posted centrally (onProfileChanged) from success=false; comment carries the reason.
+            // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; comment carries the reason.
             String errorMessage = translateException(ex.getCause());
             addFailureToHistory(historyEntryType, errorMessage);
             return pumpEnactResultProvider.get().success(false).enacted(false).comment(errorMessage);
         } catch (PrecedingCommandFailedUncertainlyException ex) {
-            // FAILED_UPDATE_PROFILE posted centrally (onProfileChanged) from success=false; comment carries the reason.
+            // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; comment carries the reason.
             String errorMessage = translateException(ex.getCause());
             addFailureToHistory(historyEntryType, errorMessage);
             return pumpEnactResultProvider.get().success(false).enacted(false).comment(errorMessage);
         } catch (Exception ex) {
-            // FAILED_UPDATE_PROFILE posted centrally (onProfileChanged) from success=false; comment carries the reason.
+            // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; comment carries the reason.
             String errorMessage = translateException(ex);
             addFailureToHistory(historyEntryType, errorMessage);
             return pumpEnactResultProvider.get().success(false).enacted(false).comment(errorMessage);
@@ -365,7 +365,7 @@ public class AapsOmnipodErosManager {
 
         addSuccessToHistory(historyEntryType, profile.getBasalValues());
 
-        // PROFILE_SET_OK posted (and FAILED_UPDATE_PROFILE cleared) centrally on the return value (onProfileChanged).
+        // PROFILE_SET_OK posted (and CoreAlert.PROFILE_UPDATE_FAILED resolved) centrally on the return value (onProfileChanged).
         dismissNotification(NotificationId.OMNIPOD_POD_SUSPENDED);
         dismissNotification(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC);
 
