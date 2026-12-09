@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">허가된 클라이언트</string>
     <string name="authorized_clients_add">클라이언트 추가</string>
-    <string name="authorized_clients_comm_switch_title">클라이언트 제어 허용</string>
-    <string name="authorized_clients_comm_switch_summary">페어링된 클라이언트가 Nightscout를 통해 서명된 명령을 보낼 수 있게 합니다. 클라이언트를 삭제하지 않고 통신을 멈추려면 끄십시오.</string>
     <string name="authorized_clients_state_active">활성</string>
     <string name="authorized_clients_state_pending">대기 중</string>
     <string name="authorized_clients_last_seen">마지막 연결: %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">기록 지우기</string>
     <string name="full_sync">전체 동기화</string>
     <string name="full_sync_comment">전체 동기화를 진행하시겠습니까? 시간이 오래 걸릴 수 있으며, 완료될 때까지 NS에서 새 데이터를 볼 수 없습니다.</string>
-    <string name="ns_sync_options">동기화</string>
     <string name="ns_alarm_options">알람 옵션</string>
     <string name="ns_remote_control_options">원격 제어</string>
     <!-- Tidepool -->
