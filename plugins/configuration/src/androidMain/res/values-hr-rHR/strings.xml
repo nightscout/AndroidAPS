@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">Za ispravan rad AAPS treba pristup pohrani i dopuštenja. Dajte potrebna dopuštenja ispod.</string>
     <string name="setupwizard_pump_riley_link_status">Status RileyLinka:</string>
     <string name="setupwizard_client_control_title">Upravljanje s klijenta</string>
-    <string name="setupwizard_client_control_info">Uparite klijentske uređaje kako bi mogli slati potpisane naredbe ovom glavnom uređaju preko Nightscouta. To je novi preporučeni način daljinskog upravljanja AAPS-om.</string>
-    <string name="setupwizard_ns_receive_info">Prihvaćanje tretmana i podataka izravno iz Nightscouta (manje siguran način) sada je zadano isključeno. Otvorite postavke ispod samo ako vam to još treba. Potrebno je ako podatke unosite preko NS-a ili aplikacija trećih strana.</string>
-    <string name="setupwizard_open_ns_receive_settings">Prihvaćanje podataka iz Nightscouta</string>
     <string name="setupwizard_pair_with_master_info">Uparite ovaj klijent sa svojim glavnim AAPS-om kako bi mogao slati naredbe preko sigurnog kanala. Nakon uparivanja postavljanje je završeno.</string>
     <string name="setupwizard_setup_from_master_title">Postavljanje s glavnog uređaja</string>
     <string name="setupwizard_setup_from_master_info">Na glavnom uređaju otvorite Ovlašteni klijenti i dodajte ovaj telefon QR kodom. Skeniranje postavlja Nightscout s vlastitim tokenom, a može i upariti telefon. Nakon skeniranja postavljanje je završeno. Ako nemate QR kod, preskočite ovaj korak i sami postavite Nightscout.</string>
     <string name="setupwizard_scan_master_qr">Skeniraj QR kod</string>
-    <string name="setupwizard_pairing_ws_warning">Za uparivanje je potrebna WebSocket veza s Nightscoutom. Vratite se na prethodni korak i najprije je omogućite.</string>
     <string name="setupwizard_pairing_status_master">Upareni klijenti: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Još nema uparenih klijenata</string>
     <string name="setupwizard_pairing_status_client_paired">Uparen s glavnim uređajem</string>
