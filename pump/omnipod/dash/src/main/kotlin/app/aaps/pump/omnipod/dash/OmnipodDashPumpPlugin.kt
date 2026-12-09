@@ -182,10 +182,14 @@ class OmnipodDashPumpPlugin(
     private val timeChangeHandler = OmnipodTimeChange()
     private var scope: CoroutineScope? = null
 
+    /** How many times in a row the alert settings were sent again by `sendAlertSettingsAgainWhenSettledLate`. */
+    @Volatile private var alertSettingsSentAgain = 0
+
     companion object {
 
         private const val BOLUS_RETRY_INTERVAL_MS = 2000.toLong()
         private const val BOLUS_RETRIES = 5 // number of retries for cancel/get bolus status
+        private const val MAX_ALERT_SETTINGS_SENT_AGAIN = 3
         private const val STATUS_CHECK_INTERVAL_MS = (60L * 1000)
         private const val RESERVOIR_OVER_50_UNITS_DEFAULT = 75.0
 
@@ -551,7 +555,10 @@ class OmnipodDashPumpPlugin(
             preferences.observe(OmnipodIntPreferenceKey.ExpirationAlarmHours).drop(1).map {},
             preferences.observe(OmnipodBooleanPreferenceKey.LowReservoirAlert).drop(1).map {},
             preferences.observe(OmnipodIntPreferenceKey.LowReservoirAlertUnits).drop(1).map {},
-        ).collectResilient(newScope, aapsLogger, LTag.PUMP) { commandQueue.customCommand(CommandUpdateAlertConfiguration()) }
+        ).collectResilient(newScope, aapsLogger, LTag.PUMP) {
+            alertSettingsSentAgain = 0
+            commandQueue.customCommand(CommandUpdateAlertConfiguration())
+        }
         // A settings import writes the stored pod without stopping a driver that stays enabled.
         preferences.observe(DashStringNonPreferenceKey.PodState).drop(1)
             .collectResilient(newScope, aapsLogger, LTag.PUMP) { reloadPodWrittenFromOutside() }
@@ -1098,9 +1105,18 @@ class OmnipodDashPumpPlugin(
      * The pod did not confirm the temp basal, so the driver does not know if it runs. That is not a success: the next
      * status read finds out, and the caller may try again. The same rule as for a basal profile, see [failWhenUnconfirmed].
      */
-    private fun failTempBasalWhenUnconfirmed(): Completable = Completable.defer {
+    private fun failTempBasalWhenUnconfirmed(): Completable =
+        failWhenNotConfirmed(rh.gs(R.string.setting_temp_basal_might_have_basal_failed))
+
+    /**
+     * Ends a command with a failure when the pod did not confirm it. A command with no answer is not a success: the
+     * driver does not know if the pod ran it. The status read that is queued for it finds out.
+     *
+     * @param message what the result tells the caller
+     */
+    private fun failWhenNotConfirmed(message: String): Completable = Completable.defer {
         if (podStateManager.activeCommand != null) {
-            Completable.error(IllegalStateException(rh.gs(R.string.setting_temp_basal_might_have_basal_failed)))
+            Completable.error(IllegalStateException(message))
         } else {
             Completable.complete()
         }
@@ -1190,7 +1206,7 @@ class OmnipodDashPumpPlugin(
             command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).ignoreElements(),
         ).doOnComplete {
             notifyUnconfirmed(TextRef.AndroidRes(R.string.cancel_temp_basal_result_is_uncertain))
-        }.toPumpEnactResultImpl()
+        }.andThen(failWhenNotConfirmed(rh.gs(R.string.cancel_temp_basal_result_is_uncertain))).toPumpEnactResultImpl()
     }
 
     /**
@@ -1290,6 +1306,7 @@ class OmnipodDashPumpPlugin(
             executeProgrammingCommand(
                 historyEntry = history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS),
                 command = omnipodManager.silenceAlerts(EnumSet.copyOf(it)).ignoreElements(),
+                post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
             ).toPumpEnactResultImpl()
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No active alerts") // TODO i18n
     }
@@ -1311,6 +1328,7 @@ class OmnipodDashPumpPlugin(
         val ret = executeProgrammingCommand(
             historyEntry = history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS),
             command = omnipodManager.programAlerts(alerts).ignoreElements(),
+            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
         ).toPumpEnactResultImpl()
         if (ret.success && ret.enacted) {
             podStateManager.suspendAlertsEnabled = false
@@ -1324,7 +1342,8 @@ class OmnipodDashPumpPlugin(
                 pre = observeDeliverySuspended(),
                 historyEntry = history.createRecord(OmnipodCommandType.RESUME_DELIVERY, basalProfileRecord = BasalValuesRecord(it.getBasalValues().toList())),
                 command = omnipodManager.setBasalProgram(mapProfileToBasalProgram(it, PumpType.OMNIPOD_DASH), hasBasalBeepEnabled())
-                    .ignoreElements()
+                    .ignoreElements(),
+                post = failWhenNotConfirmed(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)),
             ).doFinally {
                 notifyUnconfirmed(TextRef.AndroidRes(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status))
             }.toPumpEnactResultImpl()
@@ -1506,18 +1525,45 @@ class OmnipodDashPumpPlugin(
         return executeProgrammingCommand(
             historyEntry = history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS),
             command = omnipodManager.programAlerts(alerts).ignoreElements(),
-            post = podStateManager.updateExpirationAlertSettings(
-                expirationReminderEnabled,
-                expirationReminderHours,
-                expirationAlarmEnabled,
-                expirationAlarmHours
+            // The settings are stored as the pod's only when the pod confirmed them. Stored without that, they would
+            // count as written, and the command would never be sent again.
+            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)).andThen(
+                podStateManager.updateExpirationAlertSettings(
+                    expirationReminderEnabled,
+                    expirationReminderHours,
+                    expirationAlarmEnabled,
+                    expirationAlarmHours
+                )
             ).andThen(
                 podStateManager.updateLowReservoirAlertSettings(
                     lowReservoirAlertEnabled,
                     lowReservoirAlertUnits
                 )
-            )
+            ).doOnComplete { alertSettingsSentAgain = 0 }
         ).toPumpEnactResultImpl()
+    }
+
+    /**
+     * Sends the alert settings once more after a status read settled an alert command.
+     *
+     * The settings are stored as the pod's only when the pod confirms them inside the command that sends them. A
+     * command that a status read settles later stores nothing, whether the pod took it or not. Sent again, the command
+     * does nothing when the pod already has the settings the user chose. The count stops the driver from asking a pod
+     * without end when it never takes the command. A change of a setting sends the settings anyway, and starts the
+     * count again.
+     */
+    private fun sendAlertSettingsAgainWhenSettledLate() {
+        val confirmedInsideItsCommand = commandQueue.isCustomCommandRunning(CommandUpdateAlertConfiguration::class) ||
+            commandQueue.isCustomCommandRunning(CommandDisableSuspendAlerts::class)
+        if (confirmedInsideItsCommand) return
+        if (alertSettingsSentAgain >= MAX_ALERT_SETTINGS_SENT_AGAIN) {
+            aapsLogger.warn(LTag.PUMP, "The alert settings were sent again $alertSettingsSentAgain times, not sending them again")
+            return
+        }
+        alertSettingsSentAgain++
+        // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
+        // UNDISPATCHED: the command is in the queue before this one ends.
+        pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CommandUpdateAlertConfiguration()) }
     }
 
     /**
@@ -1805,6 +1851,8 @@ class OmnipodDashPumpPlugin(
                     }
                 }
             }
+
+            OmnipodCommandType.CONFIGURE_ALERTS       -> sendAlertSettingsAgainWhenSettledLate()
 
             OmnipodCommandType.SUSPEND_DELIVERY       -> {
                 if (!confirmation.success) {

@@ -505,6 +505,10 @@ class PodEmulator(
         val s = state
         s.bolus = null
         if (bolus.priming) {
+            // Not as a real pod: here all 52 pulses of the first priming step are counted in the total. A real pod
+            // counted fewer: 46 on a Dash pod (firmware 4.10.0, 2026-12-08, see `RealDashPodResponseTest`) and 45 on an
+            // Omnipod 5 pod (firmware 12.0.2, 2026-11-27). The 10 pulses of the cannula step were all counted.
+            // UNVERIFIED: why, and if the number is the same on every pod.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME

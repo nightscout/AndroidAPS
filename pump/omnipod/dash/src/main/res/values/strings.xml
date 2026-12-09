@@ -36,6 +36,7 @@
     <string name="setting_temp_basal_might_have_basal_failed">Setting temp basal might have failed. If a temp basal was previously running, it has been cancelled. Please manually refresh the Pod status on the pump screen.</string>
     <string name="cancel_temp_basal_result_is_uncertain">Cancel temp basal result is uncertain</string>
     <string name="unconfirmed_resumedelivery_command_please_refresh_pod_status">Unconfirmed resumeDelivery command. Please refresh pod status</string>
+    <string name="command_not_confirmed">The Pod did not confirm the command. The Pod status is read to find out.</string>
     <string name="cancelling_temp_basal_might_have_failed">Cancelling temp basal might have failed. If a temp basal was previously running, it might have been cancelled. Please manually refresh the Pod status on the pump screen.</string>
 
 </resources>

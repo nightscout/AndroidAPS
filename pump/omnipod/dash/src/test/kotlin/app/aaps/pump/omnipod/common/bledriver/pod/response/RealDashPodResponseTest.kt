@@ -1,0 +1,323 @@
+package app.aaps.pump.omnipod.common.bledriver.pod.response
+
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ResponseUtil
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import com.google.common.truth.Truth.assertThat
+import org.apache.commons.codec.binary.Hex
+import org.junit.jupiter.api.Test
+
+/**
+ * The answers of one real Omnipod Dash pod, parsed the way the driver parses them.
+ *
+ * The pod: firmware 4.10.0, Bluetooth firmware 1.4.0, product id 4. It was filled with water and not worn. The answers
+ * were taken from the AAPS log on 2026-12-08 (`Session.parseResponse` logs each answer after it is decrypted), with a
+ * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09.
+ *
+ * Each string is the whole decrypted answer: the pod id (4 bytes), the sequence number and the length (2 bytes), the
+ * body, and a CRC (2 bytes). The driver gives the body to `ResponseUtil.parseResponse`, and so does this test.
+ */
+class RealDashPodResponseTest {
+
+    private class Answer(hex: String) {
+
+        private val bytes = Hex.decodeHex(hex)
+        private val sequenceAndLength = ((bytes[4].toInt() and 0xff) shl 8) or (bytes[5].toInt() and 0xff)
+
+        /** The 4 bit number of the answer. A pod answers with the number of the command plus one. */
+        val sequence = (sequenceAndLength shr 10) and 0x0f
+        val length = sequenceAndLength and 0x3ff
+        val body: ByteArray = bytes.copyOfRange(HEADER_SIZE, bytes.size - CRC_SIZE)
+    }
+
+    private fun status(hex: String): DefaultStatusResponse {
+        val answer = Answer(hex)
+        assertThat(answer.length).isEqualTo(answer.body.size)
+        return ResponseUtil.parseResponse(answer.body) as DefaultStatusResponse
+    }
+
+    private fun DefaultStatusResponse.shows(
+        delivery: DeliveryStatus,
+        pod: PodStatus,
+        totalPulses: Int,
+        lastProgrammingSequence: Int,
+        bolusPulsesRemaining: Int,
+        minutes: Int
+    ) {
+        assertThat(deliveryStatus).isEqualTo(delivery)
+        assertThat(podStatus).isEqualTo(pod)
+        assertThat(totalPulsesDelivered.toInt()).isEqualTo(totalPulses)
+        assertThat(sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(lastProgrammingSequence)
+        assertThat(this.bolusPulsesRemaining.toInt()).isEqualTo(bolusPulsesRemaining)
+        assertThat(minutesSinceActivation.toInt()).isEqualTo(minutes)
+        // No alert was active, and the pod held more than 50 U: it then reports 1023 pulses.
+        assertThat(activeAlerts).isEmpty()
+        assertThat(reservoirPulsesRemaining.toInt()).isEqualTo(1023)
+    }
+
+    // ---- Activation ----------------------------------------------------------------------------------------------
+
+    @Test
+    fun `the version answer of a new pod`() {
+        // The answer to "get version" (ffffffff00060704ffffffff82b2). The pod has no id yet, so the pod id is ffffffff.
+        val answer = Answer("ffffffff04170115040a000104000402085a04420022097500ffffffff0295")
+
+        assertThat(answer.sequence).isEqualTo(1)
+        assertThat(answer.length).isEqualTo(answer.body.size)
+        val response = ResponseUtil.parseResponse(answer.body) as VersionResponse
+        assertThat(response.messageLength.toInt()).isEqualTo(21)
+        assertThat(response.firmwareVersionMajor.toInt()).isEqualTo(4)
+        assertThat(response.firmwareVersionMinor.toInt()).isEqualTo(10)
+        assertThat(response.firmwareVersionInterim.toInt()).isEqualTo(0)
+        assertThat(response.bleVersionMajor.toInt()).isEqualTo(1)
+        assertThat(response.bleVersionMinor.toInt()).isEqualTo(4)
+        assertThat(response.bleVersionInterim.toInt()).isEqualTo(0)
+        assertThat(response.productId.toInt()).isEqualTo(4)
+        assertThat(response.podStatus).isEqualTo(PodStatus.FILLED)
+        assertThat(response.lotNumber).isEqualTo(140117058L)
+        assertThat(response.podSequenceNumber).isEqualTo(2230645L)
+        assertThat(response.uniqueIdReceivedInCommand).isEqualTo(0xffffffffL)
+    }
+
+    @Test
+    fun `the answer to the pod id`() {
+        // The answer to "set unique id" with the id 00001091. It also comes with the pod id ffffffff.
+        val answer = Answer("ffffffff0c1d011b13881008340a50040a000104000403085a0442002209750000109102a8")
+
+        assertThat(answer.sequence).isEqualTo(3)
+        assertThat(answer.length).isEqualTo(answer.body.size)
+        val response = ResponseUtil.parseResponse(answer.body) as SetUniqueIdResponse
+        assertThat(response.messageLength.toInt()).isEqualTo(27)
+        assertThat(response.pulseVolumeInTenThousandthMicroLiter.toInt()).isEqualTo(5000)
+        assertThat(response.pumpRate.toInt()).isEqualTo(16)
+        assertThat(response.primePumpRate.toInt()).isEqualTo(8)
+        assertThat(response.numberOfEngagingClutchDrivePulses.toInt()).isEqualTo(52)
+        assertThat(response.numberOfPrimePulses.toInt()).isEqualTo(10)
+        assertThat(response.podExpirationTimeInHours.toInt()).isEqualTo(80)
+        assertThat(response.firmwareVersionMajor.toInt()).isEqualTo(4)
+        assertThat(response.firmwareVersionMinor.toInt()).isEqualTo(10)
+        assertThat(response.bleVersionMajor.toInt()).isEqualTo(1)
+        assertThat(response.bleVersionMinor.toInt()).isEqualTo(4)
+        assertThat(response.productId.toInt()).isEqualTo(4)
+        assertThat(response.podStatus).isEqualTo(PodStatus.UID_SET)
+        assertThat(response.lotNumber).isEqualTo(140117058L)
+        assertThat(response.podSequenceNumber).isEqualTo(2230645L)
+        assertThat(response.uniqueIdReceivedInCommand).isEqualTo(0x1091L)
+    }
+
+    @Test
+    fun `the status after the first alert setting, before priming`() {
+        // The answer to "program alerts" with the sequence number 4.
+        status("00001091140a1d0300002000000003ff813d").shows(
+            delivery = DeliveryStatus.SUSPENDED,
+            pod = PodStatus.UID_SET,
+            totalPulses = 0,
+            lastProgrammingSequence = 4,
+            bolusPulsesRemaining = 0,
+            minutes = 0
+        )
+    }
+
+    @Test
+    fun `the status at the start of priming`() {
+        // The answer to the priming bolus of 52 pulses (2.60 U), sequence number 8.
+        status("00001091240a1d4400004034000003ff0126").shows(
+            delivery = DeliveryStatus.PRIMING,
+            pod = PodStatus.ENGAGING_CLUTCH_DRIVE,
+            totalPulses = 0,
+            lastProgrammingSequence = 8,
+            bolusPulsesRemaining = 52,
+            minutes = 0
+        )
+    }
+
+    @Test
+    fun `the status after priming counts 46 pulses of the 52`() {
+        // The answer to "get status", 52 s after the priming bolus. The pod was asked for 52 pulses and counts 46.
+        status("000010912c0a1d0500174000000007ff81b5").shows(
+            delivery = DeliveryStatus.SUSPENDED,
+            pod = PodStatus.CLUTCH_DRIVE_ENGAGED,
+            totalPulses = 46,
+            lastProgrammingSequence = 8,
+            bolusPulsesRemaining = 0,
+            minutes = 1
+        )
+    }
+
+    @Test
+    fun `the status after the first basal program`() {
+        // The answer to "program basal", sequence number 12.
+        status("00001091340a1d1600176000000007ff03ae").shows(
+            delivery = DeliveryStatus.BASAL_ACTIVE,
+            pod = PodStatus.BASAL_PROGRAM_SET,
+            totalPulses = 46,
+            lastProgrammingSequence = 12,
+            bolusPulsesRemaining = 0,
+            minutes = 1
+        )
+    }
+
+    @Test
+    fun `the status at the start of the cannula insertion`() {
+        // The answer to the cannula bolus of 10 pulses (0.50 U), sequence number 0.
+        status("00001091040a1d570017000a000007ff0244").shows(
+            delivery = DeliveryStatus.BOLUS_AND_BASAL_ACTIVE,
+            pod = PodStatus.PRIMING,
+            totalPulses = 46,
+            lastProgrammingSequence = 0,
+            bolusPulsesRemaining = 10,
+            minutes = 1
+        )
+    }
+
+    @Test
+    fun `the status of the running pod after the activation`() {
+        // The answer to "get status", 10 s after the cannula bolus: all of its 10 pulses are counted.
+        status("000010910c0a1d18001c0000000007ff037e").shows(
+            delivery = DeliveryStatus.BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 56,
+            lastProgrammingSequence = 0,
+            bolusPulsesRemaining = 0,
+            minutes = 1
+        )
+    }
+
+    // ---- A running pod -------------------------------------------------------------------------------------------
+
+    @Test
+    fun `the status at the start of a bolus`() {
+        // The answer to a bolus of 23 pulses (1.15 U), sequence number 6.
+        status("000010911c0a1d58001c301700001bff0008").shows(
+            delivery = DeliveryStatus.BOLUS_AND_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 56,
+            lastProgrammingSequence = 6,
+            bolusPulsesRemaining = 23,
+            minutes = 6
+        )
+    }
+
+    @Test
+    fun `the status at the start of a temp basal`() {
+        // The answer to "program temp basal", sequence number 10.
+        status("000010912c0a1d280027d00000001fff82cb").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 79,
+            lastProgrammingSequence = 10,
+            bolusPulsesRemaining = 0,
+            minutes = 7
+        )
+    }
+
+    @Test
+    fun `the status at the start of a bolus during a temp basal`() {
+        // The answer to a bolus of 1 pulse (0.05 U), sequence number 12.
+        status("00001091340a1d680027e00100001fff01c9").shows(
+            delivery = DeliveryStatus.BOLUS_AND_TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 79,
+            lastProgrammingSequence = 12,
+            bolusPulsesRemaining = 1,
+            minutes = 7
+        )
+    }
+
+    @Test
+    fun `the status during a bolus with a temp basal`() {
+        // The answer to "get status" while a bolus runs: 29 of its pulses are not given yet. "Get status" does not move
+        // the sequence number of the last programming command: it is still the 12 of the bolus.
+        status("000010913c0a1d680033601d00008bff02d2").shows(
+            delivery = DeliveryStatus.BOLUS_AND_TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 102,
+            lastProgrammingSequence = 12,
+            bolusPulsesRemaining = 29,
+            minutes = 34
+        )
+    }
+
+    @Test
+    fun `the status after a bolus was stopped keeps the pulses that were not given`() {
+        // The answer to "stop delivery" of the bolus, sequence number 2. The temp basal runs on.
+        status("000010910c0a1d28002d101e000023ff81c6").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 90,
+            lastProgrammingSequence = 2,
+            bolusPulsesRemaining = 30,
+            minutes = 8
+        )
+    }
+
+    @Test
+    fun `the status of a suspended pod`() {
+        // The answer to "stop delivery" of all insulin, sequence number 8, sent before a new basal program. The 30
+        // pulses of the bolus that was stopped 12 minutes before are still reported.
+        status("00001091240a1d08002d401e000053ff8308").shows(
+            delivery = DeliveryStatus.SUSPENDED,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 90,
+            lastProgrammingSequence = 8,
+            bolusPulsesRemaining = 30,
+            minutes = 20
+        )
+    }
+
+    // ---- A test beep, 2026-12-09 ---------------------------------------------------------------------------------
+
+    @Test
+    fun `the status before a test beep has the sequence number of the temp basal`() {
+        // The answer to "get status" (sequence number 0), 14 minutes after a temp basal with the sequence number 14.
+        status("00001091040a1d2800d3f000001477ff8308").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 423,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 0,
+            minutes = 1309
+        )
+    }
+
+    @Test
+    fun `a test beep moves the sequence number of the last programming command`() {
+        // The answer to "program beeps" (0000109108061e040600000000aa), sequence number 2, sent 8 minutes after the
+        // status above. No other command was sent between the two. The temp basal runs on.
+        status("000010910c0a1d2800d49000001497ff8303").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 425,
+            lastProgrammingSequence = 2,
+            bolusPulsesRemaining = 0,
+            minutes = 1317
+        )
+    }
+
+    // ---- The envelope --------------------------------------------------------------------------------------------
+
+    @Test
+    fun `each answer has the number of its command plus one`() {
+        // The sequence number of the command, and the answer of the pod to it.
+        val commandsAndAnswers = listOf(
+            4 to "00001091140a1d0300002000000003ff813d",  // program alerts
+            8 to "00001091240a1d4400004034000003ff0126",  // priming bolus
+            10 to "000010912c0a1d0500174000000007ff81b5", // get status
+            12 to "00001091340a1d1600176000000007ff03ae", // program basal
+            0 to "00001091040a1d570017000a000007ff0244",  // cannula bolus
+            2 to "000010910c0a1d18001c0000000007ff037e",  // get status
+            14 to "000010913c0a1d680033601d00008bff02d2", // get status
+            2 to "000010910c0a1d2800d49000001497ff8303"   // program beeps
+        )
+
+        for ((commandSequence, hex) in commandsAndAnswers) {
+            assertThat(Answer(hex).sequence).isEqualTo((commandSequence + 1) and 0x0f)
+        }
+    }
+
+    private companion object {
+
+        const val HEADER_SIZE = 6
+        const val CRC_SIZE = 2
+    }
+}
