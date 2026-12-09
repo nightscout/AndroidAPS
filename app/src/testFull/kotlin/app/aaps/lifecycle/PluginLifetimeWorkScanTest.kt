@@ -321,6 +321,11 @@ class PluginLifetimeWorkScanTest {
                 "is deactivated, which does not ring. SAFE to abandon; the history then misses that one record. " +
                 "\"Announced\" is not stored, so the same fault can be written again after a restart."
         ),
+        "O5PumpPlugin.kt#updateAlerts" to Site(
+            1,
+            "Not a queue command and no pod talk: the O5 copy of OmnipodDashPumpPlugin#updateAlerts, the " +
+                "announcement of a fault found during a deactivation. SAFE to abandon."
+        ),
         "OmnipodErosPumpPlugin.kt#queueAcknowledgeAlertsCommand" to Site(
             1,
             "customCommand(CommandSilenceAlerts), result only logged. Silencing an alert is a pod write, but " +

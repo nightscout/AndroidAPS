@@ -93,7 +93,8 @@ every row.
 
 ## Step 1: alert kinds (decided 2026-12-08)
 
-This is the plan for step 1. No code is written yet. It follows the answers to questions 1-7 below, with the changes
+This is the plan for step 1. Parts 1 (the shared kinds and raiser), 2 (Dash) and 3 (Omnipod 5) are written, but
+not tested on a real pod yet. It follows the answers to questions 1-7 below, with the changes
 to answers 4 and 7 made on 2026-12-08 (written there). Question 6 is still checked on a real pod first.
 
 **Where.** One enum, `OmnipodAlertKind`, in `:pump:omnipod:common`, with the source `omnipod` (ids such as
@@ -112,13 +113,24 @@ to Omnipod 5. No new core interface is needed. Two catalogues with the same ids 
 
 Source: `AlarmType`, grouped by `pdmFaultCategory`. All are a CONDITION, raised while the status shows the fault and
 resolved when the pod is deactivated or discarded. All are `NOW`, so protected. There is no silence action: a pod in
-fault alarms until it is deactivated. The text has the fault code, as the card has today.
+fault alarms until it is deactivated.
+
+The alert of a fault is in the words of the user's own device (decided 2026-12-09): each driver gives the title and
+text of each fault group (`PodFaultTexts`), the Dash PDM words for Dash and the Omnipod 5 app words for Omnipod 5.
+They differ, for example "Occlusion Detected" and "Blockage detected". The user then sees the names they know, and the
+words Insulet support uses. The text ends with the PDM Ref code. The overview row "PDM Notification" uses the same
+strings. An occlusion has the same text as the other faults: the device's "Check your BG" is left out, because AAPS
+reads the CGM all the time (decided 2026-12-09). The other change from the device: AAPS never sets any pod alert to
+auto-off (every `AlertConfiguration` that Dash and Omnipod 5 send has `autoOff = false`), so the faults
+`ALARM_ALERT0` to `ALARM_ALERT7` are not expected, and the PDM text for them ("not communicated in the last 4 hours")
+is not the cause under AAPS. Their title keeps only the device's name ("Pod stopped (Auto-Off)"). The table below
+has the neutral title of each kind, for the alert settings, where one name must fit both drivers.
 
 | Kind | Fault group | Title |
 |---|---|---|
-| `OCCLUSION` | `ALARM_OCCLUDED` | new: "Occlusion: insulin flow is blocked" |
+| `OCCLUSION` | `ALARM_OCCLUDED` | new: "Occlusion (blockage) detected" |
 | `EMPTY_RESERVOIR` | `ALARM_EMPTY_RESERVOIR` | new: "Pod reservoir is empty" |
-| `POD_EXPIRED` | `ALARM_PUMP_EXPIRED` | new: "Pod has expired and stopped" |
+| `POD_EXPIRED` | `ALARM_PUMP_EXPIRED` | new: "Pod expired" |
 | `POD_SHUT_OFF` | `ALARM_ALERT0` to `ALARM_ALERT7` (PDM group AUTO_OFF) | new: "Pod stopped: an alert was not answered" |
 | `POD_ERROR` | all other codes | new: "Pod error" |
 
@@ -180,6 +192,17 @@ is gone. The action is `CommandSilenceAlerts` through the queue, for that slot o
   `DELIVERY_NOT_CONFIRMED`, not this kind. If a suspend button is ever shown to the user, this rule must be looked at
   again: a stop the user chose would then ring at once. Not known yet: whether `SUSPEND_ENDED` beeps again after a
   silence while the pod is still suspended. Check it in the real-pod test of question 6.
+- **No new alert during a deactivation** (decided 2026-12-09). While a `CommandDeactivatePod` waits in the queue or
+  runs, the user is already changing the pod, so what the pod reports then is no news. Dash has done this since 2021:
+  no fault card while a deactivation is in the queue (Andrei Vereha, `88b4830a0c`).
+  - No new pod alert is raised then: no fault, no slot and no `DELIVERY_SUSPENDED`.
+  - An alert that already rang before the deactivation stays until the pod is gone.
+  - A fault that is first found during the deactivation does not ring, but the driver writes one announcement with
+    the fault text and its ref, once per pod. The alert core writes the announcement only for an alert that rings,
+    and this record tells why insulin stopped before the pod change. It also keeps a pattern of faults (for example
+    repeated occlusions) visible, and the ref is needed to report a fault to Insulet.
+  - Known limit: if the app stops during the deactivation, the same fault can get a second announcement after the
+    restart. "Announced" is not stored.
 - **Delivery not confirmed** replaces the cards `OMNIPOD_UNCERTAIN_SMB` and `OMNIPOD_TBR_ALERTS`, and the suspend and
   resume use of `FAILED_UPDATE_PROFILE`. It is resolved when the next status read settles the command (D7). If the
   command did not happen, the user is told what happened (D8). "Setting the basal profile might have failed" raises
@@ -187,6 +210,11 @@ is gone. The action is `CommandSilenceAlerts` through the queue, for that slot o
 - **Time difference** is raised only when the pod time is wrong and the update of the pod time failed
   (`PUMP_TIMEZONE_UPDATE_FAILED`). It is resolved when an update works. So a change of daylight saving time does not
   ring at night.
+- **Omnipod 5: activation time exceeded.** A pod that was not set up in time stops without a fault code (no
+  `alarmType`). It rings as `POD_ERROR`, "Pod Error", without a ref. A pod in alarm whose fault page (status page 2)
+  cannot be read rings as `POD_ERROR` too, and becomes its own kind once the page is read.
+- **Removed card id:** `FAILED_UPDATE_PROFILE` is no longer used after part 3 and is removed from `NotificationId`.
+  `OMNIPOD_POD_FAULT`, `OMNIPOD_UNCERTAIN_SMB`, `OMNIPOD_POD_SUSPENDED` and `OMNIPOD_TBR_ALERTS` stay for Eros.
 - **Plain cards stay cards:** `OMNIPOD_POD_NOT_ATTACHED` (no active pod) and `TIME_OR_TIMEZONE_CHANGE`.
 - **Dash `showErrorDialog`.** The "bolus delivery status uncertain" call becomes `DELIVERY_NOT_CONFIRMED`. The two
   "temp basal out of sync" calls in `verifyPumpState` raise no alert: the driver already corrects the state, so they
@@ -240,7 +268,7 @@ only. The two "temp basal out of sync" calls write an announcement, because the 
 | S7 (4) | exist | exist | |
 | S8 (3) | `@Ignore`: a pod has no buttons, no clock and no history | the same | |
 | S9 `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` | exist. The check is stricter now: the card must have a sound. | the same | |
-| S9 `anOcclusionIsARingingAlert` | `@Ignore`: not pump alerts yet (A1). Remove it in step 1. | the same | |
+| S9 `anOcclusionIsARingingAlert` | The `@Ignore` is removed in step 1 (parts 2 and 3); not run yet | the same | |
 | S10 `appKilledDuringABolus` | exists | exists | |
 | S11 | none | `aPairingWhoseKeyGivesNoSessionIsMadeAgain`, `aProfileWriteBetweenTheActivationStepsDoesNotReachThePod` | |
 

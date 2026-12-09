@@ -283,12 +283,6 @@ interface O5PodStateManager {
     val podStatusWhenAlarmOccurred: PodStatus?
     val rssi: Short?
 
-    /** True after recording the current fault or activation timeout with [PumpSync.insertAnnouncement].
-     *  An unread fault stays pending so a later status check can record its code and reference.
-     *  Set by `O5PumpPlugin.checkPodFault`, called from its stopped-pod handling.
-     *  Mirrors `OmnipodDashPodStateManager.alarmSynced`; reset only via [reset] (a new pod pairing). */
-    var alarmSynced: Boolean
-
 
     /** Wall-clock epoch millis the pod was activated, computed from status page 5's
      *  date fields - unlike [minutesSinceActivation], this survives across app
@@ -495,7 +489,6 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         private set
     @Volatile override var rssi: Short? = null
         private set
-    @Volatile override var alarmSynced: Boolean = false
 
     @Volatile override var podActivatedAt: Long? = null
         private set
@@ -677,7 +670,6 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         occlusionAlarm = null
         podStatusWhenAlarmOccurred = null
         rssi = null
-        alarmSynced = false
         podActivatedAt = null
         triggeredAlertTimes = null
         suspendAlertsEnabled = true

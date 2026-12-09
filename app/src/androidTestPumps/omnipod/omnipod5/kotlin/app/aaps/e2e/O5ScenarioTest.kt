@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.emulator.OmnipodEmulatorTransport
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Ignore
@@ -35,11 +36,6 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
     @Ignore("A pod has no clock and no history: it reports only minutes since its activation and pulses")
     @Test
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
-    }
-
-    @Ignore("Acceptance A1: Omnipod 5 alarms are not pump alerts yet; it moves with acceptance v2")
-    @Test
-    override fun anOcclusionIsARingingAlert() {
     }
 
     /**
@@ -94,9 +90,9 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("basal program of the pod between the two activation steps").that(basalBetweenTheSteps).isNull()
         assertWithMessage("status read").that(scenario.readStatus().success).isTrue()
         scenario.checkStatusShown()
-        // A failed profile write is an alert of the queue now; the driver's own "might have failed" is still a card.
+        // A failed profile write is an alert of the queue; a write the pod did not confirm is a pump alert of the driver.
         scenario.checkNoAlarm(CoreAlert.PROFILE_UPDATE_FAILED)
-        scenario.checkNoCard(NotificationId.FAILED_UPDATE_PROFILE)
+        scenario.checkNoAlarm(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
         scenario.checkNoCard(NotificationId.WRONG_PUMP_DATA)
     }
 
