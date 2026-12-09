@@ -350,6 +350,7 @@ nsclient_control_signing_private_enc|StringNonKey|false
 nsclient_control_signing_public|StringNonKey|false
 nsclient_sync_change_notice_shown|BooleanNonKey|true
 nsclient_token|StringKey|true
+nsclient_version_warned_at|LongNonKey|false
 nsclientinternal_api_secret|StringKey|true
 nsclientinternal_url|StringKey|true
 oh_charging_only|BooleanKey|true
