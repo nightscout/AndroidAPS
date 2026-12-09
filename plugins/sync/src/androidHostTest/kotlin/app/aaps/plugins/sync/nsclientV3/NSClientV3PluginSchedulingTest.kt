@@ -145,7 +145,7 @@ class NSClientV3PluginSchedulingTest : TestBaseWithProfile() {
     fun `after the first load a round runs only while the websocket is down`() = runTest {
         whenever(nsLoadExecutor.isRunning).thenReturn(false)
         // Client control on, so this master needs a websocket.
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(nsConnection.supportsWebsocket).thenReturn(true)
         sut.initialLoadFinished = true
 
@@ -162,7 +162,7 @@ class NSClientV3PluginSchedulingTest : TestBaseWithProfile() {
     @Test
     fun `after the first load a round runs when no websocket is needed`() = runTest {
         whenever(nsLoadExecutor.isRunning).thenReturn(false)
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         whenever(nsConnection.supportsWebsocket).thenReturn(true)
         // A socket left connected must not stop the poll.
         socketConnected.value = true

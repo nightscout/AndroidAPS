@@ -526,7 +526,6 @@ class PreferencesImpl(
                 BooleanKey.NsClientLogAppStart                     -> config.APS
                 BooleanKey.NsClientCreateAnnouncementsFromErrors   -> config.APS
                 BooleanKey.NsClientCreateAnnouncementsFromCarbsReq -> config.APS
-                BooleanKey.HardenedMode                            -> simpleMode // client control on by default in simple mode, opt-in otherwise
                 else                                               -> error("Unsupported default value calculation")
             }
         else key.defaultValue

@@ -59,7 +59,7 @@ class SocketNsConnectionTest : TestBaseWithProfile() {
         // Everything `start` checks before it builds a socket, set so it gets that far.
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("https://ns.example.com")
         // Client control on, so this master needs a websocket.
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
@@ -130,7 +130,7 @@ class SocketNsConnectionTest : TestBaseWithProfile() {
     /** A master without client control, and with another BG source, polls instead of holding a socket. */
     @Test
     fun `no socket is made when no websocket is needed`() {
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
 
         sut.start("TEST")
 

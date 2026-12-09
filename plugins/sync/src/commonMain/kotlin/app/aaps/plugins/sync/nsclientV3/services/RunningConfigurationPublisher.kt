@@ -203,7 +203,7 @@ class RunningConfigurationPublisher(
             .filter { it.state == ClientState.Active }
         // kotlinx JsonObject is immutable, so the doc is rebuilt instead of edited in place: the original
         // keys in their original order, and authorizedClients appended last. The client-control switch
-        // travels in syncedPrefs like every other cold key; nothing here changes it. Hardened mode keeps
+        // travels in syncedPrefs like every other cold key; nothing here changes it. The master keeps
         // the WebSocket on while the switch is on, so "on" always means the master can serve commands.
         val payload = buildJsonObject {
             base.forEach { (key, value) -> put(key, value) }

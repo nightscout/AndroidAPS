@@ -143,10 +143,8 @@ class RunningConfigurationImpl(
     // COMPUTED default (calculatedDefaultValue) when unset, but WITHOUT simple-mode presentation forcing.
     // Rationale: simple-mode / defaultedBySM is a per-device presentation choice, so the underlying user setting
     // must travel and each device re-applies its own mode logic on read — hence NOT the full effective getter.
-    // But a plain raw read would publish the literal default for computed-default keys (HardenedMode,
-    // AutosensPeriod, …), mis-telling clients the master's operative value; forSync uses the computed default instead.
-    // The client-control switch (HardenedMode) follows the same rule: simple mode is synced too, so the client
-    // applies the same simple-mode forcing and gets the master's answer.
+    // But a plain raw read would publish the literal default for computed-default keys
+    // (AutosensPeriod, …), mis-telling clients the master's operative value; forSync uses the computed default instead.
     // Every value here is written as a JSON *string*, including numbers and booleans. That is the
     // existing wire format and the client parses it back that way, so it is kept as is.
     private fun buildSyncedPrefs(): JsonObject = buildJsonObject {

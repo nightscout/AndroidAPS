@@ -150,9 +150,9 @@ internal class ClientControlReceiverTest {
         storage.clear()
         storage[StringNonKey.SceneDefinitions.key] = "[]"
         whenever(preferences.get(StringNonKey.NsClientControlAuthorizedClients)).thenAnswer { stored }
-        // Client control ON by default — the receiver gates on hardened mode (on the master it is the switch) and
-        // rejects commands when it is off; see the controlOff tests.
-        whenever(preferences.hardenedMode).thenReturn(true)
+        // Client control ON in these tests — the receiver gates on the switch and rejects commands when it is off;
+        // see the controlOff tests.
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(preferences.get(StringNonKey.SceneDefinitions)).thenAnswer {
             storage[StringNonKey.SceneDefinitions.key] ?: "[]"
         }
@@ -419,29 +419,6 @@ internal class ClientControlReceiverTest {
         sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, forged)
 
         assertThat(authorizedRepository.current(now).single { it.clientId == clientId }.nsSubject).isNull()
-    }
-
-    @Test
-    fun pairingStoresTheClientControlSwitchWhenItIsNotStored() = runTest {
-        // Unset, the switch is on only in simple mode. Storing the value in use at pairing keeps client
-        // control on when the user leaves simple mode later.
-        val (clientId, secret) = pair()
-        whenever(preferences.getIfExists(BooleanKey.HardenedMode)).thenReturn(null)
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(true)
-
-        sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, wrap(envelope(clientId, secret, counter = 1L)))
-
-        verify(preferences).put(BooleanKey.HardenedMode, true)
-    }
-
-    @Test
-    fun pairingKeepsAStoredClientControlSwitch() = runTest {
-        val (clientId, secret) = pair()
-        whenever(preferences.getIfExists(BooleanKey.HardenedMode)).thenReturn(false)
-
-        sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, wrap(envelope(clientId, secret, counter = 1L)))
-
-        verify(preferences, never()).put(eq(BooleanKey.HardenedMode), any<Boolean>())
     }
 
     @Test
@@ -980,7 +957,7 @@ internal class ClientControlReceiverTest {
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
         // Master turned client control OFF → reject cleanly with a signed ACK (NOT a silent drop, which would
         // time the client out into a false "master offline" alarm) and do NOT execute the command.
-        whenever(preferences.hardenedMode).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         val acks = captureAcks(clientId)
         val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}bolus_commit_$clientId"
 
@@ -996,7 +973,7 @@ internal class ClientControlReceiverTest {
     fun controlOffStillAnswersLiveness() = runTest {
         val (clientId, secret) = pair()
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
-        whenever(preferences.hardenedMode).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         val acks = captureAcks(clientId)
         val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}ping_$clientId"
 

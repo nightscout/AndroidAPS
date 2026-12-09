@@ -237,24 +237,21 @@ enum class BooleanKey(
     NsClientCreateAnnouncementsFromErrors("ns_create_announcements_from_errors", false, KeysStrings.pref_title_ns_create_announcements_from_errors, calculatedDefaultValue = true, showInNsClientMode = false),
     NsClientCreateAnnouncementsFromCarbsReq("ns_create_announcements_from_carbs_req", false, KeysStrings.pref_title_ns_create_announcements_from_carbs_req, calculatedDefaultValue = true, showInNsClientMode = false),
     NsClientSlowSync("ns_sync_slow", false, KeysStrings.pref_title_ns_slow_sync),
-    // The master's "allow client control" switch, and with it hardened mode (see Preferences.hardenedMode).
-    // The stored name is still ns_allow_client_control, so stored values, the sync wire and older clients do not change.
-    HardenedMode(
+    // The master's "Allow client control" switch: off, the master takes no commands from paired clients.
+    // Off by default, also in simple mode: while it is on, the master keeps a WebSocket to Nightscout open
+    // (NSClientV3Plugin.websocketNeeded), which uses battery. 4.0 turned it on in simple mode but stored the
+    // value when a client was paired, so a master with paired clients keeps it on.
+    AllowClientControl(
         "ns_allow_client_control", false,
         KeysStrings.pref_title_ns_allow_client_control, KeysStrings.pref_summary_ns_allow_client_control,
-        // The rich stop/allow-communication switch lives on the Authorized clients screen; it is ALSO exposed in a
-        // "Remote control" category on the NSCv3 settings screen (NSClientV3Plugin.getPreferenceScreenContent) so it
-        // is reachable from search. Default OFF, but ON in simple mode (resolved in PreferencesImpl.calculatedDefaultValue).
-        // Simple mode forces it on (defaultedBySM), so the switch is hidden there. Hidden on a client.
-        calculatedDefaultValue = true, defaultedBySM = true, showInNsClientMode = false,
-        // Hide the single-item "Remote control" parent category with the toggle (simple mode, a client),
-        // so the category never shows empty. On the master this switch also turns the WebSocket on
-        // (NSClientV3Plugin.websocketNeeded).
+        // The rich switch lives on the Authorized clients screen; it is ALSO in a "Remote control" category on the
+        // NSCv3 settings screen (NSClientV3Plugin.getPreferenceScreenContent), so search finds it. Hidden on a client.
+        showInNsClientMode = false,
+        // Hide the single-item "Remote control" parent category with the toggle on a client, so the category never
+        // shows empty.
         hideParentScreenIfHidden = true,
         // Synced master→client (MasterOnly — the client mirrors, never pushes back) so a paired client knows
-        // whether the master is accepting commands and can gate its UI. Published like every other cold key:
-        // the stored value, else the computed default. Simple mode is synced too, so the client applies the same
-        // simple-mode rule and gets the same answer as the master.
+        // whether the master is accepting commands and can gate its UI.
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.MasterOnly)
     ),
     OpenHumansWifiOnly("oh_wifi_only", true, KeysStrings.pref_title_openhumans_wifi_only),

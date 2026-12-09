@@ -27,6 +27,7 @@ import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongComposedKey
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
 import app.aaps.core.keys.interfaces.ClientRole
@@ -77,8 +78,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * Master-side receiver for inbound client-control envelopes.
  *
  * One entry point feeds the verify-and-ack pipeline: [onSettingsDocChanged], called from the WS
- * create/update listener with the doc already in hand. There is no polling path: client control is
- * on only in hardened mode, and hardened mode keeps the WebSocket on.
+ * create/update listener with the doc already in hand. There is no polling path: while client control
+ * is on, the master keeps the WebSocket on (`NSClientV3Plugin.websocketNeeded`).
  *
  * Replay protection sits between parse and dispatch, in this order:
  * 1. HMAC signature against the stored secret for the envelope's clientId
@@ -365,13 +366,13 @@ class ClientControlReceiver(
         // typically. Treat it the same as an unknown type: advance the counter so the next
         // envelope can be processed.
         val message = runCatching { json.decodeFromString(ClientControlMessage.serializer(), envelope.payload) }.getOrNull()
-        // Master policy gate: when client control is off (hardened mode off — on the master it is the switch, and
-        // while it is on the WebSocket is kept on too), reject mutating commands cleanly (signed Done/Failed ACK)
+        // Master policy gate: when client control is off (the switch; while it is on, the WebSocket is kept on
+        // too), reject mutating commands cleanly (signed Done/Failed ACK)
         // instead of silently dropping them — a silent drop times the client out → Unconfirmed → a false "master
         // offline" alarm in the toggle-propagation race window. Exempts Hello (pairing must still work while disabled)
         // and Ping (a liveness probe). Placed BEFORE the Hello branch so that branch stays adjacent to (and keeps
         // exhaustive) the when(message) below. Consume the counter like expiry.
-        if (message !is ClientControlMessage.Hello && message !is ClientControlMessage.Ping && !preferences.hardenedMode) {
+        if (message !is ClientControlMessage.Hello && message !is ClientControlMessage.Ping && !preferences.get(BooleanKey.AllowClientControl)) {
             authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
             nsClientRepository.addLog("◄ CLIENTCTL", "control disabled, rejecting ${envelope.type} from ${entry.name}")
             aapsLogger.warn(LTag.NSCLIENT, "ClientControl: $identifier rejected — client control disabled on master")
@@ -478,8 +479,6 @@ class ClientControlReceiver(
         when (entry.state) {
             ClientState.Pending -> {
                 authorizedRepository.markActive(entry.clientId, envelope.counter, now)
-                // Keep client control as it is now, also after leaving simple mode later.
-                preferences.storeClientControlSwitchIfUnset()
                 // Pair-complete: drop the wrapped offer doc so the brute-force window closes the moment
                 // the secret is no longer needed for fetching. Without this, the offer would linger up
                 // to pairExpiresAt giving an attacker the full window even though pairing already

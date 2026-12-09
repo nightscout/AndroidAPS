@@ -45,7 +45,6 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.observeEffective
 import app.aaps.core.keys.interfaces.withNote
 import app.aaps.core.nssdk.NSAndroidClientImpl
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
@@ -62,7 +61,6 @@ import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlReceiver
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlRoundTrip
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.PreferencesClientPublisher
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.storeClientControlSwitchIfUnset
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientComposeContent
 import app.aaps.plugins.sync.nsclientV3.extensions.toNSBolus
 import app.aaps.plugins.sync.nsclientV3.extensions.toNSBolusWizard
@@ -285,12 +283,8 @@ class NSClientV3Plugin(
         scope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
         runningConfigurationPublisher.start(scope)
         preferencesClientPublisher.start(scope)
-        // A one-time convenience: if it fails, log it and go on - it must never stop the plugin from starting.
-        if (!config.AAPSCLIENT) scope.launch {
-            runCatching { storeClientControlSwitchForPairedClients() }
-                .onFailure { aapsLogger.error(LTag.NSCLIENT, "Storing the client-control switch failed: ${it.message}", it) }
-        }
-        // The client-control secrets move to the new key (#5674). Like the line above, it must never stop the start.
+        // The client-control secrets move to the new key (#5674). If it fails, log it and go on - it must never stop
+        // the plugin from starting.
         scope.launch {
             runCatching { clientControlKeyMigration.run() }
                 .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl: moving the secrets to the new key failed: ${it.message}", it) }
@@ -412,16 +406,6 @@ class NSClientV3Plugin(
     }
 
     /**
-     * Master: clients paired before the switch was stored at pairing get it stored now, once
-     * (see [storeClientControlSwitchIfUnset]). After that the switch is stored and this does nothing.
-     */
-    @VisibleForTesting
-    internal suspend fun storeClientControlSwitchForPairedClients() {
-        if (authorizedClientsRepository.current(dateUtil.now()).any { it.state == ClientState.Active })
-            preferences.storeClientControlSwitchIfUnset()
-    }
-
-    /**
      * Whether this phone keeps a WebSocket to Nightscout.
      *
      * A client always does: Nightscout is its BG source, and it should show new data at once. A master only
@@ -432,12 +416,12 @@ class NSClientV3Plugin(
      * so a master gets them only in these cases.
      */
     val websocketNeeded: Boolean
-        get() = config.AAPSCLIENT || preferences.get(BooleanKey.HardenedMode) || nsClientSource.isEnabled()
+        get() = config.AAPSCLIENT || preferences.get(BooleanKey.AllowClientControl) || nsClientSource.isEnabled()
 
-    /** [websocketNeeded] now, and again after each change of what it is made of: the switch, simple mode and the BG source. */
+    /** [websocketNeeded] now, and again after each change of what it is made of: the switch and the BG source. */
     private fun observeWebsocketNeeded(): Flow<Boolean> =
         combine(
-            preferences.observeEffective(BooleanKey.HardenedMode),
+            preferences.observe(BooleanKey.AllowClientControl),
             rxBus.toFlow(EventConfigBuilderChange::class).map { }.onStart { emit(Unit) }
         ) { _, _ -> websocketNeeded }
             .distinctUntilChanged()
@@ -660,10 +644,9 @@ class NSClientV3Plugin(
             _lastMasterSignalAt.freshness(thresholdMs = heartbeatStaleMs, scope = reachableScope, tickMs = heartbeatTickMs, pristine = false, now = dateUtil::now),
             preferences.observe(StringNonKey.NsClientControlClientId).map { it.isNotEmpty() },
             orphanDetector.authorized,
-            // Master's "allow client control" switch, synced master→client. Read with the same rule the master
-            // uses (simple mode forces it on; simple mode is synced too), so both phones get the same answer.
+            // Master's "allow client control" switch, synced master→client.
             // Off ⇒ master rejects commands, so block fast here instead.
-            preferences.observeEffective(BooleanKey.HardenedMode)
+            preferences.observe(BooleanKey.AllowClientControl)
         ) { ws, fresh, paired, authorized, controlAllowed ->
             val reachable = ws && fresh && paired && authorized && controlAllowed
             // Diagnostic (lazy — string built only when NSCLIENT logging is on): shows WHICH term gates.
@@ -696,7 +679,7 @@ class NSClientV3Plugin(
         if (!config.AAPSCLIENT) MutableStateFlow(true).asStateFlow()
         else combine(
             preferences.observe(StringNonKey.NsClientControlClientId).map { it.isNotEmpty() },
-            preferences.observeEffective(BooleanKey.HardenedMode)
+            preferences.observe(BooleanKey.AllowClientControl)
         ) { paired, control -> !paired || control }
             .stateIn(reachableScope, SharingStarted.WhileSubscribed(5000), true)
 
@@ -1317,7 +1300,7 @@ class NSClientV3Plugin(
                 key = "ns_client_remote_control",
                 title = SyncStrings.ns_remote_control_options,
                 items = listOf(
-                    BooleanKey.HardenedMode
+                    BooleanKey.AllowClientControl
                 )
             ),
             PreferenceSubScreenDef(

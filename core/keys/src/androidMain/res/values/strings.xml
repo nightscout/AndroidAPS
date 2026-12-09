@@ -113,7 +113,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Create announcements from carbs required</string>
     <string name="pref_title_ns_slow_sync">Use slow sync</string>
     <string name="pref_title_ns_allow_client_control">Allow client control</string>
-    <string name="pref_summary_ns_allow_client_control">Let paired client devices send signed commands (e.g. start/stop scenes) over Nightscout. This keeps a WebSocket connection to Nightscout open.</string>
+    <string name="pref_summary_ns_allow_client_control">Let paired clients send signed commands over Nightscout. Turn it off to stop them without removing them. While it is on, this phone keeps a WebSocket connection to Nightscout open, which uses more battery.</string>
 
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">WiFi only</string>

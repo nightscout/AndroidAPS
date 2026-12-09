@@ -55,8 +55,8 @@ import org.mockito.kotlin.whenever
  * What the master writes into the cold running-config doc.
  *
  * The client-control switch used to be rewritten here (published as off while the WebSocket was
- * off). Hardened mode keeps the WebSocket on while the switch is on, so the switch now travels as it
- * is, like every other cold key, and the client applies the same rule to it as the master.
+ * off). The master keeps the WebSocket on while the switch is on, so the switch now travels as it
+ * is, like every other cold key.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunningConfigurationPublisherTest {
@@ -67,7 +67,7 @@ class RunningConfigurationPublisherTest {
     private val authorizedRepository = mock<AuthorizedClientsRepository>()
 
     private val syncedPrefs = buildJsonObject {
-        put(BooleanKey.HardenedMode.key, "true")
+        put(BooleanKey.AllowClientControl.key, "true")
         put(BooleanKey.GeneralSimpleMode.key, "false")
     }
 

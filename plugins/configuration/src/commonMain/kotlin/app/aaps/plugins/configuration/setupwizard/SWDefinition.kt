@@ -234,7 +234,7 @@ class SWDefinition(
                     .action { onOpenAuthorizedClients?.invoke() }
             )
             .add(swBreakProvider())
-            .add(swInfoTextProvider().label(CoreUiStrings.hardened_mode_info))
+            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_master_ns_info))
 
     // Client side, before Nightscout: the master can show a QR code with the Nightscout address and the client's own
     // token, and the pairing too. One scan does this step and the next two, so a used code finishes the wizard

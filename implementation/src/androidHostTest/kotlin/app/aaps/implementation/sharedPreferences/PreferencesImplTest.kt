@@ -5,14 +5,8 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.AppPlatform
-import app.aaps.core.keys.interfaces.observeEffective
-import app.aaps.core.keys.interfaces.observeHardenedMode
 import app.aaps.implementation.maintenance.migration.FileKeyValueStore
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -20,11 +14,10 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /**
- * [PreferencesImpl] as the rest of the app reads it: engineering mode, simple mode and hardened mode
- * (`Preferences.hardenedMode`). These tests run the real store, so they check the value the rest of the
+ * [PreferencesImpl] as the rest of the app reads it: engineering mode, observers and the client-control switch.
+ * These tests run the real store, so they check the value the rest of the
  * app reads, not a stub of it.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class PreferencesImplTest {
 
     private fun preferences(client: Boolean): PreferencesImpl {
@@ -68,103 +61,40 @@ class PreferencesImplTest {
         assertThat(observed.value).isEqualTo(StringNonKey.ActivePumpSerialNumber.defaultValue)
     }
 
+    /**
+     * The master's client-control switch is off until the user turns it on, also in simple mode: while it is on,
+     * the master keeps a WebSocket to Nightscout open. 4.0 turned it on in simple mode.
+     */
     @Test
-    fun `on a master hardened mode is the switch`() {
-        val prefs = preferences(client = false)
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-
-        prefs.put(BooleanKey.HardenedMode, true)
-        assertThat(prefs.hardenedMode).isTrue()
-
-        prefs.put(BooleanKey.HardenedMode, false)
-        assertThat(prefs.hardenedMode).isFalse()
-    }
-
-    @Test
-    fun `simple mode turns hardened mode on, even over a stored off`() {
-        val prefs = preferences(client = false)
-        prefs.put(BooleanKey.HardenedMode, false)
-        prefs.put(BooleanKey.GeneralSimpleMode, true)
-
-        assertThat(prefs.get(BooleanKey.HardenedMode)).isTrue()
-        assertThat(prefs.hardenedMode).isTrue()
-    }
-
-    @Test
-    fun `the published value of the switch is the stored one, so the client can apply simple mode itself`() {
+    fun `client control is off by default, also in simple mode`() {
         val prefs = preferences(client = false)
         prefs.put(BooleanKey.GeneralSimpleMode, true)
-        prefs.put(BooleanKey.HardenedMode, false)
+        assertThat(prefs.get(BooleanKey.AllowClientControl)).isFalse()
 
-        assertThat(prefs.get(BooleanKey.HardenedMode, forSync = true)).isFalse()
+        prefs.put(BooleanKey.GeneralSimpleMode, false)
+        assertThat(prefs.get(BooleanKey.AllowClientControl)).isFalse()
     }
 
+    /** A master with paired clients has the switch stored (4.0 stored it at pairing), so the update keeps it on. */
     @Test
-    fun `an unset switch is published as on in simple mode and off outside it`() {
+    fun `a stored on stays on, in simple mode too`() {
+        val prefs = preferences(client = false)
+        prefs.put(BooleanKey.AllowClientControl, true)
+
+        prefs.put(BooleanKey.GeneralSimpleMode, true)
+        assertThat(prefs.get(BooleanKey.AllowClientControl)).isTrue()
+        prefs.put(BooleanKey.GeneralSimpleMode, false)
+        assertThat(prefs.get(BooleanKey.AllowClientControl)).isTrue()
+    }
+
+    /** The client reads the master's switch as it is published: the stored value, and off when nothing is stored. */
+    @Test
+    fun `the published value of the switch is the stored one, else off`() {
         val prefs = preferences(client = false)
         prefs.put(BooleanKey.GeneralSimpleMode, true)
-        assertThat(prefs.get(BooleanKey.HardenedMode, forSync = true)).isTrue()
+        assertThat(prefs.get(BooleanKey.AllowClientControl, forSync = true)).isFalse()
 
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-        assertThat(prefs.get(BooleanKey.HardenedMode, forSync = true)).isFalse()
-    }
-
-    @Test
-    fun `a paired client follows the master's switch`() {
-        val prefs = preferences(client = true)
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-        prefs.put(StringNonKey.NsClientControlClientId, "client-1")
-        prefs.putRemote(BooleanKey.HardenedMode, true, 1L)
-
-        assertThat(prefs.hardenedMode).isTrue()
-    }
-
-    @Test
-    fun `an unpaired client is a viewer, not in hardened mode`() {
-        val prefs = preferences(client = true)
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-        prefs.putRemote(BooleanKey.HardenedMode, true, 1L)
-
-        assertThat(prefs.hardenedMode).isFalse()
-    }
-
-    @Test
-    fun `simple mode does not put an unpaired client in hardened mode`() {
-        val prefs = preferences(client = true)
-        prefs.put(BooleanKey.GeneralSimpleMode, true)
-
-        assertThat(prefs.hardenedMode).isFalse()
-    }
-
-    @Test
-    fun `observeEffective follows a change that comes from simple mode, which observe alone misses`() = runTest {
-        val prefs = preferences(client = false)
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-        prefs.put(BooleanKey.HardenedMode, false)
-        val values = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            prefs.observeEffective(BooleanKey.HardenedMode).collect { values += it }
-        }
-
-        prefs.put(BooleanKey.GeneralSimpleMode, true)
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-
-        assertThat(values).containsExactly(false, true, false).inOrder()
-    }
-
-    @Test
-    fun `observeHardenedMode on a client follows the pairing`() = runTest {
-        val prefs = preferences(client = true)
-        prefs.put(BooleanKey.GeneralSimpleMode, false)
-        prefs.putRemote(BooleanKey.HardenedMode, true, 1L)
-        val values = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            prefs.observeHardenedMode().collect { values += it }
-        }
-
-        prefs.put(StringNonKey.NsClientControlClientId, "client-1")
-        prefs.put(StringNonKey.NsClientControlClientId, "")
-
-        assertThat(values).containsExactly(false, true, false).inOrder()
+        prefs.put(BooleanKey.AllowClientControl, true)
+        assertThat(prefs.get(BooleanKey.AllowClientControl, forSync = true)).isTrue()
     }
 }
