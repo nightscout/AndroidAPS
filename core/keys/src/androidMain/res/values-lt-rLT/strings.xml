@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Nepaisyti netrukdymo režimo</string>
     <string name="pref_summary_alert_override_dnd">Įjungta: aliarmai skamba, net kai telefonas nutildytas arba įjungtas netrukdymo režimas. Išjungta: tada aliarmai neskamba. Netrukdymo režimu jie tik vibruoja.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Įkelti glikemijos duomenis į NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Įrašyti jutiklio pakeitimą</string>
     <string name="pref_summary_bg_source_create_sensor_change">Pakeitus jutiklį sukurti terapijos įrašą.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Įkelti pompos būseną į NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Įkelti duomenis į NS</string>
-    <string name="pref_summary_ns_upload_data">Įkelti terapijos įrašus, laikinas bazes ir kitus duomenis į Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Gauti NGJ duomenis iš NS</string>
-    <string name="pref_summary_ns_receive_cgm">Priimti CGM rodmenis iš Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Gauti profilius iš NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Priimti profilių saugyklos naujinius iš Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Gauti laikinus tikslus iš NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Priimti laikinų tikslų pakeitimus iš Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Gauti profilio keitimus iš NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Priimti profilio keitimo įvykius iš Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Gauti insulino duomenis iš NS</string>
-    <string name="pref_summary_ns_receive_insulin">Priimti insulino įrašus iš Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Gauti angliavandenių duomenis iš NS</string>
-    <string name="pref_summary_ns_receive_carbs">Priimti angliavandenių įrašus iš Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Gauti terapijos įrašus iš NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Priimti terapijos įrašus iš Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Gauti veikimo režimą iš NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Priimti veikimo režimo pakeitimus iš Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Gauti laikinas bazes/ištęstus bolusus iš NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Priimti laikinas bazes/ištęstus bolusus iš Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS įspėjimai</string>
     <string name="pref_title_ns_notifications_from_announcements">NS pranešimai</string>
     <string name="pref_title_ns_use_cellular">Naudoti mobiliuosius duomenis</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Kurti pranešimus iš klaidų</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Kurti pranešimus, kai reikia angliavandenių</string>
     <string name="pref_title_ns_slow_sync">Sinchronizuoti lėtai</string>
-    <string name="pref_title_ns_use_ws">Naudoti WebSocket</string>
-    <string name="pref_summary_ns_use_ws">Naudoti WebSocket realiojo laiko ryšiui su Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Leisti valdyti iš kliento</string>
-    <string name="pref_summary_ns_allow_client_control">Leisti susietiems klientų įrenginiams siųsti pasirašytas komandas per Nightscout, pavyzdžiui, paleisti ar sustabdyti scenarijus. Įjungus šią parinktį taip pat aktyvuojamas sustiprintos apsaugos režimas – tiesiogiai Nightscout atlikti pakeitimai nebebus priimami.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Tik per Wi‑Fi</string>
     <string name="pref_title_openhumans_charging_only">Tik įkraunant</string>
