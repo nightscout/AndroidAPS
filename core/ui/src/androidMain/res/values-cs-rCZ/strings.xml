@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">Hlavní zařízení má vypnuté vzdálené ovládání. Ovládání scén se obnoví, jakmile bude znovu povoleno.</string>
     <string name="master_offline_banner">Hlavní zařízení je nedostupné. Úprava je zakázána, dokud není připojení obnoveno.</string>
     <string name="master_control_disabled_banner">Hlavní zařízení má zakázáno vzdálené ovládání. Úprava je zakázána, dokud nebude znovu povoleno na hlavním zařízení.</string>
-    <string name="hardened_mode_on">Zabezpečený režim zapnutý</string>
-    <string name="hardened_mode_title">Zabezpečený režim</string>
-    <string name="hardened_mode_info_open">O zabezpečeném režimu</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Pouze pro čtení</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Jídlo</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Pečovatel</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">O rolích</string>
     <string name="client_roles_info">Každý spárovaný telefon má přidělenou roli. Hlavní zařízení kontroluje každý příkaz podle přidělené role. Role se dá změnit bez nového párování.\n\nPro čtení: telenon zůstává připárovaný, ale pouze zobrazuje data.\n\nJídlo: bolus, kalkulačka, rychlý bolus a sacharidy. Také může zastavit probíhající bolus. Zadané sacharidy ovlivňují smyčku.\n\nPečovatel: vš co člověk dělá v AAPS, jako dočasné cíle, přepnutí profilu a inzulínu, režím smyčky, dočasné bazály, prodloužené bolusy, scény, záznamy ošetření. Nemůže měnit nastavení a předdefinované hodnoty.\n\nAdmin: muže měnit vše včetne nastavení a předdefinovaných hodnot (rychlé bolusy, dočasné cíle, scény, profily, automatizace, inzulín).</string>
     <string name="client_read_only_banner">Tento telefon je v režimu jen pro čtení na hlavním telefonu.</string>
-    <string name="hardened_mode_info">Hlavní telefon provádí změny pouze od spárovaných klientů. nebere v úvahu ošetření, dočasné cíle, změny profilu, změny v režimu běhu nebo vymazání provedené přímo v Nightscoutu, například na webu nebo v jiných aplikacích. Nastavení pro přijímání dat z Nightscoutu jsou skryta, když je zapnutý zabepečený režim. SMS příkazy nejsou dotčeny.\n\nHlavní telefon stále nahrává všechna data do Nightscoutu, glykémie včetně. Pokud jsou nastaveny glykémie z Nightscoutu, načítá i glykémie.\n\nChcete-li načíst historii na novém hlavním telefonu, použijte plnou synchronizaci v NSClientu. Plná synchronizace načte všechno, co je v Nightscoutu, včetně profilů.\n\nDálkové ovládání od klientů potřebuje funkční připojení k Nightscoutu na hlavním telefonu a na spárovaných klientech. Jednoduchý režim vždy zapne zabezpečený režim. Chcete-li jej vypnout, ponechte v hlavním telefonu jednoduchý režim a vypněte ovládání z klienta.</string>
     <string name="scene_lock_reason_master_offline">Hlavní zařízení odpojeno</string>
     <string name="scene_lock_reason_control_disabled">Vzdálené ovládání zakázáno</string>
     <string name="scene_lock_reason_scene_active">Nejdříve zastavte běh scény</string>
