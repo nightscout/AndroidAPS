@@ -103,6 +103,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Lag kunngjøringer ved behov for karbo</string>
     <string name="pref_title_ns_slow_sync">Bruk langsom synkronisering</string>
     <string name="pref_title_ns_allow_client_control">Tillat klientstyring</string>
+    <string name="pref_summary_ns_allow_client_control">La sammenkoblede klienter sende signerte kommandoer via Nightscout. Slå det av for å stoppe dem uten å fjerne dem. Mens det er på, holder denne telefonen en WebSocket-tilkobling til Nightscout åpen, og det bruker mer batteri.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Kun WiFi</string>
     <string name="pref_title_openhumans_charging_only">Kun under lading</string>
