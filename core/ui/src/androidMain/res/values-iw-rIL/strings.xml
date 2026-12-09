@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">השליטה מרחוק הושבתה במכשיר הראשי. השליטה בתרחישים תחזור כאשר היא תופעל מחדש במכשיר הראשי.</string>
     <string name="master_offline_banner">המכשיר הראשי אינו זמין. העריכה מושבתת עד שהחיבור ישוחזר.</string>
     <string name="master_control_disabled_banner">השליטה מרחוק הושבתה במכשיר הראשי. העריכה מושבתת עד שהיא תופעל מחדש במכשיר הראשי.</string>
-    <string name="hardened_mode_on">מצב מוקשח מופעל</string>
-    <string name="hardened_mode_title">מצב מוקשח</string>
-    <string name="hardened_mode_info_open">על מצב מוקשח</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">קריאה בלבד</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">ארוחות</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">טיפול</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">על התפקידים</string>
     <string name="client_roles_info">לכל טלפון מצומד יש תפקיד. הטלפון הראשי בודק אותו בכל פקודה, והטלפון מציג רק את מה שהתפקיד שלו מאפשר. תפקיד חדש נכנס לתוקף מיד, בלי צימוד מחדש.\n\nקריאה בלבד: הטלפון נשאר מצומד, אבל רק מציג נתונים.\n\nארוחות: בולוס, אשף בולוס, אשף מהיר ופחמימות. אפשר גם לעצור בולוס שפועל. פחמימות שמוזנות כאן יכולות לגרום ללולאה לתת יותר אינסולין.\n\nטיפול: כל מה שמשתמשים עושים ב-AAPS, כמו יעדים זמניים, החלפות פרופיל ואינסולין, מצב לולאה, בזאלי זמני, בולוס ממושך, תרחישים, אירועי פורטל הטיפולים, כיולים ומחיקת רשומות. לא ניתן לשנות הגדרות או הגדרות מוכנות.\n\nניהול: הכול, כולל הגדרות והגדרות מוכנות (אשף מהיר, יעדים זמניים מוגדרים מראש, תרחישים, פרופילים, אוטומציה, אינסולין).</string>
     <string name="client_read_only_banner">טלפון זה במצב קריאה בלבד בטלפון הראשי.</string>
-    <string name="hardened_mode_info">הטלפון הראשי מקבל שינויים רק ממכשירי מעקב מצומדים. הוא לא מקבל טיפולים, יעדים זמניים, שינויי פרופיל, שינויים במצב הפעולה או מחיקות שנעשים ישירות ב-Nightscout, למשל באתר או באפליקציות אחרות. ההגדרות לקבלת נתונים מ-Nightscout מוסתרות כל עוד מצב מוקשח מופעל. פקודות SMS לא מושפעות.\n\nהטלפון הראשי עדיין מעלה את כל הנתונים ל-Nightscout, כולל ערכי הסוכר. אם הוא מקבל את ערכי הסוכר מ-Nightscout, הוא ממשיך לקבל אותם משם.\n\nכדי לטעון את ההיסטוריה בטלפון ראשי חדש, יש להשתמש בסנכרון מלא ב-NSClient. סנכרון מלא לוקח את כל מה שיש ב-Nightscout, כולל פרופילים.\n\nשליטה מרחוק ממכשירי לקוח דורשת חיבור WebSocket תקין ל-Nightscout, בטלפון הראשי ובמכשירי הלקוח המצומדים. מצב פשוט תמיד מפעיל את המצב המוקשח. כדי לכבות אותו, יש לצאת ממצב פשוט ולכבות את השליטה ממכשירי לקוח בטלפון הראשי.</string>
     <string name="scene_lock_reason_master_offline">המכשיר הראשי מנותק</string>
     <string name="scene_lock_reason_control_disabled">השליטה מרחוק מושבתת</string>
     <string name="scene_lock_reason_scene_active">יש לסיים תחילה את התרחיש הפעיל</string>
