@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Potlačiť režim Nerušiť</string>
     <string name="pref_summary_alert_override_dnd">Zapnuté: alarmy sa spustia so zvukovým upozornením, aj keď je telefón v tichom režime alebo v režime Nerušiť. Vypnuté: alarmy v týchto režimoch nevydávajú zvuk. V režime Nerušiť iba vibrujú.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Nahrávať glykémie do NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Zaznamenať výmenu senzora</string>
     <string name="pref_summary_bg_source_create_sensor_change">Vytvoriť udalosť výmeny senzora pri zavedení nového senzora.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Nahrať stav pumpy na NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Nahrávať dáta na NS</string>
-    <string name="pref_summary_ns_upload_data">Nahrávať ošetrenia, dočasné bazály a ďalšie dáta do Nightscoutu.</string>
-    <string name="pref_title_ns_receive_cgm">Prijímať CGM dáta z NS</string>
-    <string name="pref_summary_ns_receive_cgm">Prijímať hodnoty CGM z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_profile_store">Prijímať úložisko profilov z NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Prijímať aktualizácie úložiska profilov z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_temp_target">Prijímať dočasné ciele z NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Prijímať zmeny dočasných cieľov z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_profile_switch">Prijímať prepnutia profilov z NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Prijímať udalosti prepnutia profilu z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_insulin">Prijímať inzulín z NS</string>
-    <string name="pref_summary_ns_receive_insulin">Prijímať ošetrenia inzulínom z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_carbs">Prijímať sacharidy z NS</string>
-    <string name="pref_summary_ns_receive_carbs">Prijať vložené sacharidy z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_therapy_event">Prijímať ošetrenia z NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Prijať vložené ošetrenia z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_running_mode">Prijímať režim prevádzky z NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Prijímať zmeny prevádzkového režimu z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Prijímať TBR/EB z NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Prijímať dočasné bazálne dávky a predĺžené bolusy z Nightscoutu.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS alarmy</string>
     <string name="pref_title_ns_notifications_from_announcements">NS oznámenia</string>
     <string name="pref_title_ns_use_cellular">Použiť mobilné dáta</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Vytvárať z chýb oznámenia</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Vytvoriť oznámenie z výstrahy požadovaných sacharidov</string>
     <string name="pref_title_ns_slow_sync">Použiť pomalú synchronizáciu</string>
-    <string name="pref_title_ns_use_ws">Použiť websockety</string>
-    <string name="pref_summary_ns_use_ws">Použiť websockety pre komunikáciu v reálnom čase s Nightscoutom.</string>
     <string name="pref_title_ns_allow_client_control">Povoliť ovládanie klientom</string>
-    <string name="pref_summary_ns_allow_client_control">Povoliť spárovaným klientskym zariadeniam odosielať podpísané príkazy (napr. spustenie/zastavenie scén) cez Nightscout. Tým sa zároveň aktivuje režim zvýšeného zabezpečenia: zmeny vykonané priamo v Nightscoute sa už nebudú prijímať.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Iba WiFi</string>
     <string name="pref_title_openhumans_charging_only">Iba pri nabíjaní</string>
