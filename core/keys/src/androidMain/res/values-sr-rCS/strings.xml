@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Zaobiđi režim Ne uznemiravaj</string>
     <string name="pref_summary_alert_override_dnd">Uključeno: alarmi zvone i kada je telefon utišan ili u režimu „Ne uznemiravaj“. Isključeno: alarmi tada ne zvone. U režimu „Ne uznemiravaj“ samo vibriraju.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Otpremi podatke o GUK-u u NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Beleži promenu senzora</string>
     <string name="pref_summary_bg_source_create_sensor_change">Kreira događaj „Promena senzora“ kada se senzor postavi.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Otpremi status pumpe na NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Otpremi podatke na NS</string>
-    <string name="pref_summary_ns_upload_data">Otpremi tretmane, privremene bazale i druge podatke na Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Primaj CGM podatke sa NS-a</string>
-    <string name="pref_summary_ns_receive_cgm">Prihvati CGM očitavanja sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_profile_store">Primaj skup profila sa NS-a</string>
-    <string name="pref_summary_ns_receive_profile_store">Prihvati izmene skupa profila sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_temp_target">Primaj privremene ciljeve sa NS-a</string>
-    <string name="pref_summary_ns_receive_temp_target">Prihvati promene privremenog cilja sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_profile_switch">Primaj promene profila sa NS-a</string>
-    <string name="pref_summary_ns_receive_profile_switch">Prihvati događaje promene profila sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_insulin">Primaj insulin sa NS-a</string>
-    <string name="pref_summary_ns_receive_insulin">Prihvati tretmane insulinom sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_carbs">Primaj ugljene hidrate sa NS-a</string>
-    <string name="pref_summary_ns_receive_carbs">Prihvati unose ugljenih hidrata sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_therapy_event">Primaj događaje terapije sa NS-a</string>
-    <string name="pref_summary_ns_receive_therapy_event">Prihvati događaje terapije sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_running_mode">Primaj režim rada sa NS-a</string>
-    <string name="pref_summary_ns_receive_running_mode">Prihvati promene režima rada sa Nightscout-a.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Primaj TBR/EB sa NS-a</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Prihvati privremene bazale i produžene boluse sa Nightscout-a.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS alarmi</string>
     <string name="pref_title_ns_notifications_from_announcements">NS objave</string>
     <string name="pref_title_ns_use_cellular">Koristi mobilne podatke</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Napravi objave od grešaka</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Napravi objave kada su potrebni ugljeni hidrati</string>
     <string name="pref_title_ns_slow_sync">Koristi sporu sinhronizaciju</string>
-    <string name="pref_title_ns_use_ws">Koristi websockets</string>
-    <string name="pref_summary_ns_use_ws">Koristi websockets za komunikaciju sa Nightscout-om u realnom vremenu.</string>
     <string name="pref_title_ns_allow_client_control">Dozvoli upravljanje sa klijenta</string>
-    <string name="pref_summary_ns_allow_client_control">Dozvoljava uparenim klijentskim uređajima da šalju potpisane komande (npr. pokretanje/zaustavljanje scena) preko Nightscout-a. Ovo uključuje i režim pojačane zaštite: promene napravljene direktno u Nightscout-u se više ne prihvataju.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Samo preko WiFi-ja</string>
     <string name="pref_title_openhumans_charging_only">Samo tokom punjenja</string>
