@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Ignora la modalità Non Disturbare</string>
     <string name="pref_summary_alert_override_dnd">Attivo: gli allarmi suonano anche quando il telefono è in silenzioso o in Non disturbare. Disattivo: in questi casi gli allarmi non suonano. In Non disturbare vibrano soltanto.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Carica dati BG su NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Registra cambio sensore</string>
     <string name="pref_summary_bg_source_create_sensor_change">Crea un evento di terapia di cambio sensore quando viene inserito il sensore.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Carica stato micro in NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Carica dati su NS</string>
-    <string name="pref_summary_ns_upload_data">Carica trattamenti, basali temporanee e altri dati su Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Ricevi dati CGM da NS</string>
-    <string name="pref_summary_ns_receive_cgm">Accetta letture CGM da Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Ricevi il profilo da NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Accetta gli aggiornamenti del profilo da Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Ricevi target temporanei da NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Accetta i cambiamenti dei target temporanei da Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Ricevi cambi profilo da NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Accetta i cambi profilo da Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Ricevi insulina da NS</string>
-    <string name="pref_summary_ns_receive_insulin">Accetta i trattamenti insulinici di Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Ricevi carboidrati da NS</string>
-    <string name="pref_summary_ns_receive_carbs">Accetta le voci di carboidrati da Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Ricevi eventi terapia da NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Accetta eventi di terapia da Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Ricevi la modalità esecuzione da NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Accetta i cambi della modalità esecuzione da Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Ricevi TBR/EB da NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Accetta basali temporanee e boli estesi da Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">Allarmi NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Annunci NS</string>
     <string name="pref_title_ns_use_cellular">Usa dati mobili</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Crea avvisi da errori</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Crea avvisi da CHO richiesti</string>
     <string name="pref_title_ns_slow_sync">Usa sincronizzazione lenta</string>
-    <string name="pref_title_ns_use_ws">Usa websockets</string>
-    <string name="pref_summary_ns_use_ws">Usa i websocket per la comunicazione in tempo reale con Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Consenti controllo client</string>
-    <string name="pref_summary_ns_allow_client_control">Consenti ai dispositivi client associati di inviare comandi firmati (ad esempio avviare/fermare scene) tramite Nightscout. Questo attiva anche la modalità protetta (hardened): le modifiche fatte direttamente in Nightscout non vengono più accettate.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Solo WiFi</string>
     <string name="pref_title_openhumans_charging_only">Solo in ricarica</string>
