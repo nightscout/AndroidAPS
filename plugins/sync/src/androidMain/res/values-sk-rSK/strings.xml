@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autorizovaní klienti</string>
     <string name="authorized_clients_add">Pridať klienta</string>
-    <string name="authorized_clients_comm_switch_title">Povoliť ovládanie klientom</string>
-    <string name="authorized_clients_comm_switch_summary">Umožnite spárovaným klientom odosielať podpísané príkazy cez Nightscout. Vypnutím zastavíte komunikáciu bez ich odstránenia.</string>
     <string name="authorized_clients_state_active">Aktívny</string>
     <string name="authorized_clients_state_pending">Čakajúce</string>
     <string name="authorized_clients_last_seen">Naposledy videný %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Vymazať log</string>
     <string name="full_sync">Úplná synchronizácia</string>
     <string name="full_sync_comment">Úplná synchronizácia? Môže to trvať mnoho hodín a kým neskončí, neuvidíte v NS nové dáta.</string>
-    <string name="ns_sync_options">Synchronizácia</string>
     <string name="ns_alarm_options">Nastavenie alarmov</string>
     <string name="ns_remote_control_options">Vzdialené ovládanie</string>
     <!-- Tidepool -->
