@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Outrepasser le mode Ne pas déranger</string>
     <string name="pref_summary_alert_override_dnd">Activé : les alarmes sonnent même lorsque le téléphone est en mode silence ou en mode Ne pas déranger. Désactivé : les alarmes ne sonnent pas. En mode Ne pas déranger, elles ne vibrent pas.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Envoyer des Gly vers NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Enreg. changement de capteur</string>
     <string name="pref_summary_bg_source_create_sensor_change">Créer un événement changement de capteur lorsque le capteur est inséré.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Envoyer l\'état de la pompe sur NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Envoyer des données vers NS</string>
-    <string name="pref_summary_ns_upload_data">Transférer traitements, basales temporaires et autres données vers Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Recevoir les données MGC depuis NS</string>
-    <string name="pref_summary_ns_receive_cgm">Accepter les données MGC depuis NS.</string>
-    <string name="pref_title_ns_receive_profile_store">Recevoir les profils sauvegardés depuis NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Accepter la liste des profils sauvegardés depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Recevoir les Cibles Temp depuis NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Accepter les changements de Cibles Temp depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Recevoir les changements de profil depuis NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Accepter les changements de profil depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Recevoir l\'insuline depuis NS</string>
-    <string name="pref_summary_ns_receive_insulin">Acceptez les traitements d\'insuline depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Recevoir des glucides depuis NS</string>
-    <string name="pref_summary_ns_receive_carbs">Accepter les entrées de glucides depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Recevoir les événements depuis NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Accepter les événements de thérapie depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Recevoir le mode de fonctionnement depuis NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Accepter les changements de mode de fonctionnement depuis Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Recevoir le DBT/EB depuis NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Accepter les débits de base temporaires et les bolus étendus depuis Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">Alarmes NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Annonces de NS</string>
     <string name="pref_title_ns_use_cellular">Utiliser les données mobiles</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Créer des annonces à partir d\'erreurs</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Créer des annonces à partir des glucides requis</string>
     <string name="pref_title_ns_slow_sync">Utiliser la synchro lente</string>
-    <string name="pref_title_ns_use_ws">Utiliser les websockets</string>
-    <string name="pref_summary_ns_use_ws">Utiliser les websockets pour communiquer en temps réel avec Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Autoriser le contrôle client</string>
-    <string name="pref_summary_ns_allow_client_control">Laisser les appareils clients appairés envoyer des commandes signées (par exemple démarrage/arrêt des scenarii) sur Nightscout. Cela active également le mode renforcé : les modifications faites directement dans Nightscout ne sont plus acceptées.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">WiFi uniquement</string>
     <string name="pref_title_openhumans_charging_only">Charge uniquement</string>
