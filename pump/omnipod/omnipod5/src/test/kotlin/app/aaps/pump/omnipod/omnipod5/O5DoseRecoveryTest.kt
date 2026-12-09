@@ -1482,11 +1482,12 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a temp basal rate off the pulse grid is recorded as the pod runs it`() = runBlocking<Unit> {
+    fun `a temp basal rate off the pulse grid is rounded down and recorded as the pod runs it`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
         respondToTimeCommands()
 
-        val result = plugin.setTempBasalAbsolute(0.33, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+        // 0.38 is nearer to 0.40, but the pod must never run more than was asked.
+        val result = plugin.setTempBasalAbsolute(0.38, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
         assertThat(result.success).isTrue()
         assertThat(result.absolute).isEqualTo(0.35)
@@ -1497,11 +1498,25 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a bolus off the pulse grid is given and recorded as the pulses the pod gives`() = runBlocking<Unit> {
+    fun `a temp basal rate on the pulse grid keeps its last pulse`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        respondToTimeCommands()
+
+        // 0.15 / 0.05 is 2.9999999999999996 in floating point. A plain floor would drop a pulse.
+        val result = plugin.setTempBasalAbsolute(0.15, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.absolute).isEqualTo(0.15)
+        assertThat(state.activeTempBasalRate).isEqualTo(0.15)
+    }
+
+    @Test
+    fun `a bolus off the pulse grid is rounded down and recorded as the pulses the pod gives`() = runBlocking<Unit> {
         useBolusClock()
         stubBolusDelivery()
 
-        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.33 })
+        // 0.38 is nearer to 0.40, but the pod must never give more than was asked.
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.38 })
 
         assertThat(result.success).isTrue()
         assertThat(result.bolusDelivered).isWithin(0.00001).of(0.35)
@@ -1513,7 +1528,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     fun `a bolus smaller than one pulse stores nothing and sends nothing`() = runBlocking<Unit> {
         whenever(rh.gs(R.string.omnipod_5_error_bolus_too_small)).thenReturn("Too small")
 
-        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.02 })
+        // 0.03 U is nearer to one pulse than to none, and was rounded up to 0.05 U before. It is refused now.
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.03 })
 
         assertThat(result.success).isFalse()
         assertThat(result.comment).isEqualTo("Too small")

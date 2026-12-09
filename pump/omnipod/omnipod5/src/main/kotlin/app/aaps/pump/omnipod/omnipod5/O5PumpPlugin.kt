@@ -1234,9 +1234,10 @@ class O5PumpPlugin @Inject constructor(
         try {
             bolusDeliveryInProgress = true
             syncPumpFlows()
-            // The pod gives whole pulses of 0.05 U, and the command refuses any other amount. The amount is rounded to the
-            // pulse here, before anything is stored, so the records keep what the pod is asked to give.
-            val requestedUnits = Round.roundTo(detailedBolusInfo.insulin, PodConstants.POD_PULSE_BOLUS_UNITS)
+            // The pod gives whole pulses of 0.05 U, and the command refuses any other amount. The amount is rounded down to
+            // the pulse here, before anything is stored, so the records keep what the pod is asked to give. Down, as the
+            // core rounds a dose: the pod never gives more than was asked.
+            val requestedUnits = Round.floorTo(detailedBolusInfo.insulin, PodConstants.POD_PULSE_BOLUS_UNITS)
             if (requestedUnits <= 0.0) {
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
                     .comment(rh.gs(R.string.omnipod_5_error_bolus_too_small))
@@ -1607,9 +1608,9 @@ class O5PumpPlugin @Inject constructor(
     ): PumpEnactResult {
         aapsLogger.info(LTag.PUMP, "O5 setTempBasalAbsolute: rate=$absoluteRate U/h duration=$durationInMinutes min enforce=$enforceNew type=$tbrType")
         if (!pendingDoseResolved()) return unresolvedDoseResult()
-        // The pod runs whole pulses of 0.05 U per hour, and the command rounds the rate to them. The rate is rounded here
-        // in the same way, so the records keep the rate the pod runs and not the one that was asked.
-        val podRate = Round.roundTo(absoluteRate, PodConstants.POD_PULSE_BOLUS_UNITS)
+        // The pod runs whole pulses of 0.05 U per hour. The rate is rounded down to them here, as the core rounds a rate,
+        // so the pod never runs more than was asked and the records keep the rate the pod runs.
+        val podRate = Round.floorTo(absoluteRate, PodConstants.POD_PULSE_BOLUS_UNITS)
         var historyId: Long? = null
         return try {
             if (podStateManager.deliveryStatus?.tempBasalActive() == true) {

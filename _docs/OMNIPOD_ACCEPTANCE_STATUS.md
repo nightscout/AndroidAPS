@@ -171,7 +171,7 @@ each result was read from the AAPS log and from the pulse count the pod reports.
 | R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | |
 | R13 A pod out of range, removed in AAPS | | |
 | R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod | after section A | after section A |
-| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | not run yet | not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well, so it does not depend on the answer (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). |
+| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | not run yet | not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well, so it does not depend on the answer (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). A small bolus does depend on it: it ends before the next status read, so the sequence number is its only proof that the pod took it. If one of the three moves the sequence, a small bolus whose answer was lost cannot be confirmed. |
 
 ## C. CI
 
@@ -222,3 +222,8 @@ maintainers have the last word.
 8. Do the sound preferences of Dash go away (A2)?
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
+11. A temp basal cancel whose answer was lost: the drivers do it in two ways, and both are safe. Dash reports it as
+    failed, and the status read that is queued settles it (row 0.9). Omnipod 5 reads the pod before it builds the
+    result: when the read shows no temp basal, it reports success, so the loop does not send the cancel again; when
+    the read fails, the cancel is not reported as done (`checkFailedCommandLocked`). Keep both, or move one driver to
+    the way of the other?
