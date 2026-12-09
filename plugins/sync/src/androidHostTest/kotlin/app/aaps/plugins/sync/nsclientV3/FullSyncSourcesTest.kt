@@ -1,6 +1,7 @@
 package app.aaps.plugins.sync.nsclientV3
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
@@ -9,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -92,7 +94,7 @@ class FullSyncSourcesTest {
         sut.load(client)
 
         assertThat(sut.accepts("aaps")).isFalse()
-        verify(nsClientRepository).addLog(eq("● FULL SYNC"), eq("No records of an AAPS master found, only food is taken"))
+        verify(nsClientRepository).addLog(eq("● FULL SYNC"), argThat { startsWith("No records of an AAPS master found, only food is taken") && contains("full_sync_all") })
     }
 
     /** A server that ignores the filter answers the same subject again: that ends the search instead of looping. */
@@ -116,6 +118,37 @@ class FullSyncSourcesTest {
         verify(client, times(FullSyncSources.MAX_MASTERS)).findPumpRecordSubject(any())
     }
 
+    /** The marker file: this one Full sync takes every record, also those of other writers and those without one. */
+    @Test
+    fun `the marker file makes one Full sync take everything`() = runTest {
+        whenever(config.useOnce(ExternalOptions.FULL_SYNC_ALL)).thenReturn(true, false)
+        nightscoutKnows("aaps")
+
+        sut.load(client)
+
+        assertThat(sut.accepts("website")).isTrue()
+        assertThat(sut.accepts(null)).isTrue()
+        verifyBlocking(client, never()) { findPumpRecordSubject(any()) }
+        verify(nsClientRepository).addLog(eq("● FULL SYNC"), argThat { contains("full_sync_all") && contains("takes all records") })
+
+        // The file was used up: the next Full sync takes only what a master wrote again
+        sut.clear()
+        sut.load(client)
+        assertThat(sut.accepts("website")).isFalse()
+        assertThat(sut.accepts("aaps")).isTrue()
+    }
+
+    /** The file is looked for once per Full sync, not by every load: each look would use it up. */
+    @Test
+    fun `the marker file is looked for once per Full sync`() = runTest {
+        nightscoutKnows("aaps")
+
+        sut.load(client)
+        sut.load(client)
+
+        verify(config, times(1)).useOnce(ExternalOptions.FULL_SYNC_ALL)
+    }
+
     /** A client takes everything from Nightscout, so it does not look for masters. */
     @Test
     fun `a client does not look`() = runTest {
@@ -124,5 +157,7 @@ class FullSyncSourcesTest {
         sut.load(client)
 
         verifyBlocking(client, never()) { findPumpRecordSubject(any()) }
+        // Nor for the marker file: it would be used up for nothing
+        verify(config, never()).useOnce(any())
     }
 }
