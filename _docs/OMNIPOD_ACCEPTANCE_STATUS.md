@@ -105,7 +105,7 @@ every row.
 | Req | Status | What was seen | Who |
 |---|---|---|---|
 | E1 | MET | `OmnipodEmulatorTransport` is the `PumpEmulatorControl`. `shiftPumpClock`, `bolusOnPump` and `suspendOnPump` return false. `PodEmulator.raise` does occlusion, empty reservoir and low reservoir. | |
-| E2 | PARTLY | 13 `UNVERIFIED` marks. Some behaviour has a real-pod note with a date. | |
+| E2 | PARTLY | 14 `UNVERIFIED` marks. Some behaviour has a real-pod note with a date. 2026-12-09: the answers of the real Dash pod of the R rows were compared with the emulator. One difference was found and is noted in `PodEmulator.endBolus`: the emulator counts all 52 pulses of the first priming step, the real pod counted 46. No mark could be taken away yet: the marks that a Dash pod can settle need a pod fault, a blockage during a bolus, or a deactivated pod, which come at the end of that pod's life. | olorinmaia |
 | E3 | MET | FAST only makes the scan shorter. The pod clock is the phone clock. | |
 | E4 | MET | `PodEmulator.saveState` and `restore`. | |
 | E5 | MET | The emulator module has no network code, and the Omnipod 5 emulator radio uses made-up credentials. | |
@@ -142,7 +142,7 @@ every row.
 
 | Req | Dash | Omnipod 5 | What was seen | What is missing | Who |
 |---|---|---|---|---|---|
-| T1 | PARTLY | PARTLY | Dash: about 18 command and response tests with real bytes. Omnipod 5: `SessionResponseCrcTest`, `SessionResponseValidationTest`, `O5AidSetupCommandsTest`. | The date and the firmware on each real packet. Only two comments in `PodEmulatorTest` have both. | |
+| T1 | PARTLY | PARTLY | Dash: about 18 command and response tests with real bytes. Omnipod 5: `SessionResponseCrcTest`, `SessionResponseValidationTest`, `O5AidSetupCommandsTest`. | The date and the firmware on each real packet. Only two comments in `PodEmulatorTest` have both. Dash, 2026-12-09: `RealDashPodResponseTest` parses 14 answers of a real Dash pod (firmware 4.10.0, taken on 2026-12-08): the version answer, the answer to the pod id, and 12 status answers from the activation to a suspended pod. Still missing for Dash: a status with an active alert, a status below 50 U, the answer of a pod with a fault, a refused command, and the date and the firmware of the older tests, whose source is not known. | olorinmaia (Dash) |
 | T2 | NOT MET | NOT MET | Both use the Omnipod Bluetooth code in `:pump:omnipod:common` (`SharedBleConnection`, `BleCommCallbacks`, `LegacyBleDeviceManager`, `PodScanner`). Omnipod 5 adds `O5Radio`, `O5Connection` and its own scanner. The emulator plugs in below that, as `OmnipodEmulatorTransport` (Dash) and `O5EmulatorRadio`. | The link on `BleCentral` and `BleLink`, and the emulator as an `EmulatedPeripheral`. | |
 | T3 | PARTLY | PARTLY | `DashEmulatorLinkTest` and `O5EmulatorLinkTest` run the Bluetooth manager against the emulator. | A test of the manager or the plugin against the emulator, as `DanaRSServiceIntegrationTest`. | |
 | T4 | NOT MET | NOT MET | See section A. | | |
