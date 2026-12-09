@@ -565,6 +565,82 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         verify(sync).syncStopTemporaryBasalWithPumpId(eq(pending.startedAt), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
     }
 
+    /** A profile write on a pod that delivers: the suspend is sent, and its answer is lost. */
+    private suspend fun profileWriteWithLostSuspendAnswer(profile: PumpProfile): O5PodStateManager.PendingDoseCommand {
+        state.activationProgress = ActivationProgress.COMPLETED
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.7)))
+        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+        assertThat(plugin.setNewBasalProfile(profile).success).isFalse()
+        verify(ble).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand }, any())
+        return state.pendingDoseCommand!!
+    }
+
+    @Test
+    fun `lost suspend answer of a profile write is recorded once when the pod reports it is stopped`() = runBlocking<Unit> {
+        val profile = mock<PumpProfile>()
+        val pending = profileWriteWithLostSuspendAnswer(profile)
+        assertThat(pending.type).isEqualTo(O5PodStateManager.PendingDoseType.SUSPEND)
+        assertThat(state.deliverySuspended).isFalse()
+
+        state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.SUSPENDED))
+        plugin.reconcilePendingDose()
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(plugin.isSuspended()).isTrue()
+        assertThat(state.suspendAlertsEnabled).isTrue()
+        assertThat(state.activeTempBasalRate).isEqualTo(0.0)
+        // The record starts when the suspend was sent, not when it was confirmed.
+        verify(sync, times(1)).syncTemporaryBasalWithPumpId(
+            eq(pending.startedAt), argThat { cU == 0.0 }, any(), eq(true),
+            eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(pending.startedAt), eq(PumpType.OMNIPOD_5), eq("12345")
+        )
+        // The history entry belongs to the profile write, and that write failed.
+        verify(history, never()).markSuccess(any())
+
+        // The core asks for the profile again while this is false. That write starts the pod, without a second suspend.
+        assertThat(plugin.isThisProfileSet(profile)).isFalse()
+        respondToTimeCommands()
+        assertThat(plugin.setNewBasalProfile(profile).success).isTrue()
+        assertThat(plugin.isSuspended()).isFalse()
+        assertThat(plugin.isThisProfileSet(profile)).isTrue()
+        verify(ble, times(1)).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
+    }
+
+    @Test
+    fun `lost suspend answer records nothing when the pod still delivers`() = runBlocking<Unit> {
+        val pending = profileWriteWithLostSuspendAnswer(mock<PumpProfile>())
+
+        // The same sequence number as the suspend: the delivery status has the last word.
+        state.updateFromDefaultStatusResponse(status(pending.sequenceNumber!!.toInt(), DeliveryStatus.BASAL_ACTIVE))
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(plugin.isSuspended()).isFalse()
+        assertThat(state.activeTempBasalRate).isNull()
+        verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+    }
+
+    @Test
+    fun `a suspend on its own whose answer is lost is recorded with its history entry`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        whenever(rh.gs(R.string.omnipod_common_error_failed_to_suspend_delivery)).thenReturn("Suspend failed")
+        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+
+        assertThat(plugin.executeCustomCommand(CommandSuspendDelivery()).success).isFalse()
+        val pending = state.pendingDoseCommand!!
+        assertThat(pending.type).isEqualTo(O5PodStateManager.PendingDoseType.SUSPEND)
+        assertThat(pending.historyId).isEqualTo(7L)
+
+        state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.SUSPENDED))
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(plugin.isSuspended()).isTrue()
+        verify(history).markSuccess(7L)
+    }
+
     @Test
     fun `old active basal does not confirm a rejected new profile`() = runBlocking<Unit> {
         val old = BasalProgram(listOf(BasalProgram.Segment(0, 48, 100)))

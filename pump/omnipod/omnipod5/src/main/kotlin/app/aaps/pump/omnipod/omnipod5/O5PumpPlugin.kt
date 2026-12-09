@@ -359,8 +359,8 @@ class O5PumpPlugin @Inject constructor(
         syncZeroTempBasal(pumpSerial)
     }
 
-    private suspend fun syncZeroTempBasal(pumpSerial: String) {
-        val now = System.currentTimeMillis()
+    /** @param now the start of the record. A suspend that is confirmed late gives the time it was sent. */
+    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long = System.currentTimeMillis()) {
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = now,
             rate = PumpRate(0.0),
@@ -756,6 +756,10 @@ class O5PumpPlugin @Inject constructor(
         var pending = podStateManager.pendingDoseCommand ?: return
         val status = podStateManager.deliveryStatus ?: return
         if (status == DeliveryStatus.UNKNOWN) return
+        if (pending.type == O5PodStateManager.PendingDoseType.SUSPEND) {
+            settlePendingSuspend(pending, status)
+            return
+        }
         val podSequence = podStateManager.sequenceNumberOfLastProgrammingCommand
         val sentSequence = pending.sequenceNumber
         val acceptedByPod = pending.confirmedByStatus || pending.bolusCancelRequested != true && podSequence != null && sentSequence != null &&
@@ -819,7 +823,37 @@ class O5PumpPlugin @Inject constructor(
                     markDoseSuccess(pending)
                     podStateManager.pendingDoseCommand = null
                 }
+
+            O5PodStateManager.PendingDoseType.SUSPEND            -> Unit // settled above, by the delivery status alone
         }
+    }
+
+    /**
+     * Settles a suspend whose answer was lost. The delivery status alone decides it: the pod is stopped or it is not.
+     * Nothing else stops or starts the pod while this record waits, because a waiting record blocks every dose
+     * command. The sequence number could not say more: it comes in the same answer as the status.
+     */
+    private suspend fun settlePendingSuspend(pending: O5PodStateManager.PendingDoseCommand, status: DeliveryStatus) {
+        if (status.suspended()) {
+            aapsLogger.info(LTag.PUMP, "O5 pending suspend was received by the pod - recording the stopped delivery")
+            onSuspendConfirmed(pending)
+        } else {
+            aapsLogger.info(LTag.PUMP, "O5 pending suspend was not received by the pod (delivery status $status) - recording nothing")
+            pending.historyId?.let { history.markSendingFailure(it).andThen(history.markFailure(it)).blockingAwait() }
+            podStateManager.pendingDoseCommand = null
+        }
+    }
+
+    /**
+     * The pod confirmed that all delivery is stopped: in its answer to the suspend, or in a later status read. The
+     * record of the unconfirmed command is cleared last, so a failure here is tried again at the next status read.
+     */
+    private suspend fun onSuspendConfirmed(pending: O5PodStateManager.PendingDoseCommand) {
+        podStateManager.deliverySuspended = true
+        podStateManager.suspendAlertsEnabled = true
+        syncZeroTempBasal(serialNumber(), pending.startedAt)
+        markDoseSuccess(pending)
+        podStateManager.pendingDoseCommand = null
     }
 
     /**
@@ -980,6 +1014,7 @@ class O5PumpPlugin @Inject constructor(
             O5PodStateManager.PendingDoseType.TEMP_BASAL_START  -> status.tempBasalActive()
             O5PodStateManager.PendingDoseType.TEMP_BASAL_CANCEL -> !status.tempBasalActive()
             O5PodStateManager.PendingDoseType.BASAL_PROGRAM     -> false
+            O5PodStateManager.PendingDoseType.SUSPEND           -> status.suspended()
         }
     }
 
@@ -1062,19 +1097,8 @@ class O5PumpPlugin @Inject constructor(
             basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList())
         ).blockingGet()
         return try {
-            if (podStateManager.deliveryStatus?.suspended() != true) {
-                val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
-                val cmd = SuspendDeliveryCommand.Builder()
-                    .setUniqueId(requirePodId())
-                    .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
-                    .setNonce(FIXED_NONCE)
-                    .setBeepType(if (basalBeeps) BeepType.LONG_SINGLE_BEEP else BeepType.SILENT)
-                    .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
-                podStateManager.deliverySuspended = true
-                podStateManager.suspendAlertsEnabled = true
-                syncZeroTempBasal(serialNumber())
-            }
+            // This write has one history entry for both commands. It is kept here, not by the suspend.
+            if (podStateManager.deliveryStatus?.suspended() != true) suspendDeliveryLocked(historyId = null)
 
             val currentTime = Date()
             podStateManager.pendingDoseCommand = O5PodStateManager.PendingDoseCommand(
@@ -1746,26 +1770,56 @@ class O5PumpPlugin @Inject constructor(
             }
         } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(R.string.omnipod_5_error_no_active_alerts))
 
-    private fun suspendDelivery(): PumpEnactResult =
-        try {
-            podStateManager.timeChangeInProgress = false
-            val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
-            val cmd = SuspendDeliveryCommand.Builder()
-                .setUniqueId(requirePodId())
-                .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
-                .setNonce(FIXED_NONCE)
-                .setBeepType(if (basalBeeps) BeepType.LONG_SINGLE_BEEP else BeepType.SILENT)
-                .build()
-            bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
-            podStateManager.deliverySuspended = true
-            podStateManager.suspendAlertsEnabled = true
-            history.recordSuccess(OmnipodCommandType.SUSPEND_DELIVERY)
-            runBlocking { syncZeroTempBasal(serialNumber()) }
-            pumpEnactResultProvider.get().success(true).enacted(true)
-        } catch (e: Exception) {
-            aapsLogger.error(LTag.PUMP, "Error suspending O5 delivery", e)
-            handleCommandFailure(R.string.omnipod_common_error_failed_to_suspend_delivery)
+    private fun suspendDelivery(): PumpEnactResult = runBlocking {
+        withDoseLock {
+            try {
+                if (!pendingDoseResolved()) return@withDoseLock unresolvedDoseResult()
+                podStateManager.timeChangeInProgress = false
+                val historyId = history.createRecord(
+                    commandType = OmnipodCommandType.SUSPEND_DELIVERY,
+                    initialResult = InitialResult.NOT_SENT
+                ).blockingGet()
+                suspendDeliveryLocked(historyId)
+                pumpEnactResultProvider.get().success(true).enacted(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.PUMP, "Error suspending O5 delivery", e)
+                handleCommandFailure(R.string.omnipod_common_error_failed_to_suspend_delivery)
+            }
         }
+    }
+
+    /**
+     * Stops all delivery. Runs under the dose lock.
+     *
+     * The record of the unconfirmed command is stored before the command is sent, as for every other dose command.
+     * So a suspend whose answer is lost is settled by the next status read ([settlePendingSuspend]), and a pod that
+     * did stop is recorded as stopped.
+     *
+     * @param historyId the history entry of a suspend on its own. Null for the suspend before a basal program: that
+     * write has one entry for both commands, and its caller keeps it.
+     */
+    private suspend fun suspendDeliveryLocked(historyId: Long?) {
+        val sequenceNumber = podStateManager.msgSequenceNumber.toShort()
+        val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
+        val cmd = SuspendDeliveryCommand.Builder()
+            .setUniqueId(requirePodId())
+            .setSequenceNumber(sequenceNumber)
+            .setNonce(FIXED_NONCE)
+            .setBeepType(if (basalBeeps) BeepType.LONG_SINGLE_BEEP else BeepType.SILENT)
+            .build()
+        val pending = O5PodStateManager.PendingDoseCommand(
+            type = O5PodStateManager.PendingDoseType.SUSPEND,
+            startedAt = System.currentTimeMillis(),
+            sequenceNumber = sequenceNumber,
+            historyId = historyId
+        )
+        podStateManager.pendingDoseCommand = pending
+        armStatusChecker()
+        bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
+        onSuspendConfirmed(pending)
+    }
 
     private fun playTestBeep(): PumpEnactResult =
         try {
