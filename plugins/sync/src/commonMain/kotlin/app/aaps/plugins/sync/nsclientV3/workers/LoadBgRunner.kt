@@ -7,8 +7,6 @@ import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.entry.NSSgvV3
 import app.aaps.core.objects.workflow.WorkOutcome
@@ -26,7 +24,6 @@ import kotlin.math.max
 @Inject
 class LoadBgRunner(
     private val aapsLogger: AAPSLogger,
-    private val preferences: Preferences,
     private val dateUtil: DateUtil,
     private val nsClientV3Plugin: NSClientV3Plugin,
     private val nsClientSource: NSClientSource,
@@ -36,7 +33,7 @@ class LoadBgRunner(
 ) {
 
     suspend fun run(): WorkOutcome {
-        if (!nsClientSource.isEnabled() && !preferences.get(BooleanKey.NsClientAcceptCgmData) && !nsClientV3Plugin.doingFullSync)
+        if (!nsClientSource.isEnabled() && !nsClientV3Plugin.doingFullSync)
             return WorkOutcome.Skipped("Load not enabled")
 
         val nsAndroidClient = nsClientV3Plugin.nsAndroidClient ?: return WorkOutcome.Failure("AndroidClient is null")

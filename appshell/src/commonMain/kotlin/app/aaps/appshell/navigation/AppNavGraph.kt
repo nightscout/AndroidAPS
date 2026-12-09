@@ -818,7 +818,6 @@ fun NavGraphBuilder.appNavGraph(
             onOpenAuthorizedClients = { navController.navigate(AppRoute.AuthorizedClients.route) },
             onPairWithMaster = { navController.navigate(AppRoute.PairWithMaster.createRoute(fromSetupWizard = true)) },
             onScanMasterQr = { navController.navigate(AppRoute.ScanMasterQr.createRoute(fromSetupWizard = true)) },
-            onOpenNsReceiveSettings = { navController.navigate(AppRoute.PreferenceScreen.createRoute("ns_client_synchronization")) },
             onRunObjectives = {
                 val index = activePlugin.getPluginsList().indexOfFirst { it is Objectives }
                 if (index >= 0) navController.navigate(AppRoute.PluginContent.createRoute(index))

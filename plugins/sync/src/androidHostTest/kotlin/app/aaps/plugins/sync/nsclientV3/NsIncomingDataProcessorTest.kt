@@ -1,7 +1,9 @@
 package app.aaps.plugins.sync.nsclientV3
 
 import app.aaps.core.data.model.BCR
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.insulin.InsulinType
@@ -11,9 +13,9 @@ import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.DataSyncSelector
 import app.aaps.core.interfaces.sync.NsClient
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.nssdk.localmodel.entry.Direction
+import app.aaps.core.nssdk.localmodel.entry.NSMbgV3
 import app.aaps.core.nssdk.localmodel.entry.NSSgvV3
 import app.aaps.core.nssdk.localmodel.entry.NsUnits
 import app.aaps.core.nssdk.localmodel.food.NSFood
@@ -30,6 +32,7 @@ import app.aaps.core.nssdk.localmodel.treatment.NSTemporaryTarget
 import app.aaps.core.nssdk.localmodel.treatment.NSTreatment
 import app.aaps.core.nssdk.mapper.toNSTreatment
 import app.aaps.plugins.sync.nsclientV3.extensions.toNSBolusWizard
+import app.aaps.plugins.sync.nsclientV3.extensions.toNSTherapyEvent
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -64,10 +67,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setUp() {
-        // Default preferences to allow data acceptance
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(true)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCarbs)).thenReturn(true)
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(true)
+        // Default: a client, which takes every treatment from Nightscout. The master tests switch it off.
+        whenever(config.AAPSCLIENT).thenReturn(true)
         // Default NSClient to be enabled
         whenever(nsClientSource.isEnabled()).thenReturn(true)
         whenever(nsClient.dataSyncSelector).thenReturn(dataSyncSelector)
@@ -218,32 +219,27 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         pumpSerial = null
     )
 
-    // BG from Nightscout, new readings and removed ones alike, is taken when any of the three holds.
+    // BG from Nightscout, new readings and removed ones alike, is taken when Nightscout is the BG source or in a full sync.
     @Test
     fun `acceptsGlucose when Nightscout is the BG source`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(false)
         assertTrue(processor.acceptsGlucose(doFullSync = false))
     }
 
-    @Test
-    fun `acceptsGlucose when CGM data from Nightscout is accepted`() {
-        whenever(nsClientSource.isEnabled()).thenReturn(false)
-        assertTrue(processor.acceptsGlucose(doFullSync = false))
-    }
-
+    /** A master with another BG source takes BG from Nightscout only in a full sync. */
     @Test
     fun `acceptsGlucose during a full sync only otherwise`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(nsClientSource.isEnabled()).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(false)
         assertFalse(processor.acceptsGlucose(doFullSync = false))
         assertTrue(processor.acceptsGlucose(doFullSync = true))
     }
 
+    /** A master with another BG source and no full sync: a reading from Nightscout is not stored. */
     @Test
     fun `processSgvs returns false when NSClient is disabled and not full sync`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(nsClientSource.isEnabled()).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(false)
-        val sgvList = listOf<NSSgvV3>()
+        val sgvList = listOf(sgvAt(now - T.mins(2).msecs()))
 
         val result = processor.processSgvs(sgvList, doFullSync = false)
         assertFalse(result)
@@ -364,7 +360,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
      */
     @Test
     fun `an effective profile switch from 3x keeps its own DIA`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         whenever(profileFunction.runningICfg).thenReturn(MutableStateFlow(someICfg.deepClone().also { it.concentration = 2.0 }))
 
         processor.processTreatments(listOf<NSTreatment>(effectiveProfileSwitchFrom3x(dia = 5.0)), doFullSync = false)
@@ -378,7 +373,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     /** The case of #5625: nothing is in force yet. Rapid-Acting with its translated name, and still the record's own DIA. */
     @Test
     fun `a profile switch from 3x keeps its own DIA when nothing is in force`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         whenever(profileFunction.runningICfg).thenReturn(MutableStateFlow(null))
 
         processor.processTreatments(listOf<NSTreatment>(profileSwitchFrom3x(dia = 5.0)), doFullSync = false)
@@ -396,7 +390,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
      */
     @Test
     fun `an effective profile switch document from 3x keeps its own DIA`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         whenever(profileFunction.runningICfg).thenReturn(MutableStateFlow(null))
         val date = now - T.hours(1).msecs()
         val profileJson = """{\"units\":\"mg\\/dl\",\"dia\":5,\"timezone\":\"Europe\\/Prague\",""" +
@@ -419,8 +412,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     /** A profile switch without an insulin and without a DIA in its JSON takes the running insulin as it is. */
     @Test
     fun `a profile switch without its own DIA takes the running insulin`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
-
         processor.processTreatments(listOf<NSTreatment>(profileSwitchFrom3x(dia = null)), doFullSync = false)
 
         verify(storeDataForDb).addToProfileSwitches(argThat { iCfg == someICfg })
@@ -449,27 +440,75 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         pumpSerial = null, type = NSBolus.BolusType.NORMAL, isBasalInsulin = false, iCfg = null
     )
 
-    // A bolus wizard result belongs to its bolus, so it follows the insulin setting. It used to be taken from
-    // Nightscout with no check at all.
+    // A bolus wizard result follows the same rule as every other treatment: a client takes it, a master only in a
+    // full sync.
     @Test
-    fun `processTreatments stores a bolus wizard result when insulin is accepted`() {
+    fun `processTreatments on a client stores a bolus wizard result`() {
         processor.processTreatments(listOf(bolusWizard()), doFullSync = false)
         verify(storeDataForDb).addToBolusCalculatorResults(any())
     }
 
     @Test
-    fun `processTreatments ignores a bolus wizard result when insulin is not accepted`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(false)
+    fun `processTreatments on a master ignores a bolus wizard result outside a full sync`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         processor.processTreatments(listOf(bolusWizard()), doFullSync = false)
         verify(storeDataForDb, never()).addToBolusCalculatorResults(any())
     }
 
     @Test
-    fun `processTreatments takes a bolus wizard result in a full sync`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(false)
+    fun `processTreatments on a master takes a bolus wizard result in a full sync`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         processor.processTreatments(listOf(bolusWizard()), doFullSync = true)
         verify(storeDataForDb).addToBolusCalculatorResults(any())
     }
+
+    /** A bolus and a therapy event: a client takes them, a master only in a full sync. */
+    @Test
+    fun `processTreatments takes a bolus and a therapy event on a client and on a master only in a full sync`() {
+        val treatments = listOf(bolusWithoutICfg(), noteTherapyEvent())
+
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        processor.processTreatments(treatments, doFullSync = false)
+        verify(storeDataForDb, never()).addToBoluses(any())
+        verify(storeDataForDb, never()).addToTherapyEvents(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb, times(1)).addToBoluses(any())
+        verify(storeDataForDb, times(1)).addToTherapyEvents(any())
+
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        processor.processTreatments(treatments, doFullSync = false)
+        verify(storeDataForDb, times(2)).addToBoluses(any())
+        verify(storeDataForDb, times(2)).addToTherapyEvents(any())
+    }
+
+    private fun noteTherapyEvent(): NSTreatment =
+        TE(timestamp = now - T.mins(5).msecs(), type = TE.Type.NOTE, note = "Note", glucoseUnit = GlucoseUnit.MGDL).toNSTherapyEvent()
+
+    /** Calibrations are for a client that re-fits the master's curve. A master takes them only in a full sync. */
+    @Test
+    fun `processCalibrations on a client stores them`() {
+        val result = processor.processCalibrations(listOf(calibrationAt(now - T.mins(5).msecs())), doFullSync = false)
+
+        assertTrue(result)
+        verify(storeDataForDb).addToCalibrationEntries(argThat { size == 1 && get(0).fingerstickMgdl == 120.0 })
+    }
+
+    @Test
+    fun `processCalibrations on a master only in a full sync`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        val calibrations = listOf(calibrationAt(now - T.mins(5).msecs()))
+
+        assertFalse(processor.processCalibrations(calibrations, doFullSync = false))
+        verify(storeDataForDb, never()).addToCalibrationEntries(any())
+
+        assertTrue(processor.processCalibrations(calibrations, doFullSync = true))
+        verify(storeDataForDb).addToCalibrationEntries(any())
+    }
+
+    private fun calibrationAt(time: Long) = NSMbgV3(
+        date = time, identifier = "calibration_id", utcOffset = null, isValid = true, mbg = 120.0, sensorMgdlAtPairing = 110.0, units = NsUnits.MG_DL
+    )
 
     private fun bolusWizard(): NSTreatment = BCR(
         timestamp = now - T.mins(5).msecs(), isValid = true, targetBGLow = 110.0, targetBGHigh = 120.0, isf = 30.0, ic = 2.0,
@@ -481,8 +520,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     ).toNSBolusWizard()
 
     @Test
-    fun `processTreatments ignores carbs if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptCarbs)).thenReturn(false)
+    fun `processTreatments on a master ignores carbs outside a full sync and takes them in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val treatments = listOf<NSTreatment>(
             NSCarbs(
                 identifier = "carb_id",
@@ -502,25 +541,28 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToCarbs(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToCarbs(any())
     }
 
+    /** A full sync is how a new main phone gets the profiles. */
     @Test
-    fun `processProfile with newer remote profile loads it from store`() = runTest {
+    fun `processProfile on a master loads a newer remote profile in a full sync`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val localProfileTime = now - T.days(1).msecs()
         val profileJson = JsonObject(emptyMap())
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileStore)).thenReturn(true)
         whenever(preferences.get(LongNonKey.LocalProfileLastChange)).thenReturn(localProfileTime)
 
-        processor.processProfile(profileJson, doFullSync = false)
+        processor.processProfile(profileJson, doFullSync = true)
         verifyBlocking(profileRepository) { loadFromNs(any()) }
     }
 
     @Test
-    fun `processProfile does not load if preference is disabled`() = runTest {
+    fun `processProfile on a master does not load outside a full sync`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val localProfileTime = now - T.days(1).msecs()
         val profileJson = JsonObject(emptyMap())
-        // Disable accepting profile from NS
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileStore)).thenReturn(false)
         whenever(preferences.get(LongNonKey.LocalProfileLastChange)).thenReturn(localProfileTime)
 
         processor.processProfile(profileJson, doFullSync = false)
@@ -546,6 +588,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         whenever(preferences.get(LongNonKey.LocalProfileLastChange)).thenReturn(now - T.days(1).msecs())
 
         processor.processProfile(JsonObject(emptyMap()), doFullSync = false)
+        // Also not in a full sync: that is a master's way to get profiles, not a paired client's.
+        processor.processProfile(JsonObject(emptyMap()), doFullSync = true)
 
         // Profiles arrive from the master over the sync channel; taking the Nightscout copy as well
         // would give one list two writers, fighting through LocalProfileLastChange.
@@ -554,7 +598,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments with valid temp target stores it`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTempTarget)).thenReturn(true)
         val ttTime = now - T.mins(30).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryTarget(
@@ -588,7 +631,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments with invalid temp target is ignored`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTempTarget)).thenReturn(true)
         val ttTime = now - T.mins(30).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryTarget(
@@ -616,8 +658,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments ignores temp target if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTempTarget)).thenReturn(false)
+    fun `processTreatments on a master ignores temp target outside a full sync and takes it in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val ttTime = now - T.mins(30).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryTarget(
@@ -641,11 +683,13 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToTemporaryTargets(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToTemporaryTargets(any())
     }
 
     @Test
     fun `processTreatments with valid temp basal stores it`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(true)
         val basalTime = now - T.mins(45).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryBasal(
@@ -677,7 +721,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments with zero temp basal stores it`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(true)
         val basalTime = now - T.mins(40).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryBasal(
@@ -707,8 +750,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments ignores temp basal if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(false)
+    fun `processTreatments on a master ignores temp basal outside a full sync and takes it in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val basalTime = now - T.mins(45).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryBasal(
@@ -733,11 +776,13 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToTemporaryBasals(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToTemporaryBasals(any())
     }
 
     @Test
     fun `processTreatments with valid effective profile switch stores it`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSEffectiveProfileSwitch(
@@ -769,8 +814,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments ignores effective profile switch if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(false)
+    fun `processTreatments on a master ignores effective profile switch outside a full sync and takes it in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSEffectiveProfileSwitch(
@@ -797,11 +842,13 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToEffectiveProfileSwitches(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToEffectiveProfileSwitches(any())
     }
 
     @Test
     fun `processTreatments ignores invalid effective profile switch`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSEffectiveProfileSwitch(
@@ -832,7 +879,6 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments with valid profile switch stores it`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSProfileSwitch(
@@ -864,8 +910,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments ignores profile switch if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(false)
+    fun `processTreatments on a master ignores profile switch outside a full sync and takes it in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSProfileSwitch(
@@ -892,11 +938,13 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToProfileSwitches(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToProfileSwitches(any())
     }
 
     @Test
     fun `processTreatments ignores invalid profile switch`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSProfileSwitch(
@@ -926,8 +974,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments with valid offline event stores it when preferences are enabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptRunningMode)).thenReturn(true)
+    fun `processTreatments with valid offline event stores it`() {
         val eventTime = now - T.days(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSOfflineEvent(
@@ -957,8 +1004,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments ignores offline event if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptRunningMode)).thenReturn(false)
+    fun `processTreatments on a master ignores offline event outside a full sync and takes it in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val eventTime = now - T.days(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSOfflineEvent(
@@ -983,11 +1030,13 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToRunningModes(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToRunningModes(any())
     }
 
     @Test
     fun `processTreatments with valid extended bolus stores it`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(true)
         val extendedBolusTime = now - T.hours(2).msecs()
         val treatments = listOf<NSTreatment>(
             NSExtendedBolus(
@@ -1015,8 +1064,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `processTreatments ignores extended bolus if preference is disabled`() {
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(false)
+    fun `processTreatments on a master ignores extended bolus outside a full sync and takes it in one`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         val extendedBolusTime = now - T.hours(2).msecs()
         val treatments = listOf<NSTreatment>(
             NSExtendedBolus(
@@ -1039,6 +1088,9 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToExtendedBoluses(any())
+
+        processor.processTreatments(treatments, doFullSync = true)
+        verify(storeDataForDb).addToExtendedBoluses(any())
     }
 
     @Test

@@ -122,8 +122,8 @@
     <string name="clear_log">Clear log</string>
     <string name="full_sync">Full synchronization</string>
     <string name="full_sync_comment">Full synchronization? It may take many hours and until it finishes you will not see new data in NS.</string>
-    <string name="ns_sync_options">Synchronization</string>
     <string name="ns_alarm_options">Alarm options</string>
+    <string name="ns_alarms_need_websocket">Works only when client control is on or Nightscout is the BG source. Only then does the phone keep a WebSocket connection to Nightscout.</string>
     <string name="ns_remote_control_options">Remote control</string>
 
     <!-- Tidepool -->

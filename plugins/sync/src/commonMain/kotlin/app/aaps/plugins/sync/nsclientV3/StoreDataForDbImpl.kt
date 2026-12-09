@@ -25,7 +25,6 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -416,68 +415,60 @@ class StoreDataForDbImpl(
 
     override suspend fun updateDeletedTreatmentsInDb() = treatmentsMutex.withLock {
         val ids = deleteTreatment.snapshotAndClear() ?: return@withLock
+        // Only a client follows deletes made in Nightscout. A master ignores them: it takes changes from paired
+        // clients through client control, never directly from Nightscout.
+        if (!config.AAPSCLIENT) return@withLock
         ids.forEach { id ->
-            if (preferences.get(BooleanKey.NsClientAcceptInsulin) || config.AAPSCLIENT)
-                persistenceLayer.getBolusByNSId(id)?.let { bolus ->
-                    val result = persistenceLayer.invalidateBolus(bolus.id, Action.BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bolus.timestamp)))
-                    invalidated.add(BS::class.label, result.invalidated.size)
-                    sendLog("Bolus", BS::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptCarbs) || config.AAPSCLIENT)
-                persistenceLayer.getCarbsByNSId(id)?.let { carb ->
-                    val result = persistenceLayer.invalidateCarbs(carb.id, Action.CARBS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(carb.timestamp)))
-                    invalidated.add(CA::class.label, result.invalidated.size)
-                    sendLog("Carbs", CA::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTempTarget) || config.AAPSCLIENT)
-                persistenceLayer.getTemporaryTargetByNSId(id)?.let { tt ->
-                    val result = persistenceLayer.invalidateTemporaryTarget(tt.id, Action.TT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tt.timestamp)))
-                    invalidated.add(TT::class.label, result.invalidated.size)
-                    sendLog("TemporaryTarget", TT::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTbrEb) || config.AAPSCLIENT)
-                persistenceLayer.getTemporaryBasalByNSId(id)?.let { tb ->
-                    val result = persistenceLayer.invalidateTemporaryBasal(tb.id, Action.TEMP_BASAL_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tb.timestamp)))
-                    invalidated.add(TB::class.label, result.invalidated.size)
-                    sendLog("TemporaryBasal", TB::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptProfileSwitch) || config.AAPSCLIENT)
-                persistenceLayer.getEffectiveProfileSwitchByNSId(id)?.let { eps ->
-                    val result = persistenceLayer.invalidateEffectiveProfileSwitch(eps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eps.timestamp)))
-                    invalidated.add(EPS::class.label, result.invalidated.size)
-                    sendLog("EffectiveProfileSwitch", EPS::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptProfileSwitch) || config.AAPSCLIENT)
-                persistenceLayer.getProfileSwitchByNSId(id)?.let { ps ->
-                    val result = persistenceLayer.invalidateProfileSwitch(ps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(ps.timestamp)))
-                    invalidated.add(PS::class.label, result.invalidated.size)
-                    sendLog("ProfileSwitch", PS::class.label)
-                }
-            // A bolus wizard result belongs to its bolus, so it follows the insulin setting.
-            if (preferences.get(BooleanKey.NsClientAcceptInsulin) || config.AAPSCLIENT)
-                persistenceLayer.getBolusCalculatorResultByNSId(id)?.let { bcr ->
-                    val result = persistenceLayer.invalidateBolusCalculatorResult(bcr.id, Action.BOLUS_CALCULATOR_RESULT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bcr.timestamp)))
-                    invalidated.add(BCR::class.label, result.invalidated.size)
-                    sendLog("BolusCalculatorResult", BCR::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTherapyEvent) || config.AAPSCLIENT)
-                persistenceLayer.getTherapyEventByNSId(id)?.let { te ->
-                    val result = persistenceLayer.invalidateTherapyEvent(te.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(te.timestamp)))
-                    invalidated.add(TE::class.label, result.invalidated.size)
-                    sendLog("TherapyEvent", TE::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptRunningMode) || config.AAPSCLIENT)
-                persistenceLayer.getRunningModeByNSId(id)?.let { rm ->
-                    val result = persistenceLayer.invalidateRunningMode(rm.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(rm.timestamp)))
-                    invalidated.add(RM::class.label, result.invalidated.size)
-                    sendLog("RunningMode", RM::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTbrEb) || config.AAPSCLIENT)
-                persistenceLayer.getExtendedBolusByNSId(id)?.let { eb ->
-                    val result = persistenceLayer.invalidateExtendedBolus(eb.id, Action.EXTENDED_BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eb.timestamp)))
-                    invalidated.add(EB::class.label, result.invalidated.size)
-                    sendLog("EB", EB::class.label)
-                }
+            persistenceLayer.getBolusByNSId(id)?.let { bolus ->
+                val result = persistenceLayer.invalidateBolus(bolus.id, Action.BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bolus.timestamp)))
+                invalidated.add(BS::class.label, result.invalidated.size)
+                sendLog("Bolus", BS::class.label)
+            }
+            persistenceLayer.getCarbsByNSId(id)?.let { carb ->
+                val result = persistenceLayer.invalidateCarbs(carb.id, Action.CARBS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(carb.timestamp)))
+                invalidated.add(CA::class.label, result.invalidated.size)
+                sendLog("Carbs", CA::class.label)
+            }
+            persistenceLayer.getTemporaryTargetByNSId(id)?.let { tt ->
+                val result = persistenceLayer.invalidateTemporaryTarget(tt.id, Action.TT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tt.timestamp)))
+                invalidated.add(TT::class.label, result.invalidated.size)
+                sendLog("TemporaryTarget", TT::class.label)
+            }
+            persistenceLayer.getTemporaryBasalByNSId(id)?.let { tb ->
+                val result = persistenceLayer.invalidateTemporaryBasal(tb.id, Action.TEMP_BASAL_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tb.timestamp)))
+                invalidated.add(TB::class.label, result.invalidated.size)
+                sendLog("TemporaryBasal", TB::class.label)
+            }
+            persistenceLayer.getEffectiveProfileSwitchByNSId(id)?.let { eps ->
+                val result = persistenceLayer.invalidateEffectiveProfileSwitch(eps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eps.timestamp)))
+                invalidated.add(EPS::class.label, result.invalidated.size)
+                sendLog("EffectiveProfileSwitch", EPS::class.label)
+            }
+            persistenceLayer.getProfileSwitchByNSId(id)?.let { ps ->
+                val result = persistenceLayer.invalidateProfileSwitch(ps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(ps.timestamp)))
+                invalidated.add(PS::class.label, result.invalidated.size)
+                sendLog("ProfileSwitch", PS::class.label)
+            }
+            persistenceLayer.getBolusCalculatorResultByNSId(id)?.let { bcr ->
+                val result = persistenceLayer.invalidateBolusCalculatorResult(bcr.id, Action.BOLUS_CALCULATOR_RESULT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bcr.timestamp)))
+                invalidated.add(BCR::class.label, result.invalidated.size)
+                sendLog("BolusCalculatorResult", BCR::class.label)
+            }
+            persistenceLayer.getTherapyEventByNSId(id)?.let { te ->
+                val result = persistenceLayer.invalidateTherapyEvent(te.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(te.timestamp)))
+                invalidated.add(TE::class.label, result.invalidated.size)
+                sendLog("TherapyEvent", TE::class.label)
+            }
+            persistenceLayer.getRunningModeByNSId(id)?.let { rm ->
+                val result = persistenceLayer.invalidateRunningMode(rm.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(rm.timestamp)))
+                invalidated.add(RM::class.label, result.invalidated.size)
+                sendLog("RunningMode", RM::class.label)
+            }
+            persistenceLayer.getExtendedBolusByNSId(id)?.let { eb ->
+                val result = persistenceLayer.invalidateExtendedBolus(eb.id, Action.EXTENDED_BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eb.timestamp)))
+                invalidated.add(EB::class.label, result.invalidated.size)
+                sendLog("EB", EB::class.label)
+            }
         }
     }
 

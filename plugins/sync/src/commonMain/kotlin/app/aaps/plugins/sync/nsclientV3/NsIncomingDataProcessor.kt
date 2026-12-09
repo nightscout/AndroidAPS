@@ -109,12 +109,12 @@ class NsIncomingDataProcessor(
     }
 
     /**
-     * Whether BG from Nightscout is taken: when Nightscout is the BG source, when the user accepts CGM data
-     * from Nightscout, or during a Full sync. A removed reading follows the same rule as a new one, so a
-     * phone that does not take BG from Nightscout cannot lose its readings to a delete made there.
+     * Whether BG from Nightscout is taken: when Nightscout is the BG source (always on a client), or during
+     * a Full sync. A removed reading follows the same rule as a new one, so a phone that does not take BG
+     * from Nightscout cannot lose its readings to a delete made there.
      */
     fun acceptsGlucose(doFullSync: Boolean): Boolean =
-        nsClientSource.isEnabled() || preferences.get(BooleanKey.NsClientAcceptCgmData) || doFullSync
+        nsClientSource.isEnabled() || doFullSync
 
     /**
      * Preprocess list of SGVs
@@ -174,7 +174,7 @@ class NsIncomingDataProcessor(
      * @return true if there was an accepted calibration entry
      */
     fun processCalibrations(mbgs: List<NSMbgV3>, doFullSync: Boolean): Boolean {
-        if (!config.AAPSCLIENT && !preferences.get(BooleanKey.NsClientAcceptCgmData) && !doFullSync) return false
+        if (!config.AAPSCLIENT && !doFullSync) return false
         if (mbgs.isEmpty()) return false
         val calibrationEntries = mbgs.map { it.toCAL() }
         aapsLogger.debug(LTag.NSCLIENT, "Received NS calibrations: ${calibrationEntries.size}")
@@ -184,6 +184,9 @@ class NsIncomingDataProcessor(
 
     /**
      * Preprocess list of treatments
+     *
+     * A client takes them all. A master takes them only in a Full sync: it takes changes from paired
+     * clients through client control, never directly from Nightscout.
      *
      * @param advanceInitialLoadCursor true only for the REST load that pages forward through history.
      *   It moves the first-load cursor to the newest record seen, so the next page starts after this
@@ -196,6 +199,7 @@ class NsIncomingDataProcessor(
     fun processTreatments(treatments: List<NSTreatment>, doFullSync: Boolean, advanceInitialLoadCursor: Boolean = false): Boolean {
         try {
             var latestDateInReceivedData: Long = 0
+            val accept = config.AAPSCLIENT || doFullSync
             for (treatment in treatments) {
                 aapsLogger.debug(LTag.NSCLIENT, "Received NS treatment: $treatment")
                 val date = treatment.date ?: continue
@@ -203,15 +207,15 @@ class NsIncomingDataProcessor(
 
                 when (treatment) {
                     is NSBolus                  ->
-                        if (preferences.get(BooleanKey.NsClientAcceptInsulin) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             storeDataForDb.addToBoluses(treatment.toBolus(fallbackICfg()))
 
                     is NSCarbs                  ->
-                        if (preferences.get(BooleanKey.NsClientAcceptCarbs) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             storeDataForDb.addToCarbs(treatment.toCarbs())
 
                     is NSTemporaryTarget        ->
-                        if (preferences.get(BooleanKey.NsClientAcceptTempTarget) || config.AAPSCLIENT || doFullSync) {
+                        if (accept) {
                             if (treatment.duration > 0L) {
                                 // not ending event
                                 if (treatment.targetBottomAsMgdl() !in Constants.TT_RANGE_MGDL
@@ -226,32 +230,31 @@ class NsIncomingDataProcessor(
                         }
 
                     is NSTemporaryBasal         ->
-                        if (preferences.get(BooleanKey.NsClientAcceptTbrEb) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             storeDataForDb.addToTemporaryBasals(treatment.toTemporaryBasal())
 
                     is NSEffectiveProfileSwitch ->
-                        if (preferences.get(BooleanKey.NsClientAcceptProfileSwitch) || config.AAPSCLIENT || doFullSync) {
+                        if (accept) {
                             treatment.toEffectiveProfileSwitch(dateUtil, ::fallbackICfg)?.let { effectiveProfileSwitch ->
                                 storeDataForDb.addToEffectiveProfileSwitches(effectiveProfileSwitch)
                             }
                         }
 
                     is NSProfileSwitch          ->
-                        if (preferences.get(BooleanKey.NsClientAcceptProfileSwitch) || config.AAPSCLIENT || doFullSync) {
+                        if (accept) {
                             treatment.toProfileSwitch(profileRepository, dateUtil, ::fallbackICfg)?.let { profileSwitch ->
                                 storeDataForDb.addToProfileSwitches(profileSwitch)
                             }
                         }
 
-                    // A bolus wizard result belongs to its bolus, so it follows the insulin setting.
                     is NSBolusWizard            ->
-                        if (preferences.get(BooleanKey.NsClientAcceptInsulin) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             treatment.toBolusCalculatorResult()?.let { bolusCalculatorResult ->
                                 storeDataForDb.addToBolusCalculatorResults(bolusCalculatorResult)
                             }
 
                     is NSTherapyEvent           ->
-                        if (preferences.get(BooleanKey.NsClientAcceptTherapyEvent) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             treatment.toTherapyEvent().let { therapyEvent ->
                                 storeDataForDb.addToTherapyEvents(therapyEvent)
                                 if (therapyEvent.type == TE.Type.ANNOUNCEMENT &&
@@ -268,13 +271,13 @@ class NsIncomingDataProcessor(
                             }
 
                     is NSOfflineEvent           ->
-                        if (preferences.get(BooleanKey.NsClientAcceptRunningMode) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             treatment.toRunningMode().let { runningMode ->
                                 storeDataForDb.addToRunningModes(runningMode)
                             }
 
                     is NSExtendedBolus          ->
-                        if (preferences.get(BooleanKey.NsClientAcceptTbrEb) || config.AAPSCLIENT || doFullSync)
+                        if (accept)
                             treatment.toExtendedBolus().let { extendedBolus ->
                                 storeDataForDb.addToExtendedBoluses(extendedBolus)
                             }
@@ -313,12 +316,12 @@ class NsIncomingDataProcessor(
      * channel, and accepting the Nightscout copy as well would give two writers for one list, fighting
      * through [LongNonKey.LocalProfileLastChange]. An **unpaired client** has no other source and needs
      * profiles to display and calculate with, so it keeps accepting them (read-only — it cannot edit).
-     * A **master** is unchanged: the user's `ns_receive_profile_store` setting decides.
+     * A **master** takes it only in a Full sync, which is how a new main phone gets the profiles.
      */
     suspend fun processProfile(profileJson: JsonObject, doFullSync: Boolean) {
         val accept =
             if (config.AAPSCLIENT) !nsClient.masterOrPairedClientFlow.value
-            else preferences.get(BooleanKey.NsClientAcceptProfileStore) || doFullSync
+            else doFullSync
         if (accept) {
             val store = profileStoreProvider().with(profileJson)
             val createdAt = store.getStartDate()

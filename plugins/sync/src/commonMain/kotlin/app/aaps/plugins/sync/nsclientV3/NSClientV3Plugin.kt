@@ -28,6 +28,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventAppExit
+import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventSWSyncStatus
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.DataSyncSelector
@@ -45,6 +46,7 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.observeEffective
+import app.aaps.core.keys.interfaces.withNote
 import app.aaps.core.nssdk.NSAndroidClientImpl
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientState
@@ -96,16 +98,19 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -218,8 +223,8 @@ class NSClientV3Plugin(
             when {
                 preferences.get(NsclientBooleanKey.NsPaused)                                          -> rh.gs(CoreUiStrings.paused)
                 isAllowed.not()                                                                       -> blockingReason
-                preferences.get(BooleanKey.NsClient3UseWs) && nsConnection.socketConnected == true  -> rh.gs(InterfacesStrings.confirmation_line, "WS", rh.gs(InterfacesStrings.connected))
-                preferences.get(BooleanKey.NsClient3UseWs) && nsConnection.socketConnected == false -> rh.gs(InterfacesStrings.confirmation_line, "WS", rh.gs(SyncStrings.not_connected))
+                websocketNeeded && nsConnection.socketConnected == true                               -> rh.gs(InterfacesStrings.confirmation_line, "WS", rh.gs(InterfacesStrings.connected))
+                websocketNeeded && nsConnection.socketConnected == false                              -> rh.gs(InterfacesStrings.confirmation_line, "WS", rh.gs(SyncStrings.not_connected))
                 lastOperationError != null                                                            -> rh.gs(CoreUiStrings.error)
                 nsAndroidClient?.lastStatus == null                                                   -> rh.gs(SyncStrings.not_connected)
                 nsLoadExecutor.isRunning                                                                       -> rh.gs(SyncStrings.working)
@@ -366,10 +371,10 @@ class NSClientV3Plugin(
             .collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
         preferences.observe(StringKey.NsClientUrl).filter { it != clientUrl }
             .collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
-        // The value in use, not the stored one: simple mode and hardened mode force the WebSocket on, and turning
-        // one of them on must start it now. It fires only on a real change, because a needless restart drops
-        // client-control commands sent during the reconnect.
-        preferences.observeEffective(BooleanKey.NsClient3UseWs).drop(1).collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
+        // Turning client control on, or choosing Nightscout as the BG source, must start the WebSocket now, and the
+        // opposite must close it. It fires only on a real change, because a needless restart drops client-control
+        // commands sent during the reconnect.
+        observeWebsocketNeeded().drop(1).collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
         preferences.observe(NsclientBooleanKey.NsPaused).drop(1).collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
         preferences.observe(BooleanKey.NsClientNotificationsFromAlarms).drop(1).collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
         preferences.observe(BooleanKey.NsClientNotificationsFromAnnouncements).drop(1).collectResilient(scope, aapsLogger, LTag.NSCLIENT, block = restartOnChange)
@@ -417,17 +422,41 @@ class NSClientV3Plugin(
     }
 
     /**
+     * Whether this phone keeps a WebSocket to Nightscout.
+     *
+     * A client always does: Nightscout is its BG source, and it should show new data at once. A master only
+     * when it needs one: for client control, because commands come only over the WebSocket, and when
+     * Nightscout is its BG source, because without it each BG would reach the loop up to 5 minutes late.
+     * Otherwise the master checks Nightscout every 5 minutes. That uses less battery than an open socket, and
+     * on Android the socket also holds a wake lock. NS alarms and announcements come over the WebSocket too,
+     * so a master gets them only in these cases.
+     */
+    val websocketNeeded: Boolean
+        get() = config.AAPSCLIENT || preferences.get(BooleanKey.HardenedMode) || nsClientSource.isEnabled()
+
+    /** [websocketNeeded] now, and again after each change of what it is made of: the switch, simple mode and the BG source. */
+    private fun observeWebsocketNeeded(): Flow<Boolean> =
+        combine(
+            preferences.observeEffective(BooleanKey.HardenedMode),
+            rxBus.toFlow(EventConfigBuilderChange::class).map { }.onStart { emit(Unit) }
+        ) { _, _ -> websocketNeeded }
+            .distinctUntilChanged()
+
+    /** The note under the NS alarm and announcement switches while they cannot work: they need the WebSocket. */
+    private fun websocketNote(): String? = if (websocketNeeded) null else rh.gs(SyncStrings.ns_alarms_need_websocket)
+
+    /**
      * Whether data has to be fetched from Nightscout by polling, because no websocket delivers it.
      *
-     * True when websockets are switched off, when the platform has none at all (a desktop client
-     * would otherwise wait for pushes that can never arrive), and when the socket is not connected right
-     * now. The last case matters because simple mode and hardened mode keep the websocket setting on: a
-     * Nightscout host whose websocket does not work would otherwise give no data at all. While the socket
-     * is up, a poll would only repeat what the pushes already deliver.
+     * True when this phone does not need a websocket ([websocketNeeded]), when the platform has none at
+     * all (a desktop client would otherwise wait for pushes that can never arrive), and when the socket is
+     * not connected right now. The last case matters because a Nightscout host whose websocket does not
+     * work would otherwise give no data at all. While the socket is up, a poll would only repeat what the
+     * pushes already deliver.
      */
     @VisibleForTesting
     internal fun needsPolling(): Boolean =
-        !preferences.get(BooleanKey.NsClient3UseWs) || !nsConnection.supportsWebsocket || !nsConnection.connected.value
+        !websocketNeeded || !nsConnection.supportsWebsocket || !nsConnection.connected.value
 
     /**
      * WS-push entry for client-control envelopes. NSClientV3Service routes settings-collection
@@ -708,7 +737,7 @@ class NSClientV3Plugin(
             clientAccessToken = accessToken
         }
         // start() is idempotent: it connects if nothing is up, and re-checks the sockets if
-        // something already is. It also keeps the NsClient3UseWs check, so this stays one call.
+        // something already is. It also keeps the websocketNeeded check, so this stays one call.
         nsConnection.start("setClient")
         rxBus.send(EventSWSyncStatus(status))
     }
@@ -764,10 +793,6 @@ class NSClientV3Plugin(
 
     override fun handleClearAlarm(originalAlarm: NSAlarm, silenceTimeInMilliseconds: Long) {
         if (!isEnabled()) return
-        if (!preferences.get(BooleanKey.NsClientUploadData)) {
-            aapsLogger.debug(LTag.NSCLIENT, "Upload disabled. Message dropped")
-            return
-        }
         nsConnection.acknowledgeAlarm(originalAlarm, silenceTimeInMilliseconds)
     }
 
@@ -1274,30 +1299,12 @@ class NSClientV3Plugin(
         items = listOf(
             StringKey.NsClientUrl,
             StringKey.NsClientAccessToken,
-            BooleanKey.NsClient3UseWs,
-            PreferenceSubScreenDef(
-                key = "ns_client_synchronization",
-                title = SyncStrings.ns_sync_options,
-                items = listOf(
-                    BooleanKey.NsClientUploadData,
-                    BooleanKey.BgSourceUploadToNs,
-                    BooleanKey.NsClientAcceptCgmData,
-                    BooleanKey.NsClientAcceptProfileStore,
-                    BooleanKey.NsClientAcceptTempTarget,
-                    BooleanKey.NsClientAcceptProfileSwitch,
-                    BooleanKey.NsClientAcceptInsulin,
-                    BooleanKey.NsClientAcceptCarbs,
-                    BooleanKey.NsClientAcceptTherapyEvent,
-                    BooleanKey.NsClientAcceptRunningMode,
-                    BooleanKey.NsClientAcceptTbrEb
-                )
-            ),
             PreferenceSubScreenDef(
                 key = "ns_client_alarm_options",
                 title = SyncStrings.ns_alarm_options,
                 items = listOf(
-                    BooleanKey.NsClientNotificationsFromAlarms,
-                    BooleanKey.NsClientNotificationsFromAnnouncements,
+                    BooleanKey.NsClientNotificationsFromAlarms.withNote { websocketNote() },
+                    BooleanKey.NsClientNotificationsFromAnnouncements.withNote { websocketNote() },
                     IntKey.NsClientAlarmStaleData,
                     IntKey.NsClientUrgentAlarmStaleData
                 )

@@ -21,6 +21,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -38,6 +39,7 @@ import app.aaps.core.nssdk.localmodel.clientcontrol.AuthorizedClient
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientState
 import app.aaps.core.nssdk.localmodel.treatment.CreateUpdateResponse
 import app.aaps.core.nssdk.remotemodel.LastModified
+import app.aaps.plugins.sync.SyncStrings
 import app.aaps.plugins.sync.SyncStringsValues
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.AuthorizedClientsRepository
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
@@ -907,17 +909,18 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.firstLoadContinueTimestamp.collections.treatments).isEqualTo(0L)
     }
 
+    /** There is no upload switch any more: an enabled plugin always passes the acknowledgement on, also on a master. */
     @Test
-    fun `handleClearAlarm delegates to service when plugin and upload are enabled`() {
+    fun `handleClearAlarm always delegates to the connection when the plugin is enabled`() {
         // Arrange
         //1. Mock the original alarm object
         val mockAlarm: NSAlarm = mock()
         val silenceDuration = T.mins(15).msecs()
         val lastModified = Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
 
-        // 2. Ensure both the plugin and the upload preference are enabled.
+        // 2. Ensure the plugin is enabled, on a master.
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn(lastModified)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true)
         whenever(receiverDelegate.blockingReason).thenReturn("Block")
         sut.setPluginEnabledBlocking(PluginType.SYNC, true)
 
@@ -936,9 +939,8 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         val silenceDuration = T.mins(15).msecs()
         val lastModified = Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
 
-        // 2. Ensure both the plugin and the upload preference are enabled.
+        // 2. Ensure the plugin is disabled.
         whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn(lastModified)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true) // Upload is still enabled
         whenever(receiverDelegate.blockingReason).thenReturn("Block")
         sut.setPluginEnabledBlocking(PluginType.SYNC, false)
 
@@ -950,20 +952,97 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         verify(nsConnection, never()).acknowledgeAlarm(any(), any())
     }
 
+    // ---- websocketNeeded: which phone keeps a websocket to Nightscout ----
+
+    /** Sets the three things websocketNeeded is made of. */
+    private fun websocketInputs(client: Boolean, clientControl: Boolean, nsIsBgSource: Boolean) {
+        whenever(config.AAPSCLIENT).thenReturn(client)
+        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(clientControl)
+        whenever(nsClientSource.isEnabled()).thenReturn(nsIsBgSource)
+    }
+
     @Test
-    fun `handleClearAlarm does nothing and logs when upload is disabled`() {
-        // Arrange
-        val mockAlarm: NSAlarm = mock()
-        val silenceDuration = T.mins(15).msecs()
+    fun `a client always needs a websocket`() {
+        websocketInputs(client = true, clientControl = false, nsIsBgSource = false)
 
-        // 2. Ensure the plugin is enabled, but the upload preference is disabled.
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(false)
+        assertThat(sut.websocketNeeded).isTrue()
+    }
 
-        // Act
-        sut.handleClearAlarm(mockAlarm, silenceDuration)
+    @Test
+    fun `a master with client control needs a websocket`() {
+        websocketInputs(client = false, clientControl = true, nsIsBgSource = false)
 
-        // Assert
-        // 1. Verify that the service was never called.
-        verify(nsConnection, never()).acknowledgeAlarm(any(), any())
+        assertThat(sut.websocketNeeded).isTrue()
+    }
+
+    @Test
+    fun `a master with Nightscout as BG source needs a websocket`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = true)
+
+        assertThat(sut.websocketNeeded).isTrue()
+    }
+
+    @Test
+    fun `a master without client control and with another BG source needs no websocket`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = false)
+
+        assertThat(sut.websocketNeeded).isFalse()
+    }
+
+    // ---- needsPolling ----
+
+    /** Without a needed websocket the master polls, also when a socket still reports itself connected. */
+    @Test
+    fun `needsPolling is true when no websocket is needed`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(true)
+        wsConnectedState.value = true
+
+        assertThat(sut.needsPolling()).isTrue()
+    }
+
+    @Test
+    fun `needsPolling follows the socket when a websocket is needed`() {
+        websocketInputs(client = false, clientControl = true, nsIsBgSource = false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(true)
+
+        wsConnectedState.value = true
+        assertThat(sut.needsPolling()).isFalse()
+
+        wsConnectedState.value = false
+        assertThat(sut.needsPolling()).isTrue()
+    }
+
+    /** A platform without websockets would otherwise wait for pushes that never come. */
+    @Test
+    fun `needsPolling is true on a platform without websockets`() {
+        websocketInputs(client = true, clientControl = false, nsIsBgSource = false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(false)
+        wsConnectedState.value = true
+
+        assertThat(sut.needsPolling()).isTrue()
+    }
+
+    // ---- status line ----
+
+    @Test
+    fun `status shows the websocket state when a websocket is needed`() {
+        websocketInputs(client = true, clientControl = false, nsIsBgSource = false)
+        whenever(receiverDelegate.allowed).thenReturn(true)
+
+        whenever(nsConnection.socketConnected).thenReturn(true)
+        assertThat(sut.status).isEqualTo(text.gs(InterfacesStrings.confirmation_line, "WS", text.gs(InterfacesStrings.connected)))
+
+        whenever(nsConnection.socketConnected).thenReturn(false)
+        assertThat(sut.status).isEqualTo(text.gs(InterfacesStrings.confirmation_line, "WS", text.gs(SyncStrings.not_connected)))
+    }
+
+    @Test
+    fun `status does not show the websocket when none is needed`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = false)
+        whenever(receiverDelegate.allowed).thenReturn(true)
+        whenever(nsConnection.socketConnected).thenReturn(true)
+
+        assertThat(sut.status).doesNotContain("WS")
     }
 }

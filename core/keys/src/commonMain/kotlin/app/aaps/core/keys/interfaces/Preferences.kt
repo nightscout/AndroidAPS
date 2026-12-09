@@ -72,10 +72,9 @@ interface Preferences {
     /**
      * Is hardened mode on?
      *
-     * In hardened mode the master takes changes only from paired clients, through the signed
-     * client-control channel, and never directly from Nightscout. Every key with
-     * [BooleanPreferenceKey.defaultedByHardenedMode] then uses its default (upload on, accept off,
-     * WebSocket on).
+     * In hardened mode the master takes changes from paired clients, through the signed
+     * client-control channel. It never takes them directly from Nightscout, also when this is off:
+     * there are no settings for that any more.
      *
      * It is the switch [BooleanKey.HardenedMode], read with [get], so simple mode turns it on.
      * A client has the master's value of the switch (it is synced master → client, like simple mode),
@@ -689,15 +688,14 @@ fun Preferences.observeHardenedMode(): Flow<Boolean> =
 
 /**
  * The value [Preferences.get] returns for [key], now and again after each change that can move it:
- * the stored value, simple mode and hardened mode.
+ * the stored value and simple mode.
  *
- * `observe(key)` emits only the stored value. It stays quiet when simple mode or hardened mode
- * forces the key to its default, so a listener that has to follow the value in use needs this.
+ * `observe(key)` emits only the stored value. It stays quiet when simple mode forces the key to its
+ * default, so a listener that has to follow the value in use needs this.
  */
 fun Preferences.observeEffective(key: BooleanPreferenceKey): Flow<Boolean> =
     combine(
         observe(key),
-        observe(BooleanKey.GeneralSimpleMode),
-        observeHardenedMode()
-    ) { _, _, _ -> get(key) }
+        observe(BooleanKey.GeneralSimpleMode)
+    ) { _, _ -> get(key) }
         .distinctUntilChanged()
