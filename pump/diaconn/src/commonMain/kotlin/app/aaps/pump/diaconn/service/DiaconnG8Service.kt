@@ -36,6 +36,7 @@ import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.api.DiaconnCloud
+import app.aaps.pump.diaconn.common.DiaconnLogClock
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
@@ -69,6 +70,7 @@ import app.aaps.pump.diaconn.packet.SoundSettingPacket
 import app.aaps.pump.diaconn.packet.TempBasalInquirePacket
 import app.aaps.pump.diaconn.packet.TempBasalSettingPacket
 import app.aaps.pump.diaconn.packet.TimeInquirePacket
+import app.aaps.pump.diaconn.pumplog.LogResetSysV3
 import app.aaps.pump.diaconn.packet.TimeSettingPacket
 import app.aaps.pump.diaconn.pumplog.PumpLogUtil
 import dev.zacsweers.metro.AppScope
@@ -220,40 +222,49 @@ class DiaconnG8Service @Inject constructor() {
             // Null: the pump has no real time, as a clock never set that showed 00:70. Then there is no time to keep.
             val timeDiff = diaconnG8Pump.pumpClockOffsetSeconds()
             aapsLogger.debug(LTag.PUMPCOMM, if (timeDiff == null) "The pump has no real time" else "Pump time difference: $timeDiff seconds")
-            if (timeDiff != null && abs(timeDiff) > 60 * 60 * 1.5) {
-                aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds - large difference")
-                //If time-diff is very large, warn user until we can synchronize history readings properly
-                diaconnAlerts.timeDifference(large = true)
+            // A clock that is off is set only after the history written on it is read, with times from that clock.
+            val clockOff = timeDiff != null && abs(timeDiff) > CLOCK_OFF_S
+            if (timeDiff != null && clockOff) {
+                when (findLogClock(large = abs(timeDiff) > LARGE_CLOCK_DIFFERENCE_S)) {
+                    OffClock.KNOWN     -> {}
 
-                //de-initialize pump
-                diaconnG8Pump.reset()
-                rxBus.send(EventDiaconnG8NewStatus())
-                rxBus.send(EventInitializationChanged())
-                return
-            }
-            if ((timeDiff == null || timeDiff > 0 || abs(timeDiff) > 60) && !diaconnG8Pump.isTempBasalInProgress) {
-                val msgPacket = TimeSettingPacket(injector, dateUtil.now())
-                sendMessage(msgPacket)
+                    OffClock.NOT_KNOWN -> {
+                        aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds - large difference")
+                        // Not known when the clock went off, so not which records have a wrong time: the user is told.
+                        diaconnAlerts.timeDifference(large = true)
+                        diaconnG8Pump.reset()
+                        rxBus.send(EventDiaconnG8NewStatus())
+                        rxBus.send(EventInitializationChanged())
+                        return
+                    }
 
-                // otp process. With no answer the clock read below tells whether it was set.
-                if (processConfirm(msgPacket.msgType) == Confirm.NOT_DONE) return
-
-                diaconnG8Pump.clearPumpClock()
-                sendMessage(TimeInquirePacket(injector))
-                aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference after setting it: ${diaconnG8Pump.pumpClockOffsetSeconds()} seconds")
+                    OffClock.NO_ANSWER -> {
+                        // The clock stays as it is, so the next connection reads the history on the same clock.
+                        diaconnG8Pump.reset()
+                        rxBus.send(EventDiaconnG8NewStatus())
+                        rxBus.send(EventInitializationChanged())
+                        return
+                    }
+                }
+            } else diaconnG8Pump.logClock = null
+            if (timeDiff == null || timeDiff > 0 || clockOff) {
+                // A clock a few seconds ahead is not worth a stop of the temp basal: it is tried again at the next read.
+                if (!setPumpClock(stopTempBasal = timeDiff == null || clockOff)) return
             }
             if (diaconnG8Pump.getPumpTime() == 0L) {
-                // Still no real time on the pump: it was not set while a temp basal ran. The pump history would get wrong
-                // times, so the user is told, as for a clock far off. With no answer to the clock read, it is only tried
-                // again at the next connection.
+                // Still no real time on the pump: the setting did not reach it. The pump history would get wrong times, so
+                // the user is told, as for a clock far off. With no answer to the clock read, it is only tried again at the
+                // next connection.
                 if (diaconnG8Pump.pumpClockImpossible) diaconnAlerts.timeDifference(large = true)
                 diaconnG8Pump.reset()
                 rxBus.send(EventDiaconnG8NewStatus())
                 rxBus.send(EventInitializationChanged())
                 return
             }
-            // The pump clock is right, or AAPS set it: a large difference from before has ended
+            // The pump clock is right, or AAPS set it, or the history gets its times from it: a large difference from
+            // before has ended
             diaconnAlerts.timeDifference(large = false)
+            // On a clock that is still off, with the times of that clock (DiaconnG8Pump.logClock)
             loadHistory()
             // The pump history gives the exact times of a stop of the insulin on the pump. The status (1 = stopped) ends or
             // starts what the history did not give, as for Dana.
@@ -304,9 +315,190 @@ class DiaconnG8Service @Inject constructor() {
             return result
         }
         val result = pumpEnactResultProvider()
+        val toRead = historyToRead() ?: return result.success(false).comment("no answer to the log status")
+        val allPagesRead = readLogPages(toRead.ranges)
+        result.success(allPagesRead)
+        if (allPagesRead) diaconnG8Pump.lastConnection = Clock.System.now().toEpochMilliseconds()
+        uploadToCloud(toRead.pumpLastNum, toRead.pumpWrappingCount)
+        return result
+    }
+
+    /** The pump log records to read: [ranges] as [logRanges] gives them. [newPump]: only the newest records of a pump AAPS did not read before. */
+    private class HistoryToRead(val ranges: List<Pair<Int, Int>>, val newPump: Boolean, val pumpLastNum: Int, val pumpWrappingCount: Int)
+
+    /** What [findLogClock] found. */
+    private enum class OffClock {
+
+        /** [DiaconnG8Pump.logClock] gives the record times now. */
+        KNOWN,
+
+        /** Not known since when the clock is off. */
+        NOT_KNOWN,
+
+        /** The pump did not answer. */
+        NO_ANSWER
+    }
+
+    /**
+     * Finds how the records not read yet get their times while the pump clock is off (`DiaconnLogClock`), before AAPS
+     * sets it, and keeps it in [DiaconnG8Pump.logClock]. As local time of the phone, they were wrong by as much as the
+     * clock.
+     *
+     * Records from the last reset on (a battery change) were written on the clock that was read, the ones before it on
+     * the clock of the last read when that was off too. Without a reset, all were written on the clock that was read:
+     * - when it is the clock of the last read, not set since. The pump refuses the setting while an extended bolus runs,
+     *   so the clock can stay off for hours.
+     * - when it is less than [LARGE_CLOCK_DIFFERENCE_S] off, as after a change of summer time.
+     *
+     * With a [large] difference and no reset, the user may have set the pump clock: it is not known which records have
+     * the wrong time, unless there is none to read. The same when the clock is not the one of the last read. The few
+     * records read of a new pump count as written on the clock that was read.
+     */
+    private fun findLogClock(large: Boolean): OffClock {
+        val toRead = historyToRead() ?: return OffClock.NO_ANSWER
+        val clock = diaconnG8Pump.logClockOnPumpClock() ?: return OffClock.NOT_KNOWN
+        val previous = diaconnG8Pump.logClock
+        val logClock = if (toRead.newPump || toRead.ranges.isEmpty()) clock else {
+            val records = mutableListOf<Pair<Long, Byte>>()
+            diaconnG8Pump.logScan = records
+            val scanned = try {
+                readLogPages(toRead.ranges)
+            } finally {
+                diaconnG8Pump.logScan = null
+            }
+            if (!scanned) return OffClock.NO_ANSWER
+            val reset = records.lastOrNull { it.second == LogResetSysV3.LOG_KIND }?.first
+            when {
+                reset != null    -> clock.fromRecord(reset, before = previous)
+                previous != null -> if (previous.isSameClockAs(clock, CLOCK_OFF_S)) clock else return OffClock.NOT_KNOWN
+                !large           -> clock
+                else             -> return OffClock.NOT_KNOWN
+            }
+        }
+        aapsLogger.debug(LTag.PUMPCOMM, "The pump clock is off: history times from the $logClock")
+        diaconnG8Pump.logClock = logClock
+        return OffClock.KNOWN
+    }
+
+    /** What one clock setting did. */
+    private enum class ClockSetting {
+
+        /** The pump clock is right now. */
+        SET,
+
+        /** The pump refused it, or its clock is still off. */
+        NOT_SET,
+
+        /** The pump refused it as busy with another setting: [PUMP_BUSY]. */
+        BUSY,
+
+        /** No OTP for it, or the pump refused its confirm: the status read ends, as it always did. */
+        FAILED
+    }
+
+    /**
+     * Sets the pump clock to the phone time. False when the status read should end, see [ClockSetting.FAILED].
+     *
+     * A real G8 (fw 2.50, 2026-12-09) refused the setting as busy while a temp basal or an extended bolus ran. The loop runs
+     * a temp basal almost all the time, also when summer time changes, so the temp basal is stopped for the setting and
+     * started again. An extended bolus is not: the clock is set at a later connection, and until then the history gets its
+     * times from the clock that is off ([DiaconnG8Pump.logClock]). The temp basal is stopped only when [stopTempBasal], and
+     * not again within [CLOCK_TEMP_BASAL_STOP_GAP_MS] when the pump did not take the clock then either.
+     */
+    private fun setPumpClock(stopTempBasal: Boolean): Boolean {
+        var setting = sendClockSetting()
+        val onlyTempBasalRuns = diaconnG8Pump.tbStatus == TEMP_BASAL_RUNNING &&
+            diaconnG8Pump.squareStatus != SQUARE_RUNNING && diaconnG8Pump.dualStatus != DUAL_RUNNING
+        val stoppedLately = dateUtil.now() - clockNotSetWithoutTempBasalAt < CLOCK_TEMP_BASAL_STOP_GAP_MS
+        if (setting == ClockSetting.BUSY && stopTempBasal && onlyTempBasalRuns && !stoppedLately) {
+            setting = setPumpClockWithoutTempBasal()
+            clockNotSetWithoutTempBasalAt = if (setting == ClockSetting.SET) 0L else dateUtil.now()
+        }
+        return setting != ClockSetting.FAILED
+    }
+
+    /** When the temp basal was last stopped for a clock setting that the pump did not take then, see [setPumpClock]. */
+    private var clockNotSetWithoutTempBasalAt = 0L
+
+    /** Sends the clock setting once. When the pump has set it, the records it wrote on the old clock are read on that clock. */
+    private fun sendClockSetting(): ClockSetting {
+        diaconnG8Pump.resultErrorCode = 0
+        val msgPacket = TimeSettingPacket(injector, dateUtil.now())
+        sendMessage(msgPacket)
+        if (diaconnG8Pump.resultErrorCode != 0) {
+            // Real G8 (2026-12-09): no OTP with 7, busy; one with 2, parameter error. Neither is confirmed.
+            aapsLogger.debug(LTag.PUMPCOMM, "The pump refused the clock setting: ${diaconnG8Pump.resultErrorCode}")
+            return if (diaconnG8Pump.resultErrorCode == PUMP_BUSY) ClockSetting.BUSY else ClockSetting.NOT_SET
+        }
+        // otp process. With no answer the clock read below tells whether it was set.
+        val confirm = processConfirm(msgPacket.msgType)
+        if (confirm == Confirm.NOT_DONE) return ClockSetting.FAILED
+        // A real G8 answered its old time until it had carried the setting out, 1.1 s after the confirm (2026-12-09).
+        if (confirm == Confirm.DONE) awaitCarriedOut("Clock setting")
+
+        diaconnG8Pump.clearPumpClock()
+        sendMessage(TimeInquirePacket(injector))
+        val after = diaconnG8Pump.pumpClockOffsetSeconds()
+        aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference after setting it: $after seconds")
+        if (after == null || abs(after) > CLOCK_OFF_S) return ClockSetting.NOT_SET
+        // A real G8 writes its day and hour totals when its clock is set, with the time of the old clock (2026-12-09).
+        // They are read on that clock, before anything comes on the new one.
+        if (diaconnG8Pump.logClock != null && !loadHistory().success)
+            aapsLogger.warn(LTag.PUMPCOMM, "The records the clock setting wrote are not read on the old clock: no answer")
+        diaconnG8Pump.logClock = null
+        return ClockSetting.SET
+    }
+
+    /**
+     * Stops the temp basal, sets the clock and starts the temp basal again for what was left of it. The pump runs a temp
+     * basal in whole 30 minutes, so the rest is made longer up to the next 30 minutes; the loop sets its own again within
+     * 5 minutes anyway. The stop record is read before the clock changes, on the clock it was written on.
+     */
+    private fun setPumpClockWithoutTempBasal(): ClockSetting {
+        sendMessage(TempBasalInquirePacket(injector))
+        if (diaconnG8Pump.tbStatus != TEMP_BASAL_RUNNING) return sendClockSetting()
+        val tbTime = diaconnG8Pump.tbTime
+        val ratio = diaconnG8Pump.tbInjectRateRatio
+        val minutesLeft = tbTime * TEMP_BASAL_STEP_MINUTES - diaconnG8Pump.tbElapsedTime
+        aapsLogger.debug(LTag.PUMPCOMM, "Clock setting: the temp basal ($ratio) is stopped for it, $minutesLeft min left")
+        val stop = TempBasalSettingPacket(injector, 2, tbTime, ratio)
+        sendMessage(stop, 500)
+        val stopConfirm = processConfirm(stop.msgType)
+        val stopped = stopConfirm == Confirm.DONE ||
+            stopConfirm == Confirm.NO_ANSWER && pumpShows({ sendMessage(TempBasalInquirePacket(injector)) }) { diaconnG8Pump.tbStatus != TEMP_BASAL_RUNNING }
+        if (!stopped) {
+            aapsLogger.warn(LTag.PUMPCOMM, "Clock setting: the temp basal did not stop ($stopConfirm), the clock stays as it is")
+            return ClockSetting.NOT_SET
+        }
+        if (stopConfirm == Confirm.DONE) awaitCarriedOut("Temp basal stop")
+        var setting = if (diaconnG8Pump.logClock != null && !loadHistory().success) ClockSetting.NOT_SET else sendClockSetting()
+        if (setting == ClockSetting.NOT_SET || setting == ClockSetting.BUSY) {
+            // A real G8 refused it once with 2, parameter error, 4 s after the stop, and took the same setting at the next
+            // read (2026-12-09). Why is not known.
+            sleepBlocking(CLOCK_SETTING_RETRY_MS)
+            setting = sendClockSetting()
+        }
+        if (minutesLeft > 0) startTempBasalAgain(ratio, minutesLeft)
+        // The temp basal of the status as the pump runs it now, for the sync at the end of the status read
+        sendMessage(TempBasalInquirePacket(injector))
+        return setting
+    }
+
+    /** Starts the temp basal [ratio] again for [minutes], up to the next whole 30 minutes. */
+    private fun startTempBasalAgain(ratio: Int, minutes: Int) {
+        val steps = min(ceil(minutes / 30.0).toInt() * 2, MAX_TEMP_BASAL_STEPS)
+        val start = TempBasalSettingPacket(injector, if (diaconnG8Pump.isPumpVersionGe3_53) 3 else 1, steps, ratio)
+        sendMessage(start, 100)
+        val confirm = processConfirm(start.msgType)
+        if (confirm == Confirm.DONE) awaitCarriedOut("Temp basal")
+        if (confirm == Confirm.NOT_DONE) aapsLogger.warn(LTag.PUMPCOMM, "Clock setting: the temp basal ($ratio) is not started again")
+        else aapsLogger.debug(LTag.PUMPCOMM, "Clock setting: the temp basal ($ratio) started again for ${steps * TEMP_BASAL_STEP_MINUTES} min ($confirm)")
+    }
+
+    private fun historyToRead(): HistoryToRead? {
         val logStatus = LogStatusInquirePacket(injector)
         sendMessage(logStatus)
-        if (!logStatus.isReceived) return result.success(false).comment("no answer to the log status")
+        if (!logStatus.isReceived) return null
         // pump version check
         if (diaconnG8Pump.isPumpVersionGe2_63) {
             sendMessage(IncarnationInquirePacket(injector))
@@ -330,14 +522,17 @@ class DiaconnG8Service @Inject constructor() {
         // aps last log num
         val pumpSerialNo = preferences.get(DiaconnIntNonKey.PumpSerialNo)
 
+        var newPump = false
         // if first install app
         if (apsWrappingCount == -1 && apsLastLogNum == 9999) {
+            newPump = true
             apsWrappingCount = pumpWrappingCount
             apsLastLogNum = if (pumpLastNum - 1 < 0) 0 else pumpLastNum - 2
             aapsLogger.debug(LTag.PUMPCOMM, "first install app apsWrappingCount : $apsWrappingCount, apsLastLogNum : $apsLastLogNum")
         }
         // if another pump
         if (pumpSerialNo != diaconnG8Pump.serialNo) {
+            newPump = true
             apsWrappingCount = pumpWrappingCount
             apsLastLogNum = if (pumpLastNum - 1 < 0) 0 else pumpLastNum - 2
             preferences.put(DiaconnIntNonKey.PumpSerialNo, diaconnG8Pump.serialNo)
@@ -345,6 +540,7 @@ class DiaconnG8Service @Inject constructor() {
         }
         // if pump reset
         if (apsIncarnationNum != diaconnG8Pump.pumpIncarnationNum) {
+            newPump = true
             apsWrappingCount = pumpWrappingCount
             apsLastLogNum = if (pumpLastNum - 1 < 0) 0 else pumpLastNum - 2
             preferences.put(DiaconnIntNonKey.ApsIncarnationNo, diaconnG8Pump.pumpIncarnationNum)
@@ -352,31 +548,36 @@ class DiaconnG8Service @Inject constructor() {
         }
         aapsLogger.debug(LTag.PUMPCOMM, "apsWrappingCount : $apsWrappingCount, apsLastLogNum : $apsLastLogNum")
 
-        // pump log loop size
-        val pumpLogPageSize = 11
         val ranges = logRanges(apsLastLogNum, apsWrappingCount, pumpLastNum, pumpWrappingCount)
         aapsLogger.debug(LTag.PUMPCOMM, "log ranges to read: $ranges")
-        // log sync start!
-        // A read that finds nothing new is a good read too. It failed, so the daily totals of a pump with no new record failed.
-        // A page with no answer ends the read: the next read starts after the last stored record, so a later page read now
-        // would skip the lost one for good.
-        var allPagesRead = true
-        pages@ for ((start, end) in ranges) {
-            for (startLogNo in start until end step pumpLogPageSize) {
-                val endLogNo: Int = startLogNo + min(end - startLogNo, pumpLogPageSize)
+        return HistoryToRead(ranges, newPump, pumpLastNum, pumpWrappingCount)
+    }
+
+    /**
+     * Reads the pump log pages of [ranges], as [logRanges] gives them. True when the pump answered every page.
+     *
+     * A read that finds nothing new is a good read too. It failed, so the daily totals of a pump with no new record failed.
+     * A page with no answer ends the read: the next read starts after the last stored record, so a later page read now
+     * would skip the lost one for good.
+     */
+    private fun readLogPages(ranges: List<Pair<Int, Int>>): Boolean {
+        for ((start, end) in ranges) {
+            for (startLogNo in start until end step PUMP_LOG_PAGE_SIZE) {
+                val endLogNo: Int = startLogNo + min(end - startLogNo, PUMP_LOG_PAGE_SIZE)
                 aapsLogger.debug(LTag.PUMPCOMM, "pumplog request : $startLogNo ~ $endLogNo")
                 val msg = BigLogInquirePacket(injector, startLogNo, endLogNo, 100)
                 sendMessage(msg, 2000)
                 if (!msg.isReceived) {
                     aapsLogger.debug(LTag.PUMPCOMM, "no answer to the log page $startLogNo ~ $endLogNo, the read ends")
-                    allPagesRead = false
-                    break@pages
+                    return false
                 }
             }
         }
-        result.success(allPagesRead)
-        if (allPagesRead) diaconnG8Pump.lastConnection = Clock.System.now().toEpochMilliseconds()
-        // upload pump log to Diaconn Cloud
+        return true
+    }
+
+    /** Uploads the pump log to the Diaconn cloud, when the user turned it on. */
+    private fun uploadToCloud(pumpLastNum: Int, pumpWrappingCount: Int) {
         // Never from the emulator: it sent the log of an emulated pump to the Diaconn cloud, under the identity of a real one.
         if (preferences.get(DiaconnBooleanKey.SendLogsToCloud) && !config.isEnabled(ExternalOptions.EMULATE_DIACONN)) {
             sleepBlocking(1000)
@@ -402,8 +603,8 @@ class DiaconnG8Service @Inject constructor() {
                                 break
                             }
                             rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.diaconn_g8_cloud_sync_progress, i, platformLoopSize)))
-                            val startLogNo: Int = platformStart + i * pumpLogPageSize
-                            val endLogNo: Int = startLogNo + min(platformEnd - startLogNo, pumpLogPageSize)
+                            val startLogNo: Int = platformStart + i * PUMP_LOG_PAGE_SIZE
+                            val endLogNo: Int = startLogNo + min(platformEnd - startLogNo, PUMP_LOG_PAGE_SIZE)
                             val msg = BigLogInquirePacket(injector, startLogNo, endLogNo, 100)
                             sendMessage(msg, 500)
                         }
@@ -416,7 +617,6 @@ class DiaconnG8Service @Inject constructor() {
                 aapsLogger.error("Unhandled exception", e)
             }
         }
-        return result
     }
 
     private fun getCloudLogLoopCount(platformLastNo: Int, platformPumpLogNum: Int, wrappingCount: Int, pumpLastNum: Int, pumpWrappingCount: Int): Triple<Int, Int, Int> {
@@ -918,7 +1118,37 @@ class DiaconnG8Service @Inject constructor() {
     companion object {
 
         /** The pump numbers its log 0 until this, then starts again at 0 with a higher wrap count. */
-        private const val LOG_NUMBERS = 10000
+        private const val LOG_NUMBERS = DiaconnLogClock.LOG_NUMBERS
+
+        /** How many log records the pump sends in one answer. */
+        private const val PUMP_LOG_PAGE_SIZE = 11
+
+        /**
+         * A pump clock further off than this is set. Before that, the history written on it is read with times from that
+         * clock (`findLogClock`).
+         */
+        private const val CLOCK_OFF_S = 60L
+
+        /** A pump clock further off than this needs a reset in its history to know which records have the wrong time. */
+        private const val LARGE_CLOCK_DIFFERENCE_S = 90 * 60L
+
+        /** The answer of the pump to a setting while it is busy with another one: "In the midst of other operations". */
+        private const val PUMP_BUSY = 7
+
+        /** The temp basal status of the main info while one runs. */
+        private const val TEMP_BASAL_RUNNING = 1
+
+        /** The pump gives the length of a temp basal in steps of 15 minutes. */
+        private const val TEMP_BASAL_STEP_MINUTES = 15
+
+        /** The longest temp basal, 24 hours, in [TEMP_BASAL_STEP_MINUTES]. */
+        private const val MAX_TEMP_BASAL_STEPS = 96
+
+        /** The wait before a clock setting is sent again, after the temp basal was stopped for it. */
+        private const val CLOCK_SETTING_RETRY_MS = 2_000L
+
+        /** A temp basal stopped for a clock setting the pump did not take is not stopped for it again before this. */
+        private const val CLOCK_TEMP_BASAL_STOP_GAP_MS = 60 * 60 * 1000L
 
         /** The square (extended) bolus status of the main info while one runs. */
         private const val SQUARE_RUNNING = 1
