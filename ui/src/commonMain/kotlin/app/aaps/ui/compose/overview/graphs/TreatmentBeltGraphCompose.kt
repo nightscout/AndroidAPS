@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -29,7 +28,6 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.endOf
 import app.aaps.core.interfaces.overview.graph.TherapyEventGraphPoint
 import app.aaps.core.interfaces.overview.graph.TherapyEventType
-import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.icons.IcActivity
@@ -64,13 +62,6 @@ import kotlinx.coroutines.delay
 /** How near to an icon a tap has to be to show that icon's event: half the icon and a little more. */
 private val BELT_ICON_TAP_RADIUS = 12.dp
 
-
-/**
- * The COB failover stretches of a model, for [CobFailoverDots]. Carried in the model, so the dots always
- * belongs to the model that is on screen, never a newer one that Vico has not applied yet.
- */
-private val COB_FAILOVER_KEY = ExtraStore.Key<List<ClosedFloatingPointRange<Double>>>()
-
 /** The events of a model that have one moment, no duration, as (x, type), for [BeltIcons]. */
 private val BELT_ICONS_KEY = ExtraStore.Key<List<Pair<Double, TherapyEventType>>>()
 
@@ -84,7 +75,6 @@ private val BELT_ICON_COUNT_FONT_SIZE = 10.sp
  * Treatment Belt Graph — thin graph above BG graph showing:
  * - Running mode background colors (colored rectangles per mode segment)
  * - Therapy event icons (Announcement, Exercise, notes, etc.)
- * - COB failover: small dots along the bottom where carbs absorption was guessed, see [CobFailoverDots]
  *
  * An event that carries a glucose value (a meter value, a BG check) is NOT here: it is drawn inside
  * the BG graph at its own value, where it can be compared with the sensor curve. Such an event
@@ -128,7 +118,6 @@ fun TreatmentBeltGraphCompose(
     // Collect flows independently
     val runningModeData by viewModel.runningModeGraphFlow.collectAsStateWithLifecycle()
     val treatmentGraphData by viewModel.treatmentGraphFlow.collectAsStateWithLifecycle()
-    val cobData by viewModel.cobGraphFlow.collectAsStateWithLifecycle()
 
     val hasRealTimeRange = derivedTimeRange != null
     val (minTimestamp, maxTimestamp) = derivedTimeRange ?: run {
@@ -179,7 +168,7 @@ fun TreatmentBeltGraphCompose(
         lastRunningModeData.value = runningModeData
     }
 
-    LaunchedEffect(runningModeData, treatmentGraphData, cobData, stableTimeRange) {
+    LaunchedEffect(runningModeData, treatmentGraphData, stableTimeRange) {
         // Don't skip when hasRealTimeRange is false — always populate model to avoid flicker.
         // Use fallback time range so the chart skeleton (axes/border) always renders.
         if (!hasRealTimeRange && lastRunningModeData.value.segments.isEmpty() && lastTreatmentData.value.therapyEvents.isEmpty()) {
@@ -245,9 +234,6 @@ fun TreatmentBeltGraphCompose(
                 cStart to cEnd
             }
 
-        // Stretches where carbs absorption fell back to the minimum rate
-        val failoverStretches = cobFailoverStretches(cobData.failOverPoints.map { it.timestamp }, minTimestamp)
-
         modelProducer.runTransaction {
             lineModel {
                 // 1. Running mode segments — colored background rectangles
@@ -267,7 +253,6 @@ fun TreatmentBeltGraphCompose(
                 series(x = normalizerX(maxX), y = NORMALIZER_Y)
             }
             extras {
-                it[COB_FAILOVER_KEY] = failoverStretches
                 it[BELT_ICONS_KEY] = iconEvents
             }
         }
@@ -367,9 +352,6 @@ fun TreatmentBeltGraphCompose(
             delay(50)
         }
     }
-    val carbsColor = elementColors.carbs
-    // In the carbs colour of the second tier, like the basal on BG
-    val cobFailoverDots = remember(carbsColor) { CobFailoverDots(carbsColor.copy(alpha = SECOND_TIER_ALPHA)) }
     val beltIcons = remember(eventIconColor, announcementPainter, clinicalNotesPainter, notePainter) {
         BeltIcons(
             icons = mapOf(
@@ -380,8 +362,8 @@ fun TreatmentBeltGraphCompose(
             countText = TextComponent(textStyle = TextStyle(color = eventIconColor, fontSize = BELT_ICON_COUNT_FONT_SIZE))
         )
     }
-    val beltDecorations = remember(cobFailoverDots, beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine) {
-        listOfNotNull(cobFailoverDots, beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine)
+    val beltDecorations = remember(beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine) {
+        listOfNotNull(beltIcons, nowLine, visibleRangeReporter, clockChanges, inspectLine)
     }
 
     val rangeProvider = remember(maxX) {
@@ -511,47 +493,6 @@ internal class PainterComponent(
                             colorFilter = tint?.let { ColorFilter.tint(it) }
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-/**
- * A row of small dots in the carbs colour along the bottom of the belt, for each stretch in which
- * carbs absorption fell back to the minimum rate ("guessed" absorption). Dots, because the COB graph
- * marked guessed absorption with dots for years. A thin solid bar was not clear at first sight:
- * it looked like the edge of the belt. The belt is always shown, so this is seen without a COB graph.
- * On the belt, not on the bottom edge of BG, where it covered the SMBs.
- *
- * The dots keep the same space at every zoom, see [cobFailoverDotXs]. Drawn under the layers, so an
- * event icon stays on top of them. The running mode fills are light enough to let them show through.
- */
-private class CobFailoverDots(private val color: Color) : Decoration {
-
-    override fun drawUnderLayers(context: CartesianDrawingContext) {
-        with(context) {
-            if (ranges.xStep == 0.0) return
-            val stretches = model.extraStore.getOrNull(COB_FAILOVER_KEY) ?: return
-            if (stretches.isEmpty()) return
-            fun canvasX(x: Double): Float =
-                layerBounds.left + layerDimensions.startPadding +
-                    layerDimensions.xSpacing * ((x - ranges.minX) / ranges.xStep).toFloat() - scroll
-            // Smaller than the 6 dp dots of the old COB graph: the belt is thin and this is second tier
-            val radius = AapsSpacing.small.pixels / 2
-            val pitch = AapsSpacing.medium.pixels
-            // Standing on the bottom edge, and no dot sticks out of the layer at the sides
-            val y = layerBounds.bottom - radius
-            with(mutableDrawScope) {
-                for (stretch in stretches) {
-                    val xs = cobFailoverDotXs(
-                        start = canvasX(stretch.start),
-                        end = canvasX(stretch.endInclusive),
-                        pitch = pitch,
-                        visibleLeft = layerBounds.left + radius,
-                        visibleRight = layerBounds.right - radius
-                    )
-                    for (x in xs) drawCircle(color = color, radius = radius, center = Offset(x, y))
                 }
             }
         }
