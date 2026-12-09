@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">Huvudenheten har stängt av fjärrstyrning. Scenkontroller blir tillgängliga igen när fjärrstyrning har aktiverats på huvudenheten.</string>
     <string name="master_offline_banner">Huvudenheten kan inte nås. Redigering är inaktiverad tills anslutningen är återställd.</string>
     <string name="master_control_disabled_banner">Huvudenheten har stängt av fjärrstyrning. Redigering är inaktiverad tills den har aktiverats igen på huvudenheten.</string>
-    <string name="hardened_mode_on">Härdat läge på</string>
-    <string name="hardened_mode_title">Härdat läge</string>
-    <string name="hardened_mode_info_open">Om härdat läge</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Skrivskyddad</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Måltider</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Vårdgivare</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">Om roller</string>
     <string name="client_roles_info">Varje parkopplad telefon har en roll. Huvudtelefonen kontrollerar den för varje kommando, och telefonen visar bara det som dess roll tillåter. En ny roll gäller direkt, utan att du behöver parkoppla igen.\n\nSkrivskyddad: telefonen förblir parkopplad, men visar bara data.\n\nMåltider: bolus, kalkylator, Snabbknapp och kolhydrater. Den kan också stoppa en pågående bolus. Kolhydrater som anges här kan göra att loopen ger mer insulin.\n\nVårdgivare: allt som en användare gör i AAPS, till exempel tillfälliga målvärden, profil- och insulinbyten, körläge, tillfällig basal, förlängd bolus, scener, careportal-händelser, kalibreringar och borttagning av poster. Den kan inte ändra inställningar eller förinställningar.\n\nAdministratör: allt, även inställningar och förinställningar (Snabbknapp, förinställda tillfälliga målvärden, scener, profiler, automatisering, insulin).</string>
     <string name="client_read_only_banner">Denna telefon är i skrivskyddat läge på huvudtelefonen.</string>
-    <string name="hardened_mode_info">Huvudtelefonen tar endast emot ändringar från parkopplade klienter. Den tar inte emot behandlingar, tillfälliga målvärden, profilbyten, ändringar av körläge eller borttagningar som görs direkt i Nightscout, till exempel på webbplatsen eller i andra appar. Inställningarna för att ta emot data från Nightscout är dolda medan härdat läge är på. SMS-kommandon påverkas inte.\n\nHuvudtelefonen laddar fortfarande upp all data till Nightscout, även BG. Om den får sitt BG från Nightscout tar den fortfarande BG därifrån.\n\nFör att läsa in historiken på en ny huvudtelefon, använd Full synkronisering i NSClient. Full synkronisering hämtar allt som finns i Nightscout, även profiler.\n\nFjärrstyrning från klienter kräver en fungerande WebSocket-anslutning till Nightscout, både på huvudtelefonen och på parkopplade klienter. Enkelt läge slår alltid på härdat läge. För att stänga av det, lämna enkelt läge och stäng av klientstyrning på huvudtelefonen.</string>
     <string name="scene_lock_reason_master_offline">Huvudenheten frånkopplad</string>
     <string name="scene_lock_reason_control_disabled">Fjärrstyrning inaktiverad</string>
     <string name="scene_lock_reason_scene_active">Stoppa den körande scenen först</string>
