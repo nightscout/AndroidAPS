@@ -62,11 +62,17 @@ internal fun ChipLines(
         val loose = Constraints(maxWidth = width)
         val nowChip = now.measure(loose)
         val sensChip = sens?.measure(loose)
-        val tempTargetChip = when (tempTargetFit(width, space, wholeWidth, shortWidth, sensWidth)) {
-            TempTargetFit.WHOLE        -> whole?.measure(loose)
-            TempTargetFit.WITHOUT_TIME -> short?.measure(loose)
-            TempTargetFit.SHORTENED    -> short?.measure(Constraints(maxWidth = (width - space - (sensChip?.width ?: 0)).coerceAtLeast(0)))
-        }
+        val fit = tempTargetFit(width, space, wholeWidth, shortWidth, sensWidth)
+        val shortConstraints =
+            if (fit == TempTargetFit.SHORTENED) Constraints(maxWidth = (width - space - (sensChip?.width ?: 0)).coerceAtLeast(0))
+            else loose
+        // Every chip asked for its width above is measured, also the form that is not shown. A chip asked but not
+        // measured waits for a measure of its own; the temp target chip asks its content for a width in that measure,
+        // which asks these lines again, and the two went on forever: the master hung with a temp target running and
+        // the time left not fitting (2026-12-09). Without a short form, whole and short are the same chip, measured once.
+        val wholeChip = if (whole !== short) whole?.measure(loose) else null
+        val shortChip = short?.measure(shortConstraints)
+        val tempTargetChip = if (fit == TempTargetFit.WHOLE && whole !== short) wholeChip else shortChip
         val top = listOf(nowChip)
         val bottom = listOfNotNull(tempTargetChip, sensChip)
         val least = lineHeight.roundToPx()
