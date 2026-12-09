@@ -70,14 +70,14 @@ class SceneCardTest {
     fun theStepsAreAppliedTogether() {
         setCard(card())
 
-        compose.onNodeWithContentDescription("increment Percentage by 10%").performClick()
-        compose.onNodeWithText("90%").assertExists()
+        compose.onNodeWithContentDescription("increment Percentage by 5%").performClick()
+        compose.onNodeWithText("85%").assertExists()
         compose.onNodeWithContentDescription("increment Target by 10 mg/dL").performClick()
         compose.onNodeWithText("110 mg/dL").assertExists()
         compose.onNodeWithContentDescription("increment Ends by 15 min").performClick()
         compose.onNodeWithText("Apply").assertIsEnabled().performClick()
 
-        assertThat(applied).containsExactly(SceneChange(endsAt = now + T.mins(75).msecs(), profilePercentage = 90, targetMgdl = 110.0))
+        assertThat(applied).containsExactly(SceneChange(endsAt = now + T.mins(75).msecs(), profilePercentage = 85, targetMgdl = 110.0))
     }
 
     @Test
@@ -95,7 +95,7 @@ class SceneCardTest {
         setCard(card(disabledReason = "Master offline"))
 
         compose.onNodeWithText("Master offline").assertExists()
-        compose.onNodeWithContentDescription("increment Percentage by 10%").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("increment Percentage by 5%").assertIsNotEnabled()
         compose.onNodeWithText("End Scene").assertDoesNotExist()
     }
 

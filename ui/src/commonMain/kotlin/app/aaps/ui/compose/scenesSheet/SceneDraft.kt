@@ -75,7 +75,7 @@ data class SceneDraft(val base: SceneValues, val values: SceneValues, val ongoin
 
     companion object {
 
-        const val PERCENTAGE_STEP = 10.0
+        const val PERCENTAGE_STEP = 5.0
         const val MGDL_STEP = 10.0
         const val MMOL_STEP = 0.5
         val END_STEP_MS = T.mins(15).msecs()

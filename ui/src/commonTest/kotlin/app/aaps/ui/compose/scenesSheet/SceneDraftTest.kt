@@ -29,7 +29,7 @@ class SceneDraftTest {
         val draft = SceneDraft.running(sport).stepPercentage(1).toggleSmb()
 
         assertTrue(draft.canApply)
-        assertEquals(SceneChange(profilePercentage = 90, smb = false), draft.toChange())
+        assertEquals(SceneChange(profilePercentage = 85, smb = false), draft.toChange())
     }
 
     @Test
