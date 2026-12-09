@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Прескочи DND режима</string>
     <string name="pref_summary_alert_override_dnd">Вкл.: алармите звънят, дори когато телефонът е без звук или в режим „Не безпокойте“. Изкл.: тогава алармите не звънят. В режим „Не безпокойте“ те само вибрират.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Качвай данните за КЗ в NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Проследяване на смяна на сензор</string>
     <string name="pref_summary_bg_source_create_sensor_change">Създавай събитие (смяна на сензор) когато нов е поставен.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Качвай статуса на помпата в NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Качвай данни в NS</string>
-    <string name="pref_summary_ns_upload_data">Качвай лечения, временни базали и други данни в Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Получаване на КЗ от Nightscout</string>
-    <string name="pref_summary_ns_receive_cgm">Получавай данните за кз от Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Получавай профили от NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Получаване на профили от Nightscout при промяната им.</string>
-    <string name="pref_title_ns_receive_temp_target">Получавай временни цели от Nightscout</string>
-    <string name="pref_summary_ns_receive_temp_target">Получаване на временни цели от Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Получаване на смяна на профила от NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Получавай смяна на профила от Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Получавай инсулин от NS</string>
-    <string name="pref_summary_ns_receive_insulin">Получавай инсулинови болуси от Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Получаване на въглехидрати от NS</string>
-    <string name="pref_summary_ns_receive_carbs">Получавай въглехидратни записи от Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Получаване на лечения от NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Получавай данни за лечения от Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Получавай режим на работа от NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Получавай данни за смяна на режима на работа от Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Получавай временни базали и удължени болуси от NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Получаване на временни базали и удължени болуси от Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS аларми</string>
     <string name="pref_title_ns_notifications_from_announcements">NS събития</string>
     <string name="pref_title_ns_use_cellular">Използвай мобилни данни</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Създавай съобщения за грешки</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Създавай съобщения при нужда от въглехидрати</string>
     <string name="pref_title_ns_slow_sync">Използвай бавна синхронизация</string>
-    <string name="pref_title_ns_use_ws">Използвай websockets</string>
-    <string name="pref_summary_ns_use_ws">Използвай websockets за комуникация с NS в реално време.</string>
     <string name="pref_title_ns_allow_client_control">Позволи контрол от клиенти</string>
-    <string name="pref_summary_ns_allow_client_control">Позволява свързаните устройства да пращат команди (напр. пусни/спри сцена) чрез Nightscout. Това също включва сигурен режим: промени направени директно в Nightscout вече няма да се прилагат.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Само с WiFi</string>
     <string name="pref_title_openhumans_charging_only">Само когато телефонът се зарежда</string>
