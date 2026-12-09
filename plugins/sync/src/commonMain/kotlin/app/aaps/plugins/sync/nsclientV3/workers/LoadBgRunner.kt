@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.entry.NSSgvV3
 import app.aaps.core.objects.workflow.WorkOutcome
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import dev.zacsweers.metro.Inject
@@ -29,7 +30,8 @@ class LoadBgRunner(
     private val nsClientSource: NSClientSource,
     private val nsIncomingDataProcessor: NsIncomingDataProcessor,
     private val storeDataForDb: StoreDataForDb,
-    private val nsClientRepository: NSClientRepository
+    private val nsClientRepository: NSClientRepository,
+    private val fullSyncSources: FullSyncSources
 ) {
 
     suspend fun run(): WorkOutcome {
@@ -39,6 +41,8 @@ class LoadBgRunner(
         val nsAndroidClient = nsClientV3Plugin.nsAndroidClient ?: return WorkOutcome.Failure("AndroidClient is null")
         var continueLoading = true
         try {
+            // A Full sync on a master takes only the readings of a master: find them first
+            if (nsClientV3Plugin.doingFullSync) fullSyncSources.load(nsAndroidClient)
             while (continueLoading) {
                 val isFirstLoad = nsClientV3Plugin.isFirstLoad(NsClient.Collection.ENTRIES)
                 val lastLoaded =

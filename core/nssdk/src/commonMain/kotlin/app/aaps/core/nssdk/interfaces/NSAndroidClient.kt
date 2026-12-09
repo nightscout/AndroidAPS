@@ -42,6 +42,13 @@ interface NSAndroidClient {
     suspend fun getTreatmentsNewerThan(createdAt: String, limit: Int): ReadResponse<List<NSTreatment>>
     suspend fun getTreatmentsModifiedSince(from: Long, limit: Int): ReadResponse<List<NSTreatment>>
 
+    /**
+     * The subject (the Nightscout token's name) of a treatment with a pump serial that was written through API v3 by a
+     * subject not in [excluded], or null when there is none. Only a master writes pump records, so asking again with
+     * each answer added to [excluded] lists the masters that wrote into this Nightscout.
+     */
+    suspend fun findPumpRecordSubject(excluded: List<String>): String?
+
     suspend fun createDeviceStatus(nsDeviceStatus: NSDeviceStatus): CreateUpdateResponse
     /** Device statuses the server stored or changed after [from], oldest change first, at most [limit] of them */
     suspend fun getDeviceStatusModifiedSince(from: Long, limit: Int): List<NSDeviceStatus>

@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
@@ -63,6 +64,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
     @Mock lateinit var l: L
     @Mock lateinit var nsIncomingDataProcessor: NsIncomingDataProcessor
     @Mock lateinit var nsClientRepository: NSClientRepository
+    @Mock lateinit var fullSyncSources: FullSyncSources
     @Mock lateinit var uiInteraction: UiInteraction
     @Mock lateinit var uel: UserEntryLogger
 
@@ -77,7 +79,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
                     LoadBgWorker(
                         appContext, workerParameters, aapsLogger, fabricPrivacy,
                         LoadBgRunner(aapsLogger, dateUtil,
-                        nsClientV3Plugin, nsClientSource, nsIncomingDataProcessor, storeDataForDb, nsClientRepository)
+                        nsClientV3Plugin, nsClientSource, nsIncomingDataProcessor, storeDataForDb, nsClientRepository, fullSyncSources)
                     )
             })
             .build()

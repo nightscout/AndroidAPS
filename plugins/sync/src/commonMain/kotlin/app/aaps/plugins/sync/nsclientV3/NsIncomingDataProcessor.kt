@@ -59,6 +59,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.math.max
 
 @SingleIn(AppScope::class)
@@ -76,7 +78,8 @@ class NsIncomingDataProcessor(
     private val profileStoreProvider: () -> ProfileStore,
     private val notificationManager: NotificationManager,
     private val nsClientRepository: NSClientRepository,
-    private val rh: TextResolver
+    private val rh: TextResolver,
+    private val fullSyncSources: FullSyncSources
 ) {
 
     /**
@@ -111,10 +114,17 @@ class NsIncomingDataProcessor(
     /**
      * Whether BG from Nightscout is taken: when Nightscout is the BG source (always on a client), or during
      * a Full sync. A removed reading follows the same rule as a new one, so a phone that does not take BG
-     * from Nightscout cannot lose its readings to a delete made there.
+     * from Nightscout cannot lose its readings to a delete made there. In a Full sync a master then takes only
+     * the readings an AAPS master wrote, see [takesInFullSync].
      */
     fun acceptsGlucose(doFullSync: Boolean): Boolean =
         nsClientSource.isEnabled() || doFullSync
+
+    /**
+     * Whether a Full sync on a master takes a record written by [subject]: only when an AAPS master wrote it, see
+     * [FullSyncSources]. A record without a subject (written through API v1) is not taken.
+     */
+    private fun takesInFullSync(subject: String?): Boolean = fullSyncSources.accepts(subject)
 
     /**
      * Preprocess list of SGVs
@@ -125,7 +135,8 @@ class NsIncomingDataProcessor(
      *   to now, and the whole history behind it - profile switches included - is then never fetched.
      *   Defaults to false so a new caller cannot cause that by forgetting.
      *
-     * @return true if there was an accepted SGV
+     * @return true if there was a reading with a valid time, also one a Full sync left out: the REST load then
+     *   goes on to the next page
      */
     fun processSgvs(sgvs: Any, doFullSync: Boolean, advanceInitialLoadCursor: Boolean = false): Boolean {
         // Objective0
@@ -146,25 +157,30 @@ class NsIncomingDataProcessor(
             // here (since a8fc73c8ad, 2023), so those were dropped, and the load cursor moved past them for
             // good (#5664). The newest time is still tracked, for the first load cursor and the alarms below.
             val notAfter = dateUtil.now() + T.mins(1).msecs()
+            // Nightscout as the BG source takes every reading; a Full sync without it only those of a master. A
+            // reading that is not taken still moves the newest time, so the load goes on to the next page.
+            val everyReading = nsClientSource.isEnabled()
             for (i in 0 until sgvs.size) {
-                val sgv = (sgvs[i] as NSSgvV3).toGV()
+                val nsSgv = sgvs[i] as NSSgvV3
+                val sgv = nsSgv.toGV()
                 if (sgv.timestamp in 1..<notAfter) {
-                    glucoseValues += sgv
+                    if (everyReading || takesInFullSync(nsSgv.subject)) glucoseValues += sgv
                     latestDateInReceivedData = max(latestDateInReceivedData, sgv.timestamp)
                 } else
                     aapsLogger.debug(LTag.NSCLIENT, "Ignoring record with wrong timestamp: $sgv")
             }
         }
+        if (latestDateInReceivedData > 0 && advanceInitialLoadCursor) nsClient.updateLatestBgReceivedIfNewer(latestDateInReceivedData)
         if (glucoseValues.isNotEmpty()) {
-            if (advanceInitialLoadCursor) nsClient.updateLatestBgReceivedIfNewer(latestDateInReceivedData)
             // Was that sgv more less 5 mins ago ?
-            if (T.msecs(dateUtil.now() - latestDateInReceivedData).mins() < 5L) {
+            if (T.msecs(dateUtil.now() - glucoseValues.maxOf { it.timestamp }).mins() < 5L) {
                 notificationManager.dismiss(NotificationId.NS_ALARM)
                 notificationManager.dismiss(NotificationId.NS_URGENT_ALARM)
             }
             storeDataForDb.addToGlucoseValues(glucoseValues)
         }
-        return glucoseValues.isNotEmpty()
+        // A page whose readings were all left out still lets the load go on
+        return latestDateInReceivedData > 0
     }
 
     /**
@@ -175,8 +191,9 @@ class NsIncomingDataProcessor(
      */
     fun processCalibrations(mbgs: List<NSMbgV3>, doFullSync: Boolean): Boolean {
         if (!config.AAPSCLIENT && !doFullSync) return false
-        if (mbgs.isEmpty()) return false
-        val calibrationEntries = mbgs.map { it.toCAL() }
+        val taken = if (config.AAPSCLIENT) mbgs else mbgs.filter { takesInFullSync(it.subject) }
+        if (taken.isEmpty()) return false
+        val calibrationEntries = taken.map { it.toCAL() }
         aapsLogger.debug(LTag.NSCLIENT, "Received NS calibrations: ${calibrationEntries.size}")
         storeDataForDb.addToCalibrationEntries(calibrationEntries.toMutableList())
         return calibrationEntries.isNotEmpty()
@@ -185,8 +202,9 @@ class NsIncomingDataProcessor(
     /**
      * Preprocess list of treatments
      *
-     * A client takes them all. A master takes them only in a Full sync: it takes changes from paired
-     * clients through client control, never directly from Nightscout.
+     * A client takes them all. A master takes them only in a Full sync, and then only those an AAPS master
+     * wrote ([takesInFullSync]): it takes changes from paired clients through client control, never directly
+     * from Nightscout.
      *
      * @param advanceInitialLoadCursor true only for the REST load that pages forward through history.
      *   It moves the first-load cursor to the newest record seen, so the next page starts after this
@@ -199,11 +217,11 @@ class NsIncomingDataProcessor(
     fun processTreatments(treatments: List<NSTreatment>, doFullSync: Boolean, advanceInitialLoadCursor: Boolean = false): Boolean {
         try {
             var latestDateInReceivedData: Long = 0
-            val accept = config.AAPSCLIENT || doFullSync
             for (treatment in treatments) {
                 aapsLogger.debug(LTag.NSCLIENT, "Received NS treatment: $treatment")
                 val date = treatment.date ?: continue
                 if (date > latestDateInReceivedData) latestDateInReceivedData = date
+                val accept = config.AAPSCLIENT || (doFullSync && takesInFullSync(treatment.subject))
 
                 when (treatment) {
                     is NSBolus                  ->
@@ -321,7 +339,7 @@ class NsIncomingDataProcessor(
     suspend fun processProfile(profileJson: JsonObject, doFullSync: Boolean) {
         val accept =
             if (config.AAPSCLIENT) !nsClient.masterOrPairedClientFlow.value
-            else doFullSync
+            else doFullSync && takesInFullSync((profileJson["subject"] as? JsonPrimitive)?.contentOrNull)
         if (accept) {
             val store = profileStoreProvider().with(profileJson)
             val createdAt = store.getStartDate()

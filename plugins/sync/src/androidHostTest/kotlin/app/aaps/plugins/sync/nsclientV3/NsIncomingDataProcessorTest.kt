@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.sync.DataSyncSelector
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.nssdk.localmodel.entry.Direction
+import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.entry.NSMbgV3
 import app.aaps.core.nssdk.localmodel.entry.NSSgvV3
 import app.aaps.core.nssdk.localmodel.entry.NsUnits
@@ -35,6 +36,7 @@ import app.aaps.plugins.sync.nsclientV3.extensions.toNSBolusWizard
 import app.aaps.plugins.sync.nsclientV3.extensions.toNSTherapyEvent
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -47,6 +49,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -55,7 +58,15 @@ import org.mockito.kotlin.whenever
 
 class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
+    private companion object {
+
+        /** The subject (token name) this master writes with, and one of an earlier phone. */
+        const val MASTER = "aaps-master"
+        const val OLD_MASTER = "old-phone"
+    }
+
     private lateinit var processor: NsIncomingDataProcessor
+    private lateinit var fullSyncSources: FullSyncSources
 
     // Mock all dependencies
     @Mock lateinit var nsClientSource: NSClientSource
@@ -73,6 +84,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         whenever(nsClientSource.isEnabled()).thenReturn(true)
         whenever(nsClient.dataSyncSelector).thenReturn(dataSyncSelector)
 
+        fullSyncSources = FullSyncSources(aapsLogger, config, nsClientRepository)
         processor = NsIncomingDataProcessor(
             aapsLogger = aapsLogger,
             nsClientSource = nsClientSource,
@@ -86,8 +98,17 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
             profileStoreProvider = { profileStoreProvider() },
             notificationManager = notificationManager,
             nsClientRepository = nsClientRepository,
-            rh = baseText
+            rh = baseText,
+            fullSyncSources = fullSyncSources
         )
+    }
+
+    /** A Full sync on a master, with [subjects] as the masters Nightscout knows. The fake answers like Nightscout. */
+    private fun fullSyncOnMasterWith(vararg subjects: String) = runBlocking {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        val client = mock<NSAndroidClient>()
+        whenever(client.findPumpRecordSubject(any())).thenAnswer { call -> subjects.firstOrNull { it !in call.getArgument<List<String>>(0) } }
+        fullSyncSources.load(client)
     }
 
     @Test
@@ -190,7 +211,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         verify(nsClient).updateLatestTreatmentReceivedIfNewer(carbTime)
     }
 
-    private fun sgvAt(time: Long) = NSSgvV3(
+    private fun sgvAt(time: Long, subject: String? = MASTER) = NSSgvV3(
+        subject = subject,
         device = "share2",
         date = time,
         identifier = "cursor_sgv",
@@ -435,6 +457,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     )
 
     private fun bolusWithoutICfg() = NSBolus(
+        subject = MASTER,
         identifier = "legacy_bolus", date = now - T.mins(20).msecs(), insulin = 2.5, utcOffset = null, isValid = true,
         eventType = EventType.CORRECTION_BOLUS, notes = null, pumpId = null, endId = null, pumpType = null,
         pumpSerial = null, type = NSBolus.BolusType.NORMAL, isBasalInsulin = false, iCfg = null
@@ -457,7 +480,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master takes a bolus wizard result in a full sync`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         processor.processTreatments(listOf(bolusWizard()), doFullSync = true)
         verify(storeDataForDb).addToBolusCalculatorResults(any())
     }
@@ -467,7 +490,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     fun `processTreatments takes a bolus and a therapy event on a client and on a master only in a full sync`() {
         val treatments = listOf(bolusWithoutICfg(), noteTherapyEvent())
 
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         processor.processTreatments(treatments, doFullSync = false)
         verify(storeDataForDb, never()).addToBoluses(any())
         verify(storeDataForDb, never()).addToTherapyEvents(any())
@@ -483,7 +506,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     }
 
     private fun noteTherapyEvent(): NSTreatment =
-        TE(timestamp = now - T.mins(5).msecs(), type = TE.Type.NOTE, note = "Note", glucoseUnit = GlucoseUnit.MGDL).toNSTherapyEvent()
+        TE(timestamp = now - T.mins(5).msecs(), type = TE.Type.NOTE, note = "Note", glucoseUnit = GlucoseUnit.MGDL).toNSTherapyEvent().copy(subject = MASTER)
 
     /** Calibrations are for a client that re-fits the master's curve. A master takes them only in a full sync. */
     @Test
@@ -496,7 +519,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processCalibrations on a master only in a full sync`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val calibrations = listOf(calibrationAt(now - T.mins(5).msecs()))
 
         assertFalse(processor.processCalibrations(calibrations, doFullSync = false))
@@ -506,7 +529,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         verify(storeDataForDb).addToCalibrationEntries(any())
     }
 
-    private fun calibrationAt(time: Long) = NSMbgV3(
+    private fun calibrationAt(time: Long, subject: String? = MASTER) = NSMbgV3(
+        subject = subject,
         date = time, identifier = "calibration_id", utcOffset = null, isValid = true, mbg = 120.0, sensorMgdlAtPairing = 110.0, units = NsUnits.MG_DL
     )
 
@@ -517,11 +541,11 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         wasCOBUsed = true, cobInsulin = 1.5, carbs = 36.0, wereCarbsUsed = true, carbsInsulin = 1.6, otherCorrection = 1.7,
         wasSuperbolusUsed = false, superbolusInsulin = 0.0, wasTempTargetUsed = false, totalInsulin = 9.1, percentageCorrection = 100,
         profileName = "Test", note = ""
-    ).toNSBolusWizard()
+    ).toNSBolusWizard().copy(subject = MASTER)
 
     @Test
     fun `processTreatments on a master ignores carbs outside a full sync and takes them in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val treatments = listOf<NSTreatment>(
             NSCarbs(
                 identifier = "carb_id",
@@ -535,7 +559,8 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
                 pumpId = null,
                 endId = null,
                 pumpType = null,
-                pumpSerial = null
+                pumpSerial = null,
+                subject = MASTER
             )
         )
 
@@ -549,9 +574,9 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
     /** A full sync is how a new main phone gets the profiles. */
     @Test
     fun `processProfile on a master loads a newer remote profile in a full sync`() = runTest {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val localProfileTime = now - T.days(1).msecs()
-        val profileJson = JsonObject(emptyMap())
+        val profileJson = JsonObject(mapOf("subject" to JsonPrimitive(MASTER)))
         whenever(preferences.get(LongNonKey.LocalProfileLastChange)).thenReturn(localProfileTime)
 
         processor.processProfile(profileJson, doFullSync = true)
@@ -594,6 +619,88 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         // Profiles arrive from the master over the sync channel; taking the Nightscout copy as well
         // would give one list two writers, fighting through LocalProfileLastChange.
         verifyBlocking(profileRepository, never()) { loadFromNs(any()) }
+    }
+
+    // ---- A Full sync on a master takes only what an AAPS master wrote ----
+
+    private fun carbsBy(subject: String?, id: String) = NSCarbs(
+        identifier = id, date = now - T.mins(10).msecs(), carbs = 20.0, duration = 0, utcOffset = null, isValid = true,
+        eventType = EventType.CARBS_CORRECTION, notes = null, pumpId = null, endId = null, pumpType = null, pumpSerial = null,
+        subject = subject
+    )
+
+    /** Carbs typed on the website or written by another app are not the master's history. */
+    @Test
+    fun `a full sync on a master leaves out treatments of other writers and those without a writer`() {
+        fullSyncOnMasterWith(MASTER, OLD_MASTER)
+
+        processor.processTreatments(listOf(carbsBy("website", "a"), carbsBy(null, "b"), carbsBy(MASTER, "c"), carbsBy(OLD_MASTER, "d")), doFullSync = true)
+
+        verify(storeDataForDb, times(2)).addToCarbs(any())
+        verify(storeDataForDb).addToCarbs(argThat { ids.nightscoutId == "c" })
+        verify(storeDataForDb).addToCarbs(argThat { ids.nightscoutId == "d" })
+    }
+
+    /** Before the masters are known nothing is taken: the loads look for them first. */
+    @Test
+    fun `a full sync on a master takes nothing before the masters are known`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+
+        processor.processTreatments(listOf(carbsBy(MASTER, "c")), doFullSync = true)
+
+        verify(storeDataForDb, never()).addToCarbs(any())
+    }
+
+    /** A page of other readings only is still a page: the load goes on to the next one. */
+    @Test
+    fun `a full sync on a master takes only the readings of a master and still pages on`() {
+        fullSyncOnMasterWith(MASTER)
+        whenever(nsClientSource.isEnabled()).thenReturn(false)
+
+        assertTrue(processor.processSgvs(listOf(sgvAt(now - T.mins(10).msecs()), sgvAt(now - T.mins(5).msecs(), subject = "xdrip")), doFullSync = true))
+        verify(storeDataForDb).addToGlucoseValues(argThat { size == 1 })
+
+        assertTrue(processor.processSgvs(listOf(sgvAt(now - T.mins(20).msecs(), subject = "xdrip"), sgvAt(now - T.mins(25).msecs(), subject = null)), doFullSync = true))
+        verify(storeDataForDb, times(1)).addToGlucoseValues(any())
+    }
+
+    /** Nightscout as the BG source takes every reading, in a Full sync too: that is what the source is for. */
+    @Test
+    fun `with Nightscout as the BG source a full sync takes every reading`() {
+        fullSyncOnMasterWith(MASTER)
+        whenever(nsClientSource.isEnabled()).thenReturn(true)
+
+        processor.processSgvs(listOf(sgvAt(now - T.mins(5).msecs(), subject = "xdrip")), doFullSync = true)
+
+        verify(storeDataForDb).addToGlucoseValues(argThat { size == 1 })
+    }
+
+    @Test
+    fun `a full sync on a master leaves out calibrations of other writers`() {
+        fullSyncOnMasterWith(MASTER)
+
+        assertFalse(processor.processCalibrations(listOf(calibrationAt(now - T.mins(5).msecs(), subject = "xdrip")), doFullSync = true))
+        verify(storeDataForDb, never()).addToCalibrationEntries(any())
+    }
+
+    /** A profile saved on the website (API v1, no writer) or by another app is not loaded into the master. */
+    @Test
+    fun `a full sync on a master does not load a profile another writer saved`() = runTest {
+        fullSyncOnMasterWith(MASTER)
+        whenever(preferences.get(LongNonKey.LocalProfileLastChange)).thenReturn(now - T.days(1).msecs())
+
+        processor.processProfile(JsonObject(mapOf("subject" to JsonPrimitive("website"))), doFullSync = true)
+        processor.processProfile(JsonObject(emptyMap()), doFullSync = true)
+
+        verifyBlocking(profileRepository, never()) { loadFromNs(any()) }
+    }
+
+    /** A client takes everything, in a Full sync too, whoever wrote it. */
+    @Test
+    fun `a client takes treatments of every writer`() {
+        processor.processTreatments(listOf(carbsBy("website", "a"), carbsBy(null, "b")), doFullSync = true)
+
+        verify(storeDataForDb, times(2)).addToCarbs(any())
     }
 
     @Test
@@ -659,11 +766,12 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master ignores temp target outside a full sync and takes it in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val ttTime = now - T.mins(30).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryTarget(
                 identifier = "tt_id",
+                subject = MASTER,
                 date = ttTime,
                 isValid = true,
                 eventType = EventType.TEMPORARY_TARGET,
@@ -751,11 +859,12 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master ignores temp basal outside a full sync and takes it in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val basalTime = now - T.mins(45).msecs()
         val treatments = listOf<NSTreatment>(
             NSTemporaryBasal(
                 identifier = "basal_id",
+                subject = MASTER,
                 date = basalTime,
                 isValid = true,
                 eventType = EventType.TEMPORARY_BASAL,
@@ -815,11 +924,12 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master ignores effective profile switch outside a full sync and takes it in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSEffectiveProfileSwitch(
                 identifier = "profile_switch_id",
+                subject = MASTER,
                 date = switchTime,
                 isValid = true,
                 eventType = EventType.PROFILE_SWITCH,
@@ -911,11 +1021,12 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master ignores profile switch outside a full sync and takes it in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val switchTime = now - T.hours(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSProfileSwitch(
                 identifier = "profile_switch_id",
+                subject = MASTER,
                 date = switchTime,
                 isValid = true,
                 eventType = EventType.PROFILE_SWITCH,
@@ -1005,11 +1116,12 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master ignores offline event outside a full sync and takes it in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val eventTime = now - T.days(1).msecs()
         val treatments = listOf<NSTreatment>(
             NSOfflineEvent(
                 identifier = "offline_id",
+                subject = MASTER,
                 date = eventTime,
                 isValid = true,
                 eventType = EventType.APS_OFFLINE,
@@ -1065,11 +1177,12 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
     @Test
     fun `processTreatments on a master ignores extended bolus outside a full sync and takes it in one`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        fullSyncOnMasterWith(MASTER)
         val extendedBolusTime = now - T.hours(2).msecs()
         val treatments = listOf<NSTreatment>(
             NSExtendedBolus(
                 identifier = "extended_bolus_id",
+                subject = MASTER,
                 date = extendedBolusTime,
                 isValid = true,
                 eventType = EventType.COMBO_BOLUS,
