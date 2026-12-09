@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -147,6 +148,77 @@ class ChipLinesTest {
         assertThat(compose.onNodeWithTag("tt").getBoundsInRoot().left).isEqualTo(8.dp)
     }
 
+    /**
+     * With no temp target running the chip shows the profile's target, and there is no form without the time left:
+     * the one chip stands for both. It must be measured a few times, not again and again - the master hung there on
+     * 2026-12-08, its main thread measuring the chip lines forever.
+     */
+    @Test
+    fun aTargetWithoutAShortFormDoesNotMeasureForever() {
+        var measures = 0
+        compose.setContent {
+            screen.Content {
+                ChipLines(
+                    gap = 4.dp,
+                    modifier = Modifier.width(200.dp),
+                    insulinNow = { Box(Modifier.size(100.dp, CHIP)) },
+                    sensitivity = { Box(Modifier.size(80.dp, CHIP)) },
+                    tempTarget = {
+                        Box(
+                            Modifier
+                                .layout { measurable, constraints ->
+                                    check(++measures < MEASURES_AT_MOST) { "the temp target was measured $measures times" }
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                                }
+                                .size(100.dp, CHIP)
+                                .testTag("tt")
+                        )
+                    }
+                )
+            }
+        }
+        compose.onNodeWithTag("tt").assertIsDisplayed()
+    }
+
+    /**
+     * The same with the real chips as the master showed them when it hung: the profile's target, autosens off and no
+     * temp basal, at many widths of the column, as the font and the screen decide it.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h923dp-420dpi")
+    fun theRealChipsWithTheProfileTargetDoNotMeasureForever() {
+        var measures = 0
+        var width by mutableStateOf(150.dp)
+        fun Modifier.counted() = layout { measurable, constraints ->
+            check(++measures < MEASURES_AT_MOST) { "the chips were measured $measures times at $width" }
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        compose.setContent {
+            screen.Content {
+                ChipLines(
+                    gap = 4.dp,
+                    modifier = Modifier.width(width),
+                    insulinNow = { InsulinNowChip(direction = InsulinDirection.NONE, rateText = "0%", smbText = "", onClick = {}, modifier = Modifier.counted()) },
+                    sensitivity = { SensitivityChip(state = SensitivityUiState(ratio = 1.0, isEnabled = false, hasData = true), onClick = {}, modifier = Modifier.counted()) },
+                    tempTarget = {
+                        TempTargetChip(
+                            targetText = "6.6 - 7.7", state = TempTargetChipState.None, progress = 0f, reason = null, onClick = {},
+                            modifier = Modifier.counted()
+                        )
+                    }
+                )
+            }
+        }
+        var step = 0
+        while (width < 260.dp) {
+            measures = 0
+            width = 150.dp + (step++ * 0.25f).dp
+            compose.waitForIdle()
+        }
+    }
+
     private fun setLines(now: Dp, tempTarget: Dp?, short: Dp?, sensitivity: Dp) {
         compose.setContent {
             screen.Content {
@@ -181,5 +253,8 @@ class ChipLinesTest {
 
         /** Two lines of chips and the gap between them */
         val TWO_LINES = CHIP + 4.dp + CHIP
+
+        /** Far more measures than one layout of the lines takes: more means they are measured again and again */
+        const val MEASURES_AT_MOST = 50
     }
 }
