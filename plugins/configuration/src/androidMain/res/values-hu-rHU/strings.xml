@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">Az AAPS megfelelő működéséhez tárhely-hozzáférés és engedélyek szükségesek. Adja meg alább a szükséges engedélyeket.</string>
     <string name="setupwizard_pump_riley_link_status">RileyLink állapot:</string>
     <string name="setupwizard_client_control_title">Kliensvezérlés</string>
-    <string name="setupwizard_client_control_info">Párosítsa a kliens eszközöket, hogy aláírt parancsokat küldhessenek ennek a fő eszköznek a Nightscouton keresztül. Ez az AAPS távvezérlésének új, ajánlott módja.</string>
-    <string name="setupwizard_ns_receive_info">A kezelések és adatok közvetlen fogadása a Nightscoutból (kevésbé biztonságos mód) mostantól alapértelmezetten ki van kapcsolva. Csak akkor nyissa meg az alábbi beállításokat, ha még szüksége van rá. Akkor szükséges, ha NS-en vagy más gyártó alkalmazásán keresztül visz be adatokat.</string>
-    <string name="setupwizard_open_ns_receive_settings">Nightscout-adatok fogadása</string>
     <string name="setupwizard_pair_with_master_info">Párosítsa ezt a klienst a fő AAPS-szel, hogy biztonságos csatornán parancsokat küldhessen. A párosítás után a beállítás befejeződik.</string>
     <string name="setupwizard_setup_from_master_title">Beállítás a fő eszközről</string>
     <string name="setupwizard_setup_from_master_info">A fő eszközön nyissa meg az Engedélyezett kliensek menüt, és adja hozzá ezt a telefont QR-kóddal. A beolvasás saját tokennel beállítja a Nightscoutot, és párosíthatja is a telefont. A beolvasás után a beállítás befejeződik. QR-kód nélkül hagyja ki ezt a lépést, és állítsa be a Nightscoutot saját maga.</string>
     <string name="setupwizard_scan_master_qr">QR-kód beolvasása</string>
-    <string name="setupwizard_pairing_ws_warning">A párosításhoz Nightscout WebSocket-kapcsolat szükséges. Lépjen vissza az előző lépésre, és először engedélyezze azt.</string>
     <string name="setupwizard_pairing_status_master">Párosított kliensek: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Még nincs párosított kliens</string>
     <string name="setupwizard_pairing_status_client_paired">Párosítva egy fő eszközzel</string>
