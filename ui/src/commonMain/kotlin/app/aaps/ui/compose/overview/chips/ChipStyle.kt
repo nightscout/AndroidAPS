@@ -11,11 +11,12 @@ import androidx.compose.ui.unit.LayoutDirection
 // How the overview chips show their state. A chip has no fill. Its state is in its icon and text: the
 // colour of the temp target icon, the profile star and its percentage, the TBR direction and percent.
 //
-// A chip that runs out (a temp target, a profile or a running mode with an end, a TBR) gets a faint
-// neutral track over the whole chip, and a darker shade grows over it from the start (the right in a
+// A chip that runs out (a temp target, a profile or a running mode with an end) gets a faint neutral
+// track over the whole chip, and a darker shade grows over it from the start (the right in a
 // right-to-left language) with the time that has passed, like a progress bar. A chip with no end gets
-// neither: the box means one thing only, that
-// this runs out. Only a problem gets a filled colour: no profile, a suspended or disconnected pump.
+// neither: the box means one thing only, that this runs out. What the loop reports (insulin now, the
+// sensitivity) gets none either: the loop sets a new temp basal every few minutes, so its time says little.
+// Only a problem gets a filled colour: no profile, a suspended or disconnected pump.
 //
 // Before, every chip with a value had a fill in its own colour, five or six tinted boxes next to the BG
 // circle, and the chip that was really temporary did not stand out. A shade for the time left was tried

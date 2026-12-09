@@ -22,8 +22,9 @@ import kotlin.math.sqrt
  * round ring. The piece is [ArcIndicator.sweepAngle] long and the point reaches one ring width out of it.
  *
  * Fast (double or triple, at the same place as single): the bright piece is split in two thin lines along the
- * ring, twice as long, like the double line of ⇒, with a point a little larger. Twice as long so that fast is
- * told even alone, without the normal mark beside it; and it keeps as much bright colour as the normal one.
+ * ring, half as long again, like the double line of ⇒, with a point a little larger. Longer so that fast is
+ * told even alone, without the normal mark beside it; not longer, so that rising fast stays clear of the head
+ * of the running-mode arrow at the top left of the ring (see [RunningModeRing]).
  *
  * @param center the centre of the ring
  * @param radius the middle of the ring's band
@@ -114,8 +115,8 @@ private fun pointAt(center: Offset, angle: Float, distance: Float): Offset {
 /** The angle of [to] seen from [from], in degrees as [pointAt] uses them. */
 private fun degreesTo(from: Offset, to: Offset): Float = (atan2((to.y - from.y).toDouble(), (to.x - from.x).toDouble()) * 180.0 / PI).toFloat()
 
-/** Fast: the two lines are this many times as long as the normal bright piece. */
-private const val FAST_LENGTH = 2f
+/** Fast: the two lines are this many times as long as the normal bright piece: 60° for its 40°. */
+private const val FAST_LENGTH = 1.5f
 
 /** Fast: the point is this share of the normal piece wide, a little larger than the normal point (1). */
 private const val FAST_POINT = 1.25f

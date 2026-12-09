@@ -342,21 +342,18 @@ fun MainScreen(
                     // Main content
                     OverviewScreen(
                         profileName = uiState.profileName,
-                        profilePsId = uiState.profilePsId,
                         isProfileModified = uiState.isProfileModified,
                         profileProgress = uiState.profileProgress,
                         tempTargetText = uiState.tempTargetText,
+                        tempTargetShortText = uiState.tempTargetShortText,
                         tempTargetState = uiState.tempTargetState,
                         tempTargetProgress = uiState.tempTargetProgress,
                         tempTargetReason = uiState.tempTargetReason,
-                        tempTargetRecordId = uiState.tempTargetRecordId,
                         runningMode = uiState.runningMode,
                         runningModeText = uiState.runningModeText,
                         runningModeRemaining = uiState.runningModeRemaining,
                         runningModeRecordId = uiState.runningModeRecordId,
-                        tbrState = uiState.tbrState,
-                        tbrText = uiState.tbrText,
-                        tbrProgress = uiState.tbrProgress,
+                        insulinNow = uiState.insulinNow,
                         smbState = uiState.smbState,
                         isSimpleMode = uiState.isSimpleMode,
                         calcProgress = calcProgress,
@@ -381,6 +378,10 @@ fun MainScreen(
                         sceneExpired = sceneExpired,
                         activeSceneChainTargetName = activeSceneChainTargetName,
                         onEndScene = { mainViewModel.requestSceneDeactivation() },
+                        onOpenScenes = {
+                            scenesViewModel.refreshState()
+                            showAutomationSheet = true
+                        },
                         onDismissScene = { mainViewModel.dismissExpiredScene() },
                         endSceneEnabled = masterReachable,
                         commandsAllowed = masterOrPairedClient,
@@ -555,7 +556,8 @@ fun MainScreen(
                             },
                             // Total drives nav-button visibility (button stays visible whenever
                             // scenes/automation exist, even if currently un-activatable).
-                            automationTotal = automationState.items.size + automationState.sceneItems.size,
+                            // The scene card counts too: with no scene in the list, the sheet still starts the Ongoing one
+                            automationTotal = automationState.items.size + automationState.sceneItems.size + (if (automationState.sceneCard != null) 1 else 0),
                             pumpSetupPlugin = pumpSetupPlugin,
                             bgSetupPlugin = bgSetupPlugin,
                             bgQualityBadgeIcon = bgQualityBadgeIcon,
@@ -624,7 +626,13 @@ fun MainScreen(
             onItemClick = { item -> mainViewModel.requestAutomationConfirmation(item.eventId) },
             sceneItems = automationState.sceneItems,
             onSceneClick = { sceneId -> mainViewModel.requestSceneConfirmation(sceneId) },
-            onEditScenesClick = { onNavigate(NavigationRequest.Element(ElementType.SCENE_MANAGEMENT)) }
+            onEditScenesClick = { onNavigate(NavigationRequest.Element(ElementType.SCENE_MANAGEMENT)) },
+            sceneCard = automationState.sceneCard,
+            formatTarget = scenesViewModel::formatTarget,
+            formatTime = scenesViewModel::formatTime,
+            now = scenesViewModel::now,
+            onApplySceneChange = mainViewModel::requestSceneChange,
+            onEndScene = mainViewModel::requestSceneDeactivation
         )
     }
 

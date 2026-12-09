@@ -201,8 +201,7 @@ internal fun RemoteTreatment.toTreatment(): NSTreatment? {
             this.originalCustomizedName ?: return null
             this.originalTimeshift ?: return null
             this.originalPercentage ?: return null
-            this.originalDuration ?: return null
-            this.originalEnd ?: return null
+            // No originalDuration and originalEnd needed: an EPS has no duration, and a later AAPS can stop sending them
 
             return NSEffectiveProfileSwitch(
                 date = treatmentTimestamp,
@@ -226,13 +225,13 @@ internal fun RemoteTreatment.toTreatment(): NSTreatment? {
                 originalCustomizedName = this.originalCustomizedName,
                 originalTimeshift = this.originalTimeshift,
                 originalPercentage = this.originalPercentage,
-                originalDuration = this.originalDuration,
-                originalEnd = this.originalEnd,
+                originalDuration = 0L,
+                originalEnd = treatmentTimestamp,
                 iCfg = this.iCfg.toNSICfg()
             )
         }
 
-        eventType == EventType.PROFILE_SWITCH                              -> {
+        eventType == EventType.PROFILE_SWITCH                             -> {
             if (treatmentTimestamp == 0L) return null
             this.profile ?: return null
             val durationInMilliseconds = this.durationInMilliseconds ?: this.duration?.let { this.duration.minutes.inWholeMilliseconds } ?: 0L

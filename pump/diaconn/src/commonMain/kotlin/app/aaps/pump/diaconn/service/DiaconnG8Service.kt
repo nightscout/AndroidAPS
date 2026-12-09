@@ -29,6 +29,7 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.utils.toHex
+import app.aaps.pump.diaconn.DiaconnExtendedBolusSync
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnStrings
@@ -261,8 +262,8 @@ class DiaconnG8Service @Inject constructor() {
             // This prevents timing issues where pumpSync DB may not be updated yet
             diaconnG8Pump.syncTempBasalFromPump()
             diaconnG8Pump.syncExtendedBolusFromPump()
-            // The temp basal the pump runs against the one AAPS has, while the pump gives insulin.
-            if (diaconnG8Pump.basePauseStatus != 1)
+            // The temp basal and the extended bolus the pump runs against the ones AAPS has, while the pump gives insulin.
+            if (diaconnG8Pump.basePauseStatus != 1) {
                 DiaconnTempBasalSync.followStatus(
                     pumpSync = pumpSync,
                     aapsLogger = aapsLogger,
@@ -274,6 +275,15 @@ class DiaconnG8Service @Inject constructor() {
                     now = dateUtil.now(),
                     serial = diaconnG8Pump.serialNo.toString()
                 )
+                DiaconnExtendedBolusSync.followStatus(
+                    pumpSync = pumpSync,
+                    aapsLogger = aapsLogger,
+                    // The square part of a dual bolus is an extended bolus in AAPS too (its log record).
+                    pumpRuns = diaconnG8Pump.squareStatus == SQUARE_RUNNING || diaconnG8Pump.dualStatus == DUAL_RUNNING,
+                    now = dateUtil.now(),
+                    serial = diaconnG8Pump.serialNo.toString()
+                )
+            }
             rxBus.send(EventDiaconnG8NewStatus())
             rxBus.send(EventInitializationChanged())
             diaconnAlerts.dailyTotal(diaconnG8Pump.dailyTotalUnits, diaconnG8Pump.maxDailyTotalUnits)
@@ -712,7 +722,7 @@ class DiaconnG8Service @Inject constructor() {
     fun extendedBolusStop(): Boolean {
         if (!isConnected) return false
         rxBus.send(EventPumpStatusChanged(rh.gs(DiaconnStrings.stoppingextendedbolus)))
-        val msgType = if (diaconnG8Pump.dualStatus == 1) 0x09.toByte() else 0x08.toByte()
+        val msgType = if (diaconnG8Pump.dualStatus == DUAL_RUNNING) 0x09.toByte() else 0x08.toByte()
         val msgStop = InjectionCancelSettingPacket(injector, msgType)
         sendMessage(msgStop)
         // otp process
@@ -912,6 +922,9 @@ class DiaconnG8Service @Inject constructor() {
 
         /** The square (extended) bolus status of the main info while one runs. */
         private const val SQUARE_RUNNING = 1
+
+        /** The dual bolus status of the main info while one runs. */
+        private const val DUAL_RUNNING = 1
 
         /** How long `awaitCarriedOut` waits for the pump: it took up to 1.9 s. */
         private const val CARRY_OUT_WAIT_MS = 3_000L

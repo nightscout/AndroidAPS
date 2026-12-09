@@ -24,7 +24,7 @@ class ActionProfileSwitchPercentTest : ActionsTestBase() {
     fun setup() {
 
 
-        sut = ActionProfileSwitchPercent(aapsLogger, text, { pumpEnactResultProvider() }, profileFunction, triggerDeps)
+        sut = ActionProfileSwitchPercent(aapsLogger, text, { pumpEnactResultProvider() }, profileFunction, triggerDeps, sceneApi)
     }
 
     @Test fun friendlyNameTest() = runTest {

@@ -21,7 +21,6 @@ import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.nsclient.NSClientRepository
-import app.aaps.core.keys.BooleanKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +46,7 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
@@ -73,7 +73,7 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     )
     val eps = EPS(
         timestamp = 100, basalBlocks = emptyList(), isfBlocks = emptyList(), icBlocks = emptyList(), targetBlocks = emptyList(), glucoseUnit = GlucoseUnit.MGDL, originalProfileName = "foo", originalCustomizedName = "bar",
-        originalTimeshift = 0, originalPercentage = 100, originalDuration = 0, originalEnd = 100, iCfg = ICfg("label", 0, 0)
+        originalTimeshift = 0, originalPercentage = 100, iCfg = ICfg("label", 0, 0)
     )
     val ps = PS(
         timestamp = 10000, isValid = true, basalBlocks = emptyList(), isfBlocks = emptyList(), icBlocks = emptyList(), targetBlocks = emptyList(), glucoseUnit = GlucoseUnit.MGDL,
@@ -396,12 +396,28 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
         verifyNoMoreInteractions(persistenceLayer) // Verifies it was only called once
     }
 
+    /**
+     * A master takes changes from paired clients through client control, never directly from Nightscout, so
+     * it ignores a delete made there. The list is still emptied, so the ids do not pile up.
+     */
     @Test
-    fun `updateDeletedTreatmentsInDb invalidates bolus when preference is enabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a master invalidates nothing and clears the list`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        storeDataForDb.addToDeleteTreatment("bolus_to_ignore")
+        storeDataForDb.addToDeleteTreatment("carb_to_ignore")
+
+        storeDataForDb.updateDeletedTreatmentsInDb()
+
+        verifyNoInteractions(persistenceLayer)
+        assertTrue(storeDataForDb.deleteTreatment.isEmpty())
+    }
+
+    @Test
+    fun `updateDeletedTreatmentsInDb on a client invalidates bolus`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "bolus_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(true)
         whenever(persistenceLayer.getBolusByNSId(nsId)).thenReturn(bs)
         whenever(persistenceLayer.invalidateBolus(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
         storeDataForDb.updateDeletedTreatmentsInDb()
@@ -410,23 +426,11 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate bolus when preference is disabled`() = runTest {
-        val nsId = "bolus_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false) // Ensure AAPSCLIENT is also false
-        storeDataForDb.updateDeletedTreatmentsInDb()
-        verify(persistenceLayer, never()).getBolusByNSId(any())
-        verify(persistenceLayer, never()).invalidateBolus(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates carb when preference is enabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates carb`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "carb_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptCarbs)).thenReturn(true)
         whenever(persistenceLayer.getCarbsByNSId(nsId)).thenReturn(ca)
         whenever(persistenceLayer.invalidateCarbs(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
         storeDataForDb.updateDeletedTreatmentsInDb()
@@ -435,29 +439,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate carb when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates temp target`() = runTest {
         // Arrange
-        val nsId = "carb_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptCarbs)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getCarbsByNSId(any())
-        verify(persistenceLayer, never()).invalidateCarbs(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates temp target when preference is enabled`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "tt_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptTempTarget)).thenReturn(true)
         whenever(persistenceLayer.getTemporaryTargetByNSId(nsId)).thenReturn(tt)
         whenever(persistenceLayer.invalidateTemporaryTarget(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -470,31 +457,13 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate temp target when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates bolus calculator result`() = runTest {
         // Arrange
-        val nsId = "tt_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptTempTarget)).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getTemporaryTargetByNSId(any())
-        verify(persistenceLayer, never()).invalidateTemporaryTarget(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    // A bolus wizard result belongs to its bolus, so its delete follows the insulin setting. It used to be
-    // taken from Nightscout with no check at all.
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates bolus calculator result when insulin is accepted`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "bcr_to_delete"
         val bcrToDelete = bcr.apply { this.id = 999L }
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(true)
         whenever(persistenceLayer.getBolusCalculatorResultByNSId(nsId)).thenReturn(bcrToDelete)
         whenever(persistenceLayer.invalidateBolusCalculatorResult(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -507,24 +476,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate bolus calculator result when insulin is not accepted`() = runTest {
-        storeDataForDb.addToDeleteTreatment("bcr_to_ignore")
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        verify(persistenceLayer, never()).getBolusCalculatorResultByNSId(any())
-        verify(persistenceLayer, never()).invalidateBolusCalculatorResult(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates temp basal when preference is enabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates temp basal`() = runTest {
         // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "tb_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(true)
         whenever(persistenceLayer.getTemporaryBasalByNSId(nsId)).thenReturn(tb)
         whenever(persistenceLayer.invalidateTemporaryBasal(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -537,29 +494,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate temp basal when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates extended bolus`() = runTest {
         // Arrange
-        val nsId = "tb_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getTemporaryBasalByNSId(any())
-        verify(persistenceLayer, never()).invalidateTemporaryBasal(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates extended bolus when preference is enabled`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "eb_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(true)
         whenever(persistenceLayer.getExtendedBolusByNSId(nsId)).thenReturn(eb)
         whenever(persistenceLayer.invalidateExtendedBolus(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -572,29 +512,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate extended bolus when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates profile switch`() = runTest {
         // Arrange
-        val nsId = "eb_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptTbrEb)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getExtendedBolusByNSId(any())
-        verify(persistenceLayer, never()).invalidateExtendedBolus(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates profile switch when preference is enabled`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "ps_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         whenever(persistenceLayer.getProfileSwitchByNSId(nsId)).thenReturn(ps)
         whenever(persistenceLayer.invalidateProfileSwitch(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -607,29 +530,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate profile switch when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates effective profile switch`() = runTest {
         // Arrange
-        val nsId = "ps_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getProfileSwitchByNSId(any())
-        verify(persistenceLayer, never()).invalidateProfileSwitch(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates effective profile switch when preference is enabled`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "eps_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(true)
         whenever(persistenceLayer.getEffectiveProfileSwitchByNSId(nsId)).thenReturn(eps)
         whenever(persistenceLayer.invalidateEffectiveProfileSwitch(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -642,30 +548,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate effective profile switch when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates running mode`() = runTest {
         // Arrange
-        val nsId = "eps_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptProfileSwitch)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getEffectiveProfileSwitchByNSId(any())
-        verify(persistenceLayer, never()).invalidateEffectiveProfileSwitch(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates running mode when preference is enabled`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "rm_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        // Not in engineering mode (the mock answers false): a delete follows the same rule as adding a running mode.
-        whenever(preferences.get(BooleanKey.NsClientAcceptRunningMode)).thenReturn(true)
         whenever(persistenceLayer.getRunningModeByNSId(nsId)).thenReturn(rm)
         whenever(persistenceLayer.invalidateRunningMode(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -678,28 +566,12 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate running mode when preference is disabled`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates therapy event`() = runTest {
         // Arrange
-        val nsId = "rm_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptRunningMode)).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getRunningModeByNSId(any())
-        verify(persistenceLayer, never()).invalidateRunningMode(any(), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb invalidates therapy event when preference is enabled`() = runTest {
-        // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val nsId = "te_to_delete"
         storeDataForDb.addToDeleteTreatment(nsId)
 
-        whenever(preferences.get(BooleanKey.NsClientAcceptTherapyEvent)).thenReturn(true)
         whenever(persistenceLayer.getTherapyEventByNSId(nsId)).thenReturn(te)
         whenever(persistenceLayer.invalidateTherapyEvent(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())
 
@@ -709,22 +581,6 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
         // Assert
         verify(persistenceLayer).getTherapyEventByNSId(nsId)
         verify(persistenceLayer).invalidateTherapyEvent(eq(te.id), any(), any(), anyOrNull(), anyList())
-    }
-
-    @Test
-    fun `updateDeletedTreatmentsInDb does NOT invalidate therapy event when preference is disabled`() = runTest {
-        // Arrange
-        val nsId = "te_to_ignore"
-        storeDataForDb.addToDeleteTreatment(nsId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptTherapyEvent)).thenReturn(false)
-
-        // Act
-        storeDataForDb.updateDeletedTreatmentsInDb()
-
-        // Assert
-        verify(persistenceLayer, never()).getTherapyEventByNSId(any())
-        verify(persistenceLayer, never()).invalidateTherapyEvent(any(), any(), any(), anyOrNull(), anyList())
     }
 
     @Test
@@ -755,15 +611,13 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `updateDeletedTreatmentsInDb invalidates multiple different treatments in one go`() = runTest {
+    fun `updateDeletedTreatmentsInDb on a client invalidates multiple different treatments in one go`() = runTest {
         // Arrange
+        whenever(config.AAPSCLIENT).thenReturn(true)
         val bolusId = "bolus_multi_delete"
         val carbId = "carb_multi_delete"
         storeDataForDb.addToDeleteTreatment(bolusId)
         storeDataForDb.addToDeleteTreatment(carbId)
-
-        whenever(preferences.get(BooleanKey.NsClientAcceptInsulin)).thenReturn(true)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCarbs)).thenReturn(true)
 
         whenever(persistenceLayer.getBolusByNSId(bolusId)).thenReturn(bs)
         whenever(persistenceLayer.invalidateBolus(any(), any(), any(), anyOrNull(), anyList())).thenReturn(PersistenceLayer.TransactionResult())

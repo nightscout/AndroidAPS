@@ -9,6 +9,7 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.GlucoseStatus
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
@@ -31,6 +32,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
@@ -52,7 +54,9 @@ import app.aaps.implementation.utils.DecimalFormatterImpl
 import app.aaps.plugins.aps.openAPS.DeltaCalculator
 import app.aaps.plugins.aps.openAPSSMB.GlucoseStatusCalculatorSMB
 import app.aaps.shared.impl.utils.DateUtilImpl
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -117,6 +121,12 @@ open class TestBaseWithProfile : TestBase() {
 
         override fun getGlucoseStatusData(allowOldData: Boolean): GlucoseStatus? = glucoseStatusCalculatorSMB.getGlucoseStatusData(allowOldData)
 
+    }
+
+    /** The SMB switch with no scene running: the "Enable SMB" checkbox, which tests stub on [preferences] */
+    val smbSwitch = object : SmbSwitch {
+        override fun inForce(): SmbSwitch.State = SmbSwitch.State(preferences.get(BooleanKey.ApsUseSmb), sceneName = null)
+        override fun observe(): Flow<SmbSwitch.State> = flowOf(inForce())
     }
 
     private val injectors = mutableListOf<(Any) -> Unit>()
@@ -190,8 +200,6 @@ open class TestBaseWithProfile : TestBase() {
             originalCustomizedName = "",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = someICfg
         )
         effectiveProfile = ProfileSealed.EPS(effectiveProfileSwitch, activePlugin)

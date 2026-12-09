@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.TonalIcon
 import app.aaps.core.ui.compose.consumeOverscroll
@@ -47,7 +48,14 @@ fun ScenesBottomSheet(
     onItemClick: (AutomationActionItem) -> Unit,
     sceneItems: List<SceneSheetItem> = emptyList(),
     onSceneClick: (String) -> Unit = {},
-    onEditScenesClick: () -> Unit = {}
+    onEditScenesClick: () -> Unit = {},
+    /** The running scene, or the Ongoing one to start; null: no card (no profile yet) */
+    sceneCard: SceneCardState? = null,
+    formatTarget: (Double) -> String = { it.toString() },
+    formatTime: (Long) -> String = { it.toString() },
+    now: () -> Long = { 0L },
+    onApplySceneChange: (SceneChange) -> Unit = {},
+    onEndScene: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -89,6 +97,24 @@ fun ScenesBottomSheet(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+            }
+
+            sceneCard?.let { card ->
+                SceneCard(
+                    card = card,
+                    formatTarget = formatTarget,
+                    formatTime = formatTime,
+                    now = now,
+                    onApply = { change ->
+                        onDismiss()
+                        onApplySceneChange(change)
+                    },
+                    onEnd = {
+                        onDismiss()
+                        onEndScene()
+                    }
+                )
+                if (automationItems.isNotEmpty()) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             }
 
             val automationColor = ElementType.AUTOMATION.color()

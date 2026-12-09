@@ -25,9 +25,7 @@ abstract class AbstractBgSourceWithSensorInsertLogPlugin(
         // a BG source plugin always names itself
         title = pluginDescription.pluginName!!,
         items = listOf(
-            BooleanKey.BgSourceUploadToNs,
             BooleanKey.BgSourceCreateSensorChange
-
         ),
         icon = pluginDescription.icon
     )

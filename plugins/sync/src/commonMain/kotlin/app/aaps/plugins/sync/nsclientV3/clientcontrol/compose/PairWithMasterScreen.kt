@@ -64,7 +64,6 @@ fun PairWithMasterScreen(
     viewModel: PairWithMasterViewModel = metroViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val hardenedMode by viewModel.hardenedMode.collectAsStateWithLifecycle()
     val clientRole by viewModel.clientRole.collectAsStateWithLifecycle()
 
     // Back from the scanner, which may have paired the phone.
@@ -112,7 +111,6 @@ fun PairWithMasterScreen(
             when (val s = state) {
                 is PairWithMasterViewModel.UiState.AlreadyPaired -> AlreadyPairedContent(
                     masterInstallId = s.pairing.masterInstallId,
-                    hardenedMode = hardenedMode,
                     clientRole = clientRole,
                     onUnpair = viewModel::unpair,
                     onCancel = onNavigateBack
@@ -329,7 +327,6 @@ private fun ErrorContent(
 @Composable
 private fun AlreadyPairedContent(
     masterInstallId: String,
-    hardenedMode: Boolean,
     clientRole: ClientRole,
     onUnpair: () -> Unit,
     onCancel: () -> Unit
@@ -359,7 +356,6 @@ private fun AlreadyPairedContent(
             )
             ClientRolesInfoButton()
         }
-        if (hardenedMode) HardenedModeInfoRow(modifier = Modifier.padding(top = AapsSpacing.medium))
         Button(
             onClick = onUnpair,
             modifier = Modifier

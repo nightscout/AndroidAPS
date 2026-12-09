@@ -61,6 +61,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration
@@ -191,7 +192,8 @@ internal class DanaRSOverviewViewModelTest {
         verify(danaRSPlugin).clearPairing()
         verify(preferences).remove(DanaStringNonKey.MacAddress)
         verify(preferences).remove(DanaStringNonKey.RsName)
-        verify(preferences).remove(DanaStringNonKey.EmulatorDeviceName)
+        // A pump keeps its serial after an unpair, and so does the emulated one: it can be paired again as the same pump
+        verify(preferences, never()).remove(DanaStringNonKey.EmulatorDeviceName)
         verify(bleComm).updatePairingState(any())
         assertThat(bonding.removed).isEmpty()
         verify(danaRSPlugin).changePump()

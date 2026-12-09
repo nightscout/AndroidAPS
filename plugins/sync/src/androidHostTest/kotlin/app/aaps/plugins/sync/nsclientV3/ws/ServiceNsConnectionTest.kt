@@ -4,8 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import app.aaps.core.keys.BooleanKey
-import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.services.NSClientV3Service
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -16,6 +15,7 @@ import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -32,14 +32,14 @@ class ServiceNsConnectionTest : TestBase() {
 
     @Mock lateinit var context: Context
     @Mock lateinit var service: NSClientV3Service
-    @Mock lateinit var preferences: Preferences
+    @Mock lateinit var nsClientV3Plugin: NSClientV3Plugin
 
     private lateinit var sut: ServiceNsConnection
 
     @BeforeEach
     fun setUp() {
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
-        sut = ServiceNsConnection(context, aapsLogger, preferences)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
+        sut = ServiceNsConnection(context, aapsLogger) { nsClientV3Plugin }
     }
 
     /** Binds, then drives the bind callback the way Android would, and hands back the connection. */
@@ -53,19 +53,35 @@ class ServiceNsConnectionTest : TestBase() {
     }
 
     @Test
-    fun `start binds the service when websockets are enabled`() {
+    fun `start binds the service when a websocket is needed`() {
         sut.start("test")
 
         verify(context).bindService(any<Intent>(), any<ServiceConnection>(), anyInt())
     }
 
+    /** The service holds a wake lock while it is bound, so it must not be bound for nothing. */
     @Test
-    fun `start does nothing when websockets are switched off`() {
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(false)
+    fun `start does not bind when no websocket is needed`() {
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(false)
 
         sut.start("test")
 
         verify(context, never()).bindService(any<Intent>(), any<ServiceConnection>(), anyInt())
+    }
+
+    /** Client control turned off while bound: the next start must close the sockets and release the service. */
+    @Test
+    fun `start while bound releases the service when no websocket is needed any more`() {
+        bindAndConnect()
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(false)
+
+        sut.start("test")
+
+        val order = inOrder(service, context)
+        order.verify(service).shutdownWebsockets()
+        order.verify(context).unbindService(any<ServiceConnection>())
+        verify(service, never()).initializeWebSockets("test")
+        assertThat(sut.socketConnected).isNull()
     }
 
     /**
@@ -154,5 +170,5 @@ class ServiceNsConnectionTest : TestBase() {
         assertThat(sut.hasLiveSocket).isTrue()
     }
 
-    private fun mockSocket(): NsSocket = org.mockito.kotlin.mock()
+    private fun mockSocket(): NsSocket = mock()
 }

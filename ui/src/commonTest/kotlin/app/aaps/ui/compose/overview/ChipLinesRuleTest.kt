@@ -7,47 +7,51 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The arithmetic of [chipsFitBesideBg] and [chipLinesArrangement]: the chips go beside BG, under IOB and
- * COB side by side, when both fit the width BG leaves; there they always take two lines, and a long temp
- * target moves the temp basal down or is shortened, but never makes a third line. Where the chips are
- * measured against the real ones is pinned by ChipLinesTest.
+ * The arithmetic of [chipsFitBesideBg] and [tempTargetFit]: the chips go beside BG, under IOB and COB side by
+ * side, when both fit the width BG leaves; there they always take two lines in the same order, and a long temp
+ * target first drops its time left, then is shortened, but never moves. Where the chips are measured against
+ * the real ones is pinned by ChipLinesTest.
  */
 class ChipLinesRuleTest {
 
     @Test
     fun theChipsGoBesideBgWhenTheValuesAndTheChipsBothFit() {
-        // A 360 dp phone leaves 199 dp beside BG
-        assertTrue(chipsFitBesideBg(beside = 199.dp, valuesSideBySide = 160.dp, chipLines = 199.dp))
-        assertTrue(chipsFitBesideBg(beside = 199.dp, valuesSideBySide = 199.dp, chipLines = 180.dp))
+        // A 360 dp phone leaves 214 dp beside BG
+        assertTrue(chipsFitBesideBg(beside = 214.dp, valuesSideBySide = 160.dp, chipLines = 214.dp))
+        assertTrue(chipsFitBesideBg(beside = 214.dp, valuesSideBySide = 214.dp, chipLines = 180.dp))
     }
 
     @Test
     fun notWhenEitherIsTooWide() {
-        assertFalse(chipsFitBesideBg(beside = 199.dp, valuesSideBySide = 160.dp, chipLines = 200.dp))
-        assertFalse(chipsFitBesideBg(beside = 199.dp, valuesSideBySide = 200.dp, chipLines = 180.dp))
+        assertFalse(chipsFitBesideBg(beside = 214.dp, valuesSideBySide = 160.dp, chipLines = 215.dp))
+        assertFalse(chipsFitBesideBg(beside = 214.dp, valuesSideBySide = 215.dp, chipLines = 180.dp))
     }
 
     @Test
-    fun usuallyTheTempTargetAndTheTempBasalShareTheFirstLine() {
-        assertEquals(ChipLinesArrangement.TOGETHER, chipLinesArrangement(width = 200, space = 4, first = 110, second = 80, third = 100))
+    fun usuallyTheTempTargetKeepsItsTimeBesideTheSensitivity() {
+        assertEquals(TempTargetFit.WHOLE, tempTargetFit(width = 214, space = 4, whole = 110, withoutTime = 70, sensitivity = 100))
         // Exactly full
-        assertEquals(ChipLinesArrangement.TOGETHER, chipLinesArrangement(width = 194, space = 4, first = 110, second = 80, third = 100))
+        assertEquals(TempTargetFit.WHOLE, tempTargetFit(width = 214, space = 4, whole = 110, withoutTime = 70, sensitivity = 100))
+        assertEquals(TempTargetFit.WHOLE, tempTargetFit(width = 210, space = 4, whole = 110, withoutTime = 70, sensitivity = 96))
     }
 
     @Test
-    fun withNoTempTargetTheTempBasalStaysInTheFirstLine() {
-        assertEquals(ChipLinesArrangement.TOGETHER, chipLinesArrangement(width = 200, space = 4, first = null, second = 80, third = 100))
+    fun withNoTempTargetThereIsNothingToFit() {
+        assertEquals(TempTargetFit.WHOLE, tempTargetFit(width = 214, space = 4, whole = null, withoutTime = null, sensitivity = 140))
     }
 
     @Test
-    fun aLongTempTargetSendsTheTempBasalDownBesideTheSensitivity() {
-        assertEquals(ChipLinesArrangement.SECOND_DOWN, chipLinesArrangement(width = 200, space = 4, first = 150, second = 80, third = 100))
-        // No sensitivity: the second line has the whole width
-        assertEquals(ChipLinesArrangement.SECOND_DOWN, chipLinesArrangement(width = 200, space = 4, first = 150, second = 80, third = null))
+    fun aTightLineFirstTakesTheTimeLeftAway() {
+        assertEquals(TempTargetFit.WITHOUT_TIME, tempTargetFit(width = 214, space = 4, whole = 110, withoutTime = 70, sensitivity = 140))
     }
 
     @Test
-    fun whenTheSecondLineIsFullTooTheTempTargetIsShortened() {
-        assertEquals(ChipLinesArrangement.FIRST_SHORTENED, chipLinesArrangement(width = 200, space = 4, first = 150, second = 80, third = 140))
+    fun whenEvenTheTargetAloneHasNoRoomItIsShortened() {
+        assertEquals(TempTargetFit.SHORTENED, tempTargetFit(width = 214, space = 4, whole = 110, withoutTime = 90, sensitivity = 140))
+    }
+
+    @Test
+    fun withoutTheSensitivityTheTempTargetHasTheWholeLine() {
+        assertEquals(TempTargetFit.WHOLE, tempTargetFit(width = 214, space = 4, whole = 210, withoutTime = 90, sensitivity = null))
     }
 }

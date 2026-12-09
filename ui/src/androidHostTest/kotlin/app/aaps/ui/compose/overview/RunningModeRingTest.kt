@@ -24,9 +24,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * BG with the running mode around it, see [RunningModeRing]: one tap target that opens the running
- * mode, read as the mode. BG itself keeps its own stop, read first. SMB and the time left are in the pill,
- * see OverviewPillTest.
+ * BG with the running mode in its ring, see [RunningModeRing]: one tap target that opens the running mode,
+ * read as the mode and, in the normal closed loop, SMB. BG itself keeps its own stop, read first. The time left
+ * is in the pill, see OverviewPillTest.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,6 +42,7 @@ class RunningModeRingTest {
         mode: RM.Mode? = RM.Mode.CLOSED_LOOP,
         modeName: String = "Closed Loop",
         enabled: Boolean = true,
+        smbState: SmbState = SmbState.OFF,
         updateProgress: Float = 0f,
         onClick: () -> Unit = {}
     ) {
@@ -52,6 +53,7 @@ class RunningModeRingTest {
                     modeName = modeName,
                     enabled = enabled,
                     onClick = onClick,
+                    smbState = smbState,
                     updateProgress = updateProgress
                 ) {
                     // As BG: as large as the circle, and no taps of its own
@@ -82,11 +84,31 @@ class RunningModeRingTest {
         assertThat(clicked).isFalse()
     }
 
-    /** SMB and the time left moved to the pill: the arrow is read as the mode only. */
+    /** With SMB off the arrow is read as the mode only; the time left is in the pill. */
     @Test
-    fun theButtonIsReadAsTheModeOnly() {
+    fun withSmbOffTheButtonIsReadAsTheModeOnly() {
         setRing()
         assertThat(buttonDescription()).containsExactly("Closed Loop")
+    }
+
+    /** SMB is the triangle at the arrow's tail, so it is read with the mode, in words. */
+    @Test
+    fun smbIsReadWithTheModeInItsStates() {
+        setRing(smbState = SmbState.ON)
+        assertThat(buttonDescription()).containsExactly("Closed Loop, SMB")
+    }
+
+    @Test
+    fun smbThatIsNotAllowedNowIsSaid() {
+        setRing(smbState = SmbState.BLOCKED)
+        assertThat(buttonDescription()).containsExactly("Closed Loop, SMB not allowed now")
+    }
+
+    /** SMB runs only in closed loop: another mode does not show or read it, its name says enough. */
+    @Test
+    fun anotherModeHasNoSmb() {
+        setRing(mode = RM.Mode.OPEN_LOOP, modeName = "Open Loop", smbState = SmbState.ON)
+        assertThat(buttonDescription()).containsExactly("Open Loop")
     }
 
     /** The light while the calculation runs is only drawn: nothing more to read, and still one tap target. */

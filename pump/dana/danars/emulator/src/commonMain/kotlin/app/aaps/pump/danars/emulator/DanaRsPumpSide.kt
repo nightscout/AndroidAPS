@@ -61,7 +61,9 @@ class DanaRsPumpSide(
     private val pumpDisplay: PumpDisplay = NoOpPumpDisplay,
     private val aapsLogger: AAPSLogger? = null,
     /** Called when the pump is looked for (a scan) to give its name now. If null, the name stays. */
-    private val deviceNameProvider: (() -> String)? = null
+    private val deviceNameProvider: (() -> String)? = null,
+    /** Called when the pump is replaced with a new one, so that [deviceNameProvider] gives a new name at the next scan. */
+    private val forgetDeviceName: (() -> Unit)? = null
 ) : PumpEmulatorControl {
 
     /** The name the emulated pump has now. Changes when [deviceNameProvider] gives a new one at a scan. */
@@ -246,9 +248,11 @@ class DanaRsPumpSide(
 
     /**
      * A replacement pump, in range: the next scan names it anew (see `deviceNameProvider`), so AAPS sees another pump, and
-     * it has no history and runs nothing. Keeping the old history under a new name gave a pump no real user has.
+     * it has no history and runs nothing. Keeping the old history under a new name gave a pump no real user has. An unpair
+     * alone keeps the name, as a real pump keeps its serial.
      */
     override fun replaceWithNewPump(): Boolean {
+        forgetDeviceName?.invoke()
         emulator.lock.withLock {
             pumpState.isTempBasalRunning = false
             pumpState.isExtendedBolusRunning = false

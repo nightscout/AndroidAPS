@@ -1,21 +1,37 @@
 package app.aaps.ui.compose.overview
 
+import app.aaps.core.data.model.RM
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The dashes of the running-mode arrow, see [arrowDashes]: on the left side, growing toward the head. */
+/** The dashes of the running-mode arrow in the BG ring, see [arrowDashes]: on the left side, growing toward the head. */
 class ArrowDashesTest {
 
     private val dashes = arrowDashes()
 
     @Test
-    fun theArrowRunsUpTheLeftSideFromBelow8OClockToHalfPast10() {
-        assertEquals(125f, dashes.first().startAngle)
+    fun theArrowRunsUpTheLeftSideFromAbout8OClockTo10() {
+        assertEquals(140f, dashes.first().startAngle)
         val last = dashes.last()
-        assertEquals(228f, last.startAngle + last.sweepAngle, 0.001f)
-        // Never at the top (270°), the right (0°) or the bottom (90°), where the trend sits
-        assertTrue(dashes.all { it.startAngle > 90f && it.startAngle + it.sweepAngle < 270f })
+        assertEquals(208f, last.startAngle + last.sweepAngle, 0.001f)
+        // Never at the top (270°), the right (0°) or the bottom (90°), where the trend sits; and inside the gap the
+        // BG ring leaves for it, from 128° to 229° (its round ends reach about 4° further)
+        assertTrue(dashes.all { it.startAngle > 132f && it.startAngle + it.sweepAngle < 225f })
+    }
+
+    @Test
+    fun aStoppedLoopsDashesEndEarlierToLeaveRoomForThePauseSign() {
+        val stopped = arrowDashes(end = 200f)
+        assertEquals(140f, stopped.first().startAngle)
+        val last = stopped.last()
+        assertEquals(200f, last.startAngle + last.sweepAngle, 0.001f)
+    }
+
+    @Test
+    fun theTailIsFaintSoItFadesInOutOfTheGap() {
+        assertTrue(dashes.first().alpha < 0.5f, "${dashes.first()}")
+        assertEquals(1f, dashes.last().alpha, 0.1f)
     }
 
     @Test
@@ -54,5 +70,18 @@ class ArrowDashesTest {
     @Test
     fun thereAreEnoughDashesToReadAsAnArrow() {
         assertTrue(dashes.size >= 6, "${dashes.size} dashes")
+    }
+
+    @Test
+    fun theBgRingLeavesTheArrowsPlaceFreeWhenThereIsAMode() {
+        val arc = bgRingArc(RM.Mode.CLOSED_LOOP)
+        assertEquals(229f, arc.startAngle)
+        // From 229° round to 128°
+        assertEquals(128f, (arc.startAngle + arc.sweepAngle) % 360f, 0.001f)
+    }
+
+    @Test
+    fun anUnknownModeHasTheWholeRing() {
+        assertEquals(BgRingArc.FULL, bgRingArc(null))
     }
 }

@@ -14,8 +14,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Authorized clients</string>
     <string name="authorized_clients_add">Add client</string>
-    <string name="authorized_clients_comm_switch_title">Allow client control</string>
-    <string name="authorized_clients_comm_switch_summary">Let paired clients send signed commands over Nightscout. Turn off to stop communication without removing them.</string>
     <string name="authorized_clients_state_active">Active</string>
     <string name="authorized_clients_state_pending">Pending</string>
     <string name="authorized_clients_last_seen">Last seen %1$s</string>
@@ -112,6 +110,8 @@
     <string name="client_setup_done_ns_only">Nightscout is set up. To control the master from this phone, pair it too.</string>
 
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS now uses Nightscout in a new way. This phone only uploads to Nightscout. It no longer takes treatments, temp targets or profile changes that were entered in Nightscout or by other apps. To make changes from another phone, use AAPSClient with client control (NSClient settings → Remote control → Allow client control). Full synchronization takes only the data that AAPS wrote.</string>
+    <string name="nsclient_sync_changed_client">AAPS now uses Nightscout in a new way. Changes made in this app reach the master only through client control. Pair this phone with the master (Manage → Pair with master), and switch on Allow client control on the master.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS no longer recognises this device. Open Manage sheet → Pair with master to re-pair.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -122,8 +122,8 @@
     <string name="clear_log">Clear log</string>
     <string name="full_sync">Full synchronization</string>
     <string name="full_sync_comment">Full synchronization? It may take many hours and until it finishes you will not see new data in NS.</string>
-    <string name="ns_sync_options">Synchronization</string>
     <string name="ns_alarm_options">Alarm options</string>
+    <string name="ns_alarms_need_websocket">Works only when client control is on or Nightscout is the BG source. Only then does the phone keep a WebSocket connection to Nightscout.</string>
     <string name="ns_remote_control_options">Remote control</string>
 
     <!-- Tidepool -->

@@ -23,12 +23,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
-import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.ui.compose.main.TempTargetChipState
+import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 import app.aaps.ui.compose.main.VersionOverlay
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
@@ -44,19 +44,17 @@ fun OverviewScreenStacked(
     profileName: String,
     isProfileModified: Boolean,
     profileProgress: Float,
-    profileSceneManaged: Boolean = false,
+    sceneRunning: Boolean = false,
     tempTargetText: String,
+    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
-    tempTargetSceneManaged: Boolean = false,
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
     runningModeSceneManaged: Boolean = false,
-    tbrState: TbrState,
-    tbrText: String = "",
-    tbrProgress: Float = 0f,
+    insulinNow: InsulinNowUiState = InsulinNowUiState(),
     smbState: SmbState,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
@@ -72,6 +70,7 @@ fun OverviewScreenStacked(
     sceneExpired: Boolean = false,
     activeSceneChainTargetName: String? = null,
     onEndScene: () -> Unit = {},
+    onOpenScenes: () -> Unit = {},
     onDismissScene: () -> Unit = {},
     endSceneEnabled: Boolean = true,
     commandsAllowed: Boolean = true,
@@ -132,6 +131,7 @@ fun OverviewScreenStacked(
                 expired = sceneExpired,
                 chainTargetName = activeSceneChainTargetName,
                 onEndClick = onEndScene,
+            onClick = onOpenScenes,
                 onDismiss = onDismissScene,
                 endEnabled = endSceneEnabled,
                 formatDuration = formatDuration
@@ -148,15 +148,14 @@ fun OverviewScreenStacked(
                 profileName = profileName,
                 isProfileModified = isProfileModified,
                 profileProgress = profileProgress,
-                profileSceneManaged = profileSceneManaged,
+                sceneRunning = sceneRunning,
                 tempTargetText = tempTargetText,
+                tempTargetShortText = tempTargetShortText,
                 tempTargetState = tempTargetState,
                 tempTargetProgress = tempTargetProgress,
                 tempTargetReason = tempTargetReason,
-                tempTargetSceneManaged = tempTargetSceneManaged,
-                tbrState = tbrState,
-                tbrText = tbrText,
-                tbrProgress = tbrProgress,
+                onOpenScenes = onOpenScenes,
+                insulinNow = insulinNow,
                 iobUiState = iobUiState,
                 cobUiState = cobUiState,
                 sensitivityUiState = sensitivityUiState,
@@ -174,7 +173,8 @@ fun OverviewScreenStacked(
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,
                         timeAgoText = bgInfoState.timeAgoText,
-                        updateProgress = updateProgressOf(calcProgress)
+                        updateProgress = updateProgressOf(calcProgress),
+                        ringArc = bgRingArc(runningMode)
                     )
                 }
             )

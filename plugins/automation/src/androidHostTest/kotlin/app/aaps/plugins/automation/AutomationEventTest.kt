@@ -12,6 +12,8 @@ import app.aaps.plugins.automation.actions.ActionSMBChange
 import app.aaps.plugins.automation.actions.ActionStopProcessing
 import app.aaps.plugins.automation.triggers.TriggerConnector
 import app.aaps.plugins.automation.triggers.TriggerConnectorTest
+import app.aaps.plugins.automation.triggers.TriggerSelectedSceneRunning
+import app.aaps.plugins.automation.triggers.TriggerTempTarget
 import app.aaps.plugins.automation.triggers.TriggerUnknown
 import app.aaps.shared.tests.TestBase
 import app.aaps.shared.tests.generatedTextResolver
@@ -166,5 +168,62 @@ class AutomationEventTest : TestBase() {
         assertThat(event.hasStopProcessing()).isFalse()
         event.addAction(ActionStopProcessing(aapsLogger, rh, pumpEnactResultProvider))
         assertThat(event.hasStopProcessing()).isTrue()
+    }
+
+    /** The actions run in the order of the list, so a move is the new run order. */
+    @Test fun movingAnActionChangesTheOrder() {
+        val event = eventFactory.newEvent()
+        val start = actionFactory.actionStartTempTarget()
+        val stop = actionFactory.actionStopTempTarget()
+        val scene = actionFactory.actionStopScene()
+        event.addAction(start)
+        event.addAction(stop)
+        event.addAction(scene)
+
+        event.moveAction(2, 0)
+
+        assertThat(event.actions).containsExactly(scene, start, stop).inOrder()
+    }
+
+    @Test fun aMoveOutsideTheListChangesNothing() {
+        val event = eventFactory.newEvent()
+        val start = actionFactory.actionStartTempTarget()
+        val stop = actionFactory.actionStopTempTarget()
+        event.addAction(start)
+        event.addAction(stop)
+
+        event.moveAction(0, 2)
+        event.moveAction(-1, 0)
+
+        assertThat(event.actions).containsExactly(start, stop).inOrder()
+    }
+
+    /** Stop temp target, then start one: before, this rule never ran while a temp target was running. */
+    @Test fun aConditionAnEarlierActionMakesTrueIsNotNeededToStart() {
+        val event = eventFactory.newEvent()
+        event.addAction(actionFactory.actionStopTempTarget())
+        event.addAction(actionFactory.actionStartTempTarget())
+
+        // Both still need no scene running, but "no temp target running" is gone
+        val preconditions = event.getPreconditions().list.flatMap { (it as? TriggerConnector)?.list ?: listOf(it) }
+        assertThat(preconditions.none { it is TriggerTempTarget }).isTrue()
+    }
+
+    /** Switching scenes in one rule: it needs only the scene it stops to be running, not "no scene". */
+    @Test fun stopSceneThenRunSceneNeedsOnlyTheStoppedScene() {
+        val event = eventFactory.newEvent()
+        event.addAction(actionFactory.actionStopScene())
+        event.addAction(actionFactory.actionRunScene())
+
+        assertIs<TriggerSelectedSceneRunning>(event.getPreconditions().list.single())
+    }
+
+    /** The other way round, Run scene still needs no scene running: the order is the run order. */
+    @Test fun runSceneBeforeStopSceneNeedsBoth() {
+        val event = eventFactory.newEvent()
+        event.addAction(actionFactory.actionRunScene())
+        event.addAction(actionFactory.actionStopScene())
+
+        assertThat(event.getPreconditions().size()).isEqualTo(2)
     }
 }
