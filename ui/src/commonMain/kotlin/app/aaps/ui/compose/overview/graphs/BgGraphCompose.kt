@@ -955,8 +955,9 @@ private data class InRangeArea(
  * The amount at each treatment marker: the insulin above its marker and the carbs below theirs, so
  * the text sits on the side away from the reading. An amount with no room there is not drawn, see
  * `drawLabel` in [drawOverLayers]. A measured glucose value (calibration, BG check)
- * gets its value beside its icon, and a dotted line to the sensor curve at the same moment, so the
- * length of the line shows how far the sensor is off.
+ * gets its value at its icon, in a place that covers no other measured icon, see
+ * [measuredLabelBoxes], and a dotted line to the sensor curve at the same moment, so the length of
+ * the line shows how far the sensor is off.
  *
  * Drawn here and not as a Vico data label: a data label shows the point's y value, and on this graph
  * that is the glucose the marker sits at, not the amount.
@@ -1050,20 +1051,26 @@ private class TreatmentLabels(
                 }
             }
             // A measured value first: it is a glucose value, the strongest kind of mark on this graph.
-            // Beside the icon, on its right, or on its left near the right edge
-            for (marker in markers.calibrations) {
-                val x = canvasX(marker.x)
-                if (x < layerBounds.left || x > layerBounds.right) continue
-                val text = formatGlucose(marker.value)
-                val width = measuredText.getWidth(context, text)
-                val height = measuredText.getHeight(context, text)
-                val y = canvasY(marker.y)
-                val offset = (MARKER_SIZE_CALIBRATION / 2).pixels + air
-                val right = Rect(x + offset, y - height / 2, x + offset + width, y + height / 2)
-                val left = Rect(x - offset - width, y - height / 2, x - offset, y + height / 2)
-                val box = listOf(right, left).firstOrNull { fits(it) } ?: continue
+            // Beside its icon, or above or below it between two close icons, see measuredLabelBoxes
+            val measured = markers.calibrations.filter { canvasX(it.x) in layerBounds.left..layerBounds.right }
+            val measuredTexts = measured.map { formatGlucose(it.value) }
+            val measuredBoxes = measuredLabelBoxes(
+                labels = measured.mapIndexed { index, marker ->
+                    val text = measuredTexts[index]
+                    MeasuredLabel(
+                        icon = Offset(canvasX(marker.x), canvasY(marker.y)),
+                        textSize = Size(measuredText.getWidth(context, text), measuredText.getHeight(context, text))
+                    )
+                },
+                iconSize = MARKER_SIZE_CALIBRATION.pixels,
+                air = air,
+                bounds = Rect(layerBounds.left, 0f, layerBounds.right, layerBounds.bottom),
+                taken = placed
+            )
+            measuredBoxes.forEachIndexed { index, box ->
+                if (box == null) return@forEachIndexed
                 placed += box
-                measuredText.draw(context, text, box.left, y, horizontalPosition = Position.Horizontal.End)
+                measuredText.draw(context, measuredTexts[index], box.left, box.center.y, horizontalPosition = Position.Horizontal.End)
             }
             for (marker in markers.insulin.sortedByDescending { it.amount }) {
                 drawLabel(insulinText, formatBolusLabel(marker.amount, decimalFormatter), marker, above = true)
