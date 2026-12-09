@@ -583,6 +583,49 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.nsUpdate("treatments", dataPair, "1/3")).isTrue()
     }
 
+    // NS answers 410 (Gone) to an update of a document that was deleted on NS, and it never takes that update. Held, the
+    // same PATCH went out on every sync cycle and nothing after it in the collection was uploaded.
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun `410 on UPDATE of a treatment moves on at once`() = runTest {
+        val dataPair = runningModePair("rm-gone")
+        whenever(nsAndroidClient.updateTreatment(anyOrNull())).thenReturn(CreateUpdateResponse(410, null))
+        assertThat(sut.nsUpdate("treatments", dataPair, "1/3")).isTrue()
+    }
+
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun `410 on UPDATE of a glucose value or a food moves on at once`() = runTest {
+        val glucoseValue = GV(
+            timestamp = 10000,
+            isValid = true,
+            raw = 101.0,
+            value = 99.0,
+            trendArrow = TrendArrow.DOUBLE_UP,
+            noise = 1.0,
+            sourceSensor = SourceSensor.DEXCOM_G6,
+            ids = IDs(nightscoutId = "gv-gone")
+        )
+        val food = FD(
+            isValid = true,
+            name = "name",
+            category = "category",
+            subCategory = "subcategory",
+            portion = 2.0,
+            carbs = 20,
+            fat = 21,
+            protein = 22,
+            energy = 23,
+            unit = "g",
+            gi = 25,
+            ids = IDs(nightscoutId = "food-gone")
+        )
+        whenever(nsAndroidClient.updateSvg(anyOrNull())).thenReturn(CreateUpdateResponse(410, null))
+        whenever(nsAndroidClient.updateFood(anyOrNull())).thenReturn(CreateUpdateResponse(410, null))
+        assertThat(sut.nsUpdate("entries", DataSyncSelector.PairGlucoseValue(glucoseValue, 1000), "1/3")).isTrue()
+        assertThat(sut.nsUpdate("food", DataSyncSelector.PairFood(food, 1000), "1/3")).isTrue()
+    }
+
     @Test
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun `a successful UPDATE clears the retry counter and restores the full budget`() = runTest {
