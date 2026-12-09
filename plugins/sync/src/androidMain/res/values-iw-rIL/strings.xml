@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">לקוחות מורשים</string>
     <string name="authorized_clients_add">הוספת מכשיר לקוח</string>
-    <string name="authorized_clients_comm_switch_title">מתן אפשרות לשליטה ממכשיר לקוח</string>
-    <string name="authorized_clients_comm_switch_summary">לאפשר למכשירי לקוח מצומדים לשלוח פקודות חתומות דרך Nightscout. יש לכבות כדי להפסיק את התקשורת בלי להסיר אותם.</string>
     <string name="authorized_clients_state_active">פעיל</string>
     <string name="authorized_clients_state_pending">בהמתנה</string>
     <string name="authorized_clients_last_seen">נראה לאחרונה %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">ניקוי היומן</string>
     <string name="full_sync">סנכרון מלא</string>
     <string name="full_sync_comment">סנכרון מלא? הפעולה עשויה להימשך שעות רבות, ועד לסיומה לא יוצגו נתונים חדשים ב-NS.</string>
-    <string name="ns_sync_options">סנכרון</string>
     <string name="ns_alarm_options">אפשרויות התראה</string>
     <string name="ns_remote_control_options">שליטה מרחוק</string>
     <!-- Tidepool -->
