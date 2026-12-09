@@ -441,9 +441,6 @@
     <string name="scene_lock_banner_control_disabled">Dispozitivul principal a dezactivat controlul la distanță. Controlul scenariilor va fi reluat când acesta va fi reactivat pe dispozitivul principal.</string>
     <string name="master_offline_banner">Dispozitivul principal nu este accesibil. Editarea este dezactivată până când conexiunea este restabilită.</string>
     <string name="master_control_disabled_banner">Dispozitivul principal a dezactivat controlul la distanță. Editarea este dezactivată până când acesta este reactivat pe dispozitivul principal.</string>
-    <string name="hardened_mode_on">Mod securizat activ</string>
-    <string name="hardened_mode_title">Mod securizat</string>
-    <string name="hardened_mode_info_open">Despre modul securizat</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Doar citire</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Mese</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Îngrijitor</string>
@@ -453,7 +450,6 @@
     <string name="client_roles_info_open">Despre roluri</string>
     <string name="client_roles_info">Fiecare telefon asociat are un rol. Telefonul principal verifică rolul pentru fiecare comandă, iar telefonul arată doar ce permite rolul său. Un rol nou se aplică imediat, fără o nouă asociere.\n\nDoar citire: telefonul rămâne asociat, dar doar afișează date.\n\nMese: bolus, asistent bolusare, Asistent Rapid și carbohidrați. Poate și opri un bolus în curs. Carbohidrații introduși aici pot face bucla să administreze mai multă insulină.\n\nÎngrijitor: tot ce face un utilizator în AAPS, de exemplu ținte temporare, schimbări de profil și de insulină, modul buclei, bazală temporară, bolus extins, scenarii, evenimente Careportal, calibrări și ștergerea înregistrărilor. Nu poate schimba setări sau presetări.\n\nAdministrator: totul, inclusiv setări și presetări (Asistent Rapid, presetări de ținte temporare, scenarii, profiluri, automatizare, insulină).</string>
     <string name="client_read_only_banner">Acest telefon este în modul doar citire pe telefonul principal.</string>
-    <string name="hardened_mode_info">Telefonul principal preia modificări doar de la clienții asociați. Nu preia tratamente, ținte temporare, schimbări de profil, schimbări ale modului de funcționare sau ștergeri făcute direct în Nightscout, de exemplu pe site sau în alte aplicații. Setările pentru acceptarea datelor din Nightscout sunt ascunse cât timp modul securizat este activ. Comenzile SMS nu sunt afectate.\n\nTelefonul principal încarcă în continuare toate datele în Nightscout, inclusiv glicemia. Dacă primește glicemia din Nightscout, o preia în continuare de acolo.\n\nPentru a încărca istoricul pe un telefon principal nou, folosiți Sincronizare completă în NSClient. Sincronizarea completă preia tot ce este în Nightscout, inclusiv profilurile.\n\nControlul de la distanță din clienți are nevoie de o conexiune WebSocket funcțională la Nightscout, pe telefonul principal și pe clienții asociați. Modul simplu activează întotdeauna modul securizat. Pentru a-l dezactiva, ieșiți din modul simplu și dezactivați controlul clientului pe telefonul principal.</string>
     <string name="scene_lock_reason_master_offline">Dispozitiv principal deconectat</string>
     <string name="scene_lock_reason_control_disabled">Control la distanță dezactivat</string>
     <string name="scene_lock_reason_scene_active">Opriți mai întâi scenariul în derulare</string>
@@ -462,6 +458,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Anulați ținta temporară</string>
     <string name="clientcontrol_action_activate_scene">Activați scenariul %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Încheiați scenariul</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Schimbați scenariul %1$s</string>
     <string name="clientcontrol_action_update_settings">Actualizați setările</string>
     <string name="clientcontrol_action_deliver_bolus">Administrați bolus</string>
     <string name="clientcontrol_action_eat_reminder">Modificați mementoul de masă</string>
@@ -720,6 +717,7 @@
     <string name="uel_running_mode_updarted">MODUL DE FUNCȚIONARE ACTUALIZAT</string>
     <string name="uel_scene_activated">SCENARIU ACTIVAT</string>
     <string name="uel_scene_deactivated">SCENARIU DEZACTIVAT</string>
+    <string name="uel_scene_changed">SCENARIU SCHIMBAT</string>
     <string name="uel_remote_config_changed">CONFIGURAȚIE LA DISTANȚĂ MODIFICATĂ</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Valoarea inferioară a țintei temporare</string>
