@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Rahatsız Etmeyin modunu geçersiz kıl</string>
     <string name="pref_summary_alert_override_dnd">Açık: Telefon sessiz moddayken veya \"Rahatsız Etmeyin\" modundayken bile alarmlar çalar. Kapalı: Bu modlarda alarmlar çalmaz; \"Rahatsız Etmeyin\" modundayken ise yalnızca titreşir.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">KŞ verilerini Nightscout\'a yükle</string>
     <string name="pref_title_bg_source_create_sensor_change">Sensör değişimini kaydet</string>
     <string name="pref_summary_bg_source_create_sensor_change">Sensör takıldığında sensör değişimi tedavi etkinliği oluşturun.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Nightscout\'a pompa durumunu aktar</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Verileri NS\'ye yükle</string>
-    <string name="pref_summary_ns_upload_data">Tedavileri, geçici bazal dozları ve diğer verileri Nightscout\'a yükler.</string>
-    <string name="pref_title_ns_receive_cgm">NS\'den CGM verilerini al</string>
-    <string name="pref_summary_ns_receive_cgm">Nightscout\'tan CGM ölçümlerini kabul eder.</string>
-    <string name="pref_title_ns_receive_profile_store">NS\'den profil deposunu al</string>
-    <string name="pref_summary_ns_receive_profile_store">Nightscout\'tan profil deposu güncellemelerini kabul eder.</string>
-    <string name="pref_title_ns_receive_temp_target">NS\'den geçici hedefleri al</string>
-    <string name="pref_summary_ns_receive_temp_target">Nightscout\'tan gelen geçici hedef değişikliklerini kabul eder.</string>
-    <string name="pref_title_ns_receive_profile_switch">NS\'den profil değişimlerini al</string>
-    <string name="pref_summary_ns_receive_profile_switch">Nightscout\'tan profil değişimi etkinliklerini kabul eder.</string>
-    <string name="pref_title_ns_receive_insulin">NS\'den insülin verilerini al</string>
-    <string name="pref_summary_ns_receive_insulin">Nightscout\'tan insülin tedavilerini kabul eder.</string>
-    <string name="pref_title_ns_receive_carbs">NS\'den karbonhidratları al</string>
-    <string name="pref_summary_ns_receive_carbs">Nightscout\'tan karbonhidrat girişlerini kabul eder.</string>
-    <string name="pref_title_ns_receive_therapy_event">NS\'den terapi etkinliklerini al</string>
-    <string name="pref_summary_ns_receive_therapy_event">Nightscout\'tan tedavi etkinliklerini kabul eder.</string>
-    <string name="pref_title_ns_receive_running_mode">NS\'den çalışma modunu al</string>
-    <string name="pref_summary_ns_receive_running_mode">Nightscout\'tan gelen çalışma modu değişikliklerini kabul eder.</string>
-    <string name="pref_title_ns_receive_tbr_eb">NS\'den GBO/EB al</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Nightscout\'tan geçici bazal oranlarını ve yayma boluslarını kabul eder.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS alarmları</string>
     <string name="pref_title_ns_notifications_from_announcements">NS duyuruları</string>
     <string name="pref_title_ns_use_cellular">Hücresel veri kullan</string>
@@ -123,10 +102,8 @@
     <string name="pref_title_ns_create_announcements_from_errors">Hatalardan duyurular oluştur</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Gereken karbonhidratlardan duyurular oluştur</string>
     <string name="pref_title_ns_slow_sync">Yavaş senk. kullan</string>
-    <string name="pref_title_ns_use_ws">Websocket\'leri kullan</string>
-    <string name="pref_summary_ns_use_ws">Nightscout ile gerçek zamanlı iletişim için WebSocket\'leri kullanın.</string>
     <string name="pref_title_ns_allow_client_control">İstemci kontrolüne izin ver</string>
-    <string name="pref_summary_ns_allow_client_control">Eşleştirilmiş istemci cihazların, Nightscout üzerinden imzalı komutlar (örneğin senaryo başlatma/durdurma) göndermesine olanak tanır. Bu aynı zamanda \"güçlendirilmiş mod\"u devreye sokar. Doğrudan Nightscout üzerinde yapılan değişiklikler artık kabul edilmez.</string>
+    <string name="pref_summary_ns_allow_client_control">Eşleştirilmiş istemcilerin Nightscout üzerinden imzalı komutlar göndermesine izin verin. Bu istemcileri sistemden kaldırmadan devre dışı bırakmak için seçeneği kapatabilirsiniz. Özellik açıkken, bu telefon Nightscout ile bir WebSocket bağlantısını sürekli açık tutar dolayısıyla daha fazla pil tüketilmesine neden olur.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Sadece WiFi</string>
     <string name="pref_title_openhumans_charging_only">Yalnızca şarj olurken</string>
