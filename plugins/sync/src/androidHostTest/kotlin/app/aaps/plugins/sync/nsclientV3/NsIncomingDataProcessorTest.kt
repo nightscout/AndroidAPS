@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.DataSyncSelector
 import app.aaps.core.interfaces.sync.NsClient
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.nssdk.localmodel.entry.Direction
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
@@ -1287,9 +1288,13 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
         verify(nightscoutAnnouncements, never()).announce(any(), any())
     }
 
-    /** The alarm socket is gone, so a treatment is the only way an announcement arrives. */
+    /**
+     * The alarm socket is gone, so a treatment is the only way an announcement arrives. A master without a full
+     * sync does not store therapy events from Nightscout.
+     */
     @Test
     fun `an announcement rings also when therapy events are not stored`() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
 
         processor.processTreatments(listOf(announcement(now - T.mins(1).msecs())), doFullSync = false)

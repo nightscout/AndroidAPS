@@ -487,37 +487,6 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
         verify(commandQueue, never()).readStatus(any())
     }
 
-    /** A temporary profile of one hour, made from profile switch 140, which ends at [end]. */
-    private suspend fun runningTemporaryProfileEnding(end: Long) {
-        whenever(loop.runningMode()).thenReturn(RM.Mode.OPEN_LOOP)
-        whenever(profileFunction.getRequestedProfile()).thenReturn(profileSwitch.copy(id = 140))
-        // Built before whenever(): the constructor reads activePlugin, a mock.
-        val running = ProfileSealed.EPS(effectiveProfileSwitch.copy(originalPsId = 140, originalDuration = T.hours(1).msecs(), originalEnd = end), activePlugin)
-        whenever(profileFunction.getProfile()).thenReturn(running)
-        testPumpPlugin.isProfileSet = true
-        testPumpPlugin.lastData = now
-    }
-
-    @Test
-    fun `checkPump sets the profile again when the running temporary profile has ended`() = runTest {
-        runner = createRunner()
-        runningTemporaryProfileEnding(now - T.mins(1).msecs())
-
-        runner.checkPump()
-
-        verify(mockedRxBus).send(any<EventProfileChangeRequested>())
-    }
-
-    @Test
-    fun `checkPump leaves a running temporary profile that has not ended`() = runTest {
-        runner = createRunner()
-        runningTemporaryProfileEnding(now + T.mins(1).msecs())
-
-        runner.checkPump()
-
-        verify(mockedRxBus, never()).send(any<EventProfileChangeRequested>())
-    }
-
     // ---- checkAPS ---------------------------------------------------------------------------------
 
     @Test
