@@ -14,13 +14,13 @@
     <!-- Worded as if the Dash PDM itself had shown it, so the user can report the fault to Insulet as
          if they had used a PDM. One message per PDM-style fault category (see
          AlarmType.pdmFaultCategory / PdmFaultCategory). -->
-    <string name="omnipod_dash_pdm_notification_reservoir_empty">Empty Reservoir\nInsulin delivery stopped.\nChange Pod now.</string>
-    <string name="omnipod_dash_pdm_notification_auto_off">Auto-Off\nInsulin delivery stopped.\nYour PDM and Pod have not communicated in the last 4 hours. To resume insulin delivery, change Pod now.</string>
-    <string name="omnipod_dash_pdm_notification_pod_expired">Pod Expired\nInsulin delivery stopped.\nChange Pod now.</string>
-    <string name="omnipod_dash_pdm_notification_occluded">Occlusion Detected\nInsulin delivery stopped.\nChange Pod now.\nCheck your BG</string>
-    <string name="omnipod_dash_pdm_notification_pod_error">Pod error\nInsulin delivery stopped.\nChange Pod now.</string>
 
     <!-- Omnipod Dash - Pod Activation Wizard -->
+    <string name="omnipod_dash_fault_title_reservoir_empty">Empty Reservoir</string>
+    <string name="omnipod_dash_fault_title_auto_off" comment="Auto-Off is the name the Dash PDM uses for this fault. AAPS never sets the Pod up for it, so it is not expected.">Pod stopped (Auto-Off)</string>
+    <string name="omnipod_dash_fault_title_pod_expired">Pod Expired</string>
+    <string name="omnipod_dash_fault_title_occluded">Occlusion Detected</string>
+    <string name="omnipod_dash_fault_title_pod_error">Pod error</string>
     <string name="omnipod_dash_pod_activation_wizard_start_pod_activation_text">Fill a new Pod
         with enough insulin for 3 days.\n\nListen for two beeps from the Pod during the filling process. These indicate that the minimum amount of 80U has been inserted. Be sure to completely empty the fill syringe, even after hearing the two beeps.\n\nAfter filling the Pod, please press <b>Next</b>.\n\n<b>Note:</b> do not remove the Pod\'s needle cap at this time.</string>
     <string name="omnipod_dash_pod_activation_wizard_initialize_pod_text">Trying to pair with the new Pod and prime it.\n\nWhen the initialization process has successfully been completed, you can press <b>Next</b>.</string>
@@ -38,7 +38,6 @@
     <string name="unconfirmed_command" comment="26 characters max for translation">Unconfirmed command</string>
     <string name="requested_by_user" comment="26 characters max for translation">Requested by user</string>
     <string name="suspend_delivery_is_unconfirmed">Suspend delivery is unconfirmed! Please manually refresh the Pod status on the pump screen and resume delivery if needed.</string>
-    <string name="insulin_delivery_suspended">Insulin delivery suspended</string>
     <string name="timezone_on_pod_is_different_from_the_timezone">Timezone on pod is different from the timezone on phone. Basal rate is incorrect. Switch profile to fix</string>
     <string name="failed_to_set_the_new_basal_profile">Failed to set the new basal profile. Delivery suspended</string>
     <string name="setting_basal_profile_might_have_failed">Setting basal profile might have failed. Delivery might be suspended! Please manually refresh the Pod status on the pump screen and resume delivery if needed.</string>

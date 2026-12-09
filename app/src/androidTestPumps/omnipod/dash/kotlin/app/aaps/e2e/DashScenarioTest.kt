@@ -31,11 +31,6 @@ class DashScenarioTest : AbstractPumpScenarioTest() {
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
     }
 
-    @Ignore("Acceptance A1: Dash alarms are not pump alerts yet; it moves with acceptance v2")
-    @Test
-    override fun anOcclusionIsARingingAlert() {
-    }
-
     /**
      * The pod gives the bolus and its answer is lost. The bolus is counted, and it is also reported as given: the
      * amount came from the record of the last bolus, which is not filled in yet when a status read confirms the command.

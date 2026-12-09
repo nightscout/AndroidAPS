@@ -315,6 +315,12 @@ class PluginLifetimeWorkScanTest {
             "Not a queue command and no pod talk: it writes the 0 U/h record of a discarded pod (D9). The O5 copy " +
                 "of OmnipodDashPumpPlugin#removePod. SAFE to abandon; the next check writes the same record."
         ),
+        "OmnipodDashPumpPlugin.kt#updateAlerts" to Site(
+            1,
+            "Not a queue command and no pod talk: it writes the announcement of a fault first found while the pod " +
+                "is deactivated, which does not ring. SAFE to abandon; the history then misses that one record. " +
+                "\"Announced\" is not stored, so the same fault can be written again after a restart."
+        ),
         "OmnipodErosPumpPlugin.kt#queueAcknowledgeAlertsCommand" to Site(
             1,
             "customCommand(CommandSilenceAlerts), result only logged. Silencing an alert is a pod write, but " +
