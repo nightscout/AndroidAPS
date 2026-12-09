@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">„Nicht stören“-Modus übergehen</string>
     <string name="pref_summary_alert_override_dnd">Ein: Alarme ertönen auch, wenn das Telefon lautlos oder im „Nicht stören“-Modus ist. Aus: In diesen Fällen ertönt kein Alarm. Im „Nicht stören“-Modus vibriert das Telefon nur.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Glukosewerte zu Nightscout hochladen</string>
     <string name="pref_title_bg_source_create_sensor_change">Sensorwechsel dokumentieren</string>
     <string name="pref_summary_bg_source_create_sensor_change">Beim Setzen eines Sensors einen Sensorwechsel als Therapieereignis erfassen.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Pumpen-Status zu NS hochladen</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Daten zu NS hochladen</string>
-    <string name="pref_summary_ns_upload_data">Upload der Behandlungen, des Temp-Basals und anderer Daten zu Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">CGM Daten von NS empfangen</string>
-    <string name="pref_summary_ns_receive_cgm">CGM-Werte von Nightscout akzeptieren.</string>
-    <string name="pref_title_ns_receive_profile_store">Profil-Speicher von NS empfangen</string>
-    <string name="pref_summary_ns_receive_profile_store">Aktualisierungen des Profil-Speichers von Nightscout akzeptieren.</string>
-    <string name="pref_title_ns_receive_temp_target">Temp Targets von NS empfangen</string>
-    <string name="pref_summary_ns_receive_temp_target">Temporäre Ziele von Nightscout empfangen</string>
-    <string name="pref_title_ns_receive_profile_switch">Profilwechsel von NS empfangen</string>
-    <string name="pref_summary_ns_receive_profile_switch">Profilwechsel aus Nightscout übernehmen.</string>
-    <string name="pref_title_ns_receive_insulin">Insulin von NS empfangen</string>
-    <string name="pref_summary_ns_receive_insulin">Insulingaben aus Nightscout übernehmen.</string>
-    <string name="pref_title_ns_receive_carbs">Kohlenhydrate von NS empfangen</string>
-    <string name="pref_summary_ns_receive_carbs">Kohlenhydrateinträge aus Nightscout übernehmen.</string>
-    <string name="pref_title_ns_receive_therapy_event">Empfange Therapieereignisse von NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Therapieereignisse aus Nightscout übernehmen.</string>
-    <string name="pref_title_ns_receive_running_mode">AAPS-Modus von Nightscout empfangen</string>
-    <string name="pref_summary_ns_receive_running_mode">Änderungen des AAPS-Modus aus Nightscout übernehmen.</string>
-    <string name="pref_title_ns_receive_tbr_eb">TBR/EB von NS übernehmen</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Temporäre Basalraten und verlängerte Boli aus Nightscout übernehmen.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS-Alarme</string>
     <string name="pref_title_ns_notifications_from_announcements">NS Ankündigungen</string>
     <string name="pref_title_ns_use_cellular">Mobile Daten verwenden</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Ankündigungen aus Fehlern generieren</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Meldungen zum Kohlenhydratbedarf erstellen</string>
     <string name="pref_title_ns_slow_sync">Langsame Synchronisation verwenden</string>
-    <string name="pref_title_ns_use_ws">Websockets verwenden</string>
-    <string name="pref_summary_ns_use_ws">Websockets für die Echtzeitkommunikation mit Nightscout verwenden.</string>
     <string name="pref_title_ns_allow_client_control">Client-Steuerung erlauben</string>
-    <string name="pref_summary_ns_allow_client_control">Gekoppelten Client-Geräten erlauben, signierte Befehle über Nightscout zu senden, z. B. zum Starten oder Beenden von Szenen. Dadurch wird auch der abgesicherte Modus aktiviert: Direkt in Nightscout vorgenommene Änderungen werden nicht mehr übernommen.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Nur bei WLAN-Verbindung</string>
     <string name="pref_title_openhumans_charging_only">Nur während des Ladens</string>
