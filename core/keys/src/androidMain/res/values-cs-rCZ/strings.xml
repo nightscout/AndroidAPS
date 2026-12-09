@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Přebít režim Nerušit</string>
     <string name="pref_summary_alert_override_dnd">Zapnuto: alarm i když je telefon ztišený nebo v režimu Nerušit Vypnuto: alarmy nevyzvání. V režimu Nerušit pouze vibrují.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Nahrávat glykémie do NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Zaznamenávat výměnu senzoru</string>
     <string name="pref_summary_bg_source_create_sensor_change">Vytvořit událost výměny senzoru při jeho vložení.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Nahrávat stav pumpy na NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Nahrávat data do NS</string>
-    <string name="pref_summary_ns_upload_data">Nahrávat ošetření, dočasné bazály a další data do Nightscoutu.</string>
-    <string name="pref_title_ns_receive_cgm">Přijímat data CGM z NS</string>
-    <string name="pref_summary_ns_receive_cgm">Přijímat hodnoty CGM z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_profile_store">Přijímat úložiště profilů z NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Přijímat aktualizace úložiště profilů z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_temp_target">Přijímat dočasné cíle z NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Přijímat změny dočasných cílů z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_profile_switch">Přijímat přepnutí profilu z NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Přijímat události přepnutí profilu z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_insulin">Přijímat inzulín z NS</string>
-    <string name="pref_summary_ns_receive_insulin">Přijímat ošetření inzulínem z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_carbs">Přijímat sacharidy z NS</string>
-    <string name="pref_summary_ns_receive_carbs">Přijímat záznamy sacharidů z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_therapy_event">Přijímat terapeutické události z NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Přijímat terapeutické události z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_running_mode">Přijímat provozní režim z NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Přijímat změny provozního režimu z Nightscoutu.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Přijímat TBR/EB z NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Přijímat dočasné bazální dávky a prodloužené bolusy z Nightscoutu.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS alarmy</string>
     <string name="pref_title_ns_notifications_from_announcements">NS oznámení</string>
     <string name="pref_title_ns_use_cellular">Používat mobilní data</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Vytvářet oznámení z chyb</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Vytvářet oznámení z požadavků na sacharidy</string>
     <string name="pref_title_ns_slow_sync">Použít pomalou synchronizaci</string>
-    <string name="pref_title_ns_use_ws">Použít websockety</string>
-    <string name="pref_summary_ns_use_ws">Použít websockety pro komunikaci v reálném čase s Nightscoutem.</string>
     <string name="pref_title_ns_allow_client_control">Povolit ovládání z klienta</string>
-    <string name="pref_summary_ns_allow_client_control">Nechat spárované klientské zařízení odesílat podepsané příkazy (např. scény start/stop) přes Nightscout. To aktivuje zabezpečený režim: změny provedené přímo v Nightscoutu už nejsou nadále akceprovány.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Pouze WiFi</string>
     <string name="pref_title_openhumans_charging_only">Pouze při nabíjení</string>
