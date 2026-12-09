@@ -5,7 +5,9 @@ pull request into `dev41` (nightscout/AndroidAPS #5722). When the work is done, 
 file and this file is deleted.
 
 **Omnipod Eros is not part of this work.** The pod is discontinued, few people still use it, and nobody here can test it on one, so its code and its
-tests stay as they are. A change in `:pump:omnipod:common` must not change what Eros does.
+tests stay as they are. A change in `:pump:omnipod:common` must not change what Eros does. The one change in Eros is
+that the code, keys and strings only Eros used moved from common to Eros (`ad10234f2a`). Nobody ran Eros on a pod
+after that, only its unit tests. See "Translations" below.
 
 First filled in on 2026-12-07, on `o5` (`cd36f8f705`) merged with `dev41` (`e696e600e5`). The rows come from reading
 the code. What was built and run is in section 0: the scenario and screen tests that "exist" below passed on an
@@ -343,6 +345,22 @@ From the `pump-driver-v2` skill. One step, one commit, one real-pod test.
 | 4 | The link on `BleCentral` and `BleLink`, the old Bluetooth code deleted | T2, R1-R12 | |
 | 5 | Shared code | K1-K3 | |
 | 6 | What is still missing of T1 and the R list | T1, R | |
+
+## Translations
+
+A string that moves to another module gets a new name, and its translations do not follow it: they stay in the
+`values-xx` files of the old module under the old name, until Crowdin is updated. Only the English file is changed
+here. The English text did not change, so Crowdin's translation memory should offer the old translations, but a
+translator still has to accept them. Until then:
+
+- **Eros:** 30 strings that only Eros uses moved from Omnipod common to Eros and were renamed `omnipod_eros_*`
+  (`ad10234f2a`). Eros users see them in English. Common had them in 31 languages.
+- **Dash:** Dash now uses the overview labels of Omnipod common in place of its own copies: Bluetooth address,
+  connection quality, delivery status and the firmware value. Dash had them in 31 languages, common has them in
+  none yet, so Dash users see these 4 in English. "Insulin delivery is suspended" kept its name
+  (`omnipod_common_alert_delivery_suspended`), so the Dash translations of it are still used until Crowdin removes
+  them from Dash and has them in common.
+- **Omnipod 5:** the strings that moved from common to Omnipod 5 were not in Crowdin yet, so nothing is lost.
 
 ## Found outside the Omnipod drivers
 

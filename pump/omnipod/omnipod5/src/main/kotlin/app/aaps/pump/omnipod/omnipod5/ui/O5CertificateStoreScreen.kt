@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.metroViewModel
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 @Composable
 fun O5CertificateStoreScreen(
@@ -35,8 +35,8 @@ fun O5CertificateStoreScreen(
                 title = {
                     Text(
                         stringResource(
-                            if (showManualImport) R.string.omnipod_5_certificate_store_import
-                            else R.string.omnipod_5_certificate_store
+                            if (showManualImport) O5R.string.omnipod_5_certificate_store_import
+                            else O5R.string.omnipod_5_certificate_store
                         )
                     )
                 },

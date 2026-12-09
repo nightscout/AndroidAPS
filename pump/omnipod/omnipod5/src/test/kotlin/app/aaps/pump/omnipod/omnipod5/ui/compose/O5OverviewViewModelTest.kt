@@ -128,7 +128,7 @@ internal class O5OverviewViewModelTest {
         whenever(rh.gs(CoreUiR.string.errors)).thenReturn("Errors")
         whenever(rh.gs(CommonR.string.omnipod_common_pod_status_pod_fault_description, 152, alarm.toString())).thenReturn("Pod Fault: 152 $alarm")
         whenever(rh.gs(CommonR.string.omnipod_common_moments_ago)).thenReturn("moments ago")
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_fault_time_label)).thenReturn("Fault Occurred")
+        whenever(rh.gs(R.string.omnipod_5_pod_fault_time_label)).thenReturn("Fault Occurred")
         whenever(rh.gs(CommonR.string.omnipod_common_two_strings_concatenated_by_colon, "Fault Occurred", "moments ago")).thenReturn("Fault Occurred: moments ago")
 
         val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }

@@ -87,6 +87,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.EnumSet
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Covers the safety-relevant gating logic and simple property surface of [O5PumpPlugin] -
@@ -124,16 +125,16 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, blePreCheck, config, historyDatabase,
             OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger)
         )
-        whenever(rh.gs(R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
-        whenever(rh.gs(R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
-        whenever(rh.gs(R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
+        whenever(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
+        whenever(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
         whenever(rh.gs(R.string.omnipod_common_error_unsupported_custom_command)).thenReturn("Unsupported custom command: %1\$s")
-        whenever(rh.gs(R.string.omnipod_5_error_no_active_profile)).thenReturn("No active profile")
-        whenever(rh.gs(R.string.omnipod_5_error_no_active_alerts)).thenReturn("No active alerts")
-        whenever(rh.gs(R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unconfirmed")
-        whenever(rh.gs(R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain)).thenReturn("Temp basal cancellation is uncertain")
-        whenever(rh.gs(R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus delivery is uncertain")
-        whenever(rh.gs(R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Basal profile update is uncertain")
+        whenever(rh.gs(O5R.string.omnipod_5_error_no_active_profile)).thenReturn("No active profile")
+        whenever(rh.gs(O5R.string.omnipod_5_error_no_active_alerts)).thenReturn("No active alerts")
+        whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unconfirmed")
+        whenever(rh.gs(O5R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain)).thenReturn("Temp basal cancellation is uncertain")
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus delivery is uncertain")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Basal profile update is uncertain")
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$03d %2\$s")
         whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
         whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Single.just(1L))
@@ -428,7 +429,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         var faulted = false
         whenever(podStateManager.isPodKaput).thenAnswer { faulted }
         whenever(podStateManager.podStatus).thenAnswer { if (faulted) PodStatus.ALARM else PodStatus.RUNNING_ABOVE_MIN_VOLUME }
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         val sentCommands = mutableListOf<Command>()
         whenever(bleManager.sendCommand(any(), any())).thenAnswer {
             val command = it.getArgument<Command>(0)
@@ -486,7 +487,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `deactivation does not continue when cancel all fails`() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         whenever(bleManager.sendCommand(any(), any()))
             .thenReturn(Observable.error(RuntimeException("cancel all failed")))
 
@@ -504,7 +505,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         whenever(bleManager.sendCommand(any(), any()))
             .thenReturn(Observable.empty<PodEvent>())
             .thenReturn(Observable.error(RuntimeException("deactivation failed")))
@@ -896,7 +897,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubStopTempBasal()
         whenever(bleManager.sendCommand(argThat { this is ProgramTempBasalCommand }, any()))
             .thenReturn(Observable.error(IllegalStateException("Temp basal command not sent")))
-        whenever(rh.gs(R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
 
         val result = plugin.setTempBasalAbsolute(0.0, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
@@ -1531,7 +1532,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
         whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_5_unconfirmed_command)).thenReturn("Unconfirmed command")
+        whenever(rh.gs(O5R.string.omnipod_5_unconfirmed_command)).thenReturn("Unconfirmed command")
 
         runBlocking { plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL) }
 

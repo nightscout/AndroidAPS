@@ -68,6 +68,7 @@ import java.util.Locale
 import java.util.TimeZone
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.pump.omnipod.common.R as CommonR
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * O5's pod-status display screen, mirroring
@@ -197,7 +198,7 @@ class O5OverviewViewModel @Inject constructor(
             add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_time_on_pod), value = timeOnPodValue, level = timeLevel))
 
             podStateManager.podActivatedAt?.let {
-                add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_activated_at), value = dateUtil.dateAndTimeString(it)))
+                add(PumpInfoRow(label = rh.gs(O5R.string.omnipod_5_overview_pod_activated_at), value = dateUtil.dateAndTimeString(it)))
             }
 
             val expiresAt = podStateManager.expiry
@@ -246,7 +247,7 @@ class O5OverviewViewModel @Inject constructor(
             val errors = buildList {
                 podStateManager.alarmType?.let { alarm ->
                     add(rh.gs(CommonR.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()))
-                    faultTimeText()?.let { add(rh.gs(CommonR.string.omnipod_common_two_strings_concatenated_by_colon, rh.gs(CommonR.string.omnipod_common_pod_fault_time_label), it)) }
+                    faultTimeText()?.let { add(rh.gs(CommonR.string.omnipod_common_two_strings_concatenated_by_colon, rh.gs(O5R.string.omnipod_5_pod_fault_time_label), it)) }
                 }
             }
             val errorsText = if (errors.isEmpty()) PLACEHOLDER else errors.joinToString("\n")

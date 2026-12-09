@@ -40,9 +40,9 @@ internal class PodFaultTextTest {
     }
 
     @Test
-    fun onlyAnEmptyReservoirHasItsOwnText() {
-        assertThat(O5PodFaultTexts.text(PdmFaultCategory.RESERVOIR_EMPTY, null))
-            .isEqualTo(TextRef.AndroidRes(R.string.omnipod_o5_fault_text_reservoir_empty))
+    fun anEmptyReservoirAndAnOcclusionHaveTheSameTextAsTheOtherFaults() {
+        // No "Pod empty" line: the title says it already
+        assertThat(O5PodFaultTexts.text(PdmFaultCategory.RESERVOIR_EMPTY, "ref")).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
         // No "Check your BG" for an occlusion: AAPS reads the CGM all the time
         assertThat(O5PodFaultTexts.text(PdmFaultCategory.OCCLUDED, "ref")).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
     }
