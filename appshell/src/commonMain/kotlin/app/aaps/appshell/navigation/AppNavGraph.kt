@@ -79,6 +79,7 @@ import app.aaps.ui.compose.carbsDialog.CarbsDialogScreen
 import app.aaps.ui.compose.careDialog.CareDialogScreen
 import app.aaps.ui.compose.configuration.ConfigurationScreen
 import app.aaps.ui.compose.configuration.ConfigurationViewModel
+import app.aaps.ui.compose.configuration.PluginCategoryScreen
 import app.aaps.ui.compose.extendedBolusDialog.ExtendedBolusDialogScreen
 import app.aaps.ui.compose.fillDialog.FillDialogScreen
 import app.aaps.ui.compose.foodManagement.FoodManagementViewModel
@@ -396,10 +397,7 @@ fun NavGraphBuilder.appNavGraph(
     ) {
         WizardDialogScreen(
             wizardSettingsDef = builtInSearchables.wizardSettings,
-            onNavigateBack = { navController.safePopBackStack() },
-            onShowDeliveryError = { comment ->
-                onShowDeliveryError(comment, CoreUiStrings.treatmentdeliveryerror)
-            }
+            onNavigateBack = { navController.safePopBackStack() }
         )
     }
 
@@ -417,7 +415,16 @@ fun NavGraphBuilder.appNavGraph(
             viewModel = importViewModel,
             prefFileList = prefFileList,
             rxBus = rxBus,
-            onClose = { navController.safePopBackStack() }
+            onClose = { navController.safePopBackStack() },
+            // The import marks the wizard processed (prepareImportedSettings): the imported settings replace
+            // it. Going back into it restarted it at Welcome after the import's UI rebuild, and the user had
+            // to skip 18 steps that would now change what was just restored. So it goes too, as in 3.x, where
+            // the import restarted the app and the wizard did not open again.
+            onApplied = {
+                if (navController.previousBackStackEntry?.destination?.route == AppRoute.SetupWizard.route)
+                    navController.popBackStack(AppRoute.SetupWizard.route, inclusive = true)
+                else navController.safePopBackStack()
+            }
         )
     }
 
@@ -656,9 +663,7 @@ fun NavGraphBuilder.appNavGraph(
             categories = configState.categories,
             hardwarePumpConfirmation = configState.hardwarePumpConfirmation,
             onNavigateBack = { navController.safePopBackStack() },
-            onNavigateToCategory = { type ->
-                navController.navigate(AppRoute.PluginCategory.createRoute(type.ordinal))
-            },
+            onNavigate = { request -> onNavigationRequest(request, navController) },
             onConfirmHardwarePump = {
                 configurationViewModel.confirmHardwarePumpSwitch()
                 onRefreshPermissions()
@@ -674,7 +679,7 @@ fun NavGraphBuilder.appNavGraph(
         val typeOrdinal = backStackEntry.intArgOrNull("typeOrdinal") ?: return@composable
         val configState by configurationViewModel.uiState.collectAsStateWithLifecycle()
         val category = configState.categories.find { it.type.ordinal == typeOrdinal }
-        app.aaps.ui.compose.configuration.PluginCategoryScreen(
+        PluginCategoryScreen(
             category = category,
             hardwarePumpConfirmation = configState.hardwarePumpConfirmation,
             pluginSwitchConfirmation = configState.pluginSwitchConfirmation,

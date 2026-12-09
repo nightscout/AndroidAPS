@@ -3,7 +3,6 @@
     <!-- AAPSClient -->
     <!-- ns_wifi_ssids moved to core:keys module -->
     <string name="connection_settings_title">Impostazioni connessione</string>
-    <!-- ns_wifi_ssids_summary moved to core:keys module -->
     <string name="description_ns_client_v3">Sincronizza i tuoi dati con Nightscout usando API v3</string>
     <string name="blocked_by_charging">Bloccato dalle opzioni di ricarica</string>
     <string name="blocked_by_connectivity">Bloccato dalle opzioni di connettività</string>
@@ -38,7 +37,7 @@
     <string name="authorized_clients_method_qr_pair">Codice QR: Nightscout e associazione</string>
     <string name="authorized_clients_method_qr_pair_summary">Scansiona una volta sul nuovo telefono. Otterrà il suo token Nightscout e sarà associato.</string>
     <string name="authorized_clients_method_qr_ns">Codice QR: Solo Nightscout</string>
-    <string name="authorized_clients_method_qr_ns_summary">Il telefono ottiene il proprio token Nightscout e può leggere i dati. Non è accoppiato e non può inviare comandi.</string>
+    <string name="authorized_clients_method_qr_ns_summary">Il telefono ottiene il proprio token Nightscout e può leggere i dati. Non è associato e non può inviare comandi.</string>
     <string name="authorized_clients_method_pin">PIN</string>
     <string name="authorized_clients_method_pin_summary">Per un telefono senza fotocamera. Deve essere già collegato a Nightscout.</string>
     <string name="authorized_clients_qr_working">Creazione del token Nightscout…</string>
@@ -52,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Il token Nightscout di questo telefono non è un token di amministrazione, quindi non può creare un token per il client. Usa qui un token di amministrazione, o aggiungi il client con il PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout ha un token con questo nome e altri diritti. Scegli un altro nome.</string>
     <string name="authorized_clients_token_problem_name_in_use">Un client con questo nome è già nella lista. Scegli un altro nome o rimuovi prima quel client.</string>
+    <string name="authorized_clients_secret_not_stored">Questo telefono non ha potuto memorizzare il segreto di accoppiamento, quindi il client non è stato aggiunto. Un codice PIN o QR per esso non funzionerebbe. Il registro AAPS ha i dettagli.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout non ha elencato il nuovo token, quindi è stato rimosso di nuovo. Niente è rimasto indietro. Riprova.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout non ha elencato il nuovo token e non è stato possibile rimuoverlo. Elimina il token %1$s in Nightscout, poi riprova.</string>
     <string name="authorized_clients_tokens_header">Solo lettura di Nightscout</string>
@@ -228,7 +228,7 @@
     <string name="description_sms_communicator">Controlla AAPS in remoto usando i comandi SMS.</string>
     <string name="smscommunicator_code_from_authenticator_for" comment="This is continuation of sentence: To [ACTION] reply with code">dall\'app autenticatore per: %1$s seguito dal PIN</string>
     <string name="smscommunicator_tab_otp_label">Configurazione autenticatore</string>
-    <string name="smscommunicator_code_verify_label">Codice controllo:</string>
+    <string name="smscommunicator_code_verify_label">Codice da controllare:</string>
     <string name="smscommunicator_code_verify_hint">OTP + PIN</string>
     <string name="smscommunicator_code_verify_info">Il codice di verifica è composto da 6 cifre visualizzate dall\'app autenticatore (note come OTP) seguite da 3 o più cifre del PIN obbligatorio.</string>
     <string name="smscommunicator_otp_reset_btn">Resetta autenticatori</string>

@@ -3,6 +3,7 @@ package app.aaps.implementation.logging
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.LTag
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
@@ -41,7 +42,7 @@ import platform.Foundation.writeData
  * and it does not keep a dated history, which the Android side does - that belongs with whatever
  * ends up sharing logs off the phone, and there is no such path on iOS yet.
  */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 class AAPSLoggerIos(
     private val fileName: String = "aaps.log",
     private val maxBytes: Long = 5L * 1024 * 1024,
@@ -153,7 +154,15 @@ class AAPSLoggerIos(
         val path = logPath() ?: return
         val manager = NSFileManager.defaultManager
         rotateIfNeeded(manager, path)
-        if (!manager.fileExistsAtPath(path)) manager.createFileAtPath(path, null, null)
+        if (!manager.fileExistsAtPath(path)) {
+            // The folder is not guaranteed to be there. A real phone always has Documents, but a
+            // simulator that has just been created does not, and `createFileAtPath` then fails
+            // without saying anything - so every line was dropped, including the crash this logger
+            // exists to record. It went unnoticed locally, where the folder had long since been
+            // made, and turned the iOS CI red for a day.
+            manager.createDirectoryAtPath(path.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
+            manager.createFileAtPath(path, null, null)
+        }
 
         val data = (line + "\n").let { NSString.create(string = it) }.dataUsingEncoding(NSUTF8StringEncoding) ?: return
         val handle = NSFileHandle.fileHandleForWritingAtPath(path) ?: return

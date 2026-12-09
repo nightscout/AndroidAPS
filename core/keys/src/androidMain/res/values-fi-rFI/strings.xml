@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- General preferences -->
+    <string name="pref_title_simple_mode">Yksinkertainen tila</string>
+    <string name="pref_title_insulin_concentration">Insuliinin pitoisuuden tuki</string>
+    <string name="pref_summary_insulin_concentration">Ota käyttöön eri insuliinipitoisuuksien tuki (U50, U200 jne.)</string>
+    <!-- Overview preferences -->
+    <string name="pref_title_keep_screen_on">Pidä näyttö päällä</string>
+    <string name="pref_summary_keep_screen_on">Estä Androidia sammuttamasta näyttöä. Tämä kuluttaa paljon virtaa, kun laite ei ole kytkettynä pistorasiaan.</string>
+    <string name="pref_title_show_treatment_button">Näytä hoitopainike</string>
+    <string name="pref_title_show_wizard_button">Näytä laskuripainike</string>
+    <string name="pref_title_show_insulin_button">Näytä insuliinipainike</string>
+    <string name="pref_title_show_carbs_button">Näytä hiilihydraattipainike</string>
+    <string name="pref_title_show_cgm_button">Näytä CGM-painike</string>
+    <string name="pref_summary_show_cgm_button">Avaa xDrip+:n tai Dexcom-sovelluksen (voit palata AAPS:ään takaisin-painikkeella).</string>
+    <string name="pref_title_show_calibration_button">Näytä kalibrointipainike</string>
+    <string name="pref_summary_show_calibration_button">Lähettää kalibroinnin xDrip+:aan (varmista, että ”Accept Calibrations” on käytössä xDrip+:n Inter-App settings -asetuksissa).</string>
+    <string name="pref_title_show_notes_in_dialogs">Näytä muistiinpanot valintaikkunoissa</string>
+    <string name="pref_title_use_bolus_advisor">Käytä bolusneuvojaa</string>
+    <string name="pref_summary_use_bolus_advisor">Ota käyttöön bolusneuvoja, joka auttaa boluksen laskemisessa korkeilla verensokeriarvoilla.</string>
+    <string name="pref_title_use_bolus_reminder">Käytä bolusmuistutusta</string>
+    <string name="pref_summary_use_bolus_reminder">Ota käyttöön bolusmuistutukset, jotka auttavat seuraamaan insuliinin antamista.</string>
+    <string name="pref_title_use_super_bolus">Käytä superbolusta</string>
+    <string name="pref_summary_use_super_bolus">Ota käyttöön superbolus, joka lainaa insuliinia basaalista annettavaksi heti.</string>
+    <!-- Pump preferences -->
+    <string name="pref_title_bt_watchdog">BT Watchdog</string>
+    <string name="pref_summary_bt_watchdog">Sammuttaa puhelimen Bluetoothin yhdeksi sekunniksi, jos pumppuun ei saada yhteyttä. Tämä voi auttaa joissakin puhelimissa, joissa Bluetooth-pino jumittuu.</string>
+    <!-- Alert preferences -->
+    <string name="pref_title_alert_missed_bg_reading">Hälytä, jos verensokeritietoja ei tule</string>
+    <string name="pref_title_alert_pump_unreachable">Hälytä, jos pumppuun ei saada yhteyttä</string>
+    <string name="pref_title_alert_carbs_required">Hälytä, kun hiilihydraatteja tarvitaan</string>
+    <string name="pref_title_alert_urgent_as_android_notification">Näytä kiireelliset hälytykset Android-ilmoituksina</string>
+    <string name="pref_title_alert_increase_volume">Lisää ilmoituksen äänenvoimakkuutta vähitellen</string>
+    <string name="pref_title_alert_override_dnd">Ohita Älä häiritse -tila</string>
+    <string name="pref_summary_alert_override_dnd">Päällä: hälytykset soivat, vaikka puhelin on äänettömällä tai Älä häiritse -tilassa. Pois: hälytykset eivät silloin soi. Älä häiritse -tilassa ne vain värisevät.</string>
+    <!-- BG Source preferences -->
+    <string name="pref_title_bg_source_upload_to_ns">Lähetä verensokeritiedot NS:ään</string>
+    <string name="pref_title_bg_source_create_sensor_change">Kirjaa sensorin vaihto</string>
+    <string name="pref_summary_bg_source_create_sensor_change">Luo sensorin vaihto -hoitotapahtuma, kun sensori asetetaan.</string>
+    <!-- APS preferences -->
+    <string name="pref_title_aps_use_dynamic_sensitivity">Käytä dynaamista herkkyyttä</string>
+    <string name="pref_summary_aps_use_dynamic_sensitivity">Käytä DynamicISF:ää herkkyyden säätöön Autosensin sijaan.</string>
+    <string name="pref_title_aps_use_autosens">Käytä Autosensia</string>
+    <string name="pref_title_aps_use_smb">Ota SMB käyttöön</string>
+    <string name="pref_summary_aps_use_smb">Ota käyttöön Super Micro Bolus. SMB antaa insuliinia heti, kun verensokeri nousee.</string>
+    <string name="pref_title_aps_use_smb_with_high_tt">Ota SMB käyttöön korkealla tilapäisellä tavoitteella</string>
+    <string name="pref_summary_aps_use_smb_with_high_tt">Salli SMB, kun korkea tilapäinen tavoite on käytössä.</string>
+    <string name="pref_title_aps_use_smb_always">Ota SMB aina käyttöön</string>
+    <string name="pref_summary_aps_use_smb_always">Ota SMB käyttöön kaikissa tilanteissa boluksesta tai COB:sta riippumatta.</string>
+    <string name="pref_title_aps_use_smb_with_cob">Ota SMB käyttöön COB:n aikana</string>
+    <string name="pref_summary_aps_use_smb_with_cob">Salli SMB, kun aktiivisia hiilihydraatteja on jäljellä.</string>
+    <string name="pref_title_aps_use_smb_with_low_tt">Ota SMB käyttöön matalalla tilapäisellä tavoitteella</string>
+    <string name="pref_summary_aps_use_smb_with_low_tt">Salli SMB, kun matala tilapäinen tavoite on käytössä.</string>
+    <string name="pref_title_aps_use_smb_after_carbs">Ota SMB käyttöön hiilihydraattien jälkeen</string>
+    <string name="pref_summary_aps_use_smb_after_carbs">Salli SMB jonkin aikaa hiilihydraattien syöttämisen jälkeen.</string>
+    <string name="pref_title_aps_use_uam">Ota UAM käyttöön</string>
+    <string name="pref_summary_aps_use_uam">Ota käyttöön ilmoittamattomien aterioiden (UAM) tunnistus ja hoito.</string>
+    <string name="pref_title_aps_sensitivity_raises_target">Herkkyys nostaa tavoitetta</string>
+    <string name="pref_summary_aps_sensitivity_raises_target">Kun herkkyyttä havaitaan, tavoiteverensokeria nostetaan.</string>
+    <string name="pref_title_aps_resistance_lowers_target">Resistenssi laskee tavoitetta</string>
+    <string name="pref_summary_aps_resistance_lowers_target">Kun resistenssiä havaitaan, tavoiteverensokeria lasketaan.</string>
+    <string name="pref_title_aps_always_use_short_deltas">Käytä aina lyhyttä keskimääräistä deltaa</string>
+    <string name="pref_summary_aps_always_use_short_deltas">Käytä verensokerin muutoksen laskennassa aina lyhyttä keskimääräistä deltaa tavallisen deltan sijaan.</string>
+    <string name="pref_title_aps_dynisf_adjust_sensitivity">DynamicISF säätää herkkyyttä</string>
+    <string name="pref_summary_aps_dynisf_adjust_sensitivity">Säädä herkkyyden laskentaa, kun DynamicISF on käytössä.</string>
+    <string name="pref_title_aps_autosens_adjust_targets">Autosens säätää tavoitteita</string>
+    <string name="pref_summary_aps_autosens_adjust_targets">Salli Autosensin säätää tavoiteverensokeria basaalin ja ISF:n lisäksi.</string>
+    <string name="pref_title_aps_high_tt_raises_sensitivity">Korkea tilapäinen tavoite nostaa herkkyyttä</string>
+    <string name="pref_summary_aps_high_tt_raises_sensitivity">Korkeat tilapäiset tavoitteet lisäävät insuliiniherkkyyttä.</string>
+    <string name="pref_title_aps_low_tt_lowers_sensitivity">Matala tilapäinen tavoite laskee herkkyyttä</string>
+    <string name="pref_summary_aps_low_tt_lowers_sensitivity">Matalat tilapäiset tavoitteet vähentävät insuliiniherkkyyttä.</string>
+    <string name="pref_title_aps_use_autoisf_weights">Ota AutoISF käyttöön</string>
+    <string name="pref_summary_aps_use_autoisf_weights">Ota käyttöön AutoISF:n painokertoimiin perustuvat ISF-säädöt.</string>
+    <string name="pref_title_aps_smb_on_even_target">Ota SMB käyttöön parillisella tavoitteella</string>
+    <string name="pref_summary_aps_smb_on_even_target">Vaihtoehtoinen tapa ottaa SMB aina käyttöön tavoiteverensokerin arvon perusteella.</string>
+    <!-- Maintenance preferences -->
+    <string name="pref_title_maintenance_enable_fabric">Ota Fabric-kaatumisraportointi käyttöön</string>
+    <string name="pref_title_maintenance_enable_export_automation">Ota automaattinen asetusten vienti käyttöön</string>
+    <!-- Autotune preferences -->
+    <string name="pref_title_autotune_auto_switch_profile">Vaihda profiili automaattisesti</string>
+    <string name="pref_summary_autotune_auto_switch_profile">Vaihda laskennan jälkeen automaattisesti Autotunen luomaan profiiliin.</string>
+    <string name="pref_title_autotune_categorize_uam_as_basal">Luokittele UAM basaaliksi</string>
+    <string name="pref_summary_autotune_categorize_uam_as_basal">Käsittele ilmoittamattomat ateriat Autotune-laskennassa basaali-insuliinin tarpeena.</string>
+    <string name="pref_title_autotune_tune_insulin_curve">Säädä insuliinikäyrää</string>
+    <string name="pref_title_autotune_circadian_ic_isf">Käytä vuorokausirytmin mukaista IC/ISF:ää</string>
+    <string name="pref_summary_autotune_circadian_ic_isf">Käytä Autotune-laskennassa IC:n ja ISF:n vuorokausirytmin mukaista vaihtelua.</string>
+    <string name="pref_title_autotune_additional_log">Lisälokitus</string>
+    <!-- SMS preferences -->
+    <string name="pref_title_sms_allow_remote_commands">Salli etäkomennot SMS-viesteillä</string>
+    <string name="pref_title_sms_report_pump_unreachable">Ilmoita SMS-viestillä, kun pumppuun ei saada yhteyttä</string>
+    <string name="pref_summary_sms_report_pump_unreachable">Lähetä SMS-ilmoitus, kun pumppuun ei saada yhteyttä.</string>
+    <!-- Virtual pump preferences -->
+    <string name="pref_title_virtual_pump_status_upload">Lähetä pumpun tila NS:ään</string>
+    <!-- NS Client preferences -->
+    <string name="pref_title_ns_upload_data">Lähetä tiedot NS:ään</string>
+    <string name="pref_summary_ns_upload_data">Lähetä hoidot, tilapäiset basaalit ja muut tiedot Nightscoutiin.</string>
+    <string name="pref_title_ns_receive_cgm">Vastaanota CGM-tiedot NS:stä</string>
+    <string name="pref_summary_ns_receive_cgm">Hyväksy CGM-lukemat Nightscoutista.</string>
+    <string name="pref_title_ns_receive_profile_store">Vastaanota profiilivarasto NS:stä</string>
+    <string name="pref_summary_ns_receive_profile_store">Hyväksy profiilivaraston päivitykset Nightscoutista.</string>
+    <string name="pref_title_ns_receive_temp_target">Vastaanota tilapäiset tavoitteet NS:stä</string>
+    <string name="pref_summary_ns_receive_temp_target">Hyväksy tilapäisten tavoitteiden muutokset Nightscoutista.</string>
+    <string name="pref_title_ns_receive_profile_switch">Vastaanota profiilin vaihdot NS:stä</string>
+    <string name="pref_summary_ns_receive_profile_switch">Hyväksy profiilin vaihdot Nightscoutista.</string>
+    <string name="pref_title_ns_receive_insulin">Vastaanota insuliini NS:stä</string>
+    <string name="pref_summary_ns_receive_insulin">Hyväksy insuliinihoidot Nightscoutista.</string>
+    <string name="pref_title_ns_receive_carbs">Vastaanota hiilihydraatit NS:stä</string>
+    <string name="pref_summary_ns_receive_carbs">Hyväksy hiilihydraattimerkinnät Nightscoutista.</string>
+    <string name="pref_title_ns_receive_therapy_event">Vastaanota hoitotapahtumat NS:stä</string>
+    <string name="pref_summary_ns_receive_therapy_event">Hyväksy hoitotapahtumat Nightscoutista.</string>
+    <string name="pref_title_ns_receive_running_mode">Vastaanota käyttötila NS:stä</string>
+    <string name="pref_summary_ns_receive_running_mode">Hyväksy käyttötilan muutokset Nightscoutista.</string>
+    <string name="pref_title_ns_receive_tbr_eb">Vastaanota TBR/EB NS:stä</string>
+    <string name="pref_summary_ns_receive_tbr_eb">Hyväksy tilapäiset basaalit ja jatketut bolukset Nightscoutista.</string>
+    <string name="pref_title_ns_notifications_from_alarms">NS-hälytykset</string>
+    <string name="pref_title_ns_notifications_from_announcements">NS-tiedotteet</string>
+    <string name="pref_title_ns_use_cellular">Käytä mobiilidataa</string>
+    <string name="pref_title_ns_use_roaming">Käytä verkkovierailua</string>
+    <string name="pref_title_ns_use_wifi">Käytä WiFi-yhteyttä</string>
+    <string name="pref_title_ns_use_on_battery">Synkronoi akkuvirralla</string>
+    <string name="pref_title_ns_use_on_charging">Synkronoi latauksen aikana</string>
+    <string name="pref_title_ns_log_app_start">Kirjaa sovelluksen käynnistys</string>
+    <string name="pref_title_ns_create_announcements_from_errors">Luo tiedotteet virheistä</string>
+    <string name="pref_title_ns_create_announcements_from_carbs_req">Luo tiedotteet hiilihydraattitarpeesta</string>
+    <string name="pref_title_ns_slow_sync">Käytä hidasta synkronointia</string>
+    <string name="pref_title_ns_use_ws">Käytä websocketeja</string>
+    <string name="pref_summary_ns_use_ws">Käytä websocketeja reaaliaikaiseen yhteyteen Nightscoutin kanssa.</string>
+    <string name="pref_title_ns_allow_client_control">Salli client-ohjaus</string>
+    <string name="pref_summary_ns_allow_client_control">Salli pariksi yhdistettyjen clientien lähettää allekirjoitettuja komentoja (esim. tilanteiden aloitus/lopetus) Nightscoutin kautta. Tämä laittaa päälle myös kovennetun tilan: suoraan Nightscoutissa tehtyjä muutoksia ei enää oteta vastaan.</string>
+    <!-- OpenHumans preferences -->
+    <string name="pref_title_openhumans_wifi_only">Vain WiFi</string>
+    <string name="pref_title_openhumans_charging_only">Vain latauksen aikana</string>
+    <!-- xDrip preferences -->
+    <string name="pref_title_xdrip_send_status">Lähetä tila xDrip+:aan</string>
+    <string name="pref_title_xdrip_send_detailed_iob">Lähetä tarkka IOB</string>
+    <string name="pref_summary_xdrip_send_detailed_iob">Lähetä tarkat IOB-tiedot xDrip+:aan kellotauluilla näyttämistä varten.</string>
+    <string name="pref_title_xdrip_send_bgi">Näytä BGI</string>
+    <string name="pref_summary_xdrip_send_bgi">Näytä verensokerivaikutus (BGI) xDrip+:n tilarivillä.</string>
+    <!-- Wear preferences -->
+    <string name="pref_title_wear_control">Wear-ohjaus</string>
+    <string name="pref_summary_wear_control">Ohjaa AAPS:ää Android Wear -kellosta.</string>
+    <string name="pref_title_wear_wizard_bg">Sisällytä VS laskuriin</string>
+    <string name="pref_title_wear_wizard_tt">Sisällytä tilapäinen tavoite laskuriin</string>
+    <string name="pref_title_wear_wizard_trend">Sisällytä trendi laskuriin</string>
+    <string name="pref_title_wear_wizard_cob">Sisällytä COB laskuriin</string>
+    <string name="pref_title_wear_wizard_iob">Sisällytä IOB laskuriin</string>
+    <string name="pref_title_wear_custom_watchface_authorization">Valtuuta mukautetut kellotaulut</string>
+    <string name="pref_title_wear_pushed_watchface">Kelloon asennettu kellotaulu</string>
+    <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Komplikaatiokellotaulu</string>
+    <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Mukautettu kellotaulu</string>
+    <string name="pref_title_wear_notify_on_smb">Ilmoita SMB:stä</string>
+    <string name="pref_summary_wear_notify_on_smb">Lähetä ilmoitus kelloon, kun SMB annetaan.</string>
+    <string name="pref_title_wear_broadcast_data">Jaa tiedot kelloon</string>
+    <string name="pref_summary_wear_broadcast_data">Jaa AAPS:n tiedot kolmannen osapuolen kellosovelluksille intentin kautta.</string>
+    <!-- Site rotation preferences -->
+    <string name="pref_title_site_rotation_manage_pump">Hallitse pumpun pistokohtien kiertoa</string>
+    <string name="pref_title_site_rotation_manage_cgm">Hallitse CGM:n pistokohtien kiertoa</string>
+    <!-- IntKey: Overview preferences -->
+    <string name="pref_title_carbs_button_increment_1">Hiilihydraattipainikkeen lisäys 1</string>
+    <string name="pref_title_carbs_button_increment_2">Hiilihydraattipainikkeen lisäys 2</string>
+    <string name="pref_title_carbs_button_increment_3">Hiilihydraattipainikkeen lisäys 3</string>
+    <string name="carb_increment_button_message">Lisättävien hiilihydraattien määrä, kun painiketta painetaan</string>
+    <string name="pref_title_cage_warning">Kanyylin iän varoitusraja</string>
+    <string name="pref_title_cage_critical">Kanyylin iän kriittinen raja</string>
+    <string name="pref_title_iage_warning">Insuliinin iän varoitusraja</string>
+    <string name="pref_title_iage_critical">Insuliinin iän kriittinen raja</string>
+    <string name="pref_title_sage_warning">Sensorin iän varoitusraja</string>
+    <string name="pref_title_sage_critical">Sensorin iän kriittinen raja</string>
+    <string name="pref_title_sbat_warning">Sensorin pariston tason varoitusraja</string>
+    <string name="pref_title_sbat_critical">Sensorin pariston tason kriittinen raja</string>
+    <string name="pref_title_bage_warning">Pumpun pariston iän varoitusraja</string>
+    <string name="pref_title_bage_critical">Pumpun pariston iän kriittinen raja</string>
+    <string name="pref_title_res_warning">Säiliön tason varoitusraja</string>
+    <string name="pref_title_res_critical">Säiliön tason kriittinen raja</string>
+    <string name="pref_title_batt_warning">Pumpun pariston tason varoitusraja</string>
+    <string name="pref_title_batt_critical">Pumpun pariston tason kriittinen raja</string>
+    <string name="pref_title_bolus_percentage">Boluksen prosenttiosuus</string>
+    <string name="deliverpartofboluswizard">Käytä tätä arvoa boluslaskurin tuloksessa verensokerin ja hiilihydraattien korjaukseen</string>
+    <string name="pref_title_reset_bolus_percentage_time">Boluksen prosenttiosuuden palautusaika</string>
+    <string name="deliver_part_of_boluswizard_reset_time">Anna koko bolus (100 %), jos verensokerilukema on vanhempi kuin</string>
+    <!-- IntKey: Protection preferences -->
+    <string name="pref_title_protection_timeout">Suojauksen aikakatkaisu</string>
+    <string name="pref_title_protection_type_application">Taso 0: Sovelluksen suojaus</string>
+    <string name="pref_summary_protection_type_application">Sovelluksen käynnistys ja sovellukseen palaaminen. Muista tasoista riippumaton</string>
+    <string name="pref_title_protection_type_bolus">Taso 1: Boluksen suojaus</string>
+    <string name="pref_summary_protection_type_bolus">Hoidot, profiilin aktivointi. Vaatii tason 2</string>
+    <string name="pref_title_protection_type_settings">Taso 2: Asetusten suojaus</string>
+    <string name="pref_summary_protection_type_settings">Profiilien ja asetusten muokkaus</string>
+    <!-- Protection type entries (canonical location - also used by core/ui) -->
+    <string name="noprotection">Ei suojausta</string>
+    <string name="biometric">Biometrinen</string>
+    <string name="master_password">Pääsalasana</string>
+    <string name="custom_password">Oma salasana</string>
+    <string name="custom_pin">Oma PIN</string>
+    <!-- IntKey: Safety preferences -->
+    <string name="pref_title_max_carbs">Suurin sallittu hiilihydraattimäärä</string>
+    <!-- IntKey: Loop preferences -->
+    <string name="pref_title_open_mode_min_change">Open Loop -tilan pienin muutos</string>
+    <string name="loop_open_mode_min_change_summary" formatted="false">Open Loop näyttää uuden muutospyynnön vain, jos muutos on suurempi kuin tämä prosenttiarvo. Oletusarvo on 20 %</string>
+    <!-- IntKey: APS preferences -->
+    <string name="pref_title_smb_frequency">SMB-väli</string>
+    <string name="pref_title_smb_max_minutes">Basaalin enimmäisminuutit SMB:n rajoittamiseen</string>
+    <string name="pref_title_uam_smb_max_minutes">UAM: basaalin enimmäisminuutit SMB:n rajoittamiseen</string>
+    <string name="uam_smb_max_minutes">UAM SMB:n enimmäisminuutit</string>
+    <string name="pref_title_carbs_request_threshold">Hiilihydraattitarpeen raja</string>
+    <string name="carbs_req_threshold_summary">Pienin hiilihydraattimäärä grammoina, jolla hiilihydraattiehdotus näytetään. Tätä pienemmät ehdotukset eivät tee ilmoitusta.</string>
+    <string name="pref_title_half_basal_exercise_target">Puolen basaalin liikuntatavoite</string>
+    <string name="half_basal_exercise_target_summary">Aseta luku, esim. 160. Se tarkoittaa, että kun tilapäinen tavoite on 160 mg/dL ja ”Korkea tilapäinen tavoite nostaa herkkyyttä” on käytössä, basaalia annetaan tällä tasolla 50 %% (120 = 75 %%; 140 = 60 %%).</string>
+    <string name="pref_title_iob_threshold_percent">IOB-rajan prosenttiosuus</string>
+    <string name="openapsama_iob_threshold_percent_summary" formatted="false">Prosenttiosuus maxIOB:sta, jonka yläpuolella SMB:t poistetaan käytöstä.\nOletusarvo: 100 %\nKun arvo on 100 %, tämä toiminto ei käytännössä ole käytössä.</string>
+    <string name="pref_title_dynisf_adjustment_factor">DynamicISF-säätökerroin</string>
+    <string name="dyn_isf_adjust_summary" formatted="false">DynamicISF:n säätökerroin. Aseta yli 100 %, jos haluat aggressiivisempia korjausannoksia, ja alle 100 %, jos haluat vähemmän aggressiivisia korjauksia.</string>
+    <string name="pref_title_autosens_period">Autosens-jakso</string>
+    <string name="openapsama_autosens_period_summary">Kuinka monta tuntia taaksepäin herkkyyttä tunnistetaan (hiilihydraattien imeytymisaikaa ei lasketa mukaan)</string>
+    <!-- IntKey: Maintenance preferences -->
+    <string name="pref_title_logs_amount">Lähetettävien lokien määrä</string>
+    <!-- IntKey: Alert preferences -->
+    <string name="pref_title_stale_data_threshold">Vanhentuneiden tietojen raja</string>
+    <string name="pref_title_pump_unreachable_threshold">Pumpun yhteyskatkon raja</string>
+    <!-- IntKey: Insulin preferences -->
+    <!-- IntKey: Autotune preferences -->
+    <string name="pref_title_autotune_days">Säätöpäivien oletusmäärä</string>
+    <string name="autotune_default_tune_days_summary">Autotunen käsittelemien päivien oletusmäärä (enintään 30)</string>
+    <!-- IntKey: SMS preferences -->
+    <string name="pref_title_sms_remote_bolus_distance">Etäboluksen vähimmäisväli</string>
+    <!-- IntKey: BG Source preferences -->
+    <string name="pref_title_random_bg_interval">Satunnaisen VS:n aikaväli</string>
+    <string name="pref_title_random_bg_randomize">Satunnaista VS-tiedot</string>
+    <string name="pref_summary_random_bg_randomize">Lisää kohinaa, vaihtele aikaleimoja, satunnaista trendinuolet ja lisää välillä satunnaisia hiilihydraatteja. Poista käytöstä, jos haluat tasaisen, aina samanlaisen siniaallon, jonka trendinuoli tulee siniaallon kulmakertoimesta.</string>
+    <!-- IntKey: NS Client preferences -->
+    <string name="pref_title_alarm_stale_data">Vanhentuneiden tietojen hälytysraja</string>
+    <string name="pref_title_urgent_alarm_stale_data">Vanhentuneiden tietojen kiireellisen hälytyksen raja</string>
+    <!-- IntKey: Site rotation preferences -->
+    <string name="pref_title_site_rotation_profile">Käyttäjäprofiili pistokohtien kiertoon</string>
+    <!-- Body-type choices for the site-rotation user profile (man / woman / child body silhouette) -->
+    <string name="site_rotation_profile_man">Mies</string>
+    <string name="site_rotation_profile_woman">Nainen</string>
+    <string name="site_rotation_profile_child">Lapsi</string>
+    <!-- StringKey: General preferences -->
+    <string name="pref_title_units">Yksiköt</string>
+    <!-- Formatted unit strings with value only -->
+    <!-- Formatted unit strings with value and range -->
+    <string name="lang_default">Järjestelmän oletus</string>
+    <string name="pref_title_patient_name">Instanssin nimi</string>
+    <string name="pref_summary_patient_name">Tätä puhelinta käyttävän henkilön nimi. Sillä erotetaan tämä AAPS-instanssi muista raporteissa ja synkronoinnissa.</string>
+    <!-- StringKey: Directory preferences -->
+    <string name="pref_title_aaps_directory">AAPS-kansio</string>
+    <!-- StringKey: Protection preferences -->
+    <string name="pref_title_master_password">Pääsalasana</string>
+    <string name="pref_title_settings_password">Asetusten salasana</string>
+    <string name="pref_title_settings_pin">Asetusten PIN</string>
+    <string name="pref_title_application_password">Sovelluksen salasana</string>
+    <string name="pref_title_application_pin">Sovelluksen PIN</string>
+    <string name="pref_title_bolus_password">Boluksen salasana</string>
+    <string name="pref_title_bolus_pin">Boluksen PIN</string>
+    <!-- Theme switcher dark and light mode-->
+    <string name="pref_summary_theme_switcher">Valitse tumma tai vaalea teema tai järjestelmän teema</string>
+    <string name="pref_title_app_color_scheme">Sovelluksen värimalli</string>
+    <string name="pref_dark_theme">Tumma teema</string>
+    <string name="pref_light_theme">Vaalea teema</string>
+    <string name="pref_follow_system_theme">Käytä laitteen teemaa</string>
+    <!-- StringKey: Safety preferences -->
+    <string name="pref_title_patient_age">Potilaan ikä</string>
+    <!-- StringKey: Maintenance preferences -->
+    <string name="maintenance_email">Sähköpostin vastaanottaja</string>
+    <string name="pref_title_identification">Tunniste kaatumisraportteihin</string>
+    <!-- StringKey: Automation preferences -->
+    <string name="pref_title_automation_location">Sijaintipalvelu</string>
+    <string name="automation_location_passive">Käytä passiivista sijaintia</string>
+    <string name="automation_location_network">Käytä verkkosijaintia</string>
+    <string name="automation_location_gps">Käytä GPS-sijaintia</string>
+    <!-- StringKey: SMS preferences -->
+    <string name="smscommunicator_allowednumbers">Sallitut puhelinnumerot</string>
+    <string name="smscommunicator_allowednumbers_summary">+XXXXXXXXXX;+YYYYYYYYYY</string>
+    <string name="smscommunicator_otp_pin">Pakollinen lisä-PIN kertakäyttökoodin lopussa</string>
+    <string name="smscommunicator_otp_pin_summary">Lisänumerot, jotka sinun pitää muistaa ja lisätä jokaisen luodun kertakäyttösalasanan loppuun</string>
+    <!-- StringKey: Virtual pump preferences -->
+    <string name="pref_title_virtual_pump_type">Pumpun tyyppi</string>
+    <!-- StringKey: NS Client preferences -->
+    <string name="ns_client_url_title">Nightscout URL</string>
+    <string name="ns_client_url_summary">Syötä Nightscoutin URL-osoite (esim. https://yoursitename.yourplatform.dom)</string>
+    <string name="ns_client_secret_title">Nightscout API secret</string>
+    <string name="ns_client_secret_summary">Syötä Nightscoutin API secret (väh. 12 merkkiä)</string>
+    <string name="nsclient_token_title">Nightscoutin käyttötunniste</string>
+    <string name="nsclient_token_summary">Syötä Nightscoutin käyttötunniste (väh. 17 merkkiä)</string>
+    <string name="ns_wifi_ssids">WiFi SSID</string>
+    <string name="ns_wifi_ssids_summary">Sallitut SSID:t (puolipisteellä erotettuina)</string>
+    <!-- DoubleKey: Overview preferences -->
+    <string name="pref_title_insulin_button_increment_1">Insuliinipainikkeen lisäys 1</string>
+    <string name="pref_title_insulin_button_increment_2">Insuliinipainikkeen lisäys 2</string>
+    <string name="pref_title_insulin_button_increment_3">Insuliinipainikkeen lisäys 3</string>
+    <string name="insulin_increment_button_message">Lisättävän insuliinin määrä, kun painiketta painetaan</string>
+    <!-- DoubleKey: Actions preferences -->
+    <string name="pref_title_fill_button_1">Täyttöpainike 1</string>
+    <string name="pref_title_fill_button_2">Täyttöpainike 2</string>
+    <string name="pref_title_fill_button_3">Täyttöpainike 3</string>
+    <!-- DoubleKey: Safety preferences -->
+    <string name="pref_title_max_bolus">Maksimibolus</string>
+    <string name="treatmentssafety_maxbolus_summary">Valittu potilaan ikä rajoittaa tätä arvoa. Suurempi arvo tässä ei vaikuta mitenkään.</string>
+    <!-- DoubleKey: APS preferences -->
+    <string name="pref_title_max_basal">Maksimibasaalitaso</string>
+    <string name="openapsma_max_basal_summary">Tätä arvoa kutsutaan OpenAPS:ssä nimellä max basal\nValittu potilaan ikä rajoittaa tätä arvoa. Suurempi arvo tässä ei vaikuta mitenkään.</string>
+    <string name="pref_title_smb_max_iob">Max IOB SMB:lle</string>
+    <string name="openapssmb_max_iob_summary">Tätä arvoa kutsutaan OpenAPS:ssä nimellä Max IOB\nOpenAPS ei lisää insuliinia, jos nykyinen IOB on suurempi kuin tämä arvo.\nValittu potilaan ikä rajoittaa tätä arvoa. Suurempi arvo tässä ei vaikuta mitenkään.</string>
+    <string name="pref_title_ama_max_iob">Max IOB AMA:lle</string>
+    <string name="openapsma_max_iob_summary">Tätä arvoa kutsutaan OpenAPS:ssä nimellä Max IOB\nTämä on suurin insuliinimäärä [U], jonka APS voi antaa kerralla.\nValittu potilaan ikä rajoittaa tätä arvoa. Suurempi arvo tässä ei vaikuta mitenkään.</string>
+    <string name="pref_title_max_daily_multiplier">Päivän maksimibasaalin turvakerroin</string>
+    <string name="openapsama_max_daily_safety_multiplier_summary">Oletusarvo: 3. Tämä on tärkeä OpenAPS-turvaraja. Se rajoittaa basaalisi enintään 3 kertaa suurimpaan basaalitasoosi. Sinun ei todennäköisesti tarvitse muuttaa tätä, mutta sinun on hyvä tietää, että tästä puhutaan turvarajoissa nimellä ”3x päivän maksimi; 4x nykyinen”.</string>
+    <string name="pref_title_current_basal_multiplier">Nykyisen basaalin turvakerroin</string>
+    <string name="openapsama_current_basal_safety_multiplier_summary">Oletusarvo: 4. Tämä on OpenAPS:n tärkeiden turvarajojen toinen puoli, eli turvarajojen ”3x päivän maksimi; 4x nykyinen” toinen puoli. Se tarkoittaa, että basaalisi ei voi olla suurempi kuin tämä luku kertaa nykyinen basaalitasosi, riippumatta pumppuun asetetusta maksimibasaalista. Näin estetään vaaralliset tilanteet, joissa käyttäjä asettaa liian suuren maksimibasaalin ennen kuin ymmärtää, miten algoritmi toimii. Oletus on siis 4x. Useimpien ei koskaan tarvitse muuttaa tätä. Jos tuntuu, että ”törmäät” tähän turvarajaan, kannattaa todennäköisemmin muuttaa muita asetuksia.</string>
+    <string name="pref_title_bolus_snooze_divisor">Boluksen torkun DIA-jakaja</string>
+    <string name="openapsama_bolus_snooze_dia_divisor_summary">Oletusarvo: 2\nBoluksen torkku otetaan käyttöön ateriaboluksen jälkeen, jotta loop ei vastaa matalilla tilapäisillä basaaleilla heti syömisen jälkeen. Esimerkki ja oletus on 2; eli kun DIA on 3 tuntia, boluksen torkku poistuu vähitellen 1,5 tunnin aikana (3DIA/2).</string>
+    <string name="pref_title_ama_min_5m_carbs_impact">AMA: hiilihydraattien vähimmäisvaikutus / 5 min</string>
+    <string name="pref_title_smb_min_5m_carbs_impact">SMB: hiilihydraattien vähimmäisvaikutus / 5 min</string>
+    <string name="openapsama_min_5m_carb_impact_summary">Oletusarvo: 3,0 (AMA) tai 8,0 (SMB). Tämä asetus on hiilihydraattien imeytymisen oletusvaikutus 5 minuuttia kohden. Oletus on odotettu 3 mg/dL/5 min. Tämä vaikuttaa siihen, kuinka nopeasti COB vähenee ja kuinka paljon hiilihydraattien imeytymistä oletetaan ennustetun verensokerin laskennassa, kun verensokeri laskee odotettua enemmän tai ei nouse niin paljon kuin odotettiin.</string>
+    <string name="pref_title_absorption_cutoff">Imeytymisen katkaisu</string>
+    <string name="absorption_cutoff_summary">Aika, jonka jälkeen ateria katsotaan imeytyneeksi. Jäljellä olevat hiilihydraatit poistetaan.</string>
+    <string name="pref_title_absorption_maxtime">Imeytymisen enimmäisaika</string>
+    <string name="absorption_max_time_summary">Aika tunteina, jonka kuluessa aterian kaikkien hiilihydraattien odotetaan imeytyneen</string>
+    <string name="pref_title_autosens_min">Autosens min</string>
+    <string name="openapsama_autosens_min_summary">Oletusarvo: 0,7\nAutosensin turvarajojen toinen puoli. Se rajoittaa, kuinka paljon Autosens voi pienentää basaaleja ja kuinka paljon se voi suurentaa ISF:ää ja verensokeritavoitteita.</string>
+    <string name="pref_title_autosens_max">Autosens max</string>
+    <string name="openapsama_autosens_max_summary">Oletusarvo: 1,2\nTämä on Autosensin (ja pian Autotunen) kertoimen yläraja. Se asettaa 20 %%:n ylärajan sille, kuinka suuri Autosens-suhde voi olla. Tämä määrää, kuinka paljon Autosens voi suurentaa basaaleja, kuinka paljon se voi pienentää ISF:ää ja kuinka matalaksi se voi asettaa verensokeritavoitteen.</string>
+    <string name="pref_title_autoisf_min">AutoISF min</string>
+    <string name="openapsama_autoISF_min_summary">Kuten autosens_min, tämä määrää, kuinka heikoksi ISF voi muuttua.\n\nOletusarvo 1,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_autoisf_max">AutoISF max</string>
+    <string name="openapsama_autoISF_max_summary">Kuten autosens_max, tämä määrää, kuinka vahvaksi ISF voi muuttua.\n\nOletusarvo 1,0 poistaa tämän vaikutuksen käytännössä käytöstä.\n\nVAROITUS: Ole erittäin varovainen, jos käytät yli 2,5:n arvoja</string>
+    <string name="pref_title_bg_accel_weight">VS:n kiihtymisen ISF-paino</string>
+    <string name="openapsama_bgAccel_ISF_weight_summary">Tätä painoa käytetään, kun glukoosin nousu kiihtyy. Se vahvistaa ISF:ää ja voi siten lisätä insuliinin annostelua.\n\nOletusarvo 0,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_bg_brake_weight">VS:n jarrutuksen ISF-paino</string>
+    <string name="openapsama_bgBrake_ISF_weight_summary">Tätä painoa käytetään, kun glukoosin muutos hidastuu. Se heikentää ISF:ää ja voi siten vähentää insuliinin annostelua.\n\nOletusarvo 0,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_low_bg_weight">Matalan VS-alueen paino</string>
+    <string name="openapsama_lower_ISFrange_weight_summary">Tätä painoa käytetään, kun glukoosi on tavoitteen alapuolella. Se heikentää ISF:ää ja voi siten vähentää insuliinin annostelua.\n\nOletusarvo 0,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_high_bg_weight">Korkean VS-alueen paino</string>
+    <string name="openapsama_higher_ISFrange_weight_summary">Tätä painoa käytetään, kun glukoosi on tavoitteen yläpuolella. Se vahvistaa ISF:ää ja voi siten lisätä insuliinin annostelua.\n\nOletusarvo 0,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_smb_delivery_ratio_bg_range">SMB-annostelusuhteen VS-alue</string>
+    <string name="openapsama_smb_delivery_ratio_bg_range_summary">Oletusarvo: 0. Lineaarisesti kasvava SMB-annostelusuhde kohdistetaan glukoosialueelle [target_bg, target_bg+bg_range].\nArvolla target_bg SMB-suhde on smb_delivery_ratio_min, arvolla target_bg+bg_range se on smb_delivery_ratio_max\nArvolla 0 lineaarisesti kasvava SMB-suhde ei ole käytössä, ja käytetään kiinteää smb_delivery_ratio-arvoa.</string>
+    <string name="pref_title_pp_weight">Aterian jälkeinen ISF-paino</string>
+    <string name="openapsama_pp_ISF_weight_summary">Tätä painoa käytetään, kun glukoosi nousee. Se vahvistaa ISF:ää ja voi siten lisätä insuliinin annostelua.\n\nOletusarvo 0,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_dura_weight">Keston ISF-paino</string>
+    <string name="openapsama_dura_ISF_weight_summary">Tätä painoa käytetään pitkään jatkuvien, koholla olevien glukoositasanteiden aikana. Se vahvistaa ISF:ää ja voi siten lisätä insuliinin annostelua.\n\nOletusarvo 0,0 poistaa tämän vaikutuksen käytännössä käytöstä.</string>
+    <string name="pref_title_smb_delivery_ratio">SMB-annostelusuhde</string>
+    <string name="openapsama_smb_delivery_ratio_summary">Oletusarvo: 0,5. Tämä on toinen tärkeä OpenAPS-turvaraja. Se määrittää, kuinka suuri osa tarvittavasta kokonaisinsuliinista voidaan antaa SMB:nä. Tällä estetään vaaratilanteet, kun SMB-pyyntöjä asetetaan samaan aikaan omaisen puhelimesta. Suurenna tätä kokeellista arvoa hitaasti ja varoen.</string>
+    <string name="pref_title_smb_delivery_ratio_min">SMB-annostelusuhde min</string>
+    <string name="openapsama_smb_delivery_ratio_min_summary">Oletusarvo: 0,5. Tämä on lineaarisesti kasvavan suhteen alaraja yllä olevan kiinteän arvon sijaan.</string>
+    <string name="pref_title_smb_delivery_ratio_max">SMB-annostelusuhde max</string>
+    <string name="openapsama_smb_delivery_ratio_max_summary">Oletusarvo: 0,5. Tämä on lineaarisesti kasvavan suhteen yläraja yllä olevan kiinteän arvon sijaan.</string>
+    <string name="pref_title_smb_max_range_extension">SMB:n enimmäisalueen laajennus</string>
+    <string name="openapsama_smb_max_range_extension_summary">Oletusarvo: 1. Tämä on toinen OpenAPS:n tärkeä turvaraja. Se määrää, millä kertoimella tavalliset 120 maxSMB/maxUAM-minuuttia voi ylittää. Suurenna tätä kokeellista arvoa hitaasti ja varovasti.</string>
+    <!-- UnitDoubleKey: Overview preferences -->
+    <string name="pref_title_low_mark">Matalan VS:n raja</string>
+    <string name="pref_title_high_mark">Korkean VS:n raja</string>
+    <!-- UnitDoubleKey: APS preferences -->
+    <string name="pref_title_lgs_threshold">LGS-raja</string>
+    <string name="lgs_threshold_summary">Verensokeriarvo, jonka alapuolella insuliinin annostelu keskeytetään. Oletusarvo käyttää tavallista tavoitemallia. Voit asettaa arvon väliltä 60 mg/dL (3,3 mmol/L) – 100 mg/dL (5,5 mmol/L). Arvoilla alle 65/3,6 käytetään oletusmallia</string>
+    <!-- IntentKey preferences -->
+    <!--    Appearance preferences-->
+</resources>

@@ -22,12 +22,14 @@ import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.PLUGIN_SETTLE_WAIT
 import app.aaps.core.interfaces.db.VacuumResult
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.rx.events.EventAppInitialized
 import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.keys.BooleanKey
@@ -37,6 +39,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
+import app.aaps.core.utils.gitRemoteShort
 import app.aaps.database.di.DatabaseConfig
 import app.aaps.di.ExternalOptionsOverride
 import app.aaps.di.GeneratedStringOwners
@@ -59,7 +62,9 @@ import app.aaps.utils.configureLeakCanary
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import com.google.firebase.remoteconfig.remoteConfig
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.reactivex.rxjava3.exceptions.UndeliverableException
@@ -93,12 +98,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
 
     companion object {
 
-        /**
-         * How long start up waits for the plugins to finish starting before carrying on regardless.
-         * Matches `ConfigBuilderImpl.PLUGIN_SETTLE_WAIT`, which bounds the same wait on the import path -
-         * the two start paths should behave the same, which is the whole point of waiting here at all.
-         */
-        private val PLUGIN_START_WAIT = 30.seconds
     }
 
     // When the settings cannot be opened, ComposeMainActivity only hands over to SettingsUnreadableActivity and
@@ -113,15 +112,16 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     /**
      * `by lazy` so nothing is resolved before `onCreate` runs - the graph reaches Android services, and
      * an Application field initialiser runs before the framework is ready for that.
-     * The last two arguments are the only things an instrumented test does differently; see
-     * `AppRootGraph.Factory`. Production wants the real database and no forced options.
+     * The last three arguments are the only things an instrumented test does differently; see
+     * `AppRootGraph.Factory`. Production wants the real database, no forced options and new emulated pumps.
      */
     private val metroGraphs by lazy {
         MetroGraphs(
             context = this,
             memberInjector = this,
             databaseConfig = DatabaseConfig.PRODUCTION,
-            externalOptionsOverride = ExternalOptionsOverride.NONE
+            externalOptionsOverride = ExternalOptionsOverride.NONE,
+            pumpEmulators = PumpEmulators()
         )
     }
     // WorkManager on-demand initialization. `MetroWorkerFactory` builds every worker in the app; what
@@ -194,13 +194,14 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
      * The DIA each v3 profile was using, with the raw keys those values came from still in the old store.
      *
      * `doMigrations` used to remove those keys as it read them, which put the only copy of the DIA values
-     * in a field, in memory. `dataMigrations` is the only consumer and runs much later, after
+     * in a field, in memory. `dataMigrations` is the only consumer, and it used to run much later, after
      * `vacuumDatabaseIfDue` (which documents that it can take the process down below the JVM, where no
      * `catch` reaches) and after the plugins start. A death anywhere in that gap lost the DIA values for
      * good: the next start finds no keys and stamps the old records with a guess instead. That is wrong IOB
      * on historical records and it is one-way - the sentinel is consumed and those rows are never revisited.
      *
-     * So they are removed only once the value they carry is safely in the insulin list.
+     * It now runs right after `doMigrations`, so the gap is short, but there still is one. So they are
+     * removed only once the value they carry is safely in the insulin list.
      */
     private var profileDia: ProfileDiaHarvest = ProfileDiaHarvest(emptyMap(), emptyList())
 
@@ -275,6 +276,13 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 // the difference between a right and a stale profile when something was.
                 profileRepository.reset()
 
+                // Data migrations (DB I/O). Before the plugins, and that is the point: NSClient syncs as
+                // soon as it starts, and a record from Nightscout that has no insulin gets the running
+                // insulin. Until the records below are stamped that is the v33 sentinel, so they got the 8 h
+                // default instead, for good (#5625). It needs only the database, the old preferences and the
+                // insulin list. Before the VACUUM too, so it defragments what this changed.
+                dataMigrations()
+
                 // Defragment the DB while it is quiescent: plugins, loop, sync and UI all start
                 // later, so the (memory heavy) VACUUM has the DB to itself. Runs at most monthly.
                 vacuumDatabaseIfDue()
@@ -287,8 +295,8 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 // for the active pump on the next line. Bounded for the same reason applyConfiguration
                 // bounds it: a driver whose onStart will not settle must not hold up start up for ever.
                 val started = configBuilder.initialize()
-                if (withTimeoutOrNull(PLUGIN_START_WAIT) { started.joinAll() } == null)
-                    aapsLogger.warn(LTag.CORE, "Plugins did not finish starting within $PLUGIN_START_WAIT")
+                if (withTimeoutOrNull(PLUGIN_SETTLE_WAIT) { started.joinAll() } == null)
+                    aapsLogger.warn(LTag.CORE, "Plugins did not finish starting within $PLUGIN_SETTLE_WAIT")
 
                 // Running-mode reconciler + expiry scheduler. Start after plugins are registered:
                 // the reconciler's startup-drift check reads the active pump, which requires
@@ -306,9 +314,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 // Master only (gated internally).
                 eatReminder.restore()
 
-                // Data migrations (DB I/O)
-                dataMigrations()
-
                 config.updateInitProgress(getString(R.string.initializing))
                 doInit()
             } catch (e: Exception) {
@@ -321,8 +326,8 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     /**
      * The settings could not be opened ([AndroidStorage] says why), so AAPS does not start: no plugins, so no
      * loop, and nothing written to the database. The app runs on an empty store that lives in memory only,
-     * which keeps its parts from crashing without writing over the unreadable file. A notification that
-     * cannot be swiped away says so, and SettingsUnreadableActivity shows the way out.
+     * which keeps its parts from crashing without writing over the unreadable file. An ongoing notification
+     * says so, and SettingsUnreadableActivity shows the way out.
      */
     private fun startWithoutSettings(failure: Exception, notes: List<String>) {
         GeneratedStringOwners.registerAll()
@@ -528,15 +533,9 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         aapsLogger.debug("doInit end")
     }
 
-    /** The build this is, in short form - "github:owner/repo". */
-    private val gitRemoteShort: String
-        get() = config.REMOTE.lowercase(Locale.getDefault())
-            .replace("https://", "")
-            .replace("http://", "")
-            .replace(".git", "")
-            .replace(".com/", ":")
-            .replace(".org/", ":")
-            .replace(".net/", ":")
+    /** The build this is, in short form - "github:owner/repo". Shared with iOS, which sends the same key. */
+    private val remoteShort: String
+        get() = gitRemoteShort(config.REMOTE)
 
     /**
      * Which build is running. All of it is known from BuildConfig before anything starts, so it is set as
@@ -548,7 +547,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
             setCustomKey("Version", config.VERSION_NAME)
             setCustomKey("BuildType", config.BUILD_TYPE)
             setCustomKey("BuildFlavor", config.FLAVOR)
-            setCustomKey("Remote", gitRemoteShort)
+            setCustomKey("Remote", remoteShort)
             setCustomKey("Committed", config.COMMITTED)
         }
     }
@@ -560,7 +559,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         fabricPrivacy.setUserProperty("Language", preferences.getIfExists(StringKey.GeneralLanguage) ?: Locale.getDefault().language)
         fabricPrivacy.setUserProperty("Version", config.VERSION_NAME)
         fabricPrivacy.setUserProperty("HEAD", BuildConfig.BUILDVERSION)
-        fabricPrivacy.setUserProperty("Remote", gitRemoteShort)
+        fabricPrivacy.setUserProperty("Remote", remoteShort)
         val hashes: List<String> = signatureVerifierPlugin.shortHashes()
         if (hashes.isNotEmpty()) fabricPrivacy.setUserProperty("Hash", hashes[0])
         activePlugin.activePumpInternal.let { fabricPrivacy.setUserProperty("Pump", it::class.java.simpleName) }
@@ -771,6 +770,15 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // The record, not profileFunction.getProfile(): this runs before app init completes, and no profile
         // is handed out until then. getRunningOrRequestedICfg() rejects an unusable iCfg, so a running row
         // that still carries the sentinel falls through instead of writing the sentinel back over itself.
+        //
+        // First the rows that kept their own DIA but lost the peak: what a 3.x AAPSClient stored for every
+        // profile switch it got from Nightscout. Each keeps its DIA and gets the peak of the v3 insulin
+        // selection. Before the plan, so that the running record is a whole insulin again and answers it -
+        // on a client it is the only answer, because a client has no local profile to harvest (#5625).
+        val missingPeak = insulinMigration.insulinForMissingPeak(legacyInsulin)
+        val filledPs = repository.fillMissingProfileSwitchInsulinPeak(missingPeak.nickname, missingPeak.peakTime)
+        val filledEps = repository.fillMissingEffectiveProfileSwitchInsulinPeak(missingPeak.nickname, missingPeak.peakTime)
+
         val plan = insulinMigration.plan(
             recordICfg = profileFunction.getRunningOrRequestedICfg(),
             legacy = legacyInsulin,
@@ -785,8 +793,12 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // no records to stamp all look the same from here. So that plan is used for the stamping below -
         // which then changes nothing - and the catalogue is left alone, because the default already in it
         // is just as good and a second invented insulin beside the first is not.
+        //
+        // A client is the other exception. Its list is the master's: InsulinConfiguration syncs both ways, so
+        // seeding it here sent the client's own result to the master's list. The client takes the list from
+        // the master, and only its records are stamped.
         val runningICfg =
-            if (plan.source == InsulinMigrationPlan.Source.NO_LEGACY_DATA) plan.iCfg
+            if (plan.source == InsulinMigrationPlan.Source.NO_LEGACY_DATA || config.AAPSCLIENT) plan.iCfg
             else localInsulinManager.seedFromMigration(plan.iCfg)
 
         // The DIA these keys carry is now in the insulin list, so the old copies can go. This is the
@@ -809,7 +821,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         config.updateInitProgress(rh.gs(R.string.migrating_boluses))
         val migratedBoluses = repository.bulkMigrateBolusInsulinConfig(label, end, peak, conc)
 
-        val totalMigrated = migratedPs + migratedEps + migratedBoluses
+        val totalMigrated = filledPs + filledEps + migratedPs + migratedEps + migratedBoluses
         if (totalMigrated > 0) {
             // Part of the value was invented, and records really were stamped with it, so say so. The count
             // is what makes this quiet on an install with nothing to migrate - a fresh one above all, which
@@ -907,6 +919,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 .addOnCompleteListener { task ->
                     if (task.isSuccessful) {
                         aapsLogger.debug("RemoteConfig received successfully")
+                        val remote = remoteVersionDefinitions(firebaseRemoteConfig.getValue("defs")) ?: return@addOnCompleteListener
                         @Suppress("UNCHECKED_CAST")
                         (versionCheckersUtils::class.declaredMemberProperties.find { it.name == "definition" } as KMutableProperty<Any>?)
                             ?.let {
@@ -916,12 +929,33 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                                 // fetch actually succeeded - which needs network and Play Services, so no test or
                                 // CI build ever reached it. Keep the two types here in step by hand.
                                 val current = it.getter.call(versionCheckersUtils) as JsonObject
-                                val remote = Json.parseToJsonElement(firebaseRemoteConfig.getString("defs")).jsonObject
                                 // Plus on the maps is a shallow merge with the remote keys winning.
                                 it.setter.call(versionCheckersUtils, JsonObject(current + remote))
                             }
                     } else aapsLogger.error("RemoteConfig fetch failed")
                 }
+        }
+    }
+
+    /**
+     * The version definitions from the remote config, or null to keep the ones built into the app.
+     *
+     * A fetch can succeed with no value for `defs`, and then `getString` gives "". Parsing that threw and crashed the app
+     * on every start (Crashlytics, 2026-11, an emulator build; why it got no value is not known, the template has a
+     * default value). A value that is no JSON object, after a typo in the console, would crash every app at once, so it
+     * is refused the same way.
+     */
+    private fun remoteVersionDefinitions(defs: FirebaseRemoteConfigValue): JsonObject? {
+        if (defs.source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC) {
+            aapsLogger.error("RemoteConfig has no version definitions, keeping the built-in ones")
+            return null
+        }
+        return try {
+            Json.parseToJsonElement(defs.asString()).jsonObject
+        } catch (e: IllegalArgumentException) {
+            // Also SerializationException, which is an IllegalArgumentException.
+            aapsLogger.error("RemoteConfig version definitions are not a JSON object, keeping the built-in ones", e)
+            null
         }
     }
 
