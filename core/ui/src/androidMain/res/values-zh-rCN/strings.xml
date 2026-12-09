@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">主机已禁用远程控制。在主机重启时，场景控制将会恢复。</string>
     <string name="master_offline_banner">主机设备无法访问。连接恢复前编辑功能已禁用。</string>
     <string name="master_control_disabled_banner">主机已禁用远程控制。在主机上重新启用之前，编辑功能将被禁用。</string>
-    <string name="hardened_mode_on">强化模式开启</string>
-    <string name="hardened_mode_title">强化模式</string>
-    <string name="hardened_mode_info_open">关于强化模式</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">只读</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">餐食</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">照护者</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">关于角色</string>
     <string name="client_roles_info">每台已配对手机都有一个角色。主手机会针对每条命令检查其角色，而手机端仅显示其角色所允许的内容。新角色会立即生效，无需重新配对。\n\n只读：手机保持配对，但仅显示数据。\n\n餐食：大剂量、大剂量向导、快速向导和碳水化合物。它还可以停止正在运行的大剂量。在此处输入的碳水化合物可使闭环输注更多胰岛素。\n\n照护者：用户在 AAPS 中执行的所有操作，例如临时目标、配置文件和胰岛素切换、闭环模式、临时基础率、扩展大剂量、情景模式、护理记录事件、校准和删除记录。它无法更改设置或预设。\n\n管理员：全部权限，包括设置和预设（快速向导、临时目标预设、情景模式、配置文件、自动化、胰岛素）。</string>
     <string name="client_read_only_banner">此手机在主机手机上处于只读模式。</string>
-    <string name="hardened_mode_info">主机手机仅接受来自已配对客户端的更改。它不接受直接在 Nightscout 中（例如在网站或其他应用中）做出的治疗、临时目标、配置文件更改、运行模式更改或删除操作。强化模式开启期间，接受来自 Nightscout 数据的设置会被隐藏。短信命令不受影响。\n\n主机手机仍会将所有数据上传至 Nightscout，包括血糖。如果它从 Nightscout 获取血糖，则仍会从那里接收血糖。\n\n要在新的主机手机上加载历史记录，请使用 NSClient 中的‘完全同步’。完全同步会获取 Nightscout 中的所有内容，包括配置文件。\n\n来自客户端的远程控制需要在主机手机和已配对客户端上均具备可用的 Nightscout WebSocket 连接。简单模式始终会开启强化模式。要将其关闭，请退出简单模式，并在主机手机上关闭客户端控制。</string>
     <string name="scene_lock_reason_master_offline">主机已断开连接</string>
     <string name="scene_lock_reason_control_disabled">远程控制已禁用</string>
     <string name="scene_lock_reason_scene_active">请先停止正在运行的情景</string>
