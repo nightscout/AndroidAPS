@@ -31,6 +31,11 @@ class DashScenarioTest : AbstractPumpScenarioTest() {
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
     }
 
+    @Ignore("A pod is deactivated at its unpair and stops its insulin, so the same pod is never paired again")
+    @Test
+    override fun aPumpPairedAgainKeepsWhatItRuns() {
+    }
+
     /**
      * The pod gives the bolus and its answer is lost. The bolus is counted, and it is also reported as given: the
      * amount came from the record of the last bolus, which is not filled in yet when a status read confirms the command.

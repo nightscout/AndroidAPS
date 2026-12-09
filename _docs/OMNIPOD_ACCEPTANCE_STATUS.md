@@ -273,6 +273,7 @@ only. The two "temp basal out of sync" calls write an announcement, because the 
 | S6 `aProfileWhoseAnswerIsLostIsKnown` | exists | exists | |
 | S6 the two extended bolus scenarios | skipped by the base: a pod has no extended bolus | the same | |
 | S7 (4) | exist | exist | |
+| S7 `aPumpPairedAgainKeepsWhatItRuns` | `@Ignore`: a pod is deactivated at its unpair, so the same pod is never paired again | the same | |
 | S8 (3) | `@Ignore`: a pod has no buttons, no clock and no history | the same | |
 | S9 `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` | exist. The check is stricter now: the card must have a sound. Passed with it (0.11). | the same | nl-ruud |
 | S9 `anOcclusionIsARingingAlert` | exists. The `@Ignore` is removed in step 1 (parts 2 and 3); passed on the emulator on 2026-12-09 (0.11) | the same | nl-ruud |
