@@ -343,8 +343,7 @@ class NSClientV3Plugin(
         // Re-run watchdog: when WorkManager's unique job goes idle, fire any pending follow-up.
         // Replaces the old `forceNew=true` Thread.sleep(5000) busy-wait. A loop subsumes an
         // upload (DataSyncWorker is the loop's last step), so loop wins if both are pending.
-        // Gated on WorkManager.isInitialized() so unit tests that don't bootstrap WM (and call
-        // onStart only to exercise unrelated handlers) don't crash here.
+        // Unit tests give a mocked executor, so nothing here needs WorkManager.
         nsLoadExecutor.idle
             .onEach {
                 when {
