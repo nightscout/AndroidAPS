@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
  *
  * The pod: firmware 4.10.0, Bluetooth firmware 1.4.0, product id 4. It was filled with water and not worn. The answers
  * were taken from the AAPS log on 2026-12-08 (`Session.parseResponse` logs each answer after it is decrypted), with a
- * Galaxy Z Flip5 on Android 17.
+ * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09.
  *
  * Each string is the whole decrypted answer: the pod id (4 bytes), the sequence number and the length (2 bytes), the
  * body, and a CRC (2 bytes). The driver gives the body to `ResponseUtil.parseResponse`, and so does this test.
@@ -265,6 +265,35 @@ class RealDashPodResponseTest {
         )
     }
 
+    // ---- A test beep, 2026-12-09 ---------------------------------------------------------------------------------
+
+    @Test
+    fun `the status before a test beep has the sequence number of the temp basal`() {
+        // The answer to "get status" (sequence number 0), 14 minutes after a temp basal with the sequence number 14.
+        status("00001091040a1d2800d3f000001477ff8308").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 423,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 0,
+            minutes = 1309
+        )
+    }
+
+    @Test
+    fun `a test beep moves the sequence number of the last programming command`() {
+        // The answer to "program beeps" (0000109108061e040600000000aa), sequence number 2, sent 8 minutes after the
+        // status above. No other command was sent between the two. The temp basal runs on.
+        status("000010910c0a1d2800d49000001497ff8303").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 425,
+            lastProgrammingSequence = 2,
+            bolusPulsesRemaining = 0,
+            minutes = 1317
+        )
+    }
+
     // ---- The envelope --------------------------------------------------------------------------------------------
 
     @Test
@@ -277,7 +306,8 @@ class RealDashPodResponseTest {
             12 to "00001091340a1d1600176000000007ff03ae", // program basal
             0 to "00001091040a1d570017000a000007ff0244",  // cannula bolus
             2 to "000010910c0a1d18001c0000000007ff037e",  // get status
-            14 to "000010913c0a1d680033601d00008bff02d2"  // get status
+            14 to "000010913c0a1d680033601d00008bff02d2", // get status
+            2 to "000010910c0a1d2800d49000001497ff8303"   // program beeps
         )
 
         for ((commandSequence, hex) in commandsAndAnswers) {
