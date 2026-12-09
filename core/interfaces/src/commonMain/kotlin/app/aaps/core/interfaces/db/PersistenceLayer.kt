@@ -1133,12 +1133,13 @@ interface PersistenceLayer {
      * Sync end of temporary basal coming from pump to database
      *
      * @param timestamp end temporary basal to this timme
-     * @param endPumpId id from pump
+     * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
+     * so a start record of the same pump can put back its length later.
      * @param pumpType PumpType
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Invalidate temporary basal coming from pump in database
@@ -1306,12 +1307,13 @@ interface PersistenceLayer {
      * Sync end of extended bolus coming from pump to database
      *
      * @param timestamp time
-     * @param endPumpId pump id of end
+     * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
+     * so a start record of the same pump can put back its length later.
      * @param pumpType PumpType
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
+    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
 
     // TT
     /**

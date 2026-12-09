@@ -201,6 +201,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   refuses two connects after a broken link, all as a real DanaRv2 did. Its Korean variant steps 0.1 U and stops at its
   last progress, starts a link with 0x0301, 0x0302, 0x0303, and ends a history read with no "done", as a real Korean
   DanaR did (the driver ends the read after 10 s with nothing from the pump).
+- PumpSync takes a record from the last minute before a pump registration as the new pump's. A scenario about records
+  from before a registration (a pump paired again, a pump change) at FAST speed passes on that minute, not on the path
+  it means to test: wait past it, as `aPumpPairedAgainKeepsWhatItRuns` does, and check in the log which path ran.
+- An emulated pump keeps its name (its serial) after an unpair, as a real one. Only `replaceWithNewPump` makes it
+  another pump. The Dana RS unpair once removed the emulator's name, so a pump paired again came back as a new one.
 - A stop of the insulin on the pump is a 0 U/h temp basal of type PUMP_SUSPEND in AAPS. `checkSuspend` checks it, and a
   temp basal check while the pump is stopped would compare the wrong things.
 - A driver may send a command again after no answer (the DanaR sends a temp basal cancel again). Check the end state

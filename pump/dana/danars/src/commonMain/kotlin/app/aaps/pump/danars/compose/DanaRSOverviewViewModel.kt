@@ -75,7 +75,6 @@ class DanaRSOverviewViewModel(
         danaRSPlugin.clearPairing()
         preferences.remove(DanaStringNonKey.MacAddress)
         preferences.remove(DanaStringNonKey.RsName)
-        preferences.remove(DanaStringNonKey.EmulatorDeviceName)
         // The system's call, done at once; without app bonding (iOS) there is no bond to remove
         if (address.isNotBlank()) central.bonding?.let { bonding -> runBlocking { bonding.removeBond(DeviceId(address)) } }
         bleComm.updatePairingState(PairingState(step = PairingStep.IDLE))
