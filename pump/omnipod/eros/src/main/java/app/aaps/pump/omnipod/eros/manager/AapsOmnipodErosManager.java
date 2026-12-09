@@ -196,10 +196,10 @@ public class AapsOmnipodErosManager {
         showRileyLinkBatteryLevel = preferences.get(RileylinkBooleanPreferenceKey.ShowReportedBatteryLevel);
         batteryChangeLoggingEnabled = preferences.get(ErosBooleanPreferenceKey.BatteryChangeLogging);
         timeChangeEventEnabled = preferences.get(ErosBooleanPreferenceKey.TimeChangeEnabled);
-        notificationUncertainTbrSoundEnabled = preferences.get(OmnipodBooleanPreferenceKey.SoundUncertainTbrNotification);
-        notificationUncertainSmbSoundEnabled = preferences.get(OmnipodBooleanPreferenceKey.SoundUncertainSmbNotification);
-        notificationUncertainBolusSoundEnabled = preferences.get(OmnipodBooleanPreferenceKey.SoundUncertainBolusNotification);
-        automaticallyAcknowledgeAlertsEnabled = preferences.get(OmnipodBooleanPreferenceKey.AutomaticallyAcknowledgeAlerts);
+        notificationUncertainTbrSoundEnabled = preferences.get(ErosBooleanPreferenceKey.SoundUncertainTbrNotification);
+        notificationUncertainSmbSoundEnabled = preferences.get(ErosBooleanPreferenceKey.SoundUncertainSmbNotification);
+        notificationUncertainBolusSoundEnabled = preferences.get(ErosBooleanPreferenceKey.SoundUncertainBolusNotification);
+        automaticallyAcknowledgeAlertsEnabled = preferences.get(ErosBooleanPreferenceKey.AutomaticallyAcknowledgeAlerts);
     }
 
     public PumpEnactResult initializePod() {
@@ -224,7 +224,7 @@ public class AapsOmnipodErosManager {
 
     public PumpEnactResult insertCannula(Profile profile) {
         if (profile == null) {
-            String comment = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_set_initial_basal_schedule_no_profile);
+            String comment = getStringResource(R.string.omnipod_eros_error_set_initial_basal_schedule_no_profile);
             return pumpEnactResultProvider.get().success(false).enacted(false).comment(comment);
         }
 
@@ -238,7 +238,7 @@ public class AapsOmnipodErosManager {
 
             result.success(res).enacted(res);
             if (!res) {
-                result.comment(rh.gs(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_failed_to_insert_cannula));
+                result.comment(rh.gs(R.string.omnipod_eros_error_failed_to_insert_cannula));
             }
         } catch (Exception ex) {
             result.success(false).enacted(false).comment(translateException(ex));
@@ -322,7 +322,7 @@ public class AapsOmnipodErosManager {
     @NonNull public PumpEnactResult setBasalProfile(@Nullable Profile profile) {
         if (profile == null) {
             // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; comment carries the reason.
-            String note = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_failed_to_set_profile_empty_profile);
+            String note = getStringResource(R.string.omnipod_eros_error_failed_to_set_profile_empty_profile);
             return pumpEnactResultProvider.get().success(false).enacted(false).comment(note);
         }
 
@@ -471,7 +471,7 @@ public class AapsOmnipodErosManager {
                 aapsLogger.debug(LTag.PUMP, "Bolus command successfully executed. Proceeding bolus cancellation");
             } else {
                 aapsLogger.debug(LTag.PUMP, "Not cancelling bolus: bolus command failed");
-                String comment = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_bolus_did_not_succeed);
+                String comment = getStringResource(R.string.omnipod_eros_error_bolus_did_not_succeed);
                 addFailureToHistory(System.currentTimeMillis(), PodHistoryEntryType.CANCEL_BOLUS, comment);
                 return pumpEnactResultProvider.get().success(true).enacted(false).comment(comment);
             }
@@ -967,7 +967,7 @@ public class AapsOmnipodErosManager {
                 ex instanceof IllegalDeliveryStatusException) {
             comment = getStringResource(R.string.omnipod_eros_error_invalid_progress_state);
         } else if (ex instanceof PodProgressStatusVerificationFailedException) {
-            comment = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_failed_to_verify_activation_progress);
+            comment = getStringResource(R.string.omnipod_eros_error_failed_to_verify_activation_progress);
         } else if (ex instanceof IllegalVersionResponseTypeException) {
             comment = getStringResource(R.string.omnipod_eros_error_invalid_response);
         } else if (ex instanceof IllegalResponseException) {
@@ -999,10 +999,10 @@ public class AapsOmnipodErosManager {
             comment = getStringResource(R.string.omnipod_eros_error_communication_failed_no_response_from_pod);
         } else if (ex instanceof RileyLinkUnexpectedException) {
             Throwable cause = ex.getCause();
-            comment = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_unexpected_exception, cause.getClass().getName(), cause.getMessage());
+            comment = getStringResource(R.string.omnipod_eros_error_unexpected_exception, cause.getClass().getName(), cause.getMessage());
         } else {
             // Shouldn't be reachable
-            comment = getStringResource(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_unexpected_exception, ex.getClass().getName(), ex.getMessage());
+            comment = getStringResource(R.string.omnipod_eros_error_unexpected_exception, ex.getClass().getName(), ex.getMessage());
         }
 
         return comment;

@@ -9,30 +9,17 @@
     <string name="omnipod_common_pod_management_button_pod_history">Pod History</string>
 
     <!-- Omnipod - Error -->
-    <string name="omnipod_common_error_pod_not_attached">No active Pod</string>
-    <string name="omnipod_common_error_set_basal_failed">Setting basal profile failed.</string>
-    <string name="omnipod_common_error_bolus_did_not_succeed">Bolus did not succeed.</string>
-    <string name="omnipod_common_error_failed_to_set_profile_empty_profile">Failed to set basal profile: received an empty profile. Make sure to activate your basal profile.</string>
-    <string name="omnipod_common_error_set_initial_basal_schedule_no_profile">No basal profile is active. Make sure to activate your basal profile.</string>
     <string name="omnipod_common_error_unsupported_custom_command">Unsupported custom command: %1$s</string>
-    <string name="omnipod_common_error_failed_to_refresh_status">Failed to refresh status</string>
-    <string name="omnipod_common_error_failed_to_refresh_status_on_startup">Failed to refresh status on startup</string>
     <string name="omnipod_common_error_failed_to_silence_alerts">Failed to silence alerts</string>
     <string name="omnipod_common_error_failed_to_suspend_delivery">Failed to suspend delivery</string>
     <string name="omnipod_common_error_failed_to_set_time">Failed to set time</string>
     <string name="omnipod_common_error_failed_to_resume_delivery">Failed to resume delivery</string>
     <string name="omnipod_common_error_failed_to_initialize_pod">Failed to initialize the Pod</string>
     <string name="omnipod_common_error_failed_to_deactivate_pod">Failed to deactivate the Pod</string>
-    <string name="omnipod_common_error_failed_to_insert_cannula">Failed to insert cannula</string>
     <string name="omnipod_common_error_pod_fault_activation_time_exceeded">The Pod\'s activation time has been exceeded. This Pod can no longer be activated.</string>
-    <string name="omnipod_common_error_failed_to_verify_activation_progress">Failed to verify activation progress. Please retry.</string>
-    <string name="omnipod_common_error_pod_suspended">Pod suspended</string>
     <string name="omnipod_common_error_failed_to_play_test_beep">Failed to play test beep</string>
-    <string name="omnipod_common_error_time_out_of_sync">The time on the Pod is out of sync. Please update the time on the pump screen.</string>
-    <string name="omnipod_common_error_unexpected_exception">An unexpected error occurred. Please report! (%1$s: %2$s).</string>
 
     <!-- Omnipod - Confirmation -->
-    <string name="omnipod_common_confirmation_expiration_alerts_updated">Alert configuration has been updated in the Pod.</string>
     <string name="omnipod_common_confirmation_time_on_pod_updated">The time on the Pod has been updated.</string>
     <string name="omnipod_common_loop_waiting_for_time_update">Waiting for the Pod time to update.</string>
     <string name="omnipod_common_automatic_time_update_failed">The automatic Pod time update failed. The loop is suspended until the time update is confirmed. Check the Pod status.</string>
@@ -92,8 +79,6 @@
     <string name="omnipod_common_preferences_basal_beeps_enabled">Basal beeps enabled</string>
     <string name="omnipod_common_preferences_smb_beeps_enabled">SMB beeps enabled</string>
     <string name="omnipod_common_preferences_tbr_beeps_enabled">TBR beeps enabled</string>
-    <string name="omnipod_common_preferences_suspend_delivery_button_enabled">Show Suspend Delivery button on the pump screen</string>
-    <string name="omnipod_common_preferences_time_change_enabled">DST/Time zone detection enabled</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled">Expiration reminder enabled</string>
     <string name="omnipod_common_preferences_expiration_reminder_enabled_summary">When enabled the pod will beep when the specified time is reached</string>
     <string name="omnipod_common_preferences_expiration_reminder_hours_before_expiry">Reminder at hours before expiry (72 Hours)</string>
@@ -102,14 +87,8 @@
     <string name="omnipod_common_preferences_expiration_alarm_hours_before_shutdown">Alert at hours before shutdown (80 Hours)</string>
     <string name="omnipod_common_preferences_low_reservoir_alert_enabled">Low reservoir alert enabled</string>
     <string name="omnipod_common_preferences_low_reservoir_alert_units">Number of units</string>
-    <string name="omnipod_common_preferences_automatically_silence_alerts">Automatically silence Pod alerts</string>
-    <string name="omnipod_common_preferences_category_other">Other</string>
     <string name="omnipod_common_preferences_category_alerts">Alerts</string>
     <string name="omnipod_common_preferences_category_confirmation_beeps">Confirmation Beeps</string>
-    <string name="omnipod_common_preferences_category_notifications">Notifications</string>
-    <string name="omnipod_common_preferences_notification_uncertain_tbr_sound_enabled">Sound for uncertain TBR notifications enabled</string>
-    <string name="omnipod_common_preferences_notification_uncertain_smb_sound_enabled">Sound for uncertain SMB notifications enabled</string>
-    <string name="omnipod_common_preferences_notification_uncertain_bolus_sound_enabled">Sound for uncertain bolus notifications enabled</string>
     <string name="omnipod_dash_use_bonding">Bluetooth bonding</string>
     <string name="omnipod_dash_use_bonding_summary">Try this only if the pod cannot keep a stable connection. The phone will show pairing requests that you must accept. Leave off if the pod connects fine. Has no effect below Android 15.</string>
 
@@ -119,8 +98,6 @@
     <string name="omnipod_common_pod_status_waiting_for_cannula_insertion">Setup in progress (waiting for cannula insertion)</string>
     <string name="omnipod_common_pod_status_running">Running</string>
     <string name="omnipod_common_pod_status_suspended">Suspended</string>
-    <string name="omnipod_common_pod_status_pod_fault">Pod Fault</string>
-    <string name="omnipod_common_pod_status_inactive">Inactive</string>
     <string name="omnipod_common_pod_status_pod_fault_description">Pod Fault: %1$03d %2$s</string>
     <string name="omnipod_common_pod_fault_time_label">Fault Occurred</string>
 
@@ -169,18 +146,10 @@
     <string name="omnipod_common_cmd_read_pulse_log">Read Pulse Log</string>
     <string name="omnipod_common_cmd_suspend_delivery">Suspend Delivery</string>
     <string name="omnipod_common_cmd_resume_delivery">Resume Delivery</string>
-    <string name="omnipod_common_cmd_cancel_tbr">Cancel TBR (by user)</string>
-    <string name="omnipod_common_cmd_get_pod_info">Get Pod Info</string>
-    <string name="omnipod_common_cmd_set_fake_suspended_tbr">Set Fake Suspended TBR</string>
-    <string name="omnipod_common_cmd_cancel_fake_suspended_tbr">Cancel Fake Suspended TBR</string>
-    <string name="omnipod_common_cmd_split_tbr">Split TBR</string>
     <string name="omnipod_common_cmd_play_test_beep">Play Test Beep</string>
-    <string name="omnipod_common_cmd_unknown_entry">Unknown Entry</string>
     <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">Disable Suspend Alerts</string>
 
     <!-- Omnipod - Alerts -->
-    <string name="omnipod_common_alert_finish_pairing_reminder">Finish Pairing Reminder</string>
-    <string name="omnipod_common_alert_finish_setup_reminder_reminder">Finish Setup Reminder</string>
 
     <!-- Omnipod - Other -->
     <string name="omnipod_common_two_strings_concatenated_by_colon" translatable="false">%1$s: %2$s</string>
@@ -203,16 +172,10 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <plurals name="omnipod_common_pod_alerts">
-        <item quantity="one">Pod Alert: %1$s</item>
-        <item quantity="other">Pod Alerts: %1$s</item>
-    </plurals>
 
     <!-- Omnipod 5 -->
     <string name="omnipod_5_login" translatable="false">https://api.osaid-keymanager.org/o5/aaps/start</string>
-    <string name="omnipod_5_store_certificates">Certificates</string>
     <string name="omnipod_5_name">Omnipod 5</string>
-    <string name="omnipod_5_name_short">O5</string>
     <string name="omnipod_5_unconfirmed_command" comment="Reason shown when a status read is triggered to reconcile an unconfirmed command. 26 characters max for translation.">Unconfirmed command</string>
     <string name="omnipod_5_pump_description">Pump integration for Omnipod 5.</string>
     <string name="omnipod_5_certificate_store">Certificate store</string>
@@ -230,7 +193,6 @@
     <string name="omnipod_5_certificate_import_parse_error">Could not parse that certificate - check it was copied completely</string>
     <string name="omnipod_5_certificate_import_failed">Could not import the certificate. Please try again.</string>
     <string name="omnipod_5_certificate_import_try_again">Try again</string>
-    <string name="omnipod_5_certificate_internet_required">Internet connection needed</string>
     <string name="omnipod_5_certificate_internet_required_message">Unable to connect. An internet connection is needed to retrieve your Omnipod 5 certificate. This is a one-time step before pairing your first pod. Once the certificate is retrieved, you can pair later pods without internet. Please try again once you have a network connection.</string>
     <string name="omnipod_5_certificate_imported">Omnipod 5 certificate imported</string>
     <string name="omnipod_5_certificate_import_error">Error importing certificate</string>
