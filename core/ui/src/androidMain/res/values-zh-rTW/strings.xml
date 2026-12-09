@@ -391,6 +391,8 @@
     <string name="scene_conflict_active_profile">目前的設定檔切換將被取代</string>
     <string name="scene_conflict_active_running_mode">目前啟用中的執行模式將被取代</string>
     <string name="scene_conflict_active_scene">作用中的場景 \"%1$s\" 會先結束</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">場景「%1$s」正在執行。請在場景中變更，或先結束場景。</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">未設定臨時目標：場景「%1$s」正在執行</string>
     <string name="scene_action_tt">臨時目標: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">設定檔: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">設定檔：%1$d%%</string>
@@ -420,6 +422,17 @@
     <string name="scene_duration_indefinite">無限期（手動結束）</string>
     <string name="scene_some_actions_failed">部分動作失敗</string>
     <string name="scene_no_active">沒有作用中的場景</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">結束時間</string>
+    <string name="scene_change_no_end">此場景沒有結束時間，因此無法變更結束時間。</string>
+    <string name="scene_change_end_not_later">新的結束時間必須晚於現在。</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">進行中</string>
+    <string name="scene_ongoing_needs_end">進行中的場景需要設定結束時間。</string>
+    <string name="scene_ongoing_other_started">已有其他場景先行啟動，因此沒有變更任何內容。</string>
+    <string name="scene_ongoing_summary">暫時變更設定檔百分比、目標或微量注射</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">套用</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">開始</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">直到您結束為止</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">無</string>
     <string name="scene_some_reverts_failed">部分還原動作失敗</string>
     <string name="scene_no_profile_store">沒有可用的設定檔儲存區</string>
     <string name="scene_no_actions">此場景沒有動作</string>
@@ -449,6 +462,7 @@
     <string name="clientcontrol_action_cancel_temp_target">取消臨時目標</string>
     <string name="clientcontrol_action_activate_scene">啟動情境 %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">結束情境</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">變更場景 %1$s</string>
     <string name="clientcontrol_action_update_settings">更新設定</string>
     <string name="clientcontrol_action_deliver_bolus">施打注射</string>
     <string name="clientcontrol_action_eat_reminder">變更用餐提醒</string>
@@ -709,6 +723,7 @@
     <string name="uel_running_mode_updarted">已更新運模式</string>
     <string name="uel_scene_activated">場景已啟動</string>
     <string name="uel_scene_deactivated">場景已停用</string>
+    <string name="uel_scene_changed">場景已變更</string>
     <string name="uel_remote_config_changed">遠端設定已變更</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">臨時目標下限值</string>
