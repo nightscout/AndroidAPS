@@ -1013,6 +1013,11 @@ class O5PumpPlugin @Inject constructor(
      * this command. When that check gets no answer either, the status read that settles the dose is queued here,
      * before this command ends, so the queue is not empty in between. The check every minute stays for a pod that is
      * out of reach longer.
+     *
+     * The answer of the pod to the command is judged at once ([updateAlerts]): a resume ends "delivery suspended"
+     * without waiting for the next status read. Dash does the same on each answer of the pod. A command that left the
+     * pod stopped (a profile write whose new basal was lost, for example) also queues one status read, because while
+     * the command runs a stop is a step of the change: see [OmnipodAlerts.suspendedNotRaised].
      */
     private suspend fun <T> withDoseLock(block: suspend () -> T): T =
         try {
@@ -1024,7 +1029,8 @@ class O5PumpPlugin @Inject constructor(
                 }
             }
         } finally {
-            queueStatusReadWhenUnconfirmed()
+            updateAlerts()
+            queueStatusReadAfterDoseCommand()
         }
 
     private suspend fun checkUnconfirmedDoseLocked() {
@@ -1041,11 +1047,16 @@ class O5PumpPlugin @Inject constructor(
         }
     }
 
-    private fun queueStatusReadWhenUnconfirmed() {
-        if (podStateManager.activationProgress == ActivationProgress.COMPLETED && podStateManager.pendingDoseCommand != null) {
-            // Queue-worker deadlock guard - don't unwrap the .launch. See CommandQueue kdoc.
-            pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.readStatus(rh.gs(R.string.omnipod_5_unconfirmed_command)) }
+    private fun queueStatusReadAfterDoseCommand() {
+        if (podStateManager.activationProgress != ActivationProgress.COMPLETED) return
+        val reason = when {
+            podStateManager.pendingDoseCommand != null -> R.string.omnipod_5_unconfirmed_command
+            !podStateManager.isPodKaput && omnipodAlerts.suspendedNotRaised(podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED) ->
+                R.string.omnipod_common_pod_left_stopped
+            else                                       -> return
         }
+        // Queue-worker deadlock guard - don't unwrap the .launch. See CommandQueue kdoc.
+        pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.readStatus(rh.gs(reason)) }
     }
 
     private suspend fun setNewBasalProfileLocked(
@@ -1670,7 +1681,8 @@ class O5PumpPlugin @Inject constructor(
             is CommandDeactivatePod   -> deactivatePod()
             is CommandInitializePod   -> runBlocking { podActivation.initializePod() }
             is CommandInsertCannula   -> insertCannula()
-            is CommandSilenceAlerts   -> silenceAlerts(customCommand.alertTypes)
+            // The answer of the pod has the slots it still holds: the silenced ones end at once
+            is CommandSilenceAlerts   -> silenceAlerts(customCommand.alertTypes).also { updateAlerts() }
             is CommandResumeDelivery  -> runBlocking { resumeOrHandleTimeChange() }
             is CommandSuspendDelivery -> suspendDelivery()
             is CommandPlayTestBeep    -> playTestBeep()

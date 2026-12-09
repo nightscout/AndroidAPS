@@ -452,7 +452,8 @@ class OmnipodDashPumpPlugin(
             return pumpEnactResultProvider().success(true).enacted(false)
         }
         aapsLogger.debug(LTag.PUMP, "setNewBasalProfile profile=$profile")
-        return setNewBasalProfile(profile, OmnipodCommandType.SET_BASAL_PROFILE)
+        // Here and not in the private write: the time change runs that write too, and queues its own read once it ends
+        return setNewBasalProfile(profile, OmnipodCommandType.SET_BASAL_PROFILE).also { queueStatusReadWhenLeftStopped() }
     }
 
     private fun setNewBasalProfile(profile: Profile, historyType: OmnipodCommandType): PumpEnactResult {
@@ -476,6 +477,23 @@ class OmnipodDashPumpPlugin(
             post = failWhenUnconfirmed(deliverySuspended),
             // mark as failed even if it worked OK and try again vs. mark ok and deny later
         ).toPumpEnactResultImpl()
+    }
+
+    /**
+     * A profile write, time change or resume that failed can leave the pod stopped. The status read in that command
+     * came while it still ran, so "delivery suspended" was not raised: see [OmnipodAlerts.suspendedNotRaised]. One more
+     * read, queued here, runs after the command and judges the stop. Not when a read for an unconfirmed command is
+     * queued already (`queueStatusReadWhenUnconfirmed`).
+     *
+     * Internal (rather than private) to allow unit testing within this module.
+     */
+    internal fun queueStatusReadWhenLeftStopped() {
+        if (podStateManager.isActivationCompleted && !podStateManager.isPodKaput && podStateManager.activeCommand == null &&
+            omnipodAlerts.suspendedNotRaised(podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED)
+        ) {
+            // Queue-worker deadlock guard - don't unwrap the .launch. See CommandQueue kdoc.
+            pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.readStatus(rh.gs(CommonR.string.omnipod_common_pod_left_stopped)) }
+        }
     }
 
     private fun failWhenUnconfirmed(deliverySuspended: Boolean): Completable = Completable.defer {
@@ -1227,7 +1245,7 @@ class OmnipodDashPumpPlugin(
                 silenceAlerts(customCommand.alertTypes)
 
             is CommandResumeDelivery           ->
-                runBlocking { resumeDelivery() }
+                runBlocking { resumeDelivery() }.also { queueStatusReadWhenLeftStopped() }
 
             is CommandDeactivatePod            ->
                 deactivatePod()
@@ -1239,7 +1257,7 @@ class OmnipodDashPumpPlugin(
                 insertCannula()
 
             is CommandHandleTimeChange         ->
-                runBlocking { handleTimeChange(customCommand.requestedByUser) }
+                runBlocking { handleTimeChange(customCommand.requestedByUser) }.also { queueStatusReadWhenLeftStopped() }
 
             is CommandUpdateAlertConfiguration ->
                 updateAlertConfiguration()

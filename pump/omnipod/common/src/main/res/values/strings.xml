@@ -148,6 +148,7 @@
     <string name="omnipod_common_cmd_resume_delivery">Resume Delivery</string>
     <string name="omnipod_common_cmd_play_test_beep">Play Test Beep</string>
     <string name="omnipod_common_disable_suspend_alerts" comment="Custom command label for disabling suspend alerts">Disable Suspend Alerts</string>
+    <string name="omnipod_common_pod_left_stopped" comment="Reason shown when a status read is queued because a command left the pod stopped. 26 characters max for translation.">Pod left stopped</string>
 
     <!-- Omnipod - Alerts -->
 

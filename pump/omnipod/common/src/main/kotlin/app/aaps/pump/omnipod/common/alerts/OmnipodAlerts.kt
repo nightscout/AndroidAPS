@@ -132,6 +132,15 @@ class OmnipodAlerts(
         else end(OmnipodAlertKind.TIME_DIFFERENCE)
     }
 
+    /**
+     * Whether a status read is needed to judge a stop of the pod: the pod reported [podSuspended], but "delivery
+     * suspended" is not raised. A failed profile write, time change or resume can leave the pod stopped. The driver's
+     * status read in that command came while the command still ran, and then a stop is a step of the change, not an
+     * alert. Without one more read after the command, the alert would wait for the next read of the loop.
+     */
+    @Synchronized
+    fun suspendedNotRaised(podSuspended: Boolean): Boolean = podSuspended && active(OmnipodAlertKind.DELIVERY_SUSPENDED) == null
+
     /** The driver stops: none of its alerts is left. They come back with the stored pod state at the next start. */
     @Synchronized
     fun resolveAll() = alerts.resolveAll(OmnipodAlertKind.SOURCE)

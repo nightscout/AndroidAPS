@@ -43,6 +43,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramTempBasalCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramAlertsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
+import app.aaps.core.interfaces.queue.Command.CommandType
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
 import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
@@ -1536,6 +1537,92 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         // No wait: the read is queued before the command returns.
         runBlocking { verify(commandQueue).readStatus("Unconfirmed command") }
+    }
+
+    /**
+     * The new basal of a profile write is lost and the pod stays stopped. The read in the write came while it ran, when
+     * a stop is a step of the change, so "delivery suspended" was not raised. One read is queued to judge it at once.
+     */
+    @Test
+    fun `a profile write that leaves the pod stopped queues one status read`() = runBlocking<Unit> {
+        stubLostBasalOnStoppedPod()
+
+        assertThat(plugin.setNewBasalProfile(flatProfile()).success).isFalse()
+
+        // No wait: the read is queued before the command returns
+        verify(commandQueue).readStatus("Pod left stopped")
+    }
+
+    /**
+     * A command that changes no delivery, on a pod whose stop rings already: the alert stays, and no read is needed.
+     * (A profile write is different: while it runs the stop is a step of the change and the alert ends, so after a
+     * failed write the read above raises it again.)
+     */
+    @Test
+    fun `a stopped pod whose stop rings already queues no read after another command`() = runBlocking<Unit> {
+        stubLostBasalOnStoppedPod()
+        profileWriteRunning = false
+        plugin.updateAlerts()
+        assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED)
+
+        // No temp basal runs: the cancel ends at once, without a word to the pod
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+        plugin.cancelTempBasal(false)
+
+        verify(commandQueue, after(300).never()).readStatus(any())
+    }
+
+    /** The pod gives basal again after the resume: its answer ends the alert, with no status read after it. */
+    @Test
+    fun `a resume that works ends delivery suspended at once`() = runBlocking<Unit> {
+        stubLostBasalOnStoppedPod()
+        profileWriteRunning = false
+        plugin.updateAlerts()
+        assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED)
+        stubStopTempBasal()
+        stubAcceptedDoseCommands()
+        val profile = flatProfile()
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState(profile = profile))
+
+        profileWriteRunning = true
+        assertThat(plugin.executeCustomCommand(CommandResumeDelivery()).success).isTrue()
+
+        assertThat(alerts.active.value).isEmpty()
+        verify(commandQueue, after(300).never()).readStatus(any())
+    }
+
+    /** The answer of the pod to the silence has the slots it still holds: the silenced slot's alert ends at once. */
+    @Test
+    fun `a silenced slot ends its alert at once`() {
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        var slots = EnumSet.of(AlertType.LOW_RESERVOIR)
+        whenever(podStateManager.activeAlerts).thenAnswer { slots }
+        plugin.updateAlerts()
+        assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.LOW_RESERVOIR)
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            slots = EnumSet.noneOf(AlertType::class.java)
+            Observable.empty<PodEvent>()
+        }
+
+        assertThat(plugin.executeCustomCommand(CommandSilenceAlerts(setOf(AlertType.LOW_RESERVOIR))).success).isTrue()
+
+        assertThat(alerts.active.value).isEmpty()
+    }
+
+    /** What the queue says of the profile write: it runs while the driver writes the profile, as on the real queue. */
+    private var profileWriteRunning = true
+
+    /** An activated pod that is stopped already, so the write sends no suspend, and the new basal is lost. */
+    private fun stubLostBasalOnStoppedPod() {
+        whenever(commandQueue.isRunning(CommandType.BASAL_PROFILE)).thenAnswer { profileWriteRunning }
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
+        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Command lost")))
+        whenever(rh.gs(R.string.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
     }
 
     @Test

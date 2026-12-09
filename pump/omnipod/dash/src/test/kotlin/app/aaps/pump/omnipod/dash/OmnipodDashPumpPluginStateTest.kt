@@ -21,6 +21,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
@@ -30,6 +31,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
@@ -39,6 +41,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
+import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
  * The pump-state answers the command queue and the loop rely on.
@@ -51,24 +54,30 @@ class OmnipodDashPumpPluginStateTest {
 
     private lateinit var podStateManager: OmnipodDashPodStateManager
     private lateinit var omnipodManager: OmnipodDashManager
+    private lateinit var commandQueue: CommandQueue
+    private lateinit var omnipodAlerts: OmnipodAlerts
+    private lateinit var rh: ResourceHelper
     private lateinit var sut: OmnipodDashPumpPlugin
 
     @BeforeEach
     fun setUp() {
         podStateManager = mock()
         omnipodManager = mock()
+        commandQueue = mock()
+        omnipodAlerts = mock()
+        rh = mock()
         sut = OmnipodDashPumpPlugin(
             aapsLogger = mock<AAPSLogger>(),
-            rh = mock<ResourceHelper>(),
+            rh = rh,
             preferences = mock<Preferences>(),
-            commandQueue = mock<CommandQueue>(),
+            commandQueue = commandQueue,
             omnipodManager = omnipodManager,
             podStateManager = podStateManager,
             history = mock<DashHistory>(),
             pumpSync = mock<PumpSync>(),
             rxBus = mock<RxBus>(),
             aapsSchedulers = mock<AapsSchedulers>(),
-            omnipodAlerts = mock<OmnipodAlerts>(),
+            omnipodAlerts = omnipodAlerts,
             notificationManager = mock<NotificationManager>(),
             pumpEnactResultProvider = { mock<PumpEnactResult>() },
             bolusProgressData = mock<BolusProgressData>(),
@@ -77,6 +86,50 @@ class OmnipodDashPumpPluginStateTest {
             blePreCheck = mock<BlePreCheck>()
         )
     }
+
+    // region the status read after a delivery change that left the pod stopped
+
+    /** An activated, healthy pod that reports [deliveryStatus], with no command waiting to be confirmed. */
+    private fun podReports(deliveryStatus: DeliveryStatus, stopRaised: Boolean = false) {
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        whenever(podStateManager.isPodKaput).thenReturn(false)
+        whenever(podStateManager.deliveryStatus).thenReturn(deliveryStatus)
+        whenever(omnipodAlerts.suspendedNotRaised(any())).thenAnswer { it.getArgument<Boolean>(0) && !stopRaised }
+        whenever(rh.gs(CommonR.string.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
+    }
+
+    /** A profile write, time change or resume that failed: the pod stays stopped and nothing has raised it yet. */
+    @Test
+    fun `a pod left stopped queues one status read`() = runBlocking<Unit> {
+        podReports(DeliveryStatus.SUSPENDED)
+
+        sut.queueStatusReadWhenLeftStopped()
+
+        verify(commandQueue).readStatus("Pod left stopped")
+    }
+
+    @Test
+    fun `a pod that runs, or whose stop rings already, queues no read`() = runBlocking<Unit> {
+        podReports(DeliveryStatus.BASAL_ACTIVE)
+        sut.queueStatusReadWhenLeftStopped()
+        podReports(DeliveryStatus.SUSPENDED, stopRaised = true)
+        sut.queueStatusReadWhenLeftStopped()
+
+        verify(commandQueue, never()).readStatus(any())
+    }
+
+    /** The read for an unconfirmed command is queued already, and settles the stop too. */
+    @Test
+    fun `a pod left stopped with an unconfirmed command queues no second read`() = runBlocking<Unit> {
+        podReports(DeliveryStatus.SUSPENDED)
+        whenever(podStateManager.activeCommand).thenReturn(mock())
+
+        sut.queueStatusReadWhenLeftStopped()
+
+        verify(commandQueue, never()).readStatus(any())
+    }
+
+    // endregion
 
     // region isThisProfileSet - the answer that gates setBasal
 

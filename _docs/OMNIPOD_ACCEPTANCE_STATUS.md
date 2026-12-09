@@ -35,11 +35,11 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | Part | Dash | Omnipod 5 |
 |---|---|---|
 | D. Driver rules | MET, D7 and D8 PARTLY | the same, and D3 PARTLY |
-| A. Pump alerts (A1-A10), T4 | NOT MET | NOT MET |
+| A. Pump alerts (A1-A10), T4 | NOT MET: written (step 1), not tested on a real pod | the same |
 | K. Shared code (K1-K3) | NOT MET | NOT MET |
 | E. Emulator | MET, E2 and E6 PARTLY | the same |
-| S. Scenarios | pass on an emulator (0.6); `anOcclusionIsARingingAlert` is ignored until the alarms move | the same |
-| U. Screens | pass on an emulator (0.6); U2 PARTLY | the same |
+| S. Scenarios | pass on an emulator (0.6, 0.10), also `anOcclusionIsARingingAlert` | the same |
+| U. Screens | pass on an emulator (0.6, 0.9); U2 PARTLY | the same |
 | T2. Bluetooth version 2 | NOT MET | NOT MET |
 | T1, T3. JVM tests | PARTLY | PARTLY |
 | R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09; R13 not run yet | NOT RUN on this branch |
@@ -57,6 +57,8 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | 0.6 | Both scenario classes and both screen tests on an emulator (API 36). | olorinmaia | passed, 2026-12-08: `O5ScenarioTest` 26 tests, `DashScenarioTest` 24 tests, the two restart runs of each, `O5UiTest` 3 tests, `DashUiTest` 3 tests. The screen tests also passed on an emulator made as CI does (API 31, 320 x 640, 160 dpi). |
 | 0.7 | The Dash bolus result fix (D8): the unit tests of the Dash module, `DashScenarioTest` with its two new scenarios, and a run against a pod simulator on an ESP32 (`loudestnoise/ESP32-DiabetesDevice-Simulator`) over real Bluetooth, from a Galaxy Z Flip5 (Android 17). | olorinmaia | passed, 2026-12-08: the 24 scenarios of `DashScenarioTest` in one run, and the two new ones in a run of their own. On the simulator: a plain 0.5 U bolus is reported as given; with `pod crashNextCommand after` (the answer is lost) it is reported as given and the pod gave 0.5 U; with `pod ignoreNextMessages 1` (the pod does not get the command) it is reported as failed, with the "Bolus failed" alarm, and the pod gave nothing. A simulator is not a real pod: not run on a real Dash yet. |
 | 0.8 | The Omnipod 5 suspend fix (D8): the driver stops the delivery before it writes a basal program. When the answer to that stop was lost, nothing checked the pod, so a stopped pod was shown as running until the next profile write, about five minutes later. The stop now keeps its own unconfirmed record (`PendingDoseType.SUSPEND`), and the next status read settles it by the delivery status. | olorinmaia | passed, 2026-12-09: the unit tests of the Omnipod 5 module (428 tests, four new ones in `O5DoseRecoveryTest`), and the whole `O5ScenarioTest` on an emulator (API 31). The pod emulator cannot lose the answer of a stop, so there is no scenario for it. Not run on a real Omnipod 5 pod or on a pod simulator yet. |
+| 0.9 | The screen tests of step 1 (alarms through `Alerts`) on an emulator (API 36). | nl-ruud | passed, 2026-12-09: `DashUiTest` 5 tests, `O5UiTest` 5 tests, all at the first try. The three new ones are `aPodFaultOpensTheAlarmScreen`, `aPodAlertIsSilencedOnThePodFromItsCard` and the resume test that now starts from a pod a failed profile write left stopped. The build had both alert fixes of section A1, before the Omnipod strings were moved to the module that uses them. |
+| 0.10 | Both scenario classes on an emulator (API 36), with step 1 and the string moves. | nl-ruud | passed, 2026-12-09: `DashScenarioTest` and `O5ScenarioTest` each 24 passed, 3 `@Ignore` (S8) and 3 skipped by the base (the two extended bolus scenarios, and `appKilledDuringABolus`, which needs the restart runs). No test was run a second time by `RetryRule`. `anOcclusionIsARingingAlert` ran for the first time and passed on both. The two restart runs were not run again. |
 
 ## D. Driver rules
 
@@ -74,22 +76,24 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 
 ## A. Pump alerts, and T4
 
-Neither driver uses `Alerts` yet. There is no `AlertKind` under `pump/omnipod`. Both drivers have the same status in
-every row.
+Step 1 is written for both drivers (parts 1-3, 2026-12-09): `OmnipodAlerts` and `OmnipodAlertKind` in
+`:pump:omnipod:common`, one list of kinds for both. It passes the JVM tests and the scenario and screen tests compile,
+and the emulator screen and scenario tests passed on 2026-12-09 (0.9, 0.10). It is not tested on a real pod yet, so every row keeps its
+status word until then; the columns say what is written. Both drivers have the same status in every row.
 
 | Req | Status | What was seen | What is missing | Who |
 |---|---|---|---|---|
-| A1 | NOT MET | Pod fault, "delivery suspended" and uncertain delivery are cards (`showNotification`, `notifyUncertain`, `checkPodFault`). Dash also uses `runAlarm` in `showErrorDialog`. The pod's own alerts (low reservoir, expiry, reminders) are only text on the overview. | All of these raise through `Alerts`. | nl-ruud |
-| A2 | PARTLY | No sound file and no channel of its own, but the driver picks the sound and the level. | Remove the sound and level arguments, and the sound preferences. | nl-ruud |
-| A3 | NOT MET | The sound comes from preferences or is fixed. | A `DosingEffect` for each cause. | nl-ruud |
-| A4 | NOT MET | `alarmSynced` lets a fault raise only once; `onStart` raises nothing. | Raise again from the stored pod state. Omnipod 5 stores the pod's times. Dash stores none and needs a store of its own. | nl-ruud |
-| A5 | PARTLY | `CommandSilenceAlerts` runs through the queue, from a button on the overview. It silences all alerts at once. | It becomes the alert's action. | nl-ruud |
-| A6 | NOT MET | Only cards are dismissed. | Resolve when the pod drops the alert, and all of them in `onStop` and when the pod is removed. | nl-ruud |
-| A7 | NOT MET | The causes are in `AlertType` (8 slots) and `AlarmType` (about 190 fault codes, in 5 groups by `pdmFaultCategory`), both in `:pump:omnipod:common`. | The kinds, one per title. | nl-ruud |
-| A8 | NOT MET | | The catalogue and its `@IntoSet` binding. | nl-ruud |
-| A9 | NOT MET | | A lifetime for each kind. | nl-ruud |
-| A10 | NOT MET | Resolved strings (`rh.gs`) and `alarmType.toString()`. | `TextRef`s. | nl-ruud |
-| T4 | NOT MET | | A test that every cause has a kind. | |
+| A1 | NOT MET | Written: a pod fault, each alert slot the pod reports, a suspended pod, a dose command not confirmed and a pod time that could not be set raise through `Alerts`. A profile write, time change or resume that fails and leaves the pod stopped queues one more status read, so "delivery suspended" rings at once and not at the next read of the loop (`OmnipodAlerts.suspendedNotRaised`; found on the emulator 2026-12-09, where Omnipod 5 did not ring it). Omnipod 5 also judges its alerts at the end of each dose command and after a silence, so a resume or a silenced slot ends its alert at once; Dash already did this on each answer of the pod (found on the emulator the same day: "delivery suspended" stayed after a resume). The cards (`checkPodFault`, `notifyUncertain`, the suspended card) and the Dash `showErrorDialog` are deleted. | R14 on a real pod. | nl-ruud |
+| A2 | NOT MET | Written: no sound and no level from the driver. The sound preferences of both drivers are deleted. | The real-pod test. | nl-ruud |
+| A3 | NOT MET | Written: a `DosingEffect` for each kind (`OmnipodAlertKind.effect`), see "Step 1: alert kinds". | The real-pod test. | nl-ruud |
+| A4 | NOT MET | Written: each status read raises what the pod reports, also the first after a start. The time each alert started is stored (`DashStringNonPreferenceKey.AlertsRaisedAt`), so after a restart the same occurrence is raised again and a silence holds. `alarmSynced` is deleted. | The real-pod test, with an app restart while an alert is active. | nl-ruud |
+| A5 | PARTLY | Written: the action of a slot alert silences only its own slots (`CommandSilenceAlerts(alertTypes)`). A fault has no action: the pod has stopped for good. Screen test on the emulator: `AbstractOmnipodUiTest.aPodAlertIsSilencedOnThePodFromItsCard`. | Question 6: does a real pod silence only the slot it is asked for? | nl-ruud |
+| A6 | NOT MET | Written: a slot alert ends when the pod drops the slot, "delivery suspended" when the pod runs again, "not confirmed" when a status read settles the command, "time difference" when the time is set. `onStop` resolves all; a removed or discarded pod resolves all of the pod. Seen on the emulator (0.9), for both drivers: a slot silenced from its card ends its alert at once, without one more status read, and "delivery suspended" ends at once after a resume. | The real-pod test. | nl-ruud |
+| A7 | NOT MET | Written: `OmnipodAlertKind`, one kind per title (5 fault groups, 6 slot kinds, 3 kinds of the driver). | The real-pod test. | nl-ruud |
+| A8 | NOT MET | Written: `OmnipodDashAlertCatalogue` and `O5AlertCatalogue`, each bound with `@IntoSet`. | The real-pod test. | nl-ruud |
+| A9 | NOT MET | Written: faults and the driver's kinds are conditions until their cause ends; slots are conditions while the pod reports them. | The real-pod test. | nl-ruud |
+| A10 | NOT MET | Written: titles and texts are `TextRef`s. A fault has the words of the user's own device (`DashPodFaultTexts`, `O5PodFaultTexts`). | The real-pod test. | nl-ruud |
+| T4 | NOT MET | Written: `OmnipodAlertKindTest`: every fault code and every slot has a kind, the fault groups have theirs, a kind that affects dosing is protected. | Passes on the JVM; set to MET with the rest of step 1. | nl-ruud |
 
 ## Step 1: alert kinds (decided 2026-12-08)
 
@@ -267,8 +271,8 @@ only. The two "temp basal out of sync" calls write an announcement, because the 
 | S6 the two extended bolus scenarios | skipped by the base: a pod has no extended bolus | the same | |
 | S7 (4) | exist | exist | |
 | S8 (3) | `@Ignore`: a pod has no buttons, no clock and no history | the same | |
-| S9 `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` | exist. The check is stricter now: the card must have a sound. | the same | |
-| S9 `anOcclusionIsARingingAlert` | The `@Ignore` is removed in step 1 (parts 2 and 3); not run yet | the same | |
+| S9 `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` | exist. The check is stricter now: the card must have a sound. Passed with it (0.10). | the same | nl-ruud |
+| S9 `anOcclusionIsARingingAlert` | exists. The `@Ignore` is removed in step 1 (parts 2 and 3); passed on the emulator on 2026-12-09 (0.10) | the same | nl-ruud |
 | S10 `appKilledDuringABolus` | exists | exists | |
 | S11 | none | `aPairingWhoseKeyGivesNoSessionIsMadeAgain`, `aProfileWriteBetweenTheActivationStepsDoesNotReachThePod` | |
 
@@ -290,7 +294,7 @@ only. The two "temp basal out of sync" calls write an announcement, because the 
 | T1 | PARTLY | PARTLY | Dash: about 18 command and response tests with real bytes. Omnipod 5: `SessionResponseCrcTest`, `SessionResponseValidationTest`, `O5AidSetupCommandsTest`. | The date and the firmware on each real packet. Only two comments in `PodEmulatorTest` have both. | |
 | T2 | NOT MET | NOT MET | Both use the Omnipod Bluetooth code in `:pump:omnipod:common` (`SharedBleConnection`, `BleCommCallbacks`, `LegacyBleDeviceManager`, `PodScanner`). Omnipod 5 adds `O5Radio`, `O5Connection` and its own scanner. The emulator plugs in below that, as `OmnipodEmulatorTransport` (Dash) and `O5EmulatorRadio`. | The link on `BleCentral` and `BleLink`, and the emulator as an `EmulatedPeripheral`. | |
 | T3 | PARTLY | PARTLY | `DashEmulatorLinkTest` and `O5EmulatorLinkTest` run the Bluetooth manager against the emulator. | A test of the manager or the plugin against the emulator, as `DanaRSServiceIntegrationTest`. | |
-| T4 | NOT MET | NOT MET | See section A. | | |
+| T4 | NOT MET | NOT MET | Written, see section A. | nl-ruud | |
 
 ## R. Real pod
 
@@ -316,7 +320,7 @@ each result was read from the AAPS log and from the pulse count the pod reports.
 | R11 One setting saved from the screens | 2026-12-08, 4.10.0, olorinmaia: passed. The low reservoir alert changed from 50 U to 49 U in the Dash settings: the command to the pod carried 49.0 U, and the pod confirmed it. | |
 | R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | |
 | R13 A pod out of range, removed in AAPS | | |
-| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6) | after section A | after section A |
+| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6). The AAPS side also has emulator screen tests (`AbstractOmnipodUiTest.aPodFaultOpensTheAlarmScreen`, `aPodAlertIsSilencedOnThePodFromItsCard`, passed on the emulator on 2026-12-09, see 0.9); they do not replace this test | NOT RUN | NOT RUN |
 
 ## C. CI
 
@@ -388,3 +392,9 @@ maintainers have the last word.
 8. Do the sound preferences of Dash go away (A2)?
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
+11. One cause, two alarms (found 2026-12-09 on the emulator). A profile write whose new basal is lost leaves the pod
+    stopped. Two alerts then ring, each with its own alarm screen: "Profile not set in the pump" (the core's
+    `CoreAlert.PROFILE_UPDATE_FAILED`, ends with the next profile write that works) and "Insulin delivery is suspended"
+    (`DELIVERY_SUSPENDED`, ends when the pod runs again, for example after "Resume Delivery"). Each says something the
+    other does not: what went wrong, and that no insulin goes in now. Keep both, or let one of them stand for the
+    other? Only one would mean a change in the core or in the alert design, and it touches every pump driver.

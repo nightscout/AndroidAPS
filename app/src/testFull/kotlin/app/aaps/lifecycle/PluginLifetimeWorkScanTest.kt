@@ -291,10 +291,17 @@ class PluginLifetimeWorkScanTest {
             "readStatus(unconfirmed_command), queued before the command that was not confirmed ends (D4). A read. " +
                 "SAFE to abandon; refreshStatusOnUnacknowledgedCommands queues the same read again within a minute."
         ),
-        "O5PumpPlugin.kt#queueStatusReadWhenUnconfirmed" to Site(
+        "O5PumpPlugin.kt#queueStatusReadAfterDoseCommand" to Site(
             1,
-            "readStatus(omnipod_5_unconfirmed_command). The O5 copy of " +
-                "OmnipodDashPumpPlugin#queueStatusReadWhenUnconfirmed. A read. SAFE to abandon."
+            "readStatus(omnipod_5_unconfirmed_command or omnipod_common_pod_left_stopped). The O5 copy of " +
+                "OmnipodDashPumpPlugin#queueStatusReadWhenUnconfirmed, and a read after a command that left the pod " +
+                "stopped. A read. SAFE to abandon; the next read of the loop raises the same alert."
+        ),
+        "OmnipodDashPumpPlugin.kt#queueStatusReadWhenLeftStopped" to Site(
+            1,
+            "readStatus(omnipod_common_pod_left_stopped) after a profile write, time change or resume that left the " +
+                "pod stopped, so \"delivery suspended\" is raised at once. A read. SAFE to abandon; the next read of " +
+                "the loop raises the same alert."
         ),
         "OmnipodDashPumpPlugin.kt#insertCannula" to Site(
             1,

@@ -51,7 +51,7 @@ driver has moved, remove it from "Drivers still on version 1" at the end.
 | # | Step | Dana commits | Real pump after it |
 |---|---|---|---|
 | 0 | Capture: the pump's packets, timing and alarms | `54155b6433` | - |
-| 1 | Alarms through `Alerts` | `90dbaab35b` | a status read; R14 (on the emulator if no alarm is harmless) |
+| 1 | Alarms through `Alerts` | `90dbaab35b` (Omnipod: `04d291ea99`, `b8a4ce8277`, `3332a29d8e`) | a status read; R14 (on the emulator if no alarm is harmless) |
 | 2 | Emulator: one pump side behind both radios | `cdff353260` | - (emulator only) |
 | 3 | Pair wizard: scan and bond through the central | `7ed7ff7919` | R1 with a new pairing |
 | 4 | The driver's link on `BleCentral`/`BleLink`, version 1 deleted | `f5865993d4` | R1-R12 |
@@ -89,6 +89,15 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   times the alerts were raised) goes into the golden list `app/src/testFull/resources/prefs-schema.txt`.
 - The emulator raises the pump's alarms with the real bytes, so S9 runs. Before, the Dana RS emulator sent none and
   S9 was `@Ignore`d, which looked like a pass.
+- A pump that the user changes (a pod, a patch): no new alert while the change runs, the user is already at it. A
+  fault first found then still goes into the history once: the alert core writes the announcement only of an alert
+  that rings, so the driver writes this one (`OmnipodAlerts.update` gives it back; Dash and Omnipod 5, 2026-12-09).
+- A fault rings in the words of the user's own device when two drivers share kinds: the kind's title stays neutral
+  for the alert settings, and each driver gives the title and text of the alert (`PodFaultTexts`).
+- Before deleting a notification id, a string or a key, search every source type (`.kt`, `.java`, `.xml`). Eros is
+  Java: a search in `.kt` only removed two ids that Eros still used, and only the Eros compile found it.
+- A new `pluginScope.launch` (an announcement written in the background, for example) goes into the golden list of
+  `PluginLifetimeWorkScanTest`, with what a cancel would do.
 - R14 needs an alarm that does no harm on the real pump. With none, test the alarm screen on the emulator
   (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`, `acf2d5105f`) and write the exception. Only a CRITICAL alert
   opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for

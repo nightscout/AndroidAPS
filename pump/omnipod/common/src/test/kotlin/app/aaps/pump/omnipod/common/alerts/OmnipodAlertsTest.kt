@@ -234,6 +234,23 @@ class OmnipodAlertsTest : TestBase() {
         assertThat(alerts.active.value).isEmpty()
     }
 
+    /** A profile write that failed left the pod stopped: its read came while it ran, so one more read must judge it. */
+    @Test
+    fun aStopNotRaisedYetAsksForARead() {
+        sut.update(state(suspended = true, changeRunning = true), texts, silence)
+
+        assertThat(sut.suspendedNotRaised(podSuspended = true)).isTrue()
+    }
+
+    @Test
+    fun aStopThatIsRaisedAlreadyOrAPodThatRunsAsksForNoRead() {
+        assertThat(sut.suspendedNotRaised(podSuspended = false)).isFalse()
+
+        sut.update(state(suspended = true), texts, silence)
+
+        assertThat(sut.suspendedNotRaised(podSuspended = true)).isFalse()
+    }
+
     @Test
     fun aSuspendDuringAPodChangeDoesNotRing() {
         sut.update(state(activationComplete = false, suspended = true), texts, silence)
