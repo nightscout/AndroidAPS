@@ -1062,9 +1062,18 @@ class OmnipodDashPumpPlugin(
      * The pod did not confirm the temp basal, so the driver does not know if it runs. That is not a success: the next
      * status read finds out, and the caller may try again. The same rule as for a basal profile, see [failWhenUnconfirmed].
      */
-    private fun failTempBasalWhenUnconfirmed(): Completable = Completable.defer {
+    private fun failTempBasalWhenUnconfirmed(): Completable =
+        failWhenNotConfirmed(rh.gs(R.string.setting_temp_basal_might_have_basal_failed))
+
+    /**
+     * Ends a command with a failure when the pod did not confirm it. A command with no answer is not a success: the
+     * driver does not know if the pod ran it. The status read that is queued for it finds out.
+     *
+     * @param message what the result tells the caller
+     */
+    private fun failWhenNotConfirmed(message: String): Completable = Completable.defer {
         if (podStateManager.activeCommand != null) {
-            Completable.error(IllegalStateException(rh.gs(R.string.setting_temp_basal_might_have_basal_failed)))
+            Completable.error(IllegalStateException(message))
         } else {
             Completable.complete()
         }
@@ -1165,7 +1174,7 @@ class OmnipodDashPumpPlugin(
                 rh.gs(R.string.cancel_temp_basal_result_is_uncertain),
                 AlarmSound.BOLUS_ERROR, // TODO: add setting for this
             )
-        }.toPumpEnactResultImpl()
+        }.andThen(failWhenNotConfirmed(rh.gs(R.string.cancel_temp_basal_result_is_uncertain))).toPumpEnactResultImpl()
     }
 
     private fun notifyOnUnconfirmed(notificationId: NotificationId, msg: String, sound: AlarmSound?, level: NotificationLevel = NotificationLevel.IMPORTANT) {
@@ -1260,6 +1269,7 @@ class OmnipodDashPumpPlugin(
             executeProgrammingCommand(
                 historyEntry = history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS),
                 command = omnipodManager.silenceAlerts(it).ignoreElements(),
+                post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
             ).toPumpEnactResultImpl()
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No active alerts") // TODO i18n
     }
@@ -1281,6 +1291,7 @@ class OmnipodDashPumpPlugin(
         val ret = executeProgrammingCommand(
             historyEntry = history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS),
             command = omnipodManager.programAlerts(alerts).ignoreElements(),
+            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
         ).toPumpEnactResultImpl()
         if (ret.success && ret.enacted) {
             podStateManager.suspendAlertsEnabled = false
@@ -1294,7 +1305,8 @@ class OmnipodDashPumpPlugin(
                 pre = observeDeliverySuspended(),
                 historyEntry = history.createRecord(OmnipodCommandType.RESUME_DELIVERY, basalProfileRecord = BasalValuesRecord(it.getBasalValues().toList())),
                 command = omnipodManager.setBasalProgram(mapProfileToBasalProgram(it, PumpType.OMNIPOD_DASH), hasBasalBeepEnabled())
-                    .ignoreElements()
+                    .ignoreElements(),
+                post = failWhenNotConfirmed(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)),
             ).doFinally {
                 notifyOnUnconfirmed(
                     NotificationId.FAILED_UPDATE_PROFILE,
@@ -1481,11 +1493,15 @@ class OmnipodDashPumpPlugin(
         return executeProgrammingCommand(
             historyEntry = history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS),
             command = omnipodManager.programAlerts(alerts).ignoreElements(),
-            post = podStateManager.updateExpirationAlertSettings(
-                expirationReminderEnabled,
-                expirationReminderHours,
-                expirationAlarmEnabled,
-                expirationAlarmHours
+            // The settings are stored as the pod's only when the pod confirmed them. Stored without that, they would
+            // count as written, and the command would never be sent again.
+            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)).andThen(
+                podStateManager.updateExpirationAlertSettings(
+                    expirationReminderEnabled,
+                    expirationReminderHours,
+                    expirationAlarmEnabled,
+                    expirationAlarmHours
+                )
             ).andThen(
                 podStateManager.updateLowReservoirAlertSettings(
                     lowReservoirAlertEnabled,

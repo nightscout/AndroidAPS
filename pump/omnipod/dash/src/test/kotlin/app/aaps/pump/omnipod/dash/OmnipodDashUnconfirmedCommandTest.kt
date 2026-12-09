@@ -1,0 +1,236 @@
+package app.aaps.pump.omnipod.dash
+
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.pump.PumpProfile
+import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
+import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
+import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
+import app.aaps.pump.omnipod.common.history.data.HistoryRecord
+import app.aaps.pump.omnipod.common.history.data.InitialResult
+import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
+import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
+import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
+import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
+import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
+import app.aaps.pump.omnipod.dash.history.DashHistory
+import app.aaps.shared.tests.TestBaseWithProfile
+import com.google.common.truth.Truth.assertThat
+import io.reactivex.rxjava3.core.Completable
+import io.reactivex.rxjava3.core.Maybe
+import io.reactivex.rxjava3.core.Observable
+import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.time.ZonedDateTime
+import java.util.EnumSet
+
+/**
+ * A command the pod did not confirm is not reported as done.
+ *
+ * The driver does not know then if the pod ran the command. A result of "success" would tell the loop and the user
+ * something the driver cannot know, and stored settings would count as written to the pod.
+ */
+class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
+
+    private val state = mock<OmnipodDashPodStateManager>()
+    private val manager = mock<OmnipodDashManager>()
+    private val history = mock<DashHistory>()
+    private val sync = mock<PumpSync>()
+    private val queue = mock<CommandQueue>()
+    private lateinit var plugin: OmnipodDashPumpPlugin
+    private var delivery = DeliveryStatus.BASAL_ACTIVE
+    private var active: OmnipodDashPodStateManager.ActiveCommand? = null
+
+    /** The temp basal AAPS has in its records. */
+    private var expectedTemp: PumpSync.PumpState.TemporaryBasal? = null
+    private val records = mutableMapOf<Long, HistoryRecord>()
+
+    /** False: the command is sent, no answer comes back, and the command stays unconfirmed. */
+    private var podAnswers = true
+    private var expirationSettingsStored = false
+    private var reservoirSettingsStored = false
+
+    private fun podAnswer(): Observable<PodEvent> = Observable.defer {
+        if (podAnswers) Observable.empty() else Observable.error(IllegalStateException("no answer"))
+    }
+
+    @BeforeEach
+    fun setup() = runBlocking<Unit> {
+        plugin = OmnipodDashPumpPlugin(
+            mock<AAPSLogger>(), rh, preferences, queue, manager, state, history, sync, rxBus,
+            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock()
+        )
+        whenever(rh.gs(R.string.cancel_temp_basal_result_is_uncertain)).thenReturn("cancel uncertain")
+        whenever(rh.gs(R.string.command_not_confirmed)).thenReturn("not confirmed")
+        whenever(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)).thenReturn("resume unconfirmed")
+        whenever(state.isPodRunning).thenReturn(true)
+        whenever(state.isActivationCompleted).thenReturn(true)
+        whenever(state.deliveryStatus).thenAnswer { delivery }
+        whenever(state.isSuspended).thenAnswer { delivery.suspended() }
+        whenever(state.tempBasalActive).thenAnswer { delivery.tempBasalActive() }
+        whenever(state.activeAlerts).thenReturn(EnumSet.of(AlertType.LOW_RESERVOIR))
+        whenever(state.expiry).thenReturn(ZonedDateTime.now().plusHours(60))
+        whenever(state.activeCommand).thenAnswer { active }
+        whenever(state.observeNoActiveCommand()).thenReturn(Completable.defer {
+            if (active == null) Completable.complete() else Completable.error(IllegalStateException("Unconfirmed"))
+        })
+        whenever(state.createActiveCommand(any(), anyOrNull(), anyOrNull(), anyOrNull())).thenAnswer {
+            val id = it.getArgument<Long>(0)
+            Single.fromCallable {
+                OmnipodDashPodStateManager.ActiveCommand(
+                    1, 0, historyId = id, sendError = null,
+                    basalProgram = null, tempBasal = null, requestedBolus = null
+                ).also { command -> active = command }
+            }
+        }
+        whenever(state.updateActiveCommand()).thenReturn(Maybe.defer {
+            val command = active
+            if (command == null || !podAnswers) {
+                Maybe.empty()
+            } else {
+                active = null
+                Maybe.just(CommandConfirmed(command, true))
+            }
+        })
+        whenever(state.updateExpirationAlertSettings(any(), any(), any(), any()))
+            .thenReturn(Completable.fromAction { expirationSettingsStored = true })
+        whenever(state.updateLowReservoirAlertSettings(any(), any()))
+            .thenReturn(Completable.fromAction { reservoirSettingsStored = true })
+        whenever(history.updateFromState(any())).thenReturn(Completable.complete())
+        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
+            .thenAnswer {
+                val commandType = it.getArgument<OmnipodCommandType>(0)
+                Single.fromCallable {
+                    val id = records.size.toLong() + 1
+                    val now = System.currentTimeMillis()
+                    records[id] = HistoryRecord(id, now, now, commandType, InitialResult.SENT, null, null, null, null)
+                    id
+                }
+            }
+        whenever(history.getById(any())).thenAnswer { records.getValue(it.getArgument(0)) }
+        val profile = mock<PumpProfile>()
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
+        whenever(sync.expectedPumpState()).thenAnswer { PumpSync.PumpState(expectedTemp, null, null, profile, "12345") }
+        whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { expectedTemp = null; true }
+        whenever(manager.stopTempBasal(any())).thenAnswer {
+            podAnswer().doOnComplete { delivery = DeliveryStatus.BASAL_ACTIVE }
+        }
+        whenever(manager.silenceAlerts(any())).thenAnswer { podAnswer() }
+        whenever(manager.programAlerts(any())).thenAnswer { podAnswer() }
+        whenever(manager.setBasalProgram(any(), any())).thenAnswer { podAnswer() }
+    }
+
+    /** A temp basal runs on the pod, and AAPS has its record. */
+    private fun aTempBasalRuns() {
+        delivery = DeliveryStatus.TEMP_BASAL_ACTIVE
+        expectedTemp = PumpSync.PumpState.TemporaryBasal(
+            System.currentTimeMillis() - 60000, 30 * 60000L, 0.7, true, PumpSync.TemporaryBasalType.NORMAL, 1, 1
+        )
+    }
+
+    @Test
+    fun `a temp basal cancel the pod confirmed is a success`() = runBlocking<Unit> {
+        aTempBasalRuns()
+
+        val result = plugin.cancelTempBasal(true)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        verify(sync).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a temp basal cancel with no answer is not a success and ends no record`() = runBlocking<Unit> {
+        aTempBasalRuns()
+        podAnswers = false
+
+        val result = plugin.cancelTempBasal(true)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.comment).isEqualTo("cancel uncertain")
+        assertThat(active).isNotNull()
+        assertThat(expectedTemp).isNotNull()
+        verify(sync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `silencing the alerts with no answer is not a success`() {
+        podAnswers = false
+
+        val result = plugin.executeCustomCommand(CommandSilenceAlerts())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("not confirmed")
+    }
+
+    @Test
+    fun `silencing the alerts is a success when the pod confirmed it`() {
+        val result = plugin.executeCustomCommand(CommandSilenceAlerts())
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+    }
+
+    @Test
+    fun `a resume with no answer is not a success`() {
+        delivery = DeliveryStatus.SUSPENDED
+        podAnswers = false
+
+        val result = plugin.executeCustomCommand(CommandResumeDelivery())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("resume unconfirmed")
+    }
+
+    @Test
+    fun `the suspended alert counts as on when turning it off got no answer`() {
+        podAnswers = false
+
+        val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
+
+        assertThat(result.success).isFalse()
+        verify(state, never()).suspendAlertsEnabled = false
+    }
+
+    @Test
+    fun `the suspended alert counts as off when the pod confirmed it`() {
+        val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
+
+        assertThat(result.success).isTrue()
+        verify(state).suspendAlertsEnabled = false
+    }
+
+    @Test
+    fun `alert settings the pod did not confirm are not stored as the pod's`() {
+        podAnswers = false
+
+        val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
+
+        assertThat(result.success).isFalse()
+        assertThat(expirationSettingsStored).isFalse()
+        assertThat(reservoirSettingsStored).isFalse()
+    }
+
+    @Test
+    fun `alert settings the pod confirmed are stored`() {
+        val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
+
+        assertThat(result.success).isTrue()
+        assertThat(expirationSettingsStored).isTrue()
+        assertThat(reservoirSettingsStored).isTrue()
+    }
+}
