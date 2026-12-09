@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.bolus.WizardExecutor
@@ -21,6 +22,8 @@ import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.graph.BgDataPoint
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
 import app.aaps.core.interfaces.overview.graph.RunningModeDisplayData
@@ -74,6 +77,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
@@ -115,6 +119,8 @@ internal class MainViewModelTest {
     @Mock private lateinit var eatReminder: EatReminder
     @Mock private lateinit var clientControlDispatcher: ClientControlActionDispatcher
     @Mock private lateinit var constraintsChecker: ConstraintsChecker
+    @Mock private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
+    @Mock private lateinit var smbSwitch: SmbSwitch
 
     private lateinit var sut: MainViewModel
 
@@ -139,6 +145,10 @@ internal class MainViewModelTest {
         whenever(overviewDataCache.profileFlow).thenReturn(MutableStateFlow<ProfileDisplayData?>(null))
         whenever(overviewDataCache.runningModeFlow).thenReturn(MutableStateFlow<RunningModeDisplayData?>(null))
         whenever(overviewDataCache.tbrFlow).thenReturn(MutableStateFlow<TbrDisplayData?>(null))
+        // Folded in with the TBR, so the insulin-now chip follows each loop result at once
+        whenever(overviewDataCache.predictionsFlow).thenReturn(MutableStateFlow(emptyList<BgDataPoint>()))
+        // The insulin-now chip always formats the temp basal, 100 % with none
+        whenever(rh.gs(any<TextRef>(), anyVararg())).thenReturn("100%")
         // Folded into the toolbar's combine: a QuickWizard entry outside its time window is hidden.
         whenever(quickWizard.changes).thenReturn(MutableStateFlow(0))
 
@@ -150,7 +160,7 @@ internal class MainViewModelTest {
 
         // Preference observers created (launchIn deferred) in init.
         whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(true))
-        whenever(preferences.observe(BooleanKey.ApsUseSmb)).thenReturn(MutableStateFlow(false))
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = false, sceneName = null)))
         whenever(preferences.observe(StringNonKey.QuickLaunchActions)).thenReturn(MutableStateFlow(""))
         // Toolbar actions are valid unless a test says otherwise. The view model built here refreshes its
         // toolbar when the first runTest runs the deferred collectors, and an unstubbed isValid (false)
@@ -167,12 +177,13 @@ internal class MainViewModelTest {
         automation, persistenceLayer, aapsLogger, quickLaunchResolver, wizardExecutor,
         batchExecutor, uel, loop, protectionCheck, sceneActions, sceneChainTargetResolver,
         sceneStore, activeSceneManager, rxBus, nsClient, visibilityContext,
-        CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher, constraintsChecker
+        CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher, constraintsChecker,
+        processedDeviceStatusData, smbSwitch
     )
 
     /** SMB as the overview gets it, with SMB [inPreferences], allowed by the constraints or not, on a master or a client. */
     private fun TestScope.smbStateFor(inPreferences: Boolean, allowed: Boolean, master: Boolean = true): SmbState {
-        whenever(preferences.observe(BooleanKey.ApsUseSmb)).thenReturn(MutableStateFlow(inPreferences))
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = inPreferences, sceneName = null)))
         whenever(config.APS).thenReturn(master)
         whenever(rh.gs(any<TextRef>())).thenReturn("text")
         val constraint = mock<Constraint<Boolean>>()

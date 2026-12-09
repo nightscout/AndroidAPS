@@ -98,10 +98,11 @@ internal class ProfileManagementViewModelTest {
         // methods. The cold-flow chains that init builds synchronously must still be non-null:
         //  - profileRepository.profiles is read via .value.map{} in observeNewProfileSelection()
         //  - persistenceLayer.observeChanges(EPS) is built in observeActiveProfileForAutoNavigation()
-        //    and in the uiState combine.
+        //    and in the uiState combine, observeChanges(PS) in the uiState combine.
         Dispatchers.setMain(StandardTestDispatcher())
         whenever(profileRepository.profiles).thenReturn(profilesFlow)
         whenever(persistenceLayer.observeChanges(EPS::class)).thenReturn(emptyFlow())
+        whenever(persistenceLayer.observeChanges(PS::class)).thenReturn(emptyFlow())
         // Pairing and reachability are inputs of uiState, so the combine needs real flows here.
         whenever(nsClient.masterOrPairedClientFlow).thenReturn(MutableStateFlow(true))
         whenever(nsClient.masterReachable).thenReturn(MutableStateFlow(true))
@@ -398,7 +399,7 @@ internal class ProfileManagementViewModelTest {
     private fun runningEps(basal: Double, fromPs: Long?) = EPS(
         id = 311, timestamp = 1_000L, basalBlocks = singleBlock(basal), isfBlocks = singleBlock(100.0), icBlocks = singleBlock(15.0),
         targetBlocks = singleTargetBlock(110.0, 120.0), glucoseUnit = GlucoseUnit.MGDL, originalProfileName = "P0", originalCustomizedName = "P0",
-        originalTimeshift = 0, originalPercentage = 100, originalDuration = 0, originalEnd = 0, originalPsId = fromPs, iCfg = iCfg("Fiasp")
+        originalTimeshift = 0, originalPercentage = 100, originalPsId = fromPs, iCfg = iCfg("Fiasp")
     )
 
     private fun carouselFor(local: SingleProfile, eps: EPS, ps: PS?): ProfileCompareData? {

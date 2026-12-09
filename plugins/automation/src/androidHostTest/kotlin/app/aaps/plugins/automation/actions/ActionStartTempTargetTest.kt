@@ -25,7 +25,7 @@ class ActionStartTempTargetTest : ActionsTestBase() {
     @BeforeEach
     fun setup() {
 
-        sut = ActionStartTempTarget(aapsLogger, text, { pumpEnactResultProvider() }, activePlugin, persistenceLayer, profileFunction, dateUtil, profileUtil, triggerDeps)
+        sut = ActionStartTempTarget(aapsLogger, text, { pumpEnactResultProvider() }, activePlugin, persistenceLayer, profileFunction, dateUtil, profileUtil, triggerDeps, sceneApi)
     }
 
     @Test fun friendlyNameTest() {

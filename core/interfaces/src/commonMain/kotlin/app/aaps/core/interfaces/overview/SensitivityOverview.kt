@@ -32,6 +32,7 @@ enum class IsfStep { UP, DOWN, SAME }
  * @param ratio the last autosens ratio, 1.0 when unknown
  * @param isEnabled whether autosens is switched on, on this phone or, for a client, on the master
  * @param hasData whether a sensitivity result exists at all
+ * @param isVariableIsf whether the algorithm uses a variable ISF (Dynamic ISF), which also changes with BG
  */
 data class SensitivityOverviewData(
     val asText: String = "",
@@ -41,5 +42,6 @@ data class SensitivityOverviewData(
     val lines: List<String> = emptyList(),
     val ratio: Double = 1.0,
     val isEnabled: Boolean = true,
-    val hasData: Boolean = false
+    val hasData: Boolean = false,
+    val isVariableIsf: Boolean = false
 )

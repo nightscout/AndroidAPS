@@ -34,6 +34,9 @@
     <string name="max_basal_multiplier">max basal multiplier</string>
     <string name="max_daily_basal_multiplier">max daily basal multiplier</string>
     <string name="smb_disabled_in_preferences">SMB disabled in preferences</string>
+    <string name="smb_disabled_by_scene" comment="%1$s=name of the running scene. Why SMB is not given now. Example: SMB turned off by scene Sport">SMB turned off by scene %1$s</string>
+    <string name="smb_scene_turns_on" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB on. This setting applies again when the scene ends.">Scene %1$s turns SMB on. This setting applies again when the scene ends.</string>
+    <string name="smb_scene_turns_off" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB off. This setting applies again when the scene ends.">Scene %1$s turns SMB off. This setting applies again when the scene ends.</string>
     <string name="uam_disabled_in_preferences">UAM disabled in preferences</string>
     <string name="autosens_disabled_in_preferences">Autosens disabled in preferences</string>
 

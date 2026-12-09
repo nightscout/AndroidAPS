@@ -7,6 +7,7 @@ import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.CAL
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.EPS
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.HR
@@ -517,6 +518,13 @@ class OverviewDataCacheImpl(
                         rebuildBasalGraph()
                     }
             }
+            // How long a temporary switch lasts is in the PS, not the EPS: a PS made longer or shorter writes no EPS
+            scope.launch {
+                persistenceLayer.observeChanges(PS::class)
+                    .compensateForClockSkew(config, dateUtil)
+                    .debounce(300)
+                    .collect { updateProfileFromDatabase() }
+            }
 
             // Observe basal-related DB changes
             scope.launch {
@@ -677,8 +685,7 @@ class OverviewDataCacheImpl(
                 state = TempTargetState.ACTIVE,
                 timestamp = tempTarget.timestamp,
                 duration = tempTarget.duration,
-                reason = tempTarget.reason,
-                recordId = tempTarget.id
+                reason = tempTarget.reason
             )
         } else {
             // No active TT - check profile
@@ -717,10 +724,12 @@ class OverviewDataCacheImpl(
 
         if (profile is ProfileSealed.EPS) {
             val eps = profile.value
-            isModified = eps.originalPercentage != 100 || eps.originalTimeshift != 0L || eps.originalDuration != 0L
+            // The EPS has no duration: a temporary switch is the requested one, with its own start and end
+            val temporary = profileFunction.getRequestedProfile()?.takeIf { it.duration > 0 }
+            isModified = eps.originalPercentage != 100 || eps.originalTimeshift != 0L || temporary != null
             percentage = eps.originalPercentage
-            timestamp = eps.timestamp
-            duration = eps.originalDuration
+            timestamp = temporary?.timestamp ?: eps.timestamp
+            duration = temporary?.duration ?: 0L
         }
 
         _profileFlow.value = ProfileDisplayData(
@@ -729,8 +738,7 @@ class OverviewDataCacheImpl(
             isModified = isModified,
             percentage = percentage,
             timestamp = timestamp,
-            duration = duration,
-            originalPsId = (profile as? ProfileSealed.EPS)?.value?.originalPsId
+            duration = duration
         )
     }
 
