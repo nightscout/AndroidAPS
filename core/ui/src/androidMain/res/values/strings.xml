@@ -400,6 +400,8 @@
     <string name="scene_conflict_active_profile">Active profile switch will be replaced</string>
     <string name="scene_conflict_active_running_mode">Active running mode will be replaced</string>
     <string name="scene_conflict_active_scene">Active scene \"%1$s\" will be ended first</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scene \"%1$s\" is running. Change it in the scene or end the scene first.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Temp target not set: scene \"%1$s\" is running</string>
     <string name="scene_action_tt">Temp target: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profile: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profile: %1$d%%</string>
@@ -429,6 +431,17 @@
     <string name="scene_duration_indefinite">Indefinite (manual end)</string>
     <string name="scene_some_actions_failed">Some actions failed</string>
     <string name="scene_no_active">No active scene</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Ends</string>
+    <string name="scene_change_no_end">This scene has no end, so its end cannot be moved.</string>
+    <string name="scene_change_end_not_later">The new end must be later than now.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Ongoing</string>
+    <string name="scene_ongoing_needs_end">An ongoing scene needs an end.</string>
+    <string name="scene_ongoing_other_started">Another scene was started first, so nothing was changed.</string>
+    <string name="scene_ongoing_summary">Change the profile percentage, the target or SMB for a while</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Apply</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Start</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Until you end it</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">None</string>
     <string name="scene_some_reverts_failed">Some revert actions failed</string>
     <string name="scene_no_profile_store">No profile store available</string>
     <string name="scene_no_actions">Scene has no actions</string>
@@ -459,6 +472,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Cancel temp target</string>
     <string name="clientcontrol_action_activate_scene">Activate scene %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">End scene</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Change scene %1$s</string>
     <string name="clientcontrol_action_update_settings">Update settings</string>
     <string name="clientcontrol_action_deliver_bolus">Deliver bolus</string>
     <string name="clientcontrol_action_eat_reminder">Change eat reminder</string>
@@ -726,6 +740,7 @@
     <string name="uel_running_mode_updarted">RUNNING MODE UPDATED</string>
     <string name="uel_scene_activated">SCENE ACTIVATED</string>
     <string name="uel_scene_deactivated">SCENE DEACTIVATED</string>
+    <string name="uel_scene_changed">SCENE CHANGED</string>
     <string name="uel_remote_config_changed">REMOTE CONFIG CHANGED</string>
 
     <!-- HardLimits -->
