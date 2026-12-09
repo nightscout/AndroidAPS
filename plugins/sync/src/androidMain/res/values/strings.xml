@@ -110,6 +110,8 @@
     <string name="client_setup_done_ns_only">Nightscout is set up. To control the master from this phone, pair it too.</string>
 
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS now uses Nightscout in a new way. This phone only uploads to Nightscout. It no longer takes treatments, temp targets or profile changes that were entered in Nightscout or by other apps. To make changes from another phone, use AAPSClient with client control (NSClient settings → Remote control → Allow client control). Full synchronization takes only the data that AAPS wrote.</string>
+    <string name="nsclient_sync_changed_client">AAPS now uses Nightscout in a new way. Changes made in this app reach the master only through client control. Pair this phone with the master (Manage → Pair with master), and switch on Allow client control on the master.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS no longer recognises this device. Open Manage sheet → Pair with master to re-pair.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>

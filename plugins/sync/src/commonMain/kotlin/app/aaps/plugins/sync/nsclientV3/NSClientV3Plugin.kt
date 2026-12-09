@@ -169,6 +169,7 @@ class NSClientV3Plugin(
     private val nsLoadExecutor: NsLoadExecutor,
     notificationManager: NotificationManager,
     private val clientControlKeyMigration: ClientControlKeyMigration,
+    private val syncChangeNotice: SyncChangeNotice,
 ) : NsClient, Sync, PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.SYNC)
@@ -274,6 +275,7 @@ class NSClientV3Plugin(
 
     override suspend fun onStart() {
         super.onStart()
+        syncChangeNotice.showOnce()
 
         lastLoadedSrvModified = Json.decodeFromString(preferences.get(NsclientStringKey.V3LastModified))
 
