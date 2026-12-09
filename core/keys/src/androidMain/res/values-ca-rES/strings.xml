@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Ignorar el mode No molestis</string>
     <string name="pref_summary_alert_override_dnd">Activat: les alarmes sonen encara que el telèfon estigui en silenci o en mode No molestis. Desactivat: aleshores les alarmes no sonen. En mode No molestis només vibren.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Enviar dades de glucèmia a NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Registrar canvi de sensor</string>
     <string name="pref_summary_bg_source_create_sensor_change">Crear un esdeveniment de teràpia de canvi de sensor quan s\'insereix el sensor.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Enviar estat de la bomba a NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Enviar dades a NS</string>
-    <string name="pref_summary_ns_upload_data">Enviar tractaments, basals temporals i altres dades a Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Rebre dades de CGM de NS</string>
-    <string name="pref_summary_ns_receive_cgm">Acceptar lectures de CGM de Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Rebre el magatzem de perfils de NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Acceptar actualitzacions del magatzem de perfils de Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Rebre objectius temporals de NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Acceptar canvis d\'objectiu temporal de Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Rebre canvis de perfil de NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Acceptar canvis de perfil de Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Rebre insulina de NS</string>
-    <string name="pref_summary_ns_receive_insulin">Acceptar tractaments d\'insulina de Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Rebre carbohidrats de NS</string>
-    <string name="pref_summary_ns_receive_carbs">Acceptar entrades de carbohidrats de Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Rebre esdeveniments de teràpia de NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Acceptar esdeveniments de teràpia de Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Rebre el mode de funcionament de NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Acceptar canvis del mode de funcionament de Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Rebre TBR/EB de NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Acceptar basals temporals i bolus estesos de Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">Alarmes de NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Avisos de NS</string>
     <string name="pref_title_ns_use_cellular">Utilitzar dades mòbils</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Crear avisos a partir d\'errors</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Crear avisos quan calen carbohidrats</string>
     <string name="pref_title_ns_slow_sync">Utilitzar sincronització lenta</string>
-    <string name="pref_title_ns_use_ws">Utilitzar websockets</string>
-    <string name="pref_summary_ns_use_ws">Utilitzar websockets per a la comunicació en temps real amb Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Permetre el control des dels clients</string>
-    <string name="pref_summary_ns_allow_client_control">Permet que els dispositius client emparellats enviïn ordres signades (p. ex. iniciar/aturar escenes) a través de Nightscout. També activa el mode reforçat: ja no s\'accepten els canvis fets directament a Nightscout.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Només WiFi</string>
     <string name="pref_title_openhumans_charging_only">Només en càrrega</string>
