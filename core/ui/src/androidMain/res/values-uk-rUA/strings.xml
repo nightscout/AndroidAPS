@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">Основний пристрій вимкнув віддалене керування. Керування сценами відновиться, коли його знову увімкнуть на основному пристрої.</string>
     <string name="master_offline_banner">Основний пристрій недоступний. Редагування вимкнено, доки зʼєднання не відновиться.</string>
     <string name="master_control_disabled_banner">Основний пристрій вимкнув дистанційне керування. Редагування вимкнено, доки його знову не ввімкнуть на основному пристрої.</string>
-    <string name="hardened_mode_on">Захищений режим увімкнено</string>
-    <string name="hardened_mode_title">Захищений режим</string>
-    <string name="hardened_mode_info_open">Про захищений режим</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Лише читання</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Їжа</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Доглядач</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">Про ролі</string>
     <string name="client_roles_info">Кожен спарений телефон має роль. Основний телефон перевіряє її для кожної команди, а телефон показує лише те, що дозволяє його роль. Нова роль діє одразу, без повторного спарювання.\n\nЛише читання: телефон залишається спареним, але лише показує дані.\n\nЇжа: болюс, калькулятор болюса, QuickWizard і вуглеводи. Також може зупинити болюс, що вводиться. Вуглеводи, введені тут, можуть змусити петлю подати більше інсуліну.\n\nДоглядач: усе, що користувач робить в AAPS, наприклад тимчасові цілі, перемикання профілю та інсуліну, режим петлі, тимчасовий базал, подовжений болюс, сцени, події Careportal, калібрування і видалення записів. Не може змінювати налаштування чи шаблони.\n\nАдмін: усе, включно з налаштуваннями та шаблонами (QuickWizard, шаблони тимчасових цілей, сцени, профілі, автоматизація, інсулін).</string>
     <string name="client_read_only_banner">Цей телефон працює в режимі лише читання на основному телефоні.</string>
-    <string name="hardened_mode_info">Основний телефон приймає зміни лише від спарених клієнтів. Він не приймає записи терапії, тимчасові цілі, зміни профілю, зміни робочого режиму та видалення, які зроблено безпосередньо в Nightscout, наприклад на вебсайті або в інших застосунках. Налаштування прийому даних з Nightscout приховані, поки захищений режим увімкнено. На SMS-команди це не впливає.\n\nОсновний телефон і далі вивантажує всі дані в Nightscout, разом з ГК. Якщо він отримує ГК з Nightscout, він і далі бере ГК звідти.\n\nЩоб завантажити історію на новий основний телефон, використайте повну синхронізацію (Full sync) в NSClient. Повна синхронізація бере все, що є в Nightscout, разом з профілями.\n\nДистанційне керування з клієнтів потребує робочого зʼєднання WebSocket з Nightscout на основному телефоні та на спарених клієнтах. Простий режим завжди вмикає захищений режим. Щоб вимкнути його, вийдіть з простого режиму і вимкніть керування клієнтами на основному телефоні.</string>
     <string name="scene_lock_reason_master_offline">Основний пристрій відключено</string>
     <string name="scene_lock_reason_control_disabled">Віддалене керування вимкнено</string>
     <string name="scene_lock_reason_scene_active">Спочатку зупиніть активну сцену</string>
