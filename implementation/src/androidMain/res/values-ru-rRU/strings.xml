@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="executing_right_now">Команда выполняется</string>
+    <string name="smb_being_delivered">Сейчас подается SMB. Повторите попытку, когда подача закончится.</string>
+    <string name="basal_value_below_minimum">значение базала ниже минимума. профиль не создан!</string>
+    <string name="concentration_change_failed_title">Ошибка замены инсулина</string>
+    <string name="concentration_change_failed">Новый инсулин в помпе, но AAPS не смог записать в нее профиль. Помпа подает неправильное количество инсулина. Сейчас же отключите или снимите помпу, проверьте ГК и при необходимости введите инсулин другим способом. Подключайте помпу снова только после того, как профиль будет записан.</string>
+    <string name="concentration_change_pending">Профиль с новым инсулином еще не записан в помпу. Пока он не записан, инсулин подать нельзя.</string>
+    <string name="profile_set_ok_rounded" comment="%1$s=insulin per day the pump gives, %2$s=insulin per day in the profile. Example: 10.00 U, 10.12 U">Базальный профиль в помпе обновлен. Помпа округляет базал до своего шага: она подает %1$s в сутки вместо %2$s.</string>
+    <string name="basal_reported_far_from_profile">Помпа сообщает базал, сильно отличающийся от профиля. AAPS сохраняет базал профиля. Проверьте базальные скорости в помпе.</string>
+    <!--       Stats -->
+    <string name="carbs_short" comment="max 6 characters">Угли</string>
+    <!--    PumpStatusGenerator-->
+    <string name="short_status_last_connection">Пред соед: %1$d мин. наз</string>
+    <string name="short_status_last_bolus">ПредБолюс: %1$s ед. @ %2$s</string>
+    <string name="short_status_temp_basal">ВремБаз %1$s</string>
+    <string name="short_status_battery">Бат: %1$d%%</string>
+    <string name="short_status_not_initialized">Помпа не иниц</string>
+    <!--    Permissions-->
+    <string name="permission_battery_title">Оптимизация батареи</string>
+    <string name="permission_battery_description">Приложение нужно исключить из оптимизации батареи, чтобы оно надежно работало в фоне</string>
+    <string name="permission_directory_title">Папка AAPS</string>
+    <string name="permission_directory_description">Выберите папку для настроек приложения и файлов журналов</string>
+    <string name="permission_notifications_title">Уведомления</string>
+    <string name="permission_notifications_description">Нужно для показа оповещений, сигналов тревоги и обновлений статуса помпы</string>
+    <string name="permission_schedule_exact_alarm_title">Будильники и напоминания</string>
+    <string name="permission_schedule_exact_alarm_description">Нужно, чтобы сигналы тревоги могли включать экран, когда AAPS работает в фоне, и чтобы напоминания срабатывали вовремя</string>
+    <!--    Notification channels, shown in the Android settings-->
+    <string name="alarm_channel_group">Сигналы тревоги AAPS</string>
+    <string name="alarm_channel_standard">Обычный сигнал тревоги</string>
+    <string name="alarm_channel_bolus_error">Ошибка болюса</string>
+    <string name="alarm_channel_error">Общая ошибка</string>
+    <string name="alarm_channel_urgent">Срочный сигнал тревоги</string>
+    <string name="alarm_channel_eat_reminder">Пора поесть</string>
+    <string name="alarm_channel_override_dnd" comment="%1$s=alarm channel name. Example: Urgent alarm (override Do Not Disturb)">%1$s (игнорирует режим «Не беспокоить»)</string>
+    <string name="alarm_channel_respects_dnd" comment="%1$s=alarm channel name. Example: Urgent alarm (respects Do Not Disturb)">%1$s (учитывает режим «Не беспокоить»)</string>
+    <string name="alarm_channel_silent_urgent">Срочный сигнал тревоги (нарастающая громкость)</string>
+    <string name="alarm_channel_silent">Сигнал тревоги (нарастающая громкость)</string>
+    <string name="alarm_channel_silent_description">Используется, когда включено «Постепенно увеличивать громкость уведомлений». Звук воспроизводит экран сигнала тревоги.</string>
+    <string name="ongoing_channel_name">Текущий статус</string>
+    <string name="eat_reminder_channel">Отсчет до приема пищи</string>
+    <string name="eat_reminder_channel_description">Показывает, сколько времени осталось до приема пищи. Без звука; в конце звучит сигнал тревоги.</string>
+    <string name="notifications_channel_name">Уведомления AAPS</string>
+    <!--       ConcentrationHelper / DecimalFormatter-->
+    <string name="bolus_with_volume">%1$s\u00a0ед (%2$.1f\u00a0мкл)</string>
+    <string name="insulin_concentration">U%1$d</string>
+    <string name="concentration_format">%1$s (%2$s)</string>
+    <string name="concentration_tbr_format">%1$s @%2$s %3$d/%4$d\'</string>
+    <string name="concentration_ago_format">%1$s @%2$s (%3$d\')</string>
+    <string name="concentration_etbr_format">E %1$s @%2$s %3$d/%4$d\'</string>
+    <string name="concentration_delivered_format">%1$s/%2$s</string>
+    <string name="pump_base_basal_rate_cu_dynamic">%1$s\u00a0CU/ч</string>
+    <!-- Maintenance strings (moved from plugins/configuration) -->
+    <string name="exported_to_cloud">Настройки успешно экспортированы в облачное хранилище</string>
+    <string name="export_to_cloud_failed">Не удалось экспортировать в облачное хранилище</string>
+    <string name="csv_uploaded_to_cloud">Записи пользователя успешно загружены в облачное хранилище в формате CSV</string>
+    <string name="exported">Настройки экспортированы</string>
+    <string name="exported_failed">Не удалось экспортировать настройки!</string>
+    <string name="filenotfound">Файл не найден</string>
+    <string name="ue_exported">Записи пользователя экспортированы</string>
+    <string name="exported_ago" comment="at placeholder we add pluralized number of hours/minutes">экспортировано %1$s назад</string>
+    <string name="exported_at" comment="at placeholder we add export date">экспортировано в %1$s</string>
+    <string name="exported_less_than_hour_ago">экспортировано менее часа назад</string>
+    <string name="metadata_warning_different_flavour">Параметры были созданы с другим вариантом AAPS (%1$s) в то время как у вас: %2$s.\n\nНекоторые параметры могут отсутствать или быть недопустимы-после импорта проверьте и обновите параметры.</string>
+    <string name="metadata_warning_different_device">Параметры созданы на другом устройстве. Это нормально, если вы импортируете из старого/другого телефона, но убедитесь, что импортированные параметры - верные!</string>
+    <string name="metadata_warning_old_export">Импортируемым настройкам уже %1$s дн.! Возможно, у вас есть более свежие настройки или вы выбрали не тот файл? Не забывайте регулярно экспортировать настройки!</string>
+    <string name="metadata_warning_date_format">Недопустимый формат даты и времени!</string>
+    <string name="metadata_warning_different_version">Параметры из другой вспомогательной версии приложения. Если импортируете после обновления, это нормально но после импорта проверьте, все ли предпочтения по-прежнему верны!</string>
+    <string name="metadata_urgent_different_version">Параметры из другой основной версии приложения. Основные версии существенно различаются и могут иметь несовместимые настройки! После импорта убедитесь, что параметры все еще верны!</string>
+    <string name="prefdecrypt_settings_tampered">Файл параметров несанкционированно изменен</string>
+    <string name="prefdecrypt_settings_secure">Файл настроек безопасен</string>
+    <string name="prefdecrypt_settings_unencrypted">Применяется незащищенный, незашифрованный формат параметров</string>
+    <string name="prefdecrypt_wrong_json">Ошибка формата JSON, отсутствует обязательное поле (формат, содержимое, метаданные или защита)</string>
+    <string name="prefdecrypt_wrong_password">Ошибка расшифровки, указанный пароль не может расшифровать файл</string>
+    <string name="prefdecrypt_issue_missing_file_hash">Отсутствует контрольная сумма файла (хэш), не удалось проверить подлинность параметров!</string>
+    <string name="prefdecrypt_issue_modified">Файл был изменен после экспорта!</string>
+    <string name="prefdecrypt_issue_parsing">Ошибка расшифровки, не удалось проанализировать настройки!</string>
+    <string name="prefdecrypt_issue_wrong_pass">Ошибка расшифровки, указан недопустимый пароль или файл параметров изменен! Возможно, импортированный файл был экспортирован с использованием другого главного пароля.</string>
+    <string name="prefdecrypt_issue_wrong_format">Отсутствует конфигурация шифрования, формат параметров недопустим!</string>
+    <string name="prefdecrypt_issue_wrong_algorithm">Неподдерживаемый или не прописанный алгоритм шифрования!</string>
+    <string name="metadata_label_format">Формат файла</string>
+    <string name="metadata_label_created_at">Дата создания</string>
+    <string name="metadata_label_aaps_version">Версия AAPS</string>
+    <string name="metadata_label_aaps_flavour">Версия сборки</string>
+    <string name="metadata_label_device_name">Имя пациента экспортируемого устройства</string>
+    <string name="metadata_label_device_model">Модель экспортируемого устройства</string>
+    <string name="metadata_label_encryption">Шифрование файла</string>
+    <string name="metadata_format_new">Новый зашифрованный формат</string>
+    <string name="metadata_format_other">Неизвестный формат экспорта</string>
+    <string name="error_accessing_filesystem_select_aaps_directory_properly">Ошибка доступа к файловой системе. Выберите каталог AAPS правильно.</string>
+    <string name="storage_google_drive">Диск Google</string>
+    <string name="backup_to_google_drive">Резервное копирование на Google Диск</string>
+    <string name="csv_upload_failed">Не удалось загрузить файл CSV пользователя в облачное хранилище</string>
+    <string name="csv_upload_error">Произошла ошибка при загрузке CSV в облако</string>
+    <string name="uploading_to_cloud">Загрузка в облако...</string>
+    <string name="cloud_directory_path">Облачная директория: %1$s</string>
+    <string name="google_drive_token_refresh_failed">Не удалось обновить токен доступа Google Drive</string>
+    <string name="google_drive_token_refresh_error">Не удалось обновить токен доступа Google Drive: %1$s</string>
+    <string name="google_drive_connection_test_failed">Проверка соединения с Google Drive не состоялась</string>
+    <string name="google_drive_connect_error">Не удалось подключиться к Google Drive: %1$s</string>
+    <string name="google_drive_list_folders_failed">Не удалось получить список папок Google Drive</string>
+    <string name="google_drive_list_folders_error">Ошибка отображения папок: %1$s</string>
+    <string name="google_drive_upload_no_id">Загрузка завершена, но не вернулся идентификатор</string>
+    <string name="google_drive_upload_verify_failed">Ошибка подтверждения загрузки</string>
+    <string name="google_drive_upload_failed">Загрузка не состоялась: %1$s</string>
+    <string name="google_drive_upload_error">Ошибка загрузки файла: %1$s</string>
+    <string name="google_drive_folder_access_error">Невозможно создать или получить доступ к папке назначения: %1$s</string>
+    <string name="google_drive_list_settings_failed">Не удалось отобразить файлы настроек</string>
+    <string name="google_drive_list_settings_error">Ошибка при отображении файлов настроек: %1$s</string>
+    <string name="google_drive_download_failed">Не удалось скачать файл</string>
+    <string name="google_drive_download_error">Ошибка скачивания файла: %1$s</string>
+    <string name="google_drive_authorized">Google Drive авторизован</string>
+    <string name="google_drive_reauth_required">Очистите настройки и повторно авторизуйте Google Drive</string>
+</resources>

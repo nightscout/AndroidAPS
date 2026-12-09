@@ -1,10 +1,9 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
-import dagger.android.AndroidInjector
-import dagger.android.HasAndroidInjector
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -12,14 +11,13 @@ class AppConfirmSettingResponsePacketTest : TestBaseWithProfile() {
 
     private lateinit var diaconnG8Pump: DiaconnG8Pump
 
-    private val packetInjector = HasAndroidInjector {
-        AndroidInjector {
-            if (it is AppConfirmSettingResponsePacket) {
+    private val packetInjector = MetroMemberInjector {
+        if (it is AppConfirmSettingResponsePacket) {
                 it.aapsLogger = aapsLogger
                 it.dateUtil = dateUtil
                 it.diaconnG8Pump = diaconnG8Pump
-            }
         }
+        true
     }
 
     @BeforeEach
@@ -41,34 +39,23 @@ class AppConfirmSettingResponsePacketTest : TestBaseWithProfile() {
         assertThat(packet.result).isEqualTo(0)
     }
 
+    // The service waits on this: a confirm the pump took.
     @Test
-    fun handleMessageShouldSetReadyToBolusOnBolusConfirm() {
-        // Given
-        val packet = AppConfirmSettingResponsePacket(packetInjector)
-        diaconnG8Pump.bolusConfirmMessage = 0x07.toByte()
-        val data = createValidPacket(result = 0)
+    fun aTakenConfirmIsKeptForTheService() {
+        AppConfirmSettingResponsePacket(packetInjector).handleMessage(createValidPacket(result = 0))
 
-        // When
-        packet.handleMessage(data)
-
-        // Then
-        assertThat(packet.failed).isFalse()
-        assertThat(diaconnG8Pump.isReadyToBolus).isTrue()
+        assertThat(diaconnG8Pump.confirmResult).isEqualTo(0)
     }
 
+    // A refused confirm is kept too: the setting did not take effect, so the command failed.
     @Test
-    fun handleMessageShouldNotSetReadyToBolusOnNonBolusConfirm() {
-        // Given
+    fun aRefusedConfirmIsKeptForTheService() {
         val packet = AppConfirmSettingResponsePacket(packetInjector)
-        diaconnG8Pump.bolusConfirmMessage = 0x05.toByte()
-        val data = createValidPacket(result = 0)
 
-        // When
-        packet.handleMessage(data)
+        packet.handleMessage(createValidPacket(result = 10))
 
-        // Then
-        assertThat(packet.failed).isFalse()
-        assertThat(diaconnG8Pump.isReadyToBolus).isFalse()
+        assertThat(packet.failed).isTrue()
+        assertThat(diaconnG8Pump.confirmResult).isEqualTo(10)
     }
 
     @Test

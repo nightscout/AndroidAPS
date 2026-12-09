@@ -8,34 +8,40 @@ import android.os.SystemClock
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.di.MetroMemberInjector
+import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.Notification
+import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpInsulin
+import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.queue.Callback
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventAppExit
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
-import app.aaps.core.interfaces.rx.events.EventOverviewBolusProgress
-import app.aaps.core.interfaces.rx.events.EventPreferenceChange
-import app.aaps.core.interfaces.rx.events.EventProfileSwitchChanged
+import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.DiaconnTempBasalSync
 import app.aaps.pump.diaconn.R
 import app.aaps.pump.diaconn.api.DiaconnApiService
 import app.aaps.pump.diaconn.api.DiaconnLogUploader
@@ -74,44 +80,52 @@ import app.aaps.pump.diaconn.packet.TempBasalSettingPacket
 import app.aaps.pump.diaconn.packet.TimeInquirePacket
 import app.aaps.pump.diaconn.packet.TimeSettingPacket
 import app.aaps.pump.diaconn.pumplog.PumpLogUtil
-import dagger.android.DaggerService
-import dagger.android.HasAndroidInjector
-import io.reactivex.rxjava3.disposables.CompositeDisposable
-import io.reactivex.rxjava3.kotlin.plusAssign
-import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Provider
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
-class DiaconnG8Service : DaggerService() {
+/**
+ * Android service that runs the Diaconn G8 commands over [BLECommonService]: status and history read, bolus, temp
+ * basal, extended bolus, basal profile and user settings.
+ */
+class DiaconnG8Service : MetroService() {
 
-    @Inject lateinit var injector: HasAndroidInjector
+    @Inject lateinit var injector: MetroMemberInjector
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var preferences: Preferences
+    @Inject lateinit var config: Config
     @Inject lateinit var rh: ResourceHelper
-    @Inject lateinit var profileFunction: ProfileFunction
     @Inject lateinit var commandQueue: CommandQueue
     @Inject lateinit var context: Context
     @Inject lateinit var diaconnG8Plugin: DiaconnG8Plugin
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var activePlugin: ActivePlugin
     @Inject lateinit var bleCommonService: BLECommonService
-    @Inject lateinit var fabricPrivacy: FabricPrivacy
     @Inject lateinit var pumpSync: PumpSync
     @Inject lateinit var dateUtil: DateUtil
-    @Inject lateinit var aapsSchedulers: AapsSchedulers
     @Inject lateinit var diaconnLogUploader: DiaconnLogUploader
     @Inject lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
     @Inject lateinit var uiInteraction: UiInteraction
-    @Inject lateinit var pumpEnactResultProvider: Provider<PumpEnactResult>
+    @Inject lateinit var notificationManager: NotificationManager
+    @Inject lateinit var pumpEnactResultProvider: () -> PumpEnactResult
+    @Inject lateinit var ch: ConcentrationHelper
+    @Inject lateinit var bolusProgressData: BolusProgressData
 
-    private val disposable = CompositeDisposable()
+    private var scope: CoroutineScope? = null
     private val mBinder: IBinder = LocalBinder()
     private var lastApproachingDailyLimit: Long = 0
 
@@ -119,20 +133,18 @@ class DiaconnG8Service : DaggerService() {
 
     override fun onCreate() {
         super.onCreate()
-        disposable += rxBus
-            .toObservable(EventAppExit::class.java)
-            .observeOn(aapsSchedulers.io)
-            .subscribe({ stopSelf() }, fabricPrivacy::logException)
-        disposable += rxBus
-            .toObservable(EventPreferenceChange::class.java)
-            .observeOn(aapsSchedulers.io)
-            .subscribe({
-                           if (it.isChanged(DiaconnIntKey.BolusSpeed.key)) {
-                               diaconnG8Pump.bolusSpeed = preferences.get(DiaconnIntKey.BolusSpeed)
-                               diaconnG8Pump.speed = preferences.get(DiaconnIntKey.BolusSpeed)
-                               updateBolusSpeedInPump = true
-                           }
-                       }, fabricPrivacy::logException)
+        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        scope = newScope
+        // Same scope as the preference observer below: IO, like the io scheduler used before, and
+        // cancelled in onDestroy like the CompositeDisposable was cleared. UNDISPATCHED because
+        // RxBus has no replay, so a scheduled collector could miss an exit sent before it starts.
+        rxBus.toFlow(EventAppExit::class)
+            .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { stopSelf() }
+        preferences.observe(DiaconnIntKey.BolusSpeed).drop(1).onEach {
+            diaconnG8Pump.bolusSpeed = preferences.get(DiaconnIntKey.BolusSpeed)
+            diaconnG8Pump.speed = preferences.get(DiaconnIntKey.BolusSpeed)
+            updateBolusSpeedInPump = true
+        }.launchIn(newScope)
     }
 
     inner class LocalBinder : Binder() {
@@ -150,7 +162,8 @@ class DiaconnG8Service : DaggerService() {
     }
 
     override fun onDestroy() {
-        disposable.clear()
+        scope?.cancel()
+        scope = null
         super.onDestroy()
     }
 
@@ -180,7 +193,8 @@ class DiaconnG8Service : DaggerService() {
         bleCommonService.sendMessage(message, 5000)
     }
 
-    fun readPumpStatus() {
+    /** Reads the pump status and settings, checks the pump clock and sets it when needed, then reads the pump history. */
+    suspend fun readPumpStatus() {
         try {
             val pump = activePlugin.activePump
             rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
@@ -201,20 +215,21 @@ class DiaconnG8Service : DaggerService() {
 
             diaconnG8Pump.lastConnection = System.currentTimeMillis()
 
-            val profile = profileFunction.getProfile()
+            val profile = pumpSync.expectedPumpState().profile
             if (profile != null && abs(diaconnG8Pump.baseAmount - profile.getBasal()) >= pump.pumpDescription.basalStep) {
                 rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumpsettings)))
 
-                if (!pump.isThisProfileSet(profile) && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)) {
-                    rxBus.send(EventProfileSwitchChanged())
+                if (!diaconnG8Plugin.isThisProfileSet(profile) && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)) {
+                    rxBus.send(EventProfileChangeRequested())
                 }
             }
 
-            // 시간 설정
+            // time setting
             rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingpumptime)))
+            // A clock read now, not the one of the main info: each message since then moved it further off.
+            diaconnG8Pump.clearPumpClock()
             sendMessage(TimeInquirePacket(injector))
-            var timeDiff = (diaconnG8Pump.getPumpTime() - System.currentTimeMillis()) / 1000L
-            if (diaconnG8Pump.getPumpTime() == 0L) {
+            if (diaconnG8Pump.getPumpTime() == 0L && !diaconnG8Pump.pumpClockImpossible) {
                 // initial handshake was not successful
                 // de-initialize pump
                 diaconnG8Pump.reset()
@@ -222,50 +237,71 @@ class DiaconnG8Service : DaggerService() {
                 rxBus.send(EventInitializationChanged())
                 return
             }
-            aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds")
-            // phone timezone
-            val tz = DateTimeZone.getDefault()
-            val instant = DateTime.now().millis
-            val offsetInMilliseconds = tz.getOffset(instant).toLong()
-            val offset = TimeUnit.MILLISECONDS.toHours(offsetInMilliseconds).toInt()
-            if (timeDiff > 0 || abs(timeDiff) > 60) {
-                if (abs(timeDiff) > 60 * 60 * 1.5) {
-                    aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds - large difference")
-                    //If time-diff is very large, warn user until we can synchronize history readings properly
-                    uiInteraction.runAlarm(rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), app.aaps.core.ui.R.raw.error)
+            // Null: the pump has no real time, as a clock never set that showed 00:70. Then there is no time to keep.
+            val timeDiff = diaconnG8Pump.pumpClockOffsetSeconds()
+            aapsLogger.debug(LTag.PUMPCOMM, if (timeDiff == null) "The pump has no real time" else "Pump time difference: $timeDiff seconds")
+            if (timeDiff != null && abs(timeDiff) > 60 * 60 * 1.5) {
+                aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds - large difference")
+                //If time-diff is very large, warn user until we can synchronize history readings properly
+                uiInteraction.runAlarm(rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), AlarmSound.ERROR)
 
-                    //de-initialize pump
-                    diaconnG8Pump.reset()
-                    rxBus.send(EventDiaconnG8NewStatus())
-                    rxBus.send(EventInitializationChanged())
-                    return
-                } else {
+                //de-initialize pump
+                diaconnG8Pump.reset()
+                rxBus.send(EventDiaconnG8NewStatus())
+                rxBus.send(EventInitializationChanged())
+                return
+            }
+            if ((timeDiff == null || timeDiff > 0 || abs(timeDiff) > 60) && !diaconnG8Pump.isTempBasalInProgress) {
+                val msgPacket = TimeSettingPacket(injector, dateUtil.now())
+                sendMessage(msgPacket)
 
-                    if (!diaconnG8Pump.isTempBasalInProgress) {
-                        val msgPacket = TimeSettingPacket(injector, dateUtil.now(), offset)
-                        sendMessage(msgPacket)
+                // otp process. With no answer the clock read below tells whether it was set.
+                if (processConfirm(msgPacket.msgType) == Confirm.NOT_DONE) return
 
-                        // otp process
-                        if (!processConfirm(msgPacket.msgType)) return
-
-                        timeDiff = (diaconnG8Pump.getPumpTime() - System.currentTimeMillis()) / 1000L
-                        aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference: $timeDiff seconds")
-                    }
-                }
+                diaconnG8Pump.clearPumpClock()
+                sendMessage(TimeInquirePacket(injector))
+                aapsLogger.debug(LTag.PUMPCOMM, "Pump time difference after setting it: ${diaconnG8Pump.pumpClockOffsetSeconds()} seconds")
+            }
+            if (diaconnG8Pump.getPumpTime() == 0L) {
+                // Still no real time on the pump: it was not set while a temp basal ran. The pump history would get wrong
+                // times, so the user is told, as for a clock far off. With no answer to the clock read, it is only tried
+                // again at the next connection.
+                if (diaconnG8Pump.pumpClockImpossible)
+                    uiInteraction.runAlarm(rh.gs(R.string.largetimediff), rh.gs(R.string.largetimedifftitle), AlarmSound.ERROR)
+                diaconnG8Pump.reset()
+                rxBus.send(EventDiaconnG8NewStatus())
+                rxBus.send(EventInitializationChanged())
+                return
             }
             loadHistory()
+            // The pump history gives the exact times of a stop of the insulin on the pump. The status (1 = stopped) ends or
+            // starts what the history did not give, as for Dana.
+            PumpSuspendSync.followStatus(pumpSync, aapsLogger, diaconnG8Pump.basePauseStatus == 1, dateUtil.now(), PumpType.DIACONN_G8, diaconnG8Pump.serialNo.toString())
             // Sync TBR/EB state directly from pump response fields instead of pumpSync.expectedPumpState()
             // This prevents timing issues where pumpSync DB may not be updated yet
             diaconnG8Pump.syncTempBasalFromPump()
             diaconnG8Pump.syncExtendedBolusFromPump()
+            // The temp basal the pump runs against the one AAPS has, while the pump gives insulin.
+            if (diaconnG8Pump.basePauseStatus != 1)
+                DiaconnTempBasalSync.followStatus(
+                    pumpSync = pumpSync,
+                    aapsLogger = aapsLogger,
+                    pumpRuns = diaconnG8Pump.isTempBasalInProgress,
+                    pumpStart = diaconnG8Pump.tempBasalStart,
+                    pumpEnd = diaconnG8Pump.tempBasalStart + diaconnG8Pump.tempBasalDuration,
+                    rate = diaconnG8Pump.tempBasalAbsoluteRate,
+                    notBefore = diaconnG8Pump.lastPumpRestart,
+                    now = dateUtil.now(),
+                    serial = diaconnG8Pump.serialNo.toString()
+                )
             rxBus.send(EventDiaconnG8NewStatus())
             rxBus.send(EventInitializationChanged())
-            if (diaconnG8Pump.dailyTotalUnits > diaconnG8Pump.maxDailyTotalUnits * Constants.dailyLimitWarning) {
+            if (diaconnG8Pump.dailyTotalUnits > diaconnG8Pump.maxDailyTotalUnits * Constants.DAILY_RESERVOIR_LIMIT_WARNING) {
                 aapsLogger.debug(LTag.PUMPCOMM, "Approaching daily limit: " + diaconnG8Pump.dailyTotalUnits + "/" + diaconnG8Pump.maxDailyTotalUnits)
                 if (System.currentTimeMillis() > lastApproachingDailyLimit + 30 * 60 * 1000) {
-                    uiInteraction.addNotification(Notification.APPROACHING_DAILY_LIMIT, rh.gs(R.string.approachingdailylimit), Notification.URGENT)
+                    notificationManager.post(NotificationId.APPROACHING_DAILY_LIMIT, TextRef.AndroidRes(R.string.approachingdailylimit))
                     pumpSync.insertAnnouncement(
-                        rh.gs(R.string.approachingdailylimit) + ": " + diaconnG8Pump.dailyTotalUnits + "/" + diaconnG8Pump.maxDailyTotalUnits + "U",
+                        rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.approachingdailylimit), rh.gs(app.aaps.core.interfaces.R.string.values_with_slash, diaconnG8Pump.dailyTotalUnits.toString(), rh.gs(app.aaps.core.ui.R.string.units_format_insulin_int, diaconnG8Pump.maxDailyTotalUnits))),
                         null,
                         PumpType.DIACONN_G8,
                         diaconnG8Pump.serialNo.toString()
@@ -279,19 +315,25 @@ class DiaconnG8Service : DaggerService() {
         aapsLogger.debug(LTag.PUMPCOMM, "Pump status loaded")
     }
 
+    /**
+     * Reads the pump logs that are newer than the last log the app has stored. When the user turned it on, it also
+     * uploads the pump logs to the Diaconn cloud.
+     */
     fun loadHistory(): PumpEnactResult {
         if (!diaconnG8Plugin.isInitialized()) {
-            val result = pumpEnactResultProvider.get().success(false)
+            val result = pumpEnactResultProvider().success(false)
             result.comment = "pump not initialized"
             return result
         }
-        sendMessage(LogStatusInquirePacket(injector))
+        val result = pumpEnactResultProvider()
+        val logStatus = LogStatusInquirePacket(injector)
+        sendMessage(logStatus)
+        if (!logStatus.isReceived) return result.success(false).comment("no answer to the log status")
         // pump version check
         if (diaconnG8Pump.isPumpVersionGe2_63) {
             sendMessage(IncarnationInquirePacket(injector))
         }
 
-        val result = pumpEnactResultProvider.get()
         var apsLastLogNum = 9999
         var apsWrappingCount = -1
         // get saved last log info
@@ -334,22 +376,31 @@ class DiaconnG8Service : DaggerService() {
 
         // pump log loop size
         val pumpLogPageSize = 11
-        val (start, end, loopSize) = getLogLoopCount(apsLastLogNum, apsWrappingCount, pumpLastNum, pumpWrappingCount)
-        aapsLogger.debug(LTag.PUMPCOMM, "loopinfo start : $start, end : $end, loopSize : $loopSize")
+        val ranges = logRanges(apsLastLogNum, apsWrappingCount, pumpLastNum, pumpWrappingCount)
+        aapsLogger.debug(LTag.PUMPCOMM, "log ranges to read: $ranges")
         // log sync start!
-        if (loopSize > 0) {
-            for (i in 0 until loopSize) {
-                val startLogNo: Int = start + i * pumpLogPageSize
+        // A read that finds nothing new is a good read too. It failed, so the daily totals of a pump with no new record failed.
+        // A page with no answer ends the read: the next read starts after the last stored record, so a later page read now
+        // would skip the lost one for good.
+        var allPagesRead = true
+        pages@ for ((start, end) in ranges) {
+            for (startLogNo in start until end step pumpLogPageSize) {
                 val endLogNo: Int = startLogNo + min(end - startLogNo, pumpLogPageSize)
                 aapsLogger.debug(LTag.PUMPCOMM, "pumplog request : $startLogNo ~ $endLogNo")
                 val msg = BigLogInquirePacket(injector, startLogNo, endLogNo, 100)
                 sendMessage(msg, 2000)
+                if (!msg.isReceived) {
+                    aapsLogger.debug(LTag.PUMPCOMM, "no answer to the log page $startLogNo ~ $endLogNo, the read ends")
+                    allPagesRead = false
+                    break@pages
+                }
             }
-            result.success(true)
-            diaconnG8Pump.lastConnection = System.currentTimeMillis()
         }
+        result.success(allPagesRead)
+        if (allPagesRead) diaconnG8Pump.lastConnection = System.currentTimeMillis()
         // upload pump log to Diaconn Cloud
-        if (preferences.get(DiaconnBooleanKey.SendLogsToCloud)) {
+        // Never from the emulator: it sent the log of an emulated pump to the Diaconn cloud, under the identity of a real one.
+        if (preferences.get(DiaconnBooleanKey.SendLogsToCloud) && !config.isEnabled(ExternalOptions.EMULATE_DIACONN)) {
             SystemClock.sleep(1000)
             try {
                 // getting last uploaded log number
@@ -367,7 +418,7 @@ class DiaconnG8Service : DaggerService() {
                     }
                     aapsLogger.debug(LTag.PUMPCOMM, "platformLogNo: $platformLogNo, platformWrappingCount: $platformWrappingCount")
 
-                    // 페이지 사이즈로 처리할 때 루핑 횟수 계산
+                    // number of loops when the logs are read one page at a time
                     val (platformStart, platformEnd, platformLoopSize) = getCloudLogLoopCount(platformLastNo.toInt(), platformLogNo, platformWrappingCount, pumpLastNum, pumpWrappingCount)
                     if (platformLoopSize > 0) {
                         diaconnG8Pump.isPlatformUploadStarted = true
@@ -375,7 +426,7 @@ class DiaconnG8Service : DaggerService() {
                             if (diaconnG8Pump.isPumpLogUploadFailed) {
                                 break
                             }
-                            rxBus.send(EventPumpStatusChanged("클라우드동기화 진행 중 : $i / $platformLoopSize"))
+                            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.diaconn_g8_cloud_sync_progress, i, platformLoopSize)))
                             val startLogNo: Int = platformStart + i * pumpLogPageSize
                             val endLogNo: Int = startLogNo + min(platformEnd - startLogNo, pumpLogPageSize)
                             val msg = BigLogInquirePacket(injector, startLogNo, endLogNo, 100)
@@ -393,26 +444,9 @@ class DiaconnG8Service : DaggerService() {
         return result
     }
 
-    private fun getLogLoopCount(lastLogNum: Int, wrappingCount: Int, pumpLastNum: Int, pumpWrappingCount: Int): Triple<Int, Int, Int> {
-        val start: Int// log sync start number
-        val end: Int // log sync end number1311
-        aapsLogger.debug(LTag.PUMPCOMM, "lastLogNum : $lastLogNum, wrappingCount : $wrappingCount , pumpLastNum: $pumpLastNum, pumpWrappingCount : $pumpWrappingCount")
-
-        if (pumpWrappingCount > wrappingCount) {
-            start = (lastLogNum + 1)
-            end = 10000
-        } else {
-            start = (lastLogNum + 1)
-            end = pumpLastNum
-        }
-        val size = ceil((end - start) / 11.0).toInt()
-        //
-        return Triple(start, end, size)
-    }
-
     private fun getCloudLogLoopCount(platformLastNo: Int, platformPumpLogNum: Int, wrappingCount: Int, pumpLastNum: Int, pumpWrappingCount: Int): Triple<Int, Int, Int> {
         val start: Int// log sync start number
-        val end: Int // log sync end number1311
+        val end: Int // log sync end number
         aapsLogger.debug(
             LTag.PUMPCOMM,
             "platformLastNo: $platformLastNo, PlatformPumpLogNum : $platformPumpLogNum, wrappingCount : $wrappingCount , pumpLastNum: $pumpLastNum, pumpWrappingCount :$pumpWrappingCount"
@@ -425,7 +459,7 @@ class DiaconnG8Service : DaggerService() {
             start = (platformPumpLogNum + 1)
             end = 10000
         } else if (pumpWrappingCount > wrappingCount && platformPumpLogNum >= 9999) {
-            start = 0 // 처음부터 시작
+            start = 0 // start from the beginning
             end = pumpLastNum
         } else {
             start = (platformPumpLogNum + 1)
@@ -437,41 +471,47 @@ class DiaconnG8Service : DaggerService() {
     }
 
     fun setUserSettings(): PumpEnactResult {
-        val result = pumpEnactResultProvider.get()
+        val result = pumpEnactResultProvider()
 
-        val msg: DiaconnG8Packet = when (diaconnG8Pump.setUserOptionType) {
-            DiaconnG8Pump.ALARM       -> SoundSettingPacket(injector, diaconnG8Pump.beepAndAlarm, diaconnG8Pump.alarmIntensity)
-            DiaconnG8Pump.LCD         -> DisplayTimeoutSettingPacket(injector, diaconnG8Pump.lcdOnTimeSec)
-            DiaconnG8Pump.LANG        -> LanguageSettingPacket(injector, diaconnG8Pump.selectedLanguage)
-            DiaconnG8Pump.BOLUS_SPEED -> BolusSpeedSettingPacket(injector, diaconnG8Pump.bolusSpeed)
-            else                      -> null
+        val option = diaconnG8Pump.userOptionToSet ?: return result.success(false)
+        val msg: DiaconnG8Packet = when (option.kind) {
+            DiaconnG8Pump.ALARM -> SoundSettingPacket(injector, option.value, option.second)
+            DiaconnG8Pump.LCD   -> DisplayTimeoutSettingPacket(injector, option.value)
+            DiaconnG8Pump.LANG  -> LanguageSettingPacket(injector, option.value)
+            else                -> null
         } ?: return result.success(false)
 
         sendMessage(msg)
-        // pump confirm
-        if (diaconnG8Pump.otpNumber == 0) {
-            aapsLogger.error(LTag.PUMPCOMM, "otp is not received yet")
-            result.success(false)
-            result.comment("")
-            return result
+        // It looked at the confirmation code at once, before the pump could send it, and reported a setting done whatever
+        // the pump answered to its confirm.
+        val done = processConfirm(msg.msgType) == Confirm.DONE
+        if (done) {
+            diaconnG8Pump.userOptionToSet = null
+            // The pump has it now: the screen shows it before the next status read reads it.
+            when (option.kind) {
+                DiaconnG8Pump.ALARM -> {
+                    diaconnG8Pump.beepAndAlarm = option.value
+                    diaconnG8Pump.alarmIntensity = option.second
+                }
+
+                DiaconnG8Pump.LCD   -> diaconnG8Pump.lcdOnTimeSec = option.value
+                DiaconnG8Pump.LANG  -> diaconnG8Pump.selectedLanguage = option.value
+            }
         }
-        sendMessage(AppConfirmSettingPacket(injector, msg.msgType, diaconnG8Pump.otpNumber))
-        diaconnG8Pump.otpNumber = 0
-        SystemClock.sleep(100)
-        return result.success(true)
+        return result.success(done)
     }
 
     fun bolus(detailedBolusInfo: DetailedBolusInfo): Boolean {
         if (!isConnected) return false
-        if (BolusProgressData.stopPressed) return false
+        if (bolusProgressData.isStopPressed) return false
         rxBus.send(EventPumpStatusChanged(rh.gs(R.string.startingbolus)))
 
         // aps speed check
         if (updateBolusSpeedInPump) {
             val msg = BolusSpeedSettingPacket(injector, preferences.get(DiaconnIntKey.BolusSpeed))
             sendMessage(msg)
-            sendMessage(AppConfirmSettingPacket(injector, msg.msgType, diaconnG8Pump.otpNumber))
-            diaconnG8Pump.otpNumber = 0
+            // The speed the pump runs is read below, so a speed it did not take only makes the progress less exact.
+            processConfirm(msg.msgType)
             updateBolusSpeedInPump = false
         }
 
@@ -479,34 +519,24 @@ class DiaconnG8Service : DaggerService() {
         // pump bolus speed inquire
         sendMessage(BolusSpeedInquirePacket(injector))
         diaconnG8Pump.bolusDone = false
+        diaconnG8Pump.bolusGivenInFull = false
         diaconnG8Pump.bolusingDetailedBolusInfo = detailedBolusInfo
         diaconnG8Pump.bolusStopped = false
         diaconnG8Pump.bolusStopForced = false
         diaconnG8Pump.bolusProgressLastTimeStamp = dateUtil.now()
-        val start = InjectionSnackSettingPacket(injector, (insulin * 100).toInt())
+        val start = InjectionSnackSettingPacket(injector, hundredths(insulin))
         val bolusStart = System.currentTimeMillis()
         if (insulin > 0) {
             if (!diaconnG8Pump.bolusStopped) {
                 sendMessage(start, 100)
-                // otp process
-                if (!processConfirm(start.msgType)) return false
+                // With no answer to the confirm the pump may give the bolus: its end report tells, as after a taken one.
+                // It returned success for it without waiting, so a bolus the pump never gave was reported as given.
+                if (processConfirm(start.msgType) == Confirm.NOT_DONE) return false
             } else {
                 return false
             }
         }
-        var speed = 12
-        when (diaconnG8Pump.speed) {
-            1 -> speed = 60
-            2 -> speed = 30
-            3 -> speed = 20
-            4 -> speed = 15
-            5 -> speed = 12
-            6 -> speed = 10
-            7 -> speed = 9
-            8 -> speed = 8
-        }
-
-        val bolusDurationInMSec = (insulin * speed * 1000).toLong()
+        val bolusDurationInMSec = (insulin * diaconnG8Pump.secondsPerUnit * 1000).toLong()
         val expectedEnd = bolusStart + bolusDurationInMSec + 3500L
         val totalwaitTime = (expectedEnd - System.currentTimeMillis()) / 1000
         // reset bolus progress history
@@ -514,10 +544,25 @@ class DiaconnG8Service : DaggerService() {
         diaconnG8Pump.bolusingSetAmount = 0.0
         diaconnG8Pump.bolusingInjAmount = 0.0
 
-        if (diaconnG8Pump.isReadyToBolus) {
+        // The end of the bolus is only known from the pump's final report. If that report is lost, or
+        // the link drops after the start was confirmed, this loop used to wait forever and stall the
+        // whole command queue (#5209). Give up when the link is gone, or a minute after the bolus would
+        // have ended at the slowest pump speed (60 s/U), and report it as broken communication - like
+        // DanaR does. Not from expectedEnd: that uses the speed the pump reported, and if that inquiry
+        // got no answer, a slow bolus could still be running normally. The real amount is then read from
+        // the pump history by the loadEvents() below.
+        val giveUpAt = bolusStart + (insulin * 60 * 1000).toLong() + 60 * 1000L
+        var connectionBroken = false
+        if (insulin > 0) {
             while (!diaconnG8Pump.bolusDone) {
+                if (!isConnected || System.currentTimeMillis() > giveUpAt) {
+                    aapsLogger.error(LTag.PUMPCOMM, "Bolus end not received (connected=$isConnected), giving up")
+                    connectionBroken = true
+                    break
+                }
                 if (diaconnG8Pump.isPumpVersionGe3_53) {
-                    rxBus.send(EventOverviewBolusProgress(rh, delivered = diaconnG8Pump.bolusingInjAmount, id = detailedBolusInfo.id))
+                    val delivered = PumpInsulin(diaconnG8Pump.bolusingInjAmount)
+                    bolusProgressData.updateProgress(delivered = delivered)
                 } else {
                     var progressPercent = 0
                     val waitTime = (expectedEnd - System.currentTimeMillis()) / 1000
@@ -525,30 +570,27 @@ class DiaconnG8Service : DaggerService() {
                         progressPercent = ((totalwaitTime - waitTime) * 100 / totalwaitTime).toInt()
                     }
                     val percent = min(progressPercent, 100)
-                    rxBus.send(
-                        EventOverviewBolusProgress(
-                            status = rh.gs(R.string.waitingforestimatedbolusend),
-                            percent = percent,
-                            id = detailedBolusInfo.id
-                        )
-                    )
+                    bolusProgressData.updateProgress(percent, TextRef.AndroidRes(R.string.waitingforbolusend))
                 }
                 SystemClock.sleep(200)
             }
         }
-        diaconnG8Pump.isReadyToBolus = false
 
-        // do not call loadHistory() directly, reconnection may be needed
-        commandQueue.loadEvents(object : Callback() {
-            override fun run() {
-                // reread bolus status
-                rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingbolusstatus)))
-                sendMessage(InjectionSnackInquirePacket(injector), 2000) // last bolus
-                rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.interfaces.R.string.disconnecting)))
-            }
-        })
+        // do not call loadHistory() directly, reconnection may be needed. Queued before this command ends (UNDISPATCHED),
+        // so the queue is never empty between the two.
+        scope?.launch(start = CoroutineStart.UNDISPATCHED) {
+            commandQueue.loadEvents()
+            // reread bolus status
+            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.gettingbolusstatus)))
+            sendMessage(InjectionSnackInquirePacket(injector), 2000) // last bolus
+            rxBus.send(EventPumpStatusChanged(rh.gs(app.aaps.core.interfaces.R.string.disconnecting)))
+        }
         diaconnG8Pump.bolusingDetailedBolusInfo = null
-        return !start.failed
+        // A bolus the pump stopped itself, as at an occlusion, is not given: it was reported as given, so the user was
+        // not told. A stop by the user is no failure.
+        val stoppedByPump = diaconnG8Pump.bolusStoppedByPump
+        if (stoppedByPump) aapsLogger.warn(LTag.PUMPCOMM, "The pump stopped the bolus of $insulin U: ${diaconnG8Pump.lastBolusAmount} U given")
+        return !connectionBroken && !stoppedByPump
     }
 
     fun bolusStop() {
@@ -557,9 +599,16 @@ class DiaconnG8Service : DaggerService() {
         if (isConnected) {
             sendMessage(stop, 100)
             // otp process
-            if (!processConfirm(stop.msgType)) return
-            while (!diaconnG8Pump.bolusStopped) {
+            if (processConfirm(stop.msgType) == Confirm.NOT_DONE) return
+            // Bounded like DanaR's bolusStop: a lost stop report or a link drop must not keep this
+            // thread waiting forever (#5209).
+            val giveUpAt = System.currentTimeMillis() + 10 * 1000L
+            while (!diaconnG8Pump.bolusStopped && isConnected && System.currentTimeMillis() < giveUpAt) {
                 SystemClock.sleep(200)
+            }
+            if (!diaconnG8Pump.bolusStopped) {
+                aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: no stop report (connected=$isConnected), treating as stopped after timeout")
+                diaconnG8Pump.bolusStopped = true
             }
         } else {
             diaconnG8Pump.bolusStopped = true
@@ -569,14 +618,15 @@ class DiaconnG8Service : DaggerService() {
     fun tempBasal(absoluteRate: Double, durationInHours: Double): Boolean {
         if (!isConnected) return false
 
+        val steps = ((durationInHours * 60) / 15).toInt()
+        val tbInjectRate = hundredths(absoluteRate) + 1000
         // temp state check
         sendMessage(TempBasalInquirePacket(injector))
-        val result: DiaconnG8Packet
+        val confirm: Confirm
         if (diaconnG8Pump.isPumpVersionGe3_53) {
-            val tbrPacket = TempBasalSettingPacket(injector, 3, ((durationInHours * 60) / 15).toInt(), ((absoluteRate * 100) + 1000).toInt())
+            val tbrPacket = TempBasalSettingPacket(injector, 3, steps, tbInjectRate)
             sendMessage(tbrPacket, 100)
-            result = tbrPacket
-            if (!processConfirm(tbrPacket.msgType)) return false
+            confirm = processConfirm(tbrPacket.msgType)
         } else {
 
             if (diaconnG8Pump.tbStatus == 1) {
@@ -584,22 +634,26 @@ class DiaconnG8Service : DaggerService() {
                 val tbrPacket = TempBasalSettingPacket(injector, 2, diaconnG8Pump.tbTime, diaconnG8Pump.tbInjectRateRatio)
                 // tempbasal stop
                 sendMessage(tbrPacket, 100)
-                // otp process
-                if (!processConfirm(tbrPacket.msgType)) return false
+                // otp process. With no answer the new temp basal below replaces the old one anyway.
+                if (processConfirm(tbrPacket.msgType) == Confirm.NOT_DONE) return false
                 diaconnG8Pump.tempBasalStart = dateUtil.now()
             }
             rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
-            val tbInjectRate = ((absoluteRate * 100) + 1000).toInt()
-            val tbrPacket = TempBasalSettingPacket(injector, 1, ((durationInHours * 60) / 15).toInt(), tbInjectRate)
+            val tbrPacket = TempBasalSettingPacket(injector, 1, steps, tbInjectRate)
             sendMessage(tbrPacket, 100)
-            result = tbrPacket
-            // otp process
-            if (!processConfirm(tbrPacket.msgType)) return false
-            // pump tempbasal status inquire
+            confirm = processConfirm(tbrPacket.msgType)
         }
+        if (confirm == Confirm.NOT_DONE) return false
 
+        // With no answer to the confirm, only the pump tells whether it took the temp basal. It reported every temp basal
+        // set, whatever the pump answered.
+        val started = confirm == Confirm.DONE || pumpShows({ sendMessage(TempBasalInquirePacket(injector)) }) {
+            diaconnG8Pump.tbStatus == 1 && diaconnG8Pump.tbInjectRateRatio == tbInjectRate
+        }
+        // Its log record, which AAPS records from, is there only then.
+        if (confirm == Confirm.DONE) awaitCarriedOut("Temp basal")
         // Set TBR state directly after successful setting (don't rely solely on loadHistory/pumpSync)
-        if (result.success()) {
+        if (started) {
             val durationInMinutes = (durationInHours * 60).toLong()
             diaconnG8Pump.tempBasalStart = dateUtil.now()
             diaconnG8Pump.tempBasalDuration = T.mins(durationInMinutes).msecs()
@@ -607,69 +661,14 @@ class DiaconnG8Service : DaggerService() {
             aapsLogger.debug(LTag.PUMPCOMM, "TBR set directly: start=${diaconnG8Pump.tempBasalStart}, duration=${durationInMinutes}min, rate=${absoluteRate}U/h")
         }
 
-        sendMessage(TempBasalInquirePacket(injector))
-        // do not call loadHistory() directly, reconnection may be needed
-        commandQueue.loadEvents(object : Callback() {
-            override fun run() {
-                rxBus.send(EventDiaconnG8NewStatus())
-            }
-        })
+        // do not call loadHistory() directly, reconnection may be needed. Queued before this command ends (UNDISPATCHED),
+        // so the queue is never empty between the two.
+        scope?.launch(start = CoroutineStart.UNDISPATCHED) {
+            commandQueue.loadEvents()
+            rxBus.send(EventDiaconnG8NewStatus())
+        }
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
-        return result.success()
-    }
-
-    fun tempBasalShortDuration(absoluteRate: Double, durationInMinutes: Int): Boolean {
-        if (durationInMinutes != 15 && durationInMinutes != 30) {
-            aapsLogger.error(LTag.PUMPCOMM, "Wrong duration param")
-            return false
-        }
-
-        // temp state check
-        val result: DiaconnG8Packet
-        sendMessage(TempBasalInquirePacket(injector))
-        if (diaconnG8Pump.isPumpVersionGe3_53) {
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
-            val tbrSettingPacket = TempBasalSettingPacket(injector, 3, 2, ((absoluteRate * 100) + 1000).toInt())
-            sendMessage(tbrSettingPacket, 100)
-            result = tbrSettingPacket
-            // otp process
-            if (!processConfirm(tbrSettingPacket.msgType)) return false
-            sendMessage(TempBasalInquirePacket(injector))
-        } else {
-            if (diaconnG8Pump.tbStatus == 1) {
-                rxBus.send(EventPumpStatusChanged(rh.gs(R.string.stoppingtempbasal)))
-                val tbrPacket = TempBasalSettingPacket(injector, 2, diaconnG8Pump.tbTime, diaconnG8Pump.tbInjectRateRatio)
-                // tempbasal stop
-                sendMessage(tbrPacket, 100)
-                // otp process
-                if (!processConfirm(tbrPacket.msgType)) return false
-                SystemClock.sleep(500)
-            }
-            rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingtempbasal)))
-            val tbInjectRate = absoluteRate * 100 + 1000
-            val msgTBR = TempBasalSettingPacket(injector, 1, 2, tbInjectRate.toInt())
-            sendMessage(msgTBR, 100)
-            result = msgTBR
-            // otp process
-            if (!processConfirm(msgTBR.msgType)) return false
-        }
-        // Set TBR state directly after successful setting (don't rely solely on loadHistory/pumpSync)
-        if (result.success()) {
-            diaconnG8Pump.tempBasalStart = dateUtil.now()
-            diaconnG8Pump.tempBasalDuration = T.mins(durationInMinutes.toLong()).msecs()
-            diaconnG8Pump.tempBasalAbsoluteRate = absoluteRate
-            aapsLogger.debug(LTag.PUMPCOMM, "TBR set directly: start=${diaconnG8Pump.tempBasalStart}, duration=${durationInMinutes}min, rate=${absoluteRate}U/h")
-        }
-
-        sendMessage(TempBasalInquirePacket(injector))
-        // do not call loadHistory() directly, reconnection may be needed
-        commandQueue.loadEvents(object : Callback() {
-            override fun run() {
-                rxBus.send(EventDiaconnG8NewStatus())
-            }
-        })
-        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
-        return result.success()
+        return started
     }
 
     fun tempBasalStop(): Boolean {
@@ -687,8 +686,12 @@ class DiaconnG8Service : DaggerService() {
             // tempbasal stop
             sendMessage(msgPacket, 500)
             // otp process
-            if (!processConfirm(msgPacket.msgType)) return false
-            SystemClock.sleep(500)
+            val confirm = processConfirm(msgPacket.msgType)
+            if (confirm == Confirm.NOT_DONE) return false
+            // Only the pump tells whether the stop came through.
+            if (confirm == Confirm.NO_ANSWER && !pumpShows({ sendMessage(TempBasalInquirePacket(injector)) }) { diaconnG8Pump.tbStatus != 1 }) return false
+            // In place of a fixed 0.5 s: its log record is there only when the pump has carried it out.
+            if (confirm == Confirm.DONE) awaitCarriedOut("Temp basal stop")
 
             // Clear TBR state directly after successful stop
             diaconnG8Pump.tempBasalStart = 0L
@@ -697,12 +700,12 @@ class DiaconnG8Service : DaggerService() {
             aapsLogger.debug(LTag.PUMPCOMM, "TBR stopped and state cleared directly")
         }
 
-        // do not call loadHistory() directly, reconnection may be needed
-        commandQueue.loadEvents(object : Callback() {
-            override fun run() {
-                rxBus.send(EventDiaconnG8NewStatus())
-            }
-        })
+        // do not call loadHistory() directly, reconnection may be needed. Queued before this command ends (UNDISPATCHED),
+        // so the queue is never empty between the two.
+        scope?.launch(start = CoroutineStart.UNDISPATCHED) {
+            commandQueue.loadEvents()
+            rxBus.send(EventDiaconnG8NewStatus())
+        }
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
         return true
     }
@@ -712,27 +715,33 @@ class DiaconnG8Service : DaggerService() {
         rxBus.send(EventPumpStatusChanged(rh.gs(R.string.settingextendedbolus)))
         aapsLogger.debug(LTag.PUMPCOMM, "insulin: $insulin durationInMinutes: $durationInMinutes")
 
-        val msgExtended = InjectionExtendedBolusSettingPacket(injector, (insulin * 100).toInt(), durationInMinutes, dateUtil.now())
+        val msgExtended = InjectionExtendedBolusSettingPacket(injector, hundredths(insulin), durationInMinutes, dateUtil.now())
         sendMessage(msgExtended)
-        // otp process
-        if (!processConfirm(msgExtended.msgType)) return false
+        // otp process. It reported every extended bolus set, whatever the pump answered.
+        val started = when (processConfirm(msgExtended.msgType)) {
+            // Its log record, which AAPS records from, is there only when the pump has carried it out.
+            Confirm.DONE      -> true.also { awaitCarriedOut("Extended bolus") }
+            Confirm.NOT_DONE  -> false
+            // Only the pump tells whether it took the extended bolus.
+            Confirm.NO_ANSWER -> pumpShows({ readMainInfo() }) { diaconnG8Pump.squareStatus == SQUARE_RUNNING }
+        }
 
         // Set EB state directly after successful setting (don't rely solely on loadHistory/pumpSync)
-        if (msgExtended.success()) {
+        if (started) {
             diaconnG8Pump.extendedBolusStart = dateUtil.now()
             diaconnG8Pump.extendedBolusDuration = T.mins(durationInMinutes.toLong()).msecs()
             diaconnG8Pump.extendedBolusAmount = insulin
             aapsLogger.debug(LTag.PUMPCOMM, "EB set directly: start=${diaconnG8Pump.extendedBolusStart}, duration=${durationInMinutes}min, amount=${insulin}U")
         }
 
-        // do not call loadHistory() directly, reconnection may be needed
-        commandQueue.loadEvents(object : Callback() {
-            override fun run() {
-                rxBus.send(EventDiaconnG8NewStatus())
-            }
-        })
+        // do not call loadHistory() directly, reconnection may be needed. Queued before this command ends (UNDISPATCHED),
+        // so the queue is never empty between the two.
+        scope?.launch(start = CoroutineStart.UNDISPATCHED) {
+            commandQueue.loadEvents()
+            rxBus.send(EventDiaconnG8NewStatus())
+        }
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
-        return msgExtended.success()
+        return started
     }
 
     fun extendedBolusStop(): Boolean {
@@ -742,7 +751,13 @@ class DiaconnG8Service : DaggerService() {
         val msgStop = InjectionCancelSettingPacket(injector, msgType)
         sendMessage(msgStop)
         // otp process
-        if (!processConfirm(msgStop.msgType)) return false
+        val stopped = when (processConfirm(msgStop.msgType)) {
+            Confirm.DONE      -> true.also { awaitCarriedOut("Extended bolus stop") }
+            Confirm.NOT_DONE  -> false
+            // Only the pump tells whether the stop came through.
+            Confirm.NO_ANSWER -> pumpShows({ readMainInfo() }) { diaconnG8Pump.squareStatus != SQUARE_RUNNING }
+        }
+        if (!stopped) return false
 
         // Clear EB state directly after successful stop
         diaconnG8Pump.extendedBolusStart = 0L
@@ -750,17 +765,40 @@ class DiaconnG8Service : DaggerService() {
         diaconnG8Pump.extendedBolusAmount = 0.0
         aapsLogger.debug(LTag.PUMPCOMM, "EB stopped and state cleared directly")
 
-        // do not call loadHistory() directly, reconnection may be needed
-        commandQueue.loadEvents(object : Callback() {
-            override fun run() {
-                rxBus.send(EventDiaconnG8NewStatus())
-            }
-        })
+        // do not call loadHistory() directly, reconnection may be needed. Queued before this command ends (UNDISPATCHED),
+        // so the queue is never empty between the two.
+        scope?.launch(start = CoroutineStart.UNDISPATCHED) {
+            commandQueue.loadEvents()
+            rxBus.send(EventDiaconnG8NewStatus())
+        }
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
-        return msgStop.success()
+        return true
     }
 
-    fun updateBasalsInPump(profile: Profile): Boolean {
+    /**
+     * Reads the pump with [read] until [shows] holds, for a few seconds. A real G8 carries out a setting 1.2 to 1.9 s
+     * after the answer to its confirm (2026-11-11). It mostly holds a read until then, but it answered one right after the
+     * start of an extended bolus with the state before it.
+     */
+    private fun pumpShows(read: () -> Unit, shows: () -> Boolean): Boolean {
+        repeat(STATE_READS) {
+            read()
+            if (shows()) return true
+            SystemClock.sleep(STATE_READ_GAP_MS)
+        }
+        return false
+    }
+
+    /** Reads the main info of the pump: what it runs now, as its extended bolus. Firmware 3.0 and later has its own one. */
+    private fun readMainInfo() {
+        val pumpFirmwareVersion = preferences.get(DiaconnStringNonKey.PumpVersion)
+        if (pumpFirmwareVersion.isNotEmpty() && PumpLogUtil.isPumpVersionGe(pumpFirmwareVersion, 3, 0))
+            sendMessage(BigAPSMainInfoInquirePacket(injector))
+        else
+            sendMessage(BigMainInfoInquirePacket(injector))
+    }
+
+    suspend fun updateBasalsInPump(profile: Profile): Boolean {
         if (!isConnected) return false
         rxBus.send(EventPumpStatusChanged(rh.gs(R.string.updatingbasalrates)))
         val basalList = diaconnG8Pump.buildDiaconnG8ProfileRecord(profile)
@@ -817,7 +855,8 @@ class DiaconnG8Service : DaggerService() {
         sendMessage(requestReqPacket4)
 
         // otp process
-        if (!processConfirm(requestReqPacket4.msgType)) return false
+        val basalConfirm = processConfirm(requestReqPacket4.msgType)
+        if (basalConfirm == Confirm.NOT_DONE) return false
         // pump saving time about 30 second
         aapsLogger.debug(LTag.PUMPCOMM, "30 seconds Waiting!!")
         SystemClock.sleep(30000)
@@ -825,16 +864,40 @@ class DiaconnG8Service : DaggerService() {
         val msgPacket = InjectionBasalSettingPacket(injector, 1)
         sendMessage(msgPacket)
         // otp process
-        if (!processConfirm(msgPacket.msgType)) return false
+        val activateConfirm = processConfirm(msgPacket.msgType)
+        if (activateConfirm == Confirm.NOT_DONE) return false
         readPumpStatus()
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
-        return requestReqPacket4.success()
+        if (basalConfirm == Confirm.DONE && activateConfirm == Confirm.DONE) return true
+        // A confirm with no answer: the basal the status read just read back tells whether the pump took the profile.
+        // It reported every profile set, whatever the pump answered.
+        val onPump = diaconnG8Pump.pumpProfiles?.get(diaconnG8Pump.activeProfile) ?: return false
+        return basalList.indices.all { abs(onPump[it] - basalList[it]) < BASAL_TOLERANCE }
     }
 
-    private fun processConfirm(msgType: Byte): Boolean {
+    /** What the pump said to the confirm of a setting. A setting takes effect only with its confirm. */
+    private enum class Confirm {
+
+        /** The pump took the setting. */
+        DONE,
+
+        /** The pump does not do it: no confirmation code came for the setting, or the pump refused the confirm. */
+        NOT_DONE,
+
+        /** The confirm got no answer: the pump may have taken the setting, only a read of the pump tells. */
+        NO_ANSWER
+    }
+
+    /**
+     * Sends the confirm of the setting [msgType] with the confirmation code (OTP) from the setting's answer.
+     *
+     * It reported done for every confirm it sent, and the answer to it was never read. So a bolus or a temp basal the pump
+     * refused, or whose confirm was lost, was reported as given.
+     */
+    private fun processConfirm(msgType: Byte): Confirm {
         // pump confirm
         var loopCnt = 0
-        // waiting 2 seconds for otp (max 30 loops * 100ms = 2000ms)
+        // waits up to 3 seconds for the OTP (30 loops of 100 ms)
         while (loopCnt < 30 && diaconnG8Pump.otpNumber == 0) {
             SystemClock.sleep(100)
             aapsLogger.debug(LTag.PUMPCOMM, "OTP waiting 100ms $loopCnt / 30")
@@ -843,12 +906,81 @@ class DiaconnG8Service : DaggerService() {
         // check if otp received
         if (diaconnG8Pump.otpNumber == 0) {
             aapsLogger.error(LTag.PUMPCOMM, "otp is not received yet after ${loopCnt * 100}ms")
-            return false
+            return Confirm.NOT_DONE
         }
         aapsLogger.debug(LTag.PUMPCOMM, "OTP received: ${diaconnG8Pump.otpNumber} after ${loopCnt * 100}ms")
-        diaconnG8Pump.bolusConfirmMessage = msgType
-        sendMessage(AppConfirmSettingPacket(injector, msgType, diaconnG8Pump.otpNumber), 2000)
+        diaconnG8Pump.confirmResult = null
+        confirmReportsBefore = diaconnG8Pump.confirmReports
+        val confirm = AppConfirmSettingPacket(injector, msgType, diaconnG8Pump.otpNumber)
+        sendMessage(confirm, 2000)
         diaconnG8Pump.otpNumber = 0
-        return true
+        val result = when {
+            !confirm.isReceived                 -> Confirm.NO_ANSWER
+            diaconnG8Pump.confirmResult == 0 -> Confirm.DONE
+            else                                -> Confirm.NOT_DONE
+        }
+        aapsLogger.debug(LTag.PUMPCOMM, "Confirm of 0x${"%02X".format(msgType)}: $result (pump result ${diaconnG8Pump.confirmResult})")
+        return result
+    }
+
+    /** The count of confirm reports when the last confirm was sent. */
+    private var confirmReportsBefore = 0
+
+    /**
+     * Waits until the pump has carried out the setting it last confirmed, at most [CARRY_OUT_WAIT_MS]. The pump says so
+     * with a confirm report. Real G8 fw 2.50 (2026-11-11): a temp basal or an extended bolus is carried out 1.2 to 1.9 s
+     * after the answer to its confirm, and only then is its log record written. A log read right after the start of an
+     * extended bolus came before that, so AAPS had no extended bolus until the next read, and the user could not cancel it.
+     */
+    private fun awaitCarriedOut(what: String) {
+        val start = System.currentTimeMillis()
+        while (diaconnG8Pump.confirmReports == confirmReportsBefore && isConnected && System.currentTimeMillis() - start < CARRY_OUT_WAIT_MS)
+            SystemClock.sleep(CARRY_OUT_POLL_MS)
+        if (diaconnG8Pump.confirmReports != confirmReportsBefore) aapsLogger.debug(LTag.PUMPCOMM, "$what carried out after ${System.currentTimeMillis() - start} ms")
+        else aapsLogger.warn(LTag.PUMPCOMM, "$what: no confirm report from the pump in ${System.currentTimeMillis() - start} ms")
+    }
+
+    companion object {
+
+        /** The pump numbers its log 0 until this, then starts again at 0 with a higher wrap count. */
+        private const val LOG_NUMBERS = 10000
+
+        /** The square (extended) bolus status of the main info while one runs. */
+        private const val SQUARE_RUNNING = 1
+
+        /** How long `awaitCarriedOut` waits for the pump: it took up to 1.9 s. */
+        private const val CARRY_OUT_WAIT_MS = 3_000L
+        private const val CARRY_OUT_POLL_MS = 50L
+
+        /** How often and how far apart the pump is read after a confirm with no answer: about 5 s in all. */
+        private const val STATE_READS = 8
+        private const val STATE_READ_GAP_MS = 600L
+
+        /** The pump keeps a rate in hundredths of a unit; the record sent to it adds 0.00001 against a cut. */
+        private const val BASAL_TOLERANCE = 0.005
+
+        /**
+         * [units] in the hundredths the pump takes, rounded. A cut gave less: 0.29 * 100 is 28.99999..., so a bolus of
+         * 0.29 U went to the pump as 0.28 U.
+         */
+        internal fun hundredths(units: Double): Int = (units * 100).roundToInt()
+
+        /**
+         * The log numbers to read, as ranges from start (read) to end (not read), oldest first. [lastLogNum] and
+         * [wrappingCount] are the newest record AAPS has, [pumpLastNum] is one past the newest record of the pump.
+         *
+         * After a wrap the old wrap is read to its end and the new one from 0, in the same read. It read the old wrap to
+         * its end and then nothing more: AAPS records a bolus only from the pump log, so every bolus after it was lost.
+         * More than a whole log behind, it starts at the newest records, as after a first pairing: the whole log is 910
+         * pages of 2 s each.
+         */
+        internal fun logRanges(lastLogNum: Int, wrappingCount: Int, pumpLastNum: Int, pumpWrappingCount: Int): List<Pair<Int, Int>> =
+            when (pumpWrappingCount - wrappingCount) {
+                0    -> listOf(lastLogNum + 1 to pumpLastNum)
+                1    -> listOf(lastLogNum + 1 to LOG_NUMBERS, 0 to pumpLastNum)
+                // A lower wrap count: the pump was reset. The serial and incarnation checks in loadHistory handle that.
+                in Int.MIN_VALUE..-1 -> listOf(lastLogNum + 1 to pumpLastNum)
+                else -> listOf(max(pumpLastNum - 2, 0) to pumpLastNum)
+            }.filter { (start, end) -> end > start }
     }
 }

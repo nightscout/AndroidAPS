@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="biometric_title">Tunnistautuminen vaaditaan</string>
+    <string name="biometric_description">Vahvista henkilöllisyytesi asettamalla sormesi sormenjälkitunnistimelle</string>
+    <string name="settings_protection">Asetusten suojaus</string>
+    <string name="application_protection">Sovelluksen suojaus</string>
+    <string name="bolus_protection">Boluksen suojaus</string>
+    <string name="protection_timeout_title">Salasanan ja PIN-koodin voimassaolo [s]</string>
+    <string name="protection_timeout_summary">Aika, jonka jälkeen salasana tai PIN-koodi on syötettävä uudelleen</string>
+    <!-- Protection type entries moved to core/keys/strings.xml -->
+    <string name="unsecure_fallback_biometric">Turvaton varatapa</string>
+    <string name="unsecure_fallback_descriotion_biometric">Jotta biometrinen suojaus olisi tehokas, varatavaksi tarvitaan pääsalasana.\n\nAseta pääsalasana!</string>
+    <string name="password_set">Salasana asetettu!</string>
+    <string name="datastore_password_cleared">Tallennettu vientisalasana poistettu!</string>
+    <string name="pin_set">PIN-koodi asetettu!</string>
+    <string name="password_not_set">Salasanaa ei ole asetettu</string>
+    <string name="pin_not_set">PIN-koodia ei ole asetettu</string>
+    <string name="password_not_changed">Salasanaa ei muutettu</string>
+    <string name="pin_not_changed">PIN-koodia ei muutettu</string>
+    <string name="pin_cleared">PIN-koodi poistettu!</string>
+    <string name="protection_password_hint">Syötä salasana tähän</string>
+    <string name="protection_pin_hint">Syötä PIN-koodi tähän</string>
+    <string name="auth_hint_master_password">Syötä pääsalasana</string>
+    <string name="auth_hint_master_or_pin">Syötä pääsalasana tai PIN-koodi</string>
+    <string name="auth_hint_master_or_password">Syötä pääsalasana tai oma salasana</string>
+    <string name="use_pin_password">Käytä PIN-koodia/salasanaa</string>
+    <string name="current_master_password">Nykyinen pääsalasana</string>
+    <string name="master_password_not_set">Pääsalasanaa ei ole asetettu</string>
+    <string name="aaps_directory_not_selected">AAPS-hakemistoa ei ole valittu</string>
+    <string name="aaps_directory_access_lost">Pääsy AAPS-kansioon menetettiin, joten asetuksia ei enää tallenneta puhelimeen. Valitse kansio uudelleen.</string>
+</resources>

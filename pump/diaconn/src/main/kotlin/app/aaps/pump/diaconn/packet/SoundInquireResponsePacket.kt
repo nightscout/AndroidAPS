@@ -1,14 +1,14 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
-import dagger.android.HasAndroidInjector
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import javax.inject.Inject
+import dev.zacsweers.metro.Inject
 
 /**
  * SoundInquireResponsePacket
  */
-class SoundInquireResponsePacket(injector: HasAndroidInjector) : DiaconnG8Packet(injector) {
+class SoundInquireResponsePacket(injector: MetroMemberInjector) : DiaconnG8Packet(injector) {
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
 
@@ -32,8 +32,10 @@ class SoundInquireResponsePacket(injector: HasAndroidInjector) : DiaconnG8Packet
             return
         }
 
-        diaconnG8Pump.beepAndAlarm = getByteToInt(bufferData) - 1
-        diaconnG8Pump.alarmIntensity = getByteToInt(bufferData) - 1
+        // As the pump sends them, 1..3, as the setting takes them. They were made 0..2 here: a real G8 set to silent and
+        // low (2026-11-12, `03 01`) showed as vibrate and no intensity, and a save of the alarm sent intensity 0.
+        diaconnG8Pump.beepAndAlarm = getByteToInt(bufferData)
+        diaconnG8Pump.alarmIntensity = getByteToInt(bufferData)
 
         aapsLogger.debug(LTag.PUMPCOMM, "Result --> ${diaconnG8Pump.result}")
         aapsLogger.debug(LTag.PUMPCOMM, "beepAndAlarm --> ${diaconnG8Pump.beepAndAlarm}")

@@ -1,15 +1,15 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
-import dagger.android.HasAndroidInjector
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import javax.inject.Inject
+import dev.zacsweers.metro.Inject
 
 /**
  * AppConfirmSettingResponsePacket
  */
 class AppConfirmSettingResponsePacket(
-    injector: HasAndroidInjector
+    injector: MetroMemberInjector
 ) : DiaconnG8Packet(injector) {
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
@@ -30,15 +30,12 @@ class AppConfirmSettingResponsePacket(
         val bufferData = prefixDecode(data)
         result = getByteToInt(bufferData)
         aapsLogger.debug(LTag.PUMPCOMM, "Result --> $result")
+        // For the confirm the service waits on: 0 = the pump took the setting.
+        diaconnG8Pump.confirmResult = result
 
         if (!isSuccSettingResponseResult(result)) {
             diaconnG8Pump.resultErrorCode = result
             failed = true
-            return
-        }
-        //  The bolus progress dialog opens only when the confirm result is successful
-        if (diaconnG8Pump.bolusConfirmMessage == 0x07.toByte()) {
-            diaconnG8Pump.isReadyToBolus = true
         }
     }
 

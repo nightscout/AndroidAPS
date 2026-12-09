@@ -37,3 +37,7 @@ fun Project.compileOnlyFromCatalog(libName: String) {
 fun Project.testRuntimeOnlyFromCatalog(libName: String) {
     VersionCatalogHelper(this).dependency(libName, "testRuntimeOnly")
 }
+
+fun Project.debugImplementationFromCatalog(libName: String) {
+    VersionCatalogHelper(this).dependency(libName, "debugImplementation")
+}

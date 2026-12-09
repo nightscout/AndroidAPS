@@ -1,7 +1,8 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
-    id("kotlin-android")
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.metro)
     id("android-module-dependencies")
     id("test-module-dependencies")
     id("jacoco-module-dependencies")
@@ -11,35 +12,33 @@ plugins {
 android {
 
     namespace = "app.aaps.pump.equil"
-    defaultConfig {
-        ksp {
-            arg("room.incremental", "true")
-            arg("room.schemaLocation", "$projectDir/schemas")
-        }
-    }
+}
+
+ksp {
+    arg("room.incremental", "true")
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
+    api(project(":pump:equil:protocol"))
+    implementation(project(":pump:equil:emulator"))
     implementation(project(":core:data"))
     implementation(project(":core:interfaces"))
     implementation(project(":core:keys"))
-    implementation(project(":core:libraries"))
     implementation(project(":core:objects"))
     implementation(project(":core:utils"))
     implementation(project(":core:ui"))
-    implementation(project(":core:validators"))
-    implementation(project(":core:keys"))
 
     testImplementation(project(":shared:tests"))
+    // The shared Bluetooth transport contract runs on Robolectric, a JUnit 4 runner.
+    testImplementation(libs.org.robolectric)
+    testRuntimeOnly(libs.org.junit.vintage.engine)
 
-    api(libs.androidx.fragment)
-    api(libs.androidx.navigation.fragment)
-    api(libs.com.github.bumptech.glide)
+    implementation(libs.jetbrains.compose.ui.tooling.preview)
+    debugImplementation(libs.jetbrains.compose.ui.tooling)
+    implementation(libs.com.github.bumptech.glide.compose)
+    implementation(libs.com.google.code.gson)
 
-    api(libs.androidx.room)
     api(libs.androidx.room.runtime)
-    api(libs.androidx.room.rxjava3)
     ksp(libs.androidx.room.compiler)
-    ksp(libs.com.google.dagger.compiler)
-    ksp(libs.com.google.dagger.android.processor)
 }

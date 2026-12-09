@@ -1,22 +1,24 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.pump.diaconn.DiaconnG8Pump
-import dagger.android.HasAndroidInjector
-import javax.inject.Inject
+import dev.zacsweers.metro.Inject
 
 /**
  * InjectionSnackResultReportPacket
  */
 @Suppress("SpellCheckingInspection")
-class InjectionSnackResultReportPacket(injector: HasAndroidInjector) : DiaconnG8Packet(injector) {
+class InjectionSnackResultReportPacket(injector: MetroMemberInjector) : DiaconnG8Packet(injector) {
 
     @Inject lateinit var diaconnG8Pump: DiaconnG8Pump
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var rh: ResourceHelper
+    @Inject lateinit var bolusProgressData: BolusProgressData
 
     init {
         msgType = 0xe4.toByte()
@@ -33,23 +35,30 @@ class InjectionSnackResultReportPacket(injector: HasAndroidInjector) : DiaconnG8
 
         val bufferData = prefixDecode(data)
         val result = getByteToInt(bufferData)
-        val bolusAmountToBeDelivered = getShortToInt(bufferData) / 100.0
-        val deliveredBolusAmount = getShortToInt(bufferData) / 100.0
+        val setHundredths = getShortToInt(bufferData)
+        val givenHundredths = getShortToInt(bufferData)
+        val bolusAmountToBeDelivered = setHundredths / 100.0
+        val deliveredBolusAmount = givenHundredths / 100.0
 
         diaconnG8Pump.lastBolusAmount = deliveredBolusAmount
         diaconnG8Pump.lastBolusTime = dateUtil.now()
-        BolusProgressData.delivered = deliveredBolusAmount
+        bolusProgressData.updateProgress(delivered = PumpInsulin(deliveredBolusAmount))
 
+        // Result 1 is a stop during delivery.
         if (result == 1) {
-            diaconnG8Pump.bolusStopped = true // 주입 중 취소 처리!
+            diaconnG8Pump.bolusStopped = true
         }
-        diaconnG8Pump.bolusDone = true // 주입완료 처리!
+        // From the amounts, not from the result: the result of a bolus the pump stopped itself, as at an occlusion, was
+        // never seen on a real pump.
+        diaconnG8Pump.bolusGivenInFull = givenHundredths >= setHundredths
+        // Set last: the bolus waits for it, and then reads the fields above.
+        diaconnG8Pump.bolusDone = true
 
         aapsLogger.debug(LTag.PUMPCOMM, "Result --> $result")
         aapsLogger.debug(LTag.PUMPCOMM, "bolusAmountToBeDelivered --> $bolusAmountToBeDelivered")
         aapsLogger.debug(LTag.PUMPCOMM, "lastBolusAmount --> ${diaconnG8Pump.lastBolusAmount}")
         aapsLogger.debug(LTag.PUMPCOMM, "lastBolusTime --> ${diaconnG8Pump.lastBolusTime}")
-        aapsLogger.debug(LTag.PUMPCOMM, "delivered --> ${BolusProgressData.delivered}")
+        aapsLogger.debug(LTag.PUMPCOMM, "delivered --> ${bolusProgressData.state.value?.delivered?.cU ?: 0.0}")
         aapsLogger.debug(LTag.PUMPCOMM, "bolusDone --> ${diaconnG8Pump.bolusDone}")
     }
 

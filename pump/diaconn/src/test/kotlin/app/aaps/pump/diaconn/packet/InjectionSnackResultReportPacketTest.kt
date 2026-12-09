@@ -1,35 +1,37 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
-import dagger.android.AndroidInjector
-import dagger.android.HasAndroidInjector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class InjectionSnackResultReportPacketTest : TestBaseWithProfile() {
 
     private lateinit var diaconnG8Pump: DiaconnG8Pump
+    private val bolusProgressData by lazy { BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)) }
 
-    private val packetInjector = HasAndroidInjector {
-        AndroidInjector {
-            if (it is InjectionSnackResultReportPacket) {
+    private val packetInjector = MetroMemberInjector {
+        if (it is InjectionSnackResultReportPacket) {
                 it.aapsLogger = aapsLogger
                 it.dateUtil = dateUtil
                 it.diaconnG8Pump = diaconnG8Pump
                 it.rxBus = rxBus
                 it.rh = rh
-            }
+                it.bolusProgressData = bolusProgressData
         }
+        true
     }
 
     @BeforeEach
     fun setup() {
         diaconnG8Pump = DiaconnG8Pump(aapsLogger, dateUtil, decimalFormatter)
-        // Reset bolus progress data
-        BolusProgressData.delivered = 0.0
+        // Initialize bolus progress state
+        bolusProgressData.start(insulin = 10.0, isSMB = false)
     }
 
     @Test
@@ -50,7 +52,7 @@ class InjectionSnackResultReportPacketTest : TestBaseWithProfile() {
         assertThat(diaconnG8Pump.lastBolusAmount).isEqualTo(5.0)
         assertThat(diaconnG8Pump.bolusDone).isTrue()
         assertThat(diaconnG8Pump.bolusStopped).isFalse()
-        assertThat(BolusProgressData.delivered).isEqualTo(5.0)
+        assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isEqualTo(5.0)
     }
 
     @Test
@@ -71,7 +73,36 @@ class InjectionSnackResultReportPacketTest : TestBaseWithProfile() {
         assertThat(diaconnG8Pump.lastBolusAmount).isEqualTo(4.5)
         assertThat(diaconnG8Pump.bolusDone).isTrue()
         assertThat(diaconnG8Pump.bolusStopped).isTrue()
-        assertThat(BolusProgressData.delivered).isEqualTo(4.5)
+        assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isEqualTo(4.5)
+    }
+
+    // A bolus given in full is no stop by the pump.
+    @Test
+    fun aBolusGivenInFullIsNotStoppedByThePump() {
+        InjectionSnackResultReportPacket(packetInjector).handleMessage(createValidPacket(result = 0, bolusAmount = 29, deliveredAmount = 29))
+
+        assertThat(diaconnG8Pump.bolusGivenInFull).isTrue()
+        assertThat(diaconnG8Pump.bolusStoppedByPump).isFalse()
+    }
+
+    // The pump gave less and the user did not stop it: the pump stopped it, as at an occlusion. Whatever the result says,
+    // as the result of such a stop was never seen on a real pump.
+    @Test
+    fun aBolusThePumpGaveLessOfIsStoppedByThePump() {
+        InjectionSnackResultReportPacket(packetInjector).handleMessage(createValidPacket(result = 2, bolusAmount = 100, deliveredAmount = 30))
+
+        assertThat(diaconnG8Pump.bolusGivenInFull).isFalse()
+        assertThat(diaconnG8Pump.bolusStoppedByPump).isTrue()
+    }
+
+    // A stop by the user is no stop by the pump.
+    @Test
+    fun aBolusTheUserStoppedIsNotStoppedByThePump() {
+        diaconnG8Pump.bolusStopForced = true
+
+        InjectionSnackResultReportPacket(packetInjector).handleMessage(createValidPacket(result = 1, bolusAmount = 100, deliveredAmount = 30))
+
+        assertThat(diaconnG8Pump.bolusStoppedByPump).isFalse()
     }
 
     @Test
@@ -90,7 +121,7 @@ class InjectionSnackResultReportPacketTest : TestBaseWithProfile() {
         // Then
         assertThat(packet.failed).isFalse()
         assertThat(diaconnG8Pump.lastBolusAmount).isEqualTo(0.5)
-        assertThat(BolusProgressData.delivered).isEqualTo(0.5)
+        assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isEqualTo(0.5)
     }
 
     @Test
@@ -109,7 +140,7 @@ class InjectionSnackResultReportPacketTest : TestBaseWithProfile() {
         // Then
         assertThat(packet.failed).isFalse()
         assertThat(diaconnG8Pump.lastBolusAmount).isEqualTo(15.0)
-        assertThat(BolusProgressData.delivered).isEqualTo(15.0)
+        assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isEqualTo(15.0)
     }
 
     @Test

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- VirtualPump -->
+    <string name="virtual_pump_type">Virtuaalipumpun tyyppi</string>
+    <string name="virtual_pump_definition">Pumpun määritys</string>
+    <string name="virtual_pump_pump_def">Bolus: Askel=%1$s\nJatkettu bolus: [Askel=%2$s, Kesto=%3$smin-%4$sh]\nBasaali: Askel=%5$s\nTBR: %6$s (%7$s), Kesto=%8$smin-%9$sh\n%10$s</string>
+    <string name="description_pump_virtual">Pumppuintegraatio pumpuille, joille ei vielä ole ajuria (Open Loop)</string>
+    <string name="virtualpump_settings">Virtuaalipumpun asetukset</string>
+    <!--    PumpType-->
+    <string name="def_extended_note">* Virtuaalipumpussa basaalin/boluksen tarkkuutena tuetaan vain erillisiä arvoja, ei alueita.</string>
+</resources>

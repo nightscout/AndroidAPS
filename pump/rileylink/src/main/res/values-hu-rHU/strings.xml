@@ -1,26 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PumpDeviceState -->
+    <string name="pump_status_never_contacted">Még nem volt kapcsolat</string>
+    <string name="pump_status_sleeping">Alvó állapot</string>
+    <string name="pump_status_waking_up">Ébresztés</string>
+    <string name="pump_status_active">Aktív</string>
+    <string name="pump_status_error_comm">Kommunikációs hiba</string>
+    <string name="pump_status_timeout_comm">Kommunikációs időtúllépés</string>
+    <string name="pump_status_invalid_config">Érvénytelen konfiguráció</string>
+    <string name="medtronic_pump_encoding_title">Medtronic kódolás</string>
+    <string name="medtronic_pump_encoding_4b6b_local">Szoftveres 4b6b kódolás</string>
+    <string name="medtronic_pump_encoding_4b6b_rileylink">Hardveres 4b6b kódolás</string>
+    <string name="medtronic_pump_frequency_us_ca">USA és Kanada (916 MHz)</string>
+    <string name="medtronic_pump_frequency_worldwide">Világszerte (868 MHz)</string>
     <!-- RL BLE Config -->
-    <string name="riley_link_ble_config_button_scan_start">Keresés</string>
-    <string name="riley_link_ble_config_scan_stop">Leállít</string>
-    <string name="riley_link_ble_config_scan_selected">Kiválasztott</string>
-    <string name="riley_link_ble_config_scan_title">RileyLink keresése</string>
     <string name="riley_link_ble_config_scan_scanning">Keresés</string>
-    <string name="riley_link_ble_config_scan_finished">Keresés befejezve</string>
-    <string name="riley_link_ble_config_scan_error">Hiba kereséskor: %1$d</string>
     <string name="riley_link_ble_config_connected_never">Soha</string>
-    <string name="riley_link_ble_config_scan_currently_selected_riley_link">Jelenleg kiválasztott RileyLink</string>
-    <string name="riley_link_ble_config_remove_riley_link">Eltávolít</string>
-    <string name="riley_link_ble_config_remove_riley_link_confirmation">Biztosan el akarja távolítani a RileyLink-et?</string>
-    <string name="riley_link_ble_config_remove_riley_link_confirmation_title">RileyLink eltávolítása</string>
-    <string name="riley_link_ble_config_no_riley_link_selected">Nincs RileyLink kiválasztva</string>
     <!-- RL Status Page -->
-    <string name="rileylink_settings_tab1">Beállítások</string>
-    <string name="rileylink_settings_tab2">Előzmények</string>
     <string name="rileylink_status">RileyLink állapot</string>
-    <string name="medtronic_pump_status">Pumpa állapot</string>
-    <string name="title_activity_rileylink_settings">RileyLink beállítások</string>
+    <string name="medtronic_pump_status">Pumpaállapot</string>
     <string name="rileylink_title">RileyLink</string>
     <string name="rileylink_address">Cím:</string>
     <string name="rileylink_name">Név:</string>
@@ -30,8 +28,8 @@
     <string name="rileylink_connection_error">Kapcsolódási hiba:</string>
     <string name="rileylink_device">Eszköz</string>
     <string name="rileylink_device_type">Eszköz típusa:</string>
-    <string name="rileylink_configured_device_model">Beállított eszköz model:</string>
-    <string name="rileylink_connected_device_model">Kapcsolódott eszköz model:</string>
+    <string name="rileylink_configured_device_model">Beállított eszközmodell:</string>
+    <string name="rileylink_connected_device_model">Csatlakoztatott eszközmodell:</string>
     <string name="rileylink_last_used_frequency">Utoljára használt frekvencia:</string>
     <string name="rileylink_last_device_contact">Utoljára kapcsolódott eszköz:</string>
     <string name="rileylink_firmware_version">Firmware verzió:</string>
@@ -57,13 +55,12 @@
     <string name="rileylink_error_bt_disabled">Bluetooth kikapcsolva</string>
     <string name="rileylink_error_no_bt_adapter">Nincs Bluetooth adapter</string>
     <string name="rileylink_error_tuneup_failed">Hangolás sikertelen</string>
-    <string name="rileylink_error_pump_unreachable">Pumpa nem elérhető</string>
     <string name="rileylink_error_pod_unreachable">Pod nem elérhető</string>
     <!-- RileyLink - Common -->
     <string name="rileylink_target_device_medtronic">Medtronic pumpa</string>
     <string name="rileylink_target_device_omnipod">Omnipod (Eros)</string>
     <!-- RileyLink - Preferences -->
-    <string name="riley_link_show_battery_level">OrangeLink/EmaLink töltöttségének megjelenítése</string>
+    <string name="riley_link_show_battery_level">Az OrangeLink/EmaLink/DiaLink által jelzett töltöttségi szint megjelenítése</string>
     <string name="riley_link_show_battery_level_summary">NEM MŰKÖDIK az eredeti RileyLink-el. Lehet nem működik bizonyos RileyLink alternatívákkal.</string>
     <plurals name="duration_days">
         <item quantity="one">%1$d nap</item>
@@ -75,4 +72,7 @@
     </plurals>
     <string name="orange_use_scanning_level">Keresés használata</string>
     <string name="orange_use_scanning_level_summary">Keresés indítása OrangeLink-hez kapcsolódás előtt, ez segíthet a kapcsolódásban (RileyLink alternatívákkal is használható, ha szükséges)</string>
+    <string name="rileylink_pair">RileyLink párosítása</string>
+    <string name="rileylink_pair_success">RileyLink sikeresen párosítva</string>
+    <string name="rileylink_config_reset">RileyLink beállításai alaphelyzetbe állítva</string>
 </resources>

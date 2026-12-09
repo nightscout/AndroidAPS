@@ -4,12 +4,16 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 @Suppress("ConstPropertyName")
 object Versions {
 
-    const val appVersion = "3.4.2.2"
+    // On change edit aaps-ci.yml
+    const val appVersion = "4.0.1"
     const val versionCode = 1500
 
-    const val compileSdk = 36
+    const val compileSdk = 37
+    // Compose 1.13 needs 37.1 or later. Set through `compileSdk { release(..) { minorApiLevel } }`,
+    // the one form both the plain Android and the multiplatform library DSL have.
+    const val compileSdkMinor = 1
     const val minSdk = 31
-    const val targetSdk = 32
+    const val targetSdk = 35
     const val wearMinSdk = 30
     const val wearTargetSdk = 30
 

@@ -3,6 +3,7 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
@@ -19,7 +20,8 @@ class CmdTempBasalSet(
     var cancel: Boolean = false
 
     init {
-        step = if (insulin != 0.0) (insulin / 0.05 * 8).toInt() / 2
+        // The rate in steps of 0.0125 U/h, two pump steps.
+        step = if (insulin != 0.0) Utils.unitsToSteps(insulin) / 2
         else 0
         this.pumpTime = duration * 60
     }
@@ -49,7 +51,7 @@ class CmdTempBasalSet(
         // val status = data[6].toInt() and 0xff
         synchronized(this) {
             cmdSuccess = true
-            (this as Object).notify()
+            notify()
         }
     }
 
