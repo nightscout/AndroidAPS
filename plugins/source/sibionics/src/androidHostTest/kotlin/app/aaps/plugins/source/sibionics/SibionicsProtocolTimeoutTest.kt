@@ -93,7 +93,7 @@ class SibionicsProtocolTimeoutTest {
         fun handshake(code: Int) = packet(v120HandshakeFrame(code))
 
         fun ack() {
-            transport.onEvent(SibionicsGattClient.Event.WriteResult(0))
+            transport.onEvent(SibionicsGattClient.Event.WriteResult(transport.generation, 0))
         }
 
         fun disconnect() {

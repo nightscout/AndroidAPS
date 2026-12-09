@@ -89,9 +89,9 @@ class SibionicsGattClientTest {
         assertTrue(client.write(byteArrayOf(2)))
         assertEquals(1, ops.events.count { it.startsWith("write:") })
 
-        client.onEvent(SibionicsGattClient.Event.WriteResult(0))
+        client.onEvent(SibionicsGattClient.Event.WriteResult(client.generation, 0))
         assertEquals(2, ops.events.count { it.startsWith("write:") })
-        client.onEvent(SibionicsGattClient.Event.WriteResult(0))
+        client.onEvent(SibionicsGattClient.Event.WriteResult(client.generation, 0))
         assertEquals(2, ops.events.count { it.startsWith("write:") })
     }
 
@@ -143,7 +143,7 @@ class SibionicsGattClientTest {
         retries.removeFirst().invoke()
         assertEquals(3, ops.writeAttempts)
 
-        client.onEvent(SibionicsGattClient.Event.WriteResult(0))
+        client.onEvent(SibionicsGattClient.Event.WriteResult(client.generation, 0))
         assertTrue(listener.events.contains("writeResult:true"))
     }
 
@@ -160,14 +160,14 @@ class SibionicsGattClientTest {
 
         client.write(byteArrayOf(1))
         client.write(byteArrayOf(2))
-        client.onEvent(SibionicsGattClient.Event.WriteResult(1))
+        client.onEvent(SibionicsGattClient.Event.WriteResult(client.generation, 1))
         assertEquals(1, ops.events.count { it.startsWith("write:") })
 
         retries.removeFirst().invoke()
         assertEquals(2, ops.events.count { it.startsWith("write:") })
         assertFalse(listener.events.contains("writeResult:true"))
 
-        client.onEvent(SibionicsGattClient.Event.WriteResult(0))
+        client.onEvent(SibionicsGattClient.Event.WriteResult(client.generation, 0))
         assertTrue(listener.events.contains("writeResult:true"))
         assertEquals(3, ops.events.count { it.startsWith("write:") })
     }

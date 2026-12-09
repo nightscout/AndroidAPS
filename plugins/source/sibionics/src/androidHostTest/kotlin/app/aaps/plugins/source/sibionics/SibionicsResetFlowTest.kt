@@ -105,6 +105,12 @@ class SibionicsResetFlowTest {
             transport.onEvent(SibionicsGattClient.Event.NotificationsEnabled(0))
         }
 
+        /** The sensor's answer to a sign-in it took, as Juggluco lists it: 04 01 00 03 F8. */
+        fun signInAccepted() {
+            val answer = SibionicsProtocol.encrypt(byteArrayOf(0x04, 0x01, 0x00, 0x03, 0xF8.toByte()))
+            transport.onEvent(SibionicsGattClient.Event.Packet(transport.generation, answer))
+        }
+
         fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
         fun live(rawGlucose: Int = 100) {
@@ -116,7 +122,7 @@ class SibionicsResetFlowTest {
                     v120Frame(index, eventMs / 1000, rawGlucose),
                 ),
             )
-            repeat(4) { transport.onEvent(SibionicsGattClient.Event.WriteResult(0)) }
+            repeat(4) { transport.onEvent(SibionicsGattClient.Event.WriteResult(transport.generation, 0)) }
         }
 
         val sensorId: String
@@ -197,8 +203,9 @@ class SibionicsResetFlowTest {
     }
 
     @Test
-    fun aResetRequestedWithoutALinkIsSentWhenTheServicesComeUp() {
+    fun aResetRequestedWithoutALinkIsSentAfterTheSensorTakesTheSignIn() {
         val f = Fixture()
+        val reset = SibionicsProtocol.buildMaintenanceResetPacket(SibionicsConstants.Variant.SIBIONICS2)
         assertTrue(f.manager.requestReset())
         assertTrue(f.ops.writes.isEmpty())
         assertTrue(f.registry.isResetRequested(f.sensorId))
@@ -206,12 +213,32 @@ class SibionicsResetFlowTest {
 
         f.ready()
 
+        // Only the sign-in goes out first: the transmitter does not take a reset before it.
+        assertEquals(1, f.ops.writes.size)
+        assertFalse(f.ops.writes.single().contentEquals(reset))
+        assertEquals(0, f.listener.resetSent)
+
+        f.transport.onEvent(SibionicsGattClient.Event.WriteResult(f.transport.generation, 0))
+        f.signInAccepted()
+
         assertEquals(1, f.listener.resetSent)
-        assertTrue(
-            f.ops.writes.any {
-                it.contentEquals(SibionicsProtocol.buildMaintenanceResetPacket(SibionicsConstants.Variant.SIBIONICS2))
-            },
-        )
+        assertEquals(2, f.ops.writes.size)
+        assertTrue(f.ops.writes.last().contentEquals(reset))
+        assertFalse(f.listener.statuses.contains("Activating"))
+        assertFalse(f.registry.isResetRequested(f.sensorId))
+        f.manager.stop()
+    }
+
+    @Test
+    fun theSignInIsAnsweredWithTheActivationWhenNoResetWaits() {
+        val f = Fixture()
+        f.ready()
+        f.transport.onEvent(SibionicsGattClient.Event.WriteResult(f.transport.generation, 0))
+        f.signInAccepted()
+
+        assertEquals(0, f.listener.resetSent)
+        assertEquals(2, f.ops.writes.size)
+        assertTrue(f.listener.statuses.contains("Activating"))
         f.manager.stop()
     }
 

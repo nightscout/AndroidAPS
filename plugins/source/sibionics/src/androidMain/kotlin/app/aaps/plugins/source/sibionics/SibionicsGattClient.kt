@@ -12,7 +12,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import java.util.ArrayDeque
-import java.util.UUID
 
 /**
  * Self-contained GATT link for one Sibionics transmitter.
@@ -59,7 +58,7 @@ internal class SibionicsGattClient(
         data class Services(val status: Int) : Event()
         data class NotificationsEnabled(val status: Int) : Event()
         data class Packet(val generation: Long, val bytes: ByteArray) : Event()
-        data class WriteResult(val status: Int) : Event()
+        data class WriteResult(val generation: Long, val status: Int) : Event()
         data class Battery(val generation: Long, val percent: Int?) : Event()
     }
 
@@ -107,7 +106,6 @@ internal class SibionicsGattClient(
         writeAttempts = 0
         retryScheduled = false
         ops.disconnect()
-        listener.onDisconnected(0)
     }
 
     fun close() {
@@ -170,7 +168,7 @@ internal class SibionicsGattClient(
             }
 
             is Event.WriteResult -> {
-                if (!inFlight) return
+                if (event.generation != generation || !inFlight) return
                 if (event.status == BluetoothGatt.GATT_SUCCESS) {
                     completeWrite()
                 } else {
@@ -295,7 +293,7 @@ internal class SibionicsGattClient(
             }
 
             override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-                onEvent(Event.WriteResult(status))
+                onEvent(Event.WriteResult(generation(), status))
             }
 
             override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
@@ -339,8 +337,8 @@ internal class SibionicsGattClient(
         }
 
         override fun readBattery(): Boolean {
-            val characteristic = gatt?.getService(UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb"))
-                ?.getCharacteristic(UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")) ?: return false
+            val characteristic = gatt?.getService(SibionicsBattery.SERVICE)
+                ?.getCharacteristic(SibionicsBattery.LEVEL_CHARACTERISTIC) ?: return false
             @Suppress("DEPRECATION")
             return gatt?.readCharacteristic(characteristic) == true
         }

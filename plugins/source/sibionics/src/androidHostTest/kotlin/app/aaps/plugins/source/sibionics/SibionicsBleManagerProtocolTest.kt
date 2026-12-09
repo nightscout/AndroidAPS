@@ -73,7 +73,7 @@ class SibionicsBleManagerProtocolTest {
             transport.onEvent(SibionicsGattClient.Event.ConnectionState(transport.generation, 2))
             transport.onEvent(SibionicsGattClient.Event.Services(0))
             transport.onEvent(SibionicsGattClient.Event.NotificationsEnabled(0))
-            transport.onEvent(SibionicsGattClient.Event.WriteResult(0))
+            transport.onEvent(SibionicsGattClient.Event.WriteResult(transport.generation, 0))
         }
     }
 
@@ -401,10 +401,10 @@ class SibionicsBleManagerProtocolTest {
         f.transport.onEvent(SibionicsGattClient.Event.ConnectionState(f.transport.generation, 2))
         f.transport.onEvent(SibionicsGattClient.Event.Services(0))
         f.transport.onEvent(SibionicsGattClient.Event.NotificationsEnabled(0))
-        f.transport.onEvent(SibionicsGattClient.Event.WriteResult(0))
+        f.transport.onEvent(SibionicsGattClient.Event.WriteResult(f.transport.generation, 0))
         // auth accepted -> activation
         f.transport.onEvent(SibionicsGattClient.Event.Packet(f.transport.generation, handshake(SibionicsProtocol.ResponseType.AUTH_ACCEPTED.code)))
-        f.transport.onEvent(SibionicsGattClient.Event.WriteResult(0))
+        f.transport.onEvent(SibionicsGattClient.Event.WriteResult(f.transport.generation, 0))
 
         val requestWrite = "write:" + SibionicsProtocol.buildDataRequestPacket(0).joinToString(",") { b -> b.toString() }
         f.transport.onEvent(SibionicsGattClient.Event.Packet(f.transport.generation, handshake(SibionicsProtocol.ResponseType.DATA_REQUESTED.code)))
@@ -414,7 +414,7 @@ class SibionicsBleManagerProtocolTest {
         // answer each repetition with a fresh request (the 2026-11-22 reconnect-storm failure mode).
         repeat(3) {
             f.transport.onEvent(SibionicsGattClient.Event.Packet(f.transport.generation, handshake(SibionicsProtocol.ResponseType.DATA_REQUESTED.code)))
-            f.transport.onEvent(SibionicsGattClient.Event.WriteResult(0))
+            f.transport.onEvent(SibionicsGattClient.Event.WriteResult(f.transport.generation, 0))
         }
         assertEquals("statuses=" + f.listener.statuses, 1, f.ops.events.count { it == requestWrite })
         assertTrue(f.listener.statuses.any { it == "repeated DATA_REQUESTED ignored" })
