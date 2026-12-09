@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">Hovedenheden har deaktiveret fjernstyring. Scenestyring virker igen, når den er aktiveret igen på hovedenheden.</string>
     <string name="master_offline_banner">Hovedenheden kan ikke nås. Redigering er deaktiveret, indtil forbindelsen er genoprettet.</string>
     <string name="master_control_disabled_banner">Hovedenheden har deaktiveret fjernstyring. Redigering er deaktiveret, indtil den er aktiveret igen på hovedenheden.</string>
-    <string name="hardened_mode_on">Hærdet tilstand til</string>
-    <string name="hardened_mode_title">Hærdet tilstand</string>
-    <string name="hardened_mode_info_open">Om hærdet tilstand</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Skrivebeskyttet</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Måltider</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Omsorgsperson</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">Om roller</string>
     <string name="client_roles_info">Hver parret telefon har en rolle. Hovedenheden kontrollerer den for hver kommando, og telefonen viser kun det, som dens rolle tillader. En ny rolle gælder med det samme, uden ny parring.\n\nSkrivebeskyttet: telefonen forbliver parret, men viser kun data.\n\nMåltider: bolus, bolusberegner, Hurtigbolus og kulhydrater. Den kan også stoppe en igangværende bolus. Kulhydrater, der indtastes her, kan få loopet til at give mere insulin.\n\nOmsorgsperson: alt, hvad en bruger gør i AAPS, f.eks. midlertidige mål, profil- og insulinskift, loop-tilstand, midlertidig basal, forlænget bolus, scener, careportal-hændelser, kalibreringer og fjernelse af poster. Den kan ikke ændre indstillinger eller forvalg.\n\nAdmin: alt, også indstillinger og forvalg (Hurtigbolus, forvalg for midlertidige mål, scener, profiler, automatisering, insulin).</string>
     <string name="client_read_only_banner">Denne telefon er skrivebeskyttet på hovedenheden.</string>
-    <string name="hardened_mode_info">Hovedenheden tager kun imod ændringer fra parrede klienter. Den tager ikke imod behandlinger, midlertidige mål, profilændringer, ændringer af loop-tilstand eller sletninger, der laves direkte i Nightscout, f.eks. på hjemmesiden eller i andre apps. Indstillingerne for at modtage data fra Nightscout er skjult, mens hærdet tilstand er slået til. SMS-kommandoer påvirkes ikke.\n\nHovedenheden uploader stadig alle data til Nightscout, også BS. Hvis den får sit BS fra Nightscout, henter den stadig BS derfra.\n\nFor at hente historikken til en ny hovedenhed skal du bruge Fuld synkronisering i NSClient. Fuld synkronisering henter alt, hvad der er i Nightscout, også profiler.\n\nFjernstyring fra klienter kræver en fungerende WebSocket-forbindelse til Nightscout på hovedenheden og på de parrede klienter. Simpel tilstand slår altid hærdet tilstand til. For at slå den fra skal du forlade simpel tilstand og slå klientstyring fra på hovedenheden.</string>
     <string name="scene_lock_reason_master_offline">Forbindelse til hovedenhed afbrudt</string>
     <string name="scene_lock_reason_control_disabled">Fjernstyring deaktiveret</string>
     <string name="scene_lock_reason_scene_active">Stop den kørende scene først</string>
