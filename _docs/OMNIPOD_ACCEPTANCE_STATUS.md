@@ -340,6 +340,20 @@ From the `pump-driver-v2` skill. One step, one commit, one real-pod test.
 | 5 | Shared code | K1-K3 | |
 | 6 | What is still missing of T1 and the R list | T1, R | |
 
+## Found outside the Omnipod drivers
+
+Things we came across while working on Omnipod that do not touch the Omnipod drivers. They are not fixed in this
+branch, so the branch stays about Omnipod. Each needs its own change.
+
+- **Stale comments on a failed profile write** (found 2026-12-09). Since `26c2f92513` the command queue raises a
+  failed profile write as the alert `CoreAlert.PROFILE_UPDATE_FAILED`
+  (`CommandQueueImplementation.onProfileChanged`). Comments in other pump drivers still say that the card
+  `FAILED_UPDATE_PROFILE` is "posted centrally": `ComboV2Plugin`, `AbstractDanaRPlugin`, `DanaRSPlugin`,
+  `DiaconnG8Plugin`, `InsightPlugin` (3 places), `MedtrumPlugin`, `CarelevoPumpPlugin` and
+  `CarelevoBasalProfileUpdateCoordinator`. Step 1 part 3 removes the id `FAILED_UPDATE_PROFILE` from
+  `NotificationId`, so these comments now name an id that does not exist. Only comments; no code is wrong. The Eros
+  and Dash comments are fixed in this branch.
+
 ## Questions to decide
 
 The answers to 1-7 are what olorinmaia and nl-ruud agreed on 2026-12-08. premnirmal has not answered yet, and the
