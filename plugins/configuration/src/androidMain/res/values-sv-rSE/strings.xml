@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">AAPS behöver åtkomst till lagring och behörigheter för att fungera korrekt. Vänligen bevilja de nödvändiga behörigheterna nedan.</string>
     <string name="setupwizard_pump_riley_link_status">RileyLink-status:</string>
     <string name="setupwizard_client_control_title">Klientkontroll</string>
-    <string name="setupwizard_client_control_info">Parkoppla klientenheter så att de kan skicka signerade kommandon till denna huvudenhet via Nightscout. Detta är det nya rekommenderade sättet att styra AAPS på distans.</string>
-    <string name="setupwizard_ns_receive_info">Att acceptera behandlingar och data direkt från Nightscout (mindre säkert sätt) är nu avstängt som standard. Öppna inställningarna nedan endast om du fortfarande behöver det. Nödvändigt om du behöver ange data via NS eller tredjepartsappar.</string>
-    <string name="setupwizard_open_ns_receive_settings">Godkännande av Nightscout-data</string>
     <string name="setupwizard_pair_with_master_info">Parkoppla denna klient med din AAPS-huvudenhet så att den kan skicka kommandon över en säker kanal. När parkopplingen är klar är installationen klar.</string>
     <string name="setupwizard_setup_from_master_title">Ställ in från huvudenheten</string>
     <string name="setupwizard_setup_from_master_info">Öppna Auktoriserade klienter på huvudenheten och lägg till den här telefonen med hjälp av en QR-kod. När koden skannas konfigureras Nightscout med en egen token, och telefonen kan samtidigt parkopplas. När koden har skannats är konfigurationen klar. Om du inte har någon QR-kod kan du hoppa över detta steg och konfigurera Nightscout själv.</string>
     <string name="setupwizard_scan_master_qr">Skanna QR-kod</string>
-    <string name="setupwizard_pairing_ws_warning">WebSocket-anslutning till Nightscout krävs för att parkoppla. Gå tillbaka till föregående steg och aktivera det först.</string>
     <string name="setupwizard_pairing_status_master">Parkopplade klienter: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Inga klienter parkopplade ännu</string>
     <string name="setupwizard_pairing_status_client_paired">Parkopplad med en huvudenhet</string>
