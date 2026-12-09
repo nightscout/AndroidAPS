@@ -45,9 +45,6 @@
     <string name="skip">Skip</string>
     <string name="switch_to_edit">Edit</string>
     <string name="snooze">Snooze</string>
-    <string name="snooze_15m">Snooze 15m</string>
-    <string name="snooze_30m">Snooze 30m</string>
-    <string name="snooze_60m">Snooze 60m</string>
     <string name="virtual_pump">Virtual Pump</string>
     <string name="constraints">Constraints</string>
     <string name="superbolus">Superbolus</string>
@@ -97,8 +94,11 @@
     <string name="treatments_iob_label_string">IOB:</string>
     <string name="mute5min">Mute for 5 minutes</string>
     <string name="mute">Mute</string>
-    <string name="alarm_silence" comment="Button on the alarm screen. It stops the sound, and the alarm screen stays open.">Silence alarm</string>
-    <string name="alarm_silence_and_close" comment="Button on the alarm screen. It stops the sound and closes the alarm screen.">Silence and close</string>
+    <string name="alarm_silence" comment="Button on the alarm screen of an alarm that ends when it is answered. It stops the sound, the alarm is over, and the alarm screen closes.">Silence alarm</string>
+    <string name="alarm_silence_for" comment="Button on the alarm screen of a pump alarm. It stops the sound for a time, and the screen stays open. %1$s=time, for example: 30 min">Silence for %1$s</string>
+    <string name="alarm_silence_for_label" comment="Label on the alarm screen above a row of buttons with times (15 min, 30 min, 1 h). One tap stops the sound for that time and closes the screen.">Silence for</string>
+    <string name="pump_alert_action_failed">The pump did not confirm. Try again.</string>
+    <string name="pump_alert_text" comment="Text of the card of a pump alarm. %1$s=title of the alarm, for example: Occlusion. %2$s=what to do, for example: Replace the patch.">%1$s\n%2$s</string>
     <string name="success">Success</string>
     <string name="advanced_settings_title">Advanced Settings</string>
     <string name="extended_bolus">Extended bolus</string>
@@ -187,6 +187,10 @@
     <string name="cal_reject_no_pair">Calibration not saved: no CGM reading found in the 10 minutes before now.</string>
     <string name="cal_reject_warmup">Calibration not saved: sensor is still in the 2-hour warm-up window.</string>
     <string name="cal_reject_no_session">Calibration not saved: no sensor session is active. Mark a sensor change first.</string>
+    <string name="cal_reject_in_cgm_app">Calibration not saved: this sensor is calibrated in its own app. Calibrate it there.</string>
+    <string name="cal_reject_on_pump">Calibration not saved: this sensor is calibrated on the pump. Calibrate it there.</string>
+    <string name="cal_reject_no_plugin">Calibration not saved: no calibration plugin is enabled.</string>
+    <string name="cal_reject_out_of_range" comment="%1$s=the value entered, %2$s=the lowest value, %3$s=the highest value, each with its unit. Example: 1800 mg/dL, 36 mg/dL, 500 mg/dL">Calibration not saved: %1$s is outside %2$s – %3$s.</string>
     <string name="cgm">CGM</string>
     <string name="treatmentdeliveryerror">Bolus reported an error. Manually check real delivered insulin and carb amount</string>
     <string name="bolus_reminder">Remind for bolus when BG recovers</string>
@@ -198,6 +202,7 @@
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s required</string>
     <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s later</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">slow absorption</string>
     <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">falling very rapidly</string>
     <string name="a11y_arrow_double_down">falling rapidly</string>
@@ -400,6 +405,8 @@
     <string name="scene_conflict_active_profile">Active profile switch will be replaced</string>
     <string name="scene_conflict_active_running_mode">Active running mode will be replaced</string>
     <string name="scene_conflict_active_scene">Active scene \"%1$s\" will be ended first</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scene \"%1$s\" is running. Change it in the scene or end the scene first.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Temp target not set: scene \"%1$s\" is running</string>
     <string name="scene_action_tt">Temp target: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profile: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profile: %1$d%%</string>
@@ -429,6 +436,17 @@
     <string name="scene_duration_indefinite">Indefinite (manual end)</string>
     <string name="scene_some_actions_failed">Some actions failed</string>
     <string name="scene_no_active">No active scene</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Ends</string>
+    <string name="scene_change_no_end">This scene has no end, so its end cannot be moved.</string>
+    <string name="scene_change_end_not_later">The new end must be later than now.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Ongoing</string>
+    <string name="scene_ongoing_needs_end">An ongoing scene needs an end.</string>
+    <string name="scene_ongoing_other_started">Another scene was started first, so nothing was changed.</string>
+    <string name="scene_ongoing_summary">Change the profile percentage, the target or SMB for a while</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Apply</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Start</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Until you end it</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">None</string>
     <string name="scene_some_reverts_failed">Some revert actions failed</string>
     <string name="scene_no_profile_store">No profile store available</string>
     <string name="scene_no_actions">Scene has no actions</string>
@@ -437,9 +455,6 @@
     <string name="scene_lock_banner_control_disabled">Master has disabled remote control. Scene controls will resume when it is re-enabled on the master.</string>
     <string name="master_offline_banner">Master device unreachable. Editing is disabled until the connection is restored.</string>
     <string name="master_control_disabled_banner">Master has disabled remote control. Editing is disabled until it is re-enabled on the master.</string>
-    <string name="hardened_mode_on">Hardened mode on</string>
-    <string name="hardened_mode_title">Hardened mode</string>
-    <string name="hardened_mode_info_open">About hardened mode</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Read-only</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Meals</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Caregiver</string>
@@ -449,7 +464,6 @@
     <string name="client_roles_info_open">About roles</string>
     <string name="client_roles_info">Each paired phone has a role. The main phone checks it for every command, and the phone shows only what its role allows. A new role takes effect at once, without pairing again.\n\nRead-only: the phone stays paired, but only shows data.\n\nMeals: bolus, bolus wizard, QuickWizard and carbs. It can also stop a running bolus. Carbs entered here can make the loop give more insulin.\n\nCaregiver: everything a user does in AAPS, like temp targets, profile and insulin switches, loop mode, temp basal, extended bolus, scenes, careportal events, calibrations and removing records. It cannot change settings or presets.\n\nAdmin: everything, settings and presets included (QuickWizard, temp target presets, scenes, profiles, automation, insulin).</string>
     <string name="client_read_only_banner">This phone is in read-only mode on the main phone.</string>
-    <string name="hardened_mode_info">The main phone takes changes only from paired clients. It does not take treatments, temp targets, profile changes, running mode changes or deletes that are made directly in Nightscout, for example on the website or in other apps. The settings for accepting data from Nightscout are hidden while hardened mode is on. SMS commands are not affected.\n\nThe main phone still uploads all data to Nightscout, BG included. If it gets its BG from Nightscout, it still takes BG from there.\n\nTo load the history on a new main phone, use Full sync in NSClient. Full sync takes everything that is in Nightscout, profiles included.\n\nRemote control from clients needs a working WebSocket connection to Nightscout, on the main phone and on paired clients. Simple mode always turns hardened mode on. To turn it off, leave simple mode and turn off client control on the main phone.</string>
     <string name="scene_lock_reason_master_offline">Master disconnected</string>
     <string name="scene_lock_reason_control_disabled">Remote control disabled</string>
     <string name="scene_lock_reason_scene_active">Stop the running scene first</string>
@@ -459,6 +473,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Cancel temp target</string>
     <string name="clientcontrol_action_activate_scene">Activate scene %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">End scene</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Change scene %1$s</string>
     <string name="clientcontrol_action_update_settings">Update settings</string>
     <string name="clientcontrol_action_deliver_bolus">Deliver bolus</string>
     <string name="clientcontrol_action_eat_reminder">Change eat reminder</string>
@@ -726,6 +741,7 @@
     <string name="uel_running_mode_updarted">RUNNING MODE UPDATED</string>
     <string name="uel_scene_activated">SCENE ACTIVATED</string>
     <string name="uel_scene_deactivated">SCENE DEACTIVATED</string>
+    <string name="uel_scene_changed">SCENE CHANGED</string>
     <string name="uel_remote_config_changed">REMOTE CONFIG CHANGED</string>
 
     <!-- HardLimits -->
@@ -736,8 +752,9 @@
     <string name="insulin_peak">Insulin Peak value</string>
     <string name="profile_max_daily_basal_value">Maximal profile basal value</string>
     <string name="current_basal_value">Current basal value</string>
-    <string name="valuelimitedto">%1$.2f limited to %2$.2f</string>
     <string name="valueoutofrange">»%1$s« is out of hard limits</string>
+    <string name="hard_limit_loop_stopped" comment="Red card when the loop does not run because a setting is outside the safety limits of AAPS. %1$s=name of the value, %2$.2f=its value, %3$.2f=the lowest allowed, %4$.2f=the highest allowed. Example: Loop stopped: »Max daily basal« 12.00 is outside the safety limits 0.02 – 10.00. Change the profile, or the patient age in the safety settings.">Loop stopped: »%1$s« %2$.2f is outside the safety limits %3$.2f – %4$.2f. Change the profile, or the patient age in the safety settings.</string>
+    <string name="hard_limit_value_limited" comment="Card when a value (for example a temp target) is outside the safety limits, and the loop uses the limit instead. %1$s=name of the value, %2$.2f=its value, %3$.2f=the value used. Example: »Temp target« 3.00 is outside the safety limits, so 4.40 is used.">»%1$s« %2$.2f is outside the safety limits, so %3$.2f is used.</string>
 
     <!-- Profile validation -->
     <string name="no_profile_selected">No profile selected</string>
@@ -1030,7 +1047,7 @@
     <string name="quick_launch_configure_desc">Customize quick-action buttons on overview</string>
 
     <!-- Alerts -->
-    <string name="localalertsettings_title">Local alerts</string>
+    <string name="alerts_settings_title" comment="Title of the settings category of all alerts and alarms: BG alarms, how each alert rings, pump unreachable">Alerts</string>
 
     <!-- Actions Screen -->
     <string name="add">Add</string>
@@ -1208,6 +1225,11 @@
     <string name="step_ble_scan">Find Pump</string>
     <string name="ble_scan_select_pump">Select your pump from the list below</string>
     <string name="ble_scan_scanning">Scanning for devices…</string>
+    <string name="ble_scan_nothing_found">No device found. Keep it near the phone and scan again.</string>
+    <string name="ble_scan_finished">Scan finished. Tap your device in the list.</string>
+    <string name="ble_scan_again">Scan again</string>
+    <string name="ble_scan_bluetooth_off">Bluetooth is off. Turn it on and scan again.</string>
+    <string name="ble_scan_not_allowed">AAPS may not use Bluetooth. Allow it in the phone settings and scan again.</string>
 
     <!-- Graph configuration -->
     <string name="graph_add">Add graph</string>

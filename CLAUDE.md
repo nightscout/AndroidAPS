@@ -89,8 +89,8 @@ Useful commands on the Mac:
 
 **A real body of tests runs on the simulator** - `iosTest` and `commonTest` source sets both execute
 under `iosSimulatorArm64Test`, so a change to shared code is genuinely run on Apple, not merely
-cross-compiled to a klib. Last full run on the Mac: 2026-09-21 at `7e303d9bb5`, **714 tests, 0
-failures** (4m 11s), in the 14 modules that had tests then.
+cross-compiled to a klib. Last full run on the Mac: 2026-12-04 at `5f117feba8`, **1450 tests, 0
+failures**, in the 23 modules that had tests then.
 
 On 2026-11-19 there were 21 populated test source sets in 17 modules:
 
@@ -399,6 +399,8 @@ Rules that follow from that:
 
 - **For migrations**: Follow procedures in `.claude/procedures/migration.md`
 - **For flipping a module to Kotlin Multiplatform**: use the `kmp-module-flip` skill.
+- **For bringing a pump driver to the current acceptance (alerts, Bluetooth version 2, shared code)**: use the
+  `pump-driver-v2` skill.
 
 ### Kotlin Multiplatform migration rules
 

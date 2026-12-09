@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * This client uses suspend functions and therefore is only visible in Kotlin (@JvmSynthetic).
@@ -372,6 +373,17 @@ class NSAndroidClientImpl(
         val response = api.getTreatmentsModifiedSince(from, limit)
         if (response.isSuccessful) {
             return@callWrapper response.readTreatments(lastServerModified = response.eTagAsLong())
+        } else if (response.code in 400..499)
+            throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
+        else
+            throw UnsuccessfulNightscoutException("Unsuccessful")
+    }
+
+    override suspend fun findPumpRecordSubject(excluded: List<String>): String? = callWrapper(dispatcher) {
+
+        val response = api.findPumpRecordSubject(excluded)
+        if (response.isSuccessful) {
+            return@callWrapper response.body()?.result?.firstOrNull()?.get("subject")?.let { it as? JsonPrimitive }?.contentOrNull
         } else if (response.code in 400..499)
             throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
         else

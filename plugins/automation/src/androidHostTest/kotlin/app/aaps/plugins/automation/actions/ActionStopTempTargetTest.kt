@@ -20,7 +20,7 @@ class ActionStopTempTargetTest : ActionsTestBase() {
     @BeforeEach
     fun setup() {
 
-        sut = ActionStopTempTarget(aapsLogger, text, { pumpEnactResultProvider() }, persistenceLayer, dateUtil)
+        sut = ActionStopTempTarget(aapsLogger, text, { pumpEnactResultProvider() }, persistenceLayer, dateUtil, triggerDeps, sceneApi)
     }
 
     @Test fun friendlyNameTest() {

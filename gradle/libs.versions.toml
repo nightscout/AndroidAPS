@@ -1,7 +1,7 @@
 # libs.versions.toml
 [versions]
 gradlePlugin = "9.5.3"
-kotlin = "2.5.0"
+kotlin = "2.4.21"
 room = "2.8.5"
 metro = "1.6.1"
 mockito = "5.25.0"
@@ -231,6 +231,7 @@ jetbrains-compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "
 jetbrains-compose-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "composeMultiplatform" }
 jetbrains-compose-ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "composeMultiplatform" }
 jetbrains-compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
+jetbrains-compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 jetbrains-compose-ui-test-junit4 = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.ref = "composeMultiplatform" }
 # The JetBrains republish of androidx lifecycle. The plain `androidx.lifecycle` artifacts are
 # Android only; these carry the uikit targets, so ViewModel, viewModelScope, `viewModel { }` and

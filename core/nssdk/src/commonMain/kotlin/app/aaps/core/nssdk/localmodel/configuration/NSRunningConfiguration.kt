@@ -1,6 +1,7 @@
 package app.aaps.core.nssdk.localmodel.configuration
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 
 /**
  * Typed payload of the NS `settings/aaps` doc's `runningConfig` block.
@@ -23,6 +24,9 @@ data class NSRunningConfiguration(
     val activeScene: NSActiveScene? = null,
     // Hot doc, like [activeScene]: the master's running "time to eat" timer. Null = none (or an older master).
     val eatReminder: NSEatReminder? = null,
+    // Hot doc: the BG alarm silences given for every phone that hold now (`SharedSilence` in core/interfaces, step 2f),
+    // as the master keeps them. Null: none, or an older master.
+    val alertSilences: JsonArray? = null,
     // Flat block of cold-channel synced preference values (key string → value serialized as string),
     // driven by each key's SyncSpec. Applied with "master wins" on the client; client→master edits
     // travel separately via the signed Client-Control PreferencesUpdate channel.
@@ -89,7 +93,13 @@ data class NSActiveScene(
      * when it started, or when the master pre-dates this field. The client shows it on the banner of
      * the ended scene, which is the only place it is said.
      */
-    val chainSkipReason: String? = null
+    val chainSkipReason: String? = null,
+    /**
+     * The running scene itself as text (the scene list's format for one scene): what it does now, which can
+     * differ from its definition, and a scene with no definition at all. Null from an older master, which
+     * sends only [sceneId]. An older client ignores it and looks the definition up as before.
+     */
+    val scene: String? = null
 )
 
 /**

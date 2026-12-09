@@ -2,12 +2,15 @@ package app.aaps.implementation.bolus
 
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.iob.CobInfo
+import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.BCR
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.Scene
+import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -18,6 +21,11 @@ import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
+import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.Loop
@@ -29,9 +37,6 @@ import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationAction
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -43,6 +48,7 @@ import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.queue.SmbPause
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.profile.ProfileSealed
@@ -66,8 +72,8 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -92,14 +98,16 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
     @Mock lateinit var bolusProgressData: BolusProgressData
     @Mock lateinit var masterRecordWriter: MasterRecordWriter
     @Mock lateinit var eatReminder: EatReminder
+    @Mock lateinit var alerts: Alerts
+    @Mock lateinit var activeSceneSync: ActiveSceneSync
 
     // Real: the tests below read whether a pause is on, and confirm() checks it.
     private val smbPause by lazy { SmbPauseImpl(aapsLogger, dateUtil) }
 
     private fun create() = MasterActionExecutorImpl(
         aapsLogger, baseText, config, quickWizard, bolusWizardProvider, profileFunction, profileRepository, iobCobCalculator, constraintsChecker, activePlugin,
-        runningModeGuard, commandQueue, persistenceLayer, uel, loop, dateUtil, decimalFormatter, profileUtil, automation, notificationManager, bolusProgressData,
-        CoroutineScope(Dispatchers.Unconfined), masterRecordWriter, smbPause, eatReminder
+        runningModeGuard, commandQueue, persistenceLayer, uel, loop, dateUtil, decimalFormatter, profileUtil, automation, alerts, bolusProgressData,
+        CoroutineScope(Dispatchers.Unconfined), masterRecordWriter, smbPause, eatReminder, activeSceneSync
     )
 
     // The base mocks ConstraintsChecker without a default answer; the FIXED/batch cap path needs a passthrough.
@@ -895,6 +903,69 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         // Decision B: a target-LOWERING eating-soon TT is NOT applied when the bolus fails (else the loop chases the low).
         verify(persistenceLayer, never()).insertAndCancelCurrentTemporaryTarget(any(), any(), any(), anyOrNull(), any())
         verify(commandQueue, never()).bolus(anyOrNull())
+    }
+
+    // ---- A running scene owns the temp target and the profile ------------------------------------------------------
+
+    private fun sceneRunning(lifecycle: SceneLifecycle = SceneLifecycle.ACTIVE) {
+        // Built before whenever(): reading dateUtil, a mock, inside it would be a stubbing inside a stubbing
+        val state = ActiveSceneState(scene = Scene(id = "s1", name = "Sport"), activatedAt = dateUtil.now() - T.mins(10).msecs(), durationMs = T.hours(1).msecs(), lifecycle = lifecycle)
+        whenever(activeSceneSync.getActiveState()).thenReturn(state)
+    }
+
+    private val refusedByScene = "Scene \"Sport\" is running. Change it in the scene or end the scene first."
+
+    @Test
+    fun prepareBatch_aTempTargetAloneIsRefusedWhileASceneRuns() = runTest {
+        sceneRunning()
+
+        val result = create().prepareBatch(listOf(targetAction))
+
+        assertThat((result as MasterActionExecutor.PrepareResult.Error).message).isEqualTo(refusedByScene)
+    }
+
+    @Test
+    fun prepareBatch_aProfileSwitchIsRefusedWhileASceneRuns() = runTest {
+        sceneRunning()
+
+        val result = create().prepareBatch(listOf(BatchAction.ProfileSwitch(percentage = 80, timeShiftHours = 0, durationMinutes = 60)))
+
+        assertThat((result as MasterActionExecutor.PrepareResult.Error).message).isEqualTo(refusedByScene)
+    }
+
+    /** A hypo is no time to end the scene first */
+    @Test
+    fun prepareBatch_aHypoTempTargetIsAllowedWhileASceneRuns() = runTest {
+        stubPassthroughConstraints()
+        sceneRunning()
+        val hypo = BatchAction.TempTarget(reason = TT.Reason.HYPOGLYCEMIA.text, lowMgdl = 120.0, highMgdl = 120.0, durationMinutes = 60, startOffsetMinutes = 0)
+
+        assertThat(create().prepareBatch(listOf(hypo))).isInstanceOf(MasterActionExecutor.PrepareResult.Preview::class.java)
+    }
+
+    /** The bolus must not be refused for its eating-soon target: the target is left out, and the confirmation says so */
+    @Test
+    fun prepareBatch_theTempTargetOfABolusIsLeftOutWhileASceneRuns() = runTest {
+        whenever(runningModeGuard.rejectionMessage(any())).thenReturn(null)
+        stubPassthroughConstraints()
+        sceneRunning()
+        val actions = listOf(
+            BatchAction.TempTarget(reason = TT.Reason.EATING_SOON.text, lowMgdl = 90.0, highMgdl = 90.0, durationMinutes = 30, startOffsetMinutes = 0),
+            BatchAction.Bolus(insulin = 2.0, carbs = 0, carbsTimeOffsetMinutes = 0, carbsDurationHours = 0, recordOnly = false, notes = "", timestamp = 0L, iCfg = null)
+        )
+
+        val prepared = create().prepareBatch(actions) as MasterActionExecutor.PrepareResult.Preview
+
+        assertThat(prepared.insulin).isEqualTo(2.0)
+        assertThat(prepared.lines.map { it.text }).contains("Temp target not set: scene \"Sport\" is running")
+    }
+
+    @Test
+    fun prepareBatch_anEndedSceneRefusesNothing() = runTest {
+        stubPassthroughConstraints()
+        sceneRunning(lifecycle = SceneLifecycle.EXPIRED)
+
+        assertThat(create().prepareBatch(listOf(targetAction))).isInstanceOf(MasterActionExecutor.PrepareResult.Preview::class.java)
     }
 
     @Test
@@ -1743,22 +1814,24 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun bolus_onCommandFailure_postsUrgentBolusFailedAlarm() = runTest {
+    fun bolus_onCommandFailure_raisesTheBolusFailedAlarm() = runTest {
         whenever(runningModeGuard.rejectionMessage(any())).thenReturn(null)
         whenever(commandQueue.bolus(anyOrNull())).thenReturn(pumpEnactResultProvider().success(false))
         val executor = create()
 
         executor.deliverInsulin(insulin = 1.0, note = null, source = Sources.QuickWizard, onError = { })
 
-        // The async delivery failure raises the single URGENT alarm from the executor (not the now-gone dialog).
-        verify(notificationManager).post(
-            eq(NotificationId.BOLUS_DELIVERY_FAILED), any<String>(), any<NotificationLevel>(), any<Int>(),
-            anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>()
-        )
+        // The async delivery failure raises the single alarm from the executor (not the now-gone dialog): CRITICAL,
+        // with the bolus-error sound, ended by the user's answer
+        val alert = raised().single()
+        assertThat(alert.kind).isEqualTo(CoreAlert.BOLUS_FAILED)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.EVENT)
+        assertThat(alert.sound).isEqualTo(AlarmSound.BOLUS_ERROR)
     }
 
     @Test
-    fun bolus_onCommandFailure_whenStopPressed_doesNotPostAlarm() = runTest {
+    fun bolus_onCommandFailure_whenStopPressed_doesNotRaiseAnAlert() = runTest {
         whenever(runningModeGuard.rejectionMessage(any())).thenReturn(null)
         whenever(commandQueue.bolus(anyOrNull())).thenReturn(pumpEnactResultProvider().success(false))
         whenever(bolusProgressData.isStopPressed).thenReturn(true)
@@ -1766,11 +1839,8 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
 
         executor.deliverInsulin(insulin = 1.0, note = null, source = Sources.QuickWizard, onError = { })
 
-        // A user-initiated cancel is not a failure: no URGENT alarm even though the command result is unsuccessful.
-        verify(notificationManager, never()).post(
-            eq(NotificationId.BOLUS_DELIVERY_FAILED), any<String>(), any<NotificationLevel>(), any<Int>(),
-            anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>()
-        )
+        // A user-initiated cancel is not a failure: no alarm even though the command result is unsuccessful.
+        verify(alerts, never()).raise(any())
     }
 
     /**
@@ -1779,22 +1849,25 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
      * button, no insulin was given, and the entry dialog is already gone.
      */
     @Test
-    fun bolus_whenDroppedFromQueue_postsSilentCancelledNoticeNotTheAlarm() = runTest {
+    fun bolus_whenDroppedFromQueue_raisesTheCancelledWarningNotTheAlarm() = runTest {
         whenever(runningModeGuard.rejectionMessage(any())).thenReturn(null)
         whenever(commandQueue.bolus(anyOrNull())).thenReturn(pumpEnactResultProvider().success(false).cancelled(true).comment("import"))
         val executor = create()
 
         executor.deliverInsulin(insulin = 1.0, note = null, source = Sources.QuickWizard, onError = { })
 
-        verify(notificationManager, never()).post(
-            eq(NotificationId.BOLUS_DELIVERY_FAILED), any<String>(), any<NotificationLevel>(), any<Int>(),
-            anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>()
-        )
-        // BOLUS_CANCELLED is declared IMPORTANT, which is silent by definition — no sound is passed at the post site.
-        verify(notificationManager).post(
-            eq(NotificationId.BOLUS_CANCELLED), any<String>(), any<NotificationLevel>(), any<Int>(),
-            isNull(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>()
-        )
+        // A WARNING: one chime and a card, no alarm screen
+        val alert = raised().single()
+        assertThat(alert.kind).isEqualTo(CoreAlert.BOLUS_CANCELLED)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.EVENT)
+    }
+
+    /** Every alert the executor raised. */
+    private fun raised(): List<Alert> {
+        val captor = argumentCaptor<Alert>()
+        verify(alerts, atLeast(0)).raise(captor.capture())
+        return captor.allValues
     }
 
     /**
@@ -1975,7 +2048,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
     @Test
     fun prepareBatch_calibration_isRefusedWithTheMastersReason() = runTest {
         stubPassthroughConstraints()
-        whenever(masterRecordWriter.calibrationRefusal()).thenReturn("no session")
+        whenever(masterRecordWriter.calibrationRefusal(any())).thenReturn("no session")
 
         val result = create().prepareBatch(listOf(BatchAction.Calibration(120.0)))
 
@@ -1985,8 +2058,8 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
     @Test
     fun prepareBatch_calibration_confirmStoresItOnTheMaster() = runTest {
         stubPassthroughConstraints()
-        whenever(masterRecordWriter.calibrationRefusal()).thenReturn(null)
-        whenever(masterRecordWriter.calibrationLine(BatchAction.Calibration(120.0))).thenReturn(ConfirmationLine(ConfirmationRole.PRIMARY, "Calibration: 120"))
+        whenever(masterRecordWriter.calibrationRefusal(any())).thenReturn(null)
+        whenever(masterRecordWriter.calibrationLines(BatchAction.Calibration(120.0))).thenReturn(listOf(ConfirmationLine(ConfirmationRole.PRIMARY, "Calibration: 120")))
         val executor = create()
 
         val prepared = executor.prepareBatch(listOf(BatchAction.Calibration(120.0))) as MasterActionExecutor.PrepareResult.Preview

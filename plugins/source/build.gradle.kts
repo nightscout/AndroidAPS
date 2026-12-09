@@ -1,5 +1,6 @@
 plugins {
     id("kmp-android-library")
+    id("kotlinx-serialization")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
@@ -42,6 +43,7 @@ kotlin {
 
         androidMain {
             dependencies {
+                implementation(libs.androidx.appcompat)
                 implementation(libs.jetbrains.compose.material3)
                 implementation(libs.jetbrains.compose.runtime)
                 implementation(libs.androidx.lifecycle.runtime.compose)

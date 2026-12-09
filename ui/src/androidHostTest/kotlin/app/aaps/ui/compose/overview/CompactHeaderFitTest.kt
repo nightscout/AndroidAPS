@@ -2,6 +2,8 @@ package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +47,8 @@ import app.aaps.core.ui.R as CoreUiR
  * Beside BG the values and their names must stay on one line: a value broken as "-0.05 / U" or a name cut
  * in two is wrong, and so is a number drawn smaller to fit (a value too wide for its place gets a smaller
  * number, which is for IOB of 10 U and more, not for the usual values). The carbs asked for and the carbs for
- * later, in the place of the COB name, may take two lines at the smallest size, "100 g / required", but not break inside a word
- * or between the amount and its unit. The rule switches exactly where they stop fitting, for the example
+ * later, in the place of the COB name, and the slow absorption under the COB number may take two lines at the
+ * smallest size, "100 g / required", but not break inside a word or between the amount and its unit. The rule switches exactly where they stop fitting, for the example
  * values it is built on, negative IOB among them. This pins both directions, so the rule and the values
  * cannot drift apart: beside BG they always fit, and they never go under BG while they would still have
  * fitted. Beside BG the numbers are as large as fit there, see [largestValueSize], and those must fit too.
@@ -65,6 +67,7 @@ class CompactHeaderFitTest {
     private lateinit var cob: String
     private lateinit var note: String
     private lateinit var laterNote: String
+    private lateinit var slowNote: String
 
     @Before
     fun setUp() {
@@ -74,6 +77,7 @@ class CompactHeaderFitTest {
         cob = app.getString(InterfacesR.string.format_carbs, 100)
         note = app.getString(CoreUiR.string.carbs_required_amount, cob)
         laterNote = app.getString(CoreUiR.string.carbs_later_amount, cob)
+        slowNote = app.getString(CoreUiR.string.cob_slow_absorption)
         // As a tester saw it broken, on 2026-12-04
         smallNegativeIob = app.getString(InterfacesR.string.format_insulin_units, -0.05)
     }
@@ -124,13 +128,22 @@ class CompactHeaderFitTest {
                     fullWidths = listOf(iob, smallNegativeIob, cob).associateWith { text ->
                         lineWidth(measurer.measure(valueWithSmallUnit(text, size.unit.toSpanStyle()), size.value, density = density))
                     }
-                    Column(Modifier.requiredWidth(beside)) {
-                        // With the name COB, and with the carbs asked for or the carbs for later in its place: all have to fit
-                        val cases = listOf(Triple(iob, 0, 0), Triple(iob, 100, 0), Triple(iob, 0, 100), Triple(smallNegativeIob, 0, 0))
-                        for ((iobText, carbsReq, futureCarbs) in cases) {
+                    // Scrolled, so every case gets its own height: at the largest fonts all of them are higher than the
+                    // test screen, and the last one would be squeezed, which the real header never does
+                    Column(Modifier.requiredWidth(beside).verticalScroll(rememberScrollState())) {
+                        // With the name COB, with the carbs asked for or the carbs for later in its place, and with slow
+                        // absorption under the number: all have to fit
+                        val cases = listOf(
+                            iob to CobUiState(text = cob),
+                            iob to CobUiState(text = cob, carbsReq = 100),
+                            iob to CobUiState(text = cob, futureCarbs = 100),
+                            iob to CobUiState(text = cob, carbsReq = 100, slowAbsorption = true),
+                            smallNegativeIob to CobUiState(text = cob)
+                        )
+                        for ((iobText, cobUiState) in cases) {
                             IobCobValues(
                                 iobUiState = IobUiState(text = iobText),
-                                cobUiState = CobUiState(text = cob, futureCarbs = futureCarbs, carbsReq = carbsReq),
+                                cobUiState = cobUiState,
                                 onIobClick = {},
                                 stacked = !sideBySide,
                                 size = size
@@ -147,7 +160,7 @@ class CompactHeaderFitTest {
             for (headerWidth in widths) {
                 window = headerWidth to fontScale
                 compose.waitForIdle()
-                val misfits = misfitsBesideBg(setOf(note, laterNote), fullWidths)
+                val misfits = misfitsBesideBg(setOf(note, laterNote, slowNote), fullWidths)
                 val fits = misfits.isEmpty()
                 if (!compact && !fits) problems += "$headerWidth dp, font $fontScale: beside BG, but the values do not fit: $misfits"
                 // Going under BG two pixels early is fine: the rule rounds the text up to whole pixels and adds
@@ -164,8 +177,8 @@ class CompactHeaderFitTest {
     }
 
     /**
-     * Every text in one line, except the [notes] in the place of the COB name, the carbs asked for and the carbs
-     * for later, which may wrap: but neither they nor anything else may break inside a word or between a number
+     * Every text in one line, except the [notes] with the COB value, the carbs asked for, the carbs for later and
+     * the slow absorption, which may wrap: but neither they nor anything else may break inside a word or between a number
      * and its unit, see `textProblems`. Each value as wide
      * as in [fullWidths], at the size the header chose: one that only fits drawn smaller does not fit. Told by
      * its width, because the layout a test gets keeps the style as given, not the size it was drawn at.

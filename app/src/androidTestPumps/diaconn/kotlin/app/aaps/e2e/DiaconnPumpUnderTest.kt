@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
@@ -14,7 +15,7 @@ import app.aaps.pump.diaconn.compose.DiaconnOverviewViewModel
 import app.aaps.pump.diaconn.compose.DiaconnPairStep
 import app.aaps.pump.diaconn.compose.DiaconnPairWizardViewModel
 import app.aaps.pump.diaconn.di.DiaconnAccessors
-import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
+import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
 
@@ -34,9 +35,11 @@ class DiaconnPumpUnderTest : PumpUnderTest {
     private val accessors get() = testGraphs.rootGraph as DiaconnAccessors
 
     override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.diaconnBleTransport as? DiaconnEmulatorBleTransport) { "The Diaconn emulator is not active" }
+        checkNotNull((accessors.diaconnCentral as? EmulatedBleCentral)?.devices?.singleOrNull() as? DiaconnEmulatorPeripheral) {
+            "The Diaconn emulator is not active"
+        }
 
-    /** The driver talks to the pump through its service, which Android binds a moment after the plugin start. */
+    /** The driver talks to the pump through its service, which the plugin takes at its start. */
     override fun awaitStarted(scenario: PumpScenario) {
         val service = DiaconnG8Plugin::class.java.getDeclaredField("diaconnG8Service").apply { isAccessible = true }
         scenario.awaitTrue("the Diaconn service is bound") { service.get(accessors.diaconnG8Plugin) != null }
@@ -44,6 +47,7 @@ class DiaconnPumpUnderTest : PumpUnderTest {
 
     /** As the wizard pairs: a scan, the pump picked, then the status read the plugin starts for a new pump. */
     override fun pair(scenario: PumpScenario) {
+        forgetEarlierPumps()
         // A test pump never goes to the Diaconn cloud. The driver also refuses it while the emulator is on.
         testGraphs.preferences.put(DiaconnBooleanKey.SendLogsToCloud, false)
         withViewModel(scenario, DiaconnPairWizardViewModel::class.java) { wizard ->
@@ -81,9 +85,17 @@ class DiaconnPumpUnderTest : PumpUnderTest {
         }
     }
 
-    private companion object {
+    companion object {
 
         /** The status read of a new pump with its pump log, and a profile write with the 30 s the driver waits after it. */
-        const val PAIR_TIMEOUT = 90_000L
+        private const val PAIR_TIMEOUT = 90_000L
+
+        /**
+         * A new pump is paired to a phone that never saw it. The driver keeps the pump log it read in its own database, a
+         * file that outlives the test, by pump. An emulated pump draws its serial at random: one that drew the serial of
+         * a pump of an earlier test took that pump's log as read, and its own new records were never read (2026-12-07,
+         * after some 160 emulated pumps on one emulator). A real pump has a serial of its own.
+         */
+        fun forgetEarlierPumps() = (testGraphs.rootGraph as DiaconnAccessors).diaconnG8Plugin.clearAllTables()
     }
 }

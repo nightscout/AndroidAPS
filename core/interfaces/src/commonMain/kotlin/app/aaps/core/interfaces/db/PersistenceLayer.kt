@@ -99,6 +99,30 @@ interface PersistenceLayer {
      */
     suspend fun databaseMaintenanceInfo(retentionDays: Long): DatabaseMaintenanceInfo
 
+    /**
+     * Gives the profile switches that have no insulin configuration yet (the `insulinEndTime = -1` mark of the
+     * database 33 migration) this insulin. A start-up migration only: it runs once, before the loop starts.
+     * @return how many records were changed
+     */
+    suspend fun migrateProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int
+
+    /** [migrateProfileSwitchInsulinConfig] for the effective profile switches. */
+    suspend fun migrateEffectiveProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int
+
+    /** [migrateProfileSwitchInsulinConfig] for the boluses. */
+    suspend fun migrateBolusInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int
+
+    /**
+     * Gives the profile switches that kept their own DIA but lost the peak in the database 33 migration (what a 3.x
+     * AAPSClient stored for every profile switch from Nightscout) this peak and label. Their DIA stays (#5625). A
+     * start-up migration only, before [migrateProfileSwitchInsulinConfig].
+     * @return how many records were changed
+     */
+    suspend fun fillMissingProfileSwitchInsulinPeak(label: String, peak: Long): Int
+
+    /** [fillMissingProfileSwitchInsulinPeak] for the effective profile switches. */
+    suspend fun fillMissingEffectiveProfileSwitchInsulinPeak(label: String, peak: Long): Int
+
     // Flow-based change observation
     /**
      * Observe changes for a specific domain type
@@ -936,6 +960,16 @@ interface PersistenceLayer {
     suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
 
     /**
+     * Moves the end of a running scene's records to [end], earlier or later, in one transaction, so they end together
+     * when the scene is made shorter or longer. Only the end moves and no record is added: the pump is not set again.
+     * A record without an end, already over, or not valid is left alone. Each id may be null. The scene logs the
+     * change itself, so nothing is logged here.
+     *
+     * @return how many records were changed
+     */
+    suspend fun changeRecordsEnd(temporaryTargetId: Long?, profileSwitchId: Long?, runningModeId: Long?, therapyEventId: Long?, end: Long): Int
+
+    /**
      * Insert or update new record in database
      *
      * @param runningMode record
@@ -1099,12 +1133,13 @@ interface PersistenceLayer {
      * Sync end of temporary basal coming from pump to database
      *
      * @param timestamp end temporary basal to this timme
-     * @param endPumpId id from pump
+     * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
+     * so a start record of the same pump can put back its length later.
      * @param pumpType PumpType
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Invalidate temporary basal coming from pump in database
@@ -1272,12 +1307,13 @@ interface PersistenceLayer {
      * Sync end of extended bolus coming from pump to database
      *
      * @param timestamp time
-     * @param endPumpId pump id of end
+     * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
+     * so a start record of the same pump can put back its length later.
      * @param pumpType PumpType
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
+    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
 
     // TT
     /**

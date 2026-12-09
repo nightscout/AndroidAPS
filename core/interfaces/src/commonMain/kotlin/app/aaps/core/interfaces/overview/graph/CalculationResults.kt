@@ -364,8 +364,7 @@ data class TempTargetDisplayData(
     val state: TempTargetState,          // NONE/ACTIVE/ADJUSTED for UI styling
     val timestamp: Long,                 // When TT started (for progress calculation)
     val duration: Long,                  // TT duration in ms (0 if not active)
-    val reason: TT.Reason? = null,       // TT reason for icon coloring (null if no TT)
-    val recordId: Long = 0               // DB record ID (for scene override detection)
+    val reason: TT.Reason? = null        // TT reason for icon coloring (null if no TT)
 )
 
 /**
@@ -378,8 +377,7 @@ data class ProfileDisplayData(
     val isModified: Boolean,             // True if percentage/timeshift/duration modified
     val percentage: Int = 100,           // Profile percentage (100 = no change)
     val timestamp: Long,                 // When profile switch started (for progress)
-    val duration: Long,                  // Profile switch duration in ms (0 if permanent)
-    val originalPsId: Long? = null       // PS id that created the current EPS (for scene tracking)
+    val duration: Long                   // Profile switch duration in ms (0 if permanent)
 )
 
 /**

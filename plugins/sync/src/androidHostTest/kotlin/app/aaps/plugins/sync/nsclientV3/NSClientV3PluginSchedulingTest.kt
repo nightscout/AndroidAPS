@@ -21,10 +21,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.reflect.KClass
 
 /**
  * When a load round is allowed to start, and what happens when one is asked for while another runs.
@@ -58,13 +60,13 @@ class NSClientV3PluginSchedulingTest : TestBaseWithProfile() {
         whenever(receiverDelegate.connectivityStatusFlow)
             .thenReturn(MutableStateFlow(ConnectivityGate.ConnectivityStatus("", allowed = true, connected = true)))
         whenever(receiverDelegate.allowed).thenReturn(true)
-        whenever(persistenceLayer.observeChanges(any<kotlin.reflect.KClass<*>>())).thenReturn(emptyFlow())
+        whenever(persistenceLayer.observeChanges(any<KClass<*>>())).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeAnyChange()).thenReturn(emptyFlow())
         sut = NSClientV3Plugin(
             aapsLogger, text, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
             mock(), mock(), decimalFormatter, l, nsClientRepository, mock(),
-            mock(), mock(), mock(), mock(), mock(), mock(), mock(), nsConnection, nsLoadExecutor, mock(), mock()
+            mock(), mock(), mock(), mock(), mock(), mock(), mock(), nsConnection, nsLoadExecutor, mock(), mock(), mock()
         )
     }
 
@@ -84,7 +86,7 @@ class NSClientV3PluginSchedulingTest : TestBaseWithProfile() {
 
         sut.executeLoop("TEST")
 
-        val captor = org.mockito.kotlin.argumentCaptor<List<NsLoadStep>>()
+        val captor = argumentCaptor<List<NsLoadStep>>()
         verify(nsLoadExecutor).runChain(captor.capture())
         assertThat(captor.firstValue.first()).isEqualTo(NsLoadStep.STATUS)
         assertThat(captor.firstValue.last()).isEqualTo(NsLoadStep.DATA_SYNC)
@@ -136,13 +138,14 @@ class NSClientV3PluginSchedulingTest : TestBaseWithProfile() {
 
     /**
      * After the first load, data comes over the websocket while it is up. While it is down (a host whose
-     * websocket does not work, or a reconnect), the round polls instead. The setting alone cannot decide:
-     * simple mode and hardened mode keep it on.
+     * websocket does not work, or a reconnect), the round polls instead. Needing a websocket alone cannot
+     * decide: client control keeps it needed also while it does not work.
      */
     @Test
     fun `after the first load a round runs only while the websocket is down`() = runTest {
         whenever(nsLoadExecutor.isRunning).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        // Client control on, so this master needs a websocket.
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(nsConnection.supportsWebsocket).thenReturn(true)
         sut.initialLoadFinished = true
 
@@ -152,6 +155,21 @@ class NSClientV3PluginSchedulingTest : TestBaseWithProfile() {
 
         socketConnected.value = false
         sut.executeLoop("TEST")
+        verify(nsLoadExecutor).runChain(any())
+    }
+
+    /** A master without client control and with another BG source has no websocket: it always polls. */
+    @Test
+    fun `after the first load a round runs when no websocket is needed`() = runTest {
+        whenever(nsLoadExecutor.isRunning).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(true)
+        // A socket left connected must not stop the poll.
+        socketConnected.value = true
+        sut.initialLoadFinished = true
+
+        sut.executeLoop("TEST")
+
         verify(nsLoadExecutor).runChain(any())
     }
 

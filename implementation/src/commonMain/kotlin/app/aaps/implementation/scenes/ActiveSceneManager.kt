@@ -17,6 +17,8 @@ import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.extensions.toJson
+import app.aaps.core.objects.extensions.toScene
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -157,7 +159,8 @@ class ActiveSceneManager(
                 psNsId = it.scopedRecords.psNsId,
                 rmNsId = it.scopedRecords.rmNsId,
                 teNsId = it.scopedRecords.teNsId,
-                chainSkipReason = it.chainSkipReason
+                chainSkipReason = it.chainSkipReason,
+                scene = it.scene
             )
         }
 
@@ -168,7 +171,8 @@ class ActiveSceneManager(
             clearActive()
             return
         }
-        val scene = sceneRepository.getScene(snapshot.sceneId)
+        // The scene as it runs on the master. Only an older master sends just the id, to look the definition up.
+        val scene = snapshot.scene ?: sceneRepository.getScene(snapshot.sceneId)
         if (scene == null) {
             aapsLogger.info(LTag.UI, "ActiveSceneManager.applyActiveScene: unknown sceneId='${snapshot.sceneId}', clearing")
             if (_activeSceneState.value != null) clearActive()
@@ -308,6 +312,8 @@ class ActiveSceneManager(
     private fun persistActiveState(state: ActiveSceneState) {
         val json = buildJsonObject {
             put("sceneId", state.scene.id)
+            // The scene itself, so it runs on as it was started or changed, also when its definition changes
+            put("scene", state.scene.toJson())
             put("activatedAt", state.activatedAt)
             put("durationMs", state.durationMs)
             put("lifecycle", state.lifecycle.name)
@@ -320,7 +326,8 @@ class ActiveSceneManager(
 
     /**
      * Reads what [persistActiveState] wrote, and what the previous `org.json` version wrote - the field
-     * names and the json shape are unchanged, so an upgrade does not lose a running scene.
+     * names and the json shape are unchanged, so an upgrade does not lose a running scene. A state stored
+     * before the scene itself was kept in it has only `sceneId`, and then the definition is read.
      *
      * Still returns null rather than throwing on anything unreadable. Losing the record means a scene
      * that was running is never reverted, which is worth a log line, but it is not worth failing here.
@@ -331,7 +338,8 @@ class ActiveSceneManager(
         return try {
             val json = Json.parseToJsonElement(raw).jsonObject
             val sceneId = json.stringOrNull("sceneId") ?: return null
-            val scene = sceneRepository.getScene(sceneId) ?: return null
+            // A state stored before the scene was kept with it has only the id: then the definition
+            val scene = json.stringOrNull("scene")?.toScene() ?: sceneRepository.getScene(sceneId) ?: return null
             ActiveSceneState(
                 scene = scene,
                 activatedAt = json.longOrNull("activatedAt") ?: return null,

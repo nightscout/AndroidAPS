@@ -79,9 +79,9 @@ class TreatmentSettingsContentTest {
     @Config(qualifiers = "w360dp-h300dp")
     fun theLastRowCanBeReachedAndChangedInAShortWindow() {
         val switches = listOf(
-            BooleanKey.AlertMissedBgReading,
+            BooleanKey.AlertOverrideDoNotDisturb,
             BooleanKey.AlertPumpUnreachable,
-            BooleanKey.AlertCarbsRequired,
+            BooleanKey.AlertIncreaseVolume,
             BooleanKey.OverviewShowTreatmentButton,
             BooleanKey.OverviewShowWizardButton,
             BooleanKey.OverviewShowInsulinButton,
