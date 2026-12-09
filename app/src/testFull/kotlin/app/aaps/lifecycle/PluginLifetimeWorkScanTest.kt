@@ -303,6 +303,12 @@ class PluginLifetimeWorkScanTest {
                 "pod stopped, so \"delivery suspended\" is raised at once. A read. SAFE to abandon; the next read of " +
                 "the loop raises the same alert."
         ),
+        "OmnipodDashPumpPlugin.kt#sendAlertSettingsAgainWhenSettledLate" to Site(
+            1,
+            "customCommand(CommandUpdateAlertConfiguration) once more after a status read settled an alert command late, " +
+                "at most 3 times in a row. Only the pod's alert settings, no insulin. SAFE to abandon; a change of a " +
+                "setting sends them again."
+        ),
         "OmnipodDashPumpPlugin.kt#insertCannula" to Site(
             1,
             "readStatus(pod activated), queued before the cannula command ends (D4). A read that takes the " +
