@@ -177,10 +177,14 @@ class OmnipodDashPumpPlugin(
     private val timeChangeHandler = OmnipodTimeChange()
     private var scope: CoroutineScope? = null
 
+    /** How many times in a row the alert settings were sent again by `sendAlertSettingsAgainWhenSettledLate`. */
+    @Volatile private var alertSettingsSentAgain = 0
+
     companion object {
 
         private const val BOLUS_RETRY_INTERVAL_MS = 2000.toLong()
         private const val BOLUS_RETRIES = 5 // number of retries for cancel/get bolus status
+        private const val MAX_ALERT_SETTINGS_SENT_AGAIN = 3
         private const val STATUS_CHECK_INTERVAL_MS = (60L * 1000)
         private const val RESERVOIR_OVER_50_UNITS_DEFAULT = 75.0
 
@@ -558,7 +562,10 @@ class OmnipodDashPumpPlugin(
             preferences.observe(OmnipodIntPreferenceKey.ExpirationAlarmHours).drop(1).map {},
             preferences.observe(OmnipodBooleanPreferenceKey.LowReservoirAlert).drop(1).map {},
             preferences.observe(OmnipodIntPreferenceKey.LowReservoirAlertUnits).drop(1).map {},
-        ).collectResilient(newScope, aapsLogger, LTag.PUMP) { commandQueue.customCommand(CommandUpdateAlertConfiguration()) }
+        ).collectResilient(newScope, aapsLogger, LTag.PUMP) {
+            alertSettingsSentAgain = 0
+            commandQueue.customCommand(CommandUpdateAlertConfiguration())
+        }
         // A settings import writes the stored pod without stopping a driver that stays enabled.
         preferences.observe(DashStringNonPreferenceKey.PodState).drop(1)
             .collectResilient(newScope, aapsLogger, LTag.PUMP) { reloadPodWrittenFromOutside() }
@@ -1507,8 +1514,31 @@ class OmnipodDashPumpPlugin(
                     lowReservoirAlertEnabled,
                     lowReservoirAlertUnits
                 )
-            )
+            ).doOnComplete { alertSettingsSentAgain = 0 }
         ).toPumpEnactResultImpl()
+    }
+
+    /**
+     * Sends the alert settings once more after a status read settled an alert command.
+     *
+     * The settings are stored as the pod's only when the pod confirms them inside the command that sends them. A
+     * command that a status read settles later stores nothing, whether the pod took it or not. Sent again, the command
+     * does nothing when the pod already has the settings the user chose. The count stops the driver from asking a pod
+     * without end when it never takes the command. A change of a setting sends the settings anyway, and starts the
+     * count again.
+     */
+    private fun sendAlertSettingsAgainWhenSettledLate() {
+        val confirmedInsideItsCommand = commandQueue.isCustomCommandRunning(CommandUpdateAlertConfiguration::class) ||
+            commandQueue.isCustomCommandRunning(CommandDisableSuspendAlerts::class)
+        if (confirmedInsideItsCommand) return
+        if (alertSettingsSentAgain >= MAX_ALERT_SETTINGS_SENT_AGAIN) {
+            aapsLogger.warn(LTag.PUMP, "The alert settings were sent again $alertSettingsSentAgain times, not sending them again")
+            return
+        }
+        alertSettingsSentAgain++
+        // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
+        // UNDISPATCHED: the command is in the queue before this one ends.
+        pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CommandUpdateAlertConfiguration()) }
     }
 
     /**
@@ -1811,6 +1841,8 @@ class OmnipodDashPumpPlugin(
                 }
                 notificationManager.dismiss(NotificationId.OMNIPOD_TBR_ALERTS)
             }
+
+            OmnipodCommandType.CONFIGURE_ALERTS       -> sendAlertSettingsAgainWhenSettledLate()
 
             OmnipodCommandType.SUSPEND_DELIVERY       -> {
                 if (!confirmation.success) {

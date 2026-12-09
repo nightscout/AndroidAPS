@@ -32,6 +32,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.ZonedDateTime
@@ -63,6 +64,9 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     private var expirationSettingsStored = false
     private var reservoirSettingsStored = false
 
+    /** True: a confirmation comes while the command that sent it still runs. False: a later status read brings it. */
+    private var insideItsCommand = true
+
     private fun podAnswer(): Observable<PodEvent> = Observable.defer {
         if (podAnswers) Observable.empty() else Observable.error(IllegalStateException("no answer"))
     }
@@ -76,6 +80,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(rh.gs(R.string.cancel_temp_basal_result_is_uncertain)).thenReturn("cancel uncertain")
         whenever(rh.gs(R.string.command_not_confirmed)).thenReturn("not confirmed")
         whenever(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)).thenReturn("resume unconfirmed")
+        whenever(queue.isCustomCommandRunning(any())).thenAnswer { insideItsCommand }
         whenever(state.isPodRunning).thenReturn(true)
         whenever(state.isActivationCompleted).thenReturn(true)
         whenever(state.deliveryStatus).thenAnswer { delivery }
@@ -232,5 +237,51 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(expirationSettingsStored).isTrue()
         assertThat(reservoirSettingsStored).isTrue()
+    }
+
+    /** A status read settles an alert command that got no answer when it was sent. */
+    private suspend fun aStatusReadSettlesAnAlertCommand(success: Boolean) {
+        val now = System.currentTimeMillis()
+        val id = records.size.toLong() + 1
+        records[id] = HistoryRecord(id, now, now, OmnipodCommandType.CONFIGURE_ALERTS, InitialResult.SENT, null, null, null, null)
+        val command = OmnipodDashPodStateManager.ActiveCommand(
+            1, 0, historyId = id, sendError = null,
+            basalProgram = null, tempBasal = null, requestedBolus = null
+        )
+        insideItsCommand = false
+        plugin.handleCommandConfirmation(CommandConfirmed(command, success))
+        insideItsCommand = true
+    }
+
+    @Test
+    fun `alert settings confirmed inside their command are not sent again`() = runBlocking<Unit> {
+        plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
+
+        verify(queue, never()).customCommand(any<CommandUpdateAlertConfiguration>())
+    }
+
+    @Test
+    fun `alert settings are sent again when a status read finds the pod did not take them`() = runBlocking<Unit> {
+        aStatusReadSettlesAnAlertCommand(success = false)
+
+        verify(queue, times(1)).customCommand(any<CommandUpdateAlertConfiguration>())
+    }
+
+    @Test
+    fun `alert settings are sent again when a status read finds the pod took them, to store them`() = runBlocking<Unit> {
+        aStatusReadSettlesAnAlertCommand(success = true)
+
+        verify(queue, times(1)).customCommand(any<CommandUpdateAlertConfiguration>())
+    }
+
+    @Test
+    fun `alert settings are sent again three times at most, until the pod confirms them`() = runBlocking<Unit> {
+        repeat(5) { aStatusReadSettlesAnAlertCommand(success = false) }
+        verify(queue, times(3)).customCommand(any<CommandUpdateAlertConfiguration>())
+
+        plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
+        aStatusReadSettlesAnAlertCommand(success = false)
+
+        verify(queue, times(4)).customCommand(any<CommandUpdateAlertConfiguration>())
     }
 }
