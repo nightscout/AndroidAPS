@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Авторизовані клієнти</string>
     <string name="authorized_clients_add">Додати клієнта</string>
-    <string name="authorized_clients_comm_switch_title">Дозволити керування з клієнтів</string>
-    <string name="authorized_clients_comm_switch_summary">Дозволити спареним клієнтам надсилати підписані команди через Nightscout. Вимкніть, щоб зупинити зв’язок, не видаляючи їх.</string>
     <string name="authorized_clients_state_active">Активний</string>
     <string name="authorized_clients_state_pending">Очікує</string>
     <string name="authorized_clients_last_seen">Остання активність: %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Очистити журнал</string>
     <string name="full_sync">Повна синхронізація</string>
     <string name="full_sync_comment">Повна синхронізація? Це може тривати багато годин, і до завершення ви не бачитимете нових даних у NS.</string>
-    <string name="ns_sync_options">Синхронізація</string>
     <string name="ns_alarm_options">Параметри сповіщень</string>
     <string name="ns_remote_control_options">Віддалене керування</string>
     <!-- Tidepool -->
