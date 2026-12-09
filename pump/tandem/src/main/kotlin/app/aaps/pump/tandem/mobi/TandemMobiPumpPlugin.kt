@@ -205,6 +205,8 @@ class TandemMobiPumpPlugin(
         SiteReminderPreset.doTranslation(resourceHelper)
         TandemCustomCommand.doTranslation(resourceHelper)
 
+        coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
         super.onStart()
     }
 
@@ -212,6 +214,11 @@ class TandemMobiPumpPlugin(
     override suspend fun onStop() {
         coroutineScope.cancel()
         super.onStop()
+
+        firstRun = true
+        isDriverInitialized = false
+        pumpStatus.clearTbr()
+        pumpStatus.resetPumpSettings()
     }
 
 

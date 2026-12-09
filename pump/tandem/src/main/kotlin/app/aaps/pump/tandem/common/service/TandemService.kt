@@ -15,6 +15,7 @@ import app.aaps.pump.tandem.common.comm.data.PumpStateX2
 import app.aaps.pump.tandem.common.data.PumpConfigurationDto
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.connector.TandemPumpConnectionManager
+import app.aaps.pump.tandem.common.driver.connector.TandemPumpConnector
 import app.aaps.pump.tandem.common.keys.TandemBooleanPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
@@ -31,6 +32,7 @@ class TandemService : MetroService() {
     @Inject lateinit var context: Context
     @Inject lateinit var preferences: Preferences
     @Inject lateinit var tandemPumpConnectionManager: TandemPumpConnectionManager
+    @Inject lateinit var tandemPumpConnector: TandemPumpConnector
 
 
     inner class LocalBinder : Binder() {
@@ -51,6 +53,14 @@ class TandemService : MetroService() {
     override fun onCreate() {
         super.onCreate()
         aapsLogger.debug(LTag.PUMPCOMM, "Tandem Service newly created")
+        tandemPumpUtil.preventReconnect = false
+    }
+
+
+    override fun onDestroy() {
+        super.onDestroy()
+        disconnectFromPumpWithDispose()
+        aapsLogger.debug(LTag.PUMPCOMM, "Tandem Service destroyed")
     }
 
 
@@ -341,6 +351,16 @@ class TandemService : MetroService() {
         )
         val status = this.tandemPumpConnectionManager.disconnectFromPump()
         aapsLogger.info(LTag.PUMP, "SRV: disconnectFromPump: connected=$status")
+    }
+
+
+    fun disconnectFromPumpWithDispose() {
+        aapsLogger.info(
+            LTag.PUMP,
+            "SRV: disconnectFromPumpWithDispose requested [isConnected=${this.tandemPumpConnectionManager.isConnected()}, " +
+                "driverStatus=${tandemPumpUtil.driverStatus}]"
+        )
+        tandemPumpConnector.disconnectFromPump(true)
     }
 
 

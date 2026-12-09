@@ -95,14 +95,16 @@ class TandemPumpConnectionManager(
     }
 
 
-    override fun disconnectFromPump(): Boolean {
+    override fun disconnectFromPump(disposeConnection: Boolean): Boolean {
 
-        aapsLogger.debug(TAG, "DUB Disconnect from Pump")
+        aapsLogger.debug(TAG, "Disconnect from Pump")
 
         tandemPumpStatus.setLastCommunicationToNow()
         pumpUtil.driverStatus = PumpDriverState.Disconnected
 
-        return tandemConnector.disconnectFromPump()
+        inConnectMode = false
+
+        return tandemConnector.disconnectFromPump(disposeConnection)
     }
 
 

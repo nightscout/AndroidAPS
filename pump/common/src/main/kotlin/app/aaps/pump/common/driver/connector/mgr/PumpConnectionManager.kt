@@ -38,7 +38,7 @@ abstract class PumpConnectionManager constructor(
 
     abstract fun connectToPump(): Boolean
 
-    abstract fun disconnectFromPump(): Boolean
+    abstract fun disconnectFromPump(disposeConnection: Boolean = false): Boolean
 
     abstract fun setCurrentPumpCommandType(commandType: PumpCommandType, customCommandType: CustomCommandTypeInterface?)
 
@@ -325,7 +325,7 @@ abstract class PumpConnectionManager constructor(
 
 
     private fun checkAdditionalResponseData(commandType: PumpCommandType, responseData: DataCommandResponse<AdditionalResponseDataInterface?>) {
-        if (responseData.value!=null) {
+        if (responseData.value!=null && responseData.isSuccess) {
             processAdditionalResponseData(commandType, responseData)
         }
     }

@@ -12,7 +12,6 @@ import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.PumpErrorType
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
-import app.aaps.pump.tandem.common.comm.data.DisconnectDataDto
 import app.aaps.pump.tandem.common.comm.ui.TandemUiStateWriter
 import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
@@ -77,7 +76,7 @@ class TandemPumpCommunicationManager(
             // (observed 2026-08-31 22:56: a HistoryLogStatusResponse was silently dropped and the
             // history download wedged the CommandExecutor for its full timeout).
             operationMode = if (value==null) OperationMode.StandardOperation
-            else OperationMode.ExternalListenerOperation
+                           else OperationMode.ExternalListenerOperation
             field = value
         }
 
@@ -130,15 +129,15 @@ class TandemPumpCommunicationManager(
                 aapsLogger.info(TAG, "connected: $connected error: $errorConnecting")
                 operationMode = OperationMode.StandardOperation
             } else if (handshakingStartTime > 0 &&
-                pumpUtil.driverStatus == PumpDriverState.Handshaking &&
-                System.currentTimeMillis() - handshakingStartTime > HANDSHAKE_TIMEOUT) {
+                       pumpUtil.driverStatus == PumpDriverState.Handshaking &&
+                       System.currentTimeMillis() - handshakingStartTime > HANDSHAKE_TIMEOUT) {
                 aapsLogger.error(TAG, "Handshake timeout after ${HANDSHAKE_TIMEOUT / 1000}s, forcing disconnect")
                 handshakingStartTime = 0L
                 errorConnecting = true
                 forceDisconnect(onDisconnect = false, tandemError = null)
             } else if (handshakingStartTime > 0 &&
-                pumpUtil.driverStatus == PumpDriverState.Connecting &&
-                System.currentTimeMillis() - connectStartTime > CONNECT_TIMEOUT) {
+                    pumpUtil.driverStatus == PumpDriverState.Connecting &&
+                    System.currentTimeMillis() - connectStartTime > CONNECT_TIMEOUT) {
                 aapsLogger.error(TAG, "Connection timeout after ${CONNECT_TIMEOUT / 1000}s, forcing disconnect")
                 errorConnecting = true
                 forceDisconnect(onDisconnect = false, tandemError = null)
@@ -154,7 +153,6 @@ class TandemPumpCommunicationManager(
             }
         }
 
-        this.pumpStatus.disconnectData = null
 
         // Conservative until the first status read resolves running-state: set Unknown before
         // flipping connected true so the availability gate never sees a stale (connected, Running).
@@ -552,9 +550,6 @@ class TandemPumpCommunicationManager(
     fun forceDisconnect(onDisconnect: Boolean, hciStatus: HciStatus? = null,  tandemError: TandemError? = null) {
         aapsLogger.error(TAG, "forceDisconnect: onDisconnect=${onDisconnect}" +
             ", hciStatus=${hciStatus}, tandemError=${tandemError}, plannedDisconnect=$plannedDisconnect")
-        this.pumpStatus.disconnectData = DisconnectDataDto(onDisconnect = onDisconnect,
-                                                           hciStatus = hciStatus,
-                                                           tandemError = tandemError)
         pumpUtil.driverStatus = PumpDriverState.Disconnected
         // Unplanned drops must drop the connection flow too: PumpAvailabilitySync maps
         // (connected=false, running) to Unknown, which is the conservative gate state until

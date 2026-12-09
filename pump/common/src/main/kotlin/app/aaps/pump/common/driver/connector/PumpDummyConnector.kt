@@ -51,7 +51,7 @@ open class PumpDummyConnector(var pumpStatus: PumpStatus,
         return true
     }
 
-    override fun disconnectFromPump(): Boolean {
+    override fun disconnectFromPump(dispose: Boolean): Boolean {
         pumpUtil.sleepSeconds(10)
         return true
     }

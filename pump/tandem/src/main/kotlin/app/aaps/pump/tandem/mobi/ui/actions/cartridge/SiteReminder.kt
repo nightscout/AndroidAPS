@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -296,9 +297,9 @@ fun SiteReminder(innerPadding: PaddingValues = PaddingValues(),
                     datepicker(
                         initialDate = pickedDate,
                         title = resourceHelper.gs(R.string.sr_adjust_date),
-                        allowedDateValidator = {
-                            it.isAfter(currentDate) || it.isEqual(currentDate)
-                        }
+                       allowedDateValidator = {
+                           it.isAfter(currentDate) || it.isEqual(currentDate)
+                       }
                     ) {
                         if (!pickedDate.isEqual(it)) {
                             pickedDate = it

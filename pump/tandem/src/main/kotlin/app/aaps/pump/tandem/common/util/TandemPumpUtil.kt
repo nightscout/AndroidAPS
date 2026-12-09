@@ -43,7 +43,7 @@ class TandemPumpUtil(
     preferences: Preferences,
     var tandemPumpStatus: TandemPumpStatus,
 
-    ): PumpUtil(aapsLogger, rxBus, context, resourceHelper, notificationManager, preferences) {
+): PumpUtil(aapsLogger, rxBus, context, resourceHelper, notificationManager, preferences) {
 
 
     fun getTimeFromPumpAsEpochMillis(pumpTime: Long): Long {
@@ -118,7 +118,7 @@ class TandemPumpUtil(
         set(status) {
             field = status
             setPumpCommandExecutionActivity(pumpDriverState = if (status==null) PumpDriverState.Connected
-            else PumpDriverState.ExecutingCommand, PumpCommandType.GetHistoryWithParameters)
+                                            else PumpDriverState.ExecutingCommand, PumpCommandType.GetHistoryWithParameters)
         }
 
     /**

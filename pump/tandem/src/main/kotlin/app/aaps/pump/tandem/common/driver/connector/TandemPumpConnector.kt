@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.PumpInsulin
+import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.common.data.BasalProfileDto
@@ -20,7 +21,7 @@ import app.aaps.pump.common.defs.PumpConfigurationTypeInterface
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
-import app.aaps.pump.common.driver.connector.PumpDummyConnector
+import app.aaps.pump.common.driver.connector.PumpConnectorAbstract
 import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDataInterface
 import app.aaps.pump.common.driver.connector.commands.data.CustomCommandTypeInterface
 import app.aaps.pump.common.driver.connector.commands.data.FirmwareVersionInterface
@@ -133,6 +134,7 @@ import org.joda.time.DateTime
 import java.time.Instant
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.math.roundToLong
 
 /**
  * All commands that will be supported need to be implemented here (look at PumpConnectorInterface), and they also need
@@ -153,7 +155,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                           val pumpX2L: PumpX2L,
                           private var tandemDataConverter: TandemDataConverter,
                           var bolusProgressData: BolusProgressData
-): PumpDummyConnector(tandemPumpStatus, tandemPumpUtil, aapsLogger) {
+): PumpConnectorAbstract(aapsLogger = aapsLogger) {
 
     private var tandemPumpCommunicationManager: TandemPumpCommunicationManager? = null
     var btAddressUsed: String? = null
@@ -220,7 +222,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     }
 
 
-    override fun disconnectFromPump(): Boolean {
+    override fun disconnectFromPump(dispose: Boolean): Boolean {
         aapsLogger.info(TAG, "disconnectFromPump")
 
         val c = getCommunicationManager()
@@ -229,15 +231,25 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             "disconnectFromPump: start [manager=${c != null}, driverStatus=${tandemPumpUtil.driverStatus}, " +
                 "preventReconnect=${tandemPumpUtil.preventReconnect}]"
         )
+        btAddressUsed = null
+
+        // c.disconnect() goes through forceResetBluetoothHandler(), which sets preventReconnect = true.
+        // On dispose (the service is destroyed) that latch must not survive into the next start, so the
+        // reset runs after the teardown, and also when an earlier teardown already released the manager.
+        val result = c?.disconnect() ?: false
         if (c == null) {
             aapsLogger.warn(TAG, "disconnectFromPump: nothing to do, communication manager already destroyed")
-            return false
         }
-        val result = c.disconnect()
+        if (dispose) {
+            tandemPumpUtil.preventReconnect = false
+            bolusId = 0
+            activeBolusData = null
+        }
+
         // Release the cached manager/address so the next connect builds a fresh one.
         // Without this, a subsequent wizard-driven re-pair reuses the torn-down instance.
         tandemPumpCommunicationManager = null
-        btAddressUsed = null
+
         aapsLogger.info(
             TAG,
             "disconnectFromPump: done, result=$result, preventReconnect=${tandemPumpUtil.preventReconnect}"
@@ -306,11 +318,11 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             is BasalIQStatusResponse  -> {  settingsMap[settingType] = message.basalIQStatusState  }
             is PumpGlobalsResponse    -> {  settingsMap[settingType] = message }
             is PumpFeaturesV2Response -> {
-                settingsMap[settingType] = pumpUtil.gson.toJson(message)
+                settingsMap[settingType] = tandemPumpUtil.gson.toJson(message)
                 tandemPumpStatus.featuresV2 = message
             }
             is PumpFeaturesV1Response -> {
-                settingsMap[settingType] = pumpUtil.gson.toJson(message)
+                settingsMap[settingType] = tandemPumpUtil.gson.toJson(message)
                 tandemPumpStatus.featuresV1 = message
             }
             is ErrorResponse          -> {
@@ -368,12 +380,14 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
     override fun sendBolus(detailedBolusInfo: DetailedBolusInfo): DataCommandResponse<BolusData?> {
 
-        activeBolusData = BolusData(amountImmediateRequested = detailedBolusInfo.insulin,
+        val bolusAmount = tandemPumpStatus.pumpType.determineCorrectBolusSize(detailedBolusInfo.insulin)
+
+        activeBolusData = BolusData(amountImmediateRequested = bolusAmount,
                                     amountImmediateDelivered = 0.0,
                                     bolusType = if (detailedBolusInfo.bolusType==BS.Type.SMB) BolusType.NORMAL_SMB else BolusType.NORMAL
-        )
+                                    )
 
-        pumpStatus.activeBolusData = activeBolusData
+        tandemPumpStatus.activeBolusData = activeBolusData
 
         sendBolusEvent(bolusEvent = TandemBolusEvent.Initiating,
                        fullAmount = detailedBolusInfo.insulin)
@@ -406,7 +420,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
         bolusId = permissionResponseMessage.bolusId
 
-        val volume = (detailedBolusInfo.insulin * 1000).toLong() // no decimals
+        val volume = (bolusAmount * 1000).roundToLong() // no decimals
         val bolusCarbs = 0
 
         val bolusRequest = InitiateBolusRequest(volume, permissionResponseMessage.bolusId,
@@ -571,12 +585,12 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
                 // active bolus display
                 activeBolusData!!.amountImmediateDelivered = amountBolus2
-                pumpStatus.activeBolusData = activeBolusData
+                tandemPumpStatus.activeBolusData = activeBolusData
 
                 bolusProgressData.updateProgress(delivered = PumpInsulin(cU = amountBolus2))
             }
             TandemBolusEvent.DeliveryDone -> {
-                pumpStatus.activeBolusData = null
+                tandemPumpStatus.activeBolusData = null
 
                 bolusProgressData.updateProgress(percent = 100, status = TextRef.AndroidRes(Rpc.string.bolus_finished_post_bolus))
             }
@@ -616,7 +630,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
 
     fun getJsonStringFromObject(obj: Any) : String {
-        return pumpUtil.gson.toJson(obj)
+        return tandemPumpUtil.gson.toJson(obj)
     }
 
 
@@ -813,7 +827,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             }
         }
 
-        val gsonText = pumpUtil.gson.toJson(pumpProfileDto)
+        val gsonText = tandemPumpUtil.gson.toJson(pumpProfileDto)
 
         aapsLogger.debug(LTag.PUMPCOMM, "PumpProfileDto: $gsonText")
 
@@ -919,7 +933,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             tandemPumpUtil.sendNotification(TandemNotificationType.TandemBasalProfileError)
         }
 
-        val gsonText = pumpUtil.gson.toJson(idpSegments)
+        val gsonText = tandemPumpUtil.gson.toJson(idpSegments)
         aapsLogger.debug(LTag.PUMPCOMM, "sendBasalProfile - Converted segments: $gsonText")
 
         var responseText : String?
@@ -930,12 +944,12 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - NEW Scenario - Create Initial IDP")
 
             val createIDPRequest = CreateIDPRequest("AAPS Profile",
-                                                    idpSegments[0].profileCarbRatio.toInt(),
-                                                    idpSegments[0].profileBasalRate,
-                                                    idpSegments[0].profileTargetBG,
-                                                    idpSegments[0].profileISF,
-                                                    (profile.iCfg?.dia?.toInt() ?: 0) * 60,
-                                                    0) // for AAPS profile we are setting this to 0
+                                                  idpSegments[0].profileCarbRatio.toInt(),
+                                                  idpSegments[0].profileBasalRate,
+                                                  idpSegments[0].profileTargetBG,
+                                                  idpSegments[0].profileISF,
+                                                  (profile.iCfg?.dia?.toInt() ?: 0) * 60,
+                                                  0) // for AAPS profile we are setting this to 0
 
             val responseMessage = getCommunicationManager()?.sendCommand(createIDPRequest) as CreateIDPResponse?
 
@@ -1523,8 +1537,8 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     }
 
 
-    init {
-        supportedCommandsList = setOf(
+    override fun getSupportedCommands(): Set<PumpCommandType> {
+        return setOf(
             PumpCommandType.GetFirmwareVersion,
             PumpCommandType.GetRemainingInsulin,
             PumpCommandType.GetTime,
@@ -1535,11 +1549,6 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             PumpCommandType.SetTemporaryBasal,
             PumpCommandType.CancelTemporaryBasal
         )
-    }
-
-
-    override fun getSupportedCommands(): Set<PumpCommandType> {
-        return supportedCommandsList
     }
 
 

@@ -37,7 +37,7 @@ abstract class PumpConnectorAbstract(protected var aapsLogger: AAPSLogger
         return false
     }
 
-    override fun disconnectFromPump(): Boolean {
+    override fun disconnectFromPump(dispose: Boolean): Boolean {
         return false
     }
 

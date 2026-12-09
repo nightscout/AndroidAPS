@@ -17,7 +17,7 @@ import app.aaps.pump.common.defs.TempBasalPair
 interface PumpConnectorInterface {
 
     fun connectToPump(): Boolean
-    fun disconnectFromPump(): Boolean
+    fun disconnectFromPump(dispose: Boolean = false): Boolean
 
     fun retrieveFirmwareVersion(): DataCommandResponse<FirmwareVersionInterface?>
 

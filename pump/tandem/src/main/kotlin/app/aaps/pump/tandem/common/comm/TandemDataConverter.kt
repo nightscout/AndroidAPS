@@ -28,6 +28,8 @@ import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusDeliveryHistory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @SingleIn(AppScope::class)
 @Inject
@@ -162,11 +164,11 @@ class TandemDataConverter(
             var basalValue = basVal.value
             basalValue = pumpStatus.pumpType.determineCorrectBasalSize(basalValue)
 
-            idp.profileBasalRate = (basalValue * 1000).toInt()
+            idp.profileBasalRate = (basalValue * 1000).roundToInt()
 
-            idp.profileTargetBG = findCorrectValueInProfile(basVal.timeAsSeconds, profile.getSingleTargetsMgdl()).toInt()
-            idp.profileCarbRatio = (findCorrectValueInProfile(basVal.timeAsSeconds, profile.getIcsValues()) * 1000L).toLong()
-            idp.profileISF = findCorrectValueInProfile(basVal.timeAsSeconds, profile.getIsfsMgdlValues()).toInt()
+            idp.profileTargetBG = findCorrectValueInProfile(basVal.timeAsSeconds, profile.getSingleTargetsMgdl()).roundToInt()
+            idp.profileCarbRatio = (findCorrectValueInProfile(basVal.timeAsSeconds, profile.getIcsValues()) * 1000L).roundToLong()
+            idp.profileISF = findCorrectValueInProfile(basVal.timeAsSeconds, profile.getIsfsMgdlValues()).roundToInt()
 
             segmentList.add(idp)
 

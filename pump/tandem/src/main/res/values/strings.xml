@@ -10,7 +10,6 @@
     <string name="pump_firmware_label">Pump Firmware</string>
     <string name="pump_address_label">BT Address</string>
     <string name="pump_firmware_open_loop_only">%s (Open-Loop only)</string>
-    <string name="pump_firmware_demo">Ignored. Demo mode</string>
     <string name="pump_actions">Actions</string>
     <string name="pump_data">Data</string>
     <string name="driver_version">Driver Version</string>
@@ -266,7 +265,7 @@
     <string name="tandem_cfg_use_shared_connection">Use Shared Connection</string>
     <string name="tandem_cfg_use_shared_connection_summary">Use Shared Connection with ControlX2</string>
     <string name="tandem_cfg_shared_connection_data">Shared Connection Data</string>
-    <!--    <string name="tandem_cfg_shared_connection_data_summary">Shared Connection Data (exported from ControlX2)</string>-->
+<!--    <string name="tandem_cfg_shared_connection_data_summary">Shared Connection Data (exported from ControlX2)</string>-->
     <string name="tandem_cfg_show_cargo_of_unknown_logs">Show Cargo/Payload of Unknown Logs</string>
     <string name="tandem_cfg_show_cargo_of_unknown_logs_summary">If Unknown Logs are displayed, we also display payload (raw data)</string>
     <string name="tandem_cfg_auto_confirm_low_basal_delivery">Auto confirm Low Basal Delivery Alert</string>

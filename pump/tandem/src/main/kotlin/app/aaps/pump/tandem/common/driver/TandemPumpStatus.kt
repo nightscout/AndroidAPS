@@ -10,12 +10,9 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.common.data.PumpStatus
 import app.aaps.pump.common.defs.BasalProfileStatus
-import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.defs.BolusData
 import app.aaps.pump.common.defs.PumpConfigurationTypeInterface
-import app.aaps.pump.common.defs.PumpDriverMode
-import app.aaps.pump.tandem.common.comm.data.DisconnectDataDto
 import app.aaps.pump.tandem.common.comm.ui.TandemUIDataStore
 import app.aaps.pump.tandem.common.comm.ui.TandemUiStateWriter
 import app.aaps.pump.tandem.common.data.SemaphoreInfoDto
@@ -90,8 +87,6 @@ class TandemPumpStatus(val rxBus: RxBus,
         set(value) {
             semaphoreInfoFlow.value = value
         }
-
-    var pumpDriverMode : PumpDriverMode? = null
 
     var baseBasalRate = 0.0
     var basalProfileStatus = BasalProfileStatus.NotInitialized
@@ -175,7 +170,6 @@ class TandemPumpStatus(val rxBus: RxBus,
             semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications, semaphoreEvents, semaphoreHistory, value)
         }
 
-    var disconnectData: DisconnectDataDto? = null
 
 
     fun initSettings() {
@@ -187,8 +181,7 @@ class TandemPumpStatus(val rxBus: RxBus,
             else -> 300
         }
         batteryRemaining = 0
-        lastConnection = 0L //sp.getLong(TandemPumpConst.Statistics.LastGoodPumpCommunicationTime, 0L)
-        //lastDataTime = lastConnection
+        lastConnection = 0L
     }
 
     fun resetPumpSettings() {
@@ -199,8 +192,33 @@ class TandemPumpStatus(val rxBus: RxBus,
         basalProfile = null
         basalProfileStatus = BasalProfileStatus.NotInitialized
         serialNumber = 0
-        //errorDescription = null
         basalsByHour = null
+        lastBolusData = null
+        settings = null
+
+        featuresV2 = null
+        featuresV1 = null
+        tandemPumpVersion = null
+        tandemAlerts = null
+        tandemAlarms = null
+        tandemLastBolus = null
+        tandemSiteReminder = null
+        apiVersionResponse = null
+
+        currentTempBasalInternal = null
+        preventQueueExecution = false
+        clearSemaphore()
+    }
+
+    fun clearSemaphore() {
+        semaphoreNotifications = false
+        semaphoreEvents = false
+        semaphoreHistory = false
+        semaphoreNeedsRefresh = false
+        semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications = false,
+                                         semaphoreEvents = false,
+                                         semaphoreHistory = false,
+                                         semaphoreNeedsRefresh = false)
     }
 
 
