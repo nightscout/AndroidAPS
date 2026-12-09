@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Ovlašćeni klijenti</string>
     <string name="authorized_clients_add">Dodaj klijenta</string>
-    <string name="authorized_clients_comm_switch_title">Dozvoli upravljanje sa klijenata</string>
-    <string name="authorized_clients_comm_switch_summary">Dozvolite uparenim klijentima da šalju potpisane komande preko Nightscout-a. Isključite da biste zaustavili komunikaciju bez uklanjanja klijenata.</string>
     <string name="authorized_clients_state_active">Aktivan</string>
     <string name="authorized_clients_state_pending">Na čekanju</string>
     <string name="authorized_clients_last_seen">Poslednji put viđen %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Obriši log</string>
     <string name="full_sync">Puna sinhronizacija</string>
     <string name="full_sync_comment">Potpuna sinhronizacija? Može da traje mnogo sati, a dok se ne završi nećete videti nove podatke u NS-u.</string>
-    <string name="ns_sync_options">Sinhronizacija</string>
     <string name="ns_alarm_options">Opcije alarma</string>
     <string name="ns_remote_control_options">Daljinsko upravljanje</string>
     <!-- Tidepool -->
