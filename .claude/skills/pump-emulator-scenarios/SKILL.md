@@ -49,6 +49,10 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
   first event and sent the rest and the "done" from its own thread; under CI load the "done" came first, the driver
   ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its pump side
   (`DanaRsPumpSide`) now holds back what the pump sends by itself until the answers are out.
+- A record gets the time when the pump does the thing, never a time ahead. A thing the real pump does a moment later
+  is a delayed action in the emulator (shorter at FAST speed), and the scenario waits for it. The Diaconn battery change
+  wrote its temp basal stop at once with a time 13 s ahead, as a real G8 stops it 13 s after the reset. AAPS then had a
+  temp basal that still ran for 13 s, and the scenario failed on the emulator, not on the driver.
 - A status that says how long something runs must count it from its start. The DanaR emulator said 0 s for every
   extended bolus, so each status read moved its start to "now", and 10 s later the driver took it for another one,
   warned "unsupported action in pump" and stored it again. The scenarios checked within 10 s and passed.
