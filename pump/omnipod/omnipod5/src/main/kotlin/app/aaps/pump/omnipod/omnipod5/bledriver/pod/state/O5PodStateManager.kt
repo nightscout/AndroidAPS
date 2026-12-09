@@ -145,7 +145,7 @@ interface O5PodStateManager {
     /**
      * A single dose-affecting command whose outcome is not yet confirmed - set
      * optimistically right before the [app.aaps.pump.omnipod.omnipod5.bledriver.comm
-     * .O5BleManager.sendCommand] `Observable` for a bolus/temp-basal/basal-program
+     * .O5BleManager.sendCommand] `Observable` for a bolus/temp-basal/basal-program/suspend
      * command is subscribed, and cleared once the next status response confirms (or
      * denies) it actually took effect. This is the field that makes uncertain BLE
      * outcomes (dose sent but response never arrived) recoverable rather than silently
@@ -153,7 +153,8 @@ interface O5PodStateManager {
      */
     var pendingDoseCommand: PendingDoseCommand?
 
-    enum class PendingDoseType { BOLUS, TEMP_BASAL_START, TEMP_BASAL_CANCEL, BASAL_PROGRAM }
+    /** [SUSPEND] is a stop of all delivery: the one sent before a basal program, or one on its own. */
+    enum class PendingDoseType { BOLUS, TEMP_BASAL_START, TEMP_BASAL_CANCEL, BASAL_PROGRAM, SUSPEND }
 
     data class PendingDoseCommand(
         val type: PendingDoseType,
