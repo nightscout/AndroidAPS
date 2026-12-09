@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Auktoriserade klienter</string>
     <string name="authorized_clients_add">Lägg till klient</string>
-    <string name="authorized_clients_comm_switch_title">Tillåt klientstyrning</string>
-    <string name="authorized_clients_comm_switch_summary">Låter parkopplade klienter skicka signerade kommandon via Nightscout. Stäng av för att stoppa kommunikationen utan att ta bort klienterna.</string>
     <string name="authorized_clients_state_active">Aktiv</string>
     <string name="authorized_clients_state_pending">Väntar</string>
     <string name="authorized_clients_last_seen">Sågs senast %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Töm logg</string>
     <string name="full_sync">Full synkronisering</string>
     <string name="full_sync_comment">Full synkronisering? Det kan ta många timmar och du ser inte nya data i NS förrän den är klar.</string>
-    <string name="ns_sync_options">Synkronisering</string>
     <string name="ns_alarm_options">Larminställningar</string>
     <string name="ns_remote_control_options">Fjärrstyrning</string>
     <!-- Tidepool -->
