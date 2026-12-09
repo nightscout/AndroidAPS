@@ -4,9 +4,11 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
+import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.omnipod.emulator.OmnipodEmulatorTransport
 import com.google.common.truth.Truth.assertWithMessage
@@ -98,6 +100,44 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
         scenario.checkNoAlarm(CoreAlert.PROFILE_UPDATE_FAILED)
         scenario.checkNoCard(NotificationId.FAILED_UPDATE_PROFILE)
         scenario.checkNoCard(NotificationId.WRONG_PUMP_DATA)
+    }
+
+    /**
+     * The pod gives the bolus and its answer is lost. The bolus is counted, and it is also reported as given: the driver
+     * reads the pod before it builds the result.
+     */
+    @Test
+    fun aBolusWhoseAnswerIsLostIsReportedAsGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("fault").that(scenario.control.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+
+        val result = scenario.bolus(BOLUS)
+        scenario.awaitTrue("the pod ended the bolus", PumpScenario.BOLUS_TIMEOUT) { !scenario.control.state().bolusRunning }
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave the bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords()
+        assertWithMessage("result: success=${result.success} enacted=${result.enacted} bolusDelivered=${result.bolusDelivered}")
+            .that(result.success).isTrue()
+    }
+
+    /** A bolus start that never reaches the pod, after an earlier bolus on the same pod, is reported as not given. */
+    @Test
+    fun aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("first bolus").that(scenario.bolus(BOLUS).success).isTrue()
+        scenario.checkBolusRecords()
+        assertWithMessage("fault").that(scenario.control.loseCommand(EmulatedCommand.BOLUS_START)).isTrue()
+
+        val lost = scenario.bolus(BOLUS)
+        assertWithMessage("result: success=${lost.success} enacted=${lost.enacted} bolusDelivered=${lost.bolusDelivered}")
+            .that(lost.success).isFalse()
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave only the first bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
     }
 
     private companion object {

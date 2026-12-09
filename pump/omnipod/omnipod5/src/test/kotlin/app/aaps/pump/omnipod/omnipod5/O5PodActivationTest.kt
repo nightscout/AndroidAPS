@@ -1,24 +1,35 @@
 package app.aaps.pump.omnipod.omnipod5
 
+import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
+import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBasalCommand
+import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.history.O5History
+import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Observable
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.mockito.Answers
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -107,7 +118,8 @@ internal class O5PodActivationTest {
 
     @Test
     fun `the cannula part marks the activation as running and clears it when it fails`() {
-        // No profile, so part 2 fails at its first line.
+        // No profile, so part 2 fails at its first step, before any command.
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.NOT_STARTED)
         runBlocking { whenever(pumpSync.expectedPumpState()).doAnswer { throw IllegalStateException("No profile set") } }
 
         runBlocking { sut.insertCannula() }
@@ -118,5 +130,40 @@ internal class O5PodActivationTest {
         }
         verify(enactResult).success(false)
         verify(bleManager, never()).sendCommand(any(), any())
+    }
+
+    /**
+     * The basal program is sent, and a later part of the same step fails. Before the retry the profile changes. The
+     * retry does not send the program again, so the pod state must keep the program the pod has, not the new one.
+     */
+    @Test
+    fun `a retry after the basal step keeps the program the pod has`() {
+        val state = InMemoryO5PodStateManager().also {
+            it.podId = 12345L
+            it.activationProgress = ActivationProgress.PHASE_1_COMPLETED
+        }
+        val activation = O5PodActivation(
+            bleManager, state, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(), { enactResult }, mock<AAPSLogger>()
+        )
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            if (it.getArgument<Command>(0) is ProgramBasalCommand) Observable.empty<PodEvent>()
+            else Observable.error(IllegalStateException("Response lost"))
+        }
+        val first = profile(0.7)
+        val second = profile(1.2)
+
+        runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, first, "12345")) }
+        runBlocking { activation.insertCannula() }
+        assertThat(state.activationProgress).isEqualTo(ActivationProgress.PROGRAMMED_BASAL)
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, PumpType.OMNIPOD_5))
+
+        runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, second, "12345")) }
+        runBlocking { activation.insertCannula() }
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, PumpType.OMNIPOD_5))
+        verify(bleManager, times(1)).sendCommand(argThat { this is ProgramBasalCommand }, any())
+    }
+
+    private fun profile(rate: Double): PumpProfile = mock<PumpProfile>().also {
+        whenever(it.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, rate)))
     }
 }

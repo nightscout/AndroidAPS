@@ -210,10 +210,9 @@ internal class O5PodActivation(
     suspend fun insertCannula(): PumpEnactResult {
         bleManager.isActivationRunning = true
         return try {
-            val profile = pumpSync.expectedPumpState().profile ?: throw IllegalStateException("No profile set")
-            val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
-
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PROGRAMMED_BASAL)) {
+                val profile = pumpSync.expectedPumpState().profile ?: throw IllegalStateException("No profile set")
+                val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
                 val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
                 val cmd = ProgramBasalCommand.Builder()
                     .setUniqueId(requirePodId())
@@ -224,6 +223,10 @@ internal class O5PodActivation(
                     .setCurrentTime(Date())
                     .build()
                 bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                // Stored at once, with the step. A later part of this step can fail, and the profile can change before
+                // the retry. The retry does not send the program again, so the program of the new profile is not the
+                // one on the pod. When they differ, the profile is written again after the activation.
+                podStateManager.basalProgram = basalProgram
                 podStateManager.updateTimeZone()
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.PROGRAMMED_BASAL
@@ -281,7 +284,6 @@ internal class O5PodActivation(
                 podStateManager.activationProgress = ActivationProgress.CANNULA_INSERTED
             }
 
-            podStateManager.basalProgram = basalProgram
             // Also ends the zero "no delivery" temp basal that O5PumpPlugin records while no pod
             // is running (connectNewPump defaults to endRunning = true, and stops it under the
             // serial it was recorded with).

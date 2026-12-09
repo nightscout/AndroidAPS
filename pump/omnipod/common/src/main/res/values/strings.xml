@@ -222,6 +222,7 @@
     <string name="omnipod_5_certificate_import_error">Error importing certificate</string>
     <string name="omnipod_5_certificate_bridge_unsupported">This device\'s WebView does not support the certificate bridge. Please update Android System WebView and try again.</string>
     <string name="omnipod_5_error_not_enough_insulin">Not enough insulin left in the reservoir for this bolus.</string>
+    <string name="omnipod_5_error_bolus_too_small">The bolus is smaller than one pulse of the pod (0.05 U).</string>
     <string name="omnipod_5_error_bolus_already_in_progress">A bolus is already in progress.</string>
     <string name="omnipod_5_error_setting_basal_profile_might_have_failed">Setting the new basal profile might have failed. Refresh pod status to confirm or deny this.</string>
     <string name="omnipod_5_error_uncertain_smb" comment="%1$s=requested SMB amount in units, e.g. 0.55">Unable to verify whether the SMB bolus (%1$s U) succeeded. Refresh pod status to confirm or deny this command.</string>

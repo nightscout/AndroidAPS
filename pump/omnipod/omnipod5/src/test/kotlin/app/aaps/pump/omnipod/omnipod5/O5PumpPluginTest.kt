@@ -879,6 +879,14 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `a failed zero temp basal replacement does not queue a correction`() = runBlocking<Unit> {
         stubBasalCorrectionDrift(0.55)
         stubStopTempBasal()
+        // The pod takes the cancel, so a status read after it shows no temp basal.
+        whenever(bleManager.sendCommand(argThat { this is StopDeliveryCommand }, any())).thenAnswer {
+            whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
+            Observable.empty<PodEvent>()
+        }
+        // The last command the pod took is the cancel, not the temp basal: the sequence numbers differ.
+        whenever(podStateManager.msgSequenceNumber).thenReturn(5)
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(4)
         whenever(bleManager.sendCommand(argThat { this is ProgramTempBasalCommand }, any()))
             .thenReturn(Observable.error(IllegalStateException("Temp basal command not sent")))
         whenever(rh.gs(R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
