@@ -39,6 +39,8 @@ import dev.zacsweers.metro.binding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -88,6 +90,15 @@ class SibionicsPlugin(
     override var sensorBatteryLevel: Int = -1
 
     private var driverListener: SibionicsPluginListener? = null
+
+    private val mutableLinkState = MutableStateFlow(SibionicsLinkState.STOPPED)
+    private val mutableLastReadingMs = MutableStateFlow(0L)
+
+    /** Where the driver is with the sensor, for the plugin screen. */
+    internal val linkState: StateFlow<SibionicsLinkState> = mutableLinkState
+
+    /** When the last reading came in, or 0 before the first one of this app run. */
+    internal val lastReadingMs: StateFlow<Long> = mutableLastReadingMs
     private var cgmInsertChannel: Channel<CgmBatch>? = null
     private var cgmInsertJob: Job? = null
 
@@ -167,6 +178,21 @@ class SibionicsPlugin(
         startDriver()
     }
 
+    /**
+     * Lets go of the paired sensor while the pairing wizard is open. A connected transmitter does
+     * not advertise, so the wizard could not find it over Bluetooth.
+     */
+    internal fun pauseForPairing() {
+        manager?.stop()
+        manager = null
+        mutableLinkState.value = SibionicsLinkState.STOPPED
+    }
+
+    /** Connects the paired sensor again when the wizard was left without a new pairing. */
+    internal fun resumeAfterPairing() {
+        if (manager == null && isEnabled()) startDriver()
+    }
+
     private fun startDriver() {
         val record = registry.activeRecord() ?: pairFromPreferences() ?: return
         manager?.stop()
@@ -188,7 +214,11 @@ class SibionicsPlugin(
             onBatteryLevel = { sensorBatteryLevel = it },
             onResetNow = { manager?.requestReset() },
             onPostponeReset = { until -> postponeReset(until) },
-            onSessionStarted = { startMs -> pluginScope.launch { ensureSensorChange(record.sensorId, startMs) } },        )
+            onSessionStarted = { startMs -> pluginScope.launch { ensureSensorChange(record.sensorId, startMs) } },
+            onLinkState = { mutableLinkState.value = it },
+            onReadingTime = { mutableLastReadingMs.value = it },
+        )
+        mutableLinkState.value = SibionicsLinkState.CONNECTING
         driverListener = listener
         manager = SibionicsBleManager.create(
             context = context,
@@ -203,6 +233,7 @@ class SibionicsPlugin(
         SibionicsPairingRequest.onSubmitted = null
         manager?.stop()
         manager = null
+        mutableLinkState.value = SibionicsLinkState.STOPPED
         cgmInsertChannel?.close()
         withTimeoutOrNull(2_000L) { cgmInsertJob?.join() }
         cgmInsertChannel = null
@@ -218,13 +249,19 @@ class SibionicsPlugin(
         prefs.put(SibionicsPluginKey.QrPayload, pairing.qrPayload)
         prefs.put(SibionicsPluginKey.BleAddress, pairing.bleAddress)
         prefs.put(SibionicsPluginKey.Variant, pairing.variantId)
-        registry.addSensorAndStart(
+        // The transmitter name goes in only next to a scanned sensor code. With a serial typed by
+        // hand the identity would take its short code from the Bluetooth name, and the name of a
+        // Sibionics 2 transmitter says nothing about the sensor.
+        val transmitterName = pairing.transmitterName.takeIf { it.isNotBlank() && registry.isSupportedQrPayload(pairing.qrPayload) }
+        val record = registry.addSensorAndStart(
             pairing.qrPayload,
             pairing.bleAddress,
             null,
             variantFromId(pairing.variantId),
-            null,
+            transmitterName,
         )
+        // The driver reads this mark when it starts and sends the reset at the first connection.
+        if (pairing.resetTransmitter) registry.requestReset(record.sensorId)
     }
 
     internal fun applyAdvancedSettings(sensorId: String) {
@@ -261,6 +298,10 @@ class SibionicsPlugin(
     }
 
     internal fun activeRecord(): SibionicsRegistry.SensorRecord? = registry.activeRecord()
+
+    /** Start and end of the running sensor session, or null while the sensor has not reported its start. */
+    internal fun sensorLife(): SibionicsSensorLife? =
+        activeRecord()?.let { SibionicsSensorLife.of(registry.loadStartTimeMs(it.sensorId), it.variant) }
 
     internal fun currentModel(): SibionicsCustomAlgorithmModel =
         activeRecord()?.let { registry.loadAlgorithmSelection(it.sensorId).model } ?: SibionicsCustomAlgorithmModel.STOCK

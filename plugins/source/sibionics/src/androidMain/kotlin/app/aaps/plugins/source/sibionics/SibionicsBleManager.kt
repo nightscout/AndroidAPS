@@ -201,12 +201,9 @@ internal class SibionicsBleManager(
 
         override fun onServicesReady() {
             handler.removeCallbacks(setupStageTimeoutRunnable)
-            if (pendingResetCommand) {
-                pendingResetCommand = false
-                if (!writeResetCommand("pending")) {
-                    pendingResetCommand = true
-                    listener.onStatus("reset-write-failed")
-                }
+            // A sensor that signs in takes the reset only after the sign-in, see handleHandshake.
+            if (pendingResetCommand && linkTakesReset()) {
+                writePendingReset()
                 return
             }
             beginHandshake()
@@ -509,13 +506,13 @@ internal class SibionicsBleManager(
     }
 
     /**
-     * Sends the maintenance reset, or queues it when the link cannot carry a write yet. The queued
-     * command goes out as soon as the next connection has its notifications enabled.
+     * Sends the maintenance reset, or queues it when the link cannot carry it yet. The queued
+     * command goes out on the next connection, as soon as the sensor has taken the sign-in.
      */
     fun requestReset(): Boolean {
         registry.requestReset(record.sensorId)
         pendingResetCommand = false
-        if (writeResetCommand("user")) return true
+        if (linkTakesReset() && writeResetCommand("user")) return true
         pendingResetCommand = true
         listener.onStatus("reset-queued")
         if (!transport.isConnected) {
@@ -523,6 +520,23 @@ internal class SibionicsBleManager(
             transport.connect(0)
         }
         return true
+    }
+
+    /**
+     * True when a reset written now is taken by the sensor. A sensor of the V120 protocol must
+     * be signed in first: Juggluco sends the reset as the answer to the accepted sign-in, and a
+     * reset written before it left the session of the transmitter as it was.
+     */
+    private fun linkTakesReset(): Boolean =
+        protocolMode != SibionicsConstants.ProtocolMode.V120 ||
+            phase == Phase.ACTIVATING || phase == Phase.REQUESTING_DATA || phase == Phase.STREAMING
+
+    private fun writePendingReset() {
+        pendingResetCommand = false
+        if (!writeResetCommand("pending")) {
+            pendingResetCommand = true
+            listener.onStatus("reset-write-failed")
+        }
     }
 
     private fun writeResetCommand(reason: String): Boolean {
@@ -719,6 +733,13 @@ internal class SibionicsBleManager(
                 }
                 handler.removeCallbacks(authTimeoutRunnable)
                 phase = Phase.ACTIVATING
+                if (pendingResetCommand) {
+                    // The reset takes the place of the activation. The transmitter starts again,
+                    // and the next connection signs in and activates as usual.
+                    writePendingReset()
+                    return
+                }
+                listener.onStatus("Activating")
                 write(SibionicsProtocol.buildActivationPacket(), "activation")
                 scheduleHandshakeTimeout()
             }

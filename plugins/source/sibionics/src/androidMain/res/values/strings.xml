@@ -6,7 +6,7 @@
     <string name="sibionics_sensor_expired">Sibionics sensor expired</string>
     <string name="sibionics_signal_lost">Sibionics signal lost</string>
     <string name="sibionics_duplicate_source">Sibionics is streaming while an Si App source is also enabled. This can insert the same reading twice. Disable one of the two sources.</string>
-    <string name="sibionics_qr_payload">Sensor QR code or serial</string>
+    <string name="sibionics_qr_payload">Sensor code or serial</string>
     <string name="sibionics_ble_address">Transmitter BLE address</string>
     <string name="sibionics_variant">Sensor type</string>
     <string name="sibionics_variant_eu">Sibionics GS1 EU</string>
@@ -14,17 +14,35 @@
     <string name="sibionics_variant_chinese">Sibionics GS1 CN</string>
     <string name="sibionics_variant_sibionics2">Sibionics 2</string>
     <string name="sibionics_variant_gs3">Sibionics GS3</string>
-    <string name="sibionics_setup_title">Pair a Sibionics transmitter</string>
-    <string name="sibionics_scan">Scan for transmitters</string>
-    <string name="sibionics_scan_started">Scanning for Sibionics transmitters</string>
     <string name="sibionics_scan_permission_denied">Bluetooth scan permission denied</string>
-    <string name="sibionics_qr_failed">Could not read a QR code from that image</string>
+    <string name="sibionics_qr_failed">Could not read a code from that image</string>
     <string name="sibionics_bluetooth_unavailable">Bluetooth is unavailable</string>
-    <string name="sibionics_qr_from_camera">Scan QR with camera</string>
-    <string name="sibionics_qr_stop_camera">Stop camera</string>
-    <string name="sibionics_qr_scanned">QR code read. Pick the transmitter below, or enter its address.</string>
-    <string name="sibionics_qr_from_gallery">Read QR from gallery</string>
+    <string name="sibionics_qr_from_gallery">Read code from a photo</string>
     <string name="sibionics_pair">Pair and start</string>
+    <string name="sibionics_setup_title">Sensor</string>
+    <string name="sibionics_pair_sensor">Pair a sensor</string>
+    <string name="sibionics_pair_new_sensor">Pair a new sensor</string>
+    <string name="sibionics_pair_new_sensor_message">The sensor you use now is disconnected while you pair. If you leave without pairing, it is connected again.</string>
+    <string name="sibionics_step_sensor_title">Scan the sensor code</string>
+    <string name="sibionics_step_sensor_hint">Point the camera at the small square code printed on the sensor or on its box.</string>
+    <string name="sibionics_code_read" comment="%1$s is the text of the code the camera read">Code read: %1$s</string>
+    <string name="sibionics_sensor_code_is_transmitter">This is the code of the transmitter. Scan the code of the sensor first.</string>
+    <string name="sibionics_type_by_hand">Type by hand</string>
+    <string name="sibionics_step_type_title">Choose the sensor type</string>
+    <string name="sibionics_step_type_hint">Choose the type of your sensor. The sensor does not work with a wrong type.</string>
+    <string name="sibionics_step_transmitter_title">Scan the transmitter code</string>
+    <string name="sibionics_step_transmitter_hint">Point the camera at the small square code printed on the transmitter.</string>
+    <string name="sibionics_step_bluetooth_title">Choose the sensor</string>
+    <string name="sibionics_step_bluetooth_hint">Keep the sensor near the phone and choose it in the list.</string>
+    <string name="sibionics_transmitter_name" comment="%1$s is the Bluetooth name of the transmitter, read from its code">Transmitter %1$s</string>
+    <string name="sibionics_transmitter_searching">Looking for the transmitter over Bluetooth. Keep it near the phone.</string>
+    <string name="sibionics_transmitter_found" comment="%1$s is a Bluetooth address, like AA:BB:CC:DD:EE:FF">Bluetooth address: %1$s</string>
+    <string name="sibionics_scan_again">Scan again</string>
+    <string name="sibionics_type_address">Type the address</string>
+    <string name="sibionics_reset_transmitter">Reset the transmitter</string>
+    <string name="sibionics_reset_transmitter_summary">Clears the transmitter memory. Keep this on when you put a new sensor into a transmitter that was used before.</string>
+    <string name="sibionics_transmitter_code">Transmitter code</string>
+    <string name="sibionics_transmitter_code_wrong">This is not a Sibionics 2 transmitter code.</string>
     <string name="sibionics_algorithm_model">Sensor algorithm</string>
     <string name="sibionics_model_stock">Stock (recommended)</string>
     <string name="sibionics_model_state">State model (advanced)</string>
@@ -42,6 +60,29 @@
     <string name="sibionics_sensitivity_section">Sensitivity</string>
     <string name="sibionics_sensitivity_auto">Auto: %1$s (from the sensor code)</string>
     <string name="sibionics_sensitivity_use_auto">Use auto</string>
+    <string name="sibionics_state_stopped">Not connected.</string>
+    <string name="sibionics_state_connecting">Connecting to the sensor…</string>
+    <string name="sibionics_state_signing_in">Connected. Signing in to the sensor…</string>
+    <string name="sibionics_state_signed_in">Signed in. Setting the time of the sensor…</string>
+    <string name="sibionics_state_requesting_data">Asking the sensor for its data…</string>
+    <string name="sibionics_state_streaming">The sensor works and sends data.</string>
+    <string name="sibionics_state_resetting">The reset is sent. The transmitter starts again…</string>
+    <string name="sibionics_state_sign_in_failed">The sensor refused the sign-in. Check the sensor type and pair again.</string>
+    <string name="sibionics_state_lost">The connection is lost. Connecting again…</string>
+    <string name="sibionics_last_reading" comment="%1$s is a date and time">Last reading: %1$s</string>
+    <string name="sibionics_start_unknown">The sensor has not reported its start time yet.</string>
+    <string name="sibionics_started" comment="%1$s is a date and time">Started: %1$s</string>
+    <string name="sibionics_works_until" comment="%1$s is a date and time">Works until: %1$s</string>
+    <string name="sibionics_end_unknown">The end time is not known for this sensor type.</string>
+    <string name="sibionics_time_over">The sensor time is over.</string>
+    <plurals name="sibionics_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="sibionics_hours_left">
+        <item quantity="one">%1$d hour left</item>
+        <item quantity="other">%1$d hours left</item>
+    </plurals>
     <string name="sibionics_no_sensor">No sensor paired yet.</string>
     <string name="sibionics_battery_level">Battery: %1$d%%</string>
     <string name="sibionics_algorithm_selection">Sensor algorithm (advanced)</string>

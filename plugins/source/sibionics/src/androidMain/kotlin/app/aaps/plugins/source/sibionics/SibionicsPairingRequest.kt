@@ -25,5 +25,9 @@ object SibionicsPairingRequest {
         val qrPayload: String,
         val bleAddress: String,
         val variantId: String,
+        /** Bluetooth name of a Sibionics 2 transmitter, read from its printed code. Empty for other types. */
+        val transmitterName: String = "",
+        /** Clear the transmitter memory at the first connection. Asked for a Sibionics 2 only. */
+        val resetTransmitter: Boolean = false,
     )
 }

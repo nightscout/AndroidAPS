@@ -24,6 +24,8 @@ internal class SibionicsPluginListener(
     private val onResetNow: () -> Unit,
     private val onPostponeReset: (Long) -> Unit,
     private val onSessionStarted: (Long) -> Unit = {},
+    private val onLinkState: (SibionicsLinkState) -> Unit = {},
+    private val onReadingTime: (Long) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) : SibionicsBleManager.Listener {
 
@@ -50,10 +52,15 @@ internal class SibionicsPluginListener(
         notifications.dismiss(NotificationId.SIBIONICS_SIGNAL_LOST)
         sensorError = false
         lastReadingAtMs = clock()
+        onReadingTime(lastReadingAtMs)
+        onLinkState(SibionicsLinkState.STREAMING)
         onValues(readings, onCommitted)
     }
 
-    override fun onStatus(status: String) = log(status)
+    override fun onStatus(status: String) {
+        log(status)
+        SibionicsLinkState.fromStatus(status)?.let(onLinkState)
+    }
 
     override fun onBattery(percent: Int?) = percent?.let(onBatteryLevel) ?: Unit
 
@@ -63,6 +70,7 @@ internal class SibionicsPluginListener(
     }
 
     override fun onDisconnected() {
+        onLinkState(SibionicsLinkState.LOST)
         notifications.post(NotificationId.SIBIONICS_SIGNAL_LOST, signalLostText)
     }
 

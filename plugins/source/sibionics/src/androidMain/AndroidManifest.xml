@@ -3,10 +3,4 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <application>
-        <activity
-            android:name=".SibionicsSetupActivity"
-            android:exported="false"
-            android:label="@string/sibionics" />
-    </application>
 </manifest>
