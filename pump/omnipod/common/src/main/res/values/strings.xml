@@ -129,6 +129,9 @@
     <!-- The row label and the plain "Ref: ..." line are shared. Each pump module owns its
          per-category fault message and decides whether to add the Ref line. -->
     <string name="omnipod_common_pdm_notification_label">PDM Notification</string>
+    <string name="omnipod_common_fault_text">Insulin delivery stopped.\nChange Pod now.</string>
+    <string name="omnipod_common_fault_text_ref" comment="%1$s=reference code of the fault, e.g. 17-01234-05606-020. Kept in the format the PDM and the Omnipod 5 app show, for support calls.">Insulin delivery stopped.\nChange Pod now.\n\nRef: %1$s</string>
+    <string name="omnipod_common_pdm_notification_format" comment="%1$s=the heading of a Pod fault, e.g. Pod Expired. %2$s=what happened and what to do, e.g. Insulin delivery stopped. Change Pod now.">%1$s\n%2$s</string>
     <string name="omnipod_common_pdm_ref" comment="%1$s=PDM-style reference code, e.g. 17-01234-05606-020. Shown for support calls, kept in the same format the PDM itself would show.">Ref: %1$s</string>
 
     <!-- Omnipod - Alerts -->
@@ -137,6 +140,18 @@
     <string name="omnipod_common_alert_shutdown_imminent">Shutdown is imminent</string>
     <string name="omnipod_common_alert_low_reservoir">Low Reservoir</string>
     <string name="omnipod_common_alert_unknown_alert">Unknown Alert</string>
+
+    <!-- Omnipod - Alert kinds (Dash and Omnipod 5) -->
+    <string name="omnipod_common_alert_kind_occlusion">Occlusion (blockage) detected</string>
+    <string name="omnipod_common_alert_kind_empty_reservoir">Pod reservoir is empty</string>
+    <string name="omnipod_common_alert_kind_pod_expired">Pod expired</string>
+    <string name="omnipod_common_alert_kind_pod_shut_off">Pod stopped: an alert was not answered</string>
+    <string name="omnipod_common_alert_kind_pod_error">Pod error</string>
+    <string name="omnipod_common_alert_kind_pod_shuts_off_soon">Pod will stop soon: change it now</string>
+    <string name="omnipod_common_alert_kind_expiry_reminder">Pod change reminder</string>
+    <string name="omnipod_common_alert_kind_delivery_not_confirmed">Insulin delivery not confirmed</string>
+    <string name="omnipod_common_alert_kind_time_difference">Pod time is different from phone time</string>
+    <string name="omnipod_common_alert_action_silence" comment="Button on a pod alert: silences this alert on the pod itself">Silence on the pod</string>
 
     <!-- Omnipod - Commands -->
     <string name="omnipod_common_cmd_initialize_pod">Initialize Pod</string>
