@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Geautoriseerde clients</string>
     <string name="authorized_clients_add">Voeg client toe</string>
-    <string name="authorized_clients_comm_switch_title">Sta bediening door clients toe</string>
-    <string name="authorized_clients_comm_switch_summary">Sta toe dat gekoppelde clients ondertekende commando\'s via Nightscout verzenden. Schakel dit uit om de communicatie te stoppen zonder de clients te verwijderen.</string>
     <string name="authorized_clients_state_active">Actief</string>
     <string name="authorized_clients_state_pending">In behandeling</string>
     <string name="authorized_clients_last_seen">Laatst gezien %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Logboek wissen</string>
     <string name="full_sync">Volledige synchronisatie</string>
     <string name="full_sync_comment">Volledige synchronisatie uitvoeren? Dit kan een aantal uren duren. Totdat de synchronisatie is voltooid, zijn er geen nieuwe gegevens zichtbaar in NS.</string>
-    <string name="ns_sync_options">Synchronisatie</string>
     <string name="ns_alarm_options">Alarmopties</string>
     <string name="ns_remote_control_options">Afstandsbediening</string>
     <!-- Tidepool -->
