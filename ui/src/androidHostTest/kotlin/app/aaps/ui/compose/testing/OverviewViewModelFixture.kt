@@ -204,7 +204,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     val manageViewModel: ManageViewModel by lazy {
         ManageViewModel(
             rh, activePlugin, profileFunction, loop, screen.config, processedTbrEbData, persistenceLayer,
-            rxBus, screen.dateUtil, screen.preferences, batchExecutor, nsClient, visibilityContext,
+            rxBus, screen.dateUtil, batchExecutor, nsClient, visibilityContext,
             CoroutineScope(UnconfinedTestDispatcher())
         )
     }

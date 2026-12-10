@@ -91,8 +91,9 @@ class LoopHubImpl(
     /** Returns true if the current profile is set of a limited amount of time. */
     override val isTemporaryProfile: Boolean
         get() {
-            val ps = runBlocking { persistenceLayer.getEffectiveProfileSwitchActiveAt(clock.millis()) }
-            return ps != null && ps.originalDuration > 0
+            // The duration is the requested switch's: the effective one has none
+            val ps = runBlocking { persistenceLayer.getProfileSwitchActiveAt(clock.millis()) }
+            return ps != null && ps.duration > 0
         }
 
     /** Returns the factor by which the basal rate is currently raised (> 1) or lowered (< 1). */

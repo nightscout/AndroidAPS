@@ -1,8 +1,9 @@
 package app.aaps.ui.compose.overview
 
 /**
- * What the overview shows about SMB: a small insulin triangle at the corner of the closed-loop icon in the
- * pill, see [OverviewPill]. SMB runs only in closed loop, so the other modes do not show it.
+ * What the overview shows about SMB: the graph's SMB triangle at the tail of the running-mode arrow in the BG
+ * ring, see [RunningModeRing]. SMB runs only in closed loop, so the other modes do not show it. An SMB given is
+ * shown in the insulin-now chip and in the graph.
  */
 enum class SmbState {
 

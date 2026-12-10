@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +38,20 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
+ * The part of the BG ring that is drawn, in degrees as `drawArc` takes them: 0° on the right, growing clockwise.
+ * The rest is left free for the running mode, see `bgRingArc` in RunningModeRing.
+ */
+@Immutable
+data class BgRingArc(val startAngle: Float, val sweepAngle: Float) {
+
+    companion object {
+
+        /** The whole ring. */
+        val FULL = BgRingArc(startAngle = 0f, sweepAngle = 360f)
+    }
+}
+
+/**
  * Displays current BG information in a circular design.
  * Shows BG value centered in a ring, with trend indicated by an arc position.
  *
@@ -52,6 +67,8 @@ import kotlin.math.sqrt
  *   is being calculated. While it runs, a thin neutral ring inside the BG ring grows clockwise from the
  *   top: it tells when IOB, COB and the predictions catch up with this reading. Inside, not outside,
  *   where the trend triangles are; neutral, not in the BG colour, so it is not read as range or trend.
+ * @param ringArc the part of the BG ring to draw: the whole ring, or the ring without the place of the
+ *   running-mode arrow drawn in it (see `bgRingArc` in RunningModeRing).
  *
  * @see BgInfoSectionInRangePreview
  * @see BgInfoSectionHighPreview
@@ -65,7 +82,8 @@ fun BgInfoSection(
     modifier: Modifier = Modifier,
     size: Dp = AapsSpacing.bgCircleSize * LocalAapsScale.current,
     showTimeAgo: Boolean = true,
-    updateProgress: Float = 0f
+    updateProgress: Float = 0f,
+    ringArc: BgRingArc = BgRingArc.FULL
 ) {
     if (bgInfo == null) {
         // Show placeholder when no data
@@ -116,11 +134,11 @@ fun BgInfoSection(
             val arcSize = Size(size.toPx() - strokeWidth, size.toPx() - strokeWidth)
             val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
 
-            // Background ring (full circle, semi-transparent)
+            // Background ring (semi-transparent): the whole circle, or without the running mode's place
             drawArc(
                 color = ringColor,
-                startAngle = 0f,
-                sweepAngle = 360f,
+                startAngle = ringArc.startAngle,
+                sweepAngle = ringArc.sweepAngle,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,

@@ -358,10 +358,8 @@ class DanaRSPairWizardViewModel(
         // Finish button for seconds, up to an ANR. Application scope, not viewModelScope: the work must
         // finish even when the wizard screen is closed.
         appScope.launch {
-            // The name is the serial number of the pump. An unpair removes it, so the same name means the pump is
-            // paired again without an unpair (new keys, the same pump).
+            // The name is the serial number of the pump
             val previousName = preferences.get(DanaStringNonKey.RsName)
-            val samePump = device.name == previousName
 
             // NOW store MAC + name to preferences (pairing succeeded)
             preferences.put(DanaStringNonKey.MacAddress, device.address)
@@ -369,9 +367,9 @@ class DanaRSPairWizardViewModel(
 
             // The pump is bonded already: the pairing waited for the bond before it connected (awaitBond)
 
-            // Register a new pump for PumpSync data storage. Not for the same pump: that would end the temp basal it
-            // still runs in AAPS, and its history would leave it ended.
-            if (!samePump) pumpSync.connectNewPump()
+            // Register a new pump for PumpSync data storage. Also for the same pump paired again: what it still runs is
+            // put back by its history read, see PumpSync.connectNewPump.
+            pumpSync.connectNewPump()
 
             // Trigger normal pump connection flow. With the name of before: another pump leaves no alert of the old one.
             danaRSPlugin.changePump(previousName)

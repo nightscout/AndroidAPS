@@ -37,8 +37,6 @@ fun NSEffectiveProfileSwitch.toEffectiveProfileSwitch(dateUtil: DateUtil, insuli
         originalCustomizedName = originalCustomizedName,
         originalTimeshift = originalTimeshift,
         originalPercentage = originalPercentage,
-        originalDuration = originalDuration,
-        originalEnd = originalEnd,
         originalPsId = originalPsId,
         iCfg = iCfg,
         ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
@@ -56,8 +54,9 @@ fun EPS.toNSEffectiveProfileSwitch(dateUtil: DateUtil): NSEffectiveProfileSwitch
         originalCustomizedName = originalCustomizedName,
         originalTimeshift = originalTimeshift,
         originalPercentage = originalPercentage,
-        originalDuration = originalDuration,
-        originalEnd = originalEnd,
+        // An EPS has no duration, see EPS. Sent only because older AAPS versions drop an EPS without them.
+        originalDuration = 0L,
+        originalEnd = timestamp,
         originalPsId = originalPsId,
         notes = originalCustomizedName,
         identifier = ids.nightscoutId,

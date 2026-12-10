@@ -41,8 +41,8 @@ data class SecondaryGraph(
  * Configuration for the overview graphs.
  *
  * The BG graph is the only fixed graph. It shows basal, boluses, SMBs, carbs and meter values
- * itself, with optional overlays toggled via [bgOverlays]; the treatment belt above it shows the COB
- * failover. Every graph below it is chosen by the user, IOB and COB included, so by default there is none.
+ * itself, with optional overlays toggled via [bgOverlays]. Every graph below it is chosen by the user, IOB
+ * and COB included, so by default there is none.
  *
  * @param bgOverlays       Overlay toggles for the BG graph ([SeriesType.ACTIVITY], [SeriesType.PREDICTIONS]).
  * @param secondaryGraphs  Ordered list of user-configurable secondary graph configurations.

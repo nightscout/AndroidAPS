@@ -165,6 +165,8 @@ class DiaconnG8Plugin(
         mDeviceAddress = newAddress
         mDeviceName = newName
         diaconnG8Pump.reset()
+        // At a start and for another pump: the clock of an old read is not trusted, see DiaconnG8Pump.logClock
+        diaconnG8Pump.logClock = null
 
         // Use different message for app start vs actual device change
         val reason = if (isDeviceChanged)

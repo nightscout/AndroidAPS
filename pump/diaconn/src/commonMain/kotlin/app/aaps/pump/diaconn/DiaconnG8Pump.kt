@@ -14,7 +14,9 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import app.aaps.pump.diaconn.common.DiaconnLogClock
 import app.aaps.pump.diaconn.common.DiaconnTime
+import kotlinx.datetime.LocalDateTime
 import kotlin.concurrent.Volatile
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -100,6 +102,28 @@ class DiaconnG8Pump(
 
     /** How far the pump clock is ahead of the phone, in seconds, or null when the pump has no real time. */
     fun pumpClockOffsetSeconds(): Long? = if (pumpTime == 0L) null else (pumpTime - pumpTimeReadAt) / 1000L
+
+    /** Record times from the pump clock as last read, see [DiaconnLogClock]. Null when the pump has no real time. */
+    fun logClockOnPumpClock(): DiaconnLogClock? =
+        if (pumpTime == 0L) null else DiaconnLogClock(LocalDateTime(year, month, day, hour, minute, second), pumpTimeReadAt)
+
+    /**
+     * How a history read gives the record times while the pump clock is off. Null: as local time of the phone, the pump
+     * clock being right. It stays until AAPS has set the clock, so a history read between two status reads, as after a
+     * bolus, also gives the right times. The pump refuses the clock setting while an extended bolus runs, which can be
+     * hours. Not kept over a start of the driver: the first status read finds it again or tells the user.
+     */
+    @Volatile var logClock: DiaconnLogClock? = null
+
+    /** The time of a pump log record, see [logClock]. */
+    fun logMillis(dttm: String, wrappingCount: Int, logNum: Int): Long =
+        logClock?.millis(dttm, wrappingCount, logNum) ?: DiaconnTime.logMillis(dttm)
+
+    /**
+     * Set while a history read only looks at which records the pump has. Each record adds its place
+     * ([DiaconnLogClock.orderOf]) and its kind, and nothing is stored.
+     */
+    @Volatile var logScan: MutableList<Pair<Long, Byte>>? = null
 
     // Status
     var pumpSuspended = false

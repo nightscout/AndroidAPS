@@ -21,7 +21,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
@@ -43,16 +42,17 @@ class WorkManagerNsLoadExecutor(
     override val isRunning: Boolean
         get() = workManager.getWorkInfosForUniqueWork(JOB_NAME).get().any { it.state.isActive() }
 
+    // No WorkManager.isInitialized() check here. The app starts WorkManager on demand (MainApp is its
+    // Configuration.Provider), so before the first getInstance it is not "initialized" yet. A check
+    // answered an empty flow then, and when the NS client subscribed that early in a start, no queued
+    // upload or load ran again for the whole life of the process (seen 2026-12-08: 13 queued, 0 re-run).
+    // getInstance starts it, as isRunning does.
     override val idle: Flow<Unit>
-        get() =
-            // WorkManager.isInitialized() guards the case where nothing bootstrapped WorkManager -
-            // unit tests that only want the surrounding handlers would otherwise crash here.
-            if (!WorkManager.isInitialized()) emptyFlow()
-            else workManager.getWorkInfosForUniqueWorkFlow(JOB_NAME)
-                .map { infos -> infos.any { it.state.isActive() } }
-                .distinctUntilChanged()
-                .filter { active -> !active }
-                .map { }
+        get() = workManager.getWorkInfosForUniqueWorkFlow(JOB_NAME)
+            .map { infos -> infos.any { it.state.isActive() } }
+            .distinctUntilChanged()
+            .filter { active -> !active }
+            .map { }
 
     override fun runChain(steps: List<NsLoadStep>) {
         if (steps.isEmpty()) return

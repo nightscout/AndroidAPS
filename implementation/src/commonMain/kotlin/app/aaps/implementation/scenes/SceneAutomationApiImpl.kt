@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.ui.CoreUiStrings
 import dev.zacsweers.metro.AppScope
@@ -90,6 +91,12 @@ class SceneAutomationApiImpl(
 
     override suspend fun commitScene(bolusId: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String?): MasterActionExecutor.ConfirmResult =
         sceneExecutor.commitScene(bolusId, onError, owner)
+
+    override suspend fun prepareSceneChange(change: SceneChange, owner: String?): MasterActionExecutor.PrepareResult =
+        sceneExecutor.prepareChange(change, owner)
+
+    override suspend fun commitSceneChange(id: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String?): MasterActionExecutor.ConfirmResult =
+        sceneExecutor.commitChange(id, onError, owner)
 
     override suspend fun stopActiveSceneAndStartScene(targetSceneId: String): SceneAutomationResult {
         // TOCTOU re-check: caller (dialog or wire command) captured the target id at some earlier

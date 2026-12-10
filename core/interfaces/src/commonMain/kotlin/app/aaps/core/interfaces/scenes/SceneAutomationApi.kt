@@ -41,6 +41,15 @@ interface SceneAutomationApi {
      */
     suspend fun commitScene(bolusId: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String? = null): MasterActionExecutor.ConfirmResult
 
+    /**
+     * Two-step PREPARE of a [change] of the running scene, as for [prepareScene]: the master checks it, writes the
+     * confirmation lines and parks it consume-once. Nothing changes before [commitSceneChange].
+     */
+    suspend fun prepareSceneChange(change: SceneChange, owner: String? = null): MasterActionExecutor.PrepareResult
+
+    /** Two-step COMMIT of a change parked by [prepareSceneChange], exactly once; a failure rides [onError]. */
+    suspend fun commitSceneChange(id: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String? = null): MasterActionExecutor.ConfirmResult
+
     /** Set the enabled flag on a scene by id. Fails only if the scene is missing. */
     fun setEnabled(id: String, enabled: Boolean): SceneAutomationResult
 

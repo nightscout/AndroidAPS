@@ -125,10 +125,11 @@ class PumpSyncNewPumpTest : TestBase() {
         assertThat(storedChangeTimestamp).isEqualTo(registeredFrom)
     }
 
-    private suspend fun storedTemporaryBasals(recordedBefore: List<TB> = emptyList()): List<TB> {
+    private suspend fun storedTemporaryBasals(recordedBefore: List<TB> = emptyList(), cameAfter: List<TB> = emptyList()): List<TB> {
         val profile = mock<EffectiveProfile>().also { whenever(it.insulinConcentration()).thenReturn(1.0) }
         whenever(profileFunction.getProfile(any<Long>())).thenReturn(profile)
         whenever(persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(any(), any(), any())).thenReturn(recordedBefore)
+        whenever(persistenceLayer.getTemporaryBasalsStartingFromTime(any(), any())).thenReturn(cameAfter)
         val stored = mutableListOf<TB>()
         whenever(persistenceLayer.syncPumpTemporaryBasal(any(), anyOrNull())).thenAnswer {
             stored.add(it.getArgument(0))
@@ -162,24 +163,60 @@ class PumpSyncNewPumpTest : TestBase() {
         assertThat(stored.single().timestamp).isEqualTo(registeredFrom)
     }
 
+    /** Recorded under an earlier registration, and ended 10 min after its start, at a pump change or by the pump. */
+    private fun recordedBefore(endId: Long? = null) = TB(
+        timestamp = now - 30 * minute, rate = 0.0, duration = 10 * minute, isAbsolute = true, type = TB.Type.NORMAL,
+        ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial, endId = endId)
+    )
+
     /**
      * This pump was used, then another one, and now this one again, while its temp basal still runs. The entry from
-     * the first time ended at the change of pump. Moved to the new registration, what it gave before would be lost.
+     * the first time ended at the change of pump. Moved to the new registration, what it gave before would be lost, and
+     * put back it would run over the temp basal of the other pump.
      */
     @Test
-    fun `a running temp basal recorded under an earlier registration is left as it is`() = runBlocking<Unit> {
+    fun `a running temp basal recorded under an earlier registration is left as it is when another pump was used in between`() = runBlocking<Unit> {
         registerPump()
-        val recordedBefore = TB(
-            timestamp = now - 30 * minute, rate = 0.0, duration = 10 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial)
+        val otherPumps = TB(
+            timestamp = now - 15 * minute, rate = 1.0, duration = 30 * minute, isAbsolute = true, type = TB.Type.NORMAL,
+            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
         )
-        val stored = storedTemporaryBasals(recordedBefore = listOf(recordedBefore))
+        val stored = storedTemporaryBasals(recordedBefore = listOf(recordedBefore()), cameAfter = listOf(otherPumps))
 
         assertThat(sut.syncTemporaryBasalWithPumpId(now - 30 * minute, PumpRate(0.0), 60 * minute, true, null, 7L, pumpType, pumpSerial)).isFalse()
 
         assertThat(stored).isEmpty()
         // Up to just before the registration: what was taken from the registration itself may be updated.
         verify(persistenceLayer).getTemporaryBasalsStartingFromTimeToTime(now - 30 * minute, registeredFrom - 1, true)
+        verify(persistenceLayer).getTemporaryBasalsStartingFromTime(now - 30 * minute + 1, true)
+    }
+
+    @Test
+    fun `a running temp basal the pump ended before the registration is left as it is`() = runBlocking<Unit> {
+        registerPump()
+        val stored = storedTemporaryBasals(recordedBefore = listOf(recordedBefore(endId = 8L)))
+
+        assertThat(sut.syncTemporaryBasalWithPumpId(now - 30 * minute, PumpRate(0.0), 60 * minute, true, null, 7L, pumpType, pumpSerial)).isFalse()
+
+        assertThat(stored).isEmpty()
+    }
+
+    /**
+     * The same pump unpaired and paired again: a Dana is paired again only after an unpair. The unpair ended the temp
+     * basal with no pump end id, and nothing came after it. The pump ran it all the time, so it gets its whole length
+     * back. Real Dana-i, 2026-12-09: AAPS showed no temp basal while the pump ran 160 %.
+     */
+    @Test
+    fun `a running temp basal ended only by a pump change is put back when the same pump comes again`() = runBlocking<Unit> {
+        registerPump()
+        val stored = storedTemporaryBasals(recordedBefore = listOf(recordedBefore()))
+
+        assertThat(sut.syncTemporaryBasalWithPumpId(now - 30 * minute, PumpRate(0.0), 60 * minute, true, null, 7L, pumpType, pumpSerial)).isTrue()
+
+        // With the same pump id the database updates the entry it has, so its start and length are the pump's.
+        assertThat(stored.single().timestamp).isEqualTo(now - 30 * minute)
+        assertThat(stored.single().duration).isEqualTo(60 * minute)
+        assertThat(stored.single().ids.pumpId).isEqualTo(7L)
     }
 
     /** Another record of the same time does not stop it: only an entry with the same pump id does. */
@@ -267,20 +304,61 @@ class PumpSyncNewPumpTest : TestBase() {
         whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(oldPumps)
 
         assertThat(sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, pumpSerial)).isFalse()
-        verify(persistenceLayer, never()).syncPumpCancelTemporaryBasalIfAny(any(), any(), any(), any())
+        verify(persistenceLayer, never()).syncPumpCancelTemporaryBasalIfAny(any(), anyOrNull(), any(), any())
+    }
+
+    /** Put back with its start from before the registration. The pump stopped it while it was not paired. */
+    private suspend fun putBackRunsAtRegistration() {
+        registerPump()
+        val putBack = TB(
+            timestamp = now - 30 * minute, rate = 0.0, duration = 60 * minute, isAbsolute = true, type = TB.Type.NORMAL,
+            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial)
+        )
+        whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(putBack)
+        whenever(persistenceLayer.syncPumpCancelTemporaryBasalIfAny(any(), anyOrNull(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
     }
 
     @Test
-    fun `an extended bolus still running when the pump is registered is taken from then, with the rest of its insulin`() = runBlocking<Unit> {
-        registerPump()
+    fun `a stop from before the registration ends a temp basal that was put back, at the stop`() = runBlocking<Unit> {
+        putBackRunsAtRegistration()
+
+        sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, pumpSerial)
+
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(now - 20 * minute, 8L, pumpType, pumpSerial)
+    }
+
+    /** A pump that sets a new temp basal over a running one can write the stop of the old one with the same time. */
+    @Test
+    fun `a stop at the start of a temp basal that was put back does not end it`() = runBlocking<Unit> {
+        putBackRunsAtRegistration()
+
+        assertThat(sut.syncStopTemporaryBasalWithPumpId(now - 30 * minute, 8L, pumpType, pumpSerial)).isFalse()
+        verify(persistenceLayer, never()).syncPumpCancelTemporaryBasalIfAny(any(), anyOrNull(), any(), any())
+    }
+
+    private suspend fun storedExtendedBoluses(recordedBefore: List<EB> = emptyList(), cameAfter: List<EB> = emptyList()): List<EB> {
         val profile = mock<EffectiveProfile>().also { whenever(it.insulinConcentration()).thenReturn(1.0) }
         whenever(profileFunction.getProfile(any<Long>())).thenReturn(profile)
-        whenever(persistenceLayer.getExtendedBolusesStartingFromTimeToTime(any(), any(), any())).thenReturn(emptyList())
+        whenever(persistenceLayer.getExtendedBolusesStartingFromTimeToTime(any(), any(), any())).thenReturn(recordedBefore)
+        whenever(persistenceLayer.getExtendedBolusesStartingFromTime(any(), any())).thenReturn(cameAfter)
         val stored = mutableListOf<EB>()
         whenever(persistenceLayer.syncPumpExtendedBolus(any())).thenAnswer {
             stored.add(it.getArgument(0))
             PersistenceLayer.TransactionResult<EB>().apply { inserted.add(it.getArgument(0)) }
         }
+        return stored
+    }
+
+    /** Recorded under an earlier registration, and ended 10 min after its start at a pump change. */
+    private val extendedRecordedBefore = EB(
+        timestamp = now - 30 * minute, amount = 2.0 / 6, duration = 10 * minute, isEmulatingTempBasal = false,
+        ids = IDs(pumpId = 9L, pumpType = pumpType, pumpSerial = pumpSerial)
+    )
+
+    @Test
+    fun `an extended bolus still running when the pump is registered is taken from then, with the rest of its insulin`() = runBlocking<Unit> {
+        registerPump()
+        val stored = storedExtendedBoluses()
 
         // 2 U over 60 min, started 30 min ago: from the registration 1 min ago, 31 min and 31/60 of the insulin are left.
         assertThat(sut.syncExtendedBolusWithPumpId(now - 30 * minute, PumpRate(2.0), 60 * minute, false, 9L, pumpType, pumpSerial)).isTrue()
@@ -291,17 +369,60 @@ class PumpSyncNewPumpTest : TestBase() {
     }
 
     @Test
-    fun `a running extended bolus recorded under an earlier registration is left as it is`() = runBlocking<Unit> {
+    fun `a running extended bolus recorded under an earlier registration is left as it is when another pump was used in between`() = runBlocking<Unit> {
         registerPump()
-        val recordedBefore = EB(
-            timestamp = now - 30 * minute, amount = 2.0, duration = 10 * minute, isEmulatingTempBasal = false,
-            ids = IDs(pumpId = 9L, pumpType = pumpType, pumpSerial = pumpSerial)
+        val otherPumps = EB(
+            timestamp = now - 15 * minute, amount = 1.0, duration = 30 * minute, isEmulatingTempBasal = false,
+            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
         )
-        whenever(persistenceLayer.getExtendedBolusesStartingFromTimeToTime(any(), any(), any())).thenReturn(listOf(recordedBefore))
+        val stored = storedExtendedBoluses(recordedBefore = listOf(extendedRecordedBefore), cameAfter = listOf(otherPumps))
 
         assertThat(sut.syncExtendedBolusWithPumpId(now - 30 * minute, PumpRate(2.0), 60 * minute, false, 9L, pumpType, pumpSerial)).isFalse()
 
-        verify(persistenceLayer, never()).syncPumpExtendedBolus(any())
+        assertThat(stored).isEmpty()
+    }
+
+    @Test
+    fun `a running extended bolus the pump ended before the registration is left as it is`() = runBlocking<Unit> {
+        registerPump()
+        val endedByPump = extendedRecordedBefore.copy(ids = extendedRecordedBefore.ids.copy(endId = 10L))
+        val stored = storedExtendedBoluses(recordedBefore = listOf(endedByPump))
+
+        assertThat(sut.syncExtendedBolusWithPumpId(now - 30 * minute, PumpRate(2.0), 60 * minute, false, 9L, pumpType, pumpSerial)).isFalse()
+
+        assertThat(stored).isEmpty()
+    }
+
+    @Test
+    fun `a running extended bolus ended only by a pump change is put back with all its insulin`() = runBlocking<Unit> {
+        registerPump()
+        val stored = storedExtendedBoluses(recordedBefore = listOf(extendedRecordedBefore))
+
+        assertThat(sut.syncExtendedBolusWithPumpId(now - 30 * minute, PumpRate(2.0), 60 * minute, false, 9L, pumpType, pumpSerial)).isTrue()
+
+        assertThat(stored.single().timestamp).isEqualTo(now - 30 * minute)
+        assertThat(stored.single().duration).isEqualTo(60 * minute)
+        assertThat(stored.single().amount).isWithin(1e-9).of(2.0)
+    }
+
+    /** The pump did not stop them, so a start record of the same pump can put back their length. */
+    @Test
+    fun `a pump change ends what runs with no pump end id`() = runBlocking<Unit> {
+        val running = TB(
+            timestamp = now - 30 * minute, rate = 0.0, duration = 60 * minute, isAbsolute = true, type = TB.Type.NORMAL,
+            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial)
+        )
+        whenever(persistenceLayer.getTemporaryBasalActiveAt(any())).thenReturn(running)
+        whenever(persistenceLayer.getExtendedBolusActiveAt(any())).thenReturn(extendedRecordedBefore.copy(duration = 60 * minute))
+        whenever(persistenceLayer.getNewestBolus()).thenReturn(null)
+        whenever(persistenceLayer.syncPumpCancelTemporaryBasalIfAny(any(), anyOrNull(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
+        whenever(persistenceLayer.syncPumpStopExtendedBolusWithPumpId(any(), anyOrNull(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
+        whenever(persistenceLayer.confirmTemporaryIds()).thenReturn(0)
+
+        sut.connectNewPump(endRunning = true)
+
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(now, null, pumpType, pumpSerial)
+        verify(persistenceLayer).syncPumpStopExtendedBolusWithPumpId(now, null, pumpType, pumpSerial)
     }
 
     /** The old pump does not confirm them any more, and a record without a pump id never reaches Nightscout. */

@@ -28,7 +28,7 @@ class ActionSmoothingChange(
     private val activePlugin: ActivePlugin,
     private val configBuilder: ConfigBuilder,
     // Only to build the Trigger precondition below.
-    triggerDeps: TriggerDeps
+    private val triggerDeps: TriggerDeps
 ) : Action(aapsLogger, rh, pumpEnactResultProvider) {
 
     // Holds the pluginId of the selected smoothing plugin
@@ -36,7 +36,7 @@ class ActionSmoothingChange(
 
     // Skip the whole automation (no log entry) once the selected smoothing is
     // already active — the trigger stays true and would re-fire every cycle.
-    override var precondition: Trigger? = TriggerSelectedSmoothingNotActive(triggerDeps) { smoothingPlugin.value }
+    override fun precondition(preceding: List<Action>): Trigger? = TriggerSelectedSmoothingNotActive(triggerDeps) { smoothingPlugin.value }
 
     /** All installed smoothing plugins, same list as Configuration → Smoothing. */
     fun smoothingOptions(): List<PluginBase> = activePlugin.getSpecificPluginsList(PluginType.SMOOTHING)
