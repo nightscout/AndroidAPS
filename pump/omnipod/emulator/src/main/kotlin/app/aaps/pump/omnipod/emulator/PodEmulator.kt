@@ -151,14 +151,19 @@ class PodEmulator(
 
     // ---- Pairing, called by the transport ------------------------------------------------------------------------
 
-    /** The pairing ended: the pod keeps the long term key. Not after [loseNextPairingKey], once. */
-    @Synchronized fun paired(ltk: ByteArray) {
+    /**
+     * The pairing ended: the pod keeps the long term key, the id the controller gave it ([podId]) and the id of the
+     * controller ([controllerId]). Not after [loseNextPairingKey], once.
+     */
+    @Synchronized fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null) {
         if (nextPairingKeyLost) {
             nextPairingKeyLost = false
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the key of this pairing is lost")
             return
         }
         state.ltk = ltk
+        state.pairedPodId = podId?.toInt()
+        state.pairedControllerId = controllerId?.toInt()
     }
 
     // ---- Commands ------------------------------------------------------------------------------------------------
