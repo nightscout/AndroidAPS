@@ -55,8 +55,10 @@ import kotlin.math.max
  * place of the COB icon and name, in the carbs colour and as high as the name, so the two values stay on one
  * line and nothing moves, see [cobNoteLook]. Carbs entered for a later time take the same place, in the COB
  * colour, "50 g later": the value stays COB now, as large as IOB. When both are there the request wins, it
- * is what to do now. A screen reader reads each as one: "IOB, 1.20 U", "COB: 12 g 50 g later 45 g required".
- * A tap on IOB opens its details.
+ * is what to do now. When carbs absorbed slowly, so COB may be too high, "slow absorption" stands under the
+ * COB number, always there and never in the place of the name, so it does not compete with the request: the
+ * COB graph with its failover dots is optional, this is seen without it. A screen reader reads each as one:
+ * "IOB, 1.20 U", "COB: 12 g slow absorption 50 g later 45 g required". A tap on IOB opens its details.
  */
 @Composable
 internal fun IobCobValues(
@@ -76,11 +78,14 @@ internal fun IobCobValues(
     val nameHeight = remember(measurer, size, iobLabel, density) {
         with(density) { max(AapsSpacing.smallIconSize.roundToPx(), measurer.measure(iobLabel, size.name, density = density).size.height).toDp() }
     }
+    val valuesWidth = iobCobValuesWidth(size)
     // In the place of the COB name: the carbs asked for, else the carbs for later
     val request = carbsRequiredText(cobUiState.carbsReq)
     val noteText = request ?: carbsLaterText(cobUiState.futureCarbs)
     val noteColor = if (request != null) ElementType.CARBS.color() else ElementType.COB.color()
-    val note = noteText?.let { CobNote(it, cobNoteLook(it, iobCobValuesWidth(size), nameHeight, size.name), noteColor) }
+    val note = noteText?.let { CobNote(it, cobNoteLook(it, valuesWidth, nameHeight, size.name), noteColor) }
+    // Under the COB number, in the look of the notes above it
+    val caption = slowAbsorptionText(cobUiState.slowAbsorption)?.let { CobNote(it, cobNoteLook(it, valuesWidth, nameHeight, size.name), ElementType.COB.color()) }
     // The same for both, so the values stay on one line
     val labelHeight = maxOf(nameHeight, note?.look?.height ?: nameHeight)
     // The name is not shown then, so it is read with the rest
@@ -106,6 +111,7 @@ internal fun IobCobValues(
             size = size,
             labelHeight = labelHeight,
             note = note,
+            caption = caption,
             description = cobDescription,
             modifier = valueModifier
         )
@@ -140,6 +146,11 @@ internal fun carbsRequiredText(carbsReq: Int): String? =
 internal fun carbsLaterText(futureCarbs: Int): String? =
     if (futureCarbs > 0) stringResource(CoreUiStrings.carbs_later_amount, stringResource(InterfacesStrings.format_carbs, futureCarbs)) else null
 
+/** "slow absorption", or null when carbs do not absorb slowly. */
+@Composable
+internal fun slowAbsorptionText(slowAbsorption: Boolean): String? =
+    if (slowAbsorption) stringResource(CoreUiStrings.cob_slow_absorption) else null
+
 /** COB with the carbs for later as one value, "16 g (50 g)", where there is no place for them apart, as in the dialogs. */
 @Composable
 internal fun CobUiState.textWithFutureCarbs(): String =
@@ -147,19 +158,20 @@ internal fun CobUiState.textWithFutureCarbs(): String =
     else text
 
 /**
- * COB with the carbs for later and the carbs asked for, in one line: "12 g 50 g later 45 g required". For a
- * description read aloud, as the graphs have.
+ * COB with the slow absorption, the carbs for later and the carbs asked for, in one line: "12 g slow absorption
+ * 50 g later 45 g required". For a description read aloud, as the graphs have.
  */
 @Composable
 internal fun CobUiState.spokenText(): String =
-    listOfNotNull(carbsLaterText(futureCarbs), carbsRequiredText(carbsReq))
+    listOfNotNull(slowAbsorptionText(slowAbsorption), carbsLaterText(futureCarbs), carbsRequiredText(carbsReq))
         .fold(text) { line, part -> stringResource(CoreUiStrings.value_with_unit, line, part) }
 
 /**
  * The width the values need beside BG, at this font: the widest of the wide but usual values ("-9.99 U",
  * "100 g") and the names with their icons. The texts in the place of the COB name ("100 g required",
- * "100 g later") take the size that fits, down to two lines at the smallest one, see [cobNoteLook], so only
- * their amount and their longest word at that size have to fit. Only the font decides, never the live
+ * "100 g later") and the one under the COB number ("slow absorption") take the size that fits, down to two
+ * lines at the smallest one, see [cobNoteLook], so only their amount and their longest word at that size have
+ * to fit. Only the font decides, never the live
  * values, so the header does not change while it is looked at. CompactHeaderFitTest checks that this stays in
  * step with [IobCobValues].
  */
@@ -169,7 +181,11 @@ internal fun iobCobValuesWidth(size: ValueTextSize = valueTextSizes().first()): 
     val noteStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
     val iob = stringResource(InterfacesStrings.format_insulin_units, EXAMPLE_IOB)
     val cob = stringResource(InterfacesStrings.format_carbs, EXAMPLE_COB)
-    val notes = listOf(stringResource(CoreUiStrings.carbs_required_amount, cob), stringResource(CoreUiStrings.carbs_later_amount, cob))
+    val notes = listOf(
+        stringResource(CoreUiStrings.carbs_required_amount, cob),
+        stringResource(CoreUiStrings.carbs_later_amount, cob),
+        stringResource(CoreUiStrings.cob_slow_absorption)
+    )
     val iobLabel = stringResource(CoreUiStrings.iob)
     val cobLabel = stringResource(CoreUiStrings.cob)
     val density = LocalDensity.current
@@ -279,13 +295,13 @@ private data class FullSizeFirst(val min: TextUnit, val max: TextUnit) : TextAut
 @Immutable
 internal data class NoteLook(val style: TextStyle, val maxLines: Int, val height: Dp)
 
-/** A text in the place of the COB icon and name, the carbs asked for or the carbs for later. */
+/** A text with the COB value: in the place of its icon and name (carbs asked for, carbs for later) or under the number (slow absorption). */
 @Immutable
 private data class CobNote(val text: String, val look: NoteLook, val color: Color)
 
 /**
  * A text in the place of the COB icon and name and as high as them ([labelHeight]), the carbs asked for or
- * the carbs for later: at the largest size the theme has at which [text] fits [width] in one line - 16 sp, a
+ * the carbs for later, and in the same look the slow absorption under the COB number: at the largest size the theme has at which [text] fits [width] in one line - 16 sp, a
  * step above the name, then 14 and 12 sp, all in the name's line ([nameStyle]) - and else in two lines at
  * 11 sp, which are higher than the name (then both names get that height). Only sizes the screen uses
  * elsewhere, so a long translation gets smaller and not cut, and no new short word is needed. [width] is the
@@ -321,7 +337,8 @@ internal fun cobNoteLook(text: String, width: Dp, labelHeight: Dp, nameStyle: Te
 /**
  * A value: the icon and the name on top, the value big under them. With a [note] (the carbs asked for or
  * the carbs for later) that takes the place of the icon and the name, at the same height, and [description]
- * is read for all.
+ * is read for all. A [caption] (slow absorption) goes under the value. Side by side the values stay on one
+ * line, because it is below them; only the place under the values grows.
  */
 @Composable
 private fun BigValue(
@@ -333,6 +350,7 @@ private fun BigValue(
     labelHeight: Dp,
     modifier: Modifier,
     note: CobNote? = null,
+    caption: CobNote? = null,
     description: String? = null,
     onClick: (() -> Unit)? = null
 ) {
@@ -382,6 +400,15 @@ private fun BigValue(
                 maxLines = 1,
                 autoSize = FullSizeFirst(min = size.unit.fontSize, max = size.value.fontSize)
             )
+            caption?.let {
+                Text(
+                    text = it.text,
+                    style = it.look.style,
+                    color = it.color,
+                    textAlign = TextAlign.Center,
+                    maxLines = it.look.maxLines
+                )
+            }
         }
     }
     val shape = MaterialTheme.shapes.medium

@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.sync.NsClient
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientControlMessage
@@ -54,7 +55,7 @@ class SharedSilenceLinkImpl(
     }
 
     override fun available(): Boolean {
-        if (!preferences.hardenedMode) return false
+        if (!preferences.get(BooleanKey.AllowClientControl)) return false
         return if (config.AAPSCLIENT) pairingRepository.isPaired() && nsClient().clientRole.value.allows(ClientRole.MealAssistant)
         else hasActiveClient
     }

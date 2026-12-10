@@ -1,5 +1,6 @@
 package app.aaps.e2e.scenario
 
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -287,6 +288,37 @@ abstract class AbstractPumpScenarioTest {
         assertWithMessage("status read after the switch back").that(scenario.readStatus().success).isTrue()
         scenario.checkTempBasal()
         if (scenario.canGiveExtendedBolus) scenario.checkExtendedBolus()
+        scenario.checkNoBurst()
+    }
+
+    /**
+     * The user unpairs the pump while it runs a temp basal and an extended bolus, and pairs the same pump again. The
+     * unpair ends both in AAPS, as the pump may never come back, but the pump goes on with them. After the new pairing
+     * AAPS must count them again. A Dana screen offers the pairing only after an unpair, so this is how a Dana is paired
+     * again. Found on a real Dana-i (2026-12-09): after a new pairing AAPS showed no temp basal, the pump ran 160 %.
+     *
+     * A low temp: a DanaR gives a high one as an extended bolus, and the pump would run no temp basal at all.
+     */
+    @Test
+    open fun aPumpPairedAgainKeepsWhatItRuns() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("temp basal").that(scenario.tempBasal(LOW_TEMP_BASAL_RATE, TEMP_BASAL_MINUTES).success).isTrue()
+        if (scenario.canGiveExtendedBolus) {
+            assertWithMessage("extended bolus").that(scenario.extendedBolus(EXTENDED_BOLUS, EXTENDED_MINUTES).success).isTrue()
+        }
+        scenario.checkTempBasal()
+
+        scenario.unpair()
+        assertWithMessage("the pump still runs the temp basal").that(scenario.control.state().tempBasal).isNotNull()
+        // As a real user, who takes minutes: AAPS takes the last minute before a registration as the new pump's anyway,
+        // so a temp basal set just before would not test the case.
+        SystemClock.sleep(PAIRED_AGAIN_AFTER_MS)
+        scenario.pair()
+
+        assertWithMessage("status read after the new pairing").that(scenario.readStatus().success).isTrue()
+        scenario.checkTempBasal()
+        scenario.checkExtendedBolus()
         scenario.checkNoBurst()
     }
 
@@ -651,6 +683,8 @@ abstract class AbstractPumpScenarioTest {
         const val PUMP_CLOCK_OFFSET_MS = 600_000L
         const val EXTENDED_BOLUS = 1.0
         const val EXTENDED_MINUTES = 30
+        /** More than the minute before a registration that AAPS takes as the new pump's anyway. */
+        const val PAIRED_AGAIN_AFTER_MS = 70_000L
 
         /**
          * Amounts that a cut to hundredths changes: 1.15 * 100 and 0.57 * 100 are a little less than 115 and 57. The bolus

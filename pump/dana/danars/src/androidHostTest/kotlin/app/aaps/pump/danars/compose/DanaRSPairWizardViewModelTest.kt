@@ -337,9 +337,12 @@ internal class DanaRSPairWizardViewModelTest {
         verify(danaRSPlugin).changePump("")
     }
 
+    /**
+     * Registered again as any pump: PumpSync puts back what the pump still runs when its history is read. Not doing it
+     * only for the same name never helped, as the unpair before a pairing removes the name.
+     */
     @Test
-    fun `the same pump paired again keeps what AAPS knows of it`() {
-        // Real Dana-i2, 2026-12-03: a pairing again ended the 0 % temp basal the pump still ran in AAPS, for 2 minutes
+    fun `the same pump paired again is registered again`() {
         whenever(preferences.get(DanaStringNonKey.RsName)).thenReturn(device.name)
         sut.selectDevice(device)
 
@@ -347,7 +350,7 @@ internal class DanaRSPairWizardViewModelTest {
 
         verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
         verify(preferences).put(DanaStringNonKey.RsName, device.name)
-        verify(pumpSync, never()).connectNewPump(any())
+        verify(pumpSync).connectNewPump(true)
         verify(danaRSPlugin).changePump(device.name)
     }
 

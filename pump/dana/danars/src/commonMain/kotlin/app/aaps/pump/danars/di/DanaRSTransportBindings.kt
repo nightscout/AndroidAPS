@@ -79,7 +79,8 @@ object DanaRSTransportBindings {
                         preferences.put(DanaStringNonKey.EmulatorDeviceName, name)
                     }
                     name
-                }
+                },
+                forgetDeviceName = { preferences.remove(DanaStringNonKey.EmulatorDeviceName) }
             ).also { it.pumpState.rejectTempBasal = config.isEnabled(ExternalOptions.EMULATE_DANA_RS_REJECT_TBR) },
             aapsLogger
         )

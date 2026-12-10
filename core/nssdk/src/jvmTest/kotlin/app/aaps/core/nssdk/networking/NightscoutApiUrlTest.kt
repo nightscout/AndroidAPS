@@ -72,6 +72,16 @@ class NightscoutApiUrlTest {
             .isEqualTo("/api/v3/treatments/history/1700000000000?limit=250")
     }
 
+    /** The masters for a Full sync: the dollar operators stay, and the list of known subjects is one quoted, encoded value. */
+    @Test
+    fun `findPumpRecordSubject asks for one subject not yet known`() = runTest {
+        assertThat(pathOf { api.findPumpRecordSubject(emptyList()) })
+            .isEqualTo("/api/v3/treatments?pumpSerial\$re=.&srvCreated\$gt=0&fields=subject&limit=1")
+
+        assertThat(pathOf { api.findPumpRecordSubject(listOf("master", "old phone")) })
+            .isEqualTo("/api/v3/treatments?pumpSerial\$re=.&srvCreated\$gt=0&subject\$nin=%27master%7Cold%20phone%27&fields=subject&limit=1")
+    }
+
     @Test
     fun `getLastProfile keeps sort and limit`() = runTest {
         assertThat(pathOf { api.getLastProfile() })

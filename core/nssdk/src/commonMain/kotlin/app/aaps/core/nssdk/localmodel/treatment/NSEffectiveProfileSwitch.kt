@@ -27,8 +27,12 @@ data class NSEffectiveProfileSwitch(
     val originalCustomizedName: String,
     val originalTimeshift: Long,
     val originalPercentage: Int,
-    /** Duration in milliseconds */
+    /**
+     * Always 0. An EPS has no duration: it runs until the next one, and how long a switch lasts is in the
+     * profile switch. Sent only because AAPS versions before December 2026 drop an EPS without it.
+     */
     val originalDuration: Long,
+    /** Always the start time, see [originalDuration]. */
     val originalEnd: Long,
     val originalPsId: Long? = null,
     val iCfg: NSICfg?

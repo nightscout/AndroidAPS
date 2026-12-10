@@ -2,11 +2,9 @@ package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,33 +14,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.interfaces.overview.IsfStep
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
-import app.aaps.core.ui.compose.icons.IcArrowFlat
-import app.aaps.core.ui.compose.icons.IcArrowFortyfiveDown
-import app.aaps.core.ui.compose.icons.IcArrowFortyfiveUp
 import app.aaps.core.ui.compose.icons.IcAs
-import app.aaps.core.ui.compose.icons.IcAsAbove
-import app.aaps.core.ui.compose.icons.IcAsAboveX
-import app.aaps.core.ui.compose.icons.IcAsBelow
-import app.aaps.core.ui.compose.icons.IcAsBelowX
 import app.aaps.core.ui.compose.icons.IcAsX
 import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
+import app.aaps.ui.UiStrings
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
+ * The sensitivity in words, from the autosens ratio only: "Resistant +5%" when insulin works weaker than the
+ * profile expects, "Sensitive −10%" when it works stronger. Plus and minus mean more or less insulin, as in
+ * [InsulinNowChip]. "Normal" when it is less than [NORMAL_PERCENT] % away from 100 %, "Off" when autosens is
+ * off or has no result; then the icon is faint. Always shown, so nothing moves.
+ *
+ * The ISF values are not here but in its dialog: with Dynamic ISF the ISF in use also changes with BG, which
+ * is not resistance. The icon is the neutral one, as the words already say which way it goes; switched off it
+ * is the icon with the X.
+ *
  * @see SensitivityChipAbovePreview
  * @see SensitivityChipBelowDisabledPreview
- * @see SensitivityChipIsfDownPreview
+ * @see SensitivityChipNormalPreview
  */
 @Composable
 internal fun SensitivityChip(
@@ -50,12 +50,10 @@ internal fun SensitivityChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val icon = selectSensIcon(ratio = state.ratio, isEnabled = state.isEnabled)
-    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
-    // Autosens being switched off is drawn as a small X across the icon and nothing else, while the
-    // chip goes on showing a percentage. So a screen reader read out a figure that is not actually
-    // being applied, with no sign of it. Above or below profile stays unspoken on purpose - the
-    // percentage itself already says which way it goes.
+    val text = sensitivityText(state.ratio, isEnabled = state.isEnabled, hasData = state.hasData)
+    val quiet = !state.isEnabled || !state.hasData || isNormalSensitivity(state.ratio)
+    val iconColor = ElementType.SENSITIVITY.color().let { if (quiet) it.copy(alpha = it.alpha * QUIET_ICON_ALPHA) else it }
+    // Off is in the words now; the state is still said, as before, for a screen reader that knew it
     val autosensOff = stringResource(CoreUiStrings.autosens_state_off)
     Surface(
         shape = RoundedCornerShape(AapsSpacing.chipCornerRadius),
@@ -71,84 +69,68 @@ internal fun SensitivityChip(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
+            // No fill, so less room at the sides is enough
+            modifier = Modifier.padding(horizontal = SENSITIVITY_CHIP_PADDING, vertical = AapsSpacing.small)
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = if (state.isEnabled) IcAs else IcAsX,
                 contentDescription = stringResourceOrNull(ElementType.SENSITIVITY.label()),
-                tint = ElementType.SENSITIVITY.color(),
+                tint = iconColor,
                 modifier = Modifier.size(AapsSpacing.chipIconSize)
             )
-            if (state.asText.isNotEmpty()) {
-                Text(
-                    text = state.asText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = textColor,
-                    modifier = Modifier.padding(start = AapsSpacing.medium)
-                )
-            }
-            if (state.asText.isNotEmpty() && state.isfFrom.isNotEmpty()) {
-                Spacer(Modifier.width(AapsSpacing.medium))
-            }
-            if (state.isfFrom.isNotEmpty()) {
-                Text(
-                    text = state.isfFrom,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = textColor
-                )
-                Icon(
-                    imageVector = selectIsfArrow(state.isfStep),
-                    contentDescription = stringResourceOrNull(selectIsfArrowLabel(state.isfStep)),
-                    tint = ElementType.SENSITIVITY.color(),
-                    modifier = Modifier.size(ISF_ARROW_SIZE)
-                )
-                Text(
-                    text = state.isfTo,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = textColor
-                )
-            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.padding(start = AapsSpacing.medium)
+            )
         }
     }
 }
 
-/** The arrow between the ISF values, smaller than the chip's icon. Also measured by `chipLinesWidth`. */
-internal val ISF_ARROW_SIZE = 16.dp
-
-private fun selectSensIcon(ratio: Double, isEnabled: Boolean): ImageVector =
-    if (isEnabled) {
-        when {
-            ratio > 1.0 -> IcAsAbove
-            ratio < 1.0 -> IcAsBelow
-            else        -> IcAs
-        }
-    } else {
-        when {
-            ratio > 1.0 -> IcAsAboveX
-            ratio < 1.0 -> IcAsBelowX
-            else        -> IcAsX
-        }
+/**
+ * The words of [SensitivityChip] for an autosens [ratio]: above 1 the profile's insulin is too weak (resistant,
+ * more insulin), below 1 too strong (sensitive, less insulin), as whole percent.
+ */
+@Composable
+internal fun sensitivityText(ratio: Double, isEnabled: Boolean, hasData: Boolean): String {
+    val percent = sensitivityPercent(ratio)
+    return when {
+        !isEnabled || !hasData       -> stringResource(UiStrings.sensitivity_off)
+        abs(percent) < NORMAL_PERCENT -> stringResource(UiStrings.sensitivity_normal)
+        percent > 0                  -> stringResource(UiStrings.sensitivity_resistant, percent)
+        else                         -> stringResource(UiStrings.sensitivity_sensitive, -percent)
     }
-
-private fun selectIsfArrow(step: IsfStep): ImageVector =
-    when (step) {
-        IsfStep.UP   -> IcArrowFortyfiveUp
-        IsfStep.DOWN -> IcArrowFortyfiveDown
-        IsfStep.SAME -> IcArrowFlat
-    }
+}
 
 /**
- * What the arrow between the two ISF values MEANS, which is that the value rises or falls - not
- * which way the glyph happens to point. Naming the glyph gave "5.5, Up Right, 6.8", and for two
- * equal values "5.5, Right, 5.5", which says nothing at all.
- *
- * Equal returns null on purpose: two identical numbers already say the value did not change, and
- * every word available here would either be wrong ("Right") or borrowed from the glucose trend
- * vocabulary ("stable"), which is a different thing.
+ * What the words of [SensitivityChip] mean, in one plain sentence for its dialog. "About", as autosens changes
+ * both the basal and the ISF by the ratio.
  */
-private fun selectIsfArrowLabel(step: IsfStep): TextRef? =
-    when (step) {
-        IsfStep.UP   -> CoreUiStrings.arrow_up
-        IsfStep.DOWN -> CoreUiStrings.arrow_down
-        IsfStep.SAME -> null
+@Composable
+internal fun sensitivitySummary(ratio: Double, isEnabled: Boolean, hasData: Boolean): String {
+    val percent = sensitivityPercent(ratio)
+    return when {
+        !isEnabled                   -> stringResource(UiStrings.sensitivity_summary_off)
+        !hasData                     -> stringResource(UiStrings.sensitivity_summary_no_result)
+        abs(percent) < NORMAL_PERCENT -> stringResource(UiStrings.sensitivity_summary_normal)
+        percent > 0                  -> stringResource(UiStrings.sensitivity_summary_resistant, percent)
+        else                         -> stringResource(UiStrings.sensitivity_summary_sensitive, -percent)
     }
+}
+
+/** How far the autosens [ratio] is from 100 %, in whole percent: +5 for 1.05, -10 for 0.9. */
+internal fun sensitivityPercent(ratio: Double): Int = ((ratio - 1.0) * 100).roundToInt()
+
+/** Less than [NORMAL_PERCENT] % away from 100 %: shown as Normal. */
+internal fun isNormalSensitivity(ratio: Double): Boolean = abs(sensitivityPercent(ratio)) < NORMAL_PERCENT
+
+/** Up to this many percent away from 100 % is Normal: a few percent are noise, not a change to watch. */
+private const val NORMAL_PERCENT = 5
+
+/** The icon of a quiet state (Normal, Off): there, but not asking for a look. */
+private const val QUIET_ICON_ALPHA = 0.5f
+
+/** The sensitivity chip has no fill, so this is enough at its sides. Also measured by `chipLinesWidth`. */
+internal val SENSITIVITY_CHIP_PADDING = 4.dp

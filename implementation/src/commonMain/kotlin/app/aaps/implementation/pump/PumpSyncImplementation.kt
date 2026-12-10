@@ -77,11 +77,13 @@ class PumpSyncImplementation(
     override fun connectNewPump(endRunning: Boolean) {
         if (endRunning) {
             kotlinx.coroutines.runBlocking {
+                // Ended with no pump end id: the pump did not stop them, AAPS stops counting them. When the same pump
+                // comes back with nothing in between, its start records put back their length (startInAaps).
                 expectedPumpState().temporaryBasal?.let {
-                    syncStopTemporaryBasalWithPumpId(dateUtil.now(), dateUtil.now(), it.pumpType, it.pumpSerial)
+                    persistenceLayer.syncPumpCancelTemporaryBasalIfAny(dateUtil.now(), null, it.pumpType, it.pumpSerial)
                 }
                 expectedPumpState().extendedBolus?.let {
-                    syncStopExtendedBolusWithPumpId(dateUtil.now(), dateUtil.now(), it.pumpType, it.pumpSerial)
+                    persistenceLayer.syncPumpStopExtendedBolusWithPumpId(dateUtil.now(), null, it.pumpType, it.pumpSerial)
                 }
                 // No pump confirms them any more: a pump that comes back is read only from its new registration.
                 val kept = persistenceLayer.confirmTemporaryIds()
@@ -171,35 +173,63 @@ class PumpSyncImplementation(
      * talked to the pump then; what it gave before is not known, it may not even have been on the body yet. It used
      * to be dropped, and AAPS showed no temp basal while the pump ran one.
      *
-     * [recordedBefore] tells if this pump id already has an entry that starts in a time range. Such an entry was
-     * recorded under an earlier registration: this pump was used, then another one, and now this one again. It ended
-     * at that change of pump. Moving it to the registration would lose what was given before, so it is left as it is.
+     * [recordedBefore] tells about the entry with this pump id that AAPS has from before the registration, or gives null
+     * when there is none. Such an entry was recorded under an earlier registration and ended at the change of pump.
+     * - Nothing but the change ended it (no pump end id) and nothing came after it: the same pump is back, with no other
+     *   pump in between. It was unpaired and paired again, or it could not be reached and was removed. The pump ran it
+     *   all the time, so the entry gets its whole length back from this record. A Dana is paired again only after an
+     *   unpair, and AAPS showed no temp basal while the pump ran one.
+     * - Otherwise the pump ended it, or another pump was used in between. Moving it to the registration would lose what
+     *   was given before, so it is left as it is.
      */
-    private suspend fun startInAaps(timestamp: Long, duration: Long, type: PumpType, serialNumber: String, recordedBefore: suspend (from: Long, to: Long) -> Boolean): Long? {
+    private suspend fun startInAaps(timestamp: Long, duration: Long, type: PumpType, serialNumber: String, recordedBefore: suspend (from: Long, to: Long) -> Earlier?): Long? {
         if (confirmActivePump(timestamp, type, serialNumber)) return timestamp
         val registeredFrom = preferences.get(LongNonKey.ActivePumpChangeTimestamp)
         if (!isRegisteredPump(type, serialNumber) || timestamp >= registeredFrom || timestamp + duration <= registeredFrom) return null
-        if (recordedBefore(timestamp, registeredFrom - 1)) {
-            aapsLogger.debug(LTag.PUMP, "Still running when the pump was registered, but recorded before: left as it is")
-            return null
+        val earlier = recordedBefore(timestamp, registeredFrom - 1)
+        if (earlier == null) {
+            aapsLogger.debug(LTag.PUMP, "Still running when the pump was registered: taken from ${dateUtil.dateAndTimeAndSecondsString(registeredFrom)}")
+            return registeredFrom
         }
-        aapsLogger.debug(LTag.PUMP, "Still running when the pump was registered: taken from ${dateUtil.dateAndTimeAndSecondsString(registeredFrom)}")
-        return registeredFrom
+        if (!earlier.endedByPump && !earlier.followed) {
+            aapsLogger.debug(LTag.PUMP, "Still running when the same pump was registered again, ended only by the pump change: put back")
+            return timestamp
+        }
+        aapsLogger.debug(LTag.PUMP, "Still running when the pump was registered, but recorded before: left as it is")
+        return null
     }
+
+    /**
+     * An entry with the same pump id that AAPS has from before the registration, see [startInAaps].
+     *
+     * @param endedByPump it has a pump end id: the pump's stop record or the next record of the pump ended it
+     * @param followed another entry of the same kind, of any pump, started after it
+     */
+    private class Earlier(val endedByPump: Boolean, val followed: Boolean)
 
     /**
      * When a stop of the active pump is taken, or null when it is not.
      *
      * A stop from before the registration still ends what [startInAaps] took from the registration on: a pump that
-     * reads its history sends the start of a temp basal with its whole length, and its stop as another record.
+     * reads its history sends the start of a temp basal with its whole length, and its stop as another record. An entry
+     * that [startInAaps] put back started before the registration: a stop after its start ends it at the stop. A stop at
+     * its start belongs to the entry before it.
      * [startedAt] is when the entry of this pump that runs at a time started, or null when none runs.
      */
     private suspend fun stopInAaps(timestamp: Long, type: PumpType, serialNumber: String, startedAt: suspend (Long) -> Long?): Long? {
         if (confirmActivePump(timestamp, type, serialNumber)) return timestamp
         val registeredFrom = preferences.get(LongNonKey.ActivePumpChangeTimestamp)
-        if (!isRegisteredPump(type, serialNumber) || timestamp >= registeredFrom || startedAt(registeredFrom) != registeredFrom) return null
-        aapsLogger.debug(LTag.PUMP, "Stopped before the pump was registered: ends what was taken from ${dateUtil.dateAndTimeAndSecondsString(registeredFrom)}")
-        return registeredFrom
+        if (!isRegisteredPump(type, serialNumber) || timestamp >= registeredFrom) return null
+        val start = startedAt(registeredFrom) ?: return null
+        if (start == registeredFrom) {
+            aapsLogger.debug(LTag.PUMP, "Stopped before the pump was registered: ends what was taken from ${dateUtil.dateAndTimeAndSecondsString(registeredFrom)}")
+            return registeredFrom
+        }
+        if (timestamp > start) {
+            aapsLogger.debug(LTag.PUMP, "Stopped before the pump was registered: ends what was put back, at ${dateUtil.dateAndTimeAndSecondsString(timestamp)}")
+            return timestamp
+        }
+        return null
     }
 
     override suspend fun expectedPumpState(): PumpSync.PumpState {
@@ -400,7 +430,9 @@ class PumpSyncImplementation(
         pumpSerial: String
     ): Boolean {
         val start = startInAaps(timestamp, duration, pumpType, pumpSerial) { from, to ->
-            persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(from, to, true).any { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }
+            persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(from, to, true)
+                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }
+                ?.let { Earlier(endedByPump = it.ids.endId != null, followed = persistenceLayer.getTemporaryBasalsStartingFromTime(it.timestamp + 1, true).isNotEmpty()) }
         } ?: return false
         val temporaryBasal = profileForRecord(start, "temporary basal $rate")?.let { profile ->
             TB(
@@ -512,7 +544,9 @@ class PumpSyncImplementation(
 
     override suspend fun syncExtendedBolusWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isEmulatingTB: Boolean, pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean {
         val start = startInAaps(timestamp, duration, pumpType, pumpSerial) { from, to ->
-            persistenceLayer.getExtendedBolusesStartingFromTimeToTime(from, to, true).any { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }
+            persistenceLayer.getExtendedBolusesStartingFromTimeToTime(from, to, true)
+                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }
+                ?.let { Earlier(endedByPump = it.ids.endId != null, followed = persistenceLayer.getExtendedBolusesStartingFromTime(it.timestamp + 1, true).isNotEmpty()) }
         } ?: return false
         // Taken from the registration: only the part that is still to come.
         val part = if (start == timestamp) 1.0 else (duration - (start - timestamp)) / duration.toDouble()

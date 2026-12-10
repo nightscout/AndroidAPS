@@ -7,6 +7,7 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.Scene
+import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
@@ -320,5 +321,53 @@ class ActiveSceneManagerTest : TestBase() {
         m.applyActiveScene(ActiveSceneSnapshot(sceneId = "s2", activatedAt = 500L, durationMs = 1000L))
         assertThat(m.isActive()).isTrue()
         assertThat(m.getActiveState()!!.scene.id).isEqualTo("s2")
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // The running scene keeps its own copy: what it does now, also when its definition changes or it
+    // has none. Before, only the id was stored and sent, and the definition was read again.
+    // ---------------------------------------------------------------------------------------------
+
+    private val asRunning = Scene(id = "s1", name = "Exercise", actions = listOf(SceneAction.SmbToggle(enabled = false)))
+
+    /** What a restart reads: the state [asRunning] stored, with [definition] in the scene list now */
+    private fun restartedWith(definition: Scene?): ActiveSceneState? {
+        val captured = argumentCaptor<String>()
+        manager().setActive(state().copy(scene = asRunning))
+        verify(preferences, atLeastOnce()).put(eq(StringNonKey.ActiveScene), captured.capture())
+        whenever(sceneRepository.getScene("s1")).thenReturn(definition)
+        // Not through manager(): that one starts with nothing stored
+        whenever(preferences.get(StringNonKey.ActiveScene)).thenReturn(captured.lastValue)
+        return ActiveSceneManager(preferences, sceneRepository, persistenceLayer, aapsLogger).getActiveState()
+    }
+
+    @Test
+    fun aRestartKeepsTheSceneAsItRanEvenWhenItsDefinitionChanged() {
+        // Edited since it started: another name, no SMB action
+        assertThat(restartedWith(Scene(id = "s1", name = "Edited"))!!.scene).isEqualTo(asRunning)
+    }
+
+    @Test
+    fun aRestartKeepsASceneThatHasNoDefinition() {
+        assertThat(restartedWith(null)!!.scene).isEqualTo(asRunning)
+    }
+
+    @Test
+    fun theSnapshotCarriesTheSceneAsItRuns() {
+        val m = manager()
+        m.setActive(state().copy(scene = asRunning))
+
+        assertThat(m.activeSceneSnapshot()!!.scene).isEqualTo(asRunning)
+    }
+
+    /** A client shows the scene as it runs on the master, also one it has no definition of. */
+    @Test
+    fun aClientTakesTheSceneFromTheSnapshot() {
+        whenever(sceneRepository.getScene("s1")).thenReturn(null)
+        val m = manager()
+
+        m.applyActiveScene(ActiveSceneSnapshot(sceneId = "s1", activatedAt = 500L, durationMs = 1000L, scene = asRunning))
+
+        assertThat(m.getActiveState()!!.scene).isEqualTo(asRunning)
     }
 }

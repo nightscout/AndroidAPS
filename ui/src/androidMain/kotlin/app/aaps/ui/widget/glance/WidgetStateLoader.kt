@@ -138,8 +138,10 @@ class WidgetStateLoader(
         }
 
         val profileText = profileFunction.getProfileNameWithRemainingTime()
+        // Same rule as the overview chip: the duration is the requested switch's, the EPS has none
         val profileModified = profileFunction.getProfile()?.let {
-            it is ProfileSealed.EPS && (it.value.originalPercentage != 100 || it.value.originalTimeshift != 0L || it.value.originalDuration != 0L)
+            it is ProfileSealed.EPS && (it.value.originalPercentage != 100 || it.value.originalTimeshift != 0L ||
+                (profileFunction.getRequestedProfile()?.duration ?: 0L) > 0L)
         } ?: false
 
         // What the overview chip and the watch show. The widget had its own copy of the rule, which

@@ -35,7 +35,9 @@ says what has to pass, not how.
   up on the link, the pump is removed from AAPS anyway, and the user is told that the pump was not reached, so they take
   it off: a pump that is only out of range still gives its basal. AAPS then counts nothing more from that pump: its
   temp basal and extended bolus end with the removal (`PumpSync.connectNewPump`), or a 0 U/h stop starts. The removal
-  does not depend on the screen that started it.
+  does not depend on the screen that started it. When the same pump is paired again, with no other pump in between,
+  AAPS counts again what it still runs: the history read puts it back. So the status read after it must end a temp basal
+  or extended bolus that the pump no longer runs, also when its history has no stop record for it.
 
 ## A. Pump alerts (checked in review)
 
@@ -108,7 +110,8 @@ A class `<Pump>ScenarioTest : AbstractPumpScenarioTest()` runs all of these. A s
 - **S6** Other lost answers: `aProfileWhoseAnswerIsLostIsKnown`, `anExtendedBolusWhoseAnswerIsLostIsKnown`,
   `anExtendedBolusCancelWhoseAnswerIsLostIsKnown`.
 - **S7** The driver itself: `aDriverReloadKeepsThePump`, `aPumpSwitchedAwayAndBackKeepsItsTempBasal`,
-  `aPumpOutOfRangeFailsCleanly`, `aDeadPumpCanBeRemoved` (D9).
+  `aPumpOutOfRangeFailsCleanly`, `aDeadPumpCanBeRemoved` (D9), `aPumpPairedAgainKeepsWhatItRuns` (a pump that can be
+  paired again after its unpair).
 - **S8** What happens on the pump: `aSuspendOnThePumpIsRecorded`, `aBolusGivenOnThePumpIsImported`,
   `aBolusWithThePumpClockOffIsStoredAtItsTime`.
 - **S9** Alarms: `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` (an alarm the user hears: an URGENT card

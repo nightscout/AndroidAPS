@@ -20,9 +20,29 @@ internal class EffectiveProfileSwitchExtensionKtTest : TestBaseWithProfile() {
     fun mock() {
     }
 
+    /**
+     * An EPS has no duration. The two fields stay on the wire only because AAPS versions before December 2026 drop an
+     * EPS without them: always 0 and the start time, so such a version reads every EPS as permanent.
+     */
+    @Test
+    fun `the duration on the wire is 0 and the end is the start`() {
+        val sent = toEps().toNSEffectiveProfileSwitch(dateUtil)
+
+        assertThat(sent.originalDuration).isEqualTo(0L)
+        assertThat(sent.originalEnd).isEqualTo(10000L)
+    }
+
     @Test
     fun toEffectiveProfileSwitch() {
-        val profileSwitch = EPS(
+        val profileSwitch = toEps()
+
+        val profileSwitch2 = (profileSwitch.toNSEffectiveProfileSwitch(dateUtil).convertToRemoteAndBack() as NSEffectiveProfileSwitch).toEffectiveProfileSwitch(dateUtil) { insulinConfiguration }!!
+        assertThat(profileSwitch.contentEqualsTo(profileSwitch2)).isTrue()
+        assertThat(profileSwitch.ids.contentEqualsTo(profileSwitch2.ids)).isTrue()
+    }
+
+    private fun toEps(): EPS =
+        EPS(
             timestamp = 10000,
             isValid = true,
             basalBlocks = effectiveProfile.basalBlocks,
@@ -34,8 +54,6 @@ internal class EffectiveProfileSwitchExtensionKtTest : TestBaseWithProfile() {
             originalCustomizedName = "SomeProfile (150%, 1h)",
             originalTimeshift = 3600000,
             originalPercentage = 150,
-            originalDuration = 3600000,
-            originalEnd = 0,
             iCfg = insulinConfiguration.also {
                 it.insulinEndTime = (effectiveProfile.iCfg.dia * 3600 * 1000).toLong()
             },
@@ -46,9 +64,4 @@ internal class EffectiveProfileSwitchExtensionKtTest : TestBaseWithProfile() {
                 pumpSerial = "bbbb"
             )
         )
-
-        val profileSwitch2 = (profileSwitch.toNSEffectiveProfileSwitch(dateUtil).convertToRemoteAndBack() as NSEffectiveProfileSwitch).toEffectiveProfileSwitch(dateUtil) { insulinConfiguration }!!
-        assertThat(profileSwitch.contentEqualsTo(profileSwitch2)).isTrue()
-        assertThat(profileSwitch.ids.contentEqualsTo(profileSwitch2.ids)).isTrue()
-    }
 }

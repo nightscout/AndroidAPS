@@ -31,9 +31,9 @@ class DashScenarioTest : AbstractPumpScenarioTest() {
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
     }
 
-    @Ignore("Acceptance A1: Dash alarms are not pump alerts yet; it moves with acceptance v2")
+    @Ignore("A pod is deactivated at its unpair and stops its insulin, so the same pod is never paired again")
     @Test
-    override fun anOcclusionIsARingingAlert() {
+    override fun aPumpPairedAgainKeepsWhatItRuns() {
     }
 
     /**

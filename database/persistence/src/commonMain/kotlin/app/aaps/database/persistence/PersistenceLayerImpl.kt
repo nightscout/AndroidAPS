@@ -60,6 +60,7 @@ import app.aaps.database.transactions.CancelCurrentTemporaryRunningModeIfAnyTran
 import app.aaps.database.transactions.CancelCurrentTemporaryTargetIfAnyTransaction
 import app.aaps.database.transactions.CancelProfileSwitchTransaction
 import app.aaps.database.transactions.CancelRunningModeTransaction
+import app.aaps.database.transactions.ChangeRecordsEndTransaction
 import app.aaps.database.transactions.CancelTherapyEventTransaction
 import app.aaps.database.transactions.CgmSourceTransaction
 import app.aaps.database.transactions.ConfirmTemporaryIdsTransaction
@@ -1085,7 +1086,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
+    override suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(SyncPumpCancelExtendedBolusIfAnyTransaction(timestamp, endPumpId, pumpType.toDb(), pumpSerial))
             val transactionResult = PersistenceLayer.TransactionResult<EB>()
@@ -1347,6 +1348,21 @@ class PersistenceLayerImpl(
             throw e
         }
     }
+
+    override suspend fun changeRecordsEnd(temporaryTargetId: Long?, profileSwitchId: Long?, runningModeId: Long?, therapyEventId: Long?, end: Long): Int =
+        withContext(aapsIoDispatcher) {
+            try {
+                val result = repository.runTransactionForResultSuspend(
+                    ChangeRecordsEndTransaction(temporaryTargetId, profileSwitchId, runningModeId, therapyEventId, end, dateUtil.now())
+                )
+                val changed = result.temporaryTargets.size + result.profileSwitches.size + result.runningModes.size + result.therapyEvents.size
+                aapsLogger.debug(LTag.DATABASE, "Moved the end of $changed records to $end")
+                changed
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.DATABASE, "Error while moving the end of records", e)
+                throw e
+            }
+        }
 
     override suspend fun syncNsRunningModes(runningModes: List<RM>, doLog: Boolean): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
         try {
@@ -1757,7 +1773,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
+    override suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(SyncPumpCancelTemporaryBasalIfAnyTransaction(timestamp, endPumpId, pumpType.toDb(), pumpSerial))
             val transactionResult = PersistenceLayer.TransactionResult<TB>()

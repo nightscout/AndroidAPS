@@ -36,9 +36,6 @@ enum class NotificationId(
     // Profile
     PROFILE_SET_OK(INFO, PROFILE),
 
-    // Omnipod Dash only: its own card for a basal program the pod did not take. The queue's "profile not set in the
-    // pump" is an alert (`CoreAlert.PROFILE_UPDATE_FAILED`); this goes when Dash moves to alerts.
-    FAILED_UPDATE_PROFILE(URGENT, PROFILE),
     INVALID_PROFILE_NOT_ACCEPTED(NORMAL, PROFILE),
 
     // Pump — general
@@ -92,6 +89,7 @@ enum class NotificationId(
     OMNIPOD_POD_ALERTS_UPDATED(INFO, PUMP),
     OMNIPOD_POD_ALERTS(URGENT, PUMP),
     OMNIPOD_TBR_ALERTS(LOW, PUMP),
+    // Omnipod Eros only. Dash and Omnipod 5 raise pump alerts (`OmnipodAlertKind`) instead.
     OMNIPOD_POD_FAULT(URGENT, PUMP),
     OMNIPOD_UNCERTAIN_SMB(NORMAL, PUMP),
     OMNIPOD_UNKNOWN_TBR(LOW, PUMP),
@@ -135,6 +133,8 @@ enum class NotificationId(
     // Sync — Nightscout
     NSCLIENT_VERSION_DOES_NOT_MATCH(NORMAL, SYNC),
     NSCLIENT_PAIRING_ORPHAN(NORMAL, SYNC),
+    // Once, after the update that made a master upload only: see SyncChangeNotice
+    NSCLIENT_SYNC_CHANGED(NORMAL, SYNC),
     OPEN_HUMANS_SIGNED_OUT(NORMAL, SYNC),
 
     // Sync — SMS
