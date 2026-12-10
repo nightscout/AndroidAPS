@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test
  *
  * The pod: firmware 4.10.0, Bluetooth firmware 1.4.0, product id 4. It was filled with water and not worn. The answers
  * were taken from the AAPS log on 2026-12-08 (`Session.parseResponse` logs each answer after it is decrypted), with a
- * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09.
+ * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09, the two
+ * around 50 U in the reservoir from 2026-12-10.
  *
  * Each string is the whole decrypted answer: the pod id (4 bytes), the sequence number and the length (2 bytes), the
  * body, and a CRC (2 bytes). The driver gives the body to `ResponseUtil.parseResponse`, and so does this test.
@@ -42,7 +43,8 @@ class RealDashPodResponseTest {
         totalPulses: Int,
         lastProgrammingSequence: Int,
         bolusPulsesRemaining: Int,
-        minutes: Int
+        minutes: Int,
+        reservoirPulses: Int = RESERVOIR_ABOVE_50_UNITS
     ) {
         assertThat(deliveryStatus).isEqualTo(delivery)
         assertThat(podStatus).isEqualTo(pod)
@@ -50,9 +52,9 @@ class RealDashPodResponseTest {
         assertThat(sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(lastProgrammingSequence)
         assertThat(this.bolusPulsesRemaining.toInt()).isEqualTo(bolusPulsesRemaining)
         assertThat(minutesSinceActivation.toInt()).isEqualTo(minutes)
-        // No alert was active, and the pod held more than 50 U: it then reports 1023 pulses.
+        // No alert was active.
         assertThat(activeAlerts).isEmpty()
-        assertThat(reservoirPulsesRemaining.toInt()).isEqualTo(1023)
+        assertThat(reservoirPulsesRemaining.toInt()).isEqualTo(reservoirPulses)
     }
 
     // ---- Activation ----------------------------------------------------------------------------------------------
@@ -294,6 +296,37 @@ class RealDashPodResponseTest {
         )
     }
 
+    // ---- The reservoir goes below 50 U, 2026-12-10 ---------------------------------------------------------------
+
+    @Test
+    fun `the status at the start of a bolus of 10 U still says more than 50 U`() {
+        // The answer to "program bolus" (sequence number 14) of 200 pulses. The pod held 1104 pulses (55.20 U) then,
+        // as the next answer shows, and reported 1023.
+        status("000010913c0a1d6804f370c8002033ff03ae").shows(
+            delivery = DeliveryStatus.BOLUS_AND_TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 2534,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 200,
+            minutes = 2060
+        )
+    }
+
+    @Test
+    fun `the status below 50 U gives the pulses that are left`() {
+        // The answer to "get status" (sequence number 0), 7 minutes later, when the bolus had ended. The pod status
+        // changed too. 904 pulses are 45.20 U.
+        status("00001091040a1d290557700000204f88807c").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 2734,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 0,
+            minutes = 2067,
+            reservoirPulses = 904
+        )
+    }
+
     // ---- The envelope --------------------------------------------------------------------------------------------
 
     @Test
@@ -307,7 +340,9 @@ class RealDashPodResponseTest {
             0 to "00001091040a1d570017000a000007ff0244",  // cannula bolus
             2 to "000010910c0a1d18001c0000000007ff037e",  // get status
             14 to "000010913c0a1d680033601d00008bff02d2", // get status
-            2 to "000010910c0a1d2800d49000001497ff8303"   // program beeps
+            2 to "000010910c0a1d2800d49000001497ff8303",  // program beeps
+            14 to "000010913c0a1d6804f370c8002033ff03ae", // program bolus
+            0 to "00001091040a1d290557700000204f88807c"   // get status
         )
 
         for ((commandSequence, hex) in commandsAndAnswers) {
@@ -319,5 +354,8 @@ class RealDashPodResponseTest {
 
         const val HEADER_SIZE = 6
         const val CRC_SIZE = 2
+
+        /** A pod that holds more than 50 U reports 1023 pulses. */
+        const val RESERVOIR_ABOVE_50_UNITS = 1023
     }
 }
