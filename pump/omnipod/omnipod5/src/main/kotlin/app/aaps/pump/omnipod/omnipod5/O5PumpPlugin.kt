@@ -1045,7 +1045,9 @@ class O5PumpPlugin @Inject constructor(
                 }
             }
         } finally {
-            updateAlerts()
+            // Each answer of the pod carries its status: the reservoir and the time of the last answer are shown now,
+            // not only after the next status read. This also updates the alerts.
+            syncPumpFlows()
             queueStatusReadAfterDoseCommand()
         }
 
@@ -1793,7 +1795,7 @@ class O5PumpPlugin @Inject constructor(
             is CommandInitializePod   -> runBlocking { podActivation.initializePod() }
             is CommandInsertCannula   -> insertCannula()
             // The answer of the pod has the slots it still holds: the silenced ones end at once
-            is CommandSilenceAlerts   -> silenceAlerts(customCommand.alertTypes).also { updateAlerts() }
+            is CommandSilenceAlerts   -> silenceAlerts(customCommand.alertTypes).also { syncPumpFlows() }
             is CommandResumeDelivery  -> runBlocking { resumeOrHandleTimeChange() }
             is CommandSuspendDelivery -> suspendDelivery()
             is CommandPlayTestBeep    -> playTestBeep()

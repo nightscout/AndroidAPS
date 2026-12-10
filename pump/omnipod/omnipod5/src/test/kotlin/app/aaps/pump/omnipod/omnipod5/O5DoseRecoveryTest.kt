@@ -1506,6 +1506,22 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `the answer to a temp basal updates the reservoir and the last connection at once`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        respondToTimeCommands()
+        assertThat(plugin.reservoirLevel.value.cU).isNotEqualTo(50.0)
+        assertThat(plugin.lastDataTime.value).isEqualTo(0L)
+
+        // The answer of the pod says 1000 pulses are left: 50 U. No status read follows.
+        val result = plugin.setTempBasalAbsolute(0.5, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isTrue()
+        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(50.0)
+        assertThat(plugin.lastDataTime.value).isEqualTo(state.lastStatusResponseReceived)
+        assertThat(plugin.lastDataTime.value).isGreaterThan(0L)
+    }
+
+    @Test
     fun `a temp basal rate on the pulse grid keeps its last pulse`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
         respondToTimeCommands()
