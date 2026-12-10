@@ -44,7 +44,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | U. Screens | pass on an emulator (0.6, 0.10); U2 PARTLY | the same |
 | T2. Bluetooth version 2 | NOT MET | NOT MET |
 | T1, T3. JVM tests | PARTLY | PARTLY |
-| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09; R13 and R15 not run yet | NOT RUN on this branch |
+| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09; R15 in part (the silence of alerts is missing); R13 not run yet | NOT RUN on this branch |
 | C. CI | C1 PARTLY, C3 UNKNOWN | the same |
 
 ## 0. Before anything else: the branch must build and its tests must run
@@ -325,7 +325,7 @@ each result was read from the AAPS log and from the pulse count the pod reports.
 | R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | nl-ruud: not run yet |
 | R13 A pod out of range, removed in AAPS | | |
 | R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6). The AAPS side also has emulator screen tests (`AbstractOmnipodUiTest.aPodFaultOpensTheAlarmScreen`, `aPodAlertIsSilencedOnThePodFromItsCard`, passed on the emulator on 2026-12-09, see 0.10); they do not replace this test | NOT RUN | NOT RUN, nl-ruud |
-| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | not run yet | nl-ruud: not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well, so it does not depend on the answer (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). A small bolus does depend on it: it ends before the next status read, so the sequence number is its only proof that the pod took it. If one of the three moves the sequence, a small bolus whose answer was lost cannot be confirmed. |
+| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | 2026-12-09, 4.10.0, olorinmaia: an alert setting and a test beep both move it (the beep: 14 before, 2 after; `RealDashPodResponseTest`). A status read does not move it. A silence of alerts is not seen yet: it needs an active alert. Dash does not depend on the answer: it refuses these commands while a command waits (`observeNoActiveCommand`). | nl-ruud: not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` for the silence in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). A small bolus has no such second proof: it ends before the next status read, so the sequence number is its only proof that the pod took it. So since 2026-12-10 the driver sends none of the three while a dose command waits (`doseWaits` in `O5PumpPlugin`): a silence and a test beep read the pod and settle the dose first, and the alert settings wait for a later status read. With that the driver does not depend on the answer. |
 
 ## C. CI
 
