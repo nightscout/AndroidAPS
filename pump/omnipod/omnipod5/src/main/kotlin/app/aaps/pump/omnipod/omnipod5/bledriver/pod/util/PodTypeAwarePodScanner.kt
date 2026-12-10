@@ -9,10 +9,12 @@ import android.bluetooth.le.ScanSettings
 import android.os.ParcelUuid
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.pump.ble.BleUuid
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.BleDiscoveredDevice
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
+import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
@@ -100,7 +102,7 @@ private class PodTypeAwareScanCollector(
     override fun onScanResult(callbackType: Int, result: ScanResult) {
         aapsLogger.debug(LTag.PUMPBTCOMM, "Scan found: $result")
 
-        val serviceUuids: List<ParcelUuid>? = result.scanRecord?.serviceUuids
+        val serviceUuids = result.scanRecord?.serviceUuids.orEmpty().map { BleUuid.of(it.toString()) }
         val advertisement = PodAdvertisement.parse(serviceUuids, podType) ?: return
 
         if (!advertisement.pairable) return

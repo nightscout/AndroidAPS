@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.legacy.scan
 
-import android.os.ParcelUuid
+import app.aaps.core.interfaces.pump.ble.BleUuid
 
-class DiscoveredInvalidPodException(message: String, serviceUUIds: List<ParcelUuid?>) :
-    Exception("$message service UUIDs: $serviceUUIds")
+class DiscoveredInvalidPodException(message: String, serviceUuids: List<BleUuid>) :
+    Exception("$message service UUIDs: ${serviceUuids.map { it.value }}")

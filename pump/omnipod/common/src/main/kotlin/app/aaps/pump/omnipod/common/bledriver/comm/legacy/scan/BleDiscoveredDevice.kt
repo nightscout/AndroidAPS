@@ -2,9 +2,17 @@ package app.aaps.pump.omnipod.common.bledriver.comm.legacy.scan
 
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
-import android.os.ParcelUuid
+import app.aaps.core.interfaces.pump.ble.BleUuid
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
+import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.BleDiscoveredDevice as BleDiscoveredDeviceInterface
 
+/**
+ * A scan result that is the Dash pod with [podId]. Anything else is refused with a [DiscoveredInvalidPodException].
+ *
+ * What a pod advertises is read by [PodAdvertisement], which has no Android types. Only the address and the log line
+ * come from the Android scan classes here.
+ */
 class BleDiscoveredDevice(
     val scanResult: ScanResult,
     private val scanRecord: ScanRecord,
@@ -13,75 +21,22 @@ class BleDiscoveredDevice(
 
     override val address: String get() = scanResult.device.address
 
-    private val sequenceNo: Int
-    private val lotNo: Long
-
-    @Throws(DiscoveredInvalidPodException::class)
-    private fun validateServiceUUIDs() {
-        val serviceUuids = scanRecord.serviceUuids
-        if (serviceUuids.size != 9) {
-            throw DiscoveredInvalidPodException("Expected 9 service UUIDs, got" + serviceUuids.size, serviceUuids)
-        }
-        if (extractUUID16(serviceUuids[0]) != MAIN_SERVICE_UUID) {
-            // this is the service that we filtered for
-            throw DiscoveredInvalidPodException(
-                "The first exposed service UUID should be 4024, got " + extractUUID16(serviceUuids[0]),
-                serviceUuids
-            )
-        }
-        // TODO understand what is serviceUUIDs[1]. 0x2470. Alarms?
-        if (extractUUID16(serviceUuids[2]) != UNKNOWN_THIRD_SERVICE_UUID) {
-            throw DiscoveredInvalidPodException(
-                "The third exposed service UUID should be 000a, got " + serviceUuids[2],
-                serviceUuids
-            )
-        }
-    }
-
-    @Throws(DiscoveredInvalidPodException::class)
-    private fun validatePodId() {
-        val serviceUUIDs = scanRecord.serviceUuids
-        val hexPodId = extractUUID16(serviceUUIDs[3]) + extractUUID16(serviceUUIDs[4])
-        val podId = hexPodId.toLong(16)
-        if (this.podId != podId) {
-            throw DiscoveredInvalidPodException(
-                "This is not the POD we are looking for: ${this.podId} . Found: $podId/$hexPodId",
-                serviceUUIDs
-            )
-        }
-    }
-
-    private fun parseLotNo(): Long {
-        val serviceUUIDs = scanRecord.serviceUuids
-        val lotSeq = extractUUID16(serviceUUIDs[5]) +
-            extractUUID16(serviceUUIDs[6]) +
-            extractUUID16(serviceUUIDs[7])
-        return lotSeq.substring(0, 10).toLong(16)
-    }
-
-    private fun parseSeqNo(): Int {
-        val serviceUUIDs = scanRecord.serviceUuids
-        val lotSeq = extractUUID16(serviceUUIDs[7]) +
-            extractUUID16(serviceUUIDs[8])
-        return lotSeq.substring(2).toInt(16)
-    }
+    private val advertisement: PodAdvertisement
 
     override fun toString(): String {
-        return "BleDiscoveredDevice{scanRecord=$scanRecord, podID=$podId, scanResult=$scanResult, sequenceNo=$sequenceNo, lotNo=$lotNo}"
-    }
-
-    companion object {
-        const val MAIN_SERVICE_UUID = "4024"
-        const val UNKNOWN_THIRD_SERVICE_UUID = "000a" // FIXME: why is this 000a?
-        private fun extractUUID16(uuid: ParcelUuid): String {
-            return uuid.toString().substring(4, 8)
-        }
+        return "BleDiscoveredDevice{scanRecord=$scanRecord, podID=$podId, scanResult=$scanResult, " +
+            "sequenceNo=${advertisement.sequenceNo}, lotNo=${advertisement.lotNo}}"
     }
 
     init {
-        validateServiceUUIDs()
-        validatePodId()
-        lotNo = parseLotNo()
-        sequenceNo = parseSeqNo()
+        val serviceUuids = scanRecord.serviceUuids.orEmpty().map { BleUuid.of(it.toString()) }
+        advertisement = PodAdvertisement.parse(serviceUuids, PodType.DASH)
+            ?: throw DiscoveredInvalidPodException("This is not the advertisement of a Dash pod", serviceUuids)
+        if (advertisement.podId != podId) {
+            throw DiscoveredInvalidPodException(
+                "This is not the POD we are looking for: $podId . Found: ${advertisement.podId}",
+                serviceUuids
+            )
+        }
     }
 }
