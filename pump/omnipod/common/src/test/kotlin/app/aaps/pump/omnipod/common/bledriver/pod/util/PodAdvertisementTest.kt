@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test
  * The real advertisements are from AAPS logs (the scan logs each scan result):
  * - [NEW_DASH_POD]: a real Dash pod, firmware 4.10.0, before its activation, 2026-12-08, Galaxy Z Flip5 on Android 17.
  * - [PAIRED_DASH_POD]: a second device in range in that scan, which advertised as a Dash pod that is paired already.
- * - [NEW_OMNIPOD_5_POD]: a real Omnipod 5 pod before its pairing, 2026-11-16. Its firmware was not noted.
+ * - [NEW_OMNIPOD_5_POD]: a real Omnipod 5 pod before its pairing, firmware 9.0.3, Bluetooth firmware 6.0.2,
+ *   2026-12-11. Another real Omnipod 5 pod advertised the same id on 2026-11-16; its firmware was not noted.
  *
  * A Dash id is the short form of an advertised service id, as `4024` for `00004024-0000-1000-8000-00805f9b34fb`.
  */
