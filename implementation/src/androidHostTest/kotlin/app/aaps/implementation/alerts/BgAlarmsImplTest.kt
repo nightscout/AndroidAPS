@@ -1,5 +1,6 @@
 package app.aaps.implementation.alerts
 
+import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
@@ -17,9 +18,11 @@ import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.BgDirection
 import app.aaps.core.interfaces.alerts.BgRuleType
 import app.aaps.core.interfaces.aps.APSResult
+import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.profile.ProfileUtil
@@ -109,6 +112,8 @@ class BgAlarmsImplTest : TestBase() {
     private val config: Config = mock()
     private val loop: Loop = mock()
     private val processedDeviceStatusData: ProcessedDeviceStatusData = mock()
+    private val iobCobCalculator: IobCobCalculator = mock()
+    private val autosensDataStore: AutosensDataStore = mock()
     private val alerts = RecordingAlerts()
     private val ruleList = MutableStateFlow<List<BgAlarmRule>>(emptyList())
     private val rules = object : BgAlarmRules {
@@ -129,7 +134,11 @@ class BgAlarmsImplTest : TestBase() {
         doAnswer { it.arguments[0] as Double }.whenever(profileUtil).convertToMgdlDetect(any())
         whenever(profileUtil.fromMgdlToStringWithUnits(anyOrNull())).thenReturn("50 mg/dl")
         runBlocking { whenever(persistenceLayer.getBgReadingsDataFromTime(any(), eq(false))).thenAnswer { readings } }
-        sut = BgAlarmsImpl(persistenceLayer, preferences, rules, alerts, profileUtil, mock<DecimalFormatter>(), notificationManager, rh, dateUtil, config, loop, processedDeviceStatusData, mock<RxBus>(), aapsLogger, mock<CoroutineScope>())
+        whenever(iobCobCalculator.ads).thenReturn(autosensDataStore)
+        sut = BgAlarmsImpl(
+            persistenceLayer, preferences, rules, alerts, profileUtil, mock<DecimalFormatter>(), notificationManager, rh, dateUtil, config, loop, processedDeviceStatusData,
+            iobCobCalculator, mock<RxBus>(), aapsLogger, mock<CoroutineScope>()
+        )
     }
 
     /** Readings every 5 minutes, the newest [values] last, the newest one now. */
@@ -485,9 +494,10 @@ class BgAlarmsImplTest : TestBase() {
     fun `the rate is per minute, the line through the readings`() {
         line(first = 100.0, perStep = 10.0, count = 4)
 
-        assertThat(BgAlarmsImpl.averageRate(readings, BgAlarmsImpl.RATE_WINDOW_MS, 10 * minute)).isWithin(0.001).of(2.0)
+        val points = readings.map { BgAlarmsImpl.Reading(it.timestamp, it.value) }
+        assertThat(BgAlarmsImpl.averageRate(points, BgAlarmsImpl.RATE_WINDOW_MS, 10 * minute)).isWithin(0.001).of(2.0)
         // Too short a span makes no rate
-        assertThat(BgAlarmsImpl.averageRate(readings.take(2), BgAlarmsImpl.RATE_WINDOW_MS, 10 * minute)).isNull()
+        assertThat(BgAlarmsImpl.averageRate(points.take(2), BgAlarmsImpl.RATE_WINDOW_MS, 10 * minute)).isNull()
     }
 
     private fun prediction(vararg values: Double, at: Long = now, sensor: SourceSensor = SourceSensor.IOB_PREDICTION): APSResult {
@@ -658,5 +668,101 @@ class BgAlarmsImplTest : TestBase() {
 
         assertThat(alerts.raised.last().kind).isEqualTo(BgAlert.URGENT_LOW)
         assertThat(alerts.snoozed).isEmpty()
+    }
+
+    // ---- The values the user sees ----
+
+    /**
+     * The buckets of the calculation for [readings], at their times, the newest [shownValues] last: a smoothed value
+     * each, or with [calibrated] a calibrated one. [timeOffset] moves the bucket grid off the readings.
+     */
+    private fun buckets(vararg shownValues: Double, calibrated: Boolean = false, timeOffset: Long = 0L, filledGapAt: Long? = null) {
+        val stored = readings.take(shownValues.size)
+        val buckets = shownValues.reversed().mapIndexed { i, shown ->
+            val at = stored[i].timestamp + timeOffset
+            InMemoryGlucoseValue(
+                timestamp = at, value = stored[i].value, smoothed = shown.takeUnless { calibrated }, calibrated = shown.takeIf { calibrated },
+                filledGap = at == filledGapAt
+            )
+        }
+        whenever(autosensDataStore.getBucketedDataTableCopy()).thenReturn(buckets.toMutableList())
+    }
+
+    /** Found on the Pixel (2026-12-10): one noisy reading rang urgent low while the screen showed BG above it. */
+    @Test
+    fun `a noisy reading below the threshold does not ring when the value shown is above it`() {
+        readings(70.0, 62.0, 50.0)
+        buckets(70.0, 63.0, 58.0)
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
+    }
+
+    /** A calibration that moves the values down: the raw reading is above the threshold, the low is real. */
+    @Test
+    fun `a calibrated value below the threshold rings`() {
+        readings(70.0, 64.0, 60.0)
+        buckets(60.0, 54.0, 50.0, calibrated = true)
+
+        evaluate()
+
+        assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.URGENT_LOW)
+    }
+
+    /** The bucket grid moves at a restart: the alert keeps the time of the stored reading, so a silence of it holds. */
+    @Test
+    fun `the alert's time is the stored reading's, not the bucket's`() {
+        readings(80.0, 57.0, 52.0, 50.0)
+        buckets(80.0, 57.0, 52.0, 50.0, timeOffset = 80_000L)
+
+        evaluate()
+
+        assertThat(alerts.raised.single().raisedAt).isEqualTo(now - 10 * minute)
+    }
+
+    /** The calculation does not run: the alarm must not wait for it. */
+    @Test
+    fun `the stored values are used when the values shown are far behind`() {
+        readings(70.0, 60.0, 56.0, 52.0, 50.0)
+        // Shown up to the reading 10 minutes ago only, and above the threshold there
+        whenever(autosensDataStore.getBucketedDataTableCopy()).thenReturn(
+            mutableListOf(
+                InMemoryGlucoseValue(timestamp = now - 10 * minute, value = 56.0, smoothed = 60.0),
+                InMemoryGlucoseValue(timestamp = now - 15 * minute, value = 60.0, smoothed = 62.0)
+            )
+        )
+
+        evaluate()
+
+        assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.URGENT_LOW)
+    }
+
+    /** A new reading is stored before its calculation ends: until then the values of the reading before decide. */
+    @Test
+    fun `a new reading waits a moment for its value shown`() {
+        readings(70.0, 62.0, 58.0, 50.0)
+        // The newest reading has no bucket yet: the one before is shown, above the threshold
+        whenever(autosensDataStore.getBucketedDataTableCopy()).thenReturn(
+            mutableListOf(
+                InMemoryGlucoseValue(timestamp = now - 5 * minute, value = 58.0, smoothed = 60.0),
+                InMemoryGlucoseValue(timestamp = now - 10 * minute, value = 62.0, smoothed = 63.0)
+            )
+        )
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
+    }
+
+    /** A bucket that fills a gap is no reading: it does not ring. */
+    @Test
+    fun `a bucket that fills a gap does not ring`() {
+        readings(70.0, 62.0, 58.0)
+        buckets(70.0, 62.0, 50.0, filledGapAt = now)
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
     }
 }
