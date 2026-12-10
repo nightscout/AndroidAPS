@@ -508,11 +508,19 @@ class OmnipodDashPodStateManagerImpl(
 
     @Synchronized
     override fun createLastBolus(requestedUnits: Double, historyId: Long, bolusType: BolusType) {
+        // The record is made after the answer that confirmed the bolus was read, so that answer is not in it. Mostly
+        // it is the answer to the bolus command, and all of the bolus is left. When that answer was lost, a later
+        // status confirms the bolus, and the pod may have given a part or all of it by then. Without this a pod that
+        // stopped with a fault before that status had its bolus counted as 0 U.
+        val unitsRemaining = podState.bolusPulsesRemaining
+            ?.let { Round.roundTo(it * PodConstants.POD_PULSE_BOLUS_UNITS, PodConstants.POD_PULSE_BOLUS_UNITS) }
+            ?.takeIf { it in 0.0..requestedUnits }
+            ?: requestedUnits
         podState.lastBolus = OmnipodDashPodStateManager.LastBolus(
             startTime = System.currentTimeMillis(),
             requestedUnits = requestedUnits,
-            bolusUnitsRemaining = requestedUnits,
-            deliveryComplete = false, // cancelled, delivered 100% or pod failure
+            bolusUnitsRemaining = unitsRemaining,
+            deliveryComplete = unitsRemaining == 0.0, // cancelled, delivered 100% or pod failure
             historyId = historyId,
             bolusType = bolusType
         )
@@ -852,6 +860,7 @@ class OmnipodDashPodStateManagerImpl(
 
         podState.lastUpdatedSystem = now
         podState.lastStatusResponseReceived = nowRealtime
+        podState.bolusPulsesRemaining = bolusPulsesRemaining
         updateLastBolusFromResponse(bolusPulsesRemaining)
     }
 
@@ -1094,6 +1103,8 @@ class OmnipodDashPodStateManagerImpl(
 
         var pulsesDelivered: Short? = null,
         var pulsesRemaining: Short? = null,
+        /** The bolus pulses left, as the pod last reported them. Null in a state saved before this field was added. */
+        var bolusPulsesRemaining: Short? = null,
         var podStatus: PodStatus? = null,
         var deliveryStatus: DeliveryStatus? = null,
         var minutesSinceActivation: Short? = null,

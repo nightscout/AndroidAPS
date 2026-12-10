@@ -878,10 +878,13 @@ class OmnipodDashPumpPlugin(
                 pumpEnactResultProvider().success(!podStoppedBolus).enacted(true).bolusDelivered(deliveredBolusAmount).also {
                     if (podStoppedBolus) it.comment(podFaultText() ?: "")
                 }
-            }.onErrorReturnItem(
+            }.onErrorReturn { error ->
                 // success if canceled
-                pumpEnactResultProvider().success(bolusCanceled).enacted(false)
-            )
+                pumpEnactResultProvider().success(bolusCanceled).enacted(false).also {
+                    // The user is told why: without a reason the alarm has only the general bolus error text.
+                    if (error is BolusNotTakenException) it.comment(rh.gs(R.string.omnipod_dash_bolus_not_taken))
+                }
+            }
                 .blockingGet()
             aapsLogger.info(
                 LTag.PUMP,
@@ -908,6 +911,9 @@ class OmnipodDashPumpPlugin(
     private fun updateBolusProgressDialog(msg: String, percent: Int) {
         bolusProgressData.updateProgress(percent, TextRef.Literal(msg))
     }
+
+    /** The pod answered and has no record of the bolus command: it never took it, so no insulin was given. */
+    private class BolusNotTakenException : IllegalStateException("The pod did not take the bolus command")
 
     /**
      * @param bolusHistoryId the history entry of the bolus command that was sent. It is read late, because the entry is
@@ -997,10 +1003,10 @@ class OmnipodDashPumpPlugin(
                 if (bolus == null && podStateManager.activeCommand == null) {
                     // The pod answered, the command waits for no answer any more, and there is no record of this
                     // bolus: the pod never took the command.
-                    return@defer Single.error<Double>(IllegalStateException("The pod did not take the bolus command"))
+                    return@defer Single.error<Double>(BolusNotTakenException())
                 }
-                // A bolus whose answer was lost is confirmed by this status read. Its record was made after the answer
-                // was read, so the amount is not in it yet. The next read fills it in.
+                // The command is not confirmed yet, or the record of this bolus has no amount yet (it was made with a
+                // count of the pod that could not be used, see createLastBolus). The next read settles it.
             }
         }
         Single.just(requestedBolusAmount) // will be updated later!
