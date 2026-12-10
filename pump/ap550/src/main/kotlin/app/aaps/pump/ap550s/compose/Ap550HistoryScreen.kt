@@ -18,7 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.pump.PumpHistoryScreen
-import app.aaps.pump.ap550.protocol.comm.RecordTypes
+import app.aaps.pump.ap550s.comm.RecordTypes
 import app.aaps.pump.ap550s.R
 import app.aaps.pump.ap550s.database.Ap550HistoryRecord
 

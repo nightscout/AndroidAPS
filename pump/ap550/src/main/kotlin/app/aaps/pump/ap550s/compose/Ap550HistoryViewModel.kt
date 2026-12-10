@@ -16,7 +16,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.ui.compose.pump.PumpHistoryType
 import app.aaps.core.ui.compose.pump.PumpHistoryUiState
-import app.aaps.pump.ap550.protocol.comm.RecordTypes
+import app.aaps.pump.ap550s.comm.RecordTypes
 import app.aaps.pump.ap550s.AP550Pump
 import app.aaps.pump.ap550s.R
 import app.aaps.pump.ap550s.database.Ap550HistoryRecord

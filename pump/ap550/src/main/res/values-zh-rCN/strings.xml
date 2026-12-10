@@ -87,9 +87,9 @@
     <string name="aaps_pump_disconnected" translatable="false">22 AAPS与泵断开连接</string>
     <string name="phone_low_battery">28 手机电量低</string>
     <string name="hypoglycemia_risk_inform">低血糖风险提醒</string>
-    <string name="pump_fixed_vent_record">1 定量充盈: %1$.1fU</string>
-    <string name="pump_reset_vent_record" >2 复位充盈</string>
-    <string name="pump_vent_without_reset_record" >3 仅充盈</string>
+    <string name="pump_fixed_vent_record">定量充盈: %1$.1fU</string>
+    <string name="pump_reset_vent_record" >复位充盈</string>
+    <string name="pump_vent_without_reset_record" >仅充盈</string>
 
     <string name="pump_time_updated" translatable="false">泵时间更新了</string>
     <string name="pump_time_updated_failed" translatable="false">泵上时间同步失败，请确认泵上时间与APP一致</string>
@@ -220,6 +220,8 @@
     <string name="ap550_pump_not_connected" translatable="false">泵未连接！</string>
     <string name="ap550_confirm_pump_sound_on" translatable="false">确定开启泵声音?</string>
     <string name="ap550_confirm_pump_sound_off" translatable="false">确定关闭泵声音?</string>
+    <string name="ap550_pump_sound_on_button">开启泵声音</string>
+    <string name="ap550_pump_sound_off_button">关闭泵声音</string>
     <string name="ap550_status_disconnected" translatable="false">已断开</string>
     <string name="ap550_status_unbound" translatable="false">未绑定胰岛素泵</string>
     <string name="ap550_status_connecting" translatable="false">连接中</string>

@@ -104,7 +104,68 @@ import app.aaps.pump.ap550s.AP550Pump
 import app.aaps.pump.ap550s.AP550PumpPlugin
 import app.aaps.pump.ap550s.BLEStateReceiver
 import app.aaps.pump.ap550s.R
-import app.aaps.pump.ap550.protocol.comm.RecordTypes
+import app.aaps.pump.ap550s.comm.MessageBase
+import app.aaps.pump.ap550s.utils.CRC
+import app.aaps.pump.ap550s.comm.MessageHashTableAP550
+import app.aaps.pump.ap550s.comm.MsgBgReadingsDataFromTime
+import app.aaps.pump.ap550s.comm.MsgBolusStart
+import app.aaps.pump.ap550s.comm.MsgBolusStop
+import app.aaps.pump.ap550s.comm.MsgBumpLog
+import app.aaps.pump.ap550s.comm.MsgCfgChangeIndexSync
+import app.aaps.pump.ap550s.comm.MsgCfgChangeRecordSync
+import app.aaps.pump.ap550s.comm.MsgCheckValue
+import app.aaps.pump.ap550s.comm.MsgDisconnectBle
+import app.aaps.pump.ap550s.comm.MsgErrorArray
+import app.aaps.pump.ap550s.comm.MsgGetBolusTempbasalLog
+import app.aaps.pump.ap550s.comm.MsgGetBolusTempbasalLogIndex
+import app.aaps.pump.ap550s.comm.MsgGetLogIndex
+import app.aaps.pump.ap550s.comm.MsgHistoryAlarm
+import app.aaps.pump.ap550s.comm.MsgHistoryBasalHour
+import app.aaps.pump.ap550s.comm.MsgHistoryBasalModify
+import app.aaps.pump.ap550s.comm.MsgHistoryBolus
+import app.aaps.pump.ap550s.comm.MsgHistoryCarbo
+import app.aaps.pump.ap550s.comm.MsgHistoryDailyInsulin
+import app.aaps.pump.ap550s.comm.MsgHistoryError
+import app.aaps.pump.ap550s.comm.MsgHistoryGlucose
+import app.aaps.pump.ap550s.comm.MsgHistoryParamModify
+import app.aaps.pump.ap550s.comm.MsgHistoryRefill
+import app.aaps.pump.ap550s.comm.MsgHistorySuspend
+import app.aaps.pump.ap550s.comm.MsgHostId
+import app.aaps.pump.ap550s.comm.MsgInitConnPairingCode
+import app.aaps.pump.ap550s.comm.MsgInitConnStatusBasic
+import app.aaps.pump.ap550s.comm.MsgInitConnStatusBolus
+import app.aaps.pump.ap550s.comm.MsgInitConnStatusTime
+import app.aaps.pump.ap550s.comm.MsgRemainingInsulin
+import app.aaps.pump.ap550s.comm.MsgResetVentRecordIndexSync
+import app.aaps.pump.ap550s.comm.MsgResetVentRecordSync
+import app.aaps.pump.ap550s.comm.MsgSetCarbsEntry
+import app.aaps.pump.ap550s.comm.MsgSetExtendedBolusStart
+import app.aaps.pump.ap550s.comm.MsgSetExtendedBolusStop
+import app.aaps.pump.ap550s.comm.MsgSetPumpMute
+import app.aaps.pump.ap550s.comm.MsgSetSingleBasalProfile
+import app.aaps.pump.ap550s.comm.MsgSetTempBasalAbsoluteStart
+import app.aaps.pump.ap550s.comm.MsgSetTempBasalStart
+import app.aaps.pump.ap550s.comm.MsgSetTempBasalStop
+import app.aaps.pump.ap550s.comm.MsgSetTime
+import app.aaps.pump.ap550s.comm.MsgSettingActiveProfile
+import app.aaps.pump.ap550s.comm.MsgSettingBasal
+import app.aaps.pump.ap550s.comm.MsgSettingGlucose
+import app.aaps.pump.ap550s.comm.MsgSettingMaxValues
+import app.aaps.pump.ap550s.comm.MsgSettingMeal
+import app.aaps.pump.ap550s.comm.MsgSettingProfileRatios
+import app.aaps.pump.ap550s.comm.MsgSettingPumpTime
+import app.aaps.pump.ap550s.comm.MsgSettingShippingInfo
+import app.aaps.pump.ap550s.comm.MsgStatus
+import app.aaps.pump.ap550s.comm.MsgStatusBasic
+import app.aaps.pump.ap550s.comm.MsgStatusBolusExtended
+import app.aaps.pump.ap550s.comm.MsgStatusPumpMute
+import app.aaps.pump.ap550s.comm.MsgStatusTempBasal
+import app.aaps.pump.ap550s.comm.MsgStatusTempBasalAbsolute
+import app.aaps.pump.ap550s.comm.MsgStopInjection
+import app.aaps.pump.ap550s.comm.MsgTempBasalHistory
+import app.aaps.pump.ap550s.comm.RecordTypes
+import app.aaps.pump.ap550s.comm.Ap550MessageDeps
+import app.aaps.pump.libap550s_sdk.UiSurgicalSDK
 import app.aaps.pump.ap550s.database.DatabaseHelper
 import app.aaps.pump.ap550s.defs.ConnectStatus
 import app.aaps.pump.ap550s.events.EventAP550CheckState
@@ -140,7 +201,6 @@ import dev.zacsweers.metro.Provider
 import kotlin.math.abs
 import kotlin.math.min
 
-// ===== SDK receive path (task 13a): SDK protocol classes and POJOs =====
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
@@ -149,77 +209,6 @@ import app.aaps.pump.ap550s.events.EventBumpProfileSetOk
 import app.aaps.pump.ap550s.events.EventLastBolus
 import app.aaps.pump.ap550s.events.EventPumpSuspendedChange
 import app.aaps.core.objects.constraints.ConstraintObject
-import app.aaps.pump.ap550.protocol.comm.Ap550LinkCodec
-import app.aaps.pump.ap550.protocol.comm.Ap550MessageFactory
-import app.aaps.pump.ap550.protocol.comm.MessageBase as SdkMessageBase
-import app.aaps.pump.ap550.protocol.comm.MessageHashTableAP550 as SdkMessageHashTableAP550
-import app.aaps.pump.ap550.protocol.comm.MsgBolusProgress as SdkMsgBolusProgress
-import app.aaps.pump.ap550.protocol.comm.MsgBolusPumpSendSyn as SdkMsgBolusPumpSendSyn
-import app.aaps.pump.ap550.protocol.comm.MsgBolusStart as SdkMsgBolusStart
-import app.aaps.pump.ap550.protocol.comm.MsgBolusStartWithSpeed as SdkMsgBolusStartWithSpeed
-import app.aaps.pump.ap550.protocol.comm.MsgBgReadingsDataFromTime as SdkMsgBgReadingsDataFromTime
-import app.aaps.pump.ap550.protocol.comm.MsgCRCError as SdkMsgCRCError
-import app.aaps.pump.ap550.protocol.comm.MsgDisconnectBle as SdkMsgDisconnectBle
-import app.aaps.pump.ap550.protocol.comm.MsgHostId as SdkMsgHostId
-import app.aaps.pump.ap550.protocol.comm.MsgPCCommStart as SdkMsgPCCommStart
-import app.aaps.pump.ap550.protocol.comm.MsgPCCommStop as SdkMsgPCCommStop
-import app.aaps.pump.ap550.protocol.comm.MsgSetActivateBasalProfile as SdkMsgSetActivateBasalProfile
-import app.aaps.pump.ap550.protocol.comm.MsgSetCarbsEntry as SdkMsgSetCarbsEntry
-import app.aaps.pump.ap550.protocol.comm.MsgSetPumpMute as SdkMsgSetPumpMute
-import app.aaps.pump.ap550.protocol.comm.MsgSettingActiveProfile as SdkMsgSettingActiveProfile
-import app.aaps.pump.ap550.protocol.comm.MsgStopInjection as SdkMsgStopInjection
-import app.aaps.pump.ap550.protocol.comm.MsgBolusStop as SdkMsgBolusStop
-import app.aaps.pump.ap550.protocol.comm.MsgBumpLog as SdkMsgBumpLog
-import app.aaps.pump.ap550.protocol.comm.MsgCfgChangeIndexSync as SdkMsgCfgChangeIndexSync
-import app.aaps.pump.ap550.protocol.comm.MsgCfgChangeRecordSync as SdkMsgCfgChangeRecordSync
-import app.aaps.pump.ap550.protocol.comm.MsgCheckValue as SdkMsgCheckValue
-import app.aaps.pump.ap550.protocol.comm.MsgConnectAuthTimeOut as SdkMsgConnectAuthTimeOut
-import app.aaps.pump.ap550.protocol.comm.MsgError as SdkMsgError
-import app.aaps.pump.ap550.protocol.comm.MsgErrorArray as SdkMsgErrorArray
-import app.aaps.pump.ap550.protocol.comm.MsgGetBolusTempbasalLog as SdkMsgGetBolusTempbasalLog
-import app.aaps.pump.ap550.protocol.comm.MsgGetBolusTempbasalLogIndex as SdkMsgGetBolusTempbasalLogIndex
-import app.aaps.pump.ap550.protocol.comm.MsgGetBumpBasal as SdkMsgGetBumpBasal
-import app.aaps.pump.ap550.protocol.comm.MsgGetLogIndex as SdkMsgGetLogIndex
-import app.aaps.pump.ap550.protocol.comm.MsgHistoryAll as SdkMsgHistoryAll
-import app.aaps.pump.ap550.protocol.comm.MsgHistoryDone as SdkMsgHistoryDone
-import app.aaps.pump.ap550.protocol.comm.MsgHistoryNewDone as SdkMsgHistoryNewDone
-import app.aaps.pump.ap550.protocol.comm.MsgInitConnPairing as SdkMsgInitConnPairing
-import app.aaps.pump.ap550.protocol.comm.MsgInitConnPairingCode as SdkMsgInitConnPairingCode
-import app.aaps.pump.ap550.protocol.comm.MsgInitConnStatusBasic as SdkMsgInitConnStatusBasic
-import app.aaps.pump.ap550.protocol.comm.MsgInitConnStatusBolus as SdkMsgInitConnStatusBolus
-import app.aaps.pump.ap550.protocol.comm.MsgInitConnStatusOption as SdkMsgInitConnStatusOption
-import app.aaps.pump.ap550.protocol.comm.MsgInitConnStatusTime as SdkMsgInitConnStatusTime
-import app.aaps.pump.ap550.protocol.comm.MsgRemainingInsulin as SdkMsgRemainingInsulin
-import app.aaps.pump.ap550.protocol.comm.MsgResetVentRecordIndexSync as SdkMsgResetVentRecordIndexSync
-import app.aaps.pump.ap550.protocol.comm.MsgResetVentRecordSync as SdkMsgResetVentRecordSync
-import app.aaps.pump.ap550.protocol.comm.MsgSetBasalProfile as SdkMsgSetBasalProfile
-import app.aaps.pump.ap550.protocol.comm.MsgSetExtendedBolusStart as SdkMsgSetExtendedBolusStart
-import app.aaps.pump.ap550.protocol.comm.MsgSetExtendedBolusStop as SdkMsgSetExtendedBolusStop
-import app.aaps.pump.ap550.protocol.comm.MsgSetSingleBasalProfile as SdkMsgSetSingleBasalProfile
-import app.aaps.pump.ap550.protocol.comm.MsgSetTempBasalAbsoluteStart as SdkMsgSetTempBasalAbsoluteStart
-import app.aaps.pump.ap550.protocol.comm.MsgSetTempBasalStart as SdkMsgSetTempBasalStart
-import app.aaps.pump.ap550.protocol.comm.MsgSetTempBasalStop as SdkMsgSetTempBasalStop
-import app.aaps.pump.ap550.protocol.comm.MsgSetTime as SdkMsgSetTime
-import app.aaps.pump.ap550.protocol.comm.MsgSettingBasal as SdkMsgSettingBasal
-import app.aaps.pump.ap550.protocol.comm.MsgSettingBasalProfileAll as SdkMsgSettingBasalProfileAll
-import app.aaps.pump.ap550.protocol.comm.MsgSettingGlucose as SdkMsgSettingGlucose
-import app.aaps.pump.ap550.protocol.comm.MsgSettingMaxValues as SdkMsgSettingMaxValues
-import app.aaps.pump.ap550.protocol.comm.MsgSettingMeal as SdkMsgSettingMeal
-import app.aaps.pump.ap550.protocol.comm.MsgSettingProfileRatios as SdkMsgSettingProfileRatios
-import app.aaps.pump.ap550.protocol.comm.MsgSettingProfileRatiosAll as SdkMsgSettingProfileRatiosAll
-import app.aaps.pump.ap550.protocol.comm.MsgSettingPumpTime as SdkMsgSettingPumpTime
-import app.aaps.pump.ap550.protocol.comm.MsgSettingShippingInfo as SdkMsgSettingShippingInfo
-import app.aaps.pump.ap550.protocol.comm.MsgSettingUserOptions as SdkMsgSettingUserOptions
-import app.aaps.pump.ap550.protocol.comm.MsgStatus as SdkMsgStatus
-import app.aaps.pump.ap550.protocol.comm.MsgStatusBasic as SdkMsgStatusBasic
-import app.aaps.pump.ap550.protocol.comm.MsgStatusBolusExtended as SdkMsgStatusBolusExtended
-import app.aaps.pump.ap550.protocol.comm.MsgStatusProfile as SdkMsgStatusProfile
-import app.aaps.pump.ap550.protocol.comm.MsgStatusPumpMute as SdkMsgStatusPumpMute
-import app.aaps.pump.ap550.protocol.comm.MsgStatusTempBasal as SdkMsgStatusTempBasal
-import app.aaps.pump.ap550.protocol.comm.MsgStatusTempBasalAbsolute as SdkMsgStatusTempBasalAbsolute
-import app.aaps.pump.ap550.protocol.comm.MsgTempBasalHistory as SdkMsgTempBasalHistory
-import app.aaps.pump.ap550.protocol.data.*
-import app.aaps.pump.ap550.protocol.data.BolusProgressData as SdkBolusProgressData
 import app.aaps.pump.ap550s.database.Ap550HistoryRecord
 import app.aaps.pump.ap550s.events.EventBolusChange
 import app.aaps.pump.ap550s.events.EventDosageChange
@@ -266,13 +255,13 @@ class AP550ExecutionService : MetroService() {
     @Inject lateinit var iobCobCalculator: IobCobCalculator
     @Inject lateinit var ap550HistoryRecordDao: Ap550HistoryRecordDao
 
-    // ===== SDK receive path (task 13a) =====
-    @Inject lateinit var sdkMessageHashTable: SdkMessageHashTableAP550
-    @Inject lateinit var sdkMessageFactory: Ap550MessageFactory
 
-    // Task 17: plaintext frames stop at the SDK. Frame coding, encryption and the session key all
-    // live inside Ap550LinkCodec, so no plaintext is exposed on the app side.
-    @Inject lateinit var linkCodec: Ap550LinkCodec
+    @Inject lateinit var messageHashTableAP550: MessageHashTableAP550
+    @Inject lateinit var messageDeps: Ap550MessageDeps
+
+    private val uiSurgicalSDK: UiSurgicalSDK = UiSurgicalSDK.getInstance()
+    private var key: ByteArray? = null
+    private var mReadBuff = ByteArray(0)
 
     @Inject lateinit var connectUtil: ConnectUtil
     @Inject lateinit var configBuilder: ConfigBuilder
@@ -308,7 +297,7 @@ class AP550ExecutionService : MetroService() {
 
     @Volatile
     private var mConnectionState = BluetoothProfile.STATE_DISCONNECTING
-    private var processedMessage: SdkMessageBase? = null
+    private var processedMessage: MessageBase? = null
     private val handler: Handler? = null
     private var sDatabaseHelper: DatabaseHelper? = null
     private var timer: Timer? = null
@@ -433,13 +422,13 @@ class AP550ExecutionService : MetroService() {
 
         rxBus.toFlow(EventCurrentBasalChange::class)
             .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) {
-                sendMessage(sdkMessageFactory.msgStatusBasic())
-                sendMessage(sdkMessageFactory.msgSettingBasal(ap550Pump.activeProfile, ap550PumpPlugin.pumpDescription.basalMinimumRate))
+                sendMessage(MsgStatusBasic(messageDeps))
+                sendMessage(MsgSettingBasal(messageDeps))
             }
 
         rxBus.toFlow(EventBolusStart::class)
             .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) {
-                sendMessage(sdkMessageFactory.msgStatus())
+                sendMessage(MsgStatus(messageDeps))
             }
 
         rxBus.toFlow(EventPumpStatusChanged::class)
@@ -551,9 +540,9 @@ class AP550ExecutionService : MetroService() {
         rxBus.toFlow(EventGetOtherLog::class)
             .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { event ->
                 if (event.logType == 0) {
-                    sendMessage(sdkMessageFactory.msgBumpLog(0, ap550Pump.otherIndex + 1))
+                    sendMessage(MsgBumpLog(messageDeps, 0))
                 } else if (event.logType == 2) {
-                    sendMessage(sdkMessageFactory.msgGetBolusTempbasalLog(2, ap550Pump.tempBasalIndex + 1))
+                    sendMessage(MsgGetBolusTempbasalLog(messageDeps, 2))
                 } else {
                     aapsLogger.debug(LTag.PUMP, "EventGetOtherLog: rxBus.toFlow, logType=${event.logType}")
                 }
@@ -561,12 +550,12 @@ class AP550ExecutionService : MetroService() {
 
         rxBus.toFlow(EventGetResetVentRecord::class)
             .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { event ->
-                sendMessage(sdkMessageFactory.msgResetVentRecordSync(event.recordIndex))
+                sendMessage(MsgResetVentRecordSync(messageDeps, event.recordIndex))
                 aapsLogger.debug(LTag.PUMP, "receive EventGetResetVentRecord: recordIndex=${event.recordIndex}")
             }
         rxBus.toFlow(EventGetCfgChangeRecord::class)
             .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { event ->
-                sendMessage(sdkMessageFactory.msgCfgChangeRecordSync(event.recordIndex))
+                sendMessage(MsgCfgChangeRecordSync(messageDeps, event.recordIndex))
                 aapsLogger.debug(LTag.PUMP, "receive EventGetCfgChangeRecord: recordIndex=${event.recordIndex}")
             }
 
@@ -823,12 +812,12 @@ class AP550ExecutionService : MetroService() {
             ap550Pump!!.lastConnection = now
             preferences.put(Ap550LongNonKey.LastConnection, now)
             ap550Pump?.scanStatusRecord(ConnectStatus.Connected)
-            sendMessage(sdkMessageFactory!!.msgSettingMaxValues())
+            sendMessage(MsgSettingMaxValues(messageDeps))
             if (syncPumpTime()) {
-                sendMessage(sdkMessageFactory!!.msgStatus())
+                sendMessage(MsgStatus(messageDeps))
                 tempbasalRecord()
                 bolusRecord("query pump status")
-                sendMessage(sdkMessageFactory!!.msgInitConnStatusBasic())     // Ask whether the pump is suspended
+                sendMessage(MsgInitConnStatusBasic(messageDeps))     // Ask whether the pump is suspended
             }
             /* *************** Do not delete this code! It is the reset/fill history upload for Cloud; not added for now ****************
             if(now - preferences.get(Ap550LongNonKey.MsgHistoryRefill) > 59*60*1000){   // Sync the reset/fill history once per hour
@@ -837,16 +826,16 @@ class AP550ExecutionService : MetroService() {
                 rxBus!!.send(EventRefillHistory())
             }
             */
-            sendMessage(sdkMessageFactory!!.msgStatusBasic())
-            sendMessage(sdkMessageFactory!!.msgErrorArray(ap550Pump!!.pumpVersionCode1))
+            sendMessage(MsgStatusBasic(messageDeps))
+            sendMessage(MsgErrorArray(messageDeps))
             if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
                 // Read the basal change log / other logs
                 if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
                     aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetLogIndex=${preferences.get(Ap550BooleanNonKey.IsGetLogIndex)} otherIndex=${ap550Pump!!.otherIndex} basicIndex=${ap550Pump!!.basicIndex}")
-                    val mesGetLogIndex = sdkMessageFactory!!.msgGetLogIndex()
+                    val mesGetLogIndex = MsgGetLogIndex(messageDeps)
                     sendMessage(mesGetLogIndex)
                 } else {
-                    val msgBumpLog = sdkMessageFactory!!.msgBumpLog(1, ap550Pump!!.basicIndex + 1)
+                    val msgBumpLog = MsgBumpLog(messageDeps, 1)
                     sendMessage(msgBumpLog)
                 }
 
@@ -865,11 +854,11 @@ class AP550ExecutionService : MetroService() {
             // TODO
             if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING
                 && ap550Pump!!.pumpVersionString != "2300") {
-                val resetventrecordindexmsg = sdkMessageFactory!!.msgResetVentRecordIndexSync()
+                val resetventrecordindexmsg = MsgResetVentRecordIndexSync(messageDeps)
                 sendMessage(resetventrecordindexmsg)
-                val cfgchangerecordindexmsg = sdkMessageFactory!!.msgCfgChangeIndexSync()
+                val cfgchangerecordindexmsg = MsgCfgChangeIndexSync(messageDeps)
                 sendMessage(cfgchangerecordindexmsg)
-                val statuspumpMute = sdkMessageFactory!!.msgStatusPumpMute()
+                val statuspumpMute = MsgStatusPumpMute(messageDeps)
                 sendMessage(statuspumpMute)
             }
         } catch (e: Exception) {
@@ -881,14 +870,14 @@ class AP550ExecutionService : MetroService() {
         if (!isConnected) return false
         val lastestTempBasalTime = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }?.timestamp
         val tempBasalSynMsg = if (lastestTempBasalTime == null) {
-            sdkMessageFactory!!.msgTempBasalHistory(System.currentTimeMillis() - 5 * 60 * 60 * 1000, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING)   // Fetch the pump temp basal history of the last 5 hours
+            MsgTempBasalHistory(messageDeps, System.currentTimeMillis() - 5 * 60 * 60 * 1000)   // Fetch the pump temp basal history of the last 5 hours
         } else {
             if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect) && ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
                 aapsLogger?.debug(LTag.PUMPCOMM, "Fetch the latest temp basal record, lastestTempBasalTime - 13 * 1000: ${lastestTempBasalTime-13 * 1000}")
-                sdkMessageFactory!!.msgTempBasalHistory(lastestTempBasalTime - 13 * 1000, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING)   // Fetch the latest temp basal record of the pump
+                MsgTempBasalHistory(messageDeps, lastestTempBasalTime - 13 * 1000)   // Fetch the latest temp basal record of the pump
             } else {
                 aapsLogger?.debug(LTag.PUMPCOMM, "Fetch the latest temp basal record, lastestTempBasalTime: $lastestTempBasalTime")
-                sdkMessageFactory!!.msgTempBasalHistory(lastestTempBasalTime, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING)   // Fetch the latest temp basal record of the pump
+                MsgTempBasalHistory(messageDeps, lastestTempBasalTime)   // Fetch the latest temp basal record of the pump
             }
 
         }
@@ -907,7 +896,7 @@ class AP550ExecutionService : MetroService() {
         val queryStartTime = maxOf(newestBolusTime, newestExtendedBolusEndTime, twoHoursAgo)
         aapsLogger?.debug(LTag.PUMPCOMM, "Fetch bolus record - queryStartTime = $queryStartTime")
         // Send the sync message
-        val bolusSynMsg = sdkMessageFactory!!.msgRemainingInsulin(queryStartTime, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING)
+        val bolusSynMsg = MsgRemainingInsulin(messageDeps, queryStartTime)
         sendMessage(bolusSynMsg)
     }
 
@@ -1015,9 +1004,9 @@ class AP550ExecutionService : MetroService() {
         aapsLogger!!.debug(LTag.PUMPBTCOMM, "Test_ble_connect sendAuthentication pairingCode=$pairingCode")
         if (!StringUtils.isEmpty(pairingCode) && pairingCode.length == 6) {
             val value = pairingCode.toInt()
-            val msgInitConnPairingCode = sdkMessageFactory!!.msgInitConnPairingCode(value)
+            val msgInitConnPairingCode = MsgInitConnPairingCode(messageDeps, value)
             sendMessage(msgInitConnPairingCode)
-            val msgHostId = sdkMessageFactory!!.msgHostId(ap550PumpPlugin!!.getAndroidId())
+            val msgHostId = MsgHostId(messageDeps)
             sendMessage(msgHostId)
         }
     }
@@ -1039,10 +1028,10 @@ class AP550ExecutionService : MetroService() {
                 aapsLogger!!.debug(LTag.PUMPBTCOMM, "Test_ble_connect pumpStatus paired success")
                 rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_pump_status)))
 
-                val msgInitConnStatusBolus = sdkMessageFactory!!.msgInitConnStatusBolus()
-                val msgInitConnStatusBasic = sdkMessageFactory!!.msgInitConnStatusBasic()
-                val exStatusMsg = sdkMessageFactory!!.msgStatusBolusExtended()
-                val checkValue = sdkMessageFactory!!.msgCheckValue()
+                val msgInitConnStatusBolus = MsgInitConnStatusBolus(messageDeps)
+                val msgInitConnStatusBasic = MsgInitConnStatusBasic(messageDeps)
+                val exStatusMsg = MsgStatusBolusExtended(messageDeps)
+                val checkValue = MsgCheckValue(messageDeps)
 
                 if (ap550Pump!!.isNewPump) {
                     sendMessage(checkValue)
@@ -1053,8 +1042,8 @@ class AP550ExecutionService : MetroService() {
                 if (ap550Pump!!.isFirstConnect) {    // On the first connection, set the time right away
                     aapsLogger!!.debug(LTag.PUMP, "setPumpTime isFirstConnect")
                     ap550Pump!!.isFirstConnect = false
-                    sendMessage(sdkMessageFactory!!.msgSetTime(dateUtil?.now()!!))
-                    sendMessage(sdkMessageFactory!!.msgSettingPumpTime())
+                    sendMessage(MsgSetTime(messageDeps, dateUtil?.now()!!))
+                    sendMessage(MsgSettingPumpTime(messageDeps, ))
                     val timeDiff = (ap550Pump!!.getPumpTime() - System.currentTimeMillis()) / 1000L
                     if (abs(timeDiff) > 10) {
                         resourceHelper.let {
@@ -1086,12 +1075,12 @@ class AP550ExecutionService : MetroService() {
                     aapsLogger!!.debug(LTag.PUMP, "Test_Basal_Setting ap550Pump.lastSettingsRead: ${ap550Pump!!.lastSettingsRead} ap550PumpPlugein.isInitialized: ${ap550PumpPlugin!!.isInitialized()}" +
                             " ap550Pump.isNewPump: ${ap550Pump!!.isNewPump}")
                     rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_pump_settings)))
-                    sendMessage(sdkMessageFactory!!.msgSettingActiveProfile())
-                    sendMessage(sdkMessageFactory!!.msgSettingShippingInfo())
+                    sendMessage(MsgSettingActiveProfile(messageDeps))
+                    sendMessage(MsgSettingShippingInfo(messageDeps))
                     // sendMessage(MsgSettingMeal(injector!!))
                     if(now- (preferences.get(Ap550LongNonKey.LastGetBasalTimestamp) ?: 0) > 60*60*1000){
                         aapsLogger!!.debug(LTag.PUMPCOMM, "Test_Basal_Setting Basal mismatch 0")
-                        sendMessage(sdkMessageFactory!!.msgSettingBasal(ap550Pump!!.activeProfile, ap550PumpPlugin!!.pumpDescription.basalMinimumRate))
+                        sendMessage(MsgSettingBasal(messageDeps))
                         preferences.put(Ap550LongNonKey.LastGetBasalTimestamp, now)
                     }
                     ap550Pump!!.lastSettingsRead = now
@@ -1102,11 +1091,11 @@ class AP550ExecutionService : MetroService() {
 
                 if (preferences.get(Ap550BooleanNonKey.BasalIsPercent) == true) {
                     rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_temp_basal_status)))                   // Percent
-                    val tempStatusMsg = sdkMessageFactory!!.msgStatusTempBasal(ap550Pump!!.pumpVersionCode1)
+                    val tempStatusMsg = MsgStatusTempBasal(messageDeps)
                     sendMessage(tempStatusMsg)
                 } else {
                     val tempStatusAbsoluteMsg =
-                        sdkMessageFactory!!.msgStatusTempBasalAbsolute()                                            // absolue
+                        MsgStatusTempBasalAbsolute(messageDeps)                                            // absolue
                     rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_temp_basal_absolute_status)))
                     sendMessage(tempStatusAbsoluteMsg)
                 }
@@ -1130,7 +1119,7 @@ class AP550ExecutionService : MetroService() {
                     rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_pump_settings)))
                     if(now- (preferences.get(Ap550LongNonKey.LastGetBasalTimestamp) ?: 0) > 60*60*1000){
                         aapsLogger!!.debug(LTag.PUMPCOMM, "Test_Basal_Setting Basal mismatch 1")
-                        sendMessage(sdkMessageFactory!!.msgSettingBasal(ap550Pump!!.activeProfile, ap550PumpPlugin!!.pumpDescription.basalMinimumRate))
+                        sendMessage(MsgSettingBasal(messageDeps))
                         preferences.put(Ap550LongNonKey.LastGetBasalTimestamp, now)
                     }
 
@@ -1184,7 +1173,7 @@ class AP550ExecutionService : MetroService() {
                 if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
                     if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
                         aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetLogIndex=${preferences.get(Ap550BooleanNonKey.IsGetLogIndex)} otherIndex=${ap550Pump!!.otherIndex} basicIndex=${ap550Pump!!.basicIndex}")
-                        val mesGetLogIndex = sdkMessageFactory!!.msgGetLogIndex()
+                        val mesGetLogIndex = MsgGetLogIndex(messageDeps)
                         sendMessage(mesGetLogIndex)
                     }
                 }
@@ -1292,7 +1281,7 @@ class AP550ExecutionService : MetroService() {
     }
 
     fun disconnectCommand() {
-        val msgDisconnectBle = sdkMessageFactory!!.msgDisconnectBle()
+        val msgDisconnectBle = MsgDisconnectBle(messageDeps)
         sendMessage(msgDisconnectBle)
     }
     // Helper that checks the Bluetooth address format
@@ -1310,7 +1299,7 @@ class AP550ExecutionService : MetroService() {
             aapsLogger?.error(LTag.PUMPBTCOMM, "stopResumePump: Bluetooth is not connected")
             return result.success(false).enacted(false).comment(rh!!.gs(R.string.ap550_bt_not_connected))
         }
-        val msgStopInjection = sdkMessageFactory!!.msgStopInjection(status)
+        val msgStopInjection = MsgStopInjection(messageDeps, status)
         sendMessage(msgStopInjection)
         return when {
             !msgStopInjection.isReceived -> {
@@ -1331,10 +1320,10 @@ class AP550ExecutionService : MetroService() {
     fun mutePump() {
         // The pump is muted: turn the mute off
          if(ap550Pump?.pumpMuteStatus == true){
-             val msgPumpMute = sdkMessageFactory!!.msgSetPumpMute(0)  // 0: unmute, 1: mute
+             val msgPumpMute = MsgSetPumpMute(messageDeps, 0)  // 0: unmute, 1: mute
              sendMessage(msgPumpMute)
          } else {
-             val msgPumpMute = sdkMessageFactory!!.msgSetPumpMute(1)
+             val msgPumpMute = MsgSetPumpMute(messageDeps, 1)
              sendMessage(msgPumpMute)
          }
     }
@@ -1504,13 +1493,7 @@ class AP550ExecutionService : MetroService() {
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     aapsLogger!!.debug(LTag.PUMPBTCOMM, "onConnectionStateChange: State disconnected, mtuExchangeSuccess=$mtuExchangeSuccess.")
                     mConnectionState = STATE_DISCONNECTED
-                    // Review fix (I-3): on disconnect, clear the codec frame buffer and ready queue, so
-                    // a leftover frame from the last connection cannot be consumed after a reconnect.
-                    // The session key and the encryption switch are kept: the original code never
-                    // dropped the key on disconnect. linkCodec is a lazily initialized nullable field,
-                    // so calling it is safe when the codec was never initialized (the handshake never
-                    // finished).
-                    linkCodec?.reset()
+                    mReadBuff = byteArrayOf()
                     ap550Pump!!.paired = false
                     rxBus!!.send(
                         EventPumpStatusChanged(
@@ -1637,28 +1620,48 @@ class AP550ExecutionService : MetroService() {
                 aapsLogger!!.debug(LTag.PUMPBTCOMM, "characteristic data is null")
             }
 
-            // Task 17: plaintext frames stop at the SDK. The raw GATT bytes (ciphertext for a DCN18
-            // pump) go straight into LinkCodec. Decryption, buffering, frame splitting and the CRC
-            // check all happen inside the SDK, so no plaintext frame leaves the codec.
-            val readyCount = linkCodec!!.feed(characteristic.value)
-            if (readyCount == 0) return
+            if (ap550Pump!!.pumpVersionString != (context?.getString(R.string.ap550_version_before_DCN18) ?: "CY8CKIT-062 PSoC 6 BLE Pioneer Kit")) {
+                aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18的泵，pumpVersionString=${ap550Pump!!.pumpVersionString}")
 
-            // Task 13b: one dispatch path for both routes: SDK handleResponse for the pure parsing,
-            // and the applyXxx methods on the Service for the side effects. A reply to a pending
-            // request hits the processedMessage instance (the SDK instance the factory built), so a
-            // waiter on message.waitMillis in sendMessage can be notified and read the parse result.
-            // Everything else (pump pushes and replies with no pending request) uses the cached
-            // instance from the hash table. The codec decides the prefer match frame by frame, so
-            // when several frames arrive together only the frame of the matching command uses
-            // processedMessage.
-            val prefer = processedMessage
-            repeat(readyCount) {
-                val (message, payload) = linkCodec!!.resolveReadyFrame(prefer) { matched -> rebuildForParse(matched) }
-                aapsLogger!!.debug(LTag.PUMPBTCOMM, "receivedMessage: ${message.messageName} (${message.javaClass.simpleName})")
-                message.isReceived = true
-                dispatchResponse(message, payload)
-                synchronized(message) { message.notify() }
+                val newData = key?.let { uiSurgicalSDK.decryptData(characteristic.value, it) }
+                val length = ((newData?.get(2)?.toInt() ?: return) and 0xFF) + 7
+                val availableBytes = length
+
+                // 打印解密后的数据
+                newData?.let {
+                    aapsLogger!!.debug(
+                        LTag.PUMPBTCOMM,
+                        "Decrypted data: ${MessageBase.toHexString(it)}"
+                    )
+                }
+
+                newData?.let { appendToBuffer(it, availableBytes) }
+
+            } else {
+                val newData = characteristic.value
+                val availableBytes = characteristic.value.size
+                aapsLogger!!.debug(LTag.PUMPBTCOMM, "response  availableBytes=${availableBytes}")
+                appendToBuffer(newData, availableBytes)
             }
+
+            val extractedBuff = cutMessageFromBuffer()
+            if (extractedBuff == null) {
+                aapsLogger!!.debug(LTag.PUMPBTCOMM, "extractedBuff data is null ")
+                return
+            }
+            val command =
+                extractedBuff[5].toInt() and 0xFF or (extractedBuff[4].toInt() shl 8 and 0xFF00)
+            val message: MessageBase =
+                if (processedMessage != null && processedMessage!!.command == command) (processedMessage)!! else {
+                    // get it from hash table
+                    messageHashTableAP550.findMessage(command)
+                }
+            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Test_ble_connect <<<<< " + message.messageName + " " + MessageBase.toHexString(extractedBuff))
+
+            // process the message content
+            message.isReceived = true
+            message.handleMessage(extractedBuff)
+            synchronized(message) { message.notify() }
         }
     }
 
@@ -1830,9 +1833,6 @@ class AP550ExecutionService : MetroService() {
                     val versionBytes = dcnCharacteristic.value
                     val version = String(versionBytes, Charsets.UTF_8)
                     ap550Pump!!.pumpVersionString = version
-                    // Task 17: the encryption switch follows the pump version down into LinkCodec
-                    // (DCN18 and newer use the AES/GCM layer)
-                    linkCodec!!.setEncryptionEnabled(version != BEFORE_DCN18_VERSION_STRING)
                     aapsLogger!!.debug(LTag.PUMPBTCOMM, "Device version: $version")
                     return true
                 }
@@ -1882,9 +1882,7 @@ class AP550ExecutionService : MetroService() {
             // Check whether the read succeeded
             if (mCharacteristicSend!!.value != null) {
                 val value = mCharacteristicSend!!.value
-                // Task 17: the raw session key only goes into LinkCodec, which keeps its own copy.
-                // It is never stored in an app variable and never logged.
-                linkCodec!!.setSessionKey(value)
+                key = value
             } else {
                 aapsLogger!!.error(LTag.PUMPBTCOMM, "No data received from characteristic")
             }
@@ -1895,16 +1893,14 @@ class AP550ExecutionService : MetroService() {
     }
 
     @Synchronized
-    fun sendMessage(message: SdkMessageBase?) {
+    fun sendMessage(message: MessageBase?) {
         if (mConnectionState != BluetoothProfile.STATE_CONNECTED) {
             aapsLogger!!.error(LTag.PUMPBTCOMM, "GATT not connected on sendMessage")
             return
         }
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "sendMessage: ${message?.messageName} (${message?.javaClass?.simpleName})")
         processedMessage = message
-        // Task 17 plaintext frame cleanup: frame assembly/encryption happens inside LinkCodec,
-        // the app side only gets the bytes to write to GATT
-        val wireBytes = linkCodec!!.encodeOutgoing(message!!)
+        val messageBytes = message!!.rawMessageBytes
+        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Test_ble_connect >>>>> " + message.messageName + " " + MessageBase.toHexString(messageBytes))
         val desc = message.messageClassName
         if (!desc.isNullOrEmpty()) {
             ap550Pump?.scanStatusRecord(desc)
@@ -1915,11 +1911,13 @@ class AP550ExecutionService : MetroService() {
             return
         }
         try {
-            // Whether to encrypt (DCN18/older pumps) is decided by LinkCodec internal state;
-            // with encryption on but no key set, the behavior matches the old one (write null)
-            mCharacteristicSend!!.value = wireBytes
-
-//            mCharacteristicSend!!.value = messageBytes
+            if (ap550Pump!!.pumpVersionString != (context?.getString(R.string.ap550_version_before_DCN18) ?: "CY8CKIT-062 PSoC 6 BLE Pioneer Kit")) {
+                aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18的泵, pumpVersionString=${ap550Pump!!.pumpVersionString}")
+                val encryptmessageBytes = key?.let { uiSurgicalSDK.encryptData(messageBytes, it) }
+                mCharacteristicSend!!.value = encryptmessageBytes
+            } else {
+                mCharacteristicSend!!.value = messageBytes
+            }
             val isSuccess =
                 if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R && ActivityCompat.checkSelfPermission(
                         this, Manifest.permission.BLUETOOTH_CONNECT
@@ -1933,7 +1931,7 @@ class AP550ExecutionService : MetroService() {
         } catch (e: Exception) {
             aapsLogger!!.error(LTag.PUMPBTCOMM, "sendMessage write exception: ", e)
         }
-        if(message.messageName != "CMD_DISCONNECT_BLE" && message.messageName != "CMD_SEND_HOST_ID") {
+        if (message.messageName != "CMD_DISCONNECT_BLE" && message.messageName != "CMD_SEND_HOST_ID") {
             synchronized(message) {
                 try {
                     message.waitMillis(2000)
@@ -1943,34 +1941,71 @@ class AP550ExecutionService : MetroService() {
             }
         }
 
-        // Wait for the pump reply
+        // 等待泵的回复消息
         if (!message.isReceived) {
-            dispatchNotReceived(message)
+            message.handleMessageNotReceived()
             val desc = message.messageClassName
             if (!desc.isNullOrEmpty()) {
                 ap550Pump?.scanStatusRecord("Not Received: $desc")
             }
-//            if(message.messageName=="CMD_SETTING_V_MAX_VALUE_I"){  // no reply to this timed command, treat Bluetooth as disconnected
-//                mConnectionState = STATE_DISCONNECTED
-//                rxBus!!.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED, 0))
-//            }
             aapsLogger!!.error(LTag.PUMPBTCOMM, "Test_ble_connect Reply not received " + message.messageName)
-            if (message is SdkMsgCheckValue) {
+            if (message.command == 0xF0F1) {
                 ap550Pump!!.isNewPump = false
                 aapsLogger!!.debug(LTag.PUMPBTCOMM, "Old firmware detected")
             }
         }
     }
+    private fun appendToBuffer(newData: ByteArray, gotBytes: Int) {
+        // add newData to mReadBuff
+        val newReadBuff = ByteArray(mReadBuff.size + gotBytes)
+        System.arraycopy(mReadBuff, 0, newReadBuff, 0, mReadBuff.size)
+        System.arraycopy(newData, 0, newReadBuff, mReadBuff.size, gotBytes)
+        mReadBuff = newReadBuff
+    }
 
-    // Task 13b: timeout path cleanup. The old sendMessage timeout branch called
-    // message.handleMessageNotReceived() directly. The MsgSettingPumpTime timeout
-    // implementation (resetPumpTime) has side effects and was not migrated with the
-    // pure-parsing SDK rework, so this method dispatches it instead;
-    // all other classes keep the empty base class implementation.
-    private fun dispatchNotReceived(message: SdkMessageBase) {
-        when (message) {
-            is SdkMsgSettingPumpTime -> ap550Pump!!.resetPumpTime()
-            else -> message.handleMessageNotReceived()
+    private fun cutMessageFromBuffer(): ByteArray? {
+        return if (mReadBuff.size > 1 && mReadBuff[0] == 0x7E.toByte() && mReadBuff[1] == 0x7E.toByte()) {
+            val length = (mReadBuff[2].toInt() and 0xFF) + 7
+            // Check if we have enough data
+            if (mReadBuff.size < length) {
+                return null
+            }
+            if (mReadBuff[length - 2] != 0x2E.toByte() || mReadBuff[length - 1] != 0x2E.toByte()) {
+                mReadBuff = byteArrayOf()
+                aapsLogger!!.error("wrong packet lenght=" + length + " data " + MessageBase.toHexString(mReadBuff))
+                //disconnect("wrong packet");
+                return null
+            }
+            val crc: Short = CRC.getCrc16(mReadBuff, 3, length - 7)
+            val crcByte0 = (crc.toInt() and 0xFF).toByte()
+            val crcByte1 = (crc.toInt() shr 8 and 0xFF).toByte()
+            val crcByte0received = mReadBuff[length - 4]
+            val crcByte1received = mReadBuff[length - 3]
+            if (crcByte0 != crcByte0received || crcByte1 != crcByte1received) {
+                aapsLogger!!.error(
+                    "CRC Error" + String.format("%02x ", crcByte0) + String.format(
+                        "%02x ", crcByte1
+                    ) + String.format("%02x ", crcByte0received) + String.format(
+                        "%02x ", crcByte1received
+                    )
+                )
+                //disconnect("crc error");
+                mReadBuff = byteArrayOf()
+                return null
+            }
+            // Packet is verified here. extract data
+            val extractedBuff = ByteArray(length)
+            System.arraycopy(mReadBuff, 0, extractedBuff, 0, length)
+            // remove extracted data from read buffer
+            val unprocessedData = ByteArray(mReadBuff.size - length)
+            System.arraycopy(mReadBuff, length, unprocessedData, 0, unprocessedData.size)
+            mReadBuff = unprocessedData
+            extractedBuff
+        } else {
+            aapsLogger!!.error("Wrong beginning of packet len=" + mReadBuff.size + "    " + MessageBase.toHexString(mReadBuff))
+            //disconnect("Wrong beginning of packet");
+            mReadBuff = byteArrayOf()
+            null
         }
     }
 
@@ -2046,7 +2081,7 @@ class AP550ExecutionService : MetroService() {
     }
 
     fun checkPumpVersion(): Boolean {
-        sendMessage(sdkMessageFactory!!.msgInitConnStatusTime())
+        sendMessage(MsgInitConnStatusTime(messageDeps))
         val aapsDcnVersion = preferences.get(Ap550IntNonKey.DcnVersion)
         aapsLogger!!.debug(LTag.PUMPBTCOMM, "versionPairCheck appsDcnVersion:" + aapsDcnVersion + " ap550Pump.getPumpVersionCode1():" + ap550Pump!!.pumpVersionCode1)
         return ap550Pump!!.pumpVersionCode1 == aapsDcnVersion
@@ -2108,12 +2143,13 @@ class AP550ExecutionService : MetroService() {
         }
         if (ap550Pump!!.isTempBasalInProgress) {
             rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_temp_basal)))
-            sendMessage(sdkMessageFactory!!.msgSetTempBasalStop())
+            sendMessage(MsgSetTempBasalStop(messageDeps))
             SystemClock.sleep(500)
         }
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.setting_temp_basal)))
-        sendMessage(sdkMessageFactory!!.msgSetTempBasalStart(ap550Pump!!.pumpVersionCode1, percent, durationInHours))
-        sendMessage(sdkMessageFactory!!.msgStatusTempBasal(ap550Pump!!.pumpVersionCode1))
+
+        sendMessage(MsgSetTempBasalStart(messageDeps, percent, durationInHours))
+        sendMessage(MsgStatusTempBasal(messageDeps))
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
         return true
     }
@@ -2125,12 +2161,12 @@ class AP550ExecutionService : MetroService() {
         }
         if (ap550Pump!!.isTempBasalInProgress) {
             rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_temp_basal)))
-            sendMessage(sdkMessageFactory!!.msgSetTempBasalStop())
+            sendMessage(MsgSetTempBasalStop(messageDeps))
             SystemClock.sleep(500)
         }
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.setting_temp_basal)))
-        sendMessage(sdkMessageFactory!!.msgSetTempBasalAbsoluteStart(absoluteRate, durationInHours))
-        sendMessage(sdkMessageFactory!!.msgStatusTempBasalAbsolute())
+        sendMessage(MsgSetTempBasalAbsoluteStart(messageDeps, absoluteRate, durationInHours))
+        sendMessage(MsgStatusTempBasalAbsolute(messageDeps))
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
         return true
     }
@@ -2138,8 +2174,8 @@ class AP550ExecutionService : MetroService() {
     fun tempBasalStop(): Boolean {
         if (!isConnected) return false
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_temp_basal)))
-        sendMessage(sdkMessageFactory!!.msgSetTempBasalStop())
-        sendMessage(sdkMessageFactory!!.msgStatusTempBasal(ap550Pump!!.pumpVersionCode1))
+        sendMessage(MsgSetTempBasalStop(messageDeps))
+        sendMessage(MsgStatusTempBasal(messageDeps))
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
         return true
     }
@@ -2149,15 +2185,15 @@ class AP550ExecutionService : MetroService() {
         if (!isConnected) {
              return
         }
-        sendMessage(sdkMessageFactory!!.msgStatusBolusExtended())
+        sendMessage(MsgStatusBolusExtended(messageDeps))
     }
 
     fun extendedBolus(insulin: Double, durationInHalfHours: Int): Boolean {
         if (!isConnected) return false
         bolusRecord("Before AAPS extended bolus")     // pull all bolus records from the pump (including square wave and dual wave) before sending an extended bolus
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.setting_extended_bolus)))
-        sendMessage(sdkMessageFactory!!.msgSetExtendedBolusStart(insulin, (durationInHalfHours and 0xFF).toByte()))
-        sendMessage(sdkMessageFactory!!.msgStatusBolusExtended())
+        sendMessage(MsgSetExtendedBolusStart(messageDeps, insulin, (durationInHalfHours and 0xFF).toByte()))
+        sendMessage(MsgStatusBolusExtended(messageDeps))
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
         return true
     }
@@ -2165,8 +2201,8 @@ class AP550ExecutionService : MetroService() {
     fun extendedBolusStop(): Boolean {
         if (!isConnected) return false
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_extended_bolus)))
-        sendMessage(sdkMessageFactory!!.msgSetExtendedBolusStop())
-        sendMessage(sdkMessageFactory!!.msgStatusBolusExtended())
+        sendMessage(MsgSetExtendedBolusStop(messageDeps))
+        sendMessage(MsgStatusBolusExtended(messageDeps))
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
         return true
     }
@@ -2176,7 +2212,7 @@ class AP550ExecutionService : MetroService() {
             LTag.PUMP,
             "bolusStop >>>>> @ " + (bolusProgressData.state.value?.delivered?.cU ?: 0.0)
         )
-        val stop = sdkMessageFactory!!.msgBolusStop(false)
+        val stop = MsgBolusStop(messageDeps)
         ap550Pump!!.bolusStopForced = true
         if (isConnected) {
             sendMessage(stop)
@@ -2193,19 +2229,19 @@ class AP550ExecutionService : MetroService() {
         aapsLogger!!.debug(LTag.PUMP, "Ap550History")
         val result = pumpEnactResultProvider()
         if (!isConnected) return result
-        var msg: SdkMessageBase? = null
+        var msg: MessageBase? = null
         when (type) {
-            RecordTypes.RECORD_TYPE_ALARM -> msg = sdkMessageFactory!!.msgHistoryAlarm()
-            RecordTypes.RECORD_TYPE_BASALHOUR -> msg = sdkMessageFactory!!.msgHistoryBasalHour()
-            RecordTypes.RECORD_TYPE_BOLUS -> msg = sdkMessageFactory!!.msgHistoryBolus()
-            RecordTypes.RECORD_TYPE_CARBO -> msg = sdkMessageFactory!!.msgHistoryCarbo()
-            RecordTypes.RECORD_TYPE_DAILY -> msg = sdkMessageFactory!!.msgHistoryDailyInsulin()
-            RecordTypes.RECORD_TYPE_ERROR -> msg = sdkMessageFactory!!.msgHistoryError()
-            RecordTypes.RECORD_TYPE_GLUCOSE -> msg = sdkMessageFactory!!.msgHistoryGlucose()
-            RecordTypes.RECORD_TYPE_REFILL -> msg = sdkMessageFactory!!.msgHistoryRefill()
-            RecordTypes.RECORD_TYPE_SUSPEND -> msg = sdkMessageFactory!!.msgHistorySuspend()
-            RecordTypes.RECORD_TYPE_PARAMMODIFY -> msg = sdkMessageFactory!!.msgHistoryParamModify()
-            RecordTypes.RECORD_TYPE_BASALMODIFY -> msg = sdkMessageFactory!!.msgHistoryBasalModify()
+            RecordTypes.RECORD_TYPE_ALARM -> msg = MsgHistoryAlarm(messageDeps)
+            RecordTypes.RECORD_TYPE_BASALHOUR -> msg = MsgHistoryBasalHour(messageDeps)
+            RecordTypes.RECORD_TYPE_BOLUS -> msg = MsgHistoryBolus(messageDeps)
+            RecordTypes.RECORD_TYPE_CARBO -> msg = MsgHistoryCarbo(messageDeps)
+            RecordTypes.RECORD_TYPE_DAILY -> msg = MsgHistoryDailyInsulin(messageDeps)
+            RecordTypes.RECORD_TYPE_ERROR -> msg = MsgHistoryError(messageDeps)
+            RecordTypes.RECORD_TYPE_GLUCOSE -> msg = MsgHistoryGlucose(messageDeps)
+            RecordTypes.RECORD_TYPE_REFILL -> msg = MsgHistoryRefill(messageDeps)
+            RecordTypes.RECORD_TYPE_SUSPEND -> msg = MsgHistorySuspend(messageDeps)
+            RecordTypes.RECORD_TYPE_PARAMMODIFY -> msg = MsgHistoryParamModify(messageDeps)
+            RecordTypes.RECORD_TYPE_BASALMODIFY -> msg = MsgHistoryBasalModify(messageDeps)
         }
         ap550Pump!!.historyDoneReceived = false
         //sendMessage(new MsgPCCommStart(injector));
@@ -2245,7 +2281,7 @@ class AP550ExecutionService : MetroService() {
     fun setPumpTime(): Boolean {
         if (!isConnected || !ap550Pump!!.paired) return false
         // Update the pump time before a bolus
-        sendMessage(sdkMessageFactory!!.msgSettingPumpTime())
+        sendMessage(MsgSettingPumpTime(messageDeps, ))
         val now = System.currentTimeMillis()
         var timeDiff = (ap550Pump!!.getPumpTime() - now) / 1000L
         aapsLogger!!.debug(LTag.PUMP, "setPumpTime Pump time difference1: $timeDiff seconds  ap550Pump!!.getPumpTime()=${ap550Pump!!.getPumpTime()}")
@@ -2256,14 +2292,14 @@ class AP550ExecutionService : MetroService() {
                     .toLocalDateTime()
             aapsLogger!!.debug(LTag.PUMP, "setPumpTime pumpTime=${pumpTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))}")
             if (pumpTime.year < 2026 || abs(timeDiff) < 24 * 60 * 60) {
-                sendMessage(sdkMessageFactory!!.msgSetTime(dateUtil?.now()!!))
+                sendMessage(MsgSetTime(messageDeps, dateUtil?.now()!!))
                 val formattedDate =
                     Instant.ofEpochMilli(dateUtil?.now()!!).atZone(ZoneId.systemDefault())
                         .toLocalDateTime()
                         .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
                 aapsLogger!!.debug(LTag.PUMP, "setPumpTime Pump time1: $formattedDate")
 
-                sendMessage(sdkMessageFactory!!.msgSettingPumpTime())
+                sendMessage(MsgSettingPumpTime(messageDeps, ))
                 val formattedDate1 =
                     Instant.ofEpochMilli(ap550Pump!!.getPumpTime()).atZone(ZoneId.systemDefault())
                         .toLocalDateTime()
@@ -2331,12 +2367,12 @@ class AP550ExecutionService : MetroService() {
             BS.Type.SMB -> 1
             BS.Type.PRIMING -> 2
         }
-        val start = sdkMessageFactory!!.msgBolusStart(amount, bolustype, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING)
+        val start = MsgBolusStart(messageDeps, amount, bolustype, ap550Pump!!.pumpVersionString)
         ap550Pump!!.bolusStopped = false
         ap550Pump!!.bolusStopForced = false
 
         if (carbs > 0) {
-            sendMessage(sdkMessageFactory!!.msgSetCarbsEntry(carbtime, carbs))
+            sendMessage(MsgSetCarbsEntry(messageDeps, carbtime, carbs))
         }
         if (amount > 0) {
             ap550Pump!!.bolusingBolusId = bolusId
@@ -2372,7 +2408,7 @@ class AP550ExecutionService : MetroService() {
 
     fun carbsEntry(amount: Int): Boolean {
         if (!isConnected) return false
-        val msg = sdkMessageFactory!!.msgSetCarbsEntry(System.currentTimeMillis(), amount)
+        val msg = MsgSetCarbsEntry(messageDeps, System.currentTimeMillis(), amount)
         sendMessage(msg)
         return true
     }
@@ -2388,8 +2424,8 @@ class AP550ExecutionService : MetroService() {
     fun updateBasalsInPump(profile: Profile?): BasalUpdateResult {
         if (!isConnected) return BasalUpdateResult.DISCONNECTED
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.updating_basal_rates)))
-        val basal = ap550Pump!!.buildDanaRProfileRecord(profile!!)
-        val msgSet = sdkMessageFactory!!.msgSetSingleBasalProfile(basal)
+        val basal = ap550Pump!!.buildBasalProfileRecord(profile!!)
+        val msgSet = MsgSetSingleBasalProfile(messageDeps, basal)
         sendMessage(msgSet)
 
         if (msgSet.isreceived && !msgSet.failed) {
@@ -2430,1453 +2466,6 @@ class AP550ExecutionService : MetroService() {
             LocalBroadcastManager.getInstance(this).unregisterReceiver(it)
         }
         super.onDestroy()
-    }
-
-    // =========================================================================================
-    // ===== SDK receive dispatch (Task 13a) =====
-    // Pure parsing is done by the SDK handleResponse(bytes); the side effects of the old Msg
-    // class handleMessage methods were migrated 1:1 into the applyXxx methods of this Service,
-    // as registered under "skipped side effects (Task 13)".
-    // =========================================================================================
-    // Task 17 plaintext frame cleanup: parse instances are rebuilt ahead of parsing
-    // (migrated 1:1 from the head of the old dispatchResponse when).
-    // The cached hashtable instances are built with dummy constructor arguments, and some
-    // classes parse using the runtime state at send time (9 classes),
-    // the instance is rebuilt from the current pump state after a response and put back into
-    // the hashtable (same semantics as the original send-time constructor arguments);
-    // MsgErrorArray.injectingErrorCode is runtime state, originally passed during response
-    // handling, now injected before parsing after the cleanup.
-    // This method is called from the LinkCodec.resolveReadyFrame adapt callback
-    // (before parsing; plaintext frames never leave the codec).
-    private fun rebuildForParse(message: SdkMessageBase): SdkMessageBase =
-        when (message) {
-            is SdkMsgBolusProgress ->
-                sdkMessageFactory!!.msgBolusProgress(ap550Pump!!.bolusAmountToBeDelivered).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgBolusPumpSendSyn ->
-                sdkMessageFactory!!.msgBolusPumpSendSyn(ap550Pump!!.maxBolus, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgStatusProfile ->
-                sdkMessageFactory!!.msgStatusProfile(ap550Pump!!.units == AP550Pump.UNITS_MGDL).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgStatusTempBasal ->
-                sdkMessageFactory!!.msgStatusTempBasal(ap550Pump!!.pumpVersionCode1).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgSettingBasal ->
-                sdkMessageFactory!!.msgSettingBasal(ap550Pump!!.activeProfile, ap550PumpPlugin!!.pumpDescription.basalMinimumRate).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgSettingBasalProfileAll ->
-                sdkMessageFactory!!.msgSettingBasalProfileAll(ap550Pump!!.basal48Enable).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgErrorArray ->
-                sdkMessageFactory!!.msgErrorArray(ap550Pump!!.pumpVersionCode1)
-                    .also { it.injectingErrorCode = ap550Pump!!.injectingErrorCode }
-                    .also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgTempBasalHistory ->
-                sdkMessageFactory!!.msgTempBasalHistory(0L, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING).also { sdkMessageHashTable!!.put(it) }
-            is SdkMsgRemainingInsulin ->
-                sdkMessageFactory!!.msgRemainingInsulin(0L, ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING).also { sdkMessageHashTable!!.put(it) }
-            else -> message
-        }
-
-    private fun dispatchResponse(message: SdkMessageBase, payload: Any?) {
-        // Task 17 plaintext frame cleanup: frame parsing is done inside the SDK Ap550LinkCodec
-        // (plaintext frames never leave the codec),
-        // this method only dispatches the decoded payload (POJO) to the applyXxx side-effect
-        // methods; the old message.handleResponse(bytes) branches map 1:1 to payload type checks.
-        // Review fix (I-4b): the SDK parse exception fallback (I-4a) and the per-Msg length
-        // guards can make payload null
-        // (like the existing "handleResponse returns null" precedents, e.g. unknown
-        // MsgHistoryAll types);
-        // in that case dispatch is skipped entirely, keeping the precedent semantics
-        // (no applyXxx call, message.failed untouched),
-        // to avoid an unsafe `payload as XxxData` cast crash in the branches below
-        if (payload == null) {
-            aapsLogger!!.warn(LTag.PUMPBTCOMM, "dispatchResponse: ${message.messageName} payload is null, skip apply")
-            return
-        }
-        when (message) {
-            is SdkMsgBolusProgress -> applyBolusProgress(payload as SdkBolusProgressData)
-            is SdkMsgBolusPumpSendSyn -> applyBolusPumpSendSyn(payload as BolusPumpSendSynData)
-            is SdkMsgBolusStart -> {
-                val data = payload as BolusStartData
-                message.failed = data.errorCode != 0
-                applyBolusStart(data)
-            }
-            is SdkMsgBolusStartWithSpeed -> {
-                val result = payload as Int
-                message.failed = result != 0
-                applyBolusStartWithSpeed(result)
-            }
-            is SdkMsgBolusStop -> applyBolusStop()
-            is SdkMsgBumpLog -> applyBumpLog(payload as? PumpLogData)
-            is SdkMsgCfgChangeIndexSync -> applyCfgChangeIndexSync(payload as? Int)
-            is SdkMsgCfgChangeRecordSync -> applyCfgChangeRecordSync(payload as? CfgChangeRecordData)
-            is SdkMsgCheckValue -> applyCheckValue(payload as CheckValueData)
-            is SdkMsgConnectAuthTimeOut -> applyConnectAuthTimeOut(payload as Int)
-            is SdkMsgError -> {
-                val data = payload as ErrorData
-                message.failed = data.errorCode < 7
-                applyError(data)
-            }
-            is SdkMsgErrorArray -> applyErrorArray(payload as ErrorArrayData)
-            is SdkMsgGetBolusTempbasalLog -> applyGetBolusTempbasalLog(payload as? PumpLogData)
-            is SdkMsgGetBolusTempbasalLogIndex -> applyGetBolusTempbasalLogIndex(payload as? BolusTempbasalLogIndexData)
-            is SdkMsgGetBumpBasal -> applyGetBumpBasal(payload as DoubleArray)
-            is SdkMsgGetLogIndex -> applyGetLogIndex(payload as? LogIndexData)
-            is SdkMsgHistoryAll -> applyHistoryRecord(payload as? HistoryRecordData)
-            is SdkMsgHistoryDone -> applyHistoryDone()
-            is SdkMsgHistoryNewDone -> applyHistoryNewDone()
-            is SdkMsgInitConnPairing -> applyInitConnPairing(payload as Boolean)
-            is SdkMsgInitConnPairingCode -> applyInitConnPairingCode(payload as Int)
-            is SdkMsgInitConnStatusBasic -> applyInitConnStatusBasic(payload as? InitConnStatusBasicData)
-            is SdkMsgInitConnStatusBolus -> applyInitConnStatusBolus(payload as? InitConnStatusBolusData)
-            is SdkMsgInitConnStatusOption -> applyInitConnStatusOption(payload as? InitConnStatusOptionData)
-            is SdkMsgInitConnStatusTime -> applyInitConnStatusTime(payload as? InitConnStatusTimeData)
-            is SdkMsgRemainingInsulin -> applyRemainingInsulin(payload as? RemainingInsulinData)
-            is SdkMsgResetVentRecordIndexSync -> applyResetVentRecordIndexSync(payload as? Int)
-            is SdkMsgResetVentRecordSync -> applyResetVentRecordSync(payload as? VentRecordData)
-            is SdkMsgSetBasalProfile -> {
-                val result = payload as Int
-                message.failed = result != 1
-                applySetBasalProfile(result)
-            }
-            is SdkMsgSetExtendedBolusStart -> {
-                val result = payload as Int
-                message.failed = result != 0
-                applySetExtendedBolusStart(result)
-            }
-            is SdkMsgSetExtendedBolusStop -> {
-                val result = payload as Int
-                message.failed = !(result == 1 || result == 2)
-                applySetExtendedBolusStop(result)
-            }
-            is SdkMsgSetSingleBasalProfile -> {
-                val result = payload as Int
-                message.failed = result != 0
-                applySetSingleBasalProfile(result)
-            }
-            is SdkMsgSetTempBasalAbsoluteStart -> {
-                val result = payload as Int
-                message.failed = result != 0
-                applySetTempBasalAbsoluteStart(result)
-            }
-            is SdkMsgSetTempBasalStart -> {
-                val result = payload as Int
-                message.failed = result != 0
-                applySetTempBasalStart(result)
-            }
-            is SdkMsgSetTempBasalStop -> {
-                val result = payload as Int
-                message.failed = !(result == 1 || result == 2)
-                applySetTempBasalStop(result)
-            }
-            is SdkMsgSetTime -> {
-                val result = payload as Int
-                message.failed = result != 0
-                applySetTime(result)
-            }
-            is SdkMsgSettingBasal -> applySettingBasal(payload as SettingBasalData)
-            is SdkMsgSettingBasalProfileAll -> applySettingBasalProfileAll(payload as SettingBasalProfileAllData)
-            is SdkMsgSettingGlucose -> applySettingGlucose(payload as SettingGlucoseData)
-            is SdkMsgSettingMaxValues -> applySettingMaxValues(payload as SettingMaxValuesData)
-            is SdkMsgSettingMeal -> applySettingMeal(payload as SettingMealData)
-            is SdkMsgSettingProfileRatios -> applySettingProfileRatios(payload as SettingProfileRatiosData)
-            is SdkMsgSettingProfileRatiosAll -> applySettingProfileRatiosAll(payload as SettingProfileRatiosAllData)
-            is SdkMsgSettingPumpTime -> applySettingPumpTime(payload as Long)
-            is SdkMsgSettingShippingInfo -> applySettingShippingInfo(payload as SettingShippingInfoData)
-            is SdkMsgSettingUserOptions -> applySettingUserOptions(payload as? SettingUserOptionsData ?: return)
-            is SdkMsgStatus -> applyStatus(payload as StatusData)
-            is SdkMsgStatusBasic -> applyStatusBasic(payload as StatusBasicData)
-            is SdkMsgStatusBolusExtended -> applyStatusBolusExtended(payload as StatusBolusExtendedData)
-            is SdkMsgStatusProfile -> applyStatusProfile(payload as StatusProfileData)
-            is SdkMsgStatusPumpMute -> applyStatusPumpMute(payload as StatusPumpMuteData)
-            is SdkMsgStatusTempBasal -> applyStatusTempBasal(payload as StatusTempBasalData)
-            is SdkMsgStatusTempBasalAbsolute -> applyStatusTempBasalAbsolute(payload as StatusTempBasalAbsoluteData)
-            is SdkMsgTempBasalHistory -> applyTempBasalHistory(payload as? TempBasalHistoryData)
-            // Classes registered in the hashtable with no app-side side effects: parsing is
-            // done by LinkCodec (base class UNPROCESSED log); nothing more to do here
-            is SdkMsgCRCError, is SdkMsgDisconnectBle, is SdkMsgHostId, is SdkMsgPCCommStart, is SdkMsgPCCommStop,
-            is SdkMsgSetPumpMute, is SdkMsgStopInjection, is SdkMsgBgReadingsDataFromTime -> Unit
-            is SdkMsgSettingActiveProfile -> applySettingActiveProfile(payload as Int)
-            is SdkMsgSetCarbsEntry -> {
-                val result = payload as Int
-                message.failed = result != 1
-            }
-            is SdkMsgSetActivateBasalProfile -> {
-                val result = payload as Int
-                message.failed = result != 1
-            }
-            else -> {
-                // Classes with no registered side effects: keep the SDK base class
-                // UNPROCESSED log (called by the internal LinkCodec handleResponse)
-            }
-        }
-    }
-
-    // The old MsgBolusProgress.handleMessage side effects
-    private fun applyBolusProgress(data: SdkBolusProgressData) {
-        ap550Pump!!.bolusProgressLastTimeStamp = data.bolusProgressLastTimeStamp
-        if (data.percent == 100) {
-            ap550Pump!!.bolusStopped = data.bolusStopped
-            ap550Pump!!.bolusStopForced = data.bolusStopForced
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Delivered insulin so far: ${data.deliveredInsulin}, progress:${data.percent}")
-        // Core owns the progress state (percent + status text); the driver only reports delivered insulin.
-        bolusProgressData.updateProgress(PumpInsulin(data.deliveredInsulin))
-    }
-
-    // The old MsgBolusStop.handleMessage side effects
-    private fun applyBolusStop() {
-        // 仅置位 bolusStopped 让主循环退出，不再把进度强行推到 100%。
-        //
-        // 背景：泵上手动停止 CMD_MEALINS_STOP 到来时，bolusStopForced=false（该标志
-        // 只在 AAPS 主动按停止键或通信超时时置 true）。旧代码走 updateProgress(100)
-        // 分支，BolusProgressData.updateProgress(percent) 会按"总量 × percent%"反推
-        // delivered → 把真实输注量（例如 0.25 U）伪造成整量（1.0 U），导致
-        // deliverTreatment() 的 abs(requested - delivered) < bolusStep 判断为 true →
-        // success=true → CommandBolus 走 completeAndAutoClear（而非 clear），
-        // WizardBolusExecutor 的 BOLUS_DELIVERY_FAILED 告警永远不会触发，数据库
-        // IOB 也按整量记录。
-        //
-        // 移除后：delivered 由最后一条 CMD_PUMP_THIS_REMAINDER_MEAL_INS 进度帧的
-        // applyBolusProgress() 写入，deliverTreatment() 读到真实值后判 success=false，
-        // CommandBolus.clear() 立刻清空 UI 并触发告警。
-        //
-        // AAPS 主动按停止键的场景（bolusStopForced=true）本来就跳过这个分支，
-        // 不受影响；泵正常完成时 percent 会自然递增到 100，updateProgress(100)
-        // 是幂等操作，同样不受影响。
-        ap550Pump!!.bolusStopped = true
-    }
-
-    // The old MsgBolusStart.handleMessage side effects
-    private fun applyBolusStart(data: BolusStartData) {
-        val errorCode = data.errorCode
-        if (errorCode != 0) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Messsage response: $errorCode FAILED!!")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_bolus_error_reason, rh!!.gs(connectUtil.errorCode2StringRes(errorCode, 1))))
-        } else {
-            if (data.injectingErrorCode != null) {
-                ap550Pump!!.injectingErrorCode = data.injectingErrorCode!!
-            }
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Messsage response: $errorCode OK")
-            rxBus!!.send(EventBolusStart(true))   // bolus delivery started
-            data.lastBolusStartTimestamp?.let { ap550Pump!!.lastBolusStartTimestamp = it }
-        }
-        ap550Pump!!.bolusStartErrorCode = errorCode
-    }
-
-    // The old MsgBolusStartWithSpeed.handleMessage side effects
-    private fun applyBolusStartWithSpeed(errorCode: Int) {
-        if (errorCode != 0) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Messsage response: $errorCode FAILED!!")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Messsage response: $errorCode OK")
-        }
-        ap550Pump!!.bolusStartErrorCode = errorCode
-    }
-
-    // The old MsgBolusPumpSendSyn.handleMessage side effects
-    private fun applyBolusPumpSendSyn(data: BolusPumpSendSynData) {
-        ap550Pump!!.lastBolusTime = data.lastBolusTime
-        ap550Pump!!.lastBolusAmount = data.lastBolusAmount
-        rxBus!!.send(EventBolusChange())
-        rxBus!!.send(EventHypoglycemiaAlertCheck())   // after the pump finishes a bolus, trigger the hypoglycemia risk check; it must run before the bolus data is stored
-        if (data.lastBolusAmount > 0) {
-            // Compatibility for syncing a bolus finished on the pump:
-            // (1) DCN18 and above: pull it from the pump
-            // (2) Below DCN18: keep the old approach and store it directly (risk of duplicate bolus)
-            if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
-                aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18 pump, pumpVersionString=${ap550Pump!!.pumpVersionString}")
-                // Get the pump bolus by sending the pull-bolus command
-                ap550PumpPlugin!!.getBolusRecord()
-            } else {
-                runBlocking {
-                    pumpSync.syncBolusWithPumpId(
-                        data.lastBolusTime,
-                        PumpInsulin(data.lastBolusAmount),
-                        BS.Type.NORMAL,
-                        data.lastBolusTime,
-                        PumpType.AP550S,
-                        ap550Pump!!.serialNumber
-                    )
-                }
-            }
-        }
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "ap550Pump.lastBolusAmount = ${ap550Pump!!.lastBolusAmount}")
-    }
-
-    // The old MsgBumpLog.handleMessage side effects (log parsing/printing is done SDK-side)
-    private fun applyBumpLog(data: PumpLogData?) {
-        if (data == null) return
-        if (data.packageSum <= 0) {
-            if (data.logType == 1) {
-                aapsLogger!!.debug(LTag.PUMPCOMM, "No basal log, getting other logs")
-                rxBus!!.send(EventGetOtherLog(0))
-            }
-        } else {
-            if (data.logType == 0) {
-                ap550Pump!!.otherIndex = data.lastIndex
-            } else {
-                ap550Pump!!.basicIndex = data.lastIndex
-            }
-            if (data.packageSum == data.packageNum && data.logType == 1) {
-                aapsLogger!!.debug(LTag.PUMPCOMM, "Basal log fully received, getting other logs")
-                rxBus!!.send(EventGetOtherLog(0))
-            }
-        }
-    }
-
-    // The old MsgGetBolusTempbasalLog.handleMessage side effects (this command is currently unused)
-    private fun applyGetBolusTempbasalLog(data: PumpLogData?) {
-        if (data == null) return
-        if (data.packageSum <= 0) {
-            if (data.logType == 1) {
-                aapsLogger!!.debug(LTag.PUMPCOMM, "No bolus log, getting temp basal logs")
-                rxBus!!.send(EventGetOtherLog(2))
-            }
-        } else {
-            if (data.logType == 1) {
-                ap550Pump!!.bolusIndex = data.lastIndex
-            } else {
-                ap550Pump!!.tempBasalIndex = data.lastIndex
-            }
-            if (data.packageSum == data.packageNum && data.logType == 1) {
-                aapsLogger!!.debug(LTag.PUMPCOMM, "Bolus log fully received, getting temp basal logs")
-                rxBus!!.send(EventGetOtherLog(2))
-            }
-        }
-    }
-
-    // The old MsgGetLogIndex.handleMessage side effects
-    private fun applyGetLogIndex(data: LogIndexData?) {
-        if (data == null) return
-        preferences.put(Ap550BooleanNonKey.IsGetLogIndex, true)
-        ap550Pump!!.otherIndex = data.otherIndex
-        ap550Pump!!.basicIndex = data.basicIndex
-    }
-
-    // The old MsgGetBolusTempbasalLogIndex.handleMessage side effects
-    private fun applyGetBolusTempbasalLogIndex(data: BolusTempbasalLogIndexData?) {
-        if (data == null) return
-        preferences.put(Ap550BooleanNonKey.IsGetBolusTempbasalLogIndex, true)
-        ap550Pump!!.tempBasalIndex = data.tempBasalIndex
-        ap550Pump!!.bolusIndex = data.bolusIndex
-    }
-
-    // The old MsgGetBumpBasal.handleMessage side effects
-    private fun applyGetBumpBasal(rates: DoubleArray) {
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Received the reply with the pump basal rates")
-        // Adjusted for insulin concentration so it can be compared with the raw pump rates below.
-        val runningProfile = runBlocking { profileFunction!!.getProfile() }?.toPump()
-        if (runningProfile != null) {
-            for (index in 0 until 48) {
-                val rate = rates[index]
-                val profilerate = runningProfile.getBasalTimeFromMidnight(index / 2 * 60 * 60)
-                if (abs(rate - profilerate) > ap550PumpPlugin!!.pumpDescription.basalStep) {
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "Basal rate mismatch: pump: $rate profile: $profilerate")
-                    preferences.put(Ap550BooleanNonKey.IsBasalSame, false)
-                    break
-                }
-                aapsLogger!!.debug(LTag.PUMPCOMM, "Basal rate match: pump: $rate profile: $profilerate")
-            }
-        }
-    }
-
-    // The old MsgCfgChangeIndexSync.handleMessage side effects
-    private fun applyCfgChangeIndexSync(index: Int?) {
-        if (index == null) return
-        if (ap550Pump!!.pumpIsFirstBindForCfgChangeRecord == true) {
-            ap550Pump!!.pumpIsFirstBindForCfgChangeRecord = false
-            preferences.put(Ap550IntNonKey.PumpConfigChangeRecordIndex, index)
-            aapsLogger!!.debug(LTag.PUMPCOMM, "pump is firstly bind, reset the CFG Change index in SP ${preferences.get(Ap550IntNonKey.PumpConfigChangeRecordIndex)}")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "AAPS receive cfg change index, in SP = ${preferences.get(Ap550IntNonKey.PumpConfigChangeRecordIndex)}, Pump index = $index")
-            // Not the first pairing: compare the index stored in SP with the one reported by
-            // the pump; if the SP one is smaller, the history records must be synced
-            if (preferences.get(Ap550IntNonKey.PumpConfigChangeRecordIndex) < index) {
-                rxBus!!.send(EventGetCfgChangeRecord(preferences.get(Ap550IntNonKey.PumpConfigChangeRecordIndex)))
-            }
-        }
-    }
-
-    // The old MsgCfgChangeRecordSync.handleMessage side effects
-    private fun applyCfgChangeRecordSync(data: CfgChangeRecordData?) {
-        if (data == null) return
-        if (data.flag == 0x00) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "config change record sync over")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "config change record[${data.index}]: ${dateUtil!!.dateAndTimeString(data.time)} flag:${data.flag} res:${data.res} value:${data.value}")
-            // Update the reset/prime history record index
-            ap550Pump!!.cfgchangeIndex = data.index + 1
-            preferences.put(Ap550IntNonKey.PumpConfigChangeRecordIndex, data.index + 1)
-            if (data.flag == 25 || data.flag == 17 || data.flag == 28) {
-                val notes = when (data.flag) {
-                    17 -> "PUMP"
-                    25 -> "OTHER"
-                    28 -> "AAPS"
-                    else -> "UNKNOWN"
-                }
-                if (data.res == 0) {
-                    // Suspend delivery
-                    pumpSyncInsert(
-                        timestamp = data.time,
-                        type = TE.Type.PUMP_SUSPENDED,
-                        note = notes,
-                        pumpId = null,
-                        pumpType = PumpType.AP550S,
-                        pumpSerial = ap550Pump!!.serialNumber
-                    )
-                } else if (data.res == 1) {
-                    // Resume delivery
-                    pumpSyncInsert(
-                        timestamp = data.time,
-                        type = TE.Type.PUMP_RESUMED,
-                        note = notes,
-                        pumpId = null,
-                        pumpType = PumpType.AP550S,
-                        pumpSerial = ap550Pump!!.serialNumber
-                    )
-                }
-                aapsLogger!!.debug(LTag.PUMPCOMM, "Pump delivery state, state = ${if (data.res == 0) "suspended" else "resumed"}, note = $notes")
-            }
-        }
-    }
-
-    // The old MsgResetVentRecordIndexSync.handleMessage side effects
-    private fun applyResetVentRecordIndexSync(index: Int?) {
-        if (index == null) return
-        if (ap550Pump!!.pumpIsFirstBindForVentResetRecord == true) {
-            ap550Pump!!.pumpIsFirstBindForVentResetRecord = false
-            preferences.put(Ap550IntNonKey.PumpResetAndVentRecordIndex, index)
-            aapsLogger!!.debug(LTag.PUMPCOMM, "pump is firstly bind, reset the Vent Reset index in SP ${preferences.get(Ap550IntNonKey.PumpResetAndVentRecordIndex)}")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "AAPS receive vent reset index, in SP = ${preferences.get(Ap550IntNonKey.PumpResetAndVentRecordIndex)}, Pump index = $index")
-            // Not the first pairing: compare the index stored in SP with the one reported by
-            // the pump; if the SP one is smaller, the history records must be synced
-            if (preferences.get(Ap550IntNonKey.PumpResetAndVentRecordIndex) < index) {
-                rxBus!!.send(EventGetResetVentRecord(preferences.get(Ap550IntNonKey.PumpResetAndVentRecordIndex)))
-            }
-        }
-    }
-
-    // The old MsgResetVentRecordSync.handleMessage side effects
-    private fun applyResetVentRecordSync(data: VentRecordData?) {
-        if (data == null) return
-        if (data.type == 0x00) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "record sync over")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "reset vent record[${data.index}]: ${dateUtil!!.dateAndTimeString(data.time)} type:${data.type} value:${data.value}")
-            // Update the reset/prime history record index
-            ap550Pump!!.ventIndex = data.index + 1
-            preferences.put(Ap550IntNonKey.PumpResetAndVentRecordIndex, data.index + 1)
-            // Add the reset/prime history record entry to the care records
-            val notes = when (data.type) {
-                0x07 -> rh!!.gs(R.string.pump_fixed_vent_record, data.value / 10.0)
-                0x08 -> rh!!.gs(R.string.pump_reset_vent_record)
-                0x0D -> rh!!.gs(R.string.pump_vent_without_reset_record)
-                else -> ""
-            }
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Prime, time: ${dateUtil!!.dateAndTimeAndSecondsString(data.time)}, note: $notes")
-            pumpSyncInsert(
-                timestamp = data.time,
-                type = TE.Type.PUMP_VENT,
-                note = notes,
-                pumpId = if (data.type == 0x07) data.value.toLong() else null,  // for a fixed amount prime, pass the primed value through pumpId
-                pumpType = PumpType.AP550S,
-                pumpSerial = ap550Pump!!.serialNumber
-            )
-        }
-    }
-
-    // The old MsgCheckValue.handleMessage side effects
-    private fun applyCheckValue(data: CheckValueData) {
-        ap550Pump!!.isNewPump = true
-        aapsLogger!!.debug(LTag.PUMPCOMM, "New firmware confirmed")
-        ap550Pump!!.hwModel = data.hwModel
-        ap550Pump!!.protocol = data.protocol
-        ap550Pump!!.productCode = data.productCode
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Model: " + String.format("%02X ", ap550Pump!!.hwModel))
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Protocol: " + String.format("%02X ", ap550Pump!!.protocol))
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Product Code: " + String.format("%02X ", ap550Pump!!.productCode))
-    }
-
-    // The old MsgConnectAuthTimeOut.handleMessage side effects
-    private fun applyConnectAuthTimeOut(result: Int) {
-        aapsLogger!!.debug(LTag.PUMPCOMM, "MsgConnectAuthTimeOut")
-        if (result == 3) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Bluetooth wait timeout")
-            // The scan screen was removed in the Compose rewrite; keep the action string so a future
-            // pairing UI can still listen for the timeout.
-            val intent = Intent(BLUETOOTH_INTENT_ACTION_CONNECT_TIME_OUT)
-            LocalBroadcastManager.getInstance(context!!).sendBroadcast(intent)
-        }
-    }
-
-    // The old MsgError.handleMessage side effects
-    private fun applyError(data: ErrorData) {
-        ap550Pump!!.bolusProgressLastTimeStamp = data.bolusProgressLastTimeStamp
-        var errorString = ""
-        when (data.errorCode) {
-            1 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_04) // battery empty
-            2 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_03) // motor error
-            3 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_05) // insulin empty
-            4 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_06) // occlusion
-            5 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_07) // reservoir empty
-            6 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_08) // tube detached
-            7 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_10) // battery low
-            8 -> errorString = rh!!.gs(R.string.deliver_treatment_error_code_11) // insulin low
-        }
-        data.injectingErrorCode?.let { ap550Pump!!.injectingErrorCode = it }
-        if (data.bolusStopped) { // bolus delivering stopped
-            ap550Pump!!.bolusStopped = true
-            // Show the pump error in the running bolus dialog; percent and delivered stay as reported.
-            bolusProgressData.updateProgress(
-                bolusProgressData.state.value?.percent ?: 0,
-                TextRef.Literal(errorString),
-                bolusProgressData.state.value?.delivered ?: PumpInsulin(0.0)
-            )
-        }
-        ap550Pump!!.scanStatusRecord(errorString)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Error detected: $errorString")
-        // nsUpload.uploadError(errorString)
-        if (ap550Pump!!.pumpVersionCode1 == 0 || ap550Pump!!.pumpVersionCode1 == 21) {   // only DCN15 sends it as a generic alarm
-            runBlocking { pumpSync.insertAnnouncement(errorString, null, ap550Pump!!.pumpType(), ap550Pump!!.serialNumber) }
-        }
-    }
-
-    // The old MsgErrorArray.handleMessage side effects
-    private fun applyErrorArray(data: ErrorArrayData) {
-        // Review fix (leak-medium): the old alarmHex log line was removed -
-        // ErrorArrayData.alarmHex is gone, that info stays in the SDK encrypted log
-        // nsUpload.uploadError(errorString)
-        if (ap550Pump!!.pumpVersionCode1 >= 22) {   // DCN16 and above forward the alarms
-            // Task 17 plaintext frame cleanup: forward only the decoded alarm codes
-            // (the old implementation forwarded the whole plaintext frame as a ByteArray)
-            rxBus!!.send(EventAlarmListToXiaozhi(data.alarmCodes))
-            // The pump has an alarm; check whether the code list needs to be reset
-            // (the reset logic is computed by the SDK from the raw bytes; kept as is when no match)
-            if (data.injectingErrorCode != ap550Pump!!.injectingErrorCode) {
-                aapsLogger!!.debug(LTag.PUMPCOMM, "pump alarm code: ${ap550Pump!!.injectingErrorCode}")
-                ap550Pump!!.injectingErrorCode = data.injectingErrorCode
-            }
-        }
-        if (ap550Pump!!.pumpVersionCode1 >= 24) { // DCN20 reports live pipe pressure and occlusion pressure
-            aapsLogger!!.debug(LTag.PUMPCOMM, "current pump pipe pressure: ${data.pipePressure} mV, pump block pressure: ${data.blockPressure} mV")
-        }
-    }
-
-    // The old MsgHistoryAll.handleMessage side effects (history records go to the database; shared by all history subclasses)
-    private fun applyHistoryRecord(data: HistoryRecordData?) {
-        if (data == null) return
-        ap550HistoryRecordDao.createOrUpdate(
-            Ap550HistoryRecord(
-                timestamp = data.timestamp,
-                code = data.code,
-                value = data.value,
-                bolusType = data.bolusType,
-                stringValue = data.stringValue,
-                duration = data.duration,
-                dailyBasal = data.dailyBasal,
-                dailyBolus = data.dailyBolus,
-                alarm = data.alarm
-            )
-        )
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Ap550HistoryRecord: $data")
-        // The old rxBus.send(EventDanaRSyncStatus(...)) relied on the parse-time messageType
-        // text, which the POJO does not carry; registered as skipped in the SDK comments
-    }
-
-    // The old MsgHistoryDone.handleMessage side effects
-    private fun applyHistoryDone() {
-        ap550Pump!!.historyDoneReceived = true
-    }
-
-    // The old MsgHistoryAllDone.handleMessage side effects (0x41F1 was never registered in the
-    // hashtable and never sent; removed by Task 13b)
-
-    // The old MsgHistoryNewDone.handleMessage side effects
-    private fun applyHistoryNewDone() {
-        ap550Pump!!.historyDoneReceived = true
-    }
-
-    // The old MsgInitConnPairing.handleMessage side effects
-    private fun applyInitConnPairing(received: Boolean) {
-        ap550Pump!!.initPair = received
-    }
-
-    // The old MsgInitConnPairingCode.handleMessage side effects
-    private fun applyInitConnPairingCode(result: Int) {
-        if (result == 1) {
-            ap550Pump!!.paired = true
-            ap550Pump!!.pairCodeResult = result
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "pairing is success, time = " + ap550Pump!!.pairCodeResult)
-            scope.launch {
-                if (!commandQueue.statusInQueue()) {
-                    commandQueue.readStatus("pair success read status")
-                    aapsLogger!!.debug(LTag.PUMPBTCOMM, "pairing is success, need to read status")
-                } else {
-                    aapsLogger!!.debug(LTag.PUMPBTCOMM, "read status is in commandqueue, remove it")
-                    commandQueue.cancelReadStatus()
-                    commandQueue.readStatus("pair success read status")
-                    aapsLogger!!.debug(LTag.PUMPBTCOMM, "pairing is success, need to read status")
-                }
-            }
-            // Pump connected; dismiss the "connection failed" notification
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "MsgInitConnPairingCode - dismissing the \"connection failed\" notification")
-            notificationManager.dismiss(NotificationId.PUMP_UNREACHABLE)
-        } else if (result == 2) {
-            ap550Pump!!.paired = false
-            ap550Pump!!.pairCodeResult = result
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "pairing is failed, input pairing code error time = " + ap550Pump!!.pairCodeResult)
-        } else if (result == 3) {
-            ap550Pump!!.paired = false
-            ap550Pump!!.pairCodeResult = result
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "pairing is failed, input pairing code error time = " + ap550Pump!!.pairCodeResult)
-        } else {
-            ap550Pump!!.paired = false
-            ap550Pump!!.pairCodeResult = result
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "pairing is failed, input pairing code error time = " + ap550Pump!!.pairCodeResult + ", error is unknown")
-        }
-    }
-
-    // The old MsgInitConnStatusBasic.handleMessage side effects
-    private fun applyInitConnStatusBasic(data: InitConnStatusBasicData?) {
-        if (data == null) return
-        val tempPumpSuspended = ap550Pump!!.pumpSuspended
-        ap550Pump!!.pumpSuspended = data.pumpSuspended
-        ap550Pump!!.isEasyModeEnabled = data.isEasyModeEnabled
-        ap550Pump!!.password = data.password
-        aapsLogger!!.debug(LTag.PUMPCOMM, "isStatusSuspendOn: " + ap550Pump!!.pumpSuspended)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "isUtilityEnable: ${data.isUtilityEnable}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is EasyUI Enabled: " + ap550Pump!!.isEasyModeEnabled)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "easyUIMode: ${data.easyUIMode}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump password: " + ap550Pump!!.password)
-        if (tempPumpSuspended != ap550Pump!!.pumpSuspended) {
-            val isAAPSStop = (System.currentTimeMillis() - ap550Pump!!.AAPSStopButtomTime <= 3000)
-            val isAAPSResume = (System.currentTimeMillis() - ap550Pump!!.AAPSResumeButtomTime <= 3000)
-            aapsLogger!!.debug(LTag.PUMPCOMM, "AAPSStopButtomTime: ${ap550Pump!!.AAPSStopButtomTime}" + " isAAPSStop: $isAAPSStop" + " AAPSResumeButtomTime: ${ap550Pump!!.AAPSResumeButtomTime}" + " isAAPSResume: $isAAPSResume")
-            if (ap550Pump!!.pumpVersionString == BEFORE_DCN18_VERSION_STRING || ap550Pump!!.pumpVersionString == "2300") {
-                if (ap550Pump!!.pumpSuspended && !isAAPSStop) {
-                    ap550Pump!!.pumpType().let {
-                        ap550Pump!!.serialNumber.let { it1 ->
-                            pumpSyncInsert(
-                                timestamp = dateUtil!!.now(),
-                                type = TE.Type.PUMP_SUSPENDED,
-                                note = "PUMP",
-                                pumpId = null,
-                                pumpType = it,
-                                pumpSerial = it1
-                            )
-                        }
-                    }
-                } else if (ap550Pump!!.pumpSuspended && isAAPSStop) {
-                    ap550Pump!!.pumpType().let {
-                        ap550Pump!!.serialNumber.let { it1 ->
-                            pumpSyncInsert(
-                                timestamp = dateUtil!!.now(),
-                                type = TE.Type.PUMP_SUSPENDED,
-                                note = "AAPS",
-                                pumpId = null,
-                                pumpType = it,
-                                pumpSerial = it1
-                            )
-                        }
-                    }
-                    ap550Pump!!.AAPSStopButtomTime = 0
-                } else if (!ap550Pump!!.pumpSuspended && !isAAPSResume) {
-                    ap550Pump!!.pumpType().let {
-                        ap550Pump!!.serialNumber.let { it1 ->
-                            pumpSyncInsert(
-                                timestamp = dateUtil!!.now(),
-                                type = TE.Type.PUMP_RESUMED,
-                                note = "PUMP",
-                                pumpId = null,
-                                pumpType = it,
-                                pumpSerial = it1
-                            )
-                        }
-                    }
-                } else if (!ap550Pump!!.pumpSuspended && isAAPSResume) {
-                    ap550Pump!!.pumpType().let {
-                        ap550Pump!!.serialNumber.let { it1 ->
-                            pumpSyncInsert(
-                                timestamp = dateUtil!!.now(),
-                                type = TE.Type.PUMP_RESUMED,
-                                note = "AAPS",
-                                pumpId = null,
-                                pumpType = it,
-                                pumpSerial = it1
-                            )
-                        }
-                    }
-                    ap550Pump!!.AAPSResumeButtomTime = 0
-                }
-            }
-            rxBus!!.send(EventPumpSuspendedChange(ap550Pump!!.pumpSuspended))
-            // The loop listens for EventPumpStatusChanged to reconcile the running mode at once
-            // (see LoopPlugin). Without it a suspend done on the pump itself would only reach the
-            // home screen at the next loop run, because no command ran that could send the event.
-            // CONNECTED with 0 seconds elapsed: the link is up, and it cannot be mistaken for a
-            // reconnect-in-progress notice.
-            rxBus!!.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTED))
-        }
-        if (ap550Pump!!.isEasyModeEnabled) {
-            notificationManager.post(NotificationId.EASY_MODE_ENABLED, rh!!.gs(R.string.danar_disableeasymode), NotificationLevel.URGENT)
-        } else {
-            notificationManager.dismiss(NotificationId.EASY_MODE_ENABLED)
-        }
-        if (!ap550Pump!!.isPasswordOK) {
-            notificationManager.post(NotificationId.WRONG_PUMP_PASSWORD, rh!!.gs(R.string.wrongpumppassword), NotificationLevel.URGENT)
-        } else {
-            notificationManager.dismiss(NotificationId.WRONG_PUMP_PASSWORD)
-        }
-    }
-
-    // The old MsgInitConnStatusBolus.handleMessage side effects
-    private fun applyInitConnStatusBolus(data: InitConnStatusBolusData?) {
-        if (data == null) return
-        ap550Pump!!.isExtendedBolusEnabled = data.isExtendedBolusEnabled
-        ap550Pump!!.bolusStep = data.bolusStep
-        ap550Pump!!.maxBolus = data.maxBolus
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is Extended bolus enabled: " + ap550Pump!!.isExtendedBolusEnabled)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Bolus increment: " + ap550Pump!!.bolusStep)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Bolus max: " + ap550Pump!!.maxBolus)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Delivery status: ${data.deliveryStatus}")
-        if (!ap550Pump!!.isExtendedBolusEnabled) {
-            notificationManager.post(NotificationId.EXTENDED_BOLUS_DISABLED, rh!!.gs(R.string.ap550_enableextendedbolus), NotificationLevel.URGENT)
-        } else {
-            notificationManager.dismiss(NotificationId.EXTENDED_BOLUS_DISABLED)
-        }
-        // This is last message of initial sequence
-        activePlugin.activePump.finishHandshaking()
-    }
-
-    // The old MsgInitConnStatusOption.handleMessage side effects (the notification and
-    // finishHandshaking also run when parsing fails)
-    private fun applyInitConnStatusOption(data: InitConnStatusOptionData?) {
-        if (data != null) {
-            ap550Pump!!.password = data.password
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Pump password: " + ap550Pump!!.password)
-        }
-        if (!ap550Pump!!.isPasswordOK) {
-            notificationManager.post(NotificationId.WRONG_PUMP_PASSWORD, rh!!.gs(R.string.wrongpumppassword), NotificationLevel.URGENT)
-        } else {
-            notificationManager.dismiss(NotificationId.WRONG_PUMP_PASSWORD)
-        }
-        // This is last message of initial sequence
-        activePlugin.activePump.finishHandshaking()
-    }
-
-    // The old MsgInitConnStatusTime.handleMessage side effects (null = length guard hit = wrong driver model branch)
-    private fun applyInitConnStatusTime(data: InitConnStatusTimeData?) {
-        if (data == null) {
-            notificationManager.post(NotificationId.WRONG_DRIVER, rh!!.gs(R.string.pumpdrivercorrected), NotificationLevel.NORMAL)
-            ap550PumpPlugin!!.disconnect("Wrong Model")
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Wrong model selected. Switching to export DanaR")
-            ap550PumpPlugin!!.setPluginEnabled(PluginType.PUMP, false)
-            ap550PumpPlugin!!.setPluginEnabled(PluginType.PUMP, true)
-            ap550Pump!!.reset() // mark not initialized
-            //If profile coming from pump, switch it as well
-            configBuilder.storeSettings("ChangingKoreanDanaDriver")
-            scope.launch { commandQueue.readStatus("PumpDriverChange") } // force new connection
-            return
-        }
-        ap550Pump!!.pumpVersionCode1 = data.versionCode1
-        ap550Pump!!.pumpVersionCode2 = data.versionCode2
-        if (ap550Pump!!.pumpVersionCode1 == 0 || ap550Pump!!.pumpVersionCode1 == 21) {
-            ap550PumpPlugin!!.pumpDescription.maxTempPercent = 200
-        } else if (ap550Pump!!.pumpVersionCode1 >= 22) {
-            ap550PumpPlugin!!.pumpDescription.maxTempPercent = 300
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump time: " + dateUtil!!.dateAndTimeString(data.time))
-        aapsLogger!!.debug(LTag.PUMPCOMM, "MsgInitConnStatusTime Version: ${ap550Pump!!.pumpVersionCode1}${ap550Pump!!.pumpVersionCode2}")
-    }
-
-    // The old MsgRemainingInsulin.handleMessage side effects
-    private fun applyRemainingInsulin(data: RemainingInsulinData?) {
-        if (data == null) return
-        // Pump version compatibility
-        if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Remaining insulin response: code = ${data.code}")
-            when (data.bolusTypeText) {
-                // This is a bolus
-                "NORMAL", "SMB", "PRIMING" -> {
-                    val bolusType = BS.Type.fromString(data.bolusTypeText)
-                    runBlocking {
-                        pumpSync.syncBolusWithPumpId(
-                            timestamp = data.time,
-                            amount = PumpInsulin(data.value),
-                            type = bolusType,      // tells a normal bolus from an SMB
-                            pumpId = data.time,          // the pump history timestamp is used as pumpId
-                            pumpType = PumpType.AP550S,
-                            pumpSerial = ap550Pump!!.serialNumber
-                        )
-                    }
-                    aapsLogger!!.debug(LTag.PUMPBTCOMM, "Remaining insulin(Bolus): " +
-                        "timeRaw = ${data.time}, " +
-                        "time = ${dateUtil!!.dateAndTimeAndSecondsString(data.time)}, " +
-                        "amount = ${data.value}, " +
-                        "bolusType = $bolusType, " +
-                        "bolusSource = ${data.sources}")
-                }
-                // This is an extended bolus
-                else -> {
-                    val durationMilli = data.durationMilli
-                    val extendedBolusInfo = "${data.sources}_${data.bolusTypeText}"
-                    runBlocking {
-                        pumpSync.syncExtendedBolusWithPumpId(
-                            timestamp = data.time - durationMilli,
-                            rate = PumpRate(data.value),
-                            duration = durationMilli + 1,   // add 1 ms; the EB data structure requires duration > 0
-                            isEmulatingTB = preferences.get(Ap550BooleanNonKey.UseExtended),
-                            pumpId = data.time - durationMilli,
-                            pumpType = PumpType.AP550S,
-                            pumpSerial = ap550Pump!!.serialNumber
-                        )
-                    }
-                    aapsLogger!!.debug(LTag.PUMPBTCOMM, "Remaining insulin(ExtendedBolus): " +
-                        "timeRaw = ${data.time}, " +
-                        "time = ${dateUtil!!.dateAndTimeAndSecondsString(data.time)}, " +
-                        "amount = ${data.value}, " +
-                        "extendedBolusInfo = $extendedBolusInfo")
-                }
-            }
-        } else {
-            runBlocking {
-                pumpSync.syncBolusWithPumpId(
-                    data.time,
-                    PumpInsulin(data.value),
-                    BS.Type.NORMAL,
-                    dateUtil!!.now(), // versions before DCN18 keep the AAPS timestamp for now
-                    PumpType.AP550S,
-                    ap550Pump!!.serialNumber
-                )
-            }
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Remaining insulin: timeRaw = ${data.time}, time = ${dateUtil!!.dateAndTimeAndSecondsString(data.time)}, amount = ${data.value}")
-        }
-    }
-
-    // The old MsgSetBasalProfile.handleMessage side effects (the original rxBus notification was
-    // already commented out; not migrated)
-    private fun applySetBasalProfile(result: Int) {
-        if (result != 1) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set basal profile result: $result FAILED!!!")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set basal profile result: $result")
-        }
-    }
-
-    // The old MsgSetExtendedBolusStart.handleMessage side effects
-    private fun applySetExtendedBolusStart(result: Int) {
-        if (result != 0) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set extended bolus start result: $result FAILED!!!")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_extended_bolus_error_reason, rh!!.gs(connectUtil.errorCode2StringRes(result, 3))))
-        } else {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set extended bolus start result: $result")
-        }
-        ap550Pump!!.extendedBolusStartErrorCode = result
-    }
-
-    // The old MsgSetExtendedBolusStop.handleMessage side effects
-    private fun applySetExtendedBolusStop(result: Int) {
-        if (result == 1) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set extended bolus stop result: $result")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_extended_bolus_stopped_by_aaps))
-        } else if (result == 2) {
-            // Fire and forget, same reason as in applyStatusTempBasal above.
-            scope.launch { commandQueue.cancelExtended() }
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set extended bolus stop result: $result")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_extended_bolus_stopped_by_pump))
-        } else {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set extended bolus stop result: $result FAILED!!!")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_extended_bolus_stop_failed))
-        }
-    }
-
-    // The old MsgSetSingleBasalProfile.handleMessage side effects
-    private fun applySetSingleBasalProfile(result: Int) {
-        if (result != 0) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set basal profile result: $result FAILED!!!")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set basal profile result: $result")
-            // The write went through: the pump now has the profile AAPS wants. Only a successful
-            // write clears the mismatch flag, never a pump read, so it cannot be cleared by a pump
-            // that merely reports "no mismatch" because it never had the profile.
-            preferences.put(Ap550BooleanNonKey.BasalProfileMismatch, false)
-            notificationManager.post(NotificationId.PROFILE_SET_OK, rh!!.gs(app.aaps.core.ui.R.string.profile_set_ok), NotificationLevel.INFO, validMinutes = 60)
-            rxBus!!.send(EventBumpProfileSetOk())
-            rxBus!!.send(EventCurrentBasalChange())
-        }
-    }
-
-    // The old MsgSetTempBasalStart.handleMessage side effects
-    private fun applySetTempBasalStart(result: Int) {
-        if (result != 0) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set temp basal start result: $result FAILED!!!")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_temp_basal_error_reason, rh!!.gs(connectUtil.errorCode2StringRes(result, 2))))
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set temp basal start result: $result")
-        }
-        ap550Pump!!.basalStartErrorCode = result
-    }
-
-    // The old MsgSetTempBasalStop.handleMessage side effects
-    private fun applySetTempBasalStop(result: Int) {
-        if (result == 1) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set temp basal stop result: $result")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_temp_basal_stopped_by_aaps))
-        } else if (result == 2) {
-            // Fire and forget, same reason as in applyStatusTempBasal above. Blocking this thread
-            // delayed the CMD_PUMP_TEMP_BASAL_ABS status push until after CommandCancelTempBasal
-            // had read isTempBasalInProgress, so the stop never reached the treatments database.
-            scope.launch { commandQueue.cancelTempBasal(true) }
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_temp_basal_stopped_by_pump))
-        } else {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Set temp basal stop result: $result FAILED!!!")
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.ap550_temp_basal_stop_failed))
-        }
-    }
-
-    // The old MsgSetTempBasalAbsoluteStart.handleMessage side effects
-    private fun applySetTempBasalAbsoluteStart(result: Int) {
-        if (result != 0) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set temp basal start result: $result FAILED!!!")
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Set temp basal start result: $result")
-        }
-        ap550Pump!!.basalStartErrorCode = result
-    }
-
-    // The old MsgSetTime.handleMessage side effects
-    private fun applySetTime(result: Int) {
-        if (result != 0) {
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.time_update))
-        } else {
-            ap550Pump!!.scanStatusRecord(rh!!.gs(R.string.time_update_success))
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Result of setting time: $result")
-    }
-
-    // The old MsgSettingBasal.handleMessage side effects
-    private fun applySettingBasal(data: SettingBasalData) {
-        ap550Pump!!.pumpProfiles = data.pumpProfiles
-        aapsLogger.debug(LTag.PUMP, "data.pumpProfiles: ${data.pumpProfiles.contentDeepToString()}")
-        ap550Pump!!.currentBasal = data.currentBasal
-        if (data.flag == 1) {     // the AAPS and pump basal rates do not match
-            // The pump tells us its profile no longer matches. Remember it, so the next profile
-            // set is not skipped by isThisProfileSet even if the cached profile still looks equal.
-            preferences.put(Ap550BooleanNonKey.BasalProfileMismatch, true)
-            aapsLogger!!.debug(LTag.PUMP, "Test_Basal_Setting: flag=${data.flag}, currentBasal=${data.currentBasal}, basal=${ap550Pump!!.currentBasal}")
-            val basalProfileErrorString = context!!.getString(R.string.profile_basal_dismatch, data.currentBasal)
-            notificationManager.post(NotificationId.FAILED_UPDATE_PROFILE, basalProfileErrorString, NotificationLevel.URGENT)
-            // ToastUtils.errorToast(context, basalProfileErrorString)
-            runBlocking { pumpSync.insertAnnouncement(basalProfileErrorString, null, ap550Pump!!.pumpType(), ap550Pump!!.serialNumber) }
-        } else {
-            aapsLogger!!.debug(LTag.PUMP, "Test_Basal_Setting: flag=${data.flag}, currentBasal=${data.currentBasal}, basal=${ap550Pump!!.currentBasal}")
-            notificationManager.dismiss(NotificationId.FAILED_UPDATE_PROFILE)
-        }
-        for (index in 0..23)
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Basal " + String.format(Locale.ENGLISH, "%02d", index) + "h: " + ap550Pump!!.pumpProfiles!![ap550Pump!!.activeProfile][index])
-    }
-
-    // The old MsgSettingBasalProfileAll.handleMessage side effects
-    private fun applySettingBasalProfileAll(data: SettingBasalProfileAllData) {
-        ap550Pump!!.pumpProfiles = data.pumpProfiles
-        if (ap550Pump!!.basal48Enable) {
-            for (profile in 0..3) {
-                for (index in 0..23) {
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "Basal profile " + profile + ": " + String.format(Locale.ENGLISH, "%02d", index) + "h: " + ap550Pump!!.pumpProfiles!![profile][index])
-                }
-            }
-        } else {
-            for (profile in 0..3) {
-                for (index in 0..47) {
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "Basal profile " + profile + ": " + String.format(Locale.ENGLISH, "%02d", index / 2) +
-                        ":" + String.format(Locale.ENGLISH, "%02d", index % 2 * 30) + " : " +
-                        ap550Pump!!.pumpProfiles!![profile][index])
-                }
-            }
-        }
-    }
-
-    // The old MsgSettingGlucose.handleMessage side effects
-    private fun applySettingGlucose(data: SettingGlucoseData) {
-        ap550Pump!!.units = data.units
-        ap550Pump!!.easyBasalMode = data.easyBasalMode
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump units: " + if (ap550Pump!!.units == AP550Pump.UNITS_MGDL) "MGDL" else "MMOL")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Easy basal mode: " + ap550Pump!!.easyBasalMode)
-    }
-
-    // The old MsgSettingMaxValues.handleMessage side effects
-    private fun applySettingMaxValues(data: SettingMaxValuesData) {
-        ap550Pump!!.maxBolus = data.maxBolus
-        ap550Pump!!.maxBasal = data.maxBasal
-        ap550Pump!!.maxDailyTotalUnits = data.maxDailyTotalUnits
-        rxBus!!.send(EventMaxValue())
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Max bolus: " + ap550Pump!!.maxBolus)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Max basal: " + ap550Pump!!.maxBasal)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Total daily max units: " + ap550Pump!!.maxDailyTotalUnits)
-    }
-
-    // The old MsgSettingMeal.handleMessage side effects
-    private fun applySettingMeal(data: SettingMealData) {
-        ap550Pump!!.basalStep = data.basalStep
-        ap550Pump!!.bolusStep = data.bolusStep
-        ap550Pump!!.isConfigUD = data.isConfigUD
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Basal step: " + ap550Pump!!.basalStep)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Bolus step: " + ap550Pump!!.bolusStep)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Bolus enabled: ${data.bolusEnabled}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Melody time: ${data.melodyTime}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Block time: ${data.blockTime}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is Config U/d: " + ap550Pump!!.isConfigUD)
-        if (ap550Pump!!.isConfigUD) {
-            notificationManager.post(NotificationId.UD_MODE_ENABLED, rh!!.gs(R.string.ap550_switch_touch_mode), NotificationLevel.URGENT)
-        } else {
-            notificationManager.dismiss(NotificationId.UD_MODE_ENABLED)
-        }
-    }
-
-    // The old MsgSettingProfileRatios.handleMessage side effects
-    private fun applySettingProfileRatios(data: SettingProfileRatiosData) {
-        ap550Pump!!.currentCIR = data.currentCIR
-        ap550Pump!!.currentCF = data.currentCF
-        ap550Pump!!.currentAI = data.currentAI
-        ap550Pump!!.currentTargetLow = data.currentTargetLow
-        ap550Pump!!.currentTargetHigh = data.currentTargetHigh
-        ap550Pump!!.currentDia = data.currentDia
-        ap550Pump!!.currentAIDR = data.currentAIDR
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump units (saved): " + if (ap550Pump!!.units == AP550Pump.UNITS_MGDL) "MGDL" else "MMOL")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump CIR: " + ap550Pump!!.currentCIR)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump CF: " + ap550Pump!!.currentCF)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump AI: " + ap550Pump!!.currentAI)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump target low: " + ap550Pump!!.currentTargetLow)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump target high: " + ap550Pump!!.currentTargetHigh)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump target DIA: " + ap550Pump!!.currentDia)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump AIDR: " + ap550Pump!!.currentAIDR)
-    }
-
-    // The old MsgSettingProfileRatiosAll.handleMessage side effects
-    private fun applySettingProfileRatiosAll(data: SettingProfileRatiosAllData) {
-        ap550Pump!!.morningCIR = data.morningCIR
-        ap550Pump!!.morningCF = data.morningCF
-        ap550Pump!!.afternoonCIR = data.afternoonCIR
-        ap550Pump!!.afternoonCF = data.afternoonCF
-        ap550Pump!!.eveningCIR = data.eveningCIR
-        ap550Pump!!.eveningCF = data.eveningCF
-        ap550Pump!!.nightCIR = data.nightCIR
-        ap550Pump!!.nightCF = data.nightCF
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump units: " + if (ap550Pump!!.units == AP550Pump.UNITS_MGDL) "MGDL" else "MMOL")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump morning CIR: " + ap550Pump!!.morningCIR)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump morning CF: " + ap550Pump!!.morningCF)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump afternoon CIR: " + ap550Pump!!.afternoonCIR)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump afternoon CF: " + ap550Pump!!.afternoonCF)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump evening CIR: " + ap550Pump!!.eveningCIR)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump evening CF: " + ap550Pump!!.eveningCF)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump night CIR: " + ap550Pump!!.nightCIR)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump night CF: " + ap550Pump!!.nightCF)
-    }
-
-    // The old MsgSettingPumpTime.handleMessage side effects (the resetPumpTime timeout path of
-    // handleMessageNotReceived is handled by Task 13b)
-    private fun applySettingPumpTime(time: Long) {
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump time: " + dateUtil!!.dateAndTimeString(time) + " Phone time: " + java.util.Date())
-        ap550Pump!!.setPumpTime(time)
-    }
-
-    // The old MsgSettingShippingInfo.handleMessage side effects
-    private fun applySettingShippingInfo(data: SettingShippingInfoData) {
-        // ap550Pump!!.serialNumber = data.serialNumber
-        ap550Pump!!.serialNumber = ap550Pump!!.sn_for_pair
-        ap550Pump!!.shippingDate = data.shippingDate
-        ap550Pump!!.shippingCountry = data.shippingCountry
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Serial number: " + ap550Pump!!.serialNumber)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Shipping date: " + ap550Pump!!.shippingDate)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Shipping country: " + ap550Pump!!.shippingCountry)
-    }
-
-    // The old MsgSettingActiveProfile.handleMessage side effects.
-    // Registered deviation: the old implementation had the parse line commented out and
-    // hardcoded ap550Pump.activeProfile = 0;
-    // here the parsed SDK value is written instead (whether to restore the hardcoded 0 is
-    // left for later verification).
-    private fun applySettingActiveProfile(profile: Int) {
-        ap550Pump!!.activeProfile = profile
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Active profile number: $profile")
-    }
-
-    // The old MsgSettingUserOptions.handleMessage side effects
-    private fun applySettingUserOptions(data: SettingUserOptionsData) {
-        ap550Pump!!.userOptionsFrompump = data.raw // saving pumpDataBytes to use it in MsgSetUserOptions
-        ap550Pump!!.timeDisplayType24 = data.timeDisplayType24
-        ap550Pump!!.buttonScrollOnOff = data.buttonScrollOnOff
-        ap550Pump!!.beepAndAlarm = data.beepAndAlarm
-        ap550Pump!!.lcdOnTimeSec = data.lcdOnTimeSec
-        ap550Pump!!.backlightOnTimeSec = data.backlightOnTimeSec
-        ap550Pump!!.selectedLanguage = data.selectedLanguage
-        ap550Pump!!.units = data.units
-        ap550Pump!!.shutdownHour = data.shutdownHour
-        ap550Pump!!.lowReservoirRate = data.lowReservoirRate
-        aapsLogger!!.debug(LTag.PUMPCOMM, "timeDisplayType24: " + ap550Pump!!.timeDisplayType24)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Button scroll: " + ap550Pump!!.buttonScrollOnOff)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "BeepAndAlarm: " + ap550Pump!!.beepAndAlarm)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "screen timeout: " + ap550Pump!!.lcdOnTimeSec)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "BackLight: " + ap550Pump!!.backlightOnTimeSec)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Selected language: " + ap550Pump!!.selectedLanguage)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Units: " + ap550Pump!!.units)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Shutdown: " + ap550Pump!!.shutdownHour)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Low reservoir: " + ap550Pump!!.lowReservoirRate)
-    }
-
-    // The old MsgStatus.handleMessage side effects
-    private fun applyStatus(data: StatusData) {
-        ap550Pump!!.dailyTotalUnits = data.dailyTotalUnits
-        ap550Pump!!.isExtendedInProgress = data.isExtendedInProgress
-        ap550Pump!!.extendedBolusMinutes = data.extendedBolusMinutes
-        ap550Pump!!.extendedBolusAmount = data.extendedBolusAmount
-        if (data.lastBolusAmount != 0.0) {
-            ap550Pump!!.lastBolusTime = data.lastBolusTime
-            ap550Pump!!.lastBolusAmount = data.lastBolusAmount
-        }
-        ap550Pump!!.iob = data.iob
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Daily total: " + ap550Pump!!.dailyTotalUnits)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is extended bolus running: " + ap550Pump!!.isExtendedInProgress)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Extended bolus min: " + ap550Pump!!.extendedBolusMinutes)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Extended bolus amount: " + ap550Pump!!.extendedBolusAmount)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Last bolus time: " + ap550Pump!!.lastBolusTime)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "ap550Pump.lastBolusAmount: " + ap550Pump!!.lastBolusAmount)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "IOB: " + ap550Pump!!.iob)
-        rxBus!!.send(EventLastBolus())
-    }
-
-    // The old MsgStatusBasic.handleMessage side effects
-    private fun applyStatusBasic(data: StatusBasicData) {
-        ap550Pump!!.dailyTotalUnits = data.dailyTotalUnits
-        ap550Pump!!.maxDailyTotalUnits = data.maxDailyTotalUnits
-        ap550Pump!!.reservoirRemainingUnits = data.reservoirRemainingUnits
-        ap550Pump!!.currentBasal = data.currentBasal
-        ap550Pump!!.batteryRemaining = data.batteryRemaining
-        rxBus!!.send(EventDosageChange())
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Daily total units: ${data.dailyTotalUnits}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Max daily total units: ${data.maxDailyTotalUnits}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Reservoir remaining units: ${data.reservoirRemainingUnits}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current basal: ${data.currentBasal}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Battery remaining: ${data.batteryRemaining}")
-    }
-
-    // The old MsgStatusBolusExtended.handleMessage side effects
-    private fun applyStatusBolusExtended(data: StatusBolusExtendedData) {
-        if (data.isExtendedInProgress && !isWithin3SecExtendedBolus(data.extendedBolusStart)) {
-            ap550Pump!!.extendedBolusDuration = data.extendedBolusDurationMs
-            ap550Pump!!.extendedBolusAmount = data.extendedBolusAmount
-            ap550Pump!!.extendedBolusStart = data.extendedBolusStart
-            ap550Pump!!.isExtendedInProgress = true
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "New extended bolus detected")
-        } else if (!data.isExtendedInProgress) {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus stopped. Previous state: ${ap550Pump!!.isExtendedInProgress}")
-            // The query found no extended bolus in progress; reset the data
-            ap550Pump!!.extendedBolusDuration = 0
-            ap550Pump!!.extendedBolusAmount = 0.0
-            ap550Pump!!.extendedBolusStart = 0
-            ap550Pump!!.isExtendedInProgress = false
-        } else {
-            aapsLogger!!.debug(LTag.PUMPBTCOMM, "No change in extended bolus. Current state: ${ap550Pump!!.isExtendedInProgress}")
-        }
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Is extended bolus running: ${data.isExtendedInProgress}")
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus min: ${data.extendedBolusMinutes}")
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus amount: ${data.extendedBolusAmount}")
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus so far in minutes: ${data.extendedBolusSoFarInMinutes}")
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus absolute rate: ${data.extendedBolusAbsoluteRate}")
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus start: " + dateUtil!!.dateAndTimeString(data.extendedBolusStart))
-        aapsLogger!!.debug(LTag.PUMPBTCOMM, "Extended bolus remaining minutes: ${data.extendedBolusRemainingMinutes}")
-    }
-
-    // because there is no fixed timestamp of start allow update of eb only if tbr start differs more
-    private fun isWithin3SecExtendedBolus(newStart: Long) = abs(newStart - ap550Pump!!.extendedBolusStart) < 3000
-
-    // The old MsgStatusProfile.handleMessage side effects (the MGDL branch does not write
-    // targetHigh/DIA; those keep their old values)
-    private fun applyStatusProfile(data: StatusProfileData) {
-        if (ap550Pump!!.units == AP550Pump.UNITS_MGDL) {
-            ap550Pump!!.currentCIR = data.currentCIR
-            ap550Pump!!.currentCF = data.currentCF
-            ap550Pump!!.currentAI = data.currentAI
-            ap550Pump!!.currentTargetLow = data.currentTargetLow
-        } else {
-            ap550Pump!!.currentCIR = data.currentCIR
-            ap550Pump!!.currentCF = data.currentCF
-            ap550Pump!!.currentAI = data.currentAI
-            ap550Pump!!.currentTargetLow = data.currentTargetLow
-            ap550Pump!!.currentTargetHigh = data.currentTargetHigh
-            ap550Pump!!.currentDia = data.currentDia
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Pump units (saved): " + if (ap550Pump!!.units == AP550Pump.UNITS_MGDL) "MGDL" else "MMOL")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump CIR: " + ap550Pump!!.currentCIR)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump CF: " + ap550Pump!!.currentCF)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump AI: " + ap550Pump!!.currentAI)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump target low: " + ap550Pump!!.currentTargetLow)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump target high: " + ap550Pump!!.currentTargetHigh)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump target DIA: " + ap550Pump!!.currentDia)
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current pump AIDR: " + ap550Pump!!.currentAIDR)
-    }
-
-    // The old MsgStatusPumpMute.handleMessage side effects
-    private fun applyStatusPumpMute(data: StatusPumpMuteData) {
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Received the reply with the pump mute and alarm state")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Mute state: ${data.pumpMute}" + " alarm type: ${data.pumpAlarmType}")
-        ap550Pump!!.pumpMuteStatus = data.pumpMuteStatus
-        // Send an event to update the UI
-        rxBus!!.send(EventAP550NewStatus())
-    }
-
-    // The old MsgStatusTempBasal.handleMessage side effects
-    private fun applyStatusTempBasal(data: StatusTempBasalData) {
-        // This means the temp basal is currently in percent mode
-        ap550PumpPlugin!!.pumpDescription.tempBasalStyle = PumpDescription.PERCENT
-        if (data.isTempBasalInProgress && !isWithin3SecTempBasal(data.tempBasalStart, data.tempBasalPercent, data.tempBasalTotalMin)) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Previous tempBasalStart = ${ap550Pump!!.tempBasalStart}")
-            ap550Pump!!.tempBasalStart = data.tempBasalStart
-            ap550Pump!!.tempBasalPercent = data.tempBasalPercent
-            ap550Pump!!.tempBasalDuration = data.tempBasalDurationMs
-            aapsLogger!!.debug(LTag.PUMPCOMM, "New temp basal detected")
-        } else if (!data.isTempBasalInProgress) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Temp basal stopped. Previous state: ${ap550Pump!!.isTempBasalInProgress}")
-            ap550Pump!!.isTempBasalInProgress = false
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "No change in temp basal. Current state: ${ap550Pump!!.isTempBasalInProgress}")
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Temp basal state - ap550Pump.tempBasalPercent = ${ap550Pump!!.tempBasalPercent}")
-        val profile = runBlocking { profileFunction!!.getProfile() } ?: return
-        var percent = constraintChecker.applyBasalPercentConstraints(    // constrain the temp basal
-            ConstraintObject<Int>(
-                ap550Pump!!.tempBasalPercent,
-                aapsLogger!!
-            ), profile
-        ).value()
-
-        // After the constraints are applied, restore the originally configured style
-        val sp550BasalIsPercent = preferences.get(Ap550BooleanNonKey.BasalIsPercent)
-        ap550PumpPlugin!!.pumpDescription.tempBasalStyle = if (sp550BasalIsPercent) PumpDescription.PERCENT else PumpDescription.ABSOLUTE
-
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Temp basal state - percentAfterConstraintChecker = $percent")
-        if (abs(percent - ap550Pump!!.tempBasalPercent) < 10) {     // the AAPS temp basal step is 10, the pump one is 5
-            percent = ap550Pump!!.tempBasalPercent
-        }
-        ap550Pump!!.tempBasalPercent = percent  // constrain the temp basal to avoid problems elsewhere
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Temp basal state - ap550Pump.tempBasalPercent = ${ap550Pump!!.tempBasalPercent}")
-
-        if (data.isManual == 1) {    // the temp basal was started on the pump
-            ap550Pump!!.isManual = 1
-            // Fire and forget. Never runBlocking here: this runs on the GATT receive callback
-            // thread, and a blocked receive thread cannot deliver the pump replies the command
-            // itself waits for (the old code queued the command and returned at once).
-            scope.launch { commandQueue.tempBasalPercent(percent, data.tempBasalTotalMin, true, profile, PumpSync.TemporaryBasalType.NORMAL) }
-        } else {                     // AAPS pulled the pump temp basal
-            ap550Pump!!.isManual = 0
-            if (ap550Pump!!.isTempBasalInProgress) {    // after reconnecting, the pump temp basal can be synced to AAPS
-                runBlocking {
-                    pumpSync.syncTemporaryBasalWithPumpId(
-                        ap550Pump!!.tempBasalStart,
-                        PumpRate(percent.toDouble()),
-                        ap550Pump!!.tempBasalDuration,
-                        false,
-                        PumpSync.TemporaryBasalType.NORMAL,
-                        ap550Pump!!.tempBasalStart,
-                        PumpType.AP550S,
-                        ap550Pump!!.serialNumber
-                    )
-                }
-            }
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is temp basal running: ${data.isTempBasalInProgress}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is APS temp basal running: ${data.isAPSTempBasalInProgress}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal percent: ${data.tempBasalPercent}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal remaining min: ${data.tempBasalRemainingMin}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal total min: ${data.tempBasalTotalMin}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal start: " + dateUtil!!.dateAndTimeString(data.tempBasalStart))
-    }
-
-    // The old MsgStatusTempBasal.isWithin3Sec (also backfills from persistenceLayer for
-    // deduplication when ap550Pump.tempBasalStart <= 0)
-    private fun isWithin3SecTempBasal(newStart: Long, parsedPercent: Int, parsedTotalMin: Int): Boolean {
-        if (ap550Pump!!.tempBasalStart <= 0) {
-            val lastestTempBasalTime = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }?.timestamp
-            if (lastestTempBasalTime != null) {
-                ap550Pump!!.tempBasalStart = lastestTempBasalTime
-                ap550Pump!!.tempBasalPercent = parsedPercent
-                ap550Pump!!.tempBasalDuration = T.mins(parsedTotalMin.toLong()).msecs()
-                return abs(newStart - lastestTempBasalTime) < 3000
-            } else {
-                return false
-            }
-        } else {
-            return abs(newStart - ap550Pump!!.tempBasalStart) < 3000
-        }
-    }
-
-    // The old MsgStatusTempBasalAbsolute.handleMessage side effects
-    private fun applyStatusTempBasalAbsolute(data: StatusTempBasalAbsoluteData) {
-        if (data.isTempBasalInProgress && !isWithin3SecTempBasalAbsolute(data.tempBasalStart)) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Previous tempBasalStart = ${ap550Pump!!.tempBasalStart}")
-            ap550Pump!!.tempBasalStart = data.tempBasalStart
-            ap550Pump!!.tempBasalAbsolute = data.tempBasalAbsolute
-            ap550Pump!!.tempBasalDuration = data.tempBasalDurationMs
-            // Reset tempBasalPercent: when a percent temp basal finishes and an absolute one is
-            // set, an unreset tempBasalPercent would make ap550Pump.temporaryBasalToString()
-            // report a wrong value
-            aapsLogger!!.debug(LTag.PUMPCOMM, "New temp basal detected")
-        } else if (!data.isTempBasalInProgress) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "Temp basal stopped. Previous state: ${ap550Pump!!.isTempBasalInProgress}")
-            ap550Pump!!.isTempBasalInProgress = false
-        } else {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "No change in temp basal. Current state: ${ap550Pump!!.isTempBasalInProgress}")
-        }
-        val profile = runBlocking { profileFunction!!.getProfile() } ?: return
-        // The absolute value constraint branch was already commented out in the old code; not migrated
-        if (data.isManual == 1) {
-            ap550Pump!!.isManual = 1
-            // Fire and forget, same reason as in applyStatusTempBasal above.
-            scope.launch { commandQueue.tempBasalAbsolute(ap550Pump!!.tempBasalAbsolute, data.tempBasalTotalMin, true, profile, PumpSync.TemporaryBasalType.NORMAL) }
-        } else {
-            ap550Pump!!.isManual = 0
-            if (ap550Pump!!.isTempBasalInProgress) {     // after reconnecting, a running pump temp basal can be synced to AAPS; only for one still running
-                runBlocking {
-                    pumpSync.syncTemporaryBasalWithPumpId(
-                        ap550Pump!!.tempBasalStart,
-                        PumpRate(ap550Pump!!.tempBasalAbsolute),
-                        ap550Pump!!.tempBasalDuration,
-                        true,
-                        PumpSync.TemporaryBasalType.NORMAL,
-                        ap550Pump!!.tempBasalStart,
-                        PumpType.AP550S,
-                        ap550Pump!!.serialNumber
-                    )
-                }
-            }
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is temp basal running: ${data.isTempBasalInProgress}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Is APS temp basal running: ${data.isAPSTempBasalInProgress}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal: ${data.tempBasalAbsolute}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal remaining min: ${data.tempBasalRemainingMin}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal total min: ${data.tempBasalTotalMin}")
-        aapsLogger!!.debug(LTag.PUMPCOMM, "Current temp basal start: " + dateUtil!!.dateAndTimeString(data.tempBasalStart))
-    }
-
-    // The old MsgStatusTempBasalAbsolute.isWithin3Sec (also backfills from persistenceLayer for
-    // deduplication when tempBasalStart <= 0)
-    private fun isWithin3SecTempBasalAbsolute(newStart: Long): Boolean {
-        if (ap550Pump!!.tempBasalStart <= 0) {
-            val lastTempBasalRecord = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }
-            val lastestTempBasalTime = lastTempBasalRecord?.timestamp
-            val latestTempBasalAbsolute = lastTempBasalRecord?.rate
-            val latestTempBasalDuration = lastTempBasalRecord?.duration
-            if (lastestTempBasalTime != null && latestTempBasalAbsolute != null && latestTempBasalDuration != null) {
-                ap550Pump!!.tempBasalStart = lastestTempBasalTime
-                ap550Pump!!.tempBasalAbsolute = latestTempBasalAbsolute
-                ap550Pump!!.tempBasalDuration = latestTempBasalDuration
-                return abs(newStart - lastestTempBasalTime) < 3000
-            } else {
-                return false
-            }
-        } else {
-            return abs(newStart - ap550Pump!!.tempBasalStart) < 3000
-        }
-    }
-
-    // The old MsgTempBasalHistory.handleMessage side effects
-    private fun applyTempBasalHistory(data: TempBasalHistoryData?) {
-        if (data == null) return   // ff ff means an empty reply (the SDK logs it)
-        val time = data.time
-        val value = data.value
-        val tempBasalDuration = data.duration
-        val isAbsolute = data.isAbsolute
-
-        if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect) && ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
-            val timestamp = preferences.get(Ap550LongNonKey.TempBasalRunningTimestamp) // start time of the temp basal still running at disconnect
-            val disconnectTimestamp = preferences.get(Ap550LongNonKey.TempBasalRunningDisconnectTimestamp) // disconnect timestamp
-            val duration = preferences.get(Ap550LongNonKey.TempBasalRunningDuration)
-            val serialNumber = preferences.get(Ap550StringNonKey.TempBasalRunningSerialNumber)
-            aapsLogger!!.debug(LTag.PUMPCOMM, "time basal running after disconnect time: $time,  timestamp: $timestamp, disconnectTimestamp: $disconnectTimestamp, duration: $duration, serialNumber: $serialNumber")
-            if (timestamp > 0 && disconnectTimestamp > 0 && duration > 0 && serialNumber != "") {
-                if (abs(timestamp - time) > 13 * 1000 || serialNumber != ap550Pump!!.serialNumber) { // more than 13 seconds apart (max 10 s AAPS-pump time diff + 3 s communication), so the pump has no matching temp basal record; stop this temp basal with the disconnect timestamp as the stop time
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "Time difference above 3 seconds or pump serial number mismatch, temp basal disconnect: $timestamp, record from bump:$time")
-                    preferences.put(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect, false)
-                    val endTimestamp = min(disconnectTimestamp, timestamp + duration)
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "MsgTempBasalHistory stop time: $endTimestamp, serialNumber: $serialNumber")
-
-                    val s = runBlocking {
-                        pumpSync.syncStopTemporaryBasalWithPumpId(
-                            endTimestamp,
-                            endTimestamp,
-                            PumpType.AP550S,
-                            serialNumber
-                        )
-                    }
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "temp basal after disconnect stop success: $s")
-                } else {
-                    val success = runBlocking {
-                        pumpSync.syncTemporaryBasalWithPumpId(
-                            timestamp,
-                            PumpRate(value),
-                            tempBasalDuration + 1,
-                            isAbsolute,
-                            PumpSync.TemporaryBasalType.NORMAL,
-                            timestamp,
-                            PumpType.AP550S,
-                            ap550Pump!!.serialNumber
-                        )
-                    }
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "temp basal after disconnect success: $success")
-                    preferences.put(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect, false)
-                    return
-                }
-            } else {
-                preferences.put(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect, false)
-            }
-        }
-
-        if (tempBasalDuration > 1) {
-            aapsLogger!!.debug(LTag.PUMPCOMM, "MsgTempBasalHistory time: $time, tempBasalDuration:$tempBasalDuration, ${time + tempBasalDuration}")
-            // Take the latest record from the database. If its start time is within 3 seconds of
-            // the pump record start time, it is the same record; use the AAPS recorded start
-            // time for this record to avoid inserting a new one
-            val lastestTempBasalTime = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }?.timestamp
-            // Avoid this problem: when a temp basal is sent, a pump status query is also sent
-            // (which queries the temp basal records). A new temp basal record gets inserted
-            // first, then the reply to the record query arrives (it is the old record), and
-            // that old record would mix up the old and new records on AAPS
-            if (lastestTempBasalTime != null && (lastestTempBasalTime - time) > 13 * 1000) return
-            val timeAfterProcess = if (lastestTempBasalTime != null) {
-                aapsLogger!!.debug(LTag.PUMPCOMM, "MsgTempBasalHistory lastestTempBasalTime: $lastestTempBasalTime")
-                if (abs(lastestTempBasalTime - time) > 13 * 1000) { //todo: also need to check that the pump serial numbers match
-                    time
-                } else {
-                    lastestTempBasalTime
-                }
-            } else {
-                time
-            }
-            aapsLogger!!.debug(LTag.PUMPCOMM, "MsgTempBasalHistory timeAfterProcess: $timeAfterProcess")
-            val success = runBlocking {
-                pumpSync.syncTemporaryBasalWithPumpId(
-                    timeAfterProcess,
-                    PumpRate(value),
-                    tempBasalDuration + 1,
-                    isAbsolute,
-                    PumpSync.TemporaryBasalType.NORMAL,
-                    timeAfterProcess,
-                    PumpType.AP550S,
-                    ap550Pump!!.serialNumber
-                )
-            }
-            aapsLogger!!.debug(LTag.PUMPCOMM, "MsgTempBasalHistory success: $success")
-            if (success) {
-                val s = runBlocking {
-                    pumpSync.syncStopTemporaryBasalWithPumpId(
-                        timeAfterProcess + tempBasalDuration,
-                        timeAfterProcess + tempBasalDuration,
-                        PumpType.AP550S,
-                        ap550Pump!!.serialNumber
-                    )
-                }
-                aapsLogger!!.debug(LTag.PUMPCOMM, "MsgTempBasalHistory stop success: $s")
-            }
-        }
-        aapsLogger!!.debug(LTag.PUMPCOMM, "temp basal insulin time: ${dateUtil!!.dateAndTimeString(time)}, value: $value")
     }
 
     companion object {

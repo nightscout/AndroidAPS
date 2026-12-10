@@ -59,9 +59,11 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.withClick
 import app.aaps.core.ui.compose.icons.IcPluginAp550
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
-import app.aaps.pump.ap550.protocol.comm.Ap550MessageFactory
-import app.aaps.pump.ap550.protocol.comm.RecordTypes
-import app.aaps.pump.ap550.protocol.logging.Ap550Sdk
+import app.aaps.pump.ap550s.comm.Ap550MessageDeps
+import app.aaps.pump.ap550s.comm.MsgHostId
+import app.aaps.pump.ap550s.comm.MsgInitConnPairing
+import app.aaps.pump.ap550s.comm.MsgInitConnPairingCode
+import app.aaps.pump.ap550s.comm.RecordTypes
 import app.aaps.pump.ap550s.compose.Ap550ComposeContent
 import app.aaps.pump.ap550s.database.Ap550HistoryDatabase
 import app.aaps.pump.ap550s.events.EventBolusStart
@@ -133,7 +135,7 @@ class AP550PumpPlugin @Inject constructor(
 
     // The SDK message factory. Field-injected so the constructor stays readable; its own @Inject
     // constructor holds no eager state.
-    @Inject lateinit var sdkMessageFactory: Ap550MessageFactory
+    @Inject lateinit var messageDeps: Ap550MessageDeps
     @Inject lateinit var loop: Loop
     @Inject lateinit var persistenceLayer: PersistenceLayer
 
@@ -169,8 +171,6 @@ class AP550PumpPlugin @Inject constructor(
             if (preferences.get(Ap550BooleanKey.BasalIsPercent)) PumpDescription.PERCENT
             else PumpDescription.ABSOLUTE
         isFakingTempsByExtendedBoluses = preferences.get(Ap550BooleanNonKey.UseExtended)
-        // ===== SDK init: the encrypted log component must be set up before the first pump talk =====
-        Ap550Sdk.init(context)
     }
 
     /** Forget the paired pump: clear the stored identity and drop the link. */
@@ -619,7 +619,7 @@ class AP550PumpPlugin @Inject constructor(
 
     fun initPairing(): Boolean {
         ap550Pump.initPair = false
-        val msgInitConnPairingMsg = sdkMessageFactory.msgInitConnPairing(0)
+        val msgInitConnPairingMsg = MsgInitConnPairing(messageDeps, 0)
         sExecutionService!!.sendMessage(msgInitConnPairingMsg)
         return ap550Pump.initPair
     }
@@ -632,9 +632,9 @@ class AP550PumpPlugin @Inject constructor(
         aapsLogger.debug(LTag.PUMP, "sendPairingCode: $pairingCode")
         if (!StringUtils.isEmpty(pairingCode) && pairingCode.length == 6) {
             val value = pairingCode.toInt()
-            val msgInitConnPairingCode = sdkMessageFactory.msgInitConnPairingCode(value)
+            val msgInitConnPairingCode = MsgInitConnPairingCode(messageDeps, value)
             sExecutionService!!.sendMessage(msgInitConnPairingCode)
-            val msgHostId = sdkMessageFactory.msgHostId(getAndroidId())
+            val msgHostId = MsgHostId(messageDeps)
             sExecutionService!!.sendMessage(msgHostId)
         } else {
             return false

@@ -20,7 +20,7 @@
     <string name="occlusion" translatable="false">Occlusion</string>
     <string name="lowbattery" translatable="false">Low Battery</string>
     <string name="batterydischarged" translatable="false">Pump Battery Discharged</string>
-    <string name="danar_disableeasymode" translatable="false">Disable EasyUI mode in pump</string>
+    <string name="ap550_disableeasymode" translatable="false">Disable EasyUI mode in pump</string>
     <string name="wrongpumppassword" translatable="false">Wrong pump password!</string>
     <string name="ap550_enableextendedbolus" translatable="false">Enable extended boluses on pump</string>
     <string name="pumpdrivercorrected" translatable="false">Pump driver corrected</string>
@@ -173,7 +173,6 @@
 
     <string name="ap550_ble_connect_fail" translatable="false">bluetooth connect fail</string>
 
-    <string name="danar_valuenotsetproperly">Value not set properly</string>
     <string name="ap550_ble_device_toggle_prompt_tips" translatable="false">Please remove the existing paired device before switching bluetooth</string>
     <string name="ap550s_daily_value">%1$.2f U</string>
 	
@@ -211,9 +210,9 @@
     <string name="aaps_pump_disconnected" translatable="false">22 AAPS disconnect pump</string>
     <string name="phone_low_battery">28 Phone low battery</string>
     <string name="hypoglycemia_risk_inform">Hypoglycemia risk inform</string>
-    <string name="pump_fixed_vent_record">1 Pump fixed vent: %1$.1fU</string>
-    <string name="pump_reset_vent_record" >2 Pump Reset and Filling</string>
-    <string name="pump_vent_without_reset_record" >3 Pump vent without reset</string>
+    <string name="pump_fixed_vent_record">Pump fixed vent: %1$.1fU</string>
+    <string name="pump_reset_vent_record" >Pump Reset and Filling</string>
+    <string name="pump_vent_without_reset_record" >Pump vent without reset</string>
     <!-- Xiaozhi Transmit -->
     <string name="remaining_transmitted_data_large" translatable="false">Remaining large amount of data to be transmitted</string>
     <string name="remaining_transmitted_data_small" translatable="false">Remaining large amall of data to be transmitted</string>
@@ -241,7 +240,6 @@
     <!-- Preference keys, read and written through the shared preference store -->
     <string name="key_dcn_version" translatable="false"></string>
     <string name="key_active_pump_serial_number" translatable="false">active_pump_serial_number</string>
-    <string name="key_danar_useextended" translatable="false">danar_useextended</string>
     <string name="key_ap550_basal_is_percent" translatable="false">Visualize_basal_percent</string>
     <!-- Moved in from core/data keys.xml, so this module stays self-contained -->
     <string name="key_cloud_user_online_time" translatable="false">cloud_user_online_time</string>

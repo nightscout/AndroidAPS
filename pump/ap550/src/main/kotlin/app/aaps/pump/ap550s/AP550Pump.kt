@@ -273,10 +273,6 @@ class AP550Pump @Inject constructor(
     var maxBolus = 0.0
     var maxBasal = 0.0
 
-    // DanaRS specific
-    var rsPassword = ""
-    var v3RSPump = false
-
     // User settings
     var timeDisplayType24 = false
     var buttonScrollOnOff = false
@@ -396,7 +392,7 @@ class AP550Pump @Inject constructor(
         return null
     }
 
-    fun buildDanaRProfileRecord(nsProfile: Profile): Array<Double> {
+    fun buildBasalProfileRecord(nsProfile: Profile): Array<Double> {
         val record = Array(24) { 0.0 }
         for (hour in 0..23) {
             //Some values get truncated to the next lower one.
@@ -421,9 +417,6 @@ class AP550Pump @Inject constructor(
     val isPasswordOK: Boolean
 //        get() = password == sp.getInt(R.string.key_ap550_password, -2)
         get() = password == 1234
-    val isRSPasswordOK: Boolean
-        get() = rsPassword.equals(preferences.get(Ap550StringNonKey.Password), ignoreCase = true) || v3RSPump
-
     fun reset() {
         aapsLogger.debug(LTag.PUMP, "AP550Pump reset")
         lastConnection = 0
@@ -496,9 +489,5 @@ class AP550Pump @Inject constructor(
         const val CARBS = 14
         const val PRIMECANNULA = 15
         const val TIMECHANGE = 16
-
-        // Dana R btModel
-        const val DOMESTIC_MODEL = 0x01
-        const val EXPORT_MODEL = 0x03
     }
 }

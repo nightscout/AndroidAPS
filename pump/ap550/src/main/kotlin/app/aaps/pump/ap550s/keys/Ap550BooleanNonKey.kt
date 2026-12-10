@@ -14,7 +14,7 @@ enum class Ap550BooleanNonKey(
      * Emulate a temp basal above the base rate with an extended bolus.
      *
      * The key string is shared with the Dana drivers on purpose - this is the same switch, and the
-     * history of this driver is a Dana RS port. It is a non-preference key here because the old
+     * legacy driver stored it under the same key. It is a non-preference key here because the old
      * `pref_ap550.xml` had the switch commented out: the AP550 screen never offered it. The default
      * is false, which is what the old `sp.getBoolean("danar_useextended", false)` read.
      */

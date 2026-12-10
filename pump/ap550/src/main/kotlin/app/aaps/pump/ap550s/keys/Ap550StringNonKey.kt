@@ -36,9 +36,6 @@ enum class Ap550StringNonKey(
     /** Raw JSON of the pump TDD records, uploaded to the cloud. */
     CloudPumpTddRaw("cloud_pump_tdd_raw", ""),
 
-    /** RS (Remote Start) password the driver asks the pump to authenticate with. */
-    Password("ap550_password", ""),
-
     /** Serial number of the pump whose temp basal was running when the link dropped. */
     TempBasalRunningSerialNumber("serialNumber_temp_basal_running_after_disconnect", ""),
 }

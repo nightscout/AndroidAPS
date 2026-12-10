@@ -26,8 +26,8 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":database:impl"))
 
-    // Vendor protocol SDK. `api` so the protocol types stay visible to consumers of this driver.
-    api(files("libs/ap550-protocol-1.0.0.aar"))
+
+    api(files("libs/libap550s_sdk-1.0.0.4.aar"))
 
     // QR scan: the camera/barcode code the AP550 QR screen needs is bundled in this module.
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
