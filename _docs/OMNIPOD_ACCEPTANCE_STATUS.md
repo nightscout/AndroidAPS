@@ -44,7 +44,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | U. Screens | pass on an emulator (0.6, 0.10); U2 PARTLY | the same |
 | T2. Bluetooth version 2 | NOT MET | NOT MET |
 | T1, T3. JVM tests | PARTLY | PARTLY |
-| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09; R13 not run yet | NOT RUN on this branch |
+| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09; R13 and R15 not run yet | NOT RUN on this branch |
 | C. CI | C1 PARTLY, C3 UNKNOWN | the same |
 
 ## 0. Before anything else: the branch must build and its tests must run
@@ -74,7 +74,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | D5 | MET | MET | Read on 2026-12-08. Both drivers use the same code. Bolus: `Math.round(numberOfUnits * 20)` in `ProgramBolusCommand.Builder`. Temp basal: `(rateInUnitsPerHour * 20).roundToInt()` in `ProgramTempBasalUtil`. Basal program: `roundToInt()` after `determineCorrectBasalSize` in `mapProfileToBasalProgram`. A pod has no percent temp basal. Test: `theAmountsReachThePumpAsAsked`. | |
 | D6 | MET | MET | Read on 2026-12-08. A value to write waits in the command that is not confirmed yet (Dash: `ActiveCommand.basalProgram`, Omnipod 5: `PendingDoseCommand.requestedBasalProgram`) and goes into the pod state only after the pod confirmed it. A status read does not write it. | |
 | D7 | PARTLY | PARTLY | Read on 2026-12-08. A dose command whose answer was lost is checked against the next status of the pod. Not every command is checked this way. The details go to the maintainers, not into this file. | |
-| D8 | PARTLY | PARTLY | Read on 2026-12-08. A bolus the pod stopped is reported as not given, with what it gave counted (`aBolusThePumpStopsCountsWhatItGave`). Dash, fixed on 2026-12-08 (issue #5661): `waitForBolusDeliveryToComplete` takes the amount from the record of the bolus that was sent, so a bolus whose answer was lost is reported as given, and a bolus start the pod never took as not given (`aBolusWhoseAnswerIsLostIsReportedAsGiven`, `aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven`, and 0.7). Dash, fixed on 2026-12-10: a bolus whose answer was lost and that the pod then stopped with a fault was counted as 0 U. The record of a bolus now starts with the pulses the pod says are left (`aBolusWhoseAnswerIsLostAndThatThePodStopsCountsWhatItGave`; not tested on a real pod, a lost answer cannot be made on one). A bolus the pod never took has its own text for the user. Some other results told to the user do not follow the check of D7. The details go to the maintainers, not into this file. | olorinmaia |
+| D8 | PARTLY | PARTLY | Read on 2026-12-08. A bolus the pod stopped is reported as not given, with what it gave counted (`aBolusThePumpStopsCountsWhatItGave`). Dash, fixed on 2026-12-08 (issue #5661): `waitForBolusDeliveryToComplete` takes the amount from the record of the bolus that was sent, so a bolus whose answer was lost is reported as given, and a bolus start the pod never took as not given (`aBolusWhoseAnswerIsLostIsReportedAsGiven`, `aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven`, and 0.7). Dash, fixed on 2026-12-10: a bolus whose answer was lost and that the pod then stopped with a fault was counted as 0 U. The record of a bolus now starts with the pulses the pod says are left (`aBolusWhoseAnswerIsLostAndThatThePodStopsCountsWhatItGave`; not tested on a real pod, a lost answer cannot be made on one). A bolus the pod never took has its own text for the user. On purpose, do not report it: a bolus the pod took, with no status read that gives a count, is reported as given with the whole amount and the "uncertain" comment. That is the safe side, and both drivers do it: Dash after five reads in `waitForBolusDeliveryToComplete`, Omnipod 5 in `startedBolusResult`, and both correct the record at a later status read (premnirmal, 2026-12-09). Some other results told to the user do not follow the check of D7. The details go to the maintainers, not into this file. | olorinmaia |
 | D9 | MET, one question | MET, one question | `aDeadPumpCanBeRemoved` exists for both. After a failed deactivation the user taps "Discard Pod"; the pod is not removed by itself. Dash: `removePod()` and a 0 U/h stop. Omnipod 5: `removeDiscardedPod()` and `recordNoDelivery`. Question: is the tap enough for D9? | |
 
 ## A. Pump alerts, and T4
@@ -325,6 +325,7 @@ each result was read from the AAPS log and from the pulse count the pod reports.
 | R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | |
 | R13 A pod out of range, removed in AAPS | | |
 | R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6). The AAPS side also has emulator screen tests (`AbstractOmnipodUiTest.aPodFaultOpensTheAlarmScreen`, `aPodAlertIsSilencedOnThePodFromItsCard`, passed on the emulator on 2026-12-09, see 0.10); they do not replace this test | NOT RUN | NOT RUN |
+| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | not run yet | not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well, so it does not depend on the answer (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). A small bolus does depend on it: it ends before the next status read, so the sequence number is its only proof that the pod took it. If one of the three moves the sequence, a small bolus whose answer was lost cannot be confirmed. |
 
 ## C. CI
 
@@ -418,3 +419,8 @@ maintainers have the last word.
     (`DELIVERY_SUSPENDED`, ends when the pod runs again, for example after "Resume Delivery"). Each says something the
     other does not: what went wrong, and that no insulin goes in now. Keep both, or let one of them stand for the
     other? Only one would mean a change in the core or in the alert design, and it touches every pump driver.
+12. A temp basal cancel whose answer was lost: the drivers do it in two ways, and both are safe. Dash reports it as
+    failed, and the status read that is queued settles it (row 0.9). Omnipod 5 reads the pod before it builds the
+    result: when the read shows no temp basal, it reports success, so the loop does not send the cancel again; when
+    the read fails, the cancel is not reported as done (`checkFailedCommandLocked`). Keep both, or move one driver to
+    the way of the other?

@@ -247,6 +247,9 @@ class PodEmulator(
             CMD_DEACTIVATE     -> deactivate()
             else               -> return nak(NAK_ILLEGAL_PARAM)
         }
+        // UNVERIFIED for CMD_SILENCE_ALERTS, CMD_PROGRAM_ALERTS and CMD_PROGRAM_BEEPS: no real pod has shown whether
+        // these move the last programming sequence. The insulin commands, the stop and the deactivation do. The Omnipod 5
+        // driver does not depend on the answer: a waiting temp basal is confirmed by the delivery status as well.
         s.lastProgrammingSequence = sequence
         return defaultStatus()
     }
