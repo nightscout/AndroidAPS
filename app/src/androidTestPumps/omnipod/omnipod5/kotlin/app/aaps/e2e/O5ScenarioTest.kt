@@ -37,6 +37,16 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
     }
 
+    @Ignore("A pod is deactivated at its unpair and stops all insulin, so the same pod is never paired again")
+    @Test
+    override fun aPumpPairedAgainKeepsWhatItRuns() {
+    }
+
+    @Ignore("Acceptance A1: Omnipod alarms are not pump alerts yet; it moves with acceptance v2")
+    @Test
+    override fun anOcclusionIsARingingAlert() {
+    }
+
     /**
      * A pairing that ends as done, but whose key never gives a session: seen on a real pod on 2026-11-16. The first
      * activation step then fails. The user runs it again, and the driver must pair the pod again and activate it. Before
