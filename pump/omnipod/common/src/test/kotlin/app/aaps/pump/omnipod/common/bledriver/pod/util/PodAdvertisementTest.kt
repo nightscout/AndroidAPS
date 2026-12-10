@@ -28,7 +28,8 @@ class PodAdvertisementTest {
         assertThat(advertisement.podType).isEqualTo(PodType.DASH)
         assertThat(advertisement.podId).isEqualTo(0xFFFFFFFEL)
         assertThat(advertisement.pairable).isTrue()
-        // The same number as in the version answer of this pod, see RealDashPodResponseTest.
+        // The same two numbers as in the version answer of this pod, see RealDashPodResponseTest.
+        assertThat(advertisement.lotNo).isEqualTo(140117058L)
         assertThat(advertisement.sequenceNo).isEqualTo(2230645)
         assertThat(advertisement.pdmId).isNull()
     }

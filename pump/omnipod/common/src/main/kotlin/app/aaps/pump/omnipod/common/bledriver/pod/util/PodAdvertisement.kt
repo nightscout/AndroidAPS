@@ -17,7 +17,7 @@ data class PodAdvertisement private constructor(
     val podType: PodType,
     /** Dash only: the 32-bit pod id, from the fourth and the fifth id. */
     val podId: Long?,
-    /** Dash only: the lot number, from the sixth to the eighth id. */
+    /** Dash only: the lot number, from the sixth and the seventh id. */
     val lotNo: Long?,
     /** Dash only: the sequence number of the pod, from the eighth and the ninth id. */
     val sequenceNo: Int?,
@@ -61,11 +61,9 @@ data class PodAdvertisement private constructor(
             val podIdLow = extractUuid16(serviceUuids[4])
             val podId = (podIdHigh + podIdLow).toLongOrNull(16) ?: return null
 
-            val lotSeqPrefix = extractUuid16(serviceUuids[5]) +
-                extractUuid16(serviceUuids[6]) +
-                extractUuid16(serviceUuids[7])
-            if (lotSeqPrefix.length < 10) return null
-            val lotNo = lotSeqPrefix.substring(0, 10).toLongOrNull(16) ?: return null
+            // The lot number is 4 bytes, the sixth and the seventh id. A real pod showed it: its version answer has
+            // the same number (PodAdvertisementTest).
+            val lotNo = (extractUuid16(serviceUuids[5]) + extractUuid16(serviceUuids[6])).toLongOrNull(16) ?: return null
 
             val seqHex = extractUuid16(serviceUuids[7]) + extractUuid16(serviceUuids[8])
             if (seqHex.length < 3) return null
