@@ -562,9 +562,12 @@ class OmnipodDashPumpPlugin(
         // A settings import writes the stored pod without stopping a driver that stays enabled.
         preferences.observe(DashStringNonPreferenceKey.PodState).drop(1)
             .collectResilient(newScope, aapsLogger, LTag.PUMP) { reloadPodWrittenFromOutside() }
-        // Each answer of the pod changes the pod state: its faults and alert slots are alerts
+        // Each answer of the pod changes the pod state: its faults and alert slots are alerts, and the reservoir, the
+        // last bolus and the time of the last answer are what the overview and KeepAlive read. Without this they stayed
+        // old until the next status read: after a bolus the overview showed "50+ U" for a pod that had reported 45.20 U,
+        // and KeepAlive took the status as outdated (a real pod, 2026-12-10).
         rxBus.toFlow(EventOmnipodDashPumpValuesChanged::class)
-            .collectResilient(newScope, aapsLogger, LTag.PUMP) { updateAlerts() }
+            .collectResilient(newScope, aapsLogger, LTag.PUMP) { syncPumpFlows() }
         // Raises again what the stored pod still holds, with the stored start times (A4)
         syncPumpFlows()
     }
@@ -615,7 +618,7 @@ class OmnipodDashPumpPlugin(
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
 
         // Same staleness guard as deliverTreatment: refresh the reservoir from the current pod state so a freshly
-        // activated pod (whose _reservoirLevel is still the 0.0 init until the next getPumpStatus) isn't wrongly skipped.
+        // activated pod (whose _reservoirLevel may still be the 0.0 init) isn't wrongly skipped.
         syncPumpFlows()
         val availableInsulin = reservoirLevel.value.cU
         if (requestedInsulinAmount > availableInsulin) {
@@ -794,9 +797,9 @@ class OmnipodDashPumpPlugin(
             bolusDeliveryInProgress = true
             aapsLogger.info(LTag.PUMP, "Delivering treatment: $detailedBolusInfo $bolusCanceled")
             // Recompute the reservoir from the current pod state before the gate below. _reservoirLevel is otherwise
-            // refreshed only by getPumpStatus(), so right after a pod activation (no status poll yet) it is still its
-            // 0.0 init and the gate would falsely reject every bolus as "not enough insulin". podStateManager is the
-            // source of truth here (a full pod → pulsesRemaining null → the 75.0 fallback in syncPumpFlows).
+            // refreshed from another thread, after each answer of the pod, so right after a pod activation it can still
+            // be its 0.0 init and the gate would falsely reject every bolus as "not enough insulin". podStateManager is
+            // the source of truth here (a full pod → pulsesRemaining null → the 75.0 fallback in syncPumpFlows).
             syncPumpFlows()
             val requestedBolusAmount = detailedBolusInfo.insulin
             if (requestedBolusAmount > reservoirLevel.value.cU) {
