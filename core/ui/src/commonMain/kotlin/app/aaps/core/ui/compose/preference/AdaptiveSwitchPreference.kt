@@ -4,6 +4,8 @@
 
 package app.aaps.core.ui.compose.preference
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.aaps.core.keys.interfaces.BooleanKeyWithChangeGuard
+import app.aaps.core.keys.interfaces.BooleanKeyWithNote
 import app.aaps.core.keys.interfaces.BooleanPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
@@ -52,7 +55,7 @@ fun AdaptiveSwitchPreferenceItem(
 
     var guardMessage by remember { mutableStateOf<String?>(null) }
 
-    val summary: @Composable (() -> Unit)? = when {
+    val baseSummary: @Composable (() -> Unit)? = when {
         summaryOn != null && summaryOff != null -> {
             { Text(stringResource(if (state.value) summaryOn else summaryOff)) }
         }
@@ -62,6 +65,16 @@ fun AdaptiveSwitchPreferenceItem(
         }
 
         else                                    -> null
+    }
+    // A note on the setting now, under the summary: e.g. that a running scene decides it for a while
+    val note = (booleanKey as? BooleanKeyWithNote)?.note?.invoke()
+    val summary: @Composable (() -> Unit)? = if (note == null) baseSummary else {
+        {
+            Column {
+                baseSummary?.invoke()
+                Text(text = note, color = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 
     if (changeGuard != null) {

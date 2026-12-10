@@ -268,6 +268,68 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
     }
 
     /**
+     * The running EPS has the same values as the switch in force (PS 140), made from switch [psId]. This is a
+     * temporary switch that ended on the values of the profile under it: an EPS has no end of its own, so only
+     * its link shows that a new EPS is due. The values are equal, so the pump is not set again.
+     */
+    private suspend fun equalProfileRunningFrom(psId: Long?) {
+        whenever(loop.runningMode()).thenReturn(RM.Mode.OPEN_LOOP)
+        val requested = profileSwitch.copy(id = 140, iCfg = someICfg)
+        whenever(profileFunction.getRequestedProfile()).thenReturn(requested)
+        // Built before whenever(): the constructor reads activePlugin, a mock.
+        val running = ProfileSealed.EPS(effectiveProfileSwitch.copy(originalPsId = psId), activePlugin)
+        whenever(profileFunction.getProfile()).thenReturn(running)
+        whenever(rh.gs(app.aaps.core.ui.R.string.keepalive_basal_outdated)).thenReturn("basal outdated")
+        testPumpPlugin.isProfileSet = true
+        testPumpPlugin.lastData = now
+        // Equal values: the other checks see nothing to do, so the link is what decides
+        assertThat(ProfileSealed.PS(requested, activePlugin).isEqual(running)).isTrue()
+    }
+
+    @Test
+    fun `checkPump writes a new EPS when the running one came from a switch that has ended`() = runTest {
+        worker = createWorker()
+        equalProfileRunningFrom(139)
+
+        worker.checkPump()
+
+        verify(mockedRxBus).send(any<EventProfileChangeRequested>())
+    }
+
+    @Test
+    fun `checkPump leaves an EPS alone that came from the switch in force`() = runTest {
+        worker = createWorker()
+        equalProfileRunningFrom(140)
+
+        worker.checkPump()
+
+        verify(mockedRxBus, never()).send(any<EventProfileChangeRequested>())
+    }
+
+    /** An EPS from before the link existed: equal values are enough, as before. */
+    @Test
+    fun `checkPump leaves an equal EPS without a link alone`() = runTest {
+        worker = createWorker()
+        equalProfileRunningFrom(null)
+
+        worker.checkPump()
+
+        verify(mockedRxBus, never()).send(any<EventProfileChangeRequested>())
+    }
+
+    /** On a client the link is the id in the master's database, and a client writes no EPS. */
+    @Test
+    fun `checkPump on a client does not follow the link`() = runTest {
+        worker = createWorker()
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        equalProfileRunningFrom(139)
+
+        worker.checkPump()
+
+        verify(mockedRxBus, never()).send(any<EventProfileChangeRequested>())
+    }
+
+    /**
      * #2454: the Combo gives 1.10 for 1.116, and its step is 0.01. Compared with the requested profile, the basal
      * looked outdated at every run and the pump was read every 5 minutes. The running profile holds the 1.10.
      */

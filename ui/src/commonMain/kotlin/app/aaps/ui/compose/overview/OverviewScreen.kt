@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.pump.BolusProgressState
@@ -47,7 +48,6 @@ private val SPLIT_LAYOUT_MIN_WIDTH: Dp = (2 * PHONE_COLUMN_MIN_WIDTH_DP).dp
 @Composable
 fun OverviewScreen(
     profileName: String,
-    profilePsId: Long = 0,
     isProfileModified: Boolean,
     profileProgress: Float,
     tempTargetText: String,
@@ -55,7 +55,6 @@ fun OverviewScreen(
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
-    tempTargetRecordId: Long = 0,
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
@@ -81,6 +80,8 @@ fun OverviewScreen(
     sceneExpired: Boolean = false,
     activeSceneChainTargetName: String? = null,
     onEndScene: () -> Unit = {},
+    /** Opens the scenes sheet: from the scene banner, and from the temp target and profile chips while a scene runs */
+    onOpenScenes: () -> Unit = {},
     onDismissScene: () -> Unit = {},
     endSceneEnabled: Boolean = true,
     // Disables the command chips' click (running mode / profile / temp target) on an unpaired client — same gate as nav/Manage.
@@ -143,10 +144,8 @@ fun OverviewScreen(
 
     val runningModeSceneManaged = activeSceneState?.scopedRecords?.rmId
         ?.let { it == runningModeRecordId && it > 0 } == true
-    val tempTargetSceneManaged = activeSceneState?.scopedRecords?.ttId
-        ?.let { it == tempTargetRecordId && it > 0 } == true
-    val profileSceneManaged = activeSceneState?.scopedRecords?.psId
-        ?.let { it == profilePsId && it > 0 } == true
+    // While a scene runs it owns the temp target and the profile: their chips open the scenes sheet
+    val sceneRunning = activeSceneState?.lifecycle == SceneLifecycle.ACTIVE
 
     val isLandscape = isLandscape()
     val isTablet = smallestScreenWidthDp() >= TABLET_MIN_SW_DP
@@ -166,13 +165,13 @@ fun OverviewScreen(
                     profileName = profileName,
                     isProfileModified = isProfileModified,
                     profileProgress = profileProgress,
-                    profileSceneManaged = profileSceneManaged,
+                    sceneRunning = sceneRunning,
                     tempTargetText = tempTargetText,
                     tempTargetShortText = tempTargetShortText,
                     tempTargetState = tempTargetState,
                     tempTargetProgress = tempTargetProgress,
                     tempTargetReason = tempTargetReason,
-                    tempTargetSceneManaged = tempTargetSceneManaged,
+                    onOpenScenes = onOpenScenes,
                     runningMode = runningMode,
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,
@@ -207,13 +206,13 @@ fun OverviewScreen(
                     profileName = profileName,
                     isProfileModified = isProfileModified,
                     profileProgress = profileProgress,
-                    profileSceneManaged = profileSceneManaged,
+                    sceneRunning = sceneRunning,
                     tempTargetText = tempTargetText,
                     tempTargetShortText = tempTargetShortText,
                     tempTargetState = tempTargetState,
                     tempTargetProgress = tempTargetProgress,
                     tempTargetReason = tempTargetReason,
-                    tempTargetSceneManaged = tempTargetSceneManaged,
+                    onOpenScenes = onOpenScenes,
                     runningMode = runningMode,
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,
@@ -248,13 +247,13 @@ fun OverviewScreen(
                     profileName = profileName,
                     isProfileModified = isProfileModified,
                     profileProgress = profileProgress,
-                    profileSceneManaged = profileSceneManaged,
+                    sceneRunning = sceneRunning,
                     tempTargetText = tempTargetText,
                     tempTargetShortText = tempTargetShortText,
                     tempTargetState = tempTargetState,
                     tempTargetProgress = tempTargetProgress,
                     tempTargetReason = tempTargetReason,
-                    tempTargetSceneManaged = tempTargetSceneManaged,
+                    onOpenScenes = onOpenScenes,
                     runningMode = runningMode,
                     runningModeText = runningModeText,
                     runningModeRemaining = runningModeRemaining,

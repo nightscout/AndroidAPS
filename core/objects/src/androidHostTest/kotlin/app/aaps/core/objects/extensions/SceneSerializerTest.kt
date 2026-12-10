@@ -208,4 +208,22 @@ class SceneSerializerTest : TestBase() {
             assertThat(lm.mode).isEqualTo(mode)
         }
     }
+
+    /** One scene, as the running scene is stored and sent to clients: the same as an entry of the list */
+    @Test
+    fun oneSceneRoundTrips() {
+        val scene = Scene(
+            id = "s1", name = "Sport", icon = "exercise", defaultDurationMinutes = 90,
+            actions = listOf(SceneAction.SmbToggle(enabled = false), SceneAction.ProfileSwitch(profileName = "Sport", percentage = 80)),
+            endAction = SceneEndAction.ChainScene("s2")
+        )
+
+        assertThat(scene.toJson().toScene()).isEqualTo(scene)
+    }
+
+    @Test
+    fun oneSceneThatCannotBeReadIsNull() {
+        assertThat("not json".toScene()).isNull()
+        assertThat("""{"name":"no id"}""".toScene()).isNull()
+    }
 }

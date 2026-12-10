@@ -207,13 +207,14 @@ internal fun OverviewHeader(
     profileName: String,
     isProfileModified: Boolean,
     profileProgress: Float,
-    profileSceneManaged: Boolean,
+    /** A scene runs: it owns the temp target and the profile, so their chips open the scenes sheet ([onOpenScenes]) */
+    sceneRunning: Boolean,
     tempTargetText: String,
     tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
-    tempTargetSceneManaged: Boolean,
+    onOpenScenes: () -> Unit,
     insulinNow: InsulinNowUiState = InsulinNowUiState(),
     iobUiState: IobUiState,
     cobUiState: CobUiState,
@@ -243,8 +244,11 @@ internal fun OverviewHeader(
                 state = tempTargetState,
                 progress = tempTargetProgress,
                 reason = tempTargetReason,
-                onClick = { onNavigate(NavigationRequest.Element(ElementType.TEMP_TARGET_MANAGEMENT)) },
-                sceneManaged = tempTargetSceneManaged,
+                // A hypo temp target is the one change a scene does not lock: it opens the temp targets, where it ends
+                onClick = {
+                    if (sceneRunning && tempTargetReason != TT.Reason.HYPOGLYCEMIA) onOpenScenes()
+                    else onNavigate(NavigationRequest.Element(ElementType.TEMP_TARGET_MANAGEMENT))
+                },
                 enabled = commandsAllowed && role.allows(ElementType.TEMP_TARGET_MANAGEMENT.role)
             )
         }
@@ -289,10 +293,9 @@ internal fun OverviewHeader(
                     profileName = profileName.ifEmpty { stringResource(CoreUiStrings.no_profile_set) },
                     isProfileModified = isProfileModified,
                     profileProgress = profileProgress,
-                    profileSceneManaged = profileSceneManaged,
                     isNoProfile = profileName.isEmpty(),
                     // Stays clickable even on an unpaired client: profile management opens read-only there
-                    onProfileClick = { onNavigate(NavigationRequest.Element(ElementType.PROFILE_MANAGEMENT)) },
+                    onProfileClick = { if (sceneRunning) onOpenScenes() else onNavigate(NavigationRequest.Element(ElementType.PROFILE_MANAGEMENT)) },
                     profileMaxLines = if (compact) 2 else 1,
                     modifier = Modifier.weight(1f)
                 )

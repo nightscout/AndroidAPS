@@ -125,6 +125,7 @@ class TranslatorImpl internal constructor(
         Action.CHANGE_INSULIN_CONCENTRATION    -> rh.gs(CoreUiStrings.uel_change_insulin_concentration)
         Action.SCENE_ACTIVATED                 -> rh.gs(CoreUiStrings.uel_scene_activated)
         Action.SCENE_DEACTIVATED               -> rh.gs(CoreUiStrings.uel_scene_deactivated)
+        Action.SCENE_CHANGED                   -> rh.gs(CoreUiStrings.uel_scene_changed)
         Action.REMOTE_CONFIG_CHANGED           -> rh.gs(CoreUiStrings.uel_remote_config_changed)
         Action.UNKNOWN                         -> rh.gs(CoreUiStrings.unknown)
     }

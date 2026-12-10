@@ -39,6 +39,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -295,5 +296,49 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         runtime.processActions()
 
         assertThat(belowRan).isEqualTo(1)
+    }
+
+    /**
+     * The rule started because the first action ends what the second one needs ended, Stop temp target before
+     * Start temp target for example. When the first one did not manage it, the second one must not run.
+     */
+    @Test
+    fun `a rule stops before an action whose condition an earlier action did not make true`() = runTest {
+        var firstRan = 0
+        var secondRan = 0
+        var thirdRan = 0
+        val first = countingAction("first") { firstRan++ }
+        val second = countingAction("second") { secondRan++ }
+        val third = countingAction("third") { thirdRan++ }
+        // After the first action it is not needed to start; as the state is now, it is not true
+        val notTrueNow = mock<Trigger>()
+        whenever(notTrueNow.friendlyDescription()).thenReturn("Temp target does not exist")
+        notTrueNow.stub { onBlocking { shouldRun() } doReturn false }
+        whenever(second.precondition(listOf(first))).thenReturn(null)
+        whenever(second.precondition(emptyList())).thenReturn(notTrueNow)
+        addRule("rule", TriggerConnector(triggerDeps), first, second, third)
+
+        runtime.processActions()
+
+        assertThat(firstRan).isEqualTo(1)
+        assertThat(secondRan).isEqualTo(0)
+        assertThat(thirdRan).isEqualTo(0)
+        assertThat(runtime.executionLog.last().text).contains("Stopped, not true now: Temp target does not exist")
+    }
+
+    /** As before: a rule whose conditions hold runs all its actions. */
+    @Test
+    fun `a rule whose conditions hold runs every action`() = runTest {
+        var ran = 0
+        val first = countingAction("first") { ran++ }
+        val second = countingAction("second") { ran++ }
+        val holds = mock<Trigger>()
+        holds.stub { onBlocking { shouldRun() } doReturn true }
+        whenever(second.precondition(any())).thenReturn(holds)
+        addRule("rule", TriggerConnector(triggerDeps), first, second)
+
+        runtime.processActions()
+
+        assertThat(ran).isEqualTo(2)
     }
 }

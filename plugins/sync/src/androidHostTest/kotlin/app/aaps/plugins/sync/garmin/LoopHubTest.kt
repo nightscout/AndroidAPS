@@ -1,11 +1,11 @@
 package app.aaps.plugins.sync.garmin
 
 import app.aaps.core.data.iob.CobInfo
-import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.HR
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TB
@@ -175,36 +175,33 @@ class LoopHubTest : TestBase() {
         verify(loop, times(1)).runningMode()
     }
 
-    private fun effectiveProfileSwitch(duration: Long) = EPS(
+    /** The requested switch: it holds the duration, the effective one has none */
+    private fun profileSwitch(duration: Long) = PS(
         timestamp = 100,
         basalBlocks = emptyList(),
         isfBlocks = emptyList(),
         icBlocks = emptyList(),
         targetBlocks = emptyList(),
         glucoseUnit = GlucoseUnit.MGDL,
-        originalProfileName = "foo",
-        originalCustomizedName = "bar",
-        originalTimeshift = 0,
-        originalPercentage = 100,
-        originalDuration = duration,
-        originalEnd = 100 + duration,
+        profileName = "foo",
+        timeshift = 0,
+        percentage = 100,
+        duration = duration,
         iCfg = ICfg("label", 0, 0)
     )
 
     @Test
     fun testIsTemporaryProfileTrue() = runTest {
-        val eps = effectiveProfileSwitch(10)
-        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(clock.millis())).thenReturn(eps)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(clock.millis())).thenReturn(profileSwitch(10))
         assertEquals(true, loopHub.isTemporaryProfile)
-        verify(persistenceLayer, times(1)).getEffectiveProfileSwitchActiveAt(clock.millis())
+        verify(persistenceLayer, times(1)).getProfileSwitchActiveAt(clock.millis())
     }
 
     @Test
     fun testIsTemporaryProfileFalse() = runTest {
-        val eps = effectiveProfileSwitch(0)
-        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(clock.millis())).thenReturn(eps)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(clock.millis())).thenReturn(profileSwitch(0))
         assertEquals(false, loopHub.isTemporaryProfile)
-        verify(persistenceLayer).getEffectiveProfileSwitchActiveAt(clock.millis())
+        verify(persistenceLayer).getProfileSwitchActiveAt(clock.millis())
     }
 
     @Test

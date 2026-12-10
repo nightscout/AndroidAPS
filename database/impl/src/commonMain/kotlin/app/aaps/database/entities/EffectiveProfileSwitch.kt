@@ -47,8 +47,14 @@ data class EffectiveProfileSwitch(
     var originalCustomizedName: String,
     var originalTimeshift: Long,  // [milliseconds]
     var originalPercentage: Int, // 1 ~ XXX [%]
+    /**
+     * Not used. An EPS has no duration: it runs until the next EPS, and how long a switch lasts is held by the
+     * ProfileSwitch. Written as 0 and kept only so the schema does not change; older rows hold the old copies.
+     * Drop it with the next migration that rebuilds this table.
+     */
     var originalDuration: Long, // [milliseconds]
-    var originalEnd: Long, // not used (calculated from duration)
+    /** Not used, see [originalDuration]. Written as [timestamp]. */
+    var originalEnd: Long,
     /** ID of the ProfileSwitch that triggered this EPS (null for legacy/synced records) */
     var originalPsId: Long? = null,
     @Embedded

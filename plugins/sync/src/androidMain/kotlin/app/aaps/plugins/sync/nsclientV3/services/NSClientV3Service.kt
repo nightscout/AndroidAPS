@@ -118,7 +118,7 @@ class NSClientV3Service : MetroService() {
             shutdownWebsockets()
             return
         }
-        if (!preferences.get(BooleanKey.NsClient3UseWs)) {
+        if (!nsClientV3Plugin.websocketNeeded) {
             shutdownWebsockets()
             return
         }

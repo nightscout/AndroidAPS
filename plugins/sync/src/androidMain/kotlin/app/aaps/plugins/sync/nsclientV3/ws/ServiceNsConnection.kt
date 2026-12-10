@@ -8,8 +8,7 @@ import android.os.IBinder
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.NSAlarm
-import app.aaps.core.keys.BooleanKey
-import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.services.NSClientV3Service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -28,6 +27,9 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * A singleton, which is what makes [connected] usable by the UI: it outlives any individual bind, so
  * collectors are not torn down when the service reconnects.
+ *
+ * The plugin arrives as `() -> T` to break a cycle: it takes an `NsConnection`, which is this class.
+ * It is read only in [start], long after the graph is built.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -35,7 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class ServiceNsConnection(
     private val context: Context,
     private val aapsLogger: AAPSLogger,
-    private val preferences: Preferences
+    private val nsClientV3Plugin: () -> NSClientV3Plugin
 ) : NsConnection {
 
     private var service: NSClientV3Service? = null
@@ -75,15 +77,15 @@ class ServiceNsConnection(
     }
 
     override fun start(reason: String) {
+        // The service holds a wake lock for as long as it is bound, so it is bound only while a websocket is needed.
+        if (!nsClientV3Plugin().websocketNeeded) return stop()
         val bound = service
         if (bound != null) {
             // Already bound: just re-check the sockets. Binding again would do nothing useful.
             bound.initializeWebSockets(reason)
             return
         }
-        if (preferences.get(BooleanKey.NsClient3UseWs)) {
-            context.bindService(Intent(context, NSClientV3Service::class.java), serviceConnection, Context.BIND_AUTO_CREATE)
-        }
+        context.bindService(Intent(context, NSClientV3Service::class.java), serviceConnection, Context.BIND_AUTO_CREATE)
     }
 
     override fun stop() {

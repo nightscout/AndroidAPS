@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class NSClientV3ServiceTest : TestBaseWithProfile() {
@@ -46,7 +47,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @BeforeEach
     fun init() {
         nsClientMvvmRepository = NSClientRepositoryImpl(rxBus, aapsLogger)
-        nsConnection = ServiceNsConnection(mock(), aapsLogger, preferences)
+        nsConnection = ServiceNsConnection(mock(), aapsLogger) { nsClientV3Plugin }
         // A fresh socket per call, the way the real factory behaves: the service closes a socket and
         // never reuses it.
         requestedUrls.clear()
@@ -84,7 +85,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets creates storage socket when URL is valid and allowed`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -100,7 +101,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets creates both sockets when notifications enabled`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -116,7 +117,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets creates alarm socket when alarms enabled`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -130,20 +131,44 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `initializeWebSockets does nothing when WS is disabled`() {
+    fun `initializeWebSockets does nothing when no websocket is needed`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(false)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(false)
 
         sut.initializeWebSockets("Test")
 
         assertThat(sut.storageSocket).isNull()
         assertThat(sut.alarmSocket).isNull()
+        assertThat(requestedUrls).isEmpty()
+    }
+
+    /** Client control turned off while the sockets are up: the next check must close them. */
+    @Test
+    fun `initializeWebSockets closes open sockets when no websocket is needed any more`() {
+        whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
+        whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
+        whenever(nsClientV3Plugin.isAllowed).thenReturn(true)
+        sut.initializeWebSockets("First")
+        val storage = sut.storageSocket
+        val alarm = sut.alarmSocket
+        assertThat(storage).isNotNull()
+        assertThat(alarm).isNotNull()
+
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(false)
+        sut.initializeWebSockets("Second")
+
+        assertThat(sut.storageSocket).isNull()
+        assertThat(sut.alarmSocket).isNull()
+        verify(storage!!).close()
+        verify(alarm!!).close()
     }
 
     @Test
     fun `initializeWebSockets skips when storage socket already initialized`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -164,7 +189,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets sends paused event when paused`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(true)
         whenever(nsClientV3Plugin.isAllowed).thenReturn(true)
 
@@ -179,7 +204,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets sends blocking reason when not allowed`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(nsClientV3Plugin.isAllowed).thenReturn(false)
         whenever(nsClientV3Plugin.blockingReason).thenReturn("No network connection")
 
@@ -194,7 +219,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets normalizes URL by removing trailing slash`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("HTTP://SOMETHING/")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -212,7 +237,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `shutdownWebsockets clears sockets and sets wsConnected to false`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
         whenever(nsClientV3Plugin.isAllowed).thenReturn(true)
@@ -245,7 +270,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
         // stopService() now calls shutdownWebsockets() before unbind, and the service's
         // onDestroy will call it again — verify the second call is a safe no-op.
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
         whenever(nsClientV3Plugin.isAllowed).thenReturn(true)
@@ -266,7 +291,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     fun `initializeWebSockets after shutdown creates fresh socket with new URL`() {
         // Simulates the restartOnChange cycle: init → URL change → shutdown → init.
         // The "already initialized" guard must not block re-creation after a clean shutdown.
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -294,7 +319,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
         // when Android reuses an already-alive service on rebind, onCreate doesn't fire,
         // but onServiceConnected does. The guard must prevent a duplicate subscribe.
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
@@ -340,7 +365,7 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Test
     fun `initializeWebSockets sends connect events`() {
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
         whenever(nsClientV3Plugin.isAllowed).thenReturn(true)

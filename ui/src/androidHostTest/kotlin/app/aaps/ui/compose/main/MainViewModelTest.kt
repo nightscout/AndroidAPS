@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.bolus.WizardExecutor
@@ -119,6 +120,7 @@ internal class MainViewModelTest {
     @Mock private lateinit var clientControlDispatcher: ClientControlActionDispatcher
     @Mock private lateinit var constraintsChecker: ConstraintsChecker
     @Mock private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
+    @Mock private lateinit var smbSwitch: SmbSwitch
 
     private lateinit var sut: MainViewModel
 
@@ -158,7 +160,7 @@ internal class MainViewModelTest {
 
         // Preference observers created (launchIn deferred) in init.
         whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(true))
-        whenever(preferences.observe(BooleanKey.ApsUseSmb)).thenReturn(MutableStateFlow(false))
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = false, sceneName = null)))
         whenever(preferences.observe(StringNonKey.QuickLaunchActions)).thenReturn(MutableStateFlow(""))
         // Toolbar actions are valid unless a test says otherwise. The view model built here refreshes its
         // toolbar when the first runTest runs the deferred collectors, and an unstubbed isValid (false)
@@ -176,12 +178,12 @@ internal class MainViewModelTest {
         batchExecutor, uel, loop, protectionCheck, sceneActions, sceneChainTargetResolver,
         sceneStore, activeSceneManager, rxBus, nsClient, visibilityContext,
         CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher, constraintsChecker,
-        processedDeviceStatusData
+        processedDeviceStatusData, smbSwitch
     )
 
     /** SMB as the overview gets it, with SMB [inPreferences], allowed by the constraints or not, on a master or a client. */
     private fun TestScope.smbStateFor(inPreferences: Boolean, allowed: Boolean, master: Boolean = true): SmbState {
-        whenever(preferences.observe(BooleanKey.ApsUseSmb)).thenReturn(MutableStateFlow(inPreferences))
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = inPreferences, sceneName = null)))
         whenever(config.APS).thenReturn(master)
         whenever(rh.gs(any<TextRef>())).thenReturn("text")
         val constraint = mock<Constraint<Boolean>>()

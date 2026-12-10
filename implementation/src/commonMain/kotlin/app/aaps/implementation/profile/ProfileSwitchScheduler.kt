@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * Why this exists: neither moment produces a DB write of its own.
  *
  * On expiry the underlying base profile simply becomes active again at `timestamp + duration`, but the
- * EffectiveProfileSwitch query selects the latest EPS by timestamp and ignores `originalEnd`, so the base
+ * EffectiveProfileSwitch has no end and the query selects the latest EPS by timestamp, so the base
  * profile only resumes once a *new* base-profile EPS is written.
  *
  * A future-dated switch is invisible to `getProfileSwitchActiveAt(now)` until its time comes, so the DB

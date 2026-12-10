@@ -100,7 +100,6 @@ class SWDefinition(
     var onOpenAuthorizedClients: (() -> Unit)? = null
     var onPairWithMaster: (() -> Unit)? = null
     var onScanMasterQr: (() -> Unit)? = null
-    var onOpenNsReceiveSettings: (() -> Unit)? = null
     var onRunObjectives: (() -> Unit)? = null
     var onRequestDirectoryAccess: (() -> Unit)? = null
     var onRequestPermission: ((PermissionGroup) -> Unit)? = null
@@ -221,8 +220,8 @@ class SWDefinition(
             .add(swEventListenerProvider().with(EventSWSyncStatus::class).label(ConfigurationStrings.status_label).initialStatus(nsClient.status))
             .validator { nsClient.connected && nsClient.hasWritePermission }
 
-    // Master side: explain the paired client-control channel, open the pairing (Authorized clients) screen,
-    // and offer the old "accept data from NS" settings (now off by default).
+    // Master side: explain the paired client-control channel, open the pairing (Authorized clients) screen, and
+    // say what the main phone takes from Nightscout.
     private val screenClientControl
         get() = swScreenProvider().with(ConfigurationStrings.setupwizard_client_control_title)
             .skippable(true)
@@ -232,21 +231,10 @@ class SWDefinition(
             .add(
                 swButtonProvider()
                     .text(CoreUiStrings.authorized_clients_manage_label)
-                    .visibility { preferences.get(BooleanKey.NsClient3UseWs) }
                     .action { onOpenAuthorizedClients?.invoke() }
             )
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_pairing_ws_warning).visibility { !preferences.get(BooleanKey.NsClient3UseWs) })
             .add(swBreakProvider())
-            // In hardened mode the "accept from Nightscout" settings are hidden, so the button would open an empty
-            // screen. Explain hardened mode instead.
-            .add(swInfoTextProvider().label(CoreUiStrings.hardened_mode_info).visibility { preferences.hardenedMode })
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_ns_receive_info).visibility { !preferences.hardenedMode })
-            .add(
-                swButtonProvider()
-                    .text(ConfigurationStrings.setupwizard_open_ns_receive_settings)
-                    .visibility { !preferences.hardenedMode }
-                    .action { onOpenNsReceiveSettings?.invoke() }
-            )
+            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_master_ns_info))
 
     // Client side, before Nightscout: the master can show a QR code with the Nightscout address and the client's own
     // token, and the pairing too. One scan does this step and the next two, so a used code finishes the wizard
@@ -279,12 +267,10 @@ class SWDefinition(
             .add(
                 swButtonProvider()
                     .text(CoreUiStrings.pair_with_master_manage_label)
-                    .visibility { preferences.get(BooleanKey.NsClient3UseWs) }
                     .action { onPairWithMaster?.invoke() }
             )
             .add(swBreakProvider())
             .add(swPairingStatusProvider())
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_pairing_ws_warning).visibility { !preferences.get(BooleanKey.NsClient3UseWs) })
 
     // Asks as a question rather than with the preference title ("Instance name"), which reads badly as
     // a wizard heading. The setting is device-local, so every role asks it.

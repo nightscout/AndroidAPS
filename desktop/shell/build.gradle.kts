@@ -162,9 +162,6 @@ java {
 }
 
 dependencies {
-    implementation(compose.desktop.currentOs)
-    implementation(libs.jetbrains.compose.material3)
-
     // The shared app: :appshell exposes every client module as `api`, so this one line brings the
     // whole graph the desktop build needs.
     implementation(project(":appshell"))

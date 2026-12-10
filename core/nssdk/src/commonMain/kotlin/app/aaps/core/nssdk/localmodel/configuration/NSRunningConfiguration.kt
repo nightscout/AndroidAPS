@@ -89,7 +89,13 @@ data class NSActiveScene(
      * when it started, or when the master pre-dates this field. The client shows it on the banner of
      * the ended scene, which is the only place it is said.
      */
-    val chainSkipReason: String? = null
+    val chainSkipReason: String? = null,
+    /**
+     * The running scene itself as text (the scene list's format for one scene): what it does now, which can
+     * differ from its definition, and a scene with no definition at all. Null from an older master, which
+     * sends only [sceneId]. An older client ignores it and looks the definition up as before.
+     */
+    val scene: String? = null
 )
 
 /**

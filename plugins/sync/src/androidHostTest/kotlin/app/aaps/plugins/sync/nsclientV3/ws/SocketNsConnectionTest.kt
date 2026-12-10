@@ -21,8 +21,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.reflect.KClass
 
 /**
  * That a socket which throws on the way up does not take the plugin with it.
@@ -56,7 +58,8 @@ class SocketNsConnectionTest : TestBaseWithProfile() {
     fun prepare() {
         // Everything `start` checks before it builds a socket, set so it gets that far.
         whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("https://ns.example.com")
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        // Client control on, so this master needs a websocket.
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
         whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
@@ -66,7 +69,7 @@ class SocketNsConnectionTest : TestBaseWithProfile() {
         whenever(receiverDelegate.allowed).thenReturn(true)
         whenever(receiverDelegate.connectivityStatusFlow)
             .thenReturn(MutableStateFlow(ConnectivityGate.ConnectivityStatus("", allowed = true, connected = true)))
-        whenever(persistenceLayer.observeChanges(any<kotlin.reflect.KClass<*>>())).thenReturn(emptyFlow())
+        whenever(persistenceLayer.observeChanges(any<KClass<*>>())).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeAnyChange()).thenReturn(emptyFlow())
         val nsLoadExecutor = mock<NsLoadExecutor>()
         whenever(nsLoadExecutor.idle).thenReturn(emptyFlow())
@@ -74,7 +77,7 @@ class SocketNsConnectionTest : TestBaseWithProfile() {
             aapsLogger, rh, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
             mock(), mock(), decimalFormatter, l, nsClientRepository, mock(),
-            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), nsLoadExecutor, mock(), mock()
+            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), nsLoadExecutor, mock(), mock(), mock()
         )
 
         sut = SocketNsConnection(
@@ -122,5 +125,16 @@ class SocketNsConnectionTest : TestBaseWithProfile() {
         sut.start("TEST")
 
         verify(nsClientRepository).addLog("● WS", "Wrong URL syntax")
+    }
+
+    /** A master without client control, and with another BG source, polls instead of holding a socket. */
+    @Test
+    fun `no socket is made when no websocket is needed`() {
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
+
+        sut.start("TEST")
+
+        verify(nsSocketFactory, never()).create(any())
+        assertThat(sut.socketConnected).isNull()
     }
 }

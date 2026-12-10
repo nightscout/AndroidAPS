@@ -22,6 +22,7 @@ import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
@@ -149,9 +150,9 @@ internal class ClientControlReceiverTest {
         storage.clear()
         storage[StringNonKey.SceneDefinitions.key] = "[]"
         whenever(preferences.get(StringNonKey.NsClientControlAuthorizedClients)).thenAnswer { stored }
-        // Client control ON by default — the receiver gates on hardened mode (on the master it is the switch) and
-        // rejects commands when it is off; see the controlOff tests.
-        whenever(preferences.hardenedMode).thenReturn(true)
+        // Client control ON in these tests — the receiver gates on the switch and rejects commands when it is off;
+        // see the controlOff tests.
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(preferences.get(StringNonKey.SceneDefinitions)).thenAnswer {
             storage[StringNonKey.SceneDefinitions.key] ?: "[]"
         }
@@ -421,29 +422,6 @@ internal class ClientControlReceiverTest {
     }
 
     @Test
-    fun pairingStoresTheClientControlSwitchWhenItIsNotStored() = runTest {
-        // Unset, the switch is on only in simple mode. Storing the value in use at pairing keeps client
-        // control on when the user leaves simple mode later.
-        val (clientId, secret) = pair()
-        whenever(preferences.getIfExists(BooleanKey.HardenedMode)).thenReturn(null)
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(true)
-
-        sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, wrap(envelope(clientId, secret, counter = 1L)))
-
-        verify(preferences).put(BooleanKey.HardenedMode, true)
-    }
-
-    @Test
-    fun pairingKeepsAStoredClientControlSwitch() = runTest {
-        val (clientId, secret) = pair()
-        whenever(preferences.getIfExists(BooleanKey.HardenedMode)).thenReturn(false)
-
-        sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, wrap(envelope(clientId, secret, counter = 1L)))
-
-        verify(preferences, never()).put(eq(BooleanKey.HardenedMode), any<Boolean>())
-    }
-
-    @Test
     fun helloFromAlreadyActiveClientDoesNotDeleteOfferAgain() = runTest {
         val (clientId, secret) = pair()
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
@@ -642,6 +620,46 @@ internal class ClientControlReceiverTest {
         sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = msg, counter = 5L)))
 
         verify(sceneAutomationApi).commitScene(eq(77L), any(), anyOrNull())
+    }
+
+    /** A change of the running scene, from a client: prepared for that client only, and nothing changes yet */
+    @Test
+    fun sceneChangePrepareParksTheChangeForTheClient() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}scene_change_prepare_$clientId"
+        val change = SceneChange(endsAt = now + 3_600_000L, targetMgdl = 150.0, smb = false)
+        whenever(sceneAutomationApi.prepareSceneChange(any(), anyOrNull()))
+            .thenReturn(MasterActionExecutor.PrepareResult.Preview(0.0, 0, 88L, emptyList(), false, emptyList()))
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.SceneChangePrepare(change.endsAt, null, 150.0, false), counter = 5L)))
+
+        verify(sceneAutomationApi).prepareSceneChange(eq(change), eq(clientId))
+        verify(sceneAutomationApi, never()).commitSceneChange(any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun sceneChangeCommitAppliesTheParkedChange() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}scene_change_commit_$clientId"
+        whenever(sceneAutomationApi.commitSceneChange(eq(88L), any(), anyOrNull())).thenReturn(MasterActionExecutor.ConfirmResult.Delivered)
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.SceneChangeCommit(bolusId = 88L), counter = 5L)))
+
+        verify(sceneAutomationApi).commitSceneChange(eq(88L), any(), eq(clientId))
+    }
+
+    /** Changing a scene needs the same role as starting one */
+    @Test
+    fun aMealAssistantCannotChangeTheScene() = runTest {
+        val (clientId, secret) = pair(role = ClientRole.MealAssistant)
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}scene_change_prepare_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.SceneChangePrepare(smb = false), counter = 5L)))
+
+        verify(sceneAutomationApi, never()).prepareSceneChange(any(), anyOrNull())
     }
 
     @Test
@@ -939,7 +957,7 @@ internal class ClientControlReceiverTest {
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
         // Master turned client control OFF → reject cleanly with a signed ACK (NOT a silent drop, which would
         // time the client out into a false "master offline" alarm) and do NOT execute the command.
-        whenever(preferences.hardenedMode).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         val acks = captureAcks(clientId)
         val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}bolus_commit_$clientId"
 
@@ -955,7 +973,7 @@ internal class ClientControlReceiverTest {
     fun controlOffStillAnswersLiveness() = runTest {
         val (clientId, secret) = pair()
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
-        whenever(preferences.hardenedMode).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         val acks = captureAcks(clientId)
         val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}ping_$clientId"
 
