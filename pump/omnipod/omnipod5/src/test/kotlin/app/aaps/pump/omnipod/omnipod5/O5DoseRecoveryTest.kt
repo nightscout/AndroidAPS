@@ -21,6 +21,7 @@ import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBasalCommand
+import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBeepsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramTempBasalCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SilenceAlertsCommand
@@ -33,9 +34,12 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
+import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandHandleTimeChange
+import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
+import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.core.data.pump.defs.PumpType
@@ -697,36 +701,35 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     /**
-     * A waiting dose blocks only dose commands. A silence of alerts can still run, and the emulator says that it moves the
-     * pod's last programming sequence on (UNVERIFIED on a real pod, see the Omnipod acceptance status). Then the sequence
-     * number no longer names the temp basal, and only the delivery status can say that the pod took it.
+     * The answer to a temp basal is lost, and the pod gives no answer to any command after it, so the temp basal
+     * waits. An alert is active, so a silence would have something to send.
      */
-    private fun loseTempBasalAnswerThenSilenceAlerts(deliveryAfterSilence: DeliveryStatus) {
-        // An alert is active, so the silence has something to send.
+    private fun loseTempBasalAnswerWithAnActiveAlert() {
         state.updateFromDefaultStatusResponse(status(0, DeliveryStatus.BASAL_ACTIVE, alerts = 0x01))
         whenever(ble.sendCommand(any(), any())).thenAnswer {
             when (val command = it.getArgument<Command>(0)) {
                 // The pod gets the temp basal (sequence 1), but its answer is lost.
                 is ProgramTempBasalCommand -> Observable.just<PodEvent>(PodEvent.CommandSent(command))
                     .concatWith(Observable.error(IllegalStateException("Response lost")))
-                // The silence is the pod's last programming command now: sequence 2.
-                is SilenceAlertsCommand    -> {
-                    state.updateFromDefaultStatusResponse(status(2, deliveryAfterSilence))
-                    Observable.just<PodEvent>(PodEvent.CommandSent(command))
-                }
+
                 else                       -> Observable.error(IllegalStateException("No answer"))
             }
         }
         state.msgSequenceNumber = 1
     }
 
+    /**
+     * The driver sends no other command while a dose waits, so the pod's last programming sequence should still name
+     * the waiting command. This is the second line: when the number has moved on all the same, a temp basal that runs
+     * is recorded, whatever the number says.
+     */
     @Test
-    fun `a running temp basal confirms a lost temp basal answer after an alert silence moved the sequence`() = runBlocking<Unit> {
-        loseTempBasalAnswerThenSilenceAlerts(DeliveryStatus.TEMP_BASAL_ACTIVE)
+    fun `a running temp basal confirms a lost temp basal answer when the sequence number has moved on`() = runBlocking<Unit> {
+        loseTempBasalAnswerWithAnActiveAlert()
 
         assertThat(plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isFalse()
         val pending = state.pendingDoseCommand!!
-        assertThat(plugin.executeCustomCommand(CommandSilenceAlerts()).success).isTrue()
+        state.updateFromDefaultStatusResponse(status(2, DeliveryStatus.TEMP_BASAL_ACTIVE))
         assertThat(state.sequenceNumberOfLastProgrammingCommand).isNotEqualTo(pending.sequenceNumber)
 
         plugin.reconcilePendingDose()
@@ -741,11 +744,11 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `no temp basal after an alert silence moved the sequence records the lost temp basal as not given`() = runBlocking<Unit> {
-        loseTempBasalAnswerThenSilenceAlerts(DeliveryStatus.BASAL_ACTIVE)
+    fun `no temp basal with a sequence number that has moved on records the lost temp basal as not given`() = runBlocking<Unit> {
+        loseTempBasalAnswerWithAnActiveAlert()
 
         assertThat(plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isFalse()
-        assertThat(plugin.executeCustomCommand(CommandSilenceAlerts()).success).isTrue()
+        state.updateFromDefaultStatusResponse(status(2, DeliveryStatus.BASAL_ACTIVE))
 
         plugin.reconcilePendingDose()
 
@@ -753,6 +756,99 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.activeTempBasalRate).isNull()
         verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
         verify(history, never()).markSuccess(7L)
+    }
+
+    /**
+     * A silence of alerts or a test beep gives no insulin, but it can move the pod's last programming sequence, which
+     * is the proof that the pod took the waiting dose command. So it is not sent while the dose waits and the pod
+     * cannot be read.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = ["silence", "beep"])
+    fun `a command that gives no insulin is not sent while a dose waits and the pod gives no answer`(which: String) = runBlocking<Unit> {
+        loseTempBasalAnswerWithAnActiveAlert()
+        assertThat(plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isFalse()
+        val pending = state.pendingDoseCommand!!
+
+        val result = plugin.executeCustomCommand(if (which == "silence") CommandSilenceAlerts() else CommandPlayTestBeep())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Earlier dose unknown")
+        assertThat(state.pendingDoseCommand).isEqualTo(pending)
+        verify(ble, never()).sendCommand(argThat { this is SilenceAlertsCommand || this is ProgramBeepsCommand }, any())
+    }
+
+    /**
+     * The pod can be read: the status read settles the waiting temp basal from the pod's sequence number, and only
+     * then the other command is sent.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = ["silence", "beep"])
+    fun `a command that gives no insulin first settles the waiting dose and is then sent`(which: String) = runBlocking<Unit> {
+        // A temp basal that was sent with sequence 4 waits. An alert is active.
+        state.updateFromDefaultStatusResponse(status(3, DeliveryStatus.BASAL_ACTIVE, alerts = 0x01))
+        state.pendingDoseCommand = O5PodStateManager.PendingDoseCommand(
+            type = O5PodStateManager.PendingDoseType.TEMP_BASAL_START,
+            requestedRate = 0.7,
+            requestedDurationMinutes = 30,
+            startedAt = System.currentTimeMillis(),
+            sequenceNumber = 4,
+            historyId = 7L,
+            tempBasalType = PumpSync.TemporaryBasalType.NORMAL
+        )
+        val sent = mutableListOf<Command>()
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                sent += command
+                // The pod took the temp basal: a status read shows its sequence number and a temp basal that runs.
+                // The other command is the pod's last programming command after it: sequence 5.
+                val response = if (command is GetStatusCommand) status(4, DeliveryStatus.TEMP_BASAL_ACTIVE, alerts = 0x01)
+                else status(5, DeliveryStatus.TEMP_BASAL_ACTIVE)
+                state.updateFromDefaultStatusResponse(response)
+                Observable.just<PodEvent>(PodEvent.ResponseReceived(command, response))
+            }
+        }
+
+        val result = plugin.executeCustomCommand(if (which == "silence") CommandSilenceAlerts() else CommandPlayTestBeep())
+
+        assertThat(result.success).isTrue()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.activeTempBasalRate).isEqualTo(0.7)
+        // Only status reads before it, and at least one.
+        val other = sent.indexOfFirst { it !is GetStatusCommand }
+        assertThat(other).isGreaterThan(0)
+        assertThat(sent[other] is SilenceAlertsCommand || sent[other] is ProgramBeepsCommand).isTrue()
+        verify(sync, times(1)).syncTemporaryBasalWithPumpId(
+            any(), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+        )
+    }
+
+    @Test
+    fun `the alert settings are not sent while a dose waits`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.pendingDoseCommand = pendingBolus()
+
+        val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Earlier dose unknown")
+        assertThat(state.syncedAlertSettings).isNull()
+        verify(ble, never()).sendCommand(any(), any())
+    }
+
+    @Test
+    fun `the suspend alert is not turned off while a dose waits`() = runBlocking<Unit> {
+        state.suspendAlertsEnabled = true
+        state.pendingDoseCommand = pendingBolus()
+
+        val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Earlier dose unknown")
+        assertThat(state.suspendAlertsEnabled).isTrue()
+        verify(ble, never()).sendCommand(any(), any())
     }
 
     @Test

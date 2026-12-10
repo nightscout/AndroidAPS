@@ -984,6 +984,18 @@ class O5PumpPlugin @Inject constructor(
             .comment(podFaultDescription() ?: rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending))
 
     /**
+     * Whether a dose command waits for its confirmation. Then no other command is sent to the pod, also none that
+     * gives no insulin: a silence of alerts, a test beep, an alert setting.
+     *
+     * Such a command can move the pod's last programming sequence. A real Dash pod did so for an alert setting and for
+     * a test beep (firmware 4.10.0, 2026-12-09, `RealDashPodResponseTest`). That number is the proof that the pod took
+     * the waiting dose command, and for a small bolus, which ends before the next status read, the only proof. With
+     * another number in its place a bolus the pod gave would be recorded as not given. Dash refuses these commands in
+     * the same way (`observeNoActiveCommand`).
+     */
+    private fun doseWaits(): Boolean = podStateManager.pendingDoseCommand != null
+
+    /**
      * Whether the pod's delivery status positively shows [pending] took effect - the fallback
      * for when the sequence number cannot decide it (mirrors OmnipodKit's
      * `checkCommandAgainstStatus`).
@@ -1794,8 +1806,8 @@ class O5PumpPlugin @Inject constructor(
             is CommandDeactivatePod   -> deactivatePod()
             is CommandInitializePod   -> runBlocking { podActivation.initializePod() }
             is CommandInsertCannula   -> insertCannula()
-            // The answer of the pod has the slots it still holds: the silenced ones end at once
-            is CommandSilenceAlerts   -> silenceAlerts(customCommand.alertTypes).also { syncPumpFlows() }
+            // The answer of the pod has the slots it still holds: the silenced ones end at once (withDoseLock)
+            is CommandSilenceAlerts   -> silenceAlerts(customCommand.alertTypes)
             is CommandResumeDelivery  -> runBlocking { resumeOrHandleTimeChange() }
             is CommandSuspendDelivery -> suspendDelivery()
             is CommandPlayTestBeep    -> playTestBeep()
@@ -1895,25 +1907,33 @@ class O5PumpPlugin @Inject constructor(
             handleCommandFailure(O5R.string.omnipod_5_error_failed_to_deactivate_pod)
         }
 
-    /** Silences [alertTypes] on the pod, or every active slot when null. A slot the pod does not hold is left out. */
-    private fun silenceAlerts(alertTypes: Set<AlertType>?): PumpEnactResult {
-        val active = podStateManager.activeAlerts ?: EnumSet.noneOf(AlertType::class.java)
-        return (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let { alerts ->
-            try {
-                val cmd = SilenceAlertsCommand.Builder()
-                    .setUniqueId(requirePodId())
-                    .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
-                    .setNonce(FIXED_NONCE)
-                    .setAlertTypes(EnumSet.copyOf(alerts))
-                    .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
-                history.recordSuccess(OmnipodCommandType.ACKNOWLEDGE_ALERTS)
-                pumpEnactResultProvider.get().success(true).enacted(true)
-            } catch (e: Exception) {
-                aapsLogger.error(LTag.PUMP, "Error silencing O5 alerts", e)
-                handleCommandFailure(R.string.omnipod_common_error_failed_to_silence_alerts)
-            }
-        } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(O5R.string.omnipod_5_error_no_active_alerts))
+    /**
+     * Silences [alertTypes] on the pod, or every active slot when null. A slot the pod does not hold is left out.
+     *
+     * A dose command that waits is settled first, by a status read. When that read cannot settle it, the silence is
+     * not sent, see [doseWaits].
+     */
+    private fun silenceAlerts(alertTypes: Set<AlertType>?): PumpEnactResult = runBlocking {
+        withDoseLock {
+            if (!pendingDoseResolved()) return@withDoseLock unresolvedDoseResult()
+            val active = podStateManager.activeAlerts ?: EnumSet.noneOf(AlertType::class.java)
+            (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let { alerts ->
+                try {
+                    val cmd = SilenceAlertsCommand.Builder()
+                        .setUniqueId(requirePodId())
+                        .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
+                        .setNonce(FIXED_NONCE)
+                        .setAlertTypes(EnumSet.copyOf(alerts))
+                        .build()
+                    bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
+                    history.recordSuccess(OmnipodCommandType.ACKNOWLEDGE_ALERTS)
+                    pumpEnactResultProvider.get().success(true).enacted(true)
+                } catch (e: Exception) {
+                    aapsLogger.error(LTag.PUMP, "Error silencing O5 alerts", e)
+                    handleCommandFailure(R.string.omnipod_common_error_failed_to_silence_alerts)
+                }
+            } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(O5R.string.omnipod_5_error_no_active_alerts))
+        }
     }
 
     private fun suspendDelivery(): PumpEnactResult = runBlocking {
@@ -1967,24 +1987,32 @@ class O5PumpPlugin @Inject constructor(
         onSuspendConfirmed(pending)
     }
 
-    private fun playTestBeep(): PumpEnactResult =
-        try {
-            val silentReminder = ProgramReminder(atStart = false, atEnd = false, atInterval = 0)
-            val cmd = ProgramBeepsCommand.Builder()
-                .setUniqueId(requirePodId())
-                .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
-                .setImmediateBeepType(BeepType.LONG_SINGLE_BEEP)
-                .setBasalReminder(silentReminder)
-                .setTempBasalReminder(silentReminder)
-                .setBolusReminder(silentReminder)
-                .build()
-            bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
-            history.recordSuccess(OmnipodCommandType.PLAY_TEST_BEEP)
-            pumpEnactResultProvider.get().success(true).enacted(true)
-        } catch (e: Exception) {
-            aapsLogger.error(LTag.PUMP, "Error playing O5 test beep", e)
-            handleCommandFailure(R.string.omnipod_common_error_failed_to_play_test_beep)
+    /**
+     * Plays one beep on the pod. A dose command that waits is settled first, by a status read. When that read cannot
+     * settle it, the beep is not sent, see [doseWaits].
+     */
+    private fun playTestBeep(): PumpEnactResult = runBlocking {
+        withDoseLock {
+            if (!pendingDoseResolved()) return@withDoseLock unresolvedDoseResult()
+            try {
+                val silentReminder = ProgramReminder(atStart = false, atEnd = false, atInterval = 0)
+                val cmd = ProgramBeepsCommand.Builder()
+                    .setUniqueId(requirePodId())
+                    .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
+                    .setImmediateBeepType(BeepType.LONG_SINGLE_BEEP)
+                    .setBasalReminder(silentReminder)
+                    .setTempBasalReminder(silentReminder)
+                    .setBolusReminder(silentReminder)
+                    .build()
+                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
+                history.recordSuccess(OmnipodCommandType.PLAY_TEST_BEEP)
+                pumpEnactResultProvider.get().success(true).enacted(true)
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.PUMP, "Error playing O5 test beep", e)
+                handleCommandFailure(R.string.omnipod_common_error_failed_to_play_test_beep)
+            }
         }
+    }
 
     /** Resuming sends the current basal program, which also sets the pod's local time. */
     private suspend fun resumeOrHandleTimeChange(): PumpEnactResult =
@@ -2100,6 +2128,9 @@ class O5PumpPlugin @Inject constructor(
         if (podStateManager.activationProgress != ActivationProgress.COMPLETED) {
             return pumpEnactResultProvider.get().success(true).enacted(false)
         }
+        // Not sent while a dose command waits, see doseWaits(). The settings are sent by a later status read: each
+        // one comes here again, and they still differ from what the pod has.
+        if (doseWaits()) return unresolvedDoseResult()
 
         return try {
             val alerts = buildO5ExpirationAlerts(podStateManager, preferences, aapsLogger) + AlertConfiguration(
@@ -2133,6 +2164,9 @@ class O5PumpPlugin @Inject constructor(
         if (!podStateManager.suspendAlertsEnabled) {
             return pumpEnactResultProvider.get().success(true).enacted(false)
         }
+        // Not sent while a dose command waits, see doseWaits(). A profile write calls this only after the pod
+        // confirmed the write, so there it never waits.
+        if (doseWaits()) return unresolvedDoseResult()
         return try {
             val cmd = ProgramAlertsCommand.Builder()
                 .setUniqueId(requirePodId())

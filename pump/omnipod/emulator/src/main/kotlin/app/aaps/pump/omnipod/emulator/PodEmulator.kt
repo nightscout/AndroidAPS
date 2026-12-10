@@ -247,9 +247,10 @@ class PodEmulator(
             CMD_DEACTIVATE     -> deactivate()
             else               -> return nak(NAK_ILLEGAL_PARAM)
         }
-        // UNVERIFIED for CMD_SILENCE_ALERTS, CMD_PROGRAM_ALERTS and CMD_PROGRAM_BEEPS: no real pod has shown whether
-        // these move the last programming sequence. The insulin commands, the stop and the deactivation do. The Omnipod 5
-        // driver does not depend on the answer: a waiting temp basal is confirmed by the delivery status as well.
+        // A real Dash pod moved its last programming sequence for an alert setting and for a test beep (firmware 4.10.0,
+        // 2026-12-09, RealDashPodResponseTest), as the insulin commands, the stop and the deactivation do.
+        // UNVERIFIED for CMD_SILENCE_ALERTS: no real pod has shown it yet. The drivers do not depend on the answer:
+        // both send none of these commands while a dose command waits for its confirmation.
         s.lastProgrammingSequence = sequence
         return defaultStatus()
     }
