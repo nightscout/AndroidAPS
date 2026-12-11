@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">Pompa Patch Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basale originale</string>
     <string name="equil_dressing">Cambia Serbatoio</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">Riprendi erogazione</string>
     <string name="equil_common_wizard_exit_confirmation_text">Non hai ancora completato tutti i passaggi. Sei sicuro di voler uscire?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Esci</string>
+    <string name="equil_not_supported">AAPS non supporta questo microinfusore o la sua versione firmware</string>
+    <string name="equil_password_tips">Se vuoi, imposta una password per l\'accoppiamento con il micro Equil v5.3. Questa password servirà anche per disaccoppiare il micro in futuro, quindi assicurati di ricordarla. Regola password: deve contenere 4 caratteri, scelti tra ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Imposta password di associazione</string>
     <string name="equil_hint1">Dopo aver installato il micro sulla piastra di base, seleziona se eliminare l\'aria dall\'ago.</string>
     <string name="equil_unbind">Disaccoppia dispositivo</string>
