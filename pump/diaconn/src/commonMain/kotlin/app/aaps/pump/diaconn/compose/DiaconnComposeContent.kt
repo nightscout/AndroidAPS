@@ -118,17 +118,19 @@ class DiaconnComposeContent(
         )
 
         // Handle one-time events from overview
+        val forgetInBluetoothSettings = stringResource(DiaconnStrings.diaconn_forget_in_bluetooth_settings)
         LaunchedEffect(overviewViewModel) {
             overviewViewModel.events.collect { event ->
                 when (event) {
-                    is DiaconnOverviewEvent.StartHistory      -> currentScreen = DiaconnScreen.HISTORY
-                    is DiaconnOverviewEvent.StartUserSettings -> currentScreen = DiaconnScreen.USER_OPTIONS
+                    is DiaconnOverviewEvent.StartHistory              -> currentScreen = DiaconnScreen.HISTORY
+                    is DiaconnOverviewEvent.StartUserSettings         -> currentScreen = DiaconnScreen.USER_OPTIONS
 
-                    is DiaconnOverviewEvent.StartPairWizard   -> {
+                    is DiaconnOverviewEvent.StartPairWizard           -> {
                         currentScreen = DiaconnScreen.PAIR_WIZARD
                     }
 
-                    is DiaconnOverviewEvent.ConfirmUnpair     -> showUnpairDialog = true
+                    is DiaconnOverviewEvent.ConfirmUnpair             -> showUnpairDialog = true
+                    is DiaconnOverviewEvent.ForgetInBluetoothSettings -> errorMessage = forgetInBluetoothSettings
                 }
             }
         }

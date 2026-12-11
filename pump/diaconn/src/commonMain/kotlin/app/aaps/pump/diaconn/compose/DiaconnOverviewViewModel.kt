@@ -22,6 +22,9 @@ import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -38,6 +41,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.tickerFlow
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnStrings
+import app.aaps.pump.diaconn.di.DiaconnCentral
 import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
@@ -62,6 +66,9 @@ sealed class DiaconnOverviewEvent {
     data object StartHistory : DiaconnOverviewEvent()
     data object StartUserSettings : DiaconnOverviewEvent()
     data object ConfirmUnpair : DiaconnOverviewEvent()
+
+    /** After an unpair on a platform with no app bonding (iOS): the system keeps the bond until the user forgets it. */
+    data object ForgetInBluetoothSettings : DiaconnOverviewEvent()
 }
 
 // Registered in DiaconnRegistration, and unscoped so each screen gets its own.
@@ -78,7 +85,9 @@ class DiaconnOverviewViewModel(
     private val persistenceLayer: PersistenceLayer,
     private val uel: UserEntryLogger,
     private val preferences: Preferences,
-    private val ch: ConcentrationHelper
+    private val ch: ConcentrationHelper,
+    /** The driver's central: the phone's, or the emulated one of the in-tree emulator. */
+    @param:DiaconnCentral private val central: BleCentral
 ) : ViewModel() {
 
 
@@ -149,11 +158,23 @@ class DiaconnOverviewViewModel(
     fun onPairClick() = _events.tryEmit(DiaconnOverviewEvent.StartPairWizard)
     fun onUnpairClick() = _events.tryEmit(DiaconnOverviewEvent.ConfirmUnpair)
 
+    /**
+     * Forgets the pump, and the phone's bond with it where the platform can (acceptance D10): a pump that has lost its
+     * side of the bond does not answer the old one. iOS has no app bonding, so the user is told to forget the pump in the
+     * Bluetooth settings. The queue closes the link it has open to the pump.
+     */
     fun performUnpair() {
         uel.log(Action.CLEAR_PAIRING_KEYS, Sources.DiaconnG8)
+        val address = preferences.get(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Name)
         rxBus.send(EventDiaconnG8DeviceChange())
+        val bonding = central.bonding
+        if (bonding == null) _events.tryEmit(DiaconnOverviewEvent.ForgetInBluetoothSettings)
+        else if (address.isNotBlank()) viewModelScope.launch {
+            val removed = bonding.removeBond(DeviceId(address))
+            if (removed is BleResult.Failed) aapsLogger.warn(LTag.PUMP, "Unpair: the bond of the pump was not removed: ${removed.failure}")
+        }
         rxTrigger.value = Clock.System.now().toEpochMilliseconds()
     }
 

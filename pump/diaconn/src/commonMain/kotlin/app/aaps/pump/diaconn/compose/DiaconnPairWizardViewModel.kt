@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
+import app.aaps.core.interfaces.pump.ble.removeBondAndWait
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.pump.WizardScan
@@ -114,16 +115,24 @@ class DiaconnPairWizardViewModel(
     fun selectDevice(device: ScannedDevice) {
         aapsLogger.debug(LTag.PUMP, "DiaconnPairWizard: selected ${device.name} (${device.address})")
         stopScan()
+        val id = DeviceId(device.address)
+        viewModelScope.launch {
+            // An old bond goes first (acceptance D10), before the pump is stored: the status read of the new pump would
+            // connect with it. A pump that lost its side of the bond does not answer the old one. iOS has no app bonding.
+            central.bonding?.let { bonding ->
+                if (!bonding.removeBondAndWait(id, BOND_REMOVE_TIMEOUT)) aapsLogger.warn(LTag.PUMP, "DiaconnPairWizard: the old bond is still there, pairing with it")
+            }
 
-        preferences.put(DiaconnStringNonKey.Address, device.address)
-        preferences.put(DiaconnStringNonKey.Name, device.name)
+            preferences.put(DiaconnStringNonKey.Address, device.address)
+            preferences.put(DiaconnStringNonKey.Name, device.name)
 
-        // The bond starts here and goes on by itself, as before: the wizard does not wait for it, the connect of the
-        // status read does. iOS has no app bonding: the system pairs at the first encrypted access.
-        central.bonding?.let { bonding -> viewModelScope.launch { bonding.createBond(DeviceId(device.address), BOND_TIMEOUT) } }
+            // The bond starts here and goes on by itself, as before: the wizard does not wait for it, the connect of the
+            // status read does. iOS has no app bonding: the system pairs at the first encrypted access.
+            central.bonding?.let { bonding -> launch { bonding.createBond(id, BOND_TIMEOUT) } }
 
-        rxBus.send(EventDiaconnG8DeviceChange())
-        _uiState.update { it.copy(step = DiaconnPairStep.COMPLETE) }
+            rxBus.send(EventDiaconnG8DeviceChange())
+            _uiState.update { it.copy(step = DiaconnPairStep.COMPLETE) }
+        }
     }
 
     fun finish() {
@@ -146,5 +155,8 @@ class DiaconnPairWizardViewModel(
          * a real G8 asks. The wizard does not wait for this wait, and the system goes on bonding after it.
          */
         val BOND_TIMEOUT = 60.seconds
+
+        /** As for Dana RS. A central that cannot remove the bond keeps it, and the pairing goes on with it. */
+        val BOND_REMOVE_TIMEOUT = 5.seconds
     }
 }

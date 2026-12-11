@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import kotlin.time.Duration
 
@@ -58,15 +59,26 @@ internal class DiaconnPairWizardViewModelTest {
         var scanning = 0
         val bonds = mutableListOf<DeviceId>()
 
+        /** What was asked of the bonding, in order. */
+        val bondCalls = mutableListOf<String>()
+
+        /** False: as a phone that refuses to remove a bond. */
+        var canRemoveBond = true
+
         override val bonding: BleBonding = object : BleBonding {
             override fun bondState(device: DeviceId): Flow<BondState> = flowOf(if (device in bonds) BondState.BONDED else BondState.NONE)
 
             override suspend fun createBond(device: DeviceId, timeout: Duration, pin: String?): BleResult<Unit> {
+                bondCalls += "create"
                 bonds += device
                 return BleResult.Ok(Unit)
             }
 
-            override suspend fun removeBond(device: DeviceId): BleResult<Unit> = BleResult.Ok(Unit)
+            override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
+                bondCalls += "remove"
+                if (canRemoveBond) bonds -= device
+                return BleResult.Ok(Unit)
+            }
         }
 
         override fun scan(filter: ScanFilter): Flow<Advertisement> = flow {
@@ -134,6 +146,51 @@ internal class DiaconnPairWizardViewModelTest {
         verify(rxBus).send(any<EventDiaconnG8DeviceChange>())
     }
 
+    /**
+     * Acceptance D10: a pump that has lost its side of the bond does not answer the old one, and a connect asks for a new
+     * bond only when the phone has none. The old bond goes before the pump is stored, so its status read uses the new one.
+     */
+    @Test
+    fun anOldBondIsRemovedBeforeThePumpIsStoredAndBonded() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        central.bonds += DeviceId(device.address)
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(central.bondCalls).containsExactly("remove", "create").inOrder()
+        assertThat(central.bonds).containsExactly(DeviceId(device.address))
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+    }
+
+    /** No bond to remove: the pairing bonds at once. */
+    @Test
+    fun withNoOldBondNothingIsRemoved() {
+        sut.selectDevice(ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF"))
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(central.bondCalls).containsExactly("create")
+    }
+
+    /** A phone that keeps the old bond: the pairing goes on with it after the wait, as for Dana RS. */
+    @Test
+    fun aBondThatStaysEndsTheWaitAndThePairingGoesOn() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        central.bonds += DeviceId(device.address)
+        central.canRemoveBond = false
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BLE_SCAN)
+        verify(preferences, never()).put(DiaconnStringNonKey.Address, device.address)
+
+        dispatcher.scheduler.advanceTimeBy(BOND_REMOVE_WAIT_MS + 1)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+        verify(preferences).put(DiaconnStringNonKey.Address, device.address)
+    }
+
     /** Only Diaconn pumps advertise the Nordic UART service, as the version 1 scan filtered. */
     @Test
     fun theScanAsksForTheServiceOfThePump() {
@@ -191,5 +248,11 @@ internal class DiaconnPairWizardViewModelTest {
         advertise("", "11:22:33:44:55:66")
 
         assertThat(sut.uiState.value.devices).isEmpty()
+    }
+
+    private companion object {
+
+        /** The wait of the wizard for an old bond to go: 5 s, as for Dana RS. */
+        const val BOND_REMOVE_WAIT_MS = 5_000L
     }
 }

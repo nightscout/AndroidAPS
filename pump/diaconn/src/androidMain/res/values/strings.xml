@@ -1,5 +1,6 @@
 <resources>
     <string name="resetpairing">Reset pairing information?</string>
+    <string name="diaconn_forget_in_bluetooth_settings">Before you pair the pump again on this phone, forget it in the phone\'s Bluetooth settings.</string>
     <string name="diaconn_pairing">Diaconn Pump Pairing</string>
     <string name="diaconn_g8_history_alarm">Alarms</string>
     <string name="diaconn_g8_history_basalhours">Basal Hours</string>
