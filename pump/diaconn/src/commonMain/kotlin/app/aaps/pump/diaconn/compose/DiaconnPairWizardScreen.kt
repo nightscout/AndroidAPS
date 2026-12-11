@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.CoreUiStrings
@@ -56,6 +59,14 @@ fun DiaconnPairWizardScreen(
                 )
             }
 
+            DiaconnPairStep.BONDING  -> {
+                BondingStep(
+                    failed = state.bondFailed,
+                    onScanAgain = viewModel::scanAgain,
+                    onCancel = wizardCancel
+                )
+            }
+
             DiaconnPairStep.COMPLETE -> {
                 PairingCompleteStep(
                     onFinish = {
@@ -64,6 +75,42 @@ fun DiaconnPairWizardScreen(
                     }
                 )
             }
+        }
+    }
+}
+
+/** Waits for the bond, while the user types the pump's pairing code in the phone's dialog. After a failure: a new scan. */
+@Composable
+private fun BondingStep(
+    failed: Boolean,
+    onScanAgain: () -> Unit,
+    onCancel: () -> Unit
+) {
+    WizardStepLayout(
+        primaryButton = if (failed) WizardButton(text = stringResource(CoreUiStrings.ble_scan_again), onClick = onScanAgain) else null,
+        secondaryButton = WizardButton(text = stringResource(CoreUiStrings.cancel), onClick = onCancel)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (failed)
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            else
+                CircularProgressIndicator(modifier = Modifier.size(64.dp))
+            Text(
+                text = stringResource(if (failed) DiaconnStrings.diaconn_bonding_failed else DiaconnStrings.diaconn_bonding),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

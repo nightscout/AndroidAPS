@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.ble.ScanFilter
@@ -31,12 +32,17 @@ import kotlin.time.Duration.Companion.seconds
 
 enum class DiaconnPairStep {
     BLE_SCAN,
+
+    /** The phone bonds with the selected pump. The user types the pump's pairing code when the phone asks for it. */
+    BONDING,
     COMPLETE
 }
 
 data class DiaconnPairWizardUiState(
     val step: DiaconnPairStep = DiaconnPairStep.BLE_SCAN,
-    val devices: List<ScannedDevice> = emptyList()
+    val devices: List<ScannedDevice> = emptyList(),
+    /** The bond with the selected pump failed or was cancelled. Nothing was stored, and the step offers a new scan. */
+    val bondFailed: Boolean = false
 )
 
 sealed class DiaconnPairWizardEvent {
@@ -116,23 +122,35 @@ class DiaconnPairWizardViewModel(
         aapsLogger.debug(LTag.PUMP, "DiaconnPairWizard: selected ${device.name} (${device.address})")
         stopScan()
         val id = DeviceId(device.address)
+        _uiState.update { it.copy(step = DiaconnPairStep.BONDING, bondFailed = false) }
         viewModelScope.launch {
-            // An old bond goes first (acceptance D10), before the pump is stored: the status read of the new pump would
-            // connect with it. A pump that lost its side of the bond does not answer the old one. iOS has no app bonding.
+            // iOS has no app bonding: the system pairs at the first encrypted access, and the pump is stored at once.
             central.bonding?.let { bonding ->
+                // An old bond goes first (acceptance D10). A pump that lost its side of the bond does not answer the old one.
                 if (!bonding.removeBondAndWait(id, BOND_REMOVE_TIMEOUT)) aapsLogger.warn(LTag.PUMP, "DiaconnPairWizard: the old bond is still there, pairing with it")
+
+                // The pump is stored only when the phone is bonded. A real G8 (fw 2.50, 2026-12-11) asks for its pairing
+                // code, and typing it took 17 s. Before, the wizard said "paired" before the code was typed, and the
+                // driver talked to the pump on a link with no encryption. With a wrong code nothing would have worked.
+                val bond = bonding.createBond(id, BOND_TIMEOUT)
+                if (bond is BleResult.Failed) {
+                    aapsLogger.warn(LTag.PUMP, "DiaconnPairWizard: the bond failed, nothing stored: ${bond.failure}")
+                    _uiState.update { it.copy(bondFailed = true) }
+                    return@launch
+                }
             }
 
             preferences.put(DiaconnStringNonKey.Address, device.address)
             preferences.put(DiaconnStringNonKey.Name, device.name)
-
-            // The bond starts here and goes on by itself, as before: the wizard does not wait for it, the connect of the
-            // status read does. iOS has no app bonding: the system pairs at the first encrypted access.
-            central.bonding?.let { bonding -> launch { bonding.createBond(id, BOND_TIMEOUT) } }
-
             rxBus.send(EventDiaconnG8DeviceChange())
             _uiState.update { it.copy(step = DiaconnPairStep.COMPLETE) }
         }
+    }
+
+    /** After a failed bond: back to the scan, with the list of an earlier scan cleared. */
+    fun scanAgain() {
+        _uiState.update { it.copy(step = DiaconnPairStep.BLE_SCAN, devices = emptyList(), bondFailed = false) }
+        startScan()
     }
 
     fun finish() {
@@ -151,8 +169,8 @@ class DiaconnPairWizardViewModel(
     private companion object {
 
         /**
-         * How long the wait for the bond may take. Enough to type a PIN, should the system ask for one: UNVERIFIED whether
-         * a real G8 asks. The wizard does not wait for this wait, and the system goes on bonding after it.
+         * How long the wizard waits for the bond. Enough to type the pairing code: a real G8 (fw 2.50, 2026-12-11) asks
+         * for one, and it took 17 s.
          */
         val BOND_TIMEOUT = 60.seconds
 
