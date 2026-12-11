@@ -102,7 +102,7 @@ enum class SceneTemplate(
         nameResId = CoreUiStrings.scene_template_alcohol,
         descResId = CoreUiStrings.scene_wizard_alcohol_desc,
         infoResId = CoreUiStrings.scene_wizard_info_alcohol,
-        icon = "cafe",
+        icon = "cocktail",
         defaultDurationMinutes = 720, // 12 hours
         defaultActions = listOf(
             SceneAction.TempTarget(reason = TT.Reason.HYPOGLYCEMIA, targetMgdl = 120.0),

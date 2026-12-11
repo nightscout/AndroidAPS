@@ -138,6 +138,10 @@
     <string name="cafe_icon_label">Coffee</string>
     <string name="lunch_icon_label">Lunch</string>
     <string name="bakery_icon_label">Bakery</string>
+    <string name="cocktail_icon_label">Cocktail</string>
+    <string name="wine_icon_label">Wine</string>
+    <string name="beer_icon_label">Beer</string>
+    <string name="liquor_icon_label">Liquor</string>
     <string name="sleep_icon_label">Sleep</string>
     <string name="night_icon_label">Night</string>
     <string name="nights_stay_icon_label">Nights Stay</string>
