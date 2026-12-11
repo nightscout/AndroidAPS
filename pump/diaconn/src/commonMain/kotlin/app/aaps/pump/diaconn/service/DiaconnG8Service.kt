@@ -197,6 +197,12 @@ class DiaconnG8Service @Inject constructor() {
                 sendMessage(LanguageInquirePacket(injector)) // language
             }
 
+            // A link lost during the read: the messages after it were not sent, and the pump values are the ones of the
+            // read before. It counted as a connection (the same fault on a real Dana-i, Bluetooth switched off, 2026-12-11).
+            if (!isConnected) {
+                aapsLogger.warn(LTag.PUMPCOMM, "The link ended during the status read: the pump was not read")
+                return
+            }
             diaconnG8Pump.lastConnection = Clock.System.now().toEpochMilliseconds()
 
             val profile = pumpSync.expectedPumpState().profile
