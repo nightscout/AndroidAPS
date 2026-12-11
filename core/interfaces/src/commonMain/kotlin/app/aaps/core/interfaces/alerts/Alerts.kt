@@ -2,6 +2,7 @@ package app.aaps.core.interfaces.alerts
 
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.keys.interfaces.TextRef
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -346,8 +347,18 @@ interface Alerts {
      */
     fun snooze(source: String, key: String, minutes: Int)
 
-    /** Called by the alarm screen: run the alert's action, as its button on the card does. */
+    /**
+     * Called by the alarm screen: run the alert's action, as its button on the card does. A call while the action of
+     * this alert runs does nothing.
+     */
     fun act(source: String, key: String)
+
+    /**
+     * The alerts whose action runs now, each as its source and its key. A pump takes some seconds for an action, and
+     * in that time the button that started it is shown as busy and cannot be pressed. An implementation that runs no
+     * actions has none.
+     */
+    val acting: StateFlow<Set<Pair<String, String>>> get() = NONE_ACTING
 
     /**
      * Books [alert] to be raised at [at] (epoch ms), also when the app does not run then: the platform rings or wakes
@@ -366,6 +377,8 @@ interface Alerts {
     fun unschedule(source: String, key: String)
 
     companion object {
+
+        private val NONE_ACTING: StateFlow<Set<Pair<String, String>>> = MutableStateFlow(emptySet())
 
         /** A booking this late is dropped: a reminder for something long past is no use. */
         const val LATE_LIMIT_MINUTES = 2

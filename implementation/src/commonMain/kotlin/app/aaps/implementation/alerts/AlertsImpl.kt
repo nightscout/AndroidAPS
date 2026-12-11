@@ -136,6 +136,9 @@ class AlertsImpl(
     private val _active = MutableStateFlow<List<Alert>>(emptyList())
     override val active: StateFlow<List<Alert>> = _active.asStateFlow()
 
+    private val _acting = MutableStateFlow<Set<Pair<String, String>>>(emptySet())
+    override val acting: StateFlow<Set<Pair<String, String>>> = _acting.asStateFlow()
+
     private val _choices = MutableStateFlow<Map<String, AlertChoice>>(emptyMap())
     private val choicesView = _choices.asStateFlow()
     override val choices: StateFlow<Map<String, AlertChoice>>
@@ -522,8 +525,10 @@ class AlertsImpl(
                 aapsLogger.debug(LTag.PUMP, "Pump alert action $source/$key runs already")
                 return
             }
-            if (entry.alert.lifetime == AlertLifetime.CONDITION) silenceEntry(entry, entry.alert.silenceMinutes)
+            // Set before the silence: the card the silence posts then has its button off
             entry.acting = entry.alert.action != null
+            if (entry.alert.lifetime == AlertLifetime.CONDITION) silenceEntry(entry, entry.alert.silenceMinutes)
+            publish()
             entry to entry.alert
         }
         val action = alert.action ?: return
@@ -536,8 +541,13 @@ class AlertsImpl(
                 aapsLogger.error(LTag.PUMP, "Pump alert action failed: ${alert.source}/${alert.key}", e)
                 false
             } finally {
-                // The entry that was pressed, not the one under this key now: the alert may have ended and come back
-                lock.withLock { entry.acting = false }
+                lock.withLock {
+                    // The entry that was pressed, not the one under this key now: the alert may have ended and come back
+                    entry.acting = false
+                    publish()
+                    // Still there, because the action failed or the pump holds the alert on: its button is on again
+                    if (alert.lifetime == AlertLifetime.CONDITION && entries[source to key] === entry && entry.card != null) showCard(entry, ring = false)
+                }
             }
             aapsLogger.debug(LTag.PUMP, "Pump alert action ${alert.source}/${alert.key} done=$done")
             when {
@@ -731,7 +741,11 @@ class AlertsImpl(
             validTo = 0L,
             sound = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) soundFor(alert) else null,
             ringtoneUri = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) ringtoneFor(alert) else null,
-            actions = alert.action?.let { listOf(NotificationAction(it.label) { act(alert.source, alert.key) }) } ?: emptyList(),
+            // Off while the action runs. Only for a condition: its card is posted again when the action starts and when
+            // it ends, the card of an event is not.
+            actions = alert.action?.let {
+                listOf(NotificationAction(it.label, enabled = !(entry.acting && alert.lifetime == AlertLifetime.CONDITION)) { act(alert.source, alert.key) })
+            } ?: emptyList(),
             validityCheck = null,
             // What the system notification and the watch announce it as: the title the caller gave, else the alert's
             // own ("Low", "Occlusion"). Named by its level instead, a WARNING reached the tray as "Info" (2026-11-25).
@@ -852,6 +866,7 @@ class AlertsImpl(
     /** Caller holds [lock]. */
     private fun publish() {
         _active.value = entries.values.map { it.alert }
+        _acting.value = entries.filterValues { it.acting }.keys.toSet()
     }
 
     /**

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -76,6 +79,11 @@ fun ErrorScreen(
     /** A pump alert's own step, for example "clear the alarm on the patch", shown first. Null: no such button. */
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    /**
+     * The step runs: its button cannot be pressed, and a small ring in front of its label shows that work is going
+     * on. A pump takes some seconds for a step.
+     */
+    actionRunning: Boolean = false,
     /**
      * An alert that lasts until its cause is gone: the lengths its silence may have, one button each, and one tap
      * silences for that long and closes ([onSilenceFor], decided 2026-11-26: it was a row to pick from, then a
@@ -172,8 +180,17 @@ fun ErrorScreen(
                 if (actionLabel != null) {
                     Button(
                         onClick = onAction,
+                        enabled = !actionRunning,
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        if (actionRunning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(AapsSpacing.smallIconSize),
+                                strokeWidth = AapsSpacing.extraSmall,
+                                color = LocalContentColor.current
+                            )
+                            Spacer(modifier = Modifier.width(AapsSpacing.medium))
+                        }
                         Text(actionLabel)
                     }
 

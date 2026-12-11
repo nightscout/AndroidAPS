@@ -1081,6 +1081,61 @@ class AlertsImplTest : TestBase() {
         scope.runCurrent()
     }
 
+    /** With no sign that the action runs, its button was pressed a second time (the same real pod, 2026-12-11). */
+    @Test
+    fun `the button of the card is off while the action runs and on again when it failed`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { answer.await() }))
+        assertThat(card().actions.single().enabled).isTrue()
+
+        card().actions.single().action()
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isFalse()
+        assertThat(sut.acting.value).containsExactly("pump" to "occlusion")
+
+        answer.complete(false)
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isTrue()
+        assertThat(sut.acting.value).isEmpty()
+        // Still silenced: an action that failed does not make the alert ring again
+        assertThat(card().sound).isNull()
+    }
+
+    @Test
+    fun `an alert that ends during its action is not shown as acting`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { answer.await() }))
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        sut.resolve("pump", "occlusion")
+
+        assertThat(sut.acting.value).isEmpty()
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(cards()).isEmpty()
+    }
+
+    /** Its card is not posted again for the action, and its action is quick: "+5 min" on the "time to eat" timer. */
+    @Test
+    fun `the card of an event alert keeps its button on while its action runs`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT, action = AlertAction(TextRef.Literal("+5 min")) { answer.await() })
+        )
+
+        sut.act("aaps", "eat-reminder")
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isTrue()
+        assertThat(sut.acting.value).containsExactly("aaps" to "eat-reminder")
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(cards()).isEmpty()
+    }
+
     // ---------------------------------------------------------------------------------------------
     // An EVENT alert: the user's answer is the end of it
     // ---------------------------------------------------------------------------------------------
