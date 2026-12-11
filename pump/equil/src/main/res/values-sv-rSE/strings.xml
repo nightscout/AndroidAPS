@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 eller nyare slanglös pump</string>
     <!--  start  -->
     <string name="equil_basal_speed">Grundbasal</string>
     <string name="equil_dressing">Byt reservoar</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Återuppta insulintillförsel</string>
     <string name="equil_common_wizard_exit_confirmation_text">Du har inte gjort alla steg än. Är du säker på att du vill avsluta?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Avsluta</string>
-    <string name="equil_support_error">Firmware-versionen är för låg. Stöds inte</string>
-    <string name="equil_password_tips">Du kan välja ett lösenord för parkoppling med pumpen Equil v5.3. Lösenordet används också när du tar bort parkopplingen senare, så se till att du kommer ihåg det. Regel för lösenordet: det måste vara 4 tecken långt och bara innehålla ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Ange lösenord för parkoppling</string>
     <string name="equil_hint1">Efter installation av pumpen på bottenplattan, välj om du vill rensa luften från den inre nålen.</string>
     <string name="equil_unbind">Ta bort parkoppling av enhet</string>
