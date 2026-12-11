@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.equil.EquilPumpPlugin
+import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilBleTransport
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.manager.EquilManager
@@ -46,6 +47,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -176,6 +178,7 @@ internal class EquilWizardViewModelTest {
     fun `starting a reservoir change clears the battery level, the battery may be swapped (#4477)`() {
         val success = mock<PumpEnactResult> { on { success } doReturn true }
         runBlocking { whenever(commandQueue.customCommand(any())).thenReturn(success) }
+        whenever(equilManager.getResistanceThreshold()).thenReturn(500)
 
         sut.startChangeInsulin()
         mainDispatcher.scheduler.advanceUntilIdle()
@@ -183,6 +186,37 @@ internal class EquilWizardViewModelTest {
         // The old level would stay until the next advertisement; "unknown" is honest until then.
         verify(equilManager).setBattery(null)
         assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.ASSEMBLE)
+    }
+
+    /**
+     * A pump AAPS does not support is told so before the reservoir change stops it. The fill that would follow could
+     * not tell when the reservoir is full, and the pump would stay stopped.
+     */
+    @Test
+    fun `a pump that is not supported is not stopped for a reservoir change`() {
+        whenever(equilManager.getResistanceThreshold()).thenReturn(null)
+        whenever(rh.gs(R.string.equil_not_supported)).thenReturn("not supported")
+
+        sut.startChangeInsulin()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.errorMessage.value).isEqualTo("not supported")
+        assertThat(sut.isLoading.value).isFalse()
+        verifyNoInteractions(commandQueue)
+        assertThat(sut.wizardStep.value).isNull()
+    }
+
+    @Test
+    fun `a pump that is not supported is not filled`() {
+        whenever(equilManager.getResistanceThreshold()).thenReturn(null)
+        whenever(rh.gs(R.string.equil_not_supported)).thenReturn("not supported")
+
+        sut.startFill()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.errorMessage.value).isEqualTo("not supported")
+        assertThat(sut.autoFilling.value).isFalse()
+        verifyNoInteractions(commandQueue)
     }
 
     @Test

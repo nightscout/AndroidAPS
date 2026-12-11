@@ -521,7 +521,7 @@ class EquilWizardViewModel(
                 pair(deviceName, deviceAddress)
             } else {
                 _scanning.value = false
-                _scanError.value = rh.gs(R.string.equil_support_error)
+                _scanError.value = rh.gs(R.string.equil_not_supported)
             }
         } else {
             _scanning.value = false
@@ -579,6 +579,11 @@ class EquilWizardViewModel(
     // region Fill step
 
     fun startFill() {
+        // Without the threshold of this pump the fill cannot tell when the reservoir is full
+        if (equilManager.getResistanceThreshold() == null) {
+            _errorMessage.value = rh.gs(R.string.equil_not_supported)
+            return
+        }
         autoFillActive = true
         _autoFilling.value = true
         _fillComplete.value = false
@@ -925,6 +930,12 @@ class EquilWizardViewModel(
     // region Change Insulin step
 
     fun startChangeInsulin() {
+        // Checked before the pump is stopped: a pump AAPS does not support keeps running, and the fill that would
+        // follow could not tell when the reservoir is full.
+        if (equilManager.getResistanceThreshold() == null) {
+            _errorMessage.value = rh.gs(R.string.equil_not_supported)
+            return
+        }
         _isLoading.value = true
         _errorMessage.value = null
         viewModelScope.launch {
