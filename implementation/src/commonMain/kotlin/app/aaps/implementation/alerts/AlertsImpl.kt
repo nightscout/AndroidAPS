@@ -104,7 +104,9 @@ class AlertsImpl(
         var card: NotificationHandle? = null,
         /** Epoch ms until when it does not ring; 0 when not silenced. */
         var silencedUntil: Long = 0L,
-        var silenceEnd: Job? = null
+        var silenceEnd: Job? = null,
+        /** Its action runs. A pump needs some seconds for it, and one more press must not start it a second time. */
+        var acting: Boolean = false
     )
 
     private data class Silence(val source: String, val key: String, val raisedAt: Long, val until: Long)
@@ -509,12 +511,20 @@ class AlertsImpl(
      * because its action *is* the answer: "+5 min" on the "time to eat" timer moves the timer and ends the alarm
      * itself, and when it fails the alarm has to go on ringing - the user still has to eat. So an event is resolved
      * when its action succeeds, and left exactly as it was when it does not.
+     *
+     * A press while the action of this alert runs does nothing. A pump takes some seconds, and a second start is
+     * refused by the command queue, which looked like a failure of the first one (seen on a real pod, 2026-12-11).
      */
     override fun act(source: String, key: String) {
-        val alert = lock.withLock {
+        val (entry, alert) = lock.withLock {
             val entry = entries[source to key] ?: return
+            if (entry.acting) {
+                aapsLogger.debug(LTag.PUMP, "Pump alert action $source/$key runs already")
+                return
+            }
             if (entry.alert.lifetime == AlertLifetime.CONDITION) silenceEntry(entry, entry.alert.silenceMinutes)
-            entry.alert
+            entry.acting = entry.alert.action != null
+            entry to entry.alert
         }
         val action = alert.action ?: return
         appScope.launch {
@@ -525,6 +535,9 @@ class AlertsImpl(
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "Pump alert action failed: ${alert.source}/${alert.key}", e)
                 false
+            } finally {
+                // The entry that was pressed, not the one under this key now: the alert may have ended and come back
+                lock.withLock { entry.acting = false }
             }
             aapsLogger.debug(LTag.PUMP, "Pump alert action ${alert.source}/${alert.key} done=$done")
             when {
