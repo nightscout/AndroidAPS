@@ -128,6 +128,10 @@
     <string name="cafe_icon_label">Kaffe</string>
     <string name="lunch_icon_label">Lunsj</string>
     <string name="bakery_icon_label">Bakeri</string>
+    <string name="cocktail_icon_label">Cocktail</string>
+    <string name="wine_icon_label">Vin</string>
+    <string name="beer_icon_label">Øl</string>
+    <string name="liquor_icon_label">Brennevin</string>
     <string name="sleep_icon_label">Søvn</string>
     <string name="night_icon_label">Natt</string>
     <string name="nights_stay_icon_label">Overnatting</string>
