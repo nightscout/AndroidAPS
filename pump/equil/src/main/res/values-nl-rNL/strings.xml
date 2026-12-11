@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 of nieuwere Patch Pomp</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basis basaal</string>
     <string name="equil_dressing">Vervang reservoir</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Insulinetoediening hervatten</string>
     <string name="equil_common_wizard_exit_confirmation_text">Nog niet alle stappen zijn voltooid. Toch afsluiten?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Afsluiten</string>
-    <string name="equil_support_error">Firmwareversie te laag. Niet ondersteund</string>
-    <string name="equil_password_tips">Stel optioneel een wachtwoord in om te koppelen met de Equil v5.3 pomp. Dit wachtwoord zal ook worden gebruikt om in de toekomst te ontkoppelen, dus onthoud dit wachtwoord. Wachtwoordregel: 4 tekens lang, gekozen uit ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Instellen koppelwachtwoord</string>
     <string name="equil_hint1">Selecteer na het plaatsen van de pomp op de basisplaat of de lucht uit de ingebrachte canule moet worden verwijderd.</string>
     <string name="equil_unbind">Apparaat ontkoppelen</string>
