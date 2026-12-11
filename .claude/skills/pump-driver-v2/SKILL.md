@@ -163,6 +163,11 @@ How Dana RS runs a link (`BLEComm.runLink`):
   starts when `subscribe` is Ok.
 - The job waits until `link.state` leaves `Up`, then closes the link in `finally`, under `NonCancellable`, and resets
   what AAPS knows of the connection.
+- A sender that waits for an answer stops when the link ends: `finally` first completes the link's `LinkOut.ended`, and
+  the sender waits for the answer or that end. A real Dana-i waited its whole 5 s after Bluetooth was switched off
+  (2026-12-11). The link must count as down before the sender goes on, and a status read checks it before it sets
+  the last connection: a read cut by the end of the link counted as a connection, with the values of the read before.
+  Dana's `sendMessage` calls `disconnect()` after a missed answer; Diaconn calls `linkEnded` before it completes `ended`.
 - An exception in the handling of what the pump sent is caught and logged. In version 1 the Bluetooth callback caught
   it; in a coroutine it ends the link, or the app.
 - A failed write is logged. `WITHOUT_RESPONSE` Ok means only that the phone sent it: whether the pump got it shows in
