@@ -382,6 +382,14 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   `CarelevoBasalProfileUpdateCoordinator`. Step 1 part 3 removes the id `FAILED_UPDATE_PROFILE` from
   `NotificationId`, so these comments now name an id that does not exist. Only comments; no code is wrong. The Eros
   and Dash comments are fixed in this branch.
+- **Equil and Carelevo user entries show the source "Unknown"** (found 2026-12-11, while fixing the same fault for
+  Dash and Omnipod 5 in olorinmaia/AndroidAPS#6). `PumpType.EQUIL` has `source = Source.EQuil` and
+  `PumpType.CAREMEDI_CARELEVO` has `source = Source.Carelevo`, but `PumpType.Source.toUeSource()`
+  (`PumpTypeExtension.kt` in `:implementation`) has no line for either, so both end in `else -> Sources.Unknown`. The
+  user entries that go through `PumpSyncImplementation` (for example a site change) then show "Unknown". `Sources.Equil`
+  and `Sources.Carelevo` already exist, with their database values. Fix: two lines in `toUeSource()`, and these two
+  pumps in `PumpTypeSourceTest` (added in #6). Only what is shown is wrong; the records have the right pump type and
+  serial.
 
 ## Questions to decide
 
