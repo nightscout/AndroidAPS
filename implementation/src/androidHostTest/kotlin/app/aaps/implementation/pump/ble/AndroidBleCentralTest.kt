@@ -236,6 +236,44 @@ class AndroidBleCentralTest {
         assertThat(shadowOf(remote).bluetoothGatts).hasSize(2)
     }
 
+    /**
+     * Bluetooth switched off ends the link, also when Android sends no connection state for it. On a Pixel 9a no state
+     * came, the link stayed up for the app, and its next write went into the dead link 13 minutes later (2026-12-11).
+     */
+    @Test
+    fun bluetoothSwitchedOffEndsTheLinkWithNoReportOfIt() = runBlocking {
+        val (link, _) = connected()
+
+        bluetoothSwitched(BluetoothAdapter.STATE_TURNING_OFF)
+
+        val state = link.state.value
+        assertThat(state).isInstanceOf(LinkState.Lost::class.java)
+        assertThat((state as LinkState.Lost).failure.kind).isEqualTo(BleFailure.Kind.BLUETOOTH_OFF)
+        assertThat(failureOf(link.write(write, byteArrayOf(1), WriteType.WITHOUT_RESPONSE)).kind).isNotNull()
+    }
+
+    @Test
+    fun bluetoothSwitchedOffEndsAConnectThatStillRuns() = runBlocking {
+        val result = scope.async { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+        awaitGatt()
+
+        bluetoothSwitched(BluetoothAdapter.STATE_OFF)
+
+        assertThat(failureOf(withTimeout(2_000) { result.await() }).kind).isEqualTo(BleFailure.Kind.BLUETOOTH_OFF)
+    }
+
+    /** A link closed just before Bluetooth went off is gone with it: the next connect does not wait for its report. */
+    @Test
+    fun afterBluetoothSwitchedOffAConnectDoesNotWaitForAnOldLink() = runBlocking {
+        val (link, _) = connected()
+        link.close()
+
+        bluetoothSwitched(BluetoothAdapter.STATE_OFF)
+        scope.launch { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+
+        await("the second GATT") { shadowOf(remote).bluetoothGatts.size == 2 }
+    }
+
     // ---- Scan ---------------------------------------------------------------------------------------------------
 
     @Test
@@ -551,6 +589,12 @@ class AndroidBleCentralTest {
     /** What the system sends when the physical link to the device is gone. */
     private fun linkDown() {
         context.sendBroadcast(Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, remote))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** What the system sends when Bluetooth is switched off, with no connection state for the links. */
+    private fun bluetoothSwitched(state: Int) {
+        context.sendBroadcast(Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state))
         shadowOf(Looper.getMainLooper()).idle()
     }
 
