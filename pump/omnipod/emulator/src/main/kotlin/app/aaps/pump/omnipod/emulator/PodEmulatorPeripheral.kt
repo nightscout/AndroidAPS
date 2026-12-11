@@ -40,13 +40,13 @@ import kotlin.concurrent.thread
  * pod has none.
  */
 class PodEmulatorPeripheral(
-    val emulator: PodEmulator,
+    override val emulator: PodEmulator,
     private val aapsLogger: AAPSLogger,
     private val config: Config,
     private val podType: PodType = PodType.DASH,
     /** Told the address of the pod before, after [replaceWithNewPump]: the central must add this device again, which now has a new address. */
     private val onNewPod: (old: DeviceId) -> Unit = {}
-) : EmulatedPeripheral, PumpEmulatorControl {
+) : EmulatedPeripheral, PumpEmulatorControl, EmulatedPodRadio {
 
     private val cmd = CharacteristicId(SERVICE, BleUuid.of(BluetoothServiceUuids.COMMAND_CHARACTERISTIC_UUID))
     private val data = CharacteristicId(SERVICE, BleUuid.of(BluetoothServiceUuids.dataCharacteristicUuid(podType)))

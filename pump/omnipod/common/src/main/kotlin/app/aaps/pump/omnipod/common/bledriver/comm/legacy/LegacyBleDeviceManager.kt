@@ -15,7 +15,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceMa
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner
 import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import dev.zacsweers.metro.Inject
-import app.aaps.pump.omnipod.common.bledriver.comm.legacy.scan.PodScanner as LegacyPodScanner
 
 @Inject
 class LegacyBleDeviceManager(
@@ -66,8 +65,9 @@ class LegacyBleDeviceManager(
 
     override fun isBluetoothAvailable(): Boolean = bluetoothAdapter != null
 
-    override fun createPodScanner(): PodScanner {
-        val adapter = bluetoothAdapter ?: throw ConnectException("Bluetooth not available")
-        return LegacyPodScanner(aapsLogger, adapter)
-    }
+    /**
+     * Only the Dash driver asked for this scanner, and Dash scans through Bluetooth version 2 now
+     * (`CentralBleDeviceManager`). Omnipod 5, which still uses this class for the bond, has a scanner of its own.
+     */
+    override fun createPodScanner(): PodScanner = throw ConnectException("No scanner: Omnipod 5 scans with its own")
 }

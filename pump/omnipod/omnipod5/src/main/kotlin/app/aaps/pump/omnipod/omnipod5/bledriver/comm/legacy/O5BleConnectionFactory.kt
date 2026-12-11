@@ -16,9 +16,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Creates [O5Connection] instances, parallel to Dash's [LegacyBleConnectionFactory]
- * rather than a modification of it (that factory is hardwired to Dash's
- * [app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager]).
+ * Creates [O5Connection] instances, on Android Bluetooth. The Dash driver has its own factory on Bluetooth
+ * version 2, `DashCentralConnectionFactory`.
  */
 @SingleIn(AppScope::class)
 class O5BleConnectionFactory @Inject constructor(

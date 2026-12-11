@@ -35,11 +35,8 @@ class PodTypeAwareDiscoveredDevice(
 }
 
 /**
- * BLE scanner supporting pod discovery across pod types (currently Dash and Omnipod 5),
- * additive alongside the existing Dash-only
- * [app.aaps.pump.omnipod.common.bledriver.comm.legacy.scan.PodScanner] rather than
- * replacing it - that class's existing single-pod-type contract and callers are
- * untouched by this file.
+ * BLE scanner supporting pod discovery across pod types (Dash and Omnipod 5), on Android Bluetooth. Only the
+ * Omnipod 5 driver uses it: the Dash driver scans through Bluetooth version 2 (`CentralPodScanner`).
  *
  * Scanning behavior intentionally differs by pod type, matching how each pod's
  * advertisement actually works (see [PodAdvertisement]):

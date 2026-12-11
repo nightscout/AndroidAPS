@@ -3,7 +3,7 @@ package app.aaps.e2e
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.ui.AbstractPumpUiTest
 import app.aaps.e2e.ui.PumpScreens
-import app.aaps.pump.omnipod.emulator.OmnipodEmulatorTransport
+import app.aaps.pump.omnipod.emulator.EmulatedPodRadio
 import com.google.common.truth.Truth.assertWithMessage
 
 /**
@@ -54,7 +54,7 @@ object OmnipodScreens : PumpScreens {
      * Back on the settings screen must lead to the pod overview.
      */
     override fun otherFlows(screen: ScreenDriver, scenario: PumpScenario) {
-        val pod = (scenario.control as OmnipodEmulatorTransport).emulator
+        val pod = (scenario.control as EmulatedPodRadio).emulator
 
         val beepsBefore = pod.state.beepCommands
         screen.click(pairedMark)

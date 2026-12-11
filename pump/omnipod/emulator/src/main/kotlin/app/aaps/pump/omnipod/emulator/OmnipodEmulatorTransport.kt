@@ -46,7 +46,7 @@ import kotlin.concurrent.thread
  * the command. The driver can tell them apart only by the pod's "last programming command" number in a later status.
  */
 class OmnipodEmulatorTransport(
-    val emulator: PodEmulator,
+    override val emulator: PodEmulator,
     private val aapsLogger: AAPSLogger,
     private val config: Config,
     private val podType: PodType = PodType.DASH,
@@ -56,7 +56,7 @@ class OmnipodEmulatorTransport(
     private val sessionFactory: (MessageIO, Ids, SessionKeys, EnDecrypt) -> Session = { messageIO, ids, keys, enDecrypt ->
         Session(aapsLogger, messageIO, ids, sessionKeys = keys, enDecrypt = enDecrypt)
     }
-) : BleConnectionFactory, BleDeviceManager, PumpEmulatorControl {
+) : BleConnectionFactory, BleDeviceManager, PumpEmulatorControl, EmulatedPodRadio {
 
     /** While true, the pod cannot be reached: a scan does not find it and a connect never comes up. */
     @Volatile private var outOfRange = false
