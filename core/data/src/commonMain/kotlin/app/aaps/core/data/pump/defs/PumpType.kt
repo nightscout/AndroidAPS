@@ -254,7 +254,8 @@ enum class PumpType(
         maxReservoirReading = 50,
         pumpCapability = PumpCapability.OmnipodCapabilities,
         hasCustomUnreachableAlertCheck = false,
-        supportBatteryLevel = false
+        supportBatteryLevel = false,
+        source = Source.OmnipodDash
     ),
     OMNIPOD_5(
         description = "Omnipod 5",
@@ -274,7 +275,8 @@ enum class PumpType(
         maxReservoirReading = 50,
         pumpCapability = PumpCapability.OmnipodCapabilities,
         hasCustomUnreachableAlertCheck = false,
-        supportBatteryLevel = false
+        supportBatteryLevel = false,
+        source = Source.Omnipod5
     ),
     MEDTRONIC_512_712(
         description = "Medtronic 512/712",
@@ -554,6 +556,7 @@ enum class PumpType(
         Omnipod,
         OmnipodEros,
         OmnipodDash,
+        Omnipod5,
         EOPatch2,
         Medtrum,
         MDI,
