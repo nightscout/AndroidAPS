@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 oder neuere Patch-Pumpe</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basisbasal</string>
     <string name="equil_dressing">Reservoir wechseln</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Abgabe fortsetzen</string>
     <string name="equil_common_wizard_exit_confirmation_text">Du hast noch nicht alle Schritte abgeschlossen. Willst Du wirklich beenden?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Beenden</string>
-    <string name="equil_support_error">Firmware-Version zu niedrig. Nicht unterstützt</string>
-    <string name="equil_password_tips">Optional ein Passwort für die Kopplung mit der Equil v5.3 Pumpe festlegen. Dieses Passwort wird in Zukunft auch für das Entkoppeln verwendet, bitte merken Sie es sich daher gut. Passwortregel: Es muss 4 Zeichen lang sein und aus ABCDEF0123456789 gewählt werden.</string>
     <string name="equil_set_pair_password">Kopplungspasswort festlegen</string>
     <string name="equil_hint1">Wählen Sie nach dem Aufsetzen der Pumpe auf die Grundplatte aus, ob Luft aus der innenliegenden Nadel entfernt werden soll.</string>
     <string name="equil_unbind">Gerät entkoppeln</string>
