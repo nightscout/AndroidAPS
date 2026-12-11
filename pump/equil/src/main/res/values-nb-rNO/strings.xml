@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 eller nyere patchpumpe</string>
     <!--  start  -->
     <string name="equil_basal_speed">Grunnbasal</string>
     <string name="equil_dressing">Bytt reservoar</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Gjenoppta tilførselen</string>
     <string name="equil_common_wizard_exit_confirmation_text">Du har ikke fullført alle trinn ennå. Er du sikker på at du vil avslutte?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Avslutt</string>
-    <string name="equil_support_error">Fastvareversjonen er for lav. Støttes ikke</string>
-    <string name="equil_password_tips">Angi eventuelt et passord for sammenkobling med Equil v5.3-pumpen. Dette passordet vil også bli brukt til å oppheve sammenkoblingen i fremtiden, så husk det. Passordregel: Det må være på 4 tegn, valgt fra ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Angi sammenkoblingspassord</string>
     <string name="equil_hint1">Etter at du har installert pumpen på baseplaten, velg om du vil fjerne luften fra den innlagte kanylen.</string>
     <string name="equil_unbind">Opphev sammenkobling</string>
