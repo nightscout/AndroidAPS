@@ -224,6 +224,7 @@
     <string name="key_single_target" translatable="false">singletarget</string>
     <string name="key_wizard_percentage" translatable="false">wizardpercentage</string>
     <string name="key_wizard_carbs_type" translatable="false">wizardcarbstype</string>
+    <string name="key_fast_insulin" translatable="false">fast_insulin</string>
     <string name="key_wizard_carb_time" translatable="false">wizardcarbtime</string>
     <string name="key_eat_reminder_ends_at" translatable="false">eat_reminder_ends_at</string>
     <string name="key_phone_alarm_title" translatable="false">phone_alarm_title</string>

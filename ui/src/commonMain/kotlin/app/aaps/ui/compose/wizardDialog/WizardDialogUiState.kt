@@ -72,7 +72,9 @@ data class WizardDialogUiState(
     val hasResult: Boolean = false,
     val okVisible: Boolean = false,
 
-    // Carbs type split (computed from carbs + carbsType)
+    // Carbs type split (computed from carbs + carbsType + the insulin in use)
+    /** The active insulin peaks early (Fiasp, Lyumjev), see `CarbsType.isFastInsulin`. Pizza splits differently then. */
+    val fastInsulin: Boolean = false,
     val effectiveCarbs: Int = 0,
     val eCarbs: Int = 0,
     val eCarbsDelayMinutes: Int = 0,

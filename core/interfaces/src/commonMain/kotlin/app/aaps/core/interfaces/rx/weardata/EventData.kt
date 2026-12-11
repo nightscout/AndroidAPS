@@ -484,7 +484,12 @@ sealed class EventData : Event() {
          * is in Do Not Disturb, as on the phone. Defaulted to on, so a payload from a phone that predates the
          * field keeps the alarms as they were.
          */
-        val alertOverrideDnd: Boolean = true
+        val alertOverrideDnd: Boolean = true,
+        /**
+         * The phone's insulin peaks early (Fiasp, Lyumjev), see `CarbsType.isFastInsulin`. The watch wizard uses it to
+         * show the same pizza split the phone will use. Defaulted to off, so a payload from an older phone keeps the normal split.
+         */
+        val fastInsulin: Boolean = false
     ) : EventData()
 
     @Serializable

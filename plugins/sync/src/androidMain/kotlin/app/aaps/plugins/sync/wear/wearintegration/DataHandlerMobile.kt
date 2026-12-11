@@ -9,6 +9,7 @@ import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.ui.MarkerSizeClasses
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.HR
@@ -712,10 +713,11 @@ class DataHandlerMobile(
             sendError(rh.gs(CoreUiStrings.wizard_no_actual_bg))
             return
         }
+        val split = command.carbsType.split(CarbsType.isFastInsulin(profileFunction.getRunningOrRequestedICfg()?.peak))
         val inputs = MasterActionExecutor.WizardInputs(
             bg = bgReading.valueToUnits(profileFunction.getUnits()),
             // The meal type splits the grams like the phone wizard does: part now, part as eCarbs.
-            carbs = command.carbsType.carbsNow(command.carbs),
+            carbs = split.carbsNow(command.carbs),
             percentage = command.percentage,
             directCorrection = 0.0,
             carbTime = command.carbTime,
@@ -726,10 +728,10 @@ class DataHandlerMobile(
             useTrend = preferences.get(BooleanKey.WearWizardTrend),
             alarm = command.alarm && command.carbTime > 0,
             notes = "",
-            eCarbsGrams = command.carbsType.eCarbs(command.carbs),
+            eCarbsGrams = split.eCarbs(command.carbs),
             // The eCarbs start relative to the meal, as on the phone
-            eCarbsDelayMinutes = command.carbsType.eCarbsDelayMinutes + command.carbTime,
-            eCarbsDurationHours = command.carbsType.eCarbsDurationHours,
+            eCarbsDelayMinutes = split.eCarbsDelayMinutes + command.carbTime,
+            eCarbsDurationHours = split.eCarbsDurationHours,
             source = Sources.Wear
         )
         contacting()
@@ -1273,7 +1275,8 @@ class DataHandlerMobile(
                 carbsButtonIncrement1 = preferences.get(IntKey.OverviewCarbsButtonIncrement1),
                 carbsButtonIncrement2 = preferences.get(IntKey.OverviewCarbsButtonIncrement2),
                 pushedWatchface = preferences.get(StringKey.WearPushedWatchface),
-                alertOverrideDnd = preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
+                alertOverrideDnd = preferences.get(BooleanKey.AlertOverrideDoNotDisturb),
+                fastInsulin = CarbsType.isFastInsulin(profileFunction.getRunningOrRequestedICfg()?.peak)
             )
         )
         // QuickWizard
