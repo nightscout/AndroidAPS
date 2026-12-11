@@ -44,7 +44,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | U. Screens | pass on an emulator (0.6, 0.10); U2 PARTLY | the same |
 | T2. Bluetooth version 2 | NOT MET: written on 2026-12-11, passes on the emulator, not tested on a real pod | NOT MET |
 | T1, T3. JVM tests | PARTLY | PARTLY |
-| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09; R15 in part (the silence of alerts is missing); R13 not run yet | NOT RUN on this branch |
+| R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09, R14 and R15 on 2026-12-11; R13 not run yet | NOT RUN on this branch |
 | C. CI | C1 PARTLY, C3 UNKNOWN | the same |
 
 ## 0. Before anything else: the branch must build and its tests must run
@@ -90,7 +90,7 @@ status word until then; the columns say what is written. Both drivers have the s
 | A2 | NOT MET | Written: no sound and no level from the driver. The sound preferences of both drivers are deleted. | The real-pod test. | nl-ruud |
 | A3 | NOT MET | Written: a `DosingEffect` for each kind (`OmnipodAlertKind.effect`), see "Step 1: alert kinds". | The real-pod test. | nl-ruud |
 | A4 | NOT MET | Written: each status read raises what the pod reports, also the first after a start. The time each alert started is stored (`DashStringNonPreferenceKey.AlertsRaisedAt`), so after a restart the same occurrence is raised again and a silence holds. `alarmSynced` is deleted. | The real-pod test, with an app restart while an alert is active. | nl-ruud |
-| A5 | PARTLY | Written: the action of a slot alert silences only its own slots (`CommandSilenceAlerts(alertTypes)`). A fault has no action: the pod has stopped for good. Screen test on the emulator: `AbstractOmnipodUiTest.aPodAlertIsSilencedOnThePodFromItsCard`. | Question 6: does a real pod silence only the slot it is asked for? | nl-ruud |
+| A5 | PARTLY | Written: the action of a slot alert silences only its own slots (`CommandSilenceAlerts(alertTypes)`). A fault has no action: the pod has stopped for good. Screen test on the emulator: `AbstractOmnipodUiTest.aPodAlertIsSilencedOnThePodFromItsCard`. | Question 6 is answered for Dash: a real pod silences only the slot it is asked for (R14, 2026-12-11). Omnipod 5: the same test on a real pod. | nl-ruud |
 | A6 | NOT MET | Written: a slot alert ends when the pod drops the slot, "delivery suspended" when the pod runs again, "not confirmed" when a status read settles the command, "time difference" when the time is set. `onStop` resolves all; a removed or discarded pod resolves all of the pod. Seen on the emulator (0.10), for both drivers: a slot silenced from its card ends its alert at once, without one more status read, and "delivery suspended" ends at once after a resume. | The real-pod test. | nl-ruud |
 | A7 | NOT MET | Written: `OmnipodAlertKind`, one kind per title (5 fault groups, 6 slot kinds, 3 kinds of the driver). | The real-pod test. | nl-ruud |
 | A8 | NOT MET | Written: `OmnipodDashAlertCatalogue` and `O5AlertCatalogue`, each bound with `@IntoSet`. | The real-pod test. | nl-ruud |
@@ -102,7 +102,8 @@ status word until then; the columns say what is written. Both drivers have the s
 
 This is the plan for step 1. Parts 1 (the shared kinds and raiser), 2 (Dash) and 3 (Omnipod 5) are written, but
 not tested on a real pod yet. It follows the answers to questions 1-7 below, with the changes
-to answers 4 and 7 made on 2026-12-08 (written there). Question 6 is still checked on a real pod first.
+to answers 4 and 7 made on 2026-12-08 (written there). Question 6 was checked on a real Dash pod on 2026-12-11
+(R14); a real Omnipod 5 pod is not checked yet.
 
 **Where.** One enum, `OmnipodAlertKind`, in `:pump:omnipod:common`, with the source `omnipod` (ids such as
 `omnipod.occlusion`). Dash and Omnipod 5 use the same kinds: they read the same `AlertType` slots and `AlarmType`
@@ -324,8 +325,8 @@ each result was read from the AAPS log and from the pulse count the pod reports.
 | R11 One setting saved from the screens | 2026-12-08, 4.10.0, olorinmaia: passed. The low reservoir alert changed from 50 U to 49 U in the Dash settings: the command to the pod carried 49.0 U, and the pod confirmed it. | |
 | R12 The app restarted during a bolus | 2026-12-08, 4.10.0, olorinmaia: passed. The app was stopped by force at 0.30 U of a 2.00 U bolus and started again. AAPS has one bolus record of 2.0 U, and the pod gave 40 pulses. | |
 | R13 A pod out of range, removed in AAPS | | |
-| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6). The AAPS side also has emulator screen tests (`AbstractOmnipodUiTest.aPodFaultOpensTheAlarmScreen`, `aPodAlertIsSilencedOnThePodFromItsCard`, passed on the emulator on 2026-12-09, see 0.10); they do not replace this test | NOT RUN | NOT RUN |
-| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | 2026-12-09, 4.10.0, olorinmaia: an alert setting and a test beep both move it (the beep: 14 before, 2 after; `RealDashPodResponseTest`). A status read does not move it. A silence of alerts is not seen yet: it needs an active alert. Dash does not depend on the answer: it refuses these commands while a command waits (`observeNoActiveCommand`). | nl-ruud: not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` for the silence in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). A small bolus has no such second proof: it ends before the next status read, so the sequence number is its only proof that the pod took it. So since 2026-12-10 the driver sends none of the three while a dose command waits (`doseWaits` in `O5PumpPlugin`): a silence and a test beep read the pod and settle the dose first, and the alert settings wait for a later status read. With that the driver does not depend on the answer. |
+| R14 A pod alarm that does no harm rings in AAPS and is silenced on the pod. First test of step 1: low reservoir and the pod change reminder active together, one silenced (question 6). The AAPS side also has emulator screen tests (`AbstractOmnipodUiTest.aPodFaultOpensTheAlarmScreen`, `aPodAlertIsSilencedOnThePodFromItsCard`, passed on the emulator on 2026-12-09, see 0.10); they do not replace this test | 2026-12-11, 4.10.0, olorinmaia: passed, with the app built from `d2418bf664`. **One alert:** the pod reported `LOW_RESERVOIR` at 19.9 U with the limit at 20 U. AAPS raised "Low Reservoir" with its chime in the same second. "Silence on the pod" on its card sent a silence for that slot only; three seconds later the pod answered with no active alert and the alert ended in AAPS. **The same alert again:** the limit was set to 15 U, and the pod raised the alert again when the reservoir went below it, so a silenced alert comes back after it is programmed again. **Two alerts together (question 6):** the pod reported `USER_SET_EXPIRATION` and `LOW_RESERVOIR` in one status answer and AAPS showed two cards, each with its own button. The reminder was silenced first: the answer of the pod still had `LOW_RESERVOIR`, and so did its answer to a bolus command 4.5 minutes later. Then low reservoir was silenced, and the pod had no active alert. **Also seen:** a pod does not tell AAPS about an alert. AAPS learns of it at the next command or status read, here 4 to 8 minutes after the pod began to beep; when the loop sends no command the status is read about every 15 minutes. The time to connect to the pod makes a silence take about 3 seconds, and the card shows nothing in that time (see "Found outside the Omnipod drivers"). **Not tested:** an app restart while an alert is active (A4), and the sound of the phone (it was in Do Not Disturb). | NOT RUN |
+| R15 Which commands move the pod's last programming sequence: a silence of alerts, an alert setting, a test beep | 2026-12-09, 4.10.0, olorinmaia: an alert setting and a test beep both move it (the beep: 14 before, 2 after; `RealDashPodResponseTest`). A status read does not move it. 2026-12-11, the same pod: a silence of alerts moves it too, seen three times in R14 (14 before and 2 after twice, then 4 before and 8 after). So all three commands move it on a real Dash pod. Dash does not depend on the answer: it refuses these commands while a command waits (`observeNoActiveCommand`). | nl-ruud: not run yet. Send each of the three, then read the status: does its sequence number show the command? The emulator says yes for all three (`UNVERIFIED` for the silence in `PodEmulator.run`). The Omnipod 5 driver confirms a waiting temp basal by the delivery status as well (`O5DoseRecoveryTest`, decided by premnirmal on 2026-12-09). A small bolus has no such second proof: it ends before the next status read, so the sequence number is its only proof that the pod took it. So since 2026-12-10 the driver sends none of the three while a dose command waits (`doseWaits` in `O5PumpPlugin`): a silence and a test beep read the pod and settle the dose first, and the alert settings wait for a later status read. With that the driver does not depend on the answer. |
 
 ## C. CI
 
@@ -378,6 +379,17 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   `CarelevoBasalProfileUpdateCoordinator`. Step 1 part 3 removes the id `FAILED_UPDATE_PROFILE` from
   `NotificationId`, so these comments now name an id that does not exist. Only comments; no code is wrong. The Eros
   and Dash comments are fixed in this branch.
+- **The card of a pump alert shows nothing while its action runs** (found 2026-12-11, in R14 on a real Dash pod).
+  The button of the card ("Silence on the pod") starts the action with `Alerts.act`, and the card stays as it was
+  until the pump has answered. A pod needs about 3 seconds for that, because the driver connects first. In that
+  time the button can be pressed again. The second press starts the action once more; the command queue refuses a
+  second custom command of the same kind while the first is in the queue (`CommandQueue.customCommand`), and
+  `AlertsImpl.act` then reports "action failed", although the first press worked and the alert ends a moment
+  later. Seen once: two presses 0.7 seconds apart, the second action came back as failed, and the pod silenced
+  the alert. With one press there was one action and no error. For the same reason the button of a second alert
+  is refused while the silence of the first one is in the queue. This is the shared alert code of dev41
+  (`AlertsImpl`, `NotificationBottomSheet`, `AlertScreen`), so it is the same for every pump whose alert has an
+  action.
 
 ## Questions to decide
 
@@ -404,6 +416,8 @@ maintainers have the last word.
 6. Does the silence action clear only its own alert or all of them?
    **Answer:** only its own alert, but it must be checked on a real pod first. Today `silenceAlerts()` of
    `OmnipodDashPumpPlugin` sends all active alerts at once; the command takes a set of alert slots.
+   **Checked on a real Dash pod on 2026-12-11 (R14):** the pod silences only the slot it is asked for. With low
+   reservoir and the pod change reminder active together, a silence of the reminder left low reservoir active.
 7. Are "delivery suspended" and "pod not attached" pump alerts or plain cards?
    **Answer:** ~~plain cards.~~
    **Changed 2026-12-08 (nl-ruud):** "pod not attached" stays a plain card. "Delivery suspended" is a pump alert,
