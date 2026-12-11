@@ -12,6 +12,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.RunMode
+import app.aaps.pump.equil.database.EquilHistoryPump
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
@@ -786,6 +787,82 @@ class EquilManagerTest : TestBaseWithProfile() {
         // 2000, then 1 and 2.
         verify(equilBLE, times(3)).readHistory(any())
         assertEquals(2, equilManager.getStartHistoryIndex())
+    }
+
+    /**
+     * A real pump right after its pairing (2026-12-11): no advertisement had given the newest record, and the read went
+     * on past it, into 20 old records of the pump from March 2026.
+     */
+    @Test
+    fun `with the newest record not known the log is not read`() {
+        prepareRunMode(RunMode.RUN)
+        answerHistoryReads()
+        equilManager.setStartHistoryIndex(1590)
+        equilManager.setHistoryIndex(0)
+
+        equilManager.loadEquilHistory()
+
+        verify(equilBLE, never()).readHistory(any())
+        assertEquals(1590, equilManager.getStartHistoryIndex())
+    }
+
+    /** The last real record read, as the database gives it: logged by the pump 5 minutes ago. */
+    private fun lastRealRecordRead(index: Int) {
+        whenever(equilHistoryPumpDao.newestLoggedSince(eq("7000F3"), eq(now - 24 * 3600_000L)))
+            .thenReturn(EquilHistoryPump().apply { eventIndex = index; eventTimestamp = now - 5 * 60_000 })
+    }
+
+    /**
+     * The same pump after that read: the last real record was 1592, it went on to 1628 with old records, and meanwhile the
+     * pump logged up to 1600. The read goes on from 1592, so the new records are not skipped.
+     */
+    @Test
+    fun `a read that ran past the newest record reads on from the last real one`() {
+        prepareRunMode(RunMode.RUN)
+        answerHistoryReads()
+        equilManager.setStartHistoryIndex(1628)
+        equilManager.setHistoryIndex(1600)
+        lastRealRecordRead(1592)
+
+        equilManager.loadEquilHistory()
+
+        // 1593 to 1600.
+        verify(equilBLE, times(8)).readHistory(any())
+        assertEquals(1600, equilManager.getStartHistoryIndex())
+    }
+
+    /** A normal read that goes round the end of the log is not taken for one that ran past the newest record. */
+    @Test
+    fun `a read round the end of the log is not taken for one that ran past`() {
+        prepareRunMode(RunMode.RUN)
+        answerHistoryReads()
+        equilManager.setStartHistoryIndex(1999)
+        equilManager.setHistoryIndex(2)
+        lastRealRecordRead(1999)
+
+        equilManager.loadEquilHistory()
+
+        // 2000, then 1 and 2.
+        verify(equilBLE, times(3)).readHistory(any())
+        assertEquals(2, equilManager.getStartHistoryIndex())
+    }
+
+    /**
+     * The same pump paired again: the pairing starts at the newest record (1550), and the last record read before it
+     * (1500) is behind that. The records between them are from before the pairing and stay unread.
+     */
+    @Test
+    fun `a pump paired again reads on from the pairing`() {
+        prepareRunMode(RunMode.RUN)
+        answerHistoryReads()
+        equilManager.setStartHistoryIndex(1550)
+        equilManager.setHistoryIndex(1555)
+        lastRealRecordRead(1500)
+
+        equilManager.loadEquilHistory()
+
+        verify(equilBLE, times(5)).readHistory(any())
+        assertEquals(1555, equilManager.getStartHistoryIndex())
     }
 
     @Test

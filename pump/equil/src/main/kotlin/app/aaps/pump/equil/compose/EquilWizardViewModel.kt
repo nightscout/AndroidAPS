@@ -435,6 +435,9 @@ class EquilWizardViewModel(
                         if (it.size > 24) {
                             val historyIndex = Utils.bytesToInt(it[24], it[23])
                             equilManager.setStartHistoryIndex(historyIndex)
+                            // Also the newest record: without it the first read after the pairing read past it, into old
+                            // records of this pump (a real pump, 2026-12-11)
+                            equilManager.setHistoryIndex(historyIndex)
                             aapsLogger.debug(LTag.PUMPCOMM, "historyIndex $historyIndex")
                         }
                     }
@@ -508,6 +511,8 @@ class EquilWizardViewModel(
             if (it.size > 24) {
                 val historyIndex = Utils.bytesToInt(it[24], it[23])
                 equilManager.setStartHistoryIndex(historyIndex)
+                // Also the newest record, see the scan above
+                equilManager.setHistoryIndex(historyIndex)
                 aapsLogger.debug(LTag.PUMPCOMM, "historyIndex $historyIndex")
             }
         }
