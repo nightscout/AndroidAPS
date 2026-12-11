@@ -257,6 +257,40 @@ internal class DiaconnPairWizardViewModelTest {
         assertThat(central.scanning).isEqualTo(1)
     }
 
+    /**
+     * The view model lives as long as the pump page. A second pairing in one app run opened on the "Pairing successful!"
+     * of the first one, with no pump paired (real G8, 2026-12-11). Opening the wizard resets it to the scan.
+     */
+    @Test
+    fun theWizardOpenedAgainAfterAPairingStartsAtTheScan() {
+        sut.selectDevice(ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF"))
+        dispatcher.scheduler.runCurrent()
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+
+        sut.reset()
+
+        assertThat(sut.uiState.value).isEqualTo(DiaconnPairWizardUiState())
+    }
+
+    /** The user leaves the wizard while the phone asks for the code, then types it: no pump is stored after the cancel. */
+    @Test
+    fun aCancelDuringTheBondStoresNoPump() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        val typed = CompletableDeferred<Unit>()
+        central.bondTyped = typed
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BONDING)
+
+        sut.cancel()
+        typed.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        verify(preferences, never()).put(DiaconnStringNonKey.Address, device.address)
+        verify(preferences, never()).put(DiaconnStringNonKey.Name, device.name)
+        verify(rxBus, never()).send(any<EventDiaconnG8DeviceChange>())
+    }
+
     /** iOS has no app bonding: the system pairs at the first encrypted access, so the pump is stored at once. */
     @Test
     fun withNoAppBondingThePumpIsStoredAtOnce() {

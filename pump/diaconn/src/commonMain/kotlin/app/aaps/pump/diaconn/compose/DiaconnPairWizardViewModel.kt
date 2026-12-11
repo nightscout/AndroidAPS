@@ -72,6 +72,9 @@ class DiaconnPairWizardViewModel(
     /** The scan that runs, see [scanForPumps]. */
     private var scanJob: Job? = null
 
+    /** The bond with the selected pump and the storing of the pump after it, see [selectDevice]. */
+    private var bondJob: Job? = null
+
     private val scan = WizardScan(
         scope = viewModelScope,
         adapterState = central.adapterState,
@@ -123,7 +126,8 @@ class DiaconnPairWizardViewModel(
         stopScan()
         val id = DeviceId(device.address)
         _uiState.update { it.copy(step = DiaconnPairStep.BONDING, bondFailed = false) }
-        viewModelScope.launch {
+        bondJob?.cancel()
+        bondJob = viewModelScope.launch {
             // iOS has no app bonding: the system pairs at the first encrypted access, and the pump is stored at once.
             central.bonding?.let { bonding ->
                 // An old bond goes first (acceptance D10). A pump that lost its side of the bond does not answer the old one.
@@ -157,13 +161,29 @@ class DiaconnPairWizardViewModel(
         _events.tryEmit(DiaconnPairWizardEvent.Finish)
     }
 
+    /**
+     * The user left the wizard. A bond that still runs is not waited for any more, so a code typed after the cancel
+     * stores no pump. The phone may still finish that bond; the next pairing removes it first.
+     */
     fun cancel() {
         stopScan()
+        bondJob?.cancel()
+        bondJob = null
+    }
+
+    /**
+     * The wizard opens: it starts at the scan. The view model lives as long as the pump page, so without this a second
+     * pairing in one app run opened on the "Pairing successful!" of the first one, with no pump paired (2026-12-11).
+     */
+    fun reset() {
+        aapsLogger.debug(LTag.PUMP, "DiaconnPairWizard: reset")
+        cancel()
+        _uiState.value = DiaconnPairWizardUiState()
     }
 
     override fun onCleared() {
         super.onCleared()
-        stopScan()
+        cancel()
     }
 
     private companion object {
