@@ -333,6 +333,77 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     }
 
     /**
+     * The pump is unpaired while the queue keeps its link after the last command (D10). The queue closes the link
+     * before it stops. It used to drop its commands and stop with the link up: a real Diaconn G8 stayed connected after
+     * its unpair, did not advertise, and the pairing wizard could not find it again (2026-12-11).
+     */
+    @Test
+    fun `a pump unpaired while the queue keeps its link is disconnected`() = runTest {
+        testPumpPlugin.lingerSeconds = 30
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, TestCommandExecutionPlatform(), notificationManager
+        )
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 8000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+        assertThat(result?.success).isTrue()
+        assertThat(testPumpPlugin.connected).isTrue()
+
+        // The queue now keeps the link for 30 s. The user unpairs.
+        testPumpPlugin.configured = false
+        waitedMs = 0
+        while (executor.isProcessing() && waitedMs < 5000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(executor.isProcessing()).isFalse()
+        assertThat(testPumpPlugin.disconnectCalls).isEqualTo(1)
+        assertThat(testPumpPlugin.connected).isFalse()
+    }
+
+    /**
+     * A pump that is not set up may be connected by its pairing wizard (D2). The queue, which did not open that link,
+     * drops its commands and leaves the link alone.
+     */
+    @Test
+    fun `the queue leaves alone a link it did not open to a pump that is not set up`() = runTest {
+        testPumpPlugin.configured = false
+        testPumpPlugin.connected = true
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, TestCommandExecutionPlatform(), notificationManager
+        )
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.readStatus("test") }
+        var waitedMs = 0
+        while (result == null && waitedMs < 5000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(result?.success).isFalse()
+        assertThat(testPumpPlugin.connectCalls).isEqualTo(0)
+        assertThat(testPumpPlugin.disconnectCalls).isEqualTo(0)
+        assertThat(testPumpPlugin.connected).isTrue()
+    }
+
+    /**
      * A command took longer than the connection limit and the link was lost during it: the next command still gets a
      * try to connect. The time of the commands already run used to count as connection time, so the queue dropped the
      * next one at once as "timed out", with no try. Seen on an Omnipod 5 pod out of range: a bolus of 4.5 minutes, and
