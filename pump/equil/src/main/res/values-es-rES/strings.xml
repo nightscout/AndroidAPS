@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Bomba de parche Equil 5.3 o posterior</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basal base</string>
     <string name="equil_dressing">Cambiar reservorio</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Reanudar la entrega</string>
     <string name="equil_common_wizard_exit_confirmation_text">Aún no has completado todos los pasos. ¿Estás seguro de que quieres salir?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Salir</string>
-    <string name="equil_support_error">Versión del firmware demasiado baja. No compatible</string>
-    <string name="equil_password_tips">Opcionalmente, establece una contraseña para el emparejamiento con la bomba Equil v5.3. Esta contraseña también se usará para desvincularla en el futuro, así que asegúrate de recordarla. Regla de la contraseña: Debe tener 4 caracteres, elegidos entre ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Establecer la contraseña de emparejamiento</string>
     <string name="equil_hint1">Después de instalar la bomba en su base, selecciona si deseas purgar el aire de la aguja.</string>
     <string name="equil_unbind">Desemparejar dispositivo</string>
