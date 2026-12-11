@@ -270,6 +270,23 @@ class BLECommTest : TestBase() {
         assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.IDLE))
     }
 
+    /** A real Dana-i waited its whole 5 s for an answer after Bluetooth was switched off (2026-12-11). */
+    @Test
+    fun aLostLinkEndsTheWaitForAnAnswerAtOnce() {
+        bleComm.messageTimeoutMs = 5000
+        connect()
+        Thread {
+            Thread.sleep(200)
+            central.link.drop()
+        }.start()
+        val start = System.currentTimeMillis()
+
+        bleComm.sendMessage(DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump))
+
+        assertThat(System.currentTimeMillis() - start).isLessThan(2000)
+        assertThat(bleComm.isConnected).isFalse()
+    }
+
     @Test
     fun aConnectThatFailsEndsTheConnection() {
         central.connectFails = true
