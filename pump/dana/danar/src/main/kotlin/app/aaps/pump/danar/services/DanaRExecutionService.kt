@@ -2,10 +2,8 @@ package app.aaps.pump.danar.services
 
 import android.os.Binder
 import android.os.SystemClock
-import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -135,19 +133,7 @@ class DanaRExecutionService : AbstractDanaRExecutionService() {
             }
             rxBus.send(EventDanaRNewStatus())
             rxBus.send(EventInitializationChanged())
-            if (danaPump.dailyTotalUnits > danaPump.maxDailyTotalUnits * Constants.DAILY_RESERVOIR_LIMIT_WARNING) {
-                aapsLogger.debug(LTag.PUMP, "Approaching daily limit: " + danaPump.dailyTotalUnits + "/" + danaPump.maxDailyTotalUnits)
-                if (System.currentTimeMillis() > lastApproachingDailyLimit + 30 * 60 * 1000) {
-                    notificationManager.post(NotificationId.APPROACHING_DAILY_LIMIT, TextRef.AndroidRes(R.string.approachingdailylimit))
-                    pumpSync.insertAnnouncement(
-                        rh.gs(app.aaps.core.interfaces.R.string.confirmation_line, rh.gs(R.string.approachingdailylimit), rh.gs(app.aaps.core.interfaces.R.string.values_with_slash, danaPump.dailyTotalUnits.toString(), rh.gs(app.aaps.core.ui.R.string.units_format_insulin_int, danaPump.maxDailyTotalUnits))),
-                        null,
-                        danaRPlugin.model(),
-                        danaRPlugin.serialNumber()
-                    )
-                    lastApproachingDailyLimit = System.currentTimeMillis()
-                }
-            }
+            danaAlerts.dailyTotal(danaPump.dailyTotalUnits, danaPump.maxDailyTotalUnits)
             // Here, after the settings read: right after an app start it brings the serial number the record needs.
             if (statusMsg.isReceived) bolusInProgress.recordFromPump(danaPump.lastBolusTime, danaPump.lastBolusAmount, PumpType.DANA_R, danaRPlugin.serialNumber())
             doSanityCheck()

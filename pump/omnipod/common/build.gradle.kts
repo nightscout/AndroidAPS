@@ -21,6 +21,7 @@ dependencies {
 
     implementation(libs.jetbrains.compose.ui.tooling.preview)
     debugImplementation(libs.jetbrains.compose.ui.tooling)
+    implementation(libs.kotlinx.coroutines.rx3)
 
     testImplementation(project(":shared:tests"))
 

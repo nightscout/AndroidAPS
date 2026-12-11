@@ -47,8 +47,8 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
   no temp basal; while its emulator said 1.0 U/h always, every Dana temp basal scenario passed without a temp basal.
 - An answer goes out before anything the pump sends after it. The Dana RS emulator answered a history read with its
   first event and sent the rest and the "done" from its own thread; under CI load the "done" came first, the driver
-  ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its transport now holds
-  back what the pump sends by itself until the answers are out.
+  ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its pump side
+  (`DanaRsPumpSide`) now holds back what the pump sends by itself until the answers are out.
 - A status that says how long something runs must count it from its start. The DanaR emulator said 0 s for every
   extended bolus, so each status read moved its start to "now", and 10 s later the driver took it for another one,
   warned "unsupported action in pump" and stored it again. The scenarios checked within 10 s and passed.
@@ -59,7 +59,8 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
 ## Order of work for a new pump
 
 The steps below are the order that worked for the Diaconn G8 (2026-11). The code pieces each step needs are in
-"Adding a pump" below.
+"Adding a pump" below. A driver that is in the tree already and moves to alerts, Bluetooth version 2 and shared code
+follows the `pump-driver-v2` skill.
 
 1. **Read the current driver against the protocol.** List each message, what the driver expects of it, and the bugs
    you can see. Fix nothing yet: each bug gets a scenario first, so the fix is proven.
@@ -88,9 +89,12 @@ The steps below are the order that worked for the Diaconn G8 (2026-11). The code
 
 ## Adding a pump
 
-1. The emulator transport implements `PumpEmulatorControl`. Start with what the pump already does, and return false
-   for the rest.
-2. `<Pump>Accessors` in the pump module (as `CarelevoAccessors`), so the test reaches the transport and the plugin.
+1. The emulator's radio implements `PumpEmulatorControl`. On Bluetooth v2 that is an `EmulatedPeripheral` added to
+   an `EmulatedBleCentral`, which the driver gets in place of the phone's central (`CarelevoEmulatorPeripheral`,
+   `CarelevoBleBindings`); a v1 driver has an emulator `BleTransport`. Start with what the pump already does, and
+   return false for the rest.
+2. `<Pump>Accessors` in the pump module (as `CarelevoAccessors`), so the test reaches the emulator and the plugin. On
+   v2 the test takes the peripheral from the driver's central: `(central as EmulatedBleCentral).devices.single()`.
 3. An adapter `<Pump>PumpUnderTest`: how to pair (through the wizard's own ViewModels from
    `testGraphs.viewModelFactory`, or through its queue commands), how to unpair, how to restore a saved emulator.
 4. A test class `<Pump>ScenarioTest : AbstractPumpScenarioTest()` that returns the adapter. Add the source dir to
@@ -156,6 +160,18 @@ CI does (on Windows through `cmd`: PowerShell puts a byte-order mark before the 
 cmd /c "echo no| <sdk>\cmdline-tools\latest\bin\avdmanager.bat create avd -n citest_local -k system-images;android-31;google_apis_playstore;x86_64"
 ```
 
+With no `android-31` image at hand, any phone AVD shows the same layout faults once it is set to that screen:
+`adb -s <serial> shell wm size 320x640` and `adb -s <serial> shell wm density 160`. On a `-read-only` emulator the
+change is gone with the emulator.
+
+What the small screen has shown so far, all in `ScreenDriver`:
+
+- `UiObject2.scroll()` is not used. It did not move a pump settings list (a scrolling Compose column), and it returned
+  "at the end" after every step, so a search went one step down and one step up for ever. `ScreenDriver` swipes by
+  itself, near the left edge where no slider or button is, and turns around when a step moved nothing.
+- A bottom sheet as tall as the screen covers its scrim, so "Close sheet" is not there. The drag handle is the sign
+  then. The permissions sheet at the app start is that tall on a newer Android, which asks for more.
+
 Shard C's logcat can rotate before CI reads it, so the UI base adds the screen to the error, which the test output keeps.
 
 ## Traps
@@ -197,6 +213,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   refuses two connects after a broken link, all as a real DanaRv2 did. Its Korean variant steps 0.1 U and stops at its
   last progress, starts a link with 0x0301, 0x0302, 0x0303, and ends a history read with no "done", as a real Korean
   DanaR did (the driver ends the read after 10 s with nothing from the pump).
+- PumpSync takes a record from the last minute before a pump registration as the new pump's. A scenario about records
+  from before a registration (a pump paired again, a pump change) at FAST speed passes on that minute, not on the path
+  it means to test: wait past it, as `aPumpPairedAgainKeepsWhatItRuns` does, and check in the log which path ran.
+- An emulated pump keeps its name (its serial) after an unpair, as a real one. Only `replaceWithNewPump` makes it
+  another pump. The Dana RS unpair once removed the emulator's name, so a pump paired again came back as a new one.
 - A stop of the insulin on the pump is a 0 U/h temp basal of type PUMP_SUSPEND in AAPS. `checkSuspend` checks it, and a
   temp basal check while the pump is stopped would compare the wrong things.
 - A driver may send a command again after no answer (the DanaR sends a temp basal cancel again). Check the end state
@@ -208,7 +229,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   thread as the alarm screen. `checkUrgentAlarmSince` accepts either.
 - A driver's own database, as the stored pump log of Aaruy (the driver lives on the `aaruy` branch, not on dev), is a
   file. It outlives the test graph, so a test finds the rows of the tests before it. A driver must not take an old row
-  for a new event; Aaruy tells them apart by the row id.
+  for a new event; Aaruy tells them apart by the row id. It also outlives a run: `adb install -r` keeps it. The Diaconn
+  driver keeps its rows by pump id, and an emulated G8 draws its serial at random from 10000 to 19999: after some 160
+  emulated pumps on one emulator, a new pump drew the serial of an old one, took that pump's log as read and never read
+  its own new records (two missing boluses, 2026-12-07). Two pumps with one id cannot exist for real, so the adapter
+  clears the driver's database before it pairs (`DiaconnPumpUnderTest.forgetEarlierPumps`).
 - After a profile write AAPS stores the switch with the basal the pump reports (`deliveredBasal`), not the asked one. A
   write the driver took as done by mistake therefore does not show as the new basal: AAPS runs the switch with the old
   basal. Check whether AAPS stored the switch (`profileWrittenOnce`), not its basal. A report further than
@@ -237,5 +262,17 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   gives the profile's basal, or a fault a test sets right after the pairing hits the pairing's write.
 - A report of the pump is not always "ready". The Diaconn G8 reports a basal write at about 23.5 s, then still refuses
   the start of that basal; it took it at 30.5 s. Test a shorter wait on the real pump before the emulator copies it.
+- A driver may read "connected" from a value its own radio code writes. The Omnipod drivers keep the link state in the
+  pod state, written by the real connection class. The emulator replaces that class, so it must write the same value
+  at the same moments, or the queue asks for a connection again and again while the link is up.
+- A driver without the shared BLE transport (the Omnipod drivers) needs its own seam: an interface for all it asks of
+  Bluetooth (scan, connect, bond), with the real radio and the emulator behind it. Put the emulator at the lowest
+  interface the driver has, so its own packet, pairing and encryption code still runs against the emulated pump.
+- A pump that reports its reservoir only below a limit (a pod says only "more than 50 U" above 50 U): the scenarios
+  follow a bolus by the reservoir, so the emulated pump starts at that limit. Say so in the emulator: it is not what a
+  new pump holds.
+- A pod has no stop on its screens, but its drivers write a profile as "stop the pod, then send the basal". A test
+  that needs a stopped pod loses the second command (`loseCommand(BASAL_PROFILE)`, then `profileWrittenOnce`). That is
+  also how a user comes to see "Resume Delivery".
 - A percent pump turns the loop's rate into a percent of the base rate. A trap needs a base on which the rate is a
   float error away from a step and still under the limits (1 U/h, 200 %): the amount scenario switches to 80 %.

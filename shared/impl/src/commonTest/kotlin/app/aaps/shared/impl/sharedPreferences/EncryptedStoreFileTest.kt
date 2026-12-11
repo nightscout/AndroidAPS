@@ -164,7 +164,9 @@ class EncryptedStoreFileTest {
         assertContentEquals(before, bytes())
         assertEquals("mgdl", store.getString("units", ""))
 
-        fs.deleteRecursively(blocked)
+        // Only the file inside: DataStore deletes the empty folder itself when it next writes. Deleting the
+        // folder here could run into a background save that deletes the same path at the same moment.
+        fs.delete(blocked / "occupied")
         store.putInt("dia", 5)
         store.flush()
         assertEquals(mapOf("units" to "mgdl", "dia" to 5), open(cipher).getAll())

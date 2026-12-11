@@ -76,12 +76,16 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_DANA_R_V2("emulate_dana_r_v2"),
     EMULATE_CARELEVO("emulate_carelevo"),
     EMULATE_DIACONN("emulate_diaconn"),
+    EMULATE_OMNIPOD_DASH("emulate_omnipod_dash"),
+    EMULATE_OMNIPOD_5("emulate_omnipod_5"),
     // Critical tier — the driver resolves these to a WARNING-severity cause and auto-discards the patch.
     EMULATE_CARELEVO_LOW_BATTERY("emulate_carelevo_low_battery"),
     EMULATE_CARELEVO_OCCLUSION("emulate_carelevo_occlusion"),
     // Advisory tier — resolves to the ALERT-severity cause of the same condition, a plain user-clearable alarm.
     EMULATE_CARELEVO_LOW_BATTERY_ALERT("emulate_carelevo_low_battery_alert"),
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
+    // An emulated Eversense transmitter instead of the phone's Bluetooth, for the Eversense driver only
+    EMULATE_EVERSENSE("emulate_eversense"),
     // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
     FULL_SYNC_ALL("full_sync_all"),

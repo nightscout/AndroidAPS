@@ -59,4 +59,19 @@ class ProgramBasalUtilTest {
         // 1,800,000,000 * 24 / 33,600
         assertThat(elements[0].delayBetweenTenthPulsesInUsec).isEqualTo(1285714)
     }
+
+    @Test
+    fun `mapTenthPulsesPerSlotToLongInsulinProgramElements advances startSlotIndex by the finished element's slot count`() {
+        val tenthPulsesPerSlot = shortArrayOf(10, 10, 10, 20, 20, 30, 30, 30, 30)
+
+        val elements = ProgramBasalUtil.mapTenthPulsesPerSlotToLongInsulinProgramElements(tenthPulsesPerSlot)
+
+        assertThat(elements).hasSize(3)
+        assertThat(elements[0].startSlotIndex).isEqualTo(0)
+        assertThat(elements[0].numberOfSlots).isEqualTo(3)
+        assertThat(elements[1].startSlotIndex).isEqualTo(3)
+        assertThat(elements[1].numberOfSlots).isEqualTo(2)
+        assertThat(elements[2].startSlotIndex).isEqualTo(5)
+        assertThat(elements[2].numberOfSlots).isEqualTo(4)
+    }
 }
