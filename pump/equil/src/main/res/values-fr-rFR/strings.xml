@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Pompe Patch Equil 5.3 ou plus récente</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basale normale</string>
     <string name="equil_dressing">Changer le réservoir</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Reprendre l\'injection</string>
     <string name="equil_common_wizard_exit_confirmation_text">Vous n\'avez pas encore terminé toutes les étapes. Êtes-vous sûr de vouloir quitter ?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Quitter</string>
-    <string name="equil_support_error">Version du firmware trop ancienne. Non pris en charge</string>
-    <string name="equil_password_tips">Optionnellement, définisez un mot de passe pour l\'appairage avec l\'Equil v5.3. Ce mot de passe sera également utilisé pour dissocier la pompe actuelle dans le futur, donc n\'oubliez pas de le noter. Règle pour le mot de passe : Il doit comporter 4 caractères, choisi parmi ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Définir le mot de passe d\'appairage</string>
     <string name="equil_hint1">Après avoir installé la pompe sur la base, sélectionnez si vous souhaitez purger l\'air de l\'aiguille.</string>
     <string name="equil_unbind">Dissocier l\'appareil</string>
