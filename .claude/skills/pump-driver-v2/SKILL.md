@@ -117,14 +117,23 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - Before the scan, the shared `BleReadyCheck` (`:core:ui`) with the driver's own central.
 - Bond through `central.bonding`. It is null on iOS, where the system pairs by itself, so the code must work without
   it. A new pairing removes a bond the phone still has with that pump and waits until it is gone: a Dana does not
-  answer a phone whose bond it has lost. Then wait for `BONDED`. A pump that needs an encrypted link gets nothing
-  while the state is `BONDING`.
+  answer a phone whose bond it has lost (`BleBonding.removeBondAndWait`). Then wait for `BONDED`. A pump that needs an
+  encrypted link gets nothing while the state is `BONDING`.
+- **Unpair (D10):** the queue closes its link when the pump is no longer set up, so the driver must not keep the link
+  up by itself: Diaconn kept it for ever on firmware 3.58 ("permanent connection"), and its stop left it open (D1,
+  D2). The unpair removes the phone's bond; with no app bonding (iOS) the screen tells the user to forget the pump in
+  the Bluetooth settings.
 - Store the `DeviceId` as the scan gave it, and compare it as it is. Never connect to a MAC address that the pump
   reports in its own protocol: iOS has no MAC addresses.
 - The wizard may talk to the pump directly, not through the queue (acceptance D2).
 - **The same pump paired again is not a new pump.** Call `pumpSync.connectNewPump()` only when the serial differs
   from the stored one. Otherwise AAPS ends the temp basal that the pump still runs (`40124b33af`, with
   `DanaRSScenarioTest.theSamePumpPairedAgainKeepsItsTempBasal`). Check this in every wizard.
+- **What the unpair ended comes back only with the same pump id** (D9, R15). The unpair ends the running temp basal and
+  extended bolus in AAPS, and `PumpSync` puts them back after the new pairing only when the driver sends them with the
+  pump id it used before. A driver that keeps the pump log it has read does not read their start again, and a record
+  made from the status has another id: Diaconn counted its temp basal from the new pairing only, and no extended bolus
+  at all. It now sends them again from the stored start records (`DiaconnLogStart`).
 - **Another pump paired removes the old one**, so no alert of the old pump stays (A6). Compare with the name stored
   before the pairing, not with what the driver holds: the Dana RS wizard sets the new name for the handshake, so the
   plugin compared the new name with itself and kept the old pump's alerts (`DanaRSPlugin.changePump(previousName)`).
@@ -289,6 +298,8 @@ Remove a line when its driver has moved.
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write
   confirmations, the MTU, and the pod id in nine advertised service UUIDs. The hardest one; it moves last.
+- **EOPatch2** (`:pump:eopatch`): has a Bluetooth stack of its own on RxAndroidBle (`Patch`, `PatchScanner`,
+  `PatchManagerExecutor`), not `BleTransport`, and RxJava throughout. It needs an emulator before anything moves.
 - **Medtronic and Omnipod Eros** talk to a RileyLink with Bluetooth code of their own (`:pump:rileylink`).
 - **Not Bluetooth LE**: DanaR, DanaR Korean, DanaR v2, Insight and Combo use classic Bluetooth, which an iPhone
   cannot reach. They stay Android only.
