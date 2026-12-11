@@ -243,6 +243,8 @@ class PodEmulator(
             }
 
             CMD_SILENCE_ALERTS -> {
+                // Only the slots of the mask: with two alerts active, a real Dash pod silenced the one it was asked
+                // for and kept the other (firmware 4.10.0, 2026-12-11, RealDashPodResponseTest).
                 val mask = first.body.getOrNull(NONCE_SIZE)?.toInt() ?: 0
                 s.activeAlerts = s.activeAlerts and mask.inv() and 0xff
             }
@@ -252,10 +254,12 @@ class PodEmulator(
             CMD_DEACTIVATE     -> deactivate()
             else               -> return nak(NAK_ILLEGAL_PARAM)
         }
-        // A real Dash pod moved its last programming sequence for an alert setting and for a test beep (firmware 4.10.0,
-        // 2026-12-09, RealDashPodResponseTest), as the insulin commands, the stop and the deactivation do.
-        // UNVERIFIED for CMD_SILENCE_ALERTS: no real pod has shown it yet. The drivers do not depend on the answer:
-        // both send none of these commands while a dose command waits for its confirmation.
+        // A real Dash pod moved its last programming sequence for an alert setting and a test beep (firmware 4.10.0,
+        // 2026-12-09) and for a silence of alerts (2026-12-11, all in RealDashPodResponseTest), as the insulin
+        // commands, the stop and the deactivation do. A real Omnipod 5 pod did so for an alert setting and a test beep
+        // (firmware 9.0.3, 2026-12-11). UNVERIFIED for CMD_SILENCE_ALERTS on Omnipod 5: no real pod has shown it yet.
+        // The drivers do not depend on the answer: both send none of these commands while a dose command waits for
+        // its confirmation.
         s.lastProgrammingSequence = sequence
         return defaultStatus()
     }
