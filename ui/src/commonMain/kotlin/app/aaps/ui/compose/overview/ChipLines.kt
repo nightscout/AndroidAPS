@@ -143,7 +143,7 @@ internal fun chipLinesWidth(): Dp {
             val icon = AapsSpacing.chipIconSize.roundToPx()
             val small = AapsSpacing.small.roundToPx()
             val medium = AapsSpacing.medium.roundToPx()
-            // As InsulinNowChip: padding, sign, gap, percent, gap, SMB, padding
+            // As InsulinNowChip: padding, icon, gap, percent, gap, SMB, padding
             val insulinNowChip = medium + icon + small + text(tempBasal) + INSULIN_NOW_SMB_GAP.roundToPx() + text(smb, smbStyle) + medium
             // As TempTargetChip: padding, icon, gap, text, padding
             val tempTargetChip = medium + icon + medium + text(EXAMPLE_TARGET) + medium
