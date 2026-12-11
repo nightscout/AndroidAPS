@@ -7,18 +7,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.NotificationsPaused
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -181,7 +186,7 @@ private fun NotificationItem(
         ) {
             if (notification.actions.isNotEmpty()) {
                 notification.actions.forEach { action ->
-                    ActionButton(text = action.buttonText) {
+                    ActionButton(text = action.buttonText, enabled = action.enabled) {
                         action.action()
                         onActionClick()
                         onDismiss()
@@ -198,14 +203,27 @@ private fun NotificationItem(
  * One button of a notification. Up to three share the row, so each gets a third of it: the default 24 dp
  * at each side left a long label ("Odložit o 15 min") about 50 dp and broke it into three lines. A label
  * that still wraps has its lines centred, as a one-line label is.
+ *
+ * Not [enabled] is a button whose step is running (`NotificationAction.enabled`): it cannot be pressed, and a small
+ * ring in front of its label shows that work is going on. A pump takes some seconds for a step, and with no sign of
+ * it the button was pressed a second time.
  */
 @Composable
-private fun RowScope.ActionButton(text: TextRef, onClick: () -> Unit) {
+private fun RowScope.ActionButton(text: TextRef, enabled: Boolean = true, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick,
+        enabled = enabled,
         contentPadding = PaddingValues(horizontal = AapsSpacing.medium, vertical = AapsSpacing.medium),
         modifier = Modifier.weight(1f)
     ) {
+        if (!enabled) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(AapsSpacing.smallIconSize),
+                strokeWidth = AapsSpacing.extraSmall,
+                color = LocalContentColor.current
+            )
+            Spacer(Modifier.width(AapsSpacing.medium))
+        }
         Text(text = stringResource(text), textAlign = TextAlign.Center)
     }
 }

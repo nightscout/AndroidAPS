@@ -43,6 +43,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.implementation.notifications.CommonNotificationManager
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -1012,6 +1013,129 @@ class AlertsImplTest : TestBase() {
         assertThat(snackbars).hasSize(1)
         assertThat(snackbars.single().type).isEqualTo(EventShowSnackbar.Type.Error)
     }
+
+    /**
+     * A pump needs some seconds for the action: a pod connects first. Seen on a real Omnipod Dash pod (2026-12-11):
+     * two presses 0.7 seconds apart started the silence twice, the command queue refused the second one, and the
+     * user got "action failed" although the first press had worked.
+     */
+    @Test
+    fun `a second press while the action runs does not start it again`() {
+        var runs = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; answer.await() }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(1)
+        answer.complete(true)
+        scope.runCurrent()
+        verify(eventBus, never()).send(any<EventShowSnackbar>())
+    }
+
+    @Test
+    fun `after an action that failed the next press runs it again`() {
+        var runs = 0
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; false }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(2)
+    }
+
+    @Test
+    fun `after an action that threw the next press runs it again`() {
+        var runs = 0
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; error("no link") }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(2)
+    }
+
+    @Test
+    fun `an alert that ended during its action and came back can be acted on`() {
+        var runs = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; answer.await() }))
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        // The pump dropped the alert before the action came back, and reports it again later.
+        sut.resolve("pump", "occlusion")
+        sut.raise(alert(raisedAt = 900L, action = AlertAction(TextRef.Literal("Clear")) { runs++; true }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(2)
+        answer.complete(true)
+        scope.runCurrent()
+    }
+
+    /** With no sign that the action runs, its button was pressed a second time (the same real pod, 2026-12-11). */
+    @Test
+    fun `the button of the card is off while the action runs and on again when it failed`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { answer.await() }))
+        assertThat(card().actions.single().enabled).isTrue()
+
+        card().actions.single().action()
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isFalse()
+        assertThat(sut.acting.value).containsExactly("pump" to "occlusion")
+
+        answer.complete(false)
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isTrue()
+        assertThat(sut.acting.value).isEmpty()
+        // Still silenced: an action that failed does not make the alert ring again
+        assertThat(card().sound).isNull()
+    }
+
+    @Test
+    fun `an alert that ends during its action is not shown as acting`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { answer.await() }))
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        sut.resolve("pump", "occlusion")
+
+        assertThat(sut.acting.value).isEmpty()
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(cards()).isEmpty()
+    }
+
+    /** Its card is not posted again for the action, and its action is quick: "+5 min" on the "time to eat" timer. */
+    @Test
+    fun `the card of an event alert keeps its button on while its action runs`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT, action = AlertAction(TextRef.Literal("+5 min")) { answer.await() })
+        )
+
+        sut.act("aaps", "eat-reminder")
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isTrue()
+        assertThat(sut.acting.value).containsExactly("aaps" to "eat-reminder")
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(cards()).isEmpty()
+    }
+
     // ---------------------------------------------------------------------------------------------
     // An EVENT alert: the user's answer is the end of it
     // ---------------------------------------------------------------------------------------------

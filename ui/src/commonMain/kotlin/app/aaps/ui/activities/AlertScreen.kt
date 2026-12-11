@@ -50,6 +50,7 @@ fun AlertScreen(
 ) {
     val active by alerts.active.collectAsState()
     val alert = active.firstOrNull { it.source == source && it.key == key }
+    val acting by alerts.acting.collectAsState()
 
     LaunchedEffect(source, key) {
         alerts.active.first { list -> list.none { it.source == source && it.key == key } }
@@ -89,6 +90,8 @@ fun AlertScreen(
         actionLabel = alert.action?.let { stringResource(it.label) },
         // The screen stays until the alert ends, so a failure of the action shows here.
         onAction = { alerts.act(source, key) },
+        // A pump takes some seconds: the button is off until the action has ended
+        actionRunning = (source to key) in acting,
         // One tap: silenced for that long, and closed (decided 2026-11-26)
         silenceLengths = if (lasts) Alerts.silenceLengths(alert.kind) else null,
         onSilenceFor = { minutes ->
