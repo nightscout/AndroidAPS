@@ -429,7 +429,8 @@ class EquilWizardViewModel(
         bleTransport.scanAddress = null // scan for all Equil devices
         scanJob = viewModelScope.launch {
             bleTransport.scanner.scannedDevices.collect { device ->
-                aapsLogger.debug(LTag.PUMPBTCOMM, "BLE scan result: ${device.name} / ${device.address}")
+                // With the whole advertisement as Android gives it: Bluetooth version 2 has only its sections
+                aapsLogger.debug(LTag.PUMPBTCOMM, "BLE scan result: ${device.name} / ${device.address}: ${device.scanRecordBytes?.let { Utils.bytesToHex(it) }}")
                 if (device.name.contains(serialNumber)) {
                     device.scanRecordBytes?.let {
                         if (it.size > 24) {
@@ -507,6 +508,8 @@ class EquilWizardViewModel(
         selectedDeviceAddress = device.address
         // Extract serial from BLE name (e.g. "Equil - A12345" → "A12345")
         serialNumber = device.name.replace("Equil - ", "").trim()
+        // The whole advertisement as Android gives it: Bluetooth version 2 has only its sections
+        aapsLogger.debug(LTag.PUMPBTCOMM, "selected ${device.name} / ${device.address}: ${device.scanRecordBytes?.let { Utils.bytesToHex(it) }}")
         device.scanRecordBytes?.let {
             if (it.size > 24) {
                 val historyIndex = Utils.bytesToInt(it[24], it[23])
