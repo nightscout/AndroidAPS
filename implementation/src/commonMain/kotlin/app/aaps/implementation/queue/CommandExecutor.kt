@@ -230,7 +230,6 @@ class CommandExecutor(
                     return
                 }
                 if (!pump.isConnected() && secondsElapsed > maxConnectionSeconds) {
-                    bolusProgressData.clear()
                     rxBus.send(EventPumpStatusChanged(rh.gs(CoreUiStrings.connectiontimedout)))
                     aapsLogger.debug(LTag.PUMPQUEUE, "timed out")
                     pump.stopConnecting()
@@ -244,6 +243,10 @@ class CommandExecutor(
                     watchdog = watchdog && platform.canRestartBluetooth &&
                         Clock.System.now().toEpochMilliseconds() - lastWatchdog > Constants.MIN_WATCHDOG_INTERVAL_IN_SECONDS * 1000
                     if (watchdog) {
+                        // The commands stay in the queue and run once the pump is connected again, so a bolus among
+                        // them keeps its progress. The drivers count the insulin given from it: cleared here, a bolus
+                        // the pump gave in full read as 0 U and raised the delivery error alarm (Dana-i, 2026-12-10),
+                        // and it ran with no dialog and no Stop button.
                         aapsLogger.debug(LTag.PUMPQUEUE, "BT watchdog - toggling the phone bluetooth")
                         preferences.put(LongNonKey.BtWatchdogLastBark, Clock.System.now().toEpochMilliseconds())
                         pump.disconnect("watchdog")
@@ -253,6 +256,8 @@ class CommandExecutor(
                         lastCommandTime = Clock.System.now().toEpochMilliseconds()
                         pump.connect("watchdog")
                     } else {
+                        // The queue is dropped: no bolus will run, so its progress goes too
+                        bolusProgressData.clear()
                         queue.clear()
                         aapsLogger.debug(LTag.PUMPQUEUE, "no connection possible")
                         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
