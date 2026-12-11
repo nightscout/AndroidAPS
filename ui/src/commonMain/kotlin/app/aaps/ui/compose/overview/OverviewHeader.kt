@@ -97,15 +97,17 @@ internal enum class HeaderLayout {
 }
 
 /**
- * The [HeaderLayout] of a phone header [headerWidth] wide: the most compact one in which the usual values
- * fit at this font. Like [isCompactHeader], only the width and the font decide, never the live values.
+ * The [HeaderLayout] of a phone header [headerWidth] wide: the most compact one in which the values fit at this
+ * font. Like [isCompactHeader], the usual values decide, not the live ones, except that the chips go beside BG
+ * only when the chips shown now fit there, see [chipLinesWidth]. Else they go in a row under BG, and keep their
+ * whole text.
  */
 @Composable
-internal fun headerLayout(headerWidth: Dp): HeaderLayout {
+internal fun headerLayout(headerWidth: Dp, insulinNow: InsulinNowUiState, tempTargetText: String, sensitivity: SensitivityUiState): HeaderLayout {
     val compact = isCompactHeader(headerWidth)
     val beside = besideBgWidth(headerWidth)
     val valuesSideBySide = iobCobValuesWidth() * 2 + AapsSpacing.medium
-    val chips = chipLinesWidth()
+    val chips = chipLinesWidth(insulinNow, tempTargetText, sensitivity)
     return when {
         compact                                           -> HeaderLayout.UNDER_BG
         chipsFitBesideBg(beside, valuesSideBySide, chips) -> HeaderLayout.CHIPS_BESIDE_BG
@@ -210,7 +212,6 @@ internal fun OverviewHeader(
     /** A scene runs: it owns the temp target and the profile, so their chips open the scenes sheet ([onOpenScenes]) */
     sceneRunning: Boolean,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -236,11 +237,10 @@ internal fun OverviewHeader(
     val circle = AapsSpacing.bgCircleSize * LocalAapsScale.current
     val minGap = headerMinGap()
     val compact = layout == HeaderLayout.UNDER_BG
-    // The temp target with its time left, and only the target for a tight line, see ChipLines
-    fun tempTargetChipOf(text: String): (@Composable () -> Unit)? = if (text.isEmpty()) null else {
+    val tempTargetChip: (@Composable () -> Unit)? = if (tempTargetText.isEmpty()) null else {
         {
             TempTargetChip(
-                targetText = text,
+                targetText = tempTargetText,
                 state = tempTargetState,
                 progress = tempTargetProgress,
                 reason = tempTargetReason,
@@ -253,8 +253,6 @@ internal fun OverviewHeader(
             )
         }
     }
-    val tempTargetChip = tempTargetChipOf(tempTargetText)
-    val tempTargetShortChip = tempTargetChipOf(tempTargetShortText)
     val insulinNowChip: @Composable () -> Unit = {
         InsulinNowChip(
             direction = insulinNow.direction,
@@ -347,9 +345,9 @@ internal fun OverviewHeader(
 
                 layout == HeaderLayout.CHIPS_BESIDE_BG -> {
                     // IOB and COB side by side beside BG, the chips under them in two lines. As wide as the usual
-                    // values need at this font, not the live ones, so BG does not move when a chip comes or goes;
-                    // the gaps as in the layout below.
-                    val columnWidth = maxOf(iobCobValuesWidth(valueSize) * 2 + AapsSpacing.medium, chipLinesWidth())
+                    // values need at this font, so BG does not move when a chip comes or goes; wider only for a
+                    // longer chip text, see chipLinesWidth. The gaps as in the layout below.
+                    val columnWidth = maxOf(iobCobValuesWidth(valueSize) * 2 + AapsSpacing.medium, chipLinesWidth(insulinNow, tempTargetText, sensitivityUiState))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = VisibleGaps(runningModeRingVisibleStart(circle), runningModeRingVisibleEnd(circle)),
@@ -366,7 +364,6 @@ internal fun OverviewHeader(
                                 insulinNow = insulinNowChip,
                                 sensitivity = sensitivityChip,
                                 tempTarget = tempTargetChip,
-                                tempTargetShort = tempTargetShortChip,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }

@@ -13,11 +13,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +41,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalAapsScale
+import app.aaps.core.ui.compose.icons.IcBolus
 import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.stringResource
@@ -70,12 +80,14 @@ internal fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrSt
 }
 
 /**
- * What the loop does with insulin now: a sign, the temp basal running and the SMB the last loop run gave.
+ * What the loop does with insulin now: an icon, the temp basal running and the SMB the last loop run gave.
  *
- * The sign comes from the last loop run's insulin required, not from the temp basal: plus when the loop wants
- * more insulin, minus when it wants less, a faint equals sign when it wants no change. So the common SMB with a
- * temp basal of 0 % reads "⊕ 0% +0.4 U": the loop adds insulin, by SMB and not by the basal. Plus and minus say
- * adding and removing at first sight; no arrows, as the sensitivity and the BG trend use them.
+ * The icon comes from the last loop run's insulin required, not from the temp basal: a syringe with a small
+ * arrow up when the loop wants more insulin, down when it wants less, and a faint syringe with no arrow when it
+ * wants no change. So the common SMB with a temp basal of 0 % reads "0% +0.4 U" after a syringe with the arrow
+ * up: the loop adds insulin, by SMB and not by the basal. The arrow sits on the syringe, so it reads as more or
+ * less insulin and not as the BG trend or the sensitivity, which use arrows too. Plus and minus in a circle,
+ * used before, said adding and removing but not of what.
  *
  * No fill and no time shade (see chipShade): the loop sets a new temp basal every few minutes, so its time
  * left says little, and it is in the dialog the chip opens. A value the loop reports, like the sensitivity, not
@@ -115,7 +127,7 @@ internal fun InsulinNowChip(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = AapsSpacing.medium)
             ) {
-                InsulinSign(
+                InsulinIcon(
                     direction = direction,
                     color = color,
                     modifier = Modifier
@@ -145,35 +157,46 @@ internal fun InsulinNowChip(
 }
 
 /**
- * The sign in a soft circle of the temp basal colour: plus, minus, or a faint equals sign. Drawn in 24 units,
- * the size of a chip icon.
+ * The syringe in the temp basal colour, with a small arrow in a round badge at its free top right corner: up when
+ * the loop adds insulin, down when it removes it. With no change the syringe is faint and has no badge. Drawn in
+ * 24 units, the size of a chip icon.
  */
 @Composable
-private fun InsulinSign(direction: InsulinDirection, color: Color, modifier: Modifier) {
-    val quiet = direction == InsulinDirection.NONE
-    Canvas(modifier = modifier) {
-        val unit = size.minDimension / SIGN_UNITS
-        drawCircle(color = color.copy(alpha = color.alpha * if (quiet) QUIET_CIRCLE_ALPHA else CIRCLE_ALPHA), radius = CIRCLE_RADIUS * unit)
-        val glyph = color.copy(alpha = color.alpha * if (quiet) QUIET_GLYPH_ALPHA else 1f)
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(glyph, Offset(x1 * unit, y1 * unit), Offset(x2 * unit, y2 * unit), strokeWidth = GLYPH_WIDTH * unit, cap = StrokeCap.Round)
-        when (direction) {
-            InsulinDirection.MORE -> {
-                line(12f, 6.5f, 12f, 17.5f)
-                line(6.5f, 12f, 17.5f, 12f)
-            }
-
-            InsulinDirection.LESS -> line(6.5f, 12f, 17.5f, 12f)
-
-            InsulinDirection.NONE -> {
-                line(7.5f, 9.5f, 16.5f, 9.5f)
-                line(7.5f, 14.5f, 16.5f, 14.5f)
-            }
+private fun InsulinIcon(direction: InsulinDirection, color: Color, modifier: Modifier) {
+    val syringe = rememberVectorPainter(IcBolus)
+    val arrow = remember(direction) { if (direction == InsulinDirection.NONE) null else badgeArrow(down = direction == InsulinDirection.LESS) }
+    // The arrow dark on a light badge, light on a dark one
+    val arrowColor = if (color.luminance() > 0.5f) Color.Black else Color.White
+    // Offscreen, so the gap around the badge can clear the syringe under it, whatever the background is
+    Canvas(modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        with(syringe) { draw(size, alpha = if (arrow == null) QUIET_ALPHA else 1f, colorFilter = ColorFilter.tint(color)) }
+        if (arrow == null) return@Canvas
+        val unit = size.minDimension / ICON_UNITS
+        val badge = Offset(BADGE_X * unit, BADGE_Y * unit)
+        drawCircle(color = Color.Black, radius = (BADGE_RADIUS + BADGE_GAP) * unit, center = badge, blendMode = BlendMode.Clear)
+        drawCircle(color = color, radius = BADGE_RADIUS * unit, center = badge)
+        translate(badge.x, badge.y) {
+            scale(unit, pivot = Offset.Zero) { drawPath(arrow, arrowColor) }
         }
     }
 }
 
-/** What the sign means in words, for a screen reader. Exhaustive, so a new direction cannot go unspoken. */
+/** The badge's arrow around the badge centre, in 24 units: 6 high, the head 5.2 wide, the shaft 1.8 wide. */
+private fun badgeArrow(down: Boolean): Path {
+    val y = if (down) -1f else 1f
+    return Path().apply {
+        moveTo(0f, -3f * y)
+        lineTo(-2.6f, -0.2f * y)
+        lineTo(-0.9f, -0.2f * y)
+        lineTo(-0.9f, 3f * y)
+        lineTo(0.9f, 3f * y)
+        lineTo(0.9f, -0.2f * y)
+        lineTo(2.6f, -0.2f * y)
+        close()
+    }
+}
+
+/** What the icon means in words, for a screen reader. Exhaustive, so a new direction cannot go unspoken. */
 private fun InsulinDirection.toDescription(): TextRef = when (this) {
     InsulinDirection.MORE -> UiStrings.insulin_now_adds
     InsulinDirection.LESS -> UiStrings.insulin_now_removes
@@ -186,12 +209,14 @@ internal val INSULIN_NOW_SMB_GAP = 6.dp
 /** The SMB a little bolder than the temp basal: it is insulin that went in. Also measured by `chipLinesWidth`. */
 internal val INSULIN_NOW_SMB_WEIGHT = FontWeight.SemiBold
 
-/** The sign's drawing: 24 units across, the circle and the glyph in them. */
-private const val SIGN_UNITS = 24f
-private const val CIRCLE_RADIUS = 11f
-private const val GLYPH_WIDTH = 2.6f
+/** The icon's drawing: 24 units across, as the syringe, and the badge in the corner the syringe leaves free. */
+private const val ICON_UNITS = 24f
+private const val BADGE_X = 18.8f
+private const val BADGE_Y = 5.2f
+private const val BADGE_RADIUS = 5f
 
-/** The circle soft, and fainter still with the equals sign, which is nothing to look at. */
-private const val CIRCLE_ALPHA = 0.24f
-private const val QUIET_CIRCLE_ALPHA = 0.10f
-private const val QUIET_GLYPH_ALPHA = 0.55f
+/** The empty ring between the badge and the syringe, so the two do not run into each other. */
+private const val BADGE_GAP = 1.1f
+
+/** The syringe faint with no change, which is nothing to look at. */
+private const val QUIET_ALPHA = 0.55f

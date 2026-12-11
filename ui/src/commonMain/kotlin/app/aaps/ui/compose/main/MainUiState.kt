@@ -35,8 +35,6 @@ data class MainUiState(
     val profileProgress: Float = 0f, // 0-1 progress for temporary profile switch
     // TempTarget state for chip
     val tempTargetText: String = "",
-    /** Only the target, without its time left: shown when the chip line is tight */
-    val tempTargetShortText: String = "",
     val tempTargetState: TempTargetChipState = TempTargetChipState.None,
     val tempTargetProgress: Float = 0f, // 0-1 progress for active temp target
     val tempTargetReason: TT.Reason? = null, // TT reason for icon coloring
