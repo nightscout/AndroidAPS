@@ -128,6 +128,10 @@
     <string name="cafe_icon_label">Caffè</string>
     <string name="lunch_icon_label">Pranzo</string>
     <string name="bakery_icon_label">Prodotti da forno</string>
+    <string name="cocktail_icon_label">Cocktail</string>
+    <string name="wine_icon_label">Vino</string>
+    <string name="beer_icon_label">Birra</string>
+    <string name="liquor_icon_label">Liquore</string>
     <string name="sleep_icon_label">Sonno</string>
     <string name="night_icon_label">Notte</string>
     <string name="nights_stay_icon_label">Notti di soggiorno</string>
