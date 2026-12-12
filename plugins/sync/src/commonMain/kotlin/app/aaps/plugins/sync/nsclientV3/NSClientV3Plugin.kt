@@ -413,8 +413,8 @@ class NSClientV3Plugin(
      * A client always does: Nightscout is its BG source, and it should show new data at once. A master only
      * when it needs one: for client control, because commands come only over the WebSocket, and when
      * Nightscout is its BG source, because without it each BG would reach the loop up to 5 minutes late.
-     * Otherwise the master checks Nightscout every 5 minutes. That uses less battery than an open socket, and
-     * on Android the socket also holds a wake lock. NS alarms and announcements come over the WebSocket too,
+     * Otherwise the master checks Nightscout every 5 minutes. That uses less battery than an open socket, which
+     * wakes the phone for each ping of the server. NS alarms and announcements come over the WebSocket too,
      * so a master gets them only in these cases.
      */
     val websocketNeeded: Boolean
@@ -449,9 +449,14 @@ class NSClientV3Plugin(
      * create/update events here. The receiver verifies every envelope and — when the master toggle is off —
      * rejects cleanly with a signed ACK (one place) rather than silently
      * dropping it, which would time a client out into a false "master offline" alarm in the toggle race window.
+     *
+     * Runs in the caller's coroutine and returns when the receiver has written the ACK. The frame handler counts
+     * that coroutine as Nightscout work, so on Android the CPU stays awake until then. A bolus then runs in the
+     * command queue, which has its own wake lock. Before, this launched a second coroutine and returned at once,
+     * so the count ended too early.
      */
     suspend fun handleClientControlSettingsEvent(identifier: String, doc: JsonObject) {
-        scope.launch {
+        withContext(aapsIoDispatcher) {
             runCatching { clientControlReceiver.onSettingsDocChanged(identifier, doc) }
                 .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl WS dispatch failed for $identifier: ${it.message}", it) }
         }
