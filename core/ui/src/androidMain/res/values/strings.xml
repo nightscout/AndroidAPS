@@ -265,6 +265,7 @@
     <string name="pump_suspended">Pump suspended</string>
     <string name="pump_suspend">Suspend pump</string>
     <string name="pump_resume">Resume pump</string>
+    <string name="pump_vent">Pump vent</string>
     <string name="mode_reverted">Mode reverted</string>
     <string name="select_insulin">Select Insulin</string>
     <string name="dia">DIA</string>
