@@ -24,7 +24,8 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 
 ### What a driver uses
 
-- `CommandQueue`: all talk to the pump goes through it (acceptance D2).
+- `CommandQueue`: all talk to the pump goes through it, except the pairing of a pump that is not set up yet
+  (acceptance D2).
 - `PumpSync`: records what the pump did, and `connectNewPump` when the pump is removed (D9). `PumpSuspendSync` records
   a stop the user made on the pump.
 - `DetailedBolusInfoStorage` and `TemporaryBasalStorage`: match a record from the pump history to what AAPS asked for.
@@ -244,13 +245,13 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 |---|---|
 | Carelevo | `handleAlarms` and `CarelevoAlarmNotifier` raise and resolve. Clear and discard become the action. Delete `CarelevoSystemNotifier`. `CarelevoAppForeground` stays only for the alarm refresh when the app comes to the front. Sorted by the rule above on 2026-11-25 (`AlarmCause.effect`): every WARNING of the patch, a pause for the temperature, an activation not finished, a delivery waiting to be started again and an unknown code are NOW; the ALERTs before the stop and the low insulin notice are SOON; the reminders the user set (patch age, check the patch, check the BG) are ACTION; the time zone and LGS notices are INFO (AAPS never turns LGS on). A patch removed without being reached is a CRITICAL alert of its own kind (`NOT_STOPPED`) that the user's answer ends, no longer a silent card. |
 | EOPatch | `AlarmManager`/`AlarmRegistry` raise and resolve. The actions of `AlarmProcess` run through the queue. `restartAll` becomes the raise on start. |
-| Equil | The alarm cards raise. The rule that old history alarms do not ring stays in the driver (raise them as INFO). No action: the pump has no clear command. |
+| Equil | Done 2026-12-12 (`EquilAlerts`, the real pump only for a status read): the alarms in the pump log (blockage, reservoir empty, motor reversal, motor malfunction, auto off soon and done, infusion stopped) are events the answer ends, with no action: the pump has no clear command. Each record is read once. One read more than 30 min after the pump logged it is INFO, so an old alarm does not ring, and the driver writes it to the careportal itself (`Alerts` writes only the ones that ring). Sorted by the rule above: what stops the insulin, and the motor reversal, which was never seen on a real pump, is NOW; auto off soon is SOON. The battery (10 %, under 5 %) and reservoir (10, 5, 2 U, empty) levels the pump sends are conditions, SOON and empty NOW, one step at a time until the reservoir change. A bolus that the pump log corrected is INFO. The two settings that turned the battery and reservoir alarms off are gone: these kinds are protected. |
 | Medtrum | The alarm cards in `MedtrumService` raise; a pump state change resolves. `clearAlarms` becomes the action. |
 | Omnipod Dash, Eros | Pod fault, active pod alerts and uncertain delivery raise. Silence or acknowledge alerts becomes the action. `showErrorDialog` raises. The per-type sound settings choose the severity. Eros automatic acknowledge stays. |
 | Insight | The alert service, alert screen, channel and vibration go. Alerts raise with Confirm as the action; snooze sends the snooze to the pump too. |
 | Combo | `notifyAboutComboAlert` raises: errors CRITICAL, warnings WARNING. The automatic CHECK press for warnings stays. |
-| DanaRS, DanaR | `DanaRSAlarmReporter`, `MsgError` and the large time difference raise. The bolus block raises. |
-| Diaconn | The report packets raise, with the severity taken from the report's grade. |
+| DanaRS, DanaR | Done 2026-12-01: one list of kinds for every Dana driver (`DanaAlertKind` in `:pump:dana:common`), raised by `DanaAlerts`. AAPS reacts only to what the pump sends, and the user confirms an alarm on the pump: the pump's alarms (Notify 0x03, the "PUMP" answer to the pump check, DanaR `MsgError`) are events the answer ends, with no action. The bolus block, a large time difference and the daily limit near are conditions while the status shows them. Sorted by the rule above: what stops the insulin or gives less than set (basal compare), and what is not known to be harmless (basal max, daily max, the Dana-i2 pump check error), is NOW; low battery, low reservoir and the daily limit near are SOON; the BG check and missed bolus reminders are ACTION. |
+| Diaconn | Done 2026-12-06 (`DiaconnAlerts`, not yet tested on a real G8): the three report packets (injection blocked 0xD8, battery 0xD7, insulin lack 0xD9) are events the answer ends, with no action, as for the Dana pumps. Sorted by the rule above, with the report's fields as input: an injection block is NOW; a battery or insulin report is SOON while the pump gives insulin, NOW when it says it stopped or the grade is critical. A large time difference (NOW) and the daily limit near (SOON) are conditions while the status read finds them. |
 | Medtronic | The one `runAlarm` raises. The configuration cards stay plain cards. |
 | Virtual | Nothing. |
 
@@ -262,7 +263,8 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 2. Carelevo, because it is shared code already and iOS needs it first. Real-patch test.
 3. The other drivers, one change each, each with a real-pump test (see the `pump-emulator-scenarios` skill). Not a
    task of its own (decided 2026-11-19): a driver moves to pump alerts, to Bluetooth version 2 and to shared code
-   when it is brought to the acceptance file's current requirements (A1-A10, T2, T4, K1-K3).
+   when it is brought to the acceptance file's current requirements (A1-A10, T2, T4, K1-K3). How: the
+   `pump-driver-v2` skill, written from Carelevo and Dana RS.
 4. The scenario check for an alarm (`PumpScenario.checkUrgentAlarmSince`) reads `Alerts.active` instead of any
    URGENT card.
 5. Add the requirements below to `PUMP_DRIVER_ACCEPTANCE.md`.

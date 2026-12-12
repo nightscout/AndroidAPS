@@ -4,8 +4,10 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,12 +23,15 @@ import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.plugins.eversense.EversenseStringIds
 import app.aaps.plugins.eversense.R
 import app.aaps.plugins.eversense.enums.SignalStrength
+import app.aaps.plugins.eversense.pairing.EversenseAccountDialog
+import app.aaps.plugins.eversense.pairing.EversensePairingViewModel
 import app.aaps.plugins.eversense.placement.EversensePlacementContent
 import app.aaps.plugins.eversense.placement.EversensePlacementViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.aaps.core.ui.R as CoreUiR
 import org.junit.Before
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,11 +61,12 @@ class EversenseNavigationTest {
     private fun show(
         connected: Boolean = true,
         attention: CgmAttention? = null,
-        signedIn: Boolean = true,
         onPair: () -> Unit = {},
-        onSignInAgain: () -> Unit = {},
         onUnpair: () -> Unit = {},
-        onCalibrate: () -> Unit = {}
+        onCalibrate: () -> Unit = {},
+        onAccount: (() -> Unit)? = null,
+        onAlarms: (() -> Unit)? = null,
+        username: String? = null
     ) {
         whenever(preferences.observe(StringKey.GeneralDarkMode)).thenReturn(mode)
         compose.setContent {
@@ -71,16 +77,18 @@ class EversenseNavigationTest {
                             banner = StatusBanner("Banner example"),
                             rows = if (attention == CgmAttention.NOT_PAIRED) emptyList() else listOf(PumpInfoRow("Label example", "Value example")),
                             attention = attention,
-                            signedIn = signedIn,
-                            transmitter = "T123456",
-                            connected = connected
+                            transmitter = "T123456".takeUnless { attention == CgmAttention.NOT_PAIRED },
+                            connected = connected,
+                            username = username,
+                            transmitterAlarmSummary = "Low 70 · High 250"
                         ),
                         onPair = onPair,
-                        onSignInAgain = onSignInAgain,
                         onUnpair = onUnpair,
                         onSync = {},
                         onCalibrate = onCalibrate,
-                        onPlacement = {}
+                        onPlacement = {},
+                        onAccount = onAccount,
+                        onEditAlarms = onAlarms
                     )
                 }
             }
@@ -112,19 +120,92 @@ class EversenseNavigationTest {
         compose.runOnIdle { assertEquals(true, pair) }
     }
 
-    @Test fun refusedLoginOffersSigningInAgain() {
-        var signIn = false
-        show(attention = CgmAttention.SIGN_IN_FAILED, onSignInAgain = { signIn = true })
-        compose.onNodeWithText(text(R.string.eversense_sign_in_again)).performClick()
-        compose.runOnIdle { assertEquals(true, signIn) }
+    @Test fun refusedLoginOffersTheAccountRow() {
+        var opened = false
+        show(attention = CgmAttention.SIGN_IN_FAILED, onAccount = { opened = true })
+        compose.onNodeWithText(text(R.string.eversense_pair_account_title)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
+        compose.onNodeWithText(text(R.string.eversense_unpair)).assertExists()
     }
 
-    /** An E3 used without a login can still sign in from here. */
-    @Test fun withoutALoginSignInIsOffered() {
-        var signIn = false
-        show(signedIn = false, onSignInAgain = { signIn = true })
-        compose.onNodeWithText(text(R.string.eversense_sign_in)).performClick()
-        compose.runOnIdle { assertEquals(true, signIn) }
+    @Config(qualifiers = "en-rUS-w411dp-h840dp-xhdpi")
+    @Test fun statusButtonsAreArrangedInTwoColumns() {
+        show()
+
+        fun bounds(id: Int) = compose.onNodeWithText(text(id)).fetchSemanticsNode().boundsInRoot
+
+        val sync = bounds(R.string.eversense_information_last_sync)
+        val placement = bounds(R.string.eversense_placement_title)
+        val calibrate = bounds(R.string.eversense_calibration_action)
+        val unpair = bounds(R.string.eversense_unpair)
+        assertTrue(sync.left < placement.left)
+        assertTrue(sync.top < calibrate.top)
+        assertEquals(sync.top, placement.top, 1f)
+        assertEquals(calibrate.top, unpair.top, 1f)
+        assertEquals(sync.left, calibrate.left, 1f)
+        assertEquals(placement.left, unpair.left, 1f)
+    }
+
+    @Test fun statusActionsUseTheSameRowSpacingWithALongAccountName() {
+        show(onAccount = {}, onAlarms = {}, username = "very-long-eversense-account-address@example.test")
+
+        fun top(label: String) = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+
+        val info = top("Label example")
+        val account = top(text(R.string.eversense_pair_account_title))
+        val alarms = top(text(R.string.eversense_alarm_thresholds))
+        val upload = top(text(R.string.eversense_last_cloud_upload))
+        assertEquals(account - info, alarms - account, 1f)
+        assertEquals(account - info, upload - alarms, 1f)
+    }
+
+    @Test fun accountDialogOffersRegionsWithoutModelNames() {
+        val viewModel = mock<EversensePairingViewModel>()
+        whenever(viewModel.state).thenReturn(MutableStateFlow(EversensePairingViewModel.UiState(signInOnly = true)))
+        whenever(preferences.observe(StringKey.GeneralDarkMode)).thenReturn(mode)
+        compose.setContent {
+            CompositionLocalProvider(LocalPreferences provides preferences) {
+                AapsTheme { EversenseAccountDialog(viewModel) {} }
+            }
+        }
+        compose.onNodeWithText(text(R.string.eversense_account_region)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_account_region_usa)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_account_region_other)).assertExists()
+        compose.onNodeWithText(text(R.string.eversense_model_365_usa)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.eversense_model_365_other)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.eversense_model_e3)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.eversense_sign_in)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.eversense_pair_title)).assertDoesNotExist()
+    }
+
+    @Test fun disconnectedTransmitterDoesNotOfferTheAlarmEditor() {
+        show(connected = false, onAlarms = { error("Alarm editor opened") })
+        compose.onNodeWithText(text(R.string.eversense_alarm_thresholds)).performScrollTo().assertHasNoClickAction()
+    }
+
+    private fun rowIcon(label: Int) = compose.onNodeWithTag(ROW_ICON_TAG + text(label), useUnmergedTree = true)
+
+    /** A row that can be tapped says so with an icon (a pencil, or an arrow for the web page); the others have none. */
+    @Test fun tappableRowsShowAnIcon() {
+        show(onAccount = {}, onAlarms = {})
+        rowIcon(R.string.eversense_pair_account_title).assertExists()
+        rowIcon(R.string.eversense_alarm_thresholds).assertExists()
+        rowIcon(R.string.eversense_documentation).assertExists()
+        rowIcon(R.string.eversense_last_cloud_upload).assertDoesNotExist()
+    }
+
+    /** The alarm editor opens only while connected, so the pencil shows only then. */
+    @Test fun disconnectedAlarmRowShowsNoPencil() {
+        show(connected = false, onAccount = {}, onAlarms = {})
+        rowIcon(R.string.eversense_alarm_thresholds).assertDoesNotExist()
+        rowIcon(R.string.eversense_pair_account_title).assertExists()
+    }
+
+    /** A paired transmitter is replaced by unpairing it first, so Pair is not offered next to it. */
+    @Test fun aPairedTransmitterOffersUnpairNotPair() {
+        show()
+        compose.onNodeWithText(text(R.string.eversense_unpair)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.eversense_pair_title)).assertDoesNotExist()
     }
 
     /** Unpair forgets the transmitter: asked first. */

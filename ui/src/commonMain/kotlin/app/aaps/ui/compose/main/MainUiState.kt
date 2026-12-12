@@ -4,7 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
-import app.aaps.core.interfaces.overview.graph.TbrState
+import app.aaps.ui.compose.overview.SmbState
+import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 
 /**
  * State of the TempTarget chip in Overview
@@ -30,7 +31,6 @@ data class MainUiState(
     val showMaintenanceSheet: Boolean = false,
     // Profile state for top bar chip
     val profileName: String = "",
-    val profilePsId: Long = 0, // PS id that triggered current EPS (for scene override detection)
     val isProfileModified: Boolean = false,
     val profileProgress: Float = 0f, // 0-1 progress for temporary profile switch
     // TempTarget state for chip
@@ -38,21 +38,15 @@ data class MainUiState(
     val tempTargetState: TempTargetChipState = TempTargetChipState.None,
     val tempTargetProgress: Float = 0f, // 0-1 progress for active temp target
     val tempTargetReason: TT.Reason? = null, // TT reason for icon coloring
-    val tempTargetRecordId: Long = 0, // DB record ID (for scene override detection)
     // Running mode state for chip
     val runningMode: RM.Mode? = null,
     val runningModeText: String = "",
     val runningModeRemaining: String = "", // short remaining time, e.g. "30'" (temporary modes only)
-    val runningModeProgress: Float = 0f, // 0-1 progress for temporary modes
     val runningModeRecordId: Long = 0, // DB record ID (for scene override detection)
-    // Running TBR state for chip (HIGH / LOW / NONE)
-    val tbrState: TbrState = TbrState.NONE,
-    /** The TBR as a share of the profile basal, e.g. "140%", empty with no TBR */
-    val tbrText: String = "",
-    /** Share of the TBR's time that has passed, 0 with no end */
-    val tbrProgress: Float = 0f,
-    // SMB enabled in APS preferences — drives a small triangle marker on the running-mode chip
-    val smbEnabled: Boolean = false
+    /** What the loop does with insulin now: the sign, the temp basal and the SMB of the last loop run */
+    val insulinNow: InsulinNowUiState = InsulinNowUiState(),
+    /** SMB on, off, or on but not allowed now: the small triangle at the running-mode arrow's tail */
+    val smbState: SmbState = SmbState.OFF
 )
 
 @Immutable

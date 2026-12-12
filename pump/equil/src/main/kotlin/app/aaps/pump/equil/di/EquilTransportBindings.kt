@@ -10,6 +10,7 @@ import app.aaps.pump.equil.ble.EquilBleTransport
 import app.aaps.pump.equil.ble.EquilBleTransportImpl
 import app.aaps.pump.equil.emulator.EquilEmulatorBleTransport
 import app.aaps.pump.equil.emulator.EquilPumpEmulator
+import app.aaps.pump.equil.emulator.EquilPumpSide
 import app.aaps.pump.equil.keys.EquilStringKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -42,7 +43,7 @@ object EquilTransportBindings {
         return if (config.isEnabled(ExternalOptions.EMULATE_EQUIL)) {
             // The same pod after a test restarts the app: it runs on, as a real one would. The radio is new.
             val pumpEmulator = pumpEmulators.getOrCreate(EquilPumpEmulator.KEY) { EquilPumpEmulator(aapsLogger = aapsLogger) }
-            EquilEmulatorBleTransport(
+            val pumpSide = EquilPumpSide(
                 emulator = pumpEmulator,
                 aapsLogger = aapsLogger,
                 serialNumberProvider = {
@@ -57,6 +58,7 @@ object EquilTransportBindings {
                     if (pwd.isNotEmpty()) pwd else null
                 }
             )
+            EquilEmulatorBleTransport(pumpSide, aapsLogger)
         } else {
             equilBleTransportImpl
         }

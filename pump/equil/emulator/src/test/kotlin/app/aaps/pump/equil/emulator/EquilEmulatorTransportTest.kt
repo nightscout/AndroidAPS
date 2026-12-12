@@ -45,9 +45,7 @@ class EquilEmulatorTransportTest {
         state.sessionPassword = ByteArray(32) { (it + 0x10).toByte() }
         state.sessionCode = "A1B2"
 
-        transport = EquilEmulatorBleTransport(
-            emulator = EquilPumpEmulator(state)
-        )
+        transport = EquilEmulatorBleTransport(EquilPumpSide(EquilPumpEmulator(state)))
         transport.setListener(testListener)
         receivedPackets.clear()
     }

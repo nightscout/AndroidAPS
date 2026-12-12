@@ -25,6 +25,9 @@ interface EversensePairing {
     /** The name of the paired transmitter, or null when none is paired. */
     val transmitter: StateFlow<String?>
 
+    /** The paired transmitter family when it is known, including when no account is stored. */
+    fun pairedIs365(): Boolean? = null
+
     /** What the user has to fix, or null: see [cgmAttention]. */
     val attention: StateFlow<CgmAttention?>
 
@@ -58,7 +61,7 @@ interface EversensePairing {
 
     /**
      * Pairs [transmitter]: stores it, connects and waits until the link is ready - for a 365 after its online
-     * registration. A transmitter paired before is forgotten.
+     * registration. A different transmitter paired before is forgotten.
      */
     suspend fun pair(transmitter: ScannedDevice): PairResult
 
@@ -68,14 +71,18 @@ interface EversensePairing {
 
 /**
  * Which Eversense, and so which Eversense server the login belongs to. The E3 and the 365 sign in at different places,
- * and a 365 has a server in the USA and one for other countries. The driver finds out the model itself once connected;
+ * and both have a server in the USA and one for other countries. The driver finds out the model itself once connected;
  * this only picks the server for the login.
  */
 enum class EversenseModel {
 
-    E3,
+    E3, // Other countries, kept as E3 for stored accounts.
+    E3_USA,
     E365_USA,
-    E365_OTHER
+    E365_OTHER;
+
+    val isE3: Boolean get() = this == E3 || this == E3_USA
+    val isUsa: Boolean get() = this == E3_USA || this == E365_USA
 }
 
 /**

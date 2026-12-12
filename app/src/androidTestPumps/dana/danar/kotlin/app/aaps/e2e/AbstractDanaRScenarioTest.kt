@@ -11,6 +11,7 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpScenario
+import app.aaps.pump.dana.alerts.DanaAlertKind
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.danar.di.DanaRAccessors
 import app.aaps.pump.danar.emulator.DanaRPumpEmulator
@@ -43,7 +44,7 @@ abstract class AbstractDanaRScenarioTest : AbstractPumpScenarioTest() {
     /** A pump clock off by more than 1.5 hours raises an alarm. Only the DanaR v2 does that, the others set the clock. */
     protected open val alarmsOnAFarClock: Boolean = false
 
-    @Ignore("Acceptance A1: DanaR alarms are not pump alerts yet; they move with acceptance v2 (and the emulator sends none)")
+    @Ignore("The DanaR emulator sends no alarms: how a real DanaR reports one was not looked at")
     @Test
     override fun anOcclusionIsARingingAlert() {
     }
@@ -220,7 +221,7 @@ abstract class AbstractDanaRScenarioTest : AbstractPumpScenarioTest() {
         scenario.pair()
         emulator.state.dailyTotalUnits = emulator.state.maxDailyTotalUnits * NEAR_THE_LIMIT
         scenario.readStatusOnNewLink()
-        scenario.checkCard(NotificationId.APPROACHING_DAILY_LIMIT)
+        scenario.checkAlarm(DanaAlertKind.DAILY_LIMIT_NEAR)
     }
 
     /** The user options the user changes in AAPS reach the pump, and the others stay as they were. */

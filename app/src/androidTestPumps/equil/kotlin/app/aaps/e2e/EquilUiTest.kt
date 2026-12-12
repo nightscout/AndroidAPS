@@ -1,5 +1,12 @@
 package app.aaps.e2e
 
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import app.aaps.ComposeMainActivity
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.di.testGraphs
 import app.aaps.e2e.ScreenDriver.Companion.COMMAND_TIMEOUT
 import app.aaps.e2e.scenario.PumpScenario
@@ -8,12 +15,70 @@ import app.aaps.e2e.ui.AbstractPumpUiTest
 import app.aaps.e2e.ui.PumpScreens
 import app.aaps.pump.equil.di.EquilAccessors
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
 
 /** The Equil screens, see [AbstractPumpUiTest]. */
 class EquilUiTest : AbstractPumpUiTest() {
 
     override fun pumpUnderTest(): PumpUnderTest = EquilPumpUnderTest()
     override fun screens(): PumpScreens = EquilScreens
+
+    /**
+     * Acceptance R14, run on the emulator: no alarm that does no harm could be made on the desk Equil, and the AAPS side is
+     * the same. An Equil alarm comes from the pump log and is an event (`EquilAlerts`): its card rings, and its alarm
+     * screen has "Silence alarm", which answers it and ends it in AAPS, and "Mute for 5 minutes", which quiets it and
+     * brings it back in 5 minutes. A blockage twice: once answered, the next one is a new alarm.
+     */
+    @Test
+    fun aPumpAlarmIsAnsweredOrMuted() {
+        val activity = ActivityScenario.launch(ComposeMainActivity::class.java)
+        try {
+            screen.waitForOverview()
+            screen.openVia("Manage", expect = PUMP_MANAGEMENT)
+            screen.openVia(PUMP_MANAGEMENT, expect = EquilScreens.unpairedMark, exact = true)
+            EquilScreens.pair(screen, scenario)
+            screen.waitForExactOrThrow(EquilScreens.pairedMark, COMMAND_TIMEOUT)
+            scenario.awaitQueueIdle()
+
+            raiseBlockage()
+            screen.clickButton(SILENCE_ALARM)
+            awaitAlarmScreenClosed()
+            scenario.awaitTrue("the answered alarm is over") { alertCards().isEmpty() }
+
+            raiseBlockage()
+            screen.clickButton(MUTE_5_MIN)
+            awaitAlarmScreenClosed()
+            scenario.awaitTrue("the muted alarm keeps its card, without sound") { alertCards().size == 1 && alertCards().none { it.sound != null } }
+        } catch (t: Throwable) {
+            t.addSuppressed(IllegalStateException("On the screen: " + screen.logScreen("E2E_EquilAlarm")))
+            throw t
+        } finally {
+            activity.close()
+        }
+    }
+
+    /** The pump logs a blockage. AAPS reads it at its next connection: its alarm screen opens and its card rings. */
+    private fun raiseBlockage() {
+        assertWithMessage("the pump logs a blockage").that(scenario.control.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        scenario.readStatusOnNewLink()
+        screen.waitForExactOrThrow(MUTE_5_MIN, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(SILENCE_ALARM, COMMAND_TIMEOUT)
+        scenario.awaitTrue("the card of the blockage rings") { alertCards().any { it.sound != null } }
+    }
+
+    private fun awaitAlarmScreenClosed() = scenario.awaitTrue("the alarm screen closed") { device.findObject(By.text(SILENCE_ALARM)) == null }
+
+    private fun alertCards() = testGraphs.notificationManager.notifications.value.filter { it.id == NotificationId.ALERT }
+
+    private val device: UiDevice get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    private companion object {
+
+        const val PUMP_MANAGEMENT = "Pump"
+        const val MUTE_5_MIN = "Mute for 5 minutes"
+        const val SILENCE_ALARM = "Silence alarm"
+    }
 }
 
 /**

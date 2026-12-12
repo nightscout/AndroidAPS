@@ -1,17 +1,16 @@
 package app.aaps.ui.compose.overview.chips
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import app.aaps.core.interfaces.overview.IsfStep
+import app.aaps.ui.compose.testing.AapsScreenFixture
+import app.aaps.ui.compose.testing.setAapsContent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +19,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/**
+ * The sensitivity chip in words, see [SensitivityChip]: from the autosens ratio, plus for more insulin and minus
+ * for less, Normal and Off when there is nothing to tell, and always there.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -28,68 +31,62 @@ class SensitivityChipTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @Test
-    fun showsSensitivityText() {
-        compose.setContent {
-            MaterialTheme {
-                SensitivityChip(
-                    state = SensitivityUiState(asText = "112%", ratio = 1.12, isEnabled = true, hasData = true),
-                    onClick = {}
-                )
-            }
-        }
+    // Registers the strings of :ui: without it the chip shows the name of its string, not the text
+    private val screen = AapsScreenFixture()
 
-        compose.onNodeWithText("112%").assertIsDisplayed()
+    private fun setChip(ratio: Double, isEnabled: Boolean = true, hasData: Boolean = true, onClick: () -> Unit = {}) {
+        compose.setAapsContent(screen) {
+            SensitivityChip(
+                state = SensitivityUiState(ratio = ratio, isEnabled = isEnabled, hasData = hasData),
+                onClick = onClick,
+                modifier = Modifier.testTag("sensChip")
+            )
+        }
     }
 
     @Test
-    fun showsIsfRange() {
-        compose.setContent {
-            MaterialTheme {
-                SensitivityChip(
-                    state = SensitivityUiState(isfFrom = "5.5", isfTo = "6.8", isfStep = IsfStep.UP, ratio = 1.12, isEnabled = true, hasData = true),
-                    onClick = {}
-                )
-            }
-        }
-
-        compose.onNodeWithText("5.5").assertIsDisplayed()
-        compose.onNodeWithText("6.8").assertIsDisplayed()
-        // The arrow says what the step MEANS, so a screen reader hears the direction and not the
-        // name of the glyph. The step is given, never read back out of the two texts above.
-        compose.onNodeWithContentDescription("Up").assertIsDisplayed()
+    fun aRatioAbove100IsResistantWithPlus() {
+        setChip(ratio = 1.12)
+        compose.onNodeWithText("Resistant +12%").assertIsDisplayed()
     }
 
     @Test
-    fun equalIsfValuesGetNoArrowDescription() {
-        compose.setContent {
-            MaterialTheme {
-                SensitivityChip(
-                    state = SensitivityUiState(isfFrom = "5.5", isfTo = "5.5", isfStep = IsfStep.SAME, ratio = 1.0, isEnabled = true, hasData = true),
-                    onClick = {}
-                )
-            }
-        }
+    fun aRatioBelow100IsSensitiveWithMinus() {
+        setChip(ratio = 0.9)
+        compose.onNodeWithText("Sensitive −10%").assertIsDisplayed()
+    }
 
-        compose.onAllNodesWithContentDescription("Up").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Down").assertCountEquals(0)
+    @Test
+    fun aFewPercentAreNormal() {
+        setChip(ratio = 1.03)
+        compose.onNodeWithText("Normal").assertIsDisplayed()
+    }
+
+    @Test
+    fun autosensOffOrNoResultIsOff() {
+        setChip(ratio = 0.88, isEnabled = false)
+        compose.onNodeWithText("Off").assertIsDisplayed()
+        // The percentage is not applied, so it is not shown
+        compose.onAllNodesWithText("%", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun noResultYetIsOffToo() {
+        setChip(ratio = 1.0, hasData = false)
+        compose.onNodeWithText("Off").assertIsDisplayed()
+    }
+
+    @Test
+    fun theIsfValuesAreNotOnTheChip() {
+        setChip(ratio = 1.12)
+        compose.onAllNodesWithText(".", substring = true).assertCountEquals(0)
     }
 
     @Test
     fun click_firesCallback() {
         var clicks = 0
-        compose.setContent {
-            MaterialTheme {
-                SensitivityChip(
-                    state = SensitivityUiState(asText = "88%", ratio = 0.88, isEnabled = false, hasData = true),
-                    onClick = { clicks++ },
-                    modifier = Modifier.testTag("sensChip")
-                )
-            }
-        }
-
+        setChip(ratio = 0.88, isEnabled = false, onClick = { clicks++ })
         compose.onNodeWithTag("sensChip").performClick()
-
         assertThat(clicks).isEqualTo(1)
     }
 }

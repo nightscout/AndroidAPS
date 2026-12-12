@@ -270,7 +270,7 @@ class CarelevoPumpPluginLifecycleTest {
             central = central,
             appForeground = appForeground,
             protectionCheck = protectionCheck,
-            bleReadyCheck = FakeCarelevoBleReadyCheck(),
+            bleReadyCheck = FakeBleReadyCheck(),
             config = config,
             pumpEnactResultProvider = pumpEnactResultProvider,
             carelevoPatch = carelevoPatch,

@@ -57,8 +57,6 @@ class ProfileElementTest {
             originalCustomizedName = "TestProfile",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = ICfg(insulinLabel = "Fake", insulinEndTime = 9 * 3600 * 1000, insulinPeakTime = 60 * 60 * 1000, concentration = 1.0)
         )
 

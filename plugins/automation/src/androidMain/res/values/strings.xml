@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scenes</string>
     <string name="action_run_scene">Run scene</string>
     <string name="action_run_scene_short">Run scene: %1$s</string>
+    <string name="action_stop_scene">Stop scene</string>
+    <string name="action_stop_scene_short">Stop scene: %1$s</string>
+    <string name="action_scene_not_running">Scene is not running</string>
+    <string name="precondition_scene_running_name">Scene running</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scene %1$s is running</string>
     <string name="action_enable_scene">Enable scene</string>
     <string name="action_enable_scene_short">Enable scene: %1$s</string>
     <string name="action_disable_scene">Disable scene</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Task name</string>
     <string name="edit_short">EDIT</string>
     <string name="preconditions">Preconditions:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Stopped, not true now: %1$s</string>
     <string name="user_action">User action</string>
     <string name="system_automation">System automation</string>
     <string name="run_automations">Run automations</string>

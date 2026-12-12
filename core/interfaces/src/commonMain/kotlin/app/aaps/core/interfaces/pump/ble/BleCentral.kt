@@ -1,9 +1,13 @@
 package app.aaps.core.interfaces.pump.ble
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.jvm.JvmInline
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /*
@@ -132,6 +136,25 @@ interface BleBonding {
 
     suspend fun removeBond(device: DeviceId): BleResult<Unit>
 }
+
+/**
+ * Removes the bond the phone has with [device] and waits until the system reports it gone, at most [timeout]. True when
+ * the phone has no bond with it now.
+ *
+ * A pairing wizard calls it before it bonds: a pump that has lost its side of a bond (an unpair on the pump, a pairing
+ * with another phone) does not answer the old one, and a connect asks for a new bond only when the phone has none. The
+ * state is read again and again, so a flow that gives only the state now is enough.
+ */
+suspend fun BleBonding.removeBondAndWait(device: DeviceId, timeout: Duration): Boolean {
+    if (bondState(device).first() == BondState.NONE) return true
+    removeBond(device)
+    return withTimeoutOrNull(timeout) {
+        while (bondState(device).first() != BondState.NONE) delay(BOND_READ_INTERVAL)
+        true
+    } ?: false
+}
+
+private val BOND_READ_INTERVAL = 100.milliseconds
 
 /**
  * A device as the platform names it: the MAC address on Android (upper case, `AA:BB:CC:DD:EE:FF`), an identifier UUID

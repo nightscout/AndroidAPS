@@ -196,6 +196,7 @@
     <string name="notconfigured">Yapılandırılmadı</string>
     <string name="loop_suspended_by_dst">Döngü yaz saati değişikliği nedeniyle askıya alındı</string>
     <string name="required">iht.</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s gerekli</string>
     <string name="a11y_arrow_triple_down">çok hızlı düşüyor</string>
     <string name="a11y_arrow_double_down">hızla düşüyor</string>
     <string name="a11y_arrow_single_down">düşüyor</string>
@@ -591,6 +592,7 @@
     <string name="absolute">Mutlak</string>
     <string name="waitingforpumpresult">Sonuç bekleniyor...</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">Şu anda SMB\'ye izin verilmiyor</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%2$d dakika içinde %1$d g ek karbonhidrat gerekiyor</string>
     <string name="basalrate">Bazal</string>

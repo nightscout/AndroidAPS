@@ -38,6 +38,7 @@ import app.aaps.core.keys.interfaces.withEntries
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginCarelevo
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.BasalProgramCommand
 import app.aaps.pump.carelevo.ble.data.BleState
@@ -54,7 +55,6 @@ import app.aaps.pump.carelevo.command.CmdUpdateLowInsulinNotice
 import app.aaps.pump.carelevo.command.CmdUpdateMaxBolus
 import app.aaps.pump.carelevo.common.CarelevoAlarmNotifier
 import app.aaps.pump.carelevo.common.CarelevoAppForeground
-import app.aaps.pump.carelevo.common.CarelevoBleReadyCheck
 import app.aaps.pump.carelevo.common.CarelevoPatch
 import app.aaps.pump.carelevo.common.keys.CarelevoBooleanPreferenceKey
 import app.aaps.pump.carelevo.common.keys.CarelevoIntPreferenceKey
@@ -112,7 +112,7 @@ class CarelevoPumpPlugin @Inject constructor(
     @CarelevoCentral private val central: BleCentral,
     private val appForeground: CarelevoAppForeground,
     private val protectionCheck: ProtectionCheck,
-    private val bleReadyCheck: CarelevoBleReadyCheck,
+    private val bleReadyCheck: BleReadyCheck,
     private val config: Config,
     private var pumpEnactResultProvider: Provider<PumpEnactResult>,
     private val carelevoPatch: CarelevoPatch,
@@ -133,6 +133,7 @@ class CarelevoPumpPlugin @Inject constructor(
                 carelevoAlarmNotifier = carelevoAlarmNotifier,
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck,
+                central = central,
                 config = config
             )
         }

@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.awaitInitialized
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.di.ApplicationScope
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -31,6 +32,7 @@ import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
 import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.utils.DateUtil
@@ -59,8 +61,9 @@ import kotlin.math.abs
 import kotlin.time.Instant
 
 /**
- * The core's own BG alarms (`_docs/ALARMS.md`, step 2), evaluated on every stored reading, on the master and on
- * every client, for every glucose source: a CGM driver raises no glucose alarm of its own.
+ * The core's own BG alarms (`_docs/ALARMS.md`, step 2), evaluated on every reading, on the master and on every
+ * client, for every glucose source: a CGM driver raises no glucose alarm of its own. The rules look at the values the
+ * user sees, calibrated and smoothed as on the overview ([shownReadings]).
  *
  * The rules:
  * - **Urgent low**: always on, protected, CRITICAL, all day, and it rings also in Do Not Disturb. Only its threshold
@@ -107,6 +110,7 @@ class BgAlarmsImpl(
     private val config: Config,
     private val loop: Loop,
     private val processedDeviceStatusData: ProcessedDeviceStatusData,
+    private val iobCobCalculator: IobCobCalculator,
     private val rxBus: RxBus,
     private val aapsLogger: AAPSLogger,
     @ApplicationScope private val scope: CoroutineScope
@@ -135,10 +139,13 @@ class BgAlarmsImpl(
         val breakThroughDnd: Boolean
     )
 
-    /** What the rules look at in one evaluation: the readings, the newest first, and the loop's prediction. */
-    private class Data(val readings: List<GV>, val prediction: List<GV>, val now: Long) {
+    /** A reading as the rules see it: the time of the stored reading, and the value the user sees for it ([shownReadings]). */
+    internal class Reading(val timestamp: Long, val value: Double)
 
-        val last: GV get() = readings.first()
+    /** What the rules look at in one evaluation: the readings, the newest first, and the loop's prediction. */
+    private class Data(val readings: List<Reading>, val prediction: List<GV>, val now: Long) {
+
+        val last: Reading get() = readings.first()
     }
 
     /** The level that rings now in each slot, and the time of its occurrence. */
@@ -171,6 +178,8 @@ class BgAlarmsImpl(
             }
             merge(
                 persistenceLayer.observeChanges(GV::class).map { },
+                // The values of a new reading are calibrated and smoothed (shownReadings)
+                rxBus.toFlow(EventBucketedDataCreated::class).map { },
                 preferences.observe(UnitDoubleKey.AlertUrgentLow).map { },
                 rules.rules.map { },
                 preferences.observe(IntKey.AlertsStaleDataThreshold).map { },
@@ -195,16 +204,47 @@ class BgAlarmsImpl(
     /** Raises, updates or ends the alerts from the readings now. Internal for the test. */
     internal suspend fun evaluate() {
         val now = dateUtil.now()
-        val readings = persistenceLayer.getBgReadingsDataFromTime(now - LOOK_BACK_MS, ascending = false)
+        val stored = persistenceLayer.getBgReadingsDataFromTime(now - LOOK_BACK_MS, ascending = false)
             .filter { it.isValid && it.timestamp <= now + FUTURE_TOLERANCE_MS }
             .sortedByDescending { it.timestamp }
-        // Before the check for fresh data: old data is exactly the stale data alarm's case
-        evaluateStale(readings.firstOrNull() ?: persistenceLayer.getLastGlucoseValue()?.takeIf { it.isValid && it.timestamp <= now + FUTURE_TOLERANCE_MS }, now)
+        // Before the check for fresh data: old data is exactly the stale data alarm's case. Any stored reading ends it.
+        evaluateStale(stored.firstOrNull() ?: persistenceLayer.getLastGlucoseValue()?.takeIf { it.isValid && it.timestamp <= now + FUTURE_TOLERANCE_MS }, now)
+        val readings = shownReadings(stored)
         val last = readings.firstOrNull() ?: return
         if (now - last.timestamp > FRESH_MS) return
         val minuteOfDay = Instant.fromEpochMilliseconds(now).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
         val data = Data(readings, if (usesPrediction()) prediction(now) else emptyList(), now)
         for (slot in Slot.entries) evaluate(slot, levels(slot, minuteOfDay), data)
+    }
+
+    /**
+     * The readings the rules look at, the newest first, with the values the user sees: those of the overview and the
+     * loop (`InMemoryGlucoseValue.recalculated`, calibrated and then smoothed). The stored values rang for a noisy
+     * reading below a threshold that the screen showed above it (found on the Pixel, 2026-12-10), and they missed a
+     * calibration: one that moves the values down could keep a real low quiet.
+     *
+     * Each value keeps the time of its stored reading, not of its bucket: the bucket grid can move at a restart, and
+     * the time of a level alert must not, or a silence of it would not hold. A bucket that only fills a gap is no
+     * reading, so a gap still ends an episode. The stored values when there is no such data, or it is more than
+     * [SHOWN_LAG_MAX_MS] behind the stored readings: the calculation does not run, and an alarm must not wait for it.
+     * A new reading is evaluated twice: when it is stored, with the values of the reading before (no change), and with
+     * its own values when the calculation is done ([EventBucketedDataCreated]).
+     */
+    private fun shownReadings(stored: List<GV>): List<Reading> {
+        val newest = stored.firstOrNull() ?: return emptyList()
+        val shown = iobCobCalculator.ads.getBucketedDataTableCopy().orEmpty()
+            .filter { !it.filledGap }
+            .mapNotNull { bucket ->
+                stored.minByOrNull { abs(it.timestamp - bucket.timestamp) }
+                    ?.takeIf { abs(it.timestamp - bucket.timestamp) <= BUCKET_MATCH_MS }
+                    ?.let { Reading(it.timestamp, bucket.recalculated) }
+            }
+            .distinctBy { it.timestamp }
+            .sortedByDescending { it.timestamp }
+        if (shown.isEmpty() || newest.timestamp - shown.first().timestamp > SHOWN_LAG_MAX_MS) {
+            return stored.map { Reading(it.timestamp, it.value) }
+        }
+        return shown
     }
 
     private fun usesPrediction() = rules.rules.value.any { it.enabled && it.type == BgRuleType.PREDICTED_LOW }
@@ -395,7 +435,7 @@ class BgAlarmsImpl(
     }
 
     /** Whether the readings from [from] to the newest came without a gap longer than [REGULAR_GAP_MS]. */
-    private fun regular(readings: List<GV>, from: Long): Boolean =
+    private fun regular(readings: List<Reading>, from: Long): Boolean =
         readings.takeWhile { it.timestamp >= from }.zipWithNext().all { (newer, older) -> newer.timestamp - older.timestamp <= REGULAR_GAP_MS }
 
     private fun pastRate(level: Level, rate: Double, factor: Double): Boolean = when (level.direction) {
@@ -415,7 +455,7 @@ class BgAlarmsImpl(
      * not past it. With [margin] the run also takes readings that are only a little inside: the end margin. A long gap
      * ends the run.
      */
-    private fun runStart(readings: List<GV>, level: Level, margin: Double): Long? {
+    private fun runStart(readings: List<Reading>, level: Level, margin: Double): Long? {
         fun past(value: Double) = when (level.direction) {
             BgDirection.LOW  -> value < level.thresholdMgdl + margin
             BgDirection.HIGH -> value > level.thresholdMgdl - margin
@@ -507,6 +547,18 @@ class BgAlarmsImpl(
         /** A gap this long between two readings ends an episode. */
         private const val MAX_GAP_MS = 15 * 60_000L
 
+        /**
+         * A bucket holds the value of the stored reading this close to it: the bucket grid is up to 90 s off the
+         * readings of a 5-minute sensor, and a bucket of a 1-minute sensor is at most 30 s from one.
+         */
+        private const val BUCKET_MATCH_MS = 150_000L
+
+        /**
+         * The shown values may be this far behind the stored readings before the stored values are used: one reading
+         * of a 5-minute sensor, late, or a bucket step of a 1-minute sensor, while the calculation runs for the newest.
+         */
+        private const val SHOWN_LAG_MAX_MS = 8 * 60_000L
+
         /** Persistent high needs regular readings: no gap longer than this (one missed 5-minute reading is fine). */
         private const val REGULAR_GAP_MS = 11 * 60_000L
 
@@ -545,7 +597,7 @@ class BgAlarmsImpl(
          * The change of BG per minute over the last [windowMs] (the least squares line through the readings, newest
          * first in [readings]), or null when the readings in it span less than [minSpanMs].
          */
-        internal fun averageRate(readings: List<GV>, windowMs: Long, minSpanMs: Long): Double? {
+        internal fun averageRate(readings: List<Reading>, windowMs: Long, minSpanMs: Long): Double? {
             val newest = readings.firstOrNull()?.timestamp ?: return null
             val points = readings.takeWhile { newest - it.timestamp <= windowMs }
             if (points.size < 2 || newest - points.last().timestamp < minSpanMs) return null

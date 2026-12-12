@@ -4,6 +4,11 @@ import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.model.data.TargetBlock
 import app.aaps.core.data.time.systemUtcOffsetAt
 
+/**
+ * Effective profile switch: the profile the pump really runs, from [timestamp] until the next EPS. It has no
+ * duration. How long a switch lasts belongs to the request, the [PS], and only there: a copy here would go stale
+ * when the PS changes, for example when a scene is made longer.
+ */
 data class EPS(
     override var id: Long = 0,
     override var version: Int = 0,
@@ -23,8 +28,6 @@ data class EPS(
     var originalCustomizedName: String,
     var originalTimeshift: Long,  // [milliseconds]
     var originalPercentage: Int, // 1 ~ XXX [%]
-    var originalDuration: Long, // [milliseconds]
-    var originalEnd: Long, // not used (calculated from duration)
     /** ID of the ProfileSwitch that triggered this EPS (null for legacy/synced records) */
     var originalPsId: Long? = null,
     /** Applied insulin configuration */
@@ -44,8 +47,6 @@ data class EPS(
             originalCustomizedName == other.originalCustomizedName &&
             originalTimeshift == other.originalTimeshift &&
             originalPercentage == other.originalPercentage &&
-            originalDuration == other.originalDuration &&
-            originalEnd == other.originalEnd &&
             originalPsId == other.originalPsId &&
             iCfg == other.iCfg
 

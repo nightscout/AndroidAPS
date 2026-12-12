@@ -28,6 +28,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile.ProfileValue
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.ECarbs
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -44,6 +45,7 @@ import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
@@ -333,6 +335,77 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     }
 
     /**
+     * The pump is unpaired while the queue keeps its link after the last command (D10). The queue closes the link
+     * before it stops. It used to drop its commands and stop with the link up: a real Diaconn G8 stayed connected after
+     * its unpair, did not advertise, and the pairing wizard could not find it again (2026-12-11).
+     */
+    @Test
+    fun `a pump unpaired while the queue keeps its link is disconnected`() = runTest {
+        testPumpPlugin.lingerSeconds = 30
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, TestCommandExecutionPlatform(), notificationManager
+        )
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 8000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+        assertThat(result?.success).isTrue()
+        assertThat(testPumpPlugin.connected).isTrue()
+
+        // The queue now keeps the link for 30 s. The user unpairs.
+        testPumpPlugin.configured = false
+        waitedMs = 0
+        while (executor.isProcessing() && waitedMs < 5000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(executor.isProcessing()).isFalse()
+        assertThat(testPumpPlugin.disconnectCalls).isEqualTo(1)
+        assertThat(testPumpPlugin.connected).isFalse()
+    }
+
+    /**
+     * A pump that is not set up may be connected by its pairing wizard (D2). The queue, which did not open that link,
+     * drops its commands and leaves the link alone.
+     */
+    @Test
+    fun `the queue leaves alone a link it did not open to a pump that is not set up`() = runTest {
+        testPumpPlugin.configured = false
+        testPumpPlugin.connected = true
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, TestCommandExecutionPlatform(), notificationManager
+        )
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.readStatus("test") }
+        var waitedMs = 0
+        while (result == null && waitedMs < 5000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(result?.success).isFalse()
+        assertThat(testPumpPlugin.connectCalls).isEqualTo(0)
+        assertThat(testPumpPlugin.disconnectCalls).isEqualTo(0)
+        assertThat(testPumpPlugin.connected).isTrue()
+    }
+
+    /**
      * A command took longer than the connection limit and the link was lost during it: the next command still gets a
      * try to connect. The time of the commands already run used to count as connection time, so the queue dropped the
      * next one at once as "timed out", with no try. Seen on an Omnipod 5 pod out of range: a bolus of 4.5 minutes, and
@@ -372,6 +445,84 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         assertThat(bolusResult?.success).isTrue()
         assertThat(testPumpPlugin.connectCalls).isAtLeast(1)
         assertThat(readStatusResult?.success).isTrue()
+    }
+
+    /**
+     * The pump could not be reached until the Bluetooth watchdog switched the phone's Bluetooth off and on, and then the
+     * bolus ran. It keeps its progress: the drivers count the insulin given from it. The connection timeout cleared it,
+     * so a Dana-i bolus the pump gave in full read as 0 U and raised the delivery error alarm (2026-12-10), and the
+     * bolus ran with no dialog and no Stop button.
+     */
+    @Test
+    fun `a bolus that waits for the Bluetooth watchdog keeps its progress`() = runTest {
+        whenever(preferences.get(BooleanKey.PumpBtWatchdog)).thenReturn(true)
+        testPumpPlugin.connected = false
+        testPumpPlugin.refusesConnect = true
+        // Switching the radio off and on brings the pump back
+        val platform = TestCommandExecutionPlatform().apply { onRestartBluetooth = { testPumpPlugin.refusesConnect = false } }
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, platform, notificationManager
+        )
+        // 1 s instead of the real 2 minutes
+        executor.maxConnectionSeconds = 1
+        var progressAtDelivery: BolusProgressState? = null
+        testPumpPlugin.duringBolus = {
+            // As a driver does: it reports what the pump gave, and reads it back for the result
+            bolusProgressData.updateProgress(PumpInsulin(0.35))
+            progressAtDelivery = bolusProgressData.state.value
+        }
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 10_000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(platform.bluetoothRestarts).isEqualTo(1)
+        assertThat(result?.success).isTrue()
+        assertThat(progressAtDelivery?.delivered).isEqualTo(PumpInsulin(0.35))
+    }
+
+    /** Without the Bluetooth watchdog the queue is dropped when the pump cannot be reached, and the bolus progress with it. */
+    @Test
+    fun `without the Bluetooth watchdog a bolus the pump cannot get is dropped with its progress`() = runTest {
+        whenever(preferences.get(BooleanKey.PumpBtWatchdog)).thenReturn(false)
+        testPumpPlugin.connected = false
+        testPumpPlugin.refusesConnect = true
+        val platform = TestCommandExecutionPlatform()
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, platform, notificationManager
+        )
+        executor.maxConnectionSeconds = 1
+        var delivered = false
+        testPumpPlugin.duringBolus = { delivered = true }
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 10_000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(platform.bluetoothRestarts).isEqualTo(0)
+        assertThat(delivered).isFalse()
+        assertThat(result?.success).isFalse()
+        assertThat(bolusProgressData.state.value).isNull()
     }
 
     /**

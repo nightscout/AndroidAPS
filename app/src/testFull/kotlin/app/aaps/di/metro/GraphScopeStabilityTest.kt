@@ -1,7 +1,6 @@
 package app.aaps.di.metro
 
 import app.aaps.di.metro.GraphScopeStabilityTest.Companion.FRESH_EACH_READ
-import app.aaps.di.metro.GraphScopeStabilityTest.Companion.PUMP_UNREADABLE
 import app.aaps.di.metro.GraphScopeStabilityTest.Companion.SINGLE_INSTANCE
 import app.aaps.di.metro.GraphScopeStabilityTest.Companion.UNREADABLE
 import com.google.common.truth.Truth.assertThat
@@ -28,8 +27,8 @@ import org.junit.jupiter.api.Test
  * that module is in the build. Pinning them by name made `settings.gradle` a dependency of this test:
  * removing `:pump:dana:danar` failed it. They are there so an instrumented test can watch the object
  * the pump writes to, and a second instance would be an object the pump never writes to - so the rule
- * is that every one of them is a single instance, whichever pumps are in the build. Only
- * [PUMP_UNREADABLE] is named, and only checked when that accessor is present.
+ * is that every one of them is a single instance, whichever pumps are in the build, and can be built
+ * here.
  */
 class GraphScopeStabilityTest {
 
@@ -69,7 +68,7 @@ class GraphScopeStabilityTest {
         assertThat(stable).containsExactlyElementsIn(SINGLE_INSTANCE)
         assertThat(fresh).containsExactlyElementsIn(FRESH_EACH_READ)
         assertThat(pumpFresh).isEmpty()
-        assertThat(unreadable).containsExactlyElementsIn(UNREADABLE + PUMP_UNREADABLE.filter { it in pumpAccessors })
+        assertThat(unreadable).containsExactlyElementsIn(UNREADABLE)
     }
 
     /** Names of the accessors declared on an interface that a pump module contributes to the graph. */
@@ -278,12 +277,5 @@ class GraphScopeStabilityTest {
          * now, which is why it moved into [SINGLE_INSTANCE] - the list grew rather than shrank.
          */
         val UNREADABLE = setOf("widgetUpdater", "workManager")
-
-        /**
-         * Pump accessors that cannot be built in a plain-JVM test: the Dana RS `bleTransport` reaches
-         * Bluetooth. Checked only when its module is in the build, so naming it here is a string, not a
-         * dependency.
-         */
-        val PUMP_UNREADABLE = setOf("bleTransport")
     }
 }

@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.ui.CoreUiStrings
 import dev.zacsweers.metro.AppScope
@@ -35,6 +36,18 @@ class SceneAutomationApiImpl(
     // An expired scene keeps its slot until the user dismisses the banner, so "a scene exists" and
     // "a scene is in force" are different questions. isActive() answers the first one.
     override fun isAnySceneActive(): Boolean = activeSceneManager.isActive() && !activeSceneManager.isExpired()
+
+    override fun isSceneActive(id: String): Boolean =
+        isAnySceneActive() && activeSceneManager.getActiveState()?.scene?.id == id
+
+    override suspend fun stopScene(id: String): SceneAutomationResult {
+        // Checked here and not only by the caller: the scene can end, or another one can start,
+        // between the caller's check and this call.
+        if (!isSceneActive(id)) return SceneAutomationResult.Success
+        val result = sceneExecutor.deactivate()
+        return if (result.success) SceneAutomationResult.Success
+        else SceneAutomationResult.Failed(result.errorMessage)
+    }
 
     override fun hasSceneToStop(): Boolean = activeSceneManager.isActive()
 
@@ -78,6 +91,12 @@ class SceneAutomationApiImpl(
 
     override suspend fun commitScene(bolusId: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String?): MasterActionExecutor.ConfirmResult =
         sceneExecutor.commitScene(bolusId, onError, owner)
+
+    override suspend fun prepareSceneChange(change: SceneChange, owner: String?): MasterActionExecutor.PrepareResult =
+        sceneExecutor.prepareChange(change, owner)
+
+    override suspend fun commitSceneChange(id: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String?): MasterActionExecutor.ConfirmResult =
+        sceneExecutor.commitChange(id, onError, owner)
 
     override suspend fun stopActiveSceneAndStartScene(targetSceneId: String): SceneAutomationResult {
         // TOCTOU re-check: caller (dialog or wire command) captured the target id at some earlier

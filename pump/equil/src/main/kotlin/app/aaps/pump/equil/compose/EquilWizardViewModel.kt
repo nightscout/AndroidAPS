@@ -429,12 +429,16 @@ class EquilWizardViewModel(
         bleTransport.scanAddress = null // scan for all Equil devices
         scanJob = viewModelScope.launch {
             bleTransport.scanner.scannedDevices.collect { device ->
-                aapsLogger.debug(LTag.PUMPBTCOMM, "BLE scan result: ${device.name} / ${device.address}")
+                // With the whole advertisement as Android gives it: Bluetooth version 2 has only its sections
+                aapsLogger.debug(LTag.PUMPBTCOMM, "BLE scan result: ${device.name} / ${device.address}: ${device.scanRecordBytes?.let { Utils.bytesToHex(it) }}")
                 if (device.name.contains(serialNumber)) {
                     device.scanRecordBytes?.let {
                         if (it.size > 24) {
                             val historyIndex = Utils.bytesToInt(it[24], it[23])
                             equilManager.setStartHistoryIndex(historyIndex)
+                            // Also the newest record: without it the first read after the pairing read past it, into old
+                            // records of this pump (a real pump, 2026-12-11)
+                            equilManager.setHistoryIndex(historyIndex)
                             aapsLogger.debug(LTag.PUMPCOMM, "historyIndex $historyIndex")
                         }
                     }
@@ -504,10 +508,14 @@ class EquilWizardViewModel(
         selectedDeviceAddress = device.address
         // Extract serial from BLE name (e.g. "Equil - A12345" → "A12345")
         serialNumber = device.name.replace("Equil - ", "").trim()
+        // The whole advertisement as Android gives it: Bluetooth version 2 has only its sections
+        aapsLogger.debug(LTag.PUMPBTCOMM, "selected ${device.name} / ${device.address}: ${device.scanRecordBytes?.let { Utils.bytesToHex(it) }}")
         device.scanRecordBytes?.let {
             if (it.size > 24) {
                 val historyIndex = Utils.bytesToInt(it[24], it[23])
                 equilManager.setStartHistoryIndex(historyIndex)
+                // Also the newest record, see the scan above
+                equilManager.setHistoryIndex(historyIndex)
                 aapsLogger.debug(LTag.PUMPCOMM, "historyIndex $historyIndex")
             }
         }
@@ -538,7 +546,7 @@ class EquilWizardViewModel(
                 pair(deviceName, deviceAddress)
             } else {
                 _scanning.value = false
-                _scanError.value = rh.gs(R.string.equil_support_error)
+                _scanError.value = rh.gs(R.string.equil_not_supported)
             }
         } else {
             _scanning.value = false
@@ -596,6 +604,11 @@ class EquilWizardViewModel(
     // region Fill step
 
     fun startFill() {
+        // Without the threshold of this pump the fill cannot tell when the reservoir is full
+        if (equilManager.getResistanceThreshold() == null) {
+            _errorMessage.value = rh.gs(R.string.equil_not_supported)
+            return
+        }
         autoFillActive = true
         _autoFilling.value = true
         _fillComplete.value = false
@@ -942,6 +955,12 @@ class EquilWizardViewModel(
     // region Change Insulin step
 
     fun startChangeInsulin() {
+        // Checked before the pump is stopped: a pump AAPS does not support keeps running, and the fill that would
+        // follow could not tell when the reservoir is full.
+        if (equilManager.getResistanceThreshold() == null) {
+            _errorMessage.value = rh.gs(R.string.equil_not_supported)
+            return
+        }
         _isLoading.value = true
         _errorMessage.value = null
         viewModelScope.launch {

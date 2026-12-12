@@ -52,37 +52,6 @@ data class TreatmentMarkers(
     val smb: List<TreatmentMarker>
 )
 
-/** The step of the carbs absorption calculation, one failover point per step at most. */
-internal const val COB_FAILOVER_STEP_MS = 5 * 60_000L
-
-/**
- * The stretches in which carbs absorption fell back to the minimum rate, as x ranges in minutes from
- * [minTimestamp], for the bar the treatment belt draws along its bottom edge.
- *
- * Each point stands for one calculation step, so it covers half a step on each side, and points no
- * more than one and a half steps apart join into one stretch: a missed step does not split it, a
- * real pause does. [timestamps] do not have to be sorted.
- */
-internal fun cobFailoverStretches(timestamps: List<Long>, minTimestamp: Long): List<ClosedFloatingPointRange<Double>> {
-    if (timestamps.isEmpty()) return emptyList()
-    val half = COB_FAILOVER_STEP_MS / 2
-    // Exact minutes, not timestampToX: that rounds down to a whole minute and would lose the half step
-    fun x(timestamp: Long): Double = (timestamp - minTimestamp) / 60_000.0
-    val stretches = mutableListOf<ClosedFloatingPointRange<Double>>()
-    val sorted = timestamps.sorted()
-    var start = sorted.first()
-    var last = start
-    for (timestamp in sorted.drop(1)) {
-        if (timestamp - last > COB_FAILOVER_STEP_MS + half) {
-            stretches += x(start - half)..x(last + half)
-            start = timestamp
-        }
-        last = timestamp
-    }
-    stretches += x(start - half)..x(last + half)
-    return stretches
-}
-
 /**
  * Every measured glucose value in the loaded range, as (timestamp, value in the user's units):
  * the finger value of a calibration pair, and the BG checks that carry a value (a meter value

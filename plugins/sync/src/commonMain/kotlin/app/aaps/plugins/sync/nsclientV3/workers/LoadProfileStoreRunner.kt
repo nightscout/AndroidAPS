@@ -9,6 +9,7 @@ import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.objects.workflow.WorkOutcome
 import app.aaps.core.utils.safeGetLongAllowNull
 import app.aaps.core.utils.safeGetStringAllowNull
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import dev.zacsweers.metro.Inject
@@ -23,13 +24,16 @@ class LoadProfileStoreRunner(
     private val nsClientV3Plugin: NSClientV3Plugin,
     private val dateUtil: DateUtil,
     private val nsIncomingDataProcessor: NsIncomingDataProcessor,
-    private val nsClientRepository: NSClientRepository
+    private val nsClientRepository: NSClientRepository,
+    private val fullSyncSources: FullSyncSources
 ) {
 
     suspend fun run(): WorkOutcome {
         val nsAndroidClient = nsClientV3Plugin.nsAndroidClient ?: return WorkOutcome.Failure("AndroidClient is null")
 
         try {
+            // A Full sync on a master takes only a profile a master wrote: find them first
+            if (nsClientV3Plugin.doingFullSync) fullSyncSources.load(nsAndroidClient)
             val isFirstLoad = nsClientV3Plugin.isFirstLoad(NsClient.Collection.PROFILE)
             val lastLoaded = max(nsClientV3Plugin.lastLoadedSrvModified.collections.profile, dateUtil.now() - nsClientV3Plugin.maxAge)
             if ((nsClientV3Plugin.newestDataOnServer?.collections?.profile ?: Long.MAX_VALUE) > lastLoaded) {

@@ -9,7 +9,7 @@ import dev.zacsweers.metro.ContributesTo
  * select here:
  *
  * - `IosCarelevoAppForeground` on the UIKit application state,
- * - `IosCarelevoBleReadyCheck` on the CoreBluetooth adapter state,
+ * - `IosBleReadyCheck` in `:implementation`, shared with every driver, on the CoreBluetooth adapter state,
  * - `Alerts`, bound by `AlertsIosBindings` on `IosAlertPlatform`.
  *
  * There used to be a third CareLevo port here, `IosCarelevoSystemNotifier`, which put a patch alarm

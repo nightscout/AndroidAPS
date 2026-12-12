@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Codul de acces Nightscout al acestui telefon nu este un cod de administrator, așa că nu poate crea un cod de acces pentru client. Folosiți aici un cod de administrator sau adăugați clientul cu PIN-ul.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout are deja un cod de acces cu acest nume și cu alte drepturi. Alegeți alt nume.</string>
     <string name="authorized_clients_token_problem_name_in_use">Un client cu acest nume este deja în listă. Alegeți alt nume sau eliminați mai întâi acel client.</string>
+    <string name="authorized_clients_secret_not_stored">Acest telefon nu a putut salva secretul de asociere, așa că clientul nu a fost adăugat. Un PIN sau un cod QR pentru acest client nu ar funcționa. Detaliile se găsesc în jurnalul AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout nu a afișat noul cod de acces în listă, așa că acesta a fost șters din nou. Nu a rămas nimic în urmă. Încercați din nou.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout nu a afișat noul cod de acces în listă și acesta nu a putut fi șters din nou. Ștergeți codul de acces %1$s din Nightscout, apoi încercați din nou.</string>
     <string name="authorized_clients_tokens_header">Doar citire Nightscout</string>

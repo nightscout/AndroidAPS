@@ -25,7 +25,7 @@ internal class EffectiveProfileSwitchExtensionTest : TestBaseWithProfile() {
         icBlocks = effectiveProfile.icBlocks, targetBlocks = effectiveProfile.targetBlocks,
         glucoseUnit = effectiveProfile.units,
         originalProfileName = "SomeProfile", originalCustomizedName = "SomeProfile (150%, 1h)",
-        originalTimeshift = 3600000, originalPercentage = 150, originalDuration = 3600000, originalEnd = 0,
+        originalTimeshift = 3600000, originalPercentage = 150,
         iCfg = someICfg.also { it.insulinEndTime = (effectiveProfile.iCfg.dia * 3600 * 1000).toLong() },
         ids = ids
     )

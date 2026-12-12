@@ -57,7 +57,9 @@ class CmdHistoryGet(
     override fun decodeConfirmData(data: ByteArray) {
 //        67631679050017070e101319
         //val index1 = data[4].toInt()
-        val year = data[6].toInt() and 0xff
+        // The pump gives the year after 2000. Without the 2000 this was the year 26, which the log showed 2 days early
+        // (Julian calendar). What is stored comes from `EquilManager.decodeHistory`, which adds it.
+        val year = (data[6].toInt() and 0xff) + 2000
         val month = data[7].toInt() and 0xff
         val day = data[8].toInt() and 0xff
         val hour = data[9].toInt() and 0xff

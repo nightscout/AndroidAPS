@@ -6,15 +6,22 @@ these requirements, or a requirement is marked as not possible for that pump, wi
 Each requirement has an id (D1, E1, S1, ...) so a review, a PR or a test can name it. **Must** is required. **Should**
 is expected; a driver that does not do it says why.
 
-How to build the emulator and the tests is in the skill `.claude/skills/pump-emulator-scenarios/SKILL.md`. This file
+How to build the emulator and the tests is in the skill `.claude/skills/pump-emulator-scenarios/SKILL.md`, and how to
+bring a driver that passed an older version of this file to it in `.claude/skills/pump-driver-v2/SKILL.md`. This file
 says what has to pass, not how.
 
 ## D. Driver rules (checked in review)
 
 - **D1 Start and stop.** `onStart` loads everything the driver needs from storage and the pump. `onStop` leaves
   nothing in memory that the next start would trust. A reload, as a settings import does it, gives the same pump.
+  `onStop` also closes the link: after a switch to another pump the queue talks to that pump, so nothing else would.
 - **D2 The queue owns the pump.** All talk to the pump goes through the command queue. A screen or a ViewModel does not
-  talk to the pump directly.
+  talk to the pump directly. The one exception is pairing: until the pump is set up (`isConfigured()`), the pairing
+  wizard may talk to it directly, so it can show the user each step as it happens (connecting, confirm on the pump, a
+  PIN). The queue does not run for a pump that is not set up, so the two never meet. From the moment the pump is set
+  up, everything goes through the queue, the first status read too. The queue also opens and closes the link
+  (`connect`, `disconnect`): a driver does not keep the link up after the queue's `disconnect`, and does not close it
+  behind the queue. Only its own stop (D1) closes the link without the queue.
 - **D3 No test code.** Faults, events and speed live in the emulator and its transport. The driver cannot tell a test
   from a real pump.
 - **D4 Follow-up commands.** A command the driver queues after a command (a history read after a temp basal) is in the
@@ -31,7 +38,14 @@ says what has to pass, not how.
   up on the link, the pump is removed from AAPS anyway, and the user is told that the pump was not reached, so they take
   it off: a pump that is only out of range still gives its basal. AAPS then counts nothing more from that pump: its
   temp basal and extended bolus end with the removal (`PumpSync.connectNewPump`), or a 0 U/h stop starts. The removal
-  does not depend on the screen that started it.
+  does not depend on the screen that started it. When the same pump is paired again, with no other pump in between,
+  AAPS counts again what it still runs: the history read puts it back. So the status read after it must end a temp basal
+  or extended bolus that the pump no longer runs, also when its history has no stop record for it.
+- **D10 Unpairing.** Unpair leaves no link: when the pump is no longer set up, the queue closes the link it opened. A
+  pump that is still connected does not advertise, and the next pairing would not find it. Unpair also removes the
+  phone's bond where the platform can (Android). Where it cannot (iOS), the user is told to forget the pump in the
+  Bluetooth settings before pairing again. A new pairing first removes a bond the phone still has with that pump: a
+  pump that has lost its side of the bond does not answer the old one.
 
 ## A. Pump alerts (checked in review)
 
@@ -104,7 +118,8 @@ A class `<Pump>ScenarioTest : AbstractPumpScenarioTest()` runs all of these. A s
 - **S6** Other lost answers: `aProfileWhoseAnswerIsLostIsKnown`, `anExtendedBolusWhoseAnswerIsLostIsKnown`,
   `anExtendedBolusCancelWhoseAnswerIsLostIsKnown`.
 - **S7** The driver itself: `aDriverReloadKeepsThePump`, `aPumpSwitchedAwayAndBackKeepsItsTempBasal`,
-  `aPumpOutOfRangeFailsCleanly`, `aDeadPumpCanBeRemoved` (D9).
+  `aPumpOutOfRangeFailsCleanly`, `aDeadPumpCanBeRemoved` (D9), `aPumpPairedAgainKeepsWhatItRuns` (a pump that can be
+  paired again after its unpair).
 - **S8** What happens on the pump: `aSuspendOnThePumpIsRecorded`, `aBolusGivenOnThePumpIsImported`,
   `aBolusWithThePumpClockOffIsStoredAtItsTime`.
 - **S9** Alarms: `anOcclusionRaisesAnAlarm`, `anEmptyReservoirRaisesAnAlarm` (an alarm the user hears: an URGENT card
@@ -153,14 +168,19 @@ again for what a change touches. The result goes in the PR, with the date and th
 - **R7** A history read with new records, and a bolus given on the pump imported.
 - **R8** The pump clock checked, and set when off.
 - **R9** The insulin stopped and started on the pump: AAPS records both.
-- **R10** The link lost and back: the next command works.
+- **R10** The link lost and back: the next command works. Both ways: the pump out of range during a command, and the
+  phone's Bluetooth switched off and on.
 - **R11** One pump setting saved from the screens.
 - **R12** The app restarted during a bolus: AAPS counts it once.
 - **R13** The pump switched off (or out of range) and removed in AAPS: AAPS says it was not reached, and counts no
   temp basal of it.
 - **R14** A pump alarm the pump can raise without harm (for example one of its reminders) rings in AAPS with its alarm
   screen. One tap on a length (15 min or 30 min, also 1 h when it is not critical) silences it and closes the screen;
-  the card stays, without sound. The alert's action, on the alarm screen or on the card, clears it on the pump.
+  the card stays, without sound. The alert's action, on the alarm screen or on the card, clears it on the pump. An
+  alarm that is an event (the user's answer ends it) has no lengths: "Mute for 5 minutes" quiets it and brings it back
+  in 5 minutes, and "Silence alarm" ends it in AAPS.
+- **R15** The same pump unpaired right after a status read, while a temp basal and an extended bolus run, and paired
+  again (D9, D10): the pump is found again, and AAPS counts both with no gap.
 
 ## C. CI and coverage
 
@@ -181,10 +201,47 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Carelevo, A1-A10 and T4:** they still raise alarms on their own. They move to `Alerts` one at a
-  time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo and the virtual pump, K1-K3:** Android only. Each moves when it is next reworked.
+- **Every driver but Diaconn G8, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
+  G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
+  they move next.
+- **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
+  own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
+  next reworked.
+- **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
+  2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
+  its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
+  one. On the iOS simulator, the iOS CI opens its history database (`DiaconnHistoryIosBindingsTest`) and runs its 31
+  shared tests (alert kinds, log ranges, amounts, the pump log helpers, the cloud client); the others use Mockito or a
+  JVM reference and run on the JVM only.
+- **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
+  they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
+  history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. iOS registers Dana RS
+  since 2026-12-04, with its own Bluetooth check before pairing and its own file for the history database; it was not
+  run with a real pump on an iPhone yet.
+- **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
+  confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
+  cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
+  status (bolus block, a large time difference, the daily limit near) are conditions and keep their time over a
+  restart.
+- **Diaconn G8, A4 and A5 for the pump's reports:** the reports (injection blocked, battery, insulin lack) are
+  messages; the pump does not say which alarms it still holds, and AAPS has no command to answer one on the pump. So a
+  report is an event the user's answer ends, with no action. A large time difference and the daily limit near are
+  conditions and keep their time over a restart. The meaning of a report's grade and process fields comes from the
+  driver's old parser and was not checked on a real G8: a report counts as stopped insulin (critical) when the pump
+  says it stopped or the grade is critical (`DiaconnAlertKind.effectOf`).
+- **Diaconn G8, R14:** run on the emulator (`DiaconnUiTest.aPumpAlarmIsAnsweredOrMuted`); a real G8 sends a report
+  only when its reservoir or battery is low or the insulin is blocked. Not checked on a real G8 yet.
+- **Equil, A4 and A5 for the pump log alarms:** the alarms come from the pump log, and each record is read once. The
+  pump does not say which alarms it still holds and has no command to clear one, so a log alarm is an event the user's
+  answer ends, with no action. One that is still open when the app restarts does not come back. The battery and
+  reservoir levels are conditions and keep their time over a restart.
+- **Equil, R14:** run on the emulator (`EquilUiTest.aPumpAlarmIsAnsweredOrMuted`); no alarm that does no harm could be
+  made on the desk Equil. Not checked with a real Equil alarm yet.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
+- **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
+  make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real
+  Dana-i sends an alarm, at once or only at the next connection, is still not known.
 
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and

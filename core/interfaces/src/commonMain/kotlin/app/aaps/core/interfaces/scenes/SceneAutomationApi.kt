@@ -41,6 +41,15 @@ interface SceneAutomationApi {
      */
     suspend fun commitScene(bolusId: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String? = null): MasterActionExecutor.ConfirmResult
 
+    /**
+     * Two-step PREPARE of a [change] of the running scene, as for [prepareScene]: the master checks it, writes the
+     * confirmation lines and parks it consume-once. Nothing changes before [commitSceneChange].
+     */
+    suspend fun prepareSceneChange(change: SceneChange, owner: String? = null): MasterActionExecutor.PrepareResult
+
+    /** Two-step COMMIT of a change parked by [prepareSceneChange], exactly once; a failure rides [onError]. */
+    suspend fun commitSceneChange(id: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String? = null): MasterActionExecutor.ConfirmResult
+
     /** Set the enabled flag on a scene by id. Fails only if the scene is missing. */
     fun setEnabled(id: String, enabled: Boolean): SceneAutomationResult
 
@@ -55,6 +64,22 @@ interface SceneAutomationApi {
      * For "is there a scene the user can act on", use [hasSceneToStop] instead.
      */
     fun isAnySceneActive(): Boolean
+
+    /**
+     * Whether the scene [id] is the one running now. An expired scene does not count, the same as
+     * in [isAnySceneActive].
+     */
+    fun isSceneActive(id: String): Boolean
+
+    /**
+     * End the scene [id], but only when it is the one running now. Does nothing, and returns
+     * Success, when no scene runs, when another scene runs, or when [id] has expired and only its
+     * banner is left. The follow-up scene is not started.
+     *
+     * This is the stop for automation: a rule names the scene it may end, so it cannot end a scene
+     * the user started for another reason. For "end whatever runs" use [stopActiveScene].
+     */
+    suspend fun stopScene(id: String): SceneAutomationResult
 
     /**
      * Whether [stopActiveScene] has something to act on: a scene that is running, or one that has

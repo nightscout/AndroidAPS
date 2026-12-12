@@ -196,6 +196,7 @@
     <string name="notconfigured">未配置</string>
     <string name="loop_suspended_by_dst">因夏令時間切換，循環已暫停</string>
     <string name="required">需要</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">需攝取 %1$s</string>
     <string name="a11y_arrow_triple_down">下降非常迅速</string>
     <string name="a11y_arrow_double_down">快速下降</string>
     <string name="a11y_arrow_single_down">下降</string>
@@ -593,6 +594,7 @@
     <string name="absolute">絕對值</string>
     <string name="waitingforpumpresult">等待結果</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">目前不允許微量注射</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g 額外碳水化合物需要在 %2$d 分鐘內</string>
     <string name="basalrate">基礎率</string>

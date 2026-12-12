@@ -234,7 +234,6 @@ class RandomBgPlugin(
         key = "bg_source_upload_settings",
         title = SourceStrings.random_bg,
         items = listOf(
-            BooleanKey.BgSourceUploadToNs,
             IntKey.BgSourceRandomInterval,
             BooleanKey.BgSourceRandomBgRandomize
         ),

@@ -16,15 +16,16 @@ import androidx.compose.ui.text.AnnotatedString
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.pump.carelevo.R
 import app.aaps.pump.carelevo.common.CarelevoAlarmNotifier
-import app.aaps.pump.carelevo.common.CarelevoBleReadyCheck
 import app.aaps.pump.carelevo.common.MutableEventFlow
 import app.aaps.pump.carelevo.common.model.Event
 import app.aaps.pump.carelevo.common.model.State
@@ -88,7 +89,8 @@ class CarelevoComposeContentTest {
     private val aapsLogger = mock<AAPSLogger>()
     private val carelevoAlarmNotifier = mock<CarelevoAlarmNotifier>()
     private val protectionCheck = mock<ProtectionCheck>()
-    private val bleReadyCheck = mock<CarelevoBleReadyCheck>()
+    private val bleReadyCheck = mock<BleReadyCheck>()
+    private val central = mock<BleCentral>()
 
     /** Not emulating by default — the emulator path skips the BLE pre-check. */
     private val config = mock<AapsConfig> {
@@ -131,6 +133,7 @@ class CarelevoComposeContentTest {
         carelevoAlarmNotifier = carelevoAlarmNotifier,
         protectionCheck = protectionCheck,
         bleReadyCheck = bleReadyCheck,
+        central = central,
         config = config
     )
 

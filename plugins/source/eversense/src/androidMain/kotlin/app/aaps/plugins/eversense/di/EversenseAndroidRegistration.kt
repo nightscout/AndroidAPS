@@ -1,6 +1,9 @@
 package app.aaps.plugins.eversense.di
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import app.aaps.plugins.eversense.EversenseInternet
 import app.aaps.plugins.eversense.storage.EversenseLegacyStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -13,6 +16,13 @@ import dev.zacsweers.metro.Provides
 object EversenseAndroidRegistration {
 
     private const val LEGACY_STORE = "EversenseCGMManager"
+
+    @Provides
+    fun internet(context: Context): EversenseInternet = EversenseInternet {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return@EversenseInternet false
+        val network = manager.activeNetwork ?: return@EversenseInternet false
+        manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
 
     @Provides
     fun legacyStore(context: Context): EversenseLegacyStore = object : EversenseLegacyStore {

@@ -172,11 +172,12 @@ interface IosAppGraph : MetroViewModelMultibindings {
 
     /**
      * The pump drivers, keyed by their order. CareLevo registers here through
-     * `CarelevoIosRegistration`.
+     * `CarelevoIosRegistration`, Dana RS and Dana-i through `DanaRSIosRegistration`, the Diaconn
+     * G8 through `DiaconnIosRegistration`.
      *
      * `@Multibinds(allowEmpty = true)` for the reason `AppRootGraph` gives: a map with no
      * contributions has no binding at all, and Metro reports "no binding found" rather than an empty
-     * map. Every other driver is still Android-only, so on a build where CareLevo is absent this is
+     * map. Every other driver is still Android-only, so on a build without these drivers this is
      * legitimately empty.
      */
     @Multibinds(allowEmpty = true)
@@ -292,7 +293,8 @@ interface IosAppGraph : MetroViewModelMultibindings {
      * hand the old one back. iOS has no such test, so it is simply made here - one holder per graph,
      * which means new emulated pumps on every app start, exactly as production does on Android.
      *
-     * `CarelevoBleBindings` needs it to decide between the emulated patch and the phone's Bluetooth.
+     * `CarelevoBleBindings` and `DanaRSTransportBindings` need it to decide between the emulated pump
+     * and the phone's Bluetooth.
      */
     @Provides
     @SingleIn(AppScope::class)

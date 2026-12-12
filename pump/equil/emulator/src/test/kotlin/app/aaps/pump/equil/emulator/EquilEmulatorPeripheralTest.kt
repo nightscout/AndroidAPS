@@ -1,0 +1,121 @@
+package app.aaps.pump.equil.emulator
+
+import app.aaps.core.interfaces.pump.ble.BleFailure
+import app.aaps.core.interfaces.pump.ble.BleLink
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.ConnectOptions
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
+import app.aaps.core.interfaces.pump.ble.LinkState
+import app.aaps.core.interfaces.pump.ble.ScanFilter
+import app.aaps.core.interfaces.pump.ble.WriteType
+import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
+import app.aaps.pump.equil.manager.AESUtil
+import app.aaps.pump.equil.manager.EquilPacketCodec
+import app.aaps.pump.equil.manager.Utils
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/** The emulated Equil on [EmulatedBleCentral], as the driver will reach it on Bluetooth version 2. */
+class EquilEmulatorPeripheralTest {
+
+    private val state = EquilPumpState().apply {
+        serialNumber = "A12345"
+        devicePassword = ByteArray(32) { (it + 1).toByte() }
+        sessionPassword = ByteArray(32) { (it + 0x10).toByte() }
+        sessionCode = "A1B2"
+    }
+    private val pumpSide = EquilPumpSide(EquilPumpEmulator(state)).apply { speed = EmulatorSpeed.FAST }
+    private val peripheral = EquilEmulatorPeripheral(pumpSide)
+    private val central = EmulatedBleCentral().also { it.add(peripheral, bonded = true) }
+    private val device = DeviceId(EquilPumpSide.ADDRESS)
+
+    @AfterEach
+    fun tearDown() {
+        pumpSide.awaitPendingCallbacks()
+    }
+
+    private suspend fun connect(): BleLink {
+        val link = (central.connect(device) as BleResult.Ok).value
+        assertThat(link.subscribe(EquilEmulatorPeripheral.UART)).isEqualTo(BleResult.Ok(Unit))
+        return link
+    }
+
+    @Test
+    fun thePumpAdvertisesItsNameServiceAndState() = runBlocking {
+        state.battery = 82
+        state.currentInsulin = 150
+
+        val advertisement = withTimeout(5.seconds) { central.scan(ScanFilter()).first() }
+
+        assertThat(advertisement.device).isEqualTo(device)
+        assertThat(advertisement.name).isEqualTo("Equil - A12345")
+        assertThat(advertisement.serviceUuids).containsExactly(EquilEmulatorPeripheral.SERVICE)
+        val status = advertisement.manufacturerData.getValue(EquilPumpSide.COMPANY_ID)
+        // The raw offsets 17 and 18 the driver reads, 11 before in the block
+        assertThat(status[6].toInt() and 0xFF).isEqualTo(82)
+        assertThat(status[7].toInt() and 0xFF).isEqualTo(150)
+    }
+
+    /** The driver writes 16-byte packets on f001 and gets the answer there, as notifications, the last with the end bit. */
+    @Test
+    fun aRequestIsAnsweredOnTheSameCharacteristic() = runBlocking {
+        val link = connect()
+        val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+        val collector = launch { link.incoming.collect { incoming.send(it.data) } }
+
+        val encrypted = AESUtil.aesEncrypt(state.devicePassword, Utils.concat(Utils.intToBytes(10), ByteArray(8)))
+        EquilPacketCodec.buildPackets(encrypted, "0F0F0000", 0, System.currentTimeMillis()).send.forEach {
+            assertThat(link.write(EquilEmulatorPeripheral.UART, it.array(), WriteType.WITH_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+        }
+
+        val answer = mutableListOf<ByteArray>()
+        withTimeout(5.seconds) {
+            while (answer.isEmpty() || !EquilPacketCodec.isEnd(answer.last()[4])) answer += incoming.receive()
+        }
+        assertThat(answer.all { it.size <= 16 }).isTrue()
+        collector.cancel()
+        link.close()
+    }
+
+    /** Out of range, the pump neither advertises nor answers a connect, which then ends at its time limit. */
+    @Test
+    fun aPumpOutOfRangeDoesNotAnswer() = runBlocking {
+        pumpSide.setOutOfRange(true)
+
+        assertThat(peripheral.advertisement()).isNull()
+        val result = central.connect(device, ConnectOptions(timeout = 200.milliseconds))
+        assertThat((result as BleResult.Failed).failure.kind).isEqualTo(BleFailure.Kind.TIMEOUT)
+    }
+
+    /** A test breaks the link: the driver sees it lost, as when a pump goes out of range or closes an idle link. */
+    @Test
+    fun aBrokenLinkIsLost() = runBlocking {
+        val link = connect()
+
+        assertThat(peripheral.breakLink()).isTrue()
+
+        assertThat(withTimeout(5.seconds) { link.state.first { it != LinkState.Up } }).isInstanceOf(LinkState.Lost::class.java)
+        assertThat(pumpSide.currentLink).isNull()
+    }
+
+    /** The driver closes the link: the pump side's link ends with it. */
+    @Test
+    fun aClosedLinkEndsAtThePump() = runBlocking {
+        val link = connect()
+        assertThat(pumpSide.currentLink).isNotNull()
+
+        link.close()
+
+        withTimeout(5.seconds) { while (pumpSide.currentLink != null) delay(10) }
+    }
+}

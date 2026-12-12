@@ -47,19 +47,27 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
   no temp basal; while its emulator said 1.0 U/h always, every Dana temp basal scenario passed without a temp basal.
 - An answer goes out before anything the pump sends after it. The Dana RS emulator answered a history read with its
   first event and sent the rest and the "done" from its own thread; under CI load the "done" came first, the driver
-  ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its transport now holds
-  back what the pump sends by itself until the answers are out.
+  ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its pump side
+  (`DanaRsPumpSide`) now holds back what the pump sends by itself until the answers are out.
+- A record gets the time when the pump does the thing, never a time ahead. A thing the real pump does a moment later
+  is a delayed action in the emulator (shorter at FAST speed), and the scenario waits for it. The Diaconn battery change
+  wrote its temp basal stop at once with a time 13 s ahead, as a real G8 stops it 13 s after the reset. AAPS then had a
+  temp basal that still ran for 13 s, and the scenario failed on the emulator, not on the driver.
 - A status that says how long something runs must count it from its start. The DanaR emulator said 0 s for every
   extended bolus, so each status read moved its start to "now", and 10 s later the driver took it for another one,
   warned "unsupported action in pump" and stored it again. The scenarios checked within 10 s and passed.
 - A scanner hands out only what the pump advertises now, as the real one does. A `SharedFlow` with `replay` kept an old
   advertisement for new listeners: Equil's wizard paired with a serial the pump no longer had, and the driver read an
   old log index. Advertise again and again while a scan runs instead, until `stopScan`.
+- A pump with a link up does not advertise, when the real one does not. A real Diaconn G8 left connected after its
+  unpair was not found by the wizard's scan; its emulator advertised all the time, so a link that the queue left open
+  was never seen (2026-12-11).
 
 ## Order of work for a new pump
 
 The steps below are the order that worked for the Diaconn G8 (2026-11). The code pieces each step needs are in
-"Adding a pump" below.
+"Adding a pump" below. A driver that is in the tree already and moves to alerts, Bluetooth version 2 and shared code
+follows the `pump-driver-v2` skill.
 
 1. **Read the current driver against the protocol.** List each message, what the driver expects of it, and the bugs
    you can see. Fix nothing yet: each bug gets a scenario first, so the fix is proven.
@@ -200,6 +208,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   refuses two connects after a broken link, all as a real DanaRv2 did. Its Korean variant steps 0.1 U and stops at its
   last progress, starts a link with 0x0301, 0x0302, 0x0303, and ends a history read with no "done", as a real Korean
   DanaR did (the driver ends the read after 10 s with nothing from the pump).
+- PumpSync takes a record from the last minute before a pump registration as the new pump's. A scenario about records
+  from before a registration (a pump paired again, a pump change) at FAST speed passes on that minute, not on the path
+  it means to test: wait past it, as `aPumpPairedAgainKeepsWhatItRuns` does, and check in the log which path ran.
+- An emulated pump keeps its name (its serial) after an unpair, as a real one. Only `replaceWithNewPump` makes it
+  another pump. The Dana RS unpair once removed the emulator's name, so a pump paired again came back as a new one.
 - A stop of the insulin on the pump is a 0 U/h temp basal of type PUMP_SUSPEND in AAPS. `checkSuspend` checks it, and a
   temp basal check while the pump is stopped would compare the wrong things.
 - A driver may send a command again after no answer (the DanaR sends a temp basal cancel again). Check the end state
@@ -211,7 +224,14 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   thread as the alarm screen. `checkUrgentAlarmSince` accepts either.
 - A driver's own database, as the stored pump log of Aaruy (the driver lives on the `aaruy` branch, not on dev), is a
   file. It outlives the test graph, so a test finds the rows of the tests before it. A driver must not take an old row
-  for a new event; Aaruy tells them apart by the row id.
+  for a new event; Aaruy tells them apart by the row id. It also outlives a run: `adb install -r` keeps it. The Diaconn
+  driver keeps its rows by pump id, and an emulated G8 draws its serial at random from 10000 to 19999: after some 160
+  emulated pumps on one emulator, a new pump drew the serial of an old one, took that pump's log as read and never read
+  its own new records (two missing boluses, 2026-12-07). Two pumps with one id cannot exist for real, so the adapter
+  clears the driver's database before the first pairing of a test (`DiaconnPumpUnderTest.forgetEarlierPumps`), and
+  never before a second one. Cleared at every pairing, the history read after a second pairing read the start of a
+  running temp basal again, and AAPS got it back whole. The real app keeps its database: a real G8 paired again lost
+  its temp basal from the unpair to the new pairing, and the scenario passed (2026-12-11).
 - After a profile write AAPS stores the switch with the basal the pump reports (`deliveredBasal`), not the asked one. A
   write the driver took as done by mistake therefore does not show as the new basal: AAPS runs the switch with the old
   basal. Check whether AAPS stored the switch (`profileWrittenOnce`), not its basal. A report further than
