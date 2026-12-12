@@ -470,21 +470,30 @@ branch, so the branch stays about Omnipod. Each needs its own change.
 ## The list changed on dev41 (2026-12-11)
 
 `PUMP_DRIVER_ACCEPTANCE.md` on `dev41` got new parts in `61a62a68dc`, after a real Diaconn G8 stayed connected after
-its unpair. This branch does not have them yet; they come with the next merge of `dev41` into `o5`. The list says
-the other drivers "are checked against them when they move next", and Dash moves now. Not checked yet for either
-pod driver:
+its unpair. This branch has them since `dev41` was merged into it on 2026-12-12 (`e31052cb29`, `dev41` at
+`19d3883b62`). The same merge brought three things that touch what is tested here: the Bluetooth central ends every
+open link when Bluetooth is switched off (`6b9f799e7c`), the queue disconnects a pump that is unpaired while the queue
+keeps its link (`4d1a86749a`), and the button of an alert shows that its action runs (#5736). The real-pod tests
+before the merge ran without them. The list says the other drivers "are checked against them when they move next",
+and both pod drivers moved now. Not checked yet for either pod driver, except R10:
 
 - **D1 and D2, the link:** `onStop` closes the link, and only the queue opens and closes it. To check for Dash: the
   driver ignores the queue's `disconnect` between the two parts of an activation ("disconnect ignored, pod
   activation is running", seen on 2026-12-12). That is inside the pairing, where the list lets the wizard talk to
   the pump.
-- **D10 Unpairing:** no link and no bond after an unpair, and a new pairing first removes an old bond. To check:
-  what "Discard Pod" does with a link and a bond. A deactivation removes the bond when bonding is on.
+- **D10 Unpairing:** no link and no bond after an unpair, and a new pairing first removes an old bond. Read in the
+  code on 2026-12-12, not run: a deactivation removes the bond before it drops the pod, in both drivers, when
+  bonding is on. "Discard Pod" does not: `removePod` (Dash) and `removeDiscardedPod` (Omnipod 5) reset the pod state
+  and never call `removeBond`, so a bond with a discarded pod would stay on the phone. To decide: remove the bond
+  there too. Both drivers close the link when they stop (`closeLink`). A new pod has a new address, so a new pairing
+  has no old bond of its own to remove. No real pod has accepted a bond yet, so none of this is seen on one.
 - **R10 both ways:** out of range, and the phone's Bluetooth off and on. Dash: both passed (2026-12-08 and
-  2026-12-12). Omnipod 5: only out of range.
+  2026-12-12). Omnipod 5: both passed (2026-12-11 and 2026-12-12). In each test Bluetooth went off while no link was
+  up; Bluetooth off during an open link is not tested on a real pod.
 - **A new R15:** the same pump unpaired while a temp basal runs, and paired again. A pod cannot be paired again
   after it is deactivated or discarded, so this is to decide, as R7 and R9. **The R15 of this file is another
-  thing** (which commands move the pod's sequence number): it gets another name when the new list comes in.
+  thing** (which commands move the pod's sequence number). It gets another name after nl-ruud's open pull request
+  for that row is in, so the two changes do not collide.
 
 ## Questions to decide
 
