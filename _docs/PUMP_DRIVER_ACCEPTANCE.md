@@ -238,6 +238,10 @@ Known exceptions in drivers that are in the tree now:
   reservoir levels are conditions and keep their time over a restart.
 - **Equil, R14:** run on the emulator (`EquilUiTest.aPumpAlarmIsAnsweredOrMuted`); no alarm that does no harm could be
   made on the desk Equil. Not checked with a real Equil alarm yet.
+- **Equil, R7, R9 and R13:** the Equil has no buttons, so everything is done from the phone. No bolus can be given on
+  the pump: R7 is the history read only. The insulin is stopped and started only from AAPS: R9 is the suspend and the
+  resume on the driver's screen, and AAPS records both from the pump log. The pump cannot be switched off: R13 runs
+  with the pump out of range.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real

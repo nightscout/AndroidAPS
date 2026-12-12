@@ -81,8 +81,6 @@ class EquilEmulatorBleTransport(
 
         @Synchronized
         override fun startScan() {
-            // A new serial only for a discovery scan (the pairing), not for a reconnection.
-            if (scanAddress.isNullOrEmpty()) pumpSide.newSerialForDiscovery()
             advertising?.cancel(false)
             // Seen on a real pump (2026-11-08): found 0.2 to 1 s after the scan started. UNVERIFIED: how often it advertises.
             val real = speed == EmulatorSpeed.REAL

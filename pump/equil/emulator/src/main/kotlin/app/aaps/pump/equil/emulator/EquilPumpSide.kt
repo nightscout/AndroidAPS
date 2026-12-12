@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 class EquilPumpSide(
     val emulator: EquilPumpEmulator = EquilPumpEmulator(),
     private val aapsLogger: AAPSLogger? = null,
-    /** Called at a discovery scan to give the pump a new serial number. If null, the serial stays. */
+    /** Gives a new pump its serial number, see [advertisedName]. If null, the serial stays. */
     private val serialNumberProvider: (() -> String)? = null,
     /** Called when a link comes up to restore the device password from the stored settings. A hex string, or null. */
     private val storedPasswordProvider: (() -> String?)? = null
@@ -376,13 +376,26 @@ class EquilPumpSide(
 
     // --- Advertisement ---
 
-    /** A discovery scan (the pairing): the pump gets a new serial from [serialNumberProvider], if there is one. */
-    fun newSerialForDiscovery() {
-        serialNumberProvider?.invoke()?.let { pumpState.serialNumber = it }
+    /**
+     * The name the pump advertises. The real one has two spaces after the serial, which the driver trims.
+     *
+     * A new pump (a new emulator, or [replaceWithNewPump]) gets its serial from [serialNumberProvider] the first time it
+     * advertises, and keeps it, as a real pump keeps its serial. So each pairing in the tests is with a pump of its own,
+     * and the driver finds no records of an earlier one under its serial. Until 2026-12 the version 1 scanner gave the
+     * pump a new serial at every scan of the pairing wizard.
+     */
+    fun advertisedName(): String {
+        synchronized(lock) {
+            if (!pumpState.serialGiven) {
+                serialNumberProvider?.invoke()?.let { pumpState.serialNumber = it }
+                pumpState.serialGiven = true
+            }
+        }
+        return "$NAME_PREFIX${pumpState.serialNumber}"
     }
 
-    /** The name the pump advertises. The real one has two spaces after the serial, which the driver trims. */
-    fun advertisedName(): String = "$NAME_PREFIX${pumpState.serialNumber}"
+    /** The second manufacturer data block of company [COMPANY_ID], see [DEVICE_INFO]. */
+    fun deviceInfoBlock(): ByteArray = DEVICE_INFO.copyOf()
 
     /**
      * The first manufacturer data block of company [COMPANY_ID], 20 bytes: the pump's state, read by
@@ -417,7 +430,7 @@ class EquilPumpSide(
     fun scanRecord(): ByteArray {
         val name = advertisedName().padEnd(NAME_LENGTH).toByteArray(Charsets.US_ASCII)
         val status = statusBlock()
-        val deviceInfo = DEVICE_INFO
+        val deviceInfo = deviceInfoBlock()
         return byteArrayOf(0x02, 0x01, 0x06) +
             byteArrayOf(0x03, 0x02, 0x00, 0xF0.toByte()) +
             byteArrayOf((status.size + 3).toByte(), 0xFF.toByte(), COMPANY_ID.toByte(), (COMPANY_ID shr 8).toByte()) + status +

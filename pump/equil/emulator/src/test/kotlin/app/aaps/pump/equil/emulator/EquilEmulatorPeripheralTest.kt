@@ -60,10 +60,28 @@ class EquilEmulatorPeripheralTest {
         assertThat(advertisement.device).isEqualTo(device)
         assertThat(advertisement.name).isEqualTo("Equil - A12345")
         assertThat(advertisement.serviceUuids).containsExactly(EquilEmulatorPeripheral.SERVICE)
-        val status = advertisement.manufacturerData.getValue(EquilPumpSide.COMPANY_ID)
+        // Two blocks of one company, as a real Equil 5.4: the state first, then the device info
+        assertThat(advertisement.manufacturerBlocks.map { it.companyId }).containsExactly(EquilPumpSide.COMPANY_ID, EquilPumpSide.COMPANY_ID).inOrder()
+        val status = advertisement.manufacturerBlocks[0].data
+        assertThat(status).hasLength(EquilPumpSide.STATUS_BLOCK_SIZE)
         // The raw offsets 17 and 18 the driver reads, 11 before in the block
         assertThat(status[6].toInt() and 0xFF).isEqualTo(82)
         assertThat(status[7].toInt() and 0xFF).isEqualTo(150)
+        // Android's map keeps the last block of a company: the device info
+        assertThat(advertisement.manufacturerData.getValue(EquilPumpSide.COMPANY_ID)).isEqualTo(advertisement.manufacturerBlocks[1].data)
+    }
+
+    /** A new pump gets its serial the first time it advertises and keeps it; the next new pump gets another one. */
+    @Test
+    fun aNewPumpGetsItsSerialOnceItAdvertises() {
+        val serials = ArrayDeque(listOf("A11111", "A22222"))
+        val side = EquilPumpSide(EquilPumpEmulator(), serialNumberProvider = { serials.removeFirst() })
+        val front = EquilEmulatorPeripheral(side)
+
+        assertThat(front.advertisement()?.name).isEqualTo("Equil - A11111")
+        assertThat(front.advertisement()?.name).isEqualTo("Equil - A11111")
+        side.replaceWithNewPump()
+        assertThat(front.advertisement()?.name).isEqualTo("Equil - A22222")
     }
 
     /** The driver writes 16-byte packets on f001 and gets the answer there, as notifications, the last with the end bit. */

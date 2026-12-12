@@ -8,7 +8,6 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -19,7 +18,6 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -43,6 +41,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginEquil
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.compose.EquilComposeContent
 import app.aaps.pump.equil.data.BolusProfile
@@ -104,8 +103,7 @@ class EquilPumpPlugin(
     private val ch: ConcentrationHelper,
     notificationManager: NotificationManager,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck,
-    private val config: Config,
+    private val bleReadyCheck: BleReadyCheck,
     private val equilAlerts: EquilAlerts
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
@@ -114,8 +112,7 @@ class EquilPumpPlugin(
             EquilComposeContent(
                 pluginName = rh.gs(R.string.equil_name),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck,
-                config = config
+                bleReadyCheck = bleReadyCheck
             )
         }
         .icon(IcPluginEquil)

@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.pump.ble.CharacteristicProperty
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedPeripheral
 import app.aaps.core.interfaces.pump.ble.GattServices
+import app.aaps.core.interfaces.pump.ble.ManufacturerBlock
 import app.aaps.core.interfaces.pump.ble.PeripheralLink
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
@@ -40,24 +41,28 @@ class EquilEmulatorPeripheral(
     @Volatile private var current: Pair<PeripheralLink, Int>? = null
 
     /**
-     * The pump advertises its name, its service and its state ([EquilPumpSide.statusBlock]). Nothing while it is out of
-     * range. UNVERIFIED: whether a real Equil advertises while a link is up; the version 1 emulator did.
-     *
-     * Not as the real pump: a real Equil 5.4 sends a second block of company [EquilPumpSide.COMPANY_ID] after the status,
-     * its device info, and [Advertisement] holds one block per company. Through Android's central the second block wins,
-     * so a real Equil gives the driver no status there. How [Advertisement] should carry both blocks is decided when the
-     * pairing wizard moves to the central; until then this front gives the status block, the one the driver reads.
+     * The pump advertises its name, its service and two manufacturer data blocks of company [EquilPumpSide.COMPANY_ID]:
+     * its state ([EquilPumpSide.statusBlock]) and its device info ([EquilPumpSide.deviceInfoBlock]), as a real Equil 5.4
+     * (2026-12-11). [Advertisement.manufacturerData] holds one block per company and gets the device info, as Android's
+     * central gives it, so a driver that reads the state there gets the wrong block, as on a real phone. Nothing while
+     * it is out of range. UNVERIFIED: whether a real Equil advertises while a link is up; the version 1 emulator did.
      */
-    override fun advertisement(): Advertisement? =
-        if (pumpSide.outOfRange) null
-        else Advertisement(
+    override fun advertisement(): Advertisement? {
+        if (pumpSide.outOfRange) return null
+        val deviceInfo = pumpSide.deviceInfoBlock()
+        return Advertisement(
             device,
             name = pumpSide.advertisedName(),
             rssi = RSSI,
             serviceUuids = listOf(SERVICE),
-            manufacturerData = mapOf(EquilPumpSide.COMPANY_ID to pumpSide.statusBlock()),
-            serviceData = emptyMap()
+            manufacturerData = mapOf(EquilPumpSide.COMPANY_ID to deviceInfo),
+            serviceData = emptyMap(),
+            manufacturerBlocks = listOf(
+                ManufacturerBlock(EquilPumpSide.COMPANY_ID, pumpSide.statusBlock()),
+                ManufacturerBlock(EquilPumpSide.COMPANY_ID, deviceInfo)
+            )
         )
+    }
 
     override suspend fun onConnect(link: PeripheralLink): Boolean {
         val number = pumpSide.linkUp(send = { link.send(UART, it) }, drop = { link.drop() }) ?: return false

@@ -14,8 +14,7 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.pump.ble.AdapterState
-import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -26,8 +25,12 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.R
-import app.aaps.pump.equil.ble.EquilBleTransport
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
+import app.aaps.pump.equil.emulator.EquilEmulatorPeripheral
+import app.aaps.pump.equil.emulator.EquilPumpEmulator
+import app.aaps.pump.equil.emulator.EquilPumpSide
+import app.aaps.pump.equil.emulator.EquilPumpState
+import app.aaps.pump.equil.emulator.HistoryEvent
 import app.aaps.pump.equil.manager.EquilManager
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -83,8 +86,9 @@ internal class EquilWizardViewModelTest {
     private val equilPumpPlugin: EquilPumpPlugin = mock()
     private val equilManager: EquilManager = mock()
     private val equilHistoryRecordDao: EquilHistoryRecordDao = mock()
-    private val bleTransport: EquilBleTransport = mock()
-    private val bleCentral: BleCentral = mock<BleCentral>().also { whenever(it.adapterState).thenReturn(MutableStateFlow(AdapterState.ON)) }
+    // The emulated pump on an emulated central, as with the emulator option on
+    private val pumpState = EquilPumpState().apply { serialNumber = "A12345" }
+    private val central = EmulatedBleCentral().also { it.add(EquilEmulatorPeripheral(EquilPumpSide(EquilPumpEmulator(pumpState)))) }
 
     private lateinit var sut: EquilWizardViewModel
     private val mainDispatcher = StandardTestDispatcher()
@@ -99,12 +103,33 @@ internal class EquilWizardViewModelTest {
         sut = EquilWizardViewModel(
             context, rh, aapsLogger, preferences, commandQueue, equilPumpPlugin, equilManager,
             pumpSync, persistenceLayer, equilHistoryRecordDao, constraintsChecker, ch, profileFunction,
-            profileRepository, rxBus, insulinManager, bleTransport, hardLimits, bleCentral
+            profileRepository, rxBus, insulinManager, hardLimits, central
         )
     }
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
+
+    /**
+     * The scan finds the pump through the driver's central, and the selection takes the newest log record from the
+     * pump's state block. A real Equil sends a second block of the same company (its device info), which Android's map
+     * of blocks keeps in place of the state. The scan runs until it is stopped, so the time is moved on, not run idle.
+     */
+    @Test
+    fun `the scan lists the pump and the selection takes its newest log record`() {
+        pumpState.historyEvents.add(HistoryEvent.now(index = 1590, type = 0))
+        sut.startDeviceScan()
+        mainDispatcher.scheduler.advanceTimeBy(100)
+        mainDispatcher.scheduler.runCurrent()
+
+        val found = sut.scannedDevices.value.single()
+        assertThat(found.name).isEqualTo("Equil - A12345")
+        sut.onDeviceSelected(found)
+
+        verify(equilManager).setStartHistoryIndex(1590)
+        verify(equilManager).setHistoryIndex(1590)
+        assertThat(sut.deviceScanState.value.scanning).isFalse()
+    }
 
     /** The message of the one dialog the wizard sent. */
     private fun dialogMessage(): String {

@@ -55,7 +55,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
     /**
      * A new pod takes the place of this one, as after the user removed a pod: not paired, nothing running, a full
-     * reservoir. Its serial comes with the next discovery scan, as on the real pump.
+     * reservoir. It gets its serial the first time it advertises (`EquilPumpSide.advertisedName`).
      */
     fun replaceWithNewPod() {
         state = EquilPumpState()

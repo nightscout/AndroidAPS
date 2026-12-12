@@ -156,6 +156,20 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - **Another pump paired removes the old one**, so no alert of the old pump stays (A6). Compare with the name stored
   before the pairing, not with what the driver holds: the Dana RS wizard sets the new name for the handshake, so the
   plugin compared the new name with itself and kept the old pump's alerts (`DanaRSPlugin.changePump(previousName)`).
+- **A device can send two manufacturer blocks with one company id.** A real Equil 5.4 does: its state in the
+  advertisement packet, its device info in the scan response. `Advertisement.manufacturerData` keeps one block per
+  company (Android keeps the last), so read such a device from `Advertisement.manufacturerBlocks`, which keeps every
+  block in order. Android fills it from the raw record. iOS joins the blocks of one company into one (the Equil's state
+  and device info as 26 bytes), and its first report of a scan, before the scan response, holds the state only. So
+  find the state in a way that works for every form: `EquilAdvertisement.statusOf` takes the first 20 bytes of the
+  first block that is long enough. Test it with the real bytes of both phones (`EquilAdvertisementTest`). The emulator
+  advertises both blocks and puts the wrong one in `manufacturerData`, as Android does, so a driver that reads the map
+  fails its tests.
+- **A wizard keeps the newest advertisement of each pump of the scan**, not only its name: the Equil wizard takes the
+  newest log index from the state of the pump the user selects.
+- **The emulator gives a new pump its serial the first time it advertises**, and keeps it. Each pairing of the tests
+  then has a pump of its own, and the driver finds no records of an earlier one under its serial. The version 1
+  scanner of the Equil emulator gave a new serial at every wizard scan; an emulated peripheral cannot see a scan start.
 
 ## Step 4: the driver's link
 
@@ -164,7 +178,7 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 | `adapter.enable()` | nothing: the app cannot switch Bluetooth on; read `central.adapterState`, ask with `BleReadyCheck` |
 | a permission check, or a Bluetooth broadcast receiver of the driver | `central.adapterState` |
 | `scanner.startScan()`, `scannedDevices`, `stopScan()` | `central.scan(filter)`, collected while it should run |
-| `ScannedDevice.scanRecordBytes` | `Advertisement.manufacturerData`, `serviceData`, `serviceUuids`; there is no raw record (iOS has none) |
+| `ScannedDevice.scanRecordBytes` | `Advertisement.manufacturerData` (or `manufacturerBlocks`, see step 3), `serviceData`, `serviceUuids`; there is no raw record (iOS has none) |
 | `adapter.createBond`, `isDeviceBonded`, `bondState`, `removeBond` | `central.bonding`: `createBond(device, timeout)` waits for the end, `bondState(device)` is a flow |
 | `gatt.connect(address)`, `discoverServices()`, `findCharacteristics()` | `central.connect(DeviceId)`: one call, a `BleResult<BleLink>` with its `services` |
 | `enableNotifications()` and `onDescriptorWritten` | `link.subscribe(characteristic)`, Ok when the device has confirmed it |
@@ -285,7 +299,9 @@ dependencies to its packets and needs none. The database file goes in Applicatio
 
 R7 and R9 test the history parsing. A move that does not change it needs them only once. A person at the pump runs R7
 (a bolus given on the pump), R9 (insulin stopped on the pump), R13 (pump switched off) and any alarm that needs a
-button on the pump. The rest can run from the phone over adb:
+button on the pump. A pump with no buttons (the Equil) cannot do these on the pump: R7 is then the history read only,
+R9 the stop and start from the driver's screen, R13 the pump out of range; write each in the acceptance exceptions.
+The rest can run from the phone over adb:
 
 - Phone clock for R8: turn off the automatic time (`cmd time_detector set_auto_detection_enabled false`, and
   `cmd time_zone_detector` for the zone), then `cmd alarm set-time <epoch ms>` or `cmd alarm set-timezone <zone id>`.
@@ -314,13 +330,11 @@ button on the pump. The rest can run from the phone over adb:
 
 Remove a line when its driver has moved.
 
-- **Equil** (and Lumipod, the same driver): reads the pump's state at fixed offsets 11 to 27 of the raw scan record
-  (`EquilManager.decodeData`: clock, battery, insulin, basal rate, history index, newest history event; the wizard
-  takes the history index from bytes 23 and 24). Version 2 has no raw record, because iOS has none. A real Equil 5.4
-  (2026-12-11) has these bytes in its first manufacturer data block of company 0x000D (block index = raw offset - 11).
-  A second 0x000D block follows in the scan response, its device info, and `Advertisement` keeps one block per
-  company: Android keeps the last, so the state is lost. How `Advertisement` carries both is decided before the
-  wizard moves (step 3), and what an iPhone gives must be tested with a real Equil.
+- **Equil** (and Lumipod, the same driver): steps 1 to 3 done (December 2026); the pairing wizard scans through the
+  central. The driver's link is still on `BleTransport`, and before each connect it reads the pump's state at the raw
+  scan record offsets 11 to 27 (`EquilManager.decodeData`: clock, battery, insulin, basal rate, history index, newest
+  history event). On version 2 that is the state block, `EquilAdvertisement.statusOf` (block index = raw offset - 11),
+  which reads the forms of Android and iOS both.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write

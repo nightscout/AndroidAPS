@@ -17,30 +17,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalSnackbarHostState
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
-import app.aaps.core.ui.compose.pump.BlePreCheckHost
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 
 class EquilComposeContent(
     private val pluginName: String,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck,
-    private val config: Config
+    private val bleReadyCheck: BleReadyCheck
 ) : ComposablePluginContent {
-
-    /**
-     * The emulated pump has no radio behind it, so the real BLE readiness check would fail the wizard
-     * before it starts. Mirrors `DanaRSPairWizardViewModel.isEmulating`.
-     */
-    private val isEmulating: Boolean get() = config.isEnabled(ExternalOptions.EMULATE_EQUIL)
 
     @Composable
     override fun Render(
@@ -125,13 +115,16 @@ class EquilComposeContent(
         } else if (showWizardWorkflow) {
             KeepScreenOnEffect()
 
+            // Created before the check, which needs the driver's central. It starts no scan by itself.
+            val wizardViewModel: EquilWizardViewModel = metroViewModel()
+
             // BLE pre-check — gate wizard until BLE is confirmed ready. While emulating there is no
-            // radio to check, so skip it and start ready: the host is what flips `bleReady`, and
+            // radio to check, so skip it and start ready: the check is what flips `bleReady`, and
             // without it the wizard would never render.
-            var bleReady by remember { mutableStateOf(isEmulating) }
-            if (!isEmulating) {
-                BlePreCheckHost(
-                    blePreCheck = blePreCheck,
+            var bleReady by remember { mutableStateOf(wizardViewModel.isEmulating) }
+            if (!bleReady) {
+                bleReadyCheck.Check(
+                    central = wizardViewModel.central,
                     onReady = { bleReady = true },
                     onFailed = {
                         showWizardWorkflow = false
@@ -141,8 +134,6 @@ class EquilComposeContent(
             }
 
             if (bleReady) {
-                // Create WizardViewModel scoped to the workflow
-                val wizardViewModel: EquilWizardViewModel = metroViewModel()
                 // Initialize with the start workflow
                 LaunchedEffect(startWorkflow) {
                     startWorkflow?.let { workflow ->

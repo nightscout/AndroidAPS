@@ -3,11 +3,11 @@ package app.aaps.pump.equil
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.objects.constraints.ConstraintObject
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.driver.definition.ActivationProgress
@@ -47,7 +47,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var equilManager: EquilManager
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var protectionCheck: ProtectionCheck
-    @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var bleReadyCheck: BleReadyCheck
     @Mock lateinit var equilAlerts: EquilAlerts
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
@@ -64,7 +64,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, context,
-                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, blePreCheck, config, equilAlerts
+                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, bleReadyCheck, equilAlerts
             )
     }
 

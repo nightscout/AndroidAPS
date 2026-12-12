@@ -60,7 +60,6 @@ class EquilPumpUnderTest : PumpUnderTest {
             scenario.onMain { wizard.moveToNextStep(EquilWizardStep.ASSEMBLE) }
             awaitStep(EquilWizardStep.BLE_SCAN)
             scenario.onMain {
-                wizard.prepareBLEScan()
                 wizard.startDeviceScan()
             }
             scenario.awaitTrue("the emulated pod is found") { wizard.scannedDevices.value.isNotEmpty() }
