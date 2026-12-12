@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Otkazivanje privremenog bazala nije uspjelo</string>
     <string name="canceling_eb_failed">Otkazivanje produženog bolusa nije uspjelo</string>
-    <string name="virtualpump_uploadstatus_title">Prijenos statusa pumpe u NS ili Tidepool</string>
     <string name="iob_label">Aktivni inzulin (IOB)</string>
     <string name="loopstatus_targets">CILJEVI:</string>
     <string name="loopstatus_OAPS_result">OAPS REZULTAT:</string>
