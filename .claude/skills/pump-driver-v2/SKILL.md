@@ -331,6 +331,14 @@ The rest can run from the phone over adb:
   right time, turn the automatic time on again and compare `date +%s%3N` with the PC.
 - Tap by the element's bounds from `uiautomator dump`, never by a guessed point. Some Compose buttons miss a quick
   `input tap`: press for 150 ms with `input swipe x y x y 150`.
+- Read the screen again right before each tap, also in the middle of one test. The bolus dialog moves its Stop button
+  when the pump connects: an Equil R3 tap at the place read 19 s earlier missed, and the whole bolus was given. The
+  bottom bar moves too, when the loop mode changes.
+- R8 for a driver that does not compare the pump clock itself (Equil): a manual change of the phone time reaches the
+  driver as `timezoneOrDSTChanged(TimeChangeType.TimeChanged)`. Move the phone a few minutes, and check the time the
+  driver sends and the time the pump reports after it. Write down that a pump whose own clock drifts is not caught.
+- R12: `am force-stop` the app during the bolus and start it again, then check that the bolus has one record. The
+  pump's record of the bolus end may come one link later.
 - Instrumented tests run only on a temporary emulator, never on the test phone: they clear the app's settings.
 
 ## Lessons
