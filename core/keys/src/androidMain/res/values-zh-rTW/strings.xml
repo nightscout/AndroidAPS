@@ -103,6 +103,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">從需要的碳水建立公告</string>
     <string name="pref_title_ns_slow_sync">使用慢速同步</string>
     <string name="pref_title_ns_allow_client_control">允許用戶端控制</string>
+    <string name="pref_summary_ns_allow_client_control">允許已配對的用戶端透過 Nightscout 傳送簽章指令。關閉此功能即可停止用戶端，不必移除它們。此功能開啟時，這支手機會持續與 Nightscout 保持 WebSocket 連線，因此會消耗較多電量。</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">僅限 WiFi</string>
     <string name="pref_title_openhumans_charging_only">僅在充電時</string>
