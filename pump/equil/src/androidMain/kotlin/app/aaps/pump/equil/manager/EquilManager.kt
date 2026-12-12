@@ -3,6 +3,7 @@ package app.aaps.pump.equil.manager
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.sleepBlocking
@@ -81,13 +82,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.TimeZone
 import org.apache.commons.lang3.StringUtils
 import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
 import org.joda.time.format.ISODateTimeFormat
-import java.util.Calendar
-import java.util.Optional
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -899,22 +897,11 @@ class EquilManager(
 
     fun hasTempBasal(): Boolean = getTempBasal() != null
 
-    fun isTempBasalRunning(): Boolean = isTempBasalRunningAt(null)
-
-    fun isTempBasalRunningAt(at: DateTime?): Boolean {
-        var time = at
-        if (time == null) { // now
-            if (!hasTempBasal()) {
-                return true
-            }
-            time = DateTime.now()
-        }
-        getTempBasal()?.let { equilTempBasalRecord ->
-            val tempBasalStartTime = DateTime(equilTempBasalRecord.startTime)
-            val tempBasalEndTime = tempBasalStartTime.plus(equilTempBasalRecord.duration.toLong())
-            return (time!!.isAfter(tempBasalStartTime) || time.isEqual(tempBasalStartTime)) && time.isBefore(tempBasalEndTime)
-        }
-        return false
+    /** True when the stored temp basal runs now, and also when there is none. */
+    fun isTempBasalRunning(): Boolean {
+        val tempBasal = getTempBasal() ?: return true
+        val now = Clock.System.now().toEpochMilliseconds()
+        return now >= tempBasal.startTime && now < tempBasal.startTime + tempBasal.duration.toLong()
     }
 
     fun setTempBasal(tempBasal: EquilTempBasalRecord?) {
@@ -1048,7 +1035,7 @@ class EquilManager(
 
     fun getActivationProgress(): ActivationProgress {
         if (hasPodState()) {
-            return Optional.ofNullable(equilState?.activationProgress).orElse(ActivationProgress.NONE)
+            return equilState?.activationProgress ?: ActivationProgress.NONE
         }
         return ActivationProgress.NONE
     }
@@ -1130,14 +1117,7 @@ class EquilManager(
         val type = data[21].toInt() and 0xff
         val level = data[22].toInt() and 0xff
         val parm = data[23].toInt() and 0xff
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.YEAR, year)
-        calendar.set(Calendar.MONTH, month - 1)
-        calendar.set(Calendar.DAY_OF_MONTH, day)
-        calendar.set(Calendar.HOUR_OF_DAY, hour)
-        calendar.set(Calendar.MINUTE, min)
-        calendar.set(Calendar.SECOND, second)
-        calendar.set(Calendar.MILLISECOND, 0)
+        val eventTime = EquilTime.pumpMillis(year, month, day, hour, min, second)
         val equilHistoryPump = EquilHistoryPump()
         equilHistoryPump.battery = battery
         equilHistoryPump.insulin = insulin
@@ -1147,7 +1127,7 @@ class EquilManager(
         // The pump time has whole seconds only, and several events often share one second. Adding the
         // event index as milliseconds keeps their timestamps different. The index is the absolute history
         // index, so the stored time is late by index ms (about 2 s at index 1700, at most 65 s).
-        equilHistoryPump.eventTimestamp = (calendar.getTimeInMillis() + index)
+        equilHistoryPump.eventTimestamp = (eventTime + index)
         equilHistoryPump.port = port
         equilHistoryPump.type = type
         equilHistoryPump.level = level
@@ -1156,7 +1136,6 @@ class EquilManager(
         equilHistoryPump.serialNumber = getSerialNumber()
         val id = runBlocking { equilHistoryPumpDao.insert(equilHistoryPump) }
         aapsLogger.debug(LTag.PUMPCOMM, "decodeHistory insert id $id")
-        val eventTime = calendar.timeInMillis
         uncertainBolus?.onLogEntry(index, port, type, level, largeRate, eventTime)
         uncertainExtended?.onLogEntry(index, port, type, largeRate, eventTime)
         val alarm = EquilAlertKind.alarmOf(port, type, level)
@@ -1296,7 +1275,7 @@ class EquilManager(
     /** The pump's state from its advertisement: the state block, see `EquilAdvertisement.statusOf`. */
     fun decodeStatus(status: ByteArray) {
         val now = Clock.System.now().toEpochMilliseconds()
-        EquilAdvertisement.clockOf(status, TimeZone.currentSystemDefault())?.let { advertisedClock = AdvertisedClock(it - now, now) }
+        EquilAdvertisement.clockOf(status, SystemTimeZone.current())?.let { advertisedClock = AdvertisedClock(it - now, now) }
         val battery = status[6].toInt() and 0xff
         val insulin = status[7].toInt() and 0xff
         val rate1 = bytesToInt(status[9], status[8])

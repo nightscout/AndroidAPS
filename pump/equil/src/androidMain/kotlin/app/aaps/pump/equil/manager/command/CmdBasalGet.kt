@@ -6,7 +6,6 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
-import java.math.BigDecimal
 import kotlin.time.Clock
 
 /**
@@ -49,7 +48,7 @@ class CmdBasalGet(
         // Too short for the 48 half hours: an ack, not the answer. It neither fails the read nor replaces a table
         // read before; without a table the command times out and the read counts as failed.
         if (data.size < RATES_START + 2 * HALF_HOURS) return
-        val rates = (0 until 24).map { hour -> STEP.multiply(BigDecimal(halfHour(data, 2 * hour) + halfHour(data, 2 * hour + 1))).toDouble() }
+        val rates = (0 until 24).map { hour -> Utils.stepsToUnits(halfHour(data, 2 * hour) + halfHour(data, 2 * hour + 1)) }
         aapsLogger.debug(LTag.PUMPCOMM, "CmdBasalGet hourly rates: $rates")
         hourlyRates = rates
         cmdSuccess = true
@@ -65,6 +64,5 @@ class CmdBasalGet(
 
         private const val RATES_START = 6
         private const val HALF_HOURS = 48
-        private val STEP = BigDecimal("0.00625")
     }
 }

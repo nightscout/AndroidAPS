@@ -51,7 +51,7 @@ object EquilTransportBindings {
             emulator = pumpEmulator,
             aapsLogger = aapsLogger,
             serialNumberProvider = {
-                val sn = "A${String.format("%05d", (0..99999).random())}"
+                val sn = "A${(0..99999).random().toString().padStart(5, '0')}"
                 aapsLogger.debug(LTag.PUMPCOMM, "Equil emulator: a new pump with serial $sn")
                 sn
             },

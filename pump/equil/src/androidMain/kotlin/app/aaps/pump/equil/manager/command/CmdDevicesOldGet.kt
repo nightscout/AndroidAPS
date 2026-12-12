@@ -9,7 +9,6 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
-import java.util.Locale
 import kotlin.time.Clock
 
 class CmdDevicesOldGet(
@@ -133,7 +132,7 @@ class CmdDevicesOldGet(
             index++
         }
         val list3 = list.subList(0, list.size)
-        equilCmdModel.ciphertext = Utils.bytesToHex(list3).lowercase(Locale.getDefault())
+        equilCmdModel.ciphertext = Utils.bytesToHex(list3).lowercase()
         equilCmdModel.tag = ""
         equilCmdModel.iv = ""
         return equilCmdModel

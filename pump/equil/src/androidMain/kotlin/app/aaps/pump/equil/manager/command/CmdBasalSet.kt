@@ -9,7 +9,6 @@ import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.keys.EquilBooleanKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
-import java.math.BigDecimal
 import kotlin.time.Clock
 
 class CmdBasalSet(
@@ -70,6 +69,6 @@ class CmdBasalSet(
          * rate in 0.00625 U steps and drops the rest, so the pump gives the rate cut down to a 0.0125 U/h step.
          */
         fun deliveredRate(rate: Double): Double =
-            BigDecimal(Utils.decodeSpeedToUH(rate / 2f) * 2).multiply(BigDecimal("0.00625")).toDouble()
+            Utils.stepsToUnits(Utils.decodeSpeedToUH(rate / 2f) * 2)
     }
 }

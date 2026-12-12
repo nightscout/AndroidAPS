@@ -1,12 +1,14 @@
 package app.aaps.pump.equil.manager.command
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
-import java.util.Calendar
 import kotlin.time.Clock
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 
 class CmdTimeSet(
     aapsLogger: AAPSLogger,
@@ -22,13 +24,13 @@ class CmdTimeSet(
         val indexByte = Utils.intToBytes(pumpReqIndex)
         val data2 = byteArrayOf(0x01, 0x00)
         val data3 = ByteArray(6)
-        val calendar = Calendar.getInstance()
-        val year = calendar.get(Calendar.YEAR) - 2000
-        val month = calendar.get(Calendar.MONTH) + 1
-        val day = calendar.get(Calendar.DAY_OF_MONTH)
-        val hour = calendar.get(Calendar.HOUR_OF_DAY)
-        val minute = calendar.get(Calendar.MINUTE)
-        val second = calendar.get(Calendar.SECOND)
+        val now = Clock.System.now().toLocalDateTime(SystemTimeZone.current())
+        val year = now.year - 2000
+        val month = now.month.number
+        val day = now.day
+        val hour = now.hour
+        val minute = now.minute
+        val second = now.second
 
         data3[0] = year.toByte()
         data3[1] = month.toByte()

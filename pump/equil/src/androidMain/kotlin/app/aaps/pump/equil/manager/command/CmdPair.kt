@@ -9,7 +9,6 @@ import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
-import java.security.MessageDigest
 import kotlin.time.Clock
 
 class CmdPair(
@@ -35,9 +34,7 @@ class CmdPair(
     override fun getEquilResponse(): EquilResponse? {
         response = EquilResponse(createTime)
         try {
-            val messageDigest = MessageDigest.getInstance("SHA-256")
-            messageDigest.update(Utils.hexStringToBytes(sn!!))
-            val pwd = messageDigest.digest()
+            val pwd = AESUtil.sha256(Utils.hexStringToBytes(sn!!))
 
             //B0EB6308060F79D685D6269DC048E32E4C103CD2B8EEA2DE4637EB8A5D6BCD08
             val equilPassword = AESUtil.getEquilPassWord(password)

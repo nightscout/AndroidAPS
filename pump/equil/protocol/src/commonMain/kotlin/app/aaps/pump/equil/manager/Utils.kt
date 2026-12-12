@@ -28,6 +28,13 @@ object Utils {
     fun decodeSpeedToUH(i: Int): Float = i.toFloat() / 160f
 
     /**
+     * Pump steps of 0.00625 U to units, as the nearest Double. [steps] times 625 is a whole number under 2^53, and so is
+     * 100000: both are exact in Double, and a Double division rounds the exact value once. This is what
+     * `BigDecimal("0.00625") * steps` gave as a Double (`StepsToUnitsEquivalenceTest`).
+     */
+    fun stepsToUnits(steps: Int): Double = (steps * 625L).toDouble() / 100_000.0
+
+    /**
      * Pump steps per hour to U/s, cut (towards zero) to 10 decimals. Steps per hour / 576000 is U/s. The cut is done on
      * whole numbers of 1e-10 U/s, in two parts so that no Int overflows a Long. The count is under 2^53, so the Double
      * division rounds the exact value once.

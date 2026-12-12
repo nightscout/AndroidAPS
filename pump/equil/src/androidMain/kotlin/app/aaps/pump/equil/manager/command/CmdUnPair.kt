@@ -8,7 +8,6 @@ import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
-import java.security.MessageDigest
 import kotlin.time.Clock
 
 class CmdUnPair(
@@ -29,9 +28,7 @@ class CmdUnPair(
 
     fun clear1(): EquilResponse? {
         try {
-            val messageDigest = MessageDigest.getInstance("SHA-256")
-            messageDigest.update(Utils.hexStringToBytes(sn!!))
-            val pwd = messageDigest.digest()
+            val pwd = AESUtil.sha256(Utils.hexStringToBytes(sn!!))
 
             val equilPassword = AESUtil.getEquilPassWord(password)
             randomPassword = Utils.generateRandomPassword(32)
