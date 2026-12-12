@@ -2,6 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.services
 
 import android.content.Intent
 import android.os.IBinder
+import android.os.PowerManager
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
@@ -19,7 +20,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class NSClientV3ServiceTest : TestBaseWithProfile() {
@@ -39,6 +45,9 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     /** Every namespace URL the service asked for a socket, in order. */
     private val requestedUrls = mutableListOf<String>()
 
+    /** Every socket the factory handed out, in order. */
+    private val createdSockets = mutableListOf<NsSocket>()
+
     // Service`s `wsConnected` property is a pass-through to ServiceNsConnection. A real one, not a
     // mock: it is a small object and the getter/setter round trip is the thing under test here.
     private lateinit var nsConnection: ServiceNsConnection
@@ -50,9 +59,10 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
         // A fresh socket per call, the way the real factory behaves: the service closes a socket and
         // never reuses it.
         requestedUrls.clear()
+        createdSockets.clear()
         whenever(nsSocketFactory.create(any())).thenAnswer { invocation ->
             requestedUrls.add(invocation.arguments[0] as String)
-            mock<NsSocket>()
+            mock<NsSocket>().also { createdSockets += it }
         }
         sut = NSClientV3Service().also {
             it.aapsLogger = aapsLogger
@@ -351,5 +361,50 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
         assertThat(logs.any { it.action == "► WS" && it.text?.contains("do connect storage TestReason") ?: false }).isTrue()
         assertThat(logs.any { it.action == "► WS" && it.text?.contains("do connect alarm TestReason") ?: false }).isTrue()
         sut.shutdownWebsockets()
+    }
+
+    @Test
+    fun `wake lock is not taken just because the sockets are set up`() {
+        val wakeLock = mock<PowerManager.WakeLock>()
+        sut.wakeLock = wakeLock
+        allowWebsocketWithAlarms()
+
+        sut.initializeWebSockets("Test")
+
+        verify(wakeLock, never()).acquire()
+        verify(wakeLock, never()).acquire(any())
+        sut.shutdownWebsockets()
+    }
+
+    @Test
+    fun `every socket event takes the wake lock for a short time`() {
+        val wakeLock = mock<PowerManager.WakeLock>()
+        sut.wakeLock = wakeLock
+        sut.nsFrameHandler = mock()
+        sut.nsConnectHandler = mock()
+        allowWebsocketWithAlarms()
+        sut.initializeWebSockets("Test")
+        val (storage, alarm) = createdSockets
+
+        val events = argumentCaptor<String>()
+        val storageListeners = argumentCaptor<(String) -> Unit>()
+        verify(storage, times(5)).on(events.capture(), storageListeners.capture())
+        assertThat(events.allValues).containsExactly(NsSocket.EVENT_CONNECT, NsSocket.EVENT_DISCONNECT, "create", "update", "delete")
+        val alarmListeners = argumentCaptor<(String) -> Unit>()
+        verify(alarm, times(6)).on(any(), alarmListeners.capture())
+
+        (storageListeners.allValues + alarmListeners.allValues).forEach { it("{}") }
+
+        verify(wakeLock, times(11)).acquire(eq(NSClientV3Service.EVENT_WAKE_LOCK_MS))
+        verify(wakeLock, never()).acquire()
+        sut.shutdownWebsockets()
+    }
+
+    private fun allowWebsocketWithAlarms() {
+        whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
+        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(true)
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
+        whenever(nsClientV3Plugin.isAllowed).thenReturn(true)
     }
 }

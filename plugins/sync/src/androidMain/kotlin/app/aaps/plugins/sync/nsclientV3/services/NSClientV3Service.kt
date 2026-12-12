@@ -1,11 +1,11 @@
 package app.aaps.plugins.sync.nsclientV3.services
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.annotation.OpenForTesting
+import androidx.annotation.VisibleForTesting
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -62,14 +62,25 @@ class NSClientV3Service : MetroService() {
     @Inject lateinit var nsConnection: ServiceNsConnection
 
 
-    private var wakeLock: PowerManager.WakeLock? = null
+    /**
+     * Held only for a short time after each socket event, never all the time.
+     *
+     * The service used to hold this lock for as long as it lived, so the phone never went into deep
+     * sleep while the websocket was on. That is not needed to keep the socket open: the Nightscout
+     * server sends a ping about every 25 seconds, and the arriving packet wakes the phone. What can
+     * go wrong without a lock is that the phone sleeps again before our handler (or the work it
+     * starts on a coroutine) has run, so each event takes the lock for [EVENT_WAKE_LOCK_MS].
+     * Not reference counted: a new event moves the timeout further instead of stacking up.
+     */
+    @VisibleForTesting
+    internal var wakeLock: PowerManager.WakeLock? = null
     private val binder: IBinder = LocalBinder(this)
 
-    @SuppressLint("WakelockTimeout")
     override fun onCreate() {
         super.onCreate()
-        wakeLock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS:NSClientService")
-        wakeLock?.acquire()
+        wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS:NSClientService")
+            .apply { setReferenceCounted(false) }
         initializeWebSockets("onCreate")
     }
 
@@ -77,6 +88,12 @@ class NSClientV3Service : MetroService() {
         super.onDestroy()
         shutdownWebsockets()
         if (wakeLock?.isHeld == true) wakeLock?.release()
+    }
+
+    /** Wraps a socket listener so the phone stays awake while the event is handled. See [wakeLock]. */
+    private fun awake(listener: (String) -> Unit): (String) -> Unit = { payload ->
+        wakeLock?.acquire(EVENT_WAKE_LOCK_MS)
+        listener(payload)
     }
 
     class LocalBinder(service: NSClientV3Service) : Binder() {
@@ -154,11 +171,11 @@ class NSClientV3Service : MetroService() {
                 return
             }
             storageSocket = storage
-            storage.on(NsSocket.EVENT_CONNECT, onConnectStorage)
-            storage.on(NsSocket.EVENT_DISCONNECT, onDisconnectStorage)
-            storage.on("create", onDataCreateUpdate)
-            storage.on("update", onDataCreateUpdate)
-            storage.on("delete", onDataDelete)
+            storage.on(NsSocket.EVENT_CONNECT, awake(onConnectStorage))
+            storage.on(NsSocket.EVENT_DISCONNECT, awake(onDisconnectStorage))
+            storage.on("create", awake(onDataCreateUpdate))
+            storage.on("update", awake(onDataCreateUpdate))
+            storage.on("delete", awake(onDataDelete))
             nsClientRepository.addLog("► WS", "do connect storage $reason")
             storage.connect()
             if (preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements) ||
@@ -171,12 +188,12 @@ class NSClientV3Service : MetroService() {
                     return
                 }
                 alarmSocket = alarm
-                alarm.on(NsSocket.EVENT_CONNECT, onConnectAlarms)
-                alarm.on(NsSocket.EVENT_DISCONNECT, onDisconnectAlarm)
-                alarm.on("announcement", onAnnouncement)
-                alarm.on("alarm", onAlarm)
-                alarm.on("urgent_alarm", onUrgentAlarm)
-                alarm.on("clear_alarm", onClearAlarm)
+                alarm.on(NsSocket.EVENT_CONNECT, awake(onConnectAlarms))
+                alarm.on(NsSocket.EVENT_DISCONNECT, awake(onDisconnectAlarm))
+                alarm.on("announcement", awake(onAnnouncement))
+                alarm.on("alarm", awake(onAlarm))
+                alarm.on("urgent_alarm", awake(onUrgentAlarm))
+                alarm.on("clear_alarm", awake(onClearAlarm))
                 nsClientRepository.addLog("► WS", "do connect alarm $reason")
                 alarm.connect()
             }
@@ -210,4 +227,13 @@ class NSClientV3Service : MetroService() {
     internal val onAlarm: (String) -> Unit = { raw -> nsFrameHandler.onAlarm(raw) }
     internal val onUrgentAlarm: (String) -> Unit = { raw -> nsFrameHandler.onUrgentAlarm(raw) }
     internal val onClearAlarm: (String) -> Unit = { raw -> nsFrameHandler.onClearAlarm(raw) }
+
+    companion object {
+
+        /**
+         * How long the phone stays awake after a socket event. Long enough for the handler and the
+         * coroutine it starts; heavier work (loads, uploads) runs as jobs with their own wake locks.
+         */
+        const val EVENT_WAKE_LOCK_MS = 10_000L
+    }
 }
