@@ -294,8 +294,10 @@ class Libre2BleManager(
                         phase = Phase.STREAMING
                         _state.value = Libre2ConnectionState.STREAMING
                         aapsLogger.debug(LTag.BGSOURCE, "Libre2 BLE: streaming")
-                        // Setup needs quick round trips. After it, only one small frame comes each minute.
-                        g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
+                        // Stay at BALANCED. LOW_POWER was tried here to save battery, but a bug report
+                        // then showed the sensor link dropping every minute, mostly by link timeout
+                        // (HCI reason 8) a few seconds after this point. Each drop costs a new
+                        // connection and login, which uses more power than LOW_POWER saved.
                         armWatchdog()
                     }
 
