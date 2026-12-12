@@ -331,6 +331,9 @@ The rest can run from the phone over adb:
   right time, turn the automatic time on again and compare `date +%s%3N` with the PC.
 - Tap by the element's bounds from `uiautomator dump`, never by a guessed point. Some Compose buttons miss a quick
   `input tap`: press for 150 ms with `input swipe x y x y 150`.
+- Before `adb install -r`, look in the log that the queue is idle. An install stops the app, also in the middle of
+  a bolus. The pump goes on, but the driver never gets the end of the bolus. An Equil SMB was cut this way at 57 %
+  (2026-12-12). The record was right only because Equil stores the whole amount at the start.
 - Read the screen again right before each tap, also in the middle of one test. The bolus dialog moves its Stop button
   when the pump connects: an Equil R3 tap at the place read 19 s earlier missed, and the whole bolus was given. The
   bottom bar moves too, when the loop mode changes.
