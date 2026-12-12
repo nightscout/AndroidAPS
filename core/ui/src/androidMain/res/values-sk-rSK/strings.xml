@@ -402,9 +402,6 @@
     <string name="scene_management_desc">Vytvorenie, úprava a správa scén</string>
     <string name="scene_start_from_template">Začať od šablóny</string>
     <string name="scene_editor_target">Cieľ</string>
-    <string name="scene_editor_tt_preset">Predvoľba DC</string>
-    <string name="scene_editor_no_tt_presets">Žiadne predvoľby DC nie sú nastavené</string>
-    <string name="scene_editor_select_tt_preset">Vyberte predvoľbu</string>
     <string name="scene_editor_percentage">Percento</string>
     <string name="scene_editor_profile">Profil</string>
     <string name="scene_editor_keep_current_profile">-- Zachovať súčasný --</string>
