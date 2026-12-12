@@ -21,6 +21,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
@@ -29,7 +30,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.compose.pump.tickerFlow
 import app.aaps.pump.equil.EquilPumpPlugin
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.events.EventEquilDataChanged
 import app.aaps.pump.equil.events.EventEquilModeChanged
@@ -50,7 +51,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import app.aaps.core.ui.R as CoreUiR
 
 sealed class EquilOverviewEvent {
     data class StartWizard(val workflow: EquilWorkflow) : EquilOverviewEvent()
@@ -126,7 +126,7 @@ class EquilOverviewViewModel(
     private fun buildStatusBanner(): StatusBanner? {
         if (!equilManager.isActivationCompleted()) {
             return StatusBanner(
-                text = rh.gs(R.string.equil_init_insulin_error),
+                text = rh.gs(EquilStrings.equil_init_insulin_error),
                 level = StatusLevel.WARNING
             )
         }
@@ -134,12 +134,12 @@ class EquilOverviewViewModel(
         return when (runMode) {
             RunMode.RUN     -> null
             RunMode.SUSPEND -> StatusBanner(
-                text = rh.gs(R.string.equil_mode_suspended),
+                text = rh.gs(EquilStrings.equil_mode_suspended),
                 level = StatusLevel.WARNING
             )
 
             RunMode.STOP    -> StatusBanner(
-                text = rh.gs(R.string.equil_mode_stopped),
+                text = rh.gs(EquilStrings.equil_mode_stopped),
                 level = StatusLevel.CRITICAL
             )
 
@@ -150,16 +150,16 @@ class EquilOverviewViewModel(
     private fun buildPairedInfoRows(): List<PumpInfoRow> = buildList {
         val state = equilManager.equilState ?: return@buildList
 
-        add(PumpInfoRow(label = rh.gs(R.string.equil_serialnumber), value = state.serialNumber ?: "-"))
-        add(PumpInfoRow(label = rh.gs(R.string.equil_firmware_version), value = state.firmwareVersion ?: "-"))
+        add(PumpInfoRow(label = rh.gs(EquilStrings.equil_serialnumber), value = state.serialNumber ?: "-"))
+        add(PumpInfoRow(label = rh.gs(EquilStrings.equil_firmware_version), value = state.firmwareVersion ?: "-"))
         add(
             PumpInfoRow(
-                label = rh.gs(R.string.equil_mode),
+                label = rh.gs(EquilStrings.equil_mode),
                 value = when {
-                    !equilManager.isActivationCompleted() -> rh.gs(R.string.equil_init_insulin_error)
-                    state.runMode == RunMode.RUN          -> rh.gs(R.string.equil_mode_running)
-                    state.runMode == RunMode.STOP         -> rh.gs(R.string.equil_mode_stopped)
-                    state.runMode == RunMode.SUSPEND      -> rh.gs(R.string.equil_mode_suspended)
+                    !equilManager.isActivationCompleted() -> rh.gs(EquilStrings.equil_init_insulin_error)
+                    state.runMode == RunMode.RUN          -> rh.gs(EquilStrings.equil_mode_running)
+                    state.runMode == RunMode.STOP         -> rh.gs(EquilStrings.equil_mode_stopped)
+                    state.runMode == RunMode.SUSPEND      -> rh.gs(EquilStrings.equil_mode_suspended)
                     else                                  -> "-"
                 },
                 level = when {
@@ -170,12 +170,12 @@ class EquilOverviewViewModel(
                 }
             )
         )
-        add(PumpInfoRow(label = rh.gs(CoreUiR.string.last_connection_label), value = dateUtil.dateAndTimeAndSecondsString(state.lastDataTime)))
-        add(PumpInfoRow(label = rh.gs(CoreUiR.string.battery_label), value = state.battery?.let { rh.gs(CoreUiR.string.units_format_percent, it) } ?: "-"))
-        add(PumpInfoRow(label = rh.gs(R.string.equil_insulin_reservoir), value = ch.insulinAmountString(PumpInsulin(state.currentInsulin.toDouble()))))
+        add(PumpInfoRow(label = rh.gs(CoreUiStrings.last_connection_label), value = dateUtil.dateAndTimeAndSecondsString(state.lastDataTime)))
+        add(PumpInfoRow(label = rh.gs(CoreUiStrings.battery_label), value = state.battery?.let { rh.gs(CoreUiStrings.units_format_percent, it) } ?: "-"))
+        add(PumpInfoRow(label = rh.gs(EquilStrings.equil_insulin_reservoir), value = ch.insulinAmountString(PumpInsulin(state.currentInsulin.toDouble()))))
         add(
             PumpInfoRow(
-                label = rh.gs(R.string.equil_basal_speed),
+                label = rh.gs(EquilStrings.equil_basal_speed),
                 value = ch.basalRateString(equilPumpPlugin.baseBasalRate, isAbsolute = true, decimals = 3)
             )
         )
@@ -185,13 +185,13 @@ class EquilOverviewViewModel(
         if (tempBasal != null && equilManager.isTempBasalRunning()) {
             val startTime = tempBasal.startTime
             val duration = tempBasal.duration / 60 / 1000
-            add(PumpInfoRow(label = rh.gs(R.string.equil_temp_basal_rate), value = ch.basalTbrString( rate = PumpRate(tempBasal.rate),startTime = startTime, durationInMin = duration)))
+            add(PumpInfoRow(label = rh.gs(EquilStrings.equil_temp_basal_rate), value = ch.basalTbrString( rate = PumpRate(tempBasal.rate),startTime = startTime, durationInMin = duration)))
         }
 
         // Total delivered
         val totalDelivered = if (state.startInsulin == -1) "-"
         else ch.insulinAmountString(PumpInsulin((state.startInsulin - state.currentInsulin).toDouble()))
-        add(PumpInfoRow(label = rh.gs(R.string.equil_total_delivered), value = totalDelivered))
+        add(PumpInfoRow(label = rh.gs(EquilStrings.equil_total_delivered), value = totalDelivered))
 
         // Last bolus (bolusRecord.amount is in cU from PumpWithConcentration)
         val lastBolusText = state.bolusRecord?.let {
@@ -201,7 +201,7 @@ class EquilOverviewViewModel(
             )
         }
         lastBolusText?.let {
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.last_bolus_label), value = it))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.last_bolus_label), value = it))
         }
     }
 
@@ -211,7 +211,7 @@ class EquilOverviewViewModel(
             // the next loop run.
             add(
                 ScreenAction(
-                    label = rh.gs(CoreUiR.string.refresh),
+                    label = rh.gs(CoreUiStrings.refresh),
                     icon = Icons.Filled.Refresh,
                     onClick = { onRefreshClick() }
                 ))
@@ -219,7 +219,7 @@ class EquilOverviewViewModel(
             if (runMode == RunMode.RUN) {
                 add(
                     ScreenAction(
-                    label = rh.gs(R.string.equil_common_overview_button_suspend_delivery),
+                    label = rh.gs(EquilStrings.equil_common_overview_button_suspend_delivery),
                     icon = IcEquilSuspendDelivery,
                     iconKeepsColours = true,
                     onClick = { toggleMode() }
@@ -227,7 +227,7 @@ class EquilOverviewViewModel(
             } else if (runMode == RunMode.SUSPEND) {
                 add(
                     ScreenAction(
-                    label = rh.gs(R.string.equil_common_overview_button_resume_delivery),
+                    label = rh.gs(EquilStrings.equil_common_overview_button_resume_delivery),
                     icon = IcEquilResumeDelivery,
                     iconKeepsColours = true,
                     onClick = { toggleMode() }
@@ -240,26 +240,26 @@ class EquilOverviewViewModel(
         if (!isPaired) {
             add(
                 ScreenAction(
-                label = rh.gs(R.string.equil_pair),
+                label = rh.gs(EquilStrings.equil_pair),
                 icon = Icons.Filled.Bluetooth,
                 onClick = { _events.tryEmit(EquilOverviewEvent.StartWizard(EquilWorkflow.PAIR)) }
             ))
         } else {
             add(
                 ScreenAction(
-                label = rh.gs(R.string.equil_dressing),
+                label = rh.gs(EquilStrings.equil_dressing),
                 icon = Icons.Filled.SwapHoriz,
                 onClick = { _events.tryEmit(EquilOverviewEvent.StartWizard(EquilWorkflow.CHANGE_INSULIN)) }
             ))
             add(
                 ScreenAction(
-                label = rh.gs(CoreUiR.string.history),
+                label = rh.gs(CoreUiStrings.history),
                 icon = Icons.Filled.History,
                 onClick = { _events.tryEmit(EquilOverviewEvent.StartHistory) }
             ))
             add(
                 ScreenAction(
-                label = rh.gs(R.string.equil_unbind),
+                label = rh.gs(EquilStrings.equil_unbind),
                 icon = Icons.Filled.Bluetooth,
                 onClick = { _events.tryEmit(EquilOverviewEvent.StartWizard(EquilWorkflow.UNPAIR)) }
             ))
@@ -267,7 +267,7 @@ class EquilOverviewViewModel(
     }
 
     private fun onRefreshClick() {
-        viewModelScope.launch { commandQueue.readStatus(rh.gs(CoreUiR.string.user_request)) }
+        viewModelScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.user_request)) }
     }
 
     private fun toggleMode() {

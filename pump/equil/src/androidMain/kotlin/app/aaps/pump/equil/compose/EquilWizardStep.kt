@@ -1,38 +1,36 @@
 package app.aaps.pump.equil.compose
 
 import app.aaps.core.data.model.TE
-import app.aaps.pump.equil.R
-import app.aaps.core.ui.R as CoreUiR
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.pump.equil.EquilStrings
 
 /**
  * Steps for Equil pump activation/deactivation/change-insulin wizards.
  */
-enum class EquilWizardStep(val titleResId: Int) {
+enum class EquilWizardStep(val title: TextRef) {
 
     // Pre-activation gate (shown only when no profile switch exists yet)
-    PROFILE_GATE(CoreUiR.string.pump_wizard_profile_gate_title),
+    PROFILE_GATE(CoreUiStrings.pump_wizard_profile_gate_title),
 
     // PAIR flow: Assemble → BleScan → Password → [SelectInsulin] → Fill → [SiteLocation] → Attach → Air → Confirm
-    ASSEMBLE(R.string.equil_title_assemble),
-    BLE_SCAN(CoreUiR.string.step_ble_scan),
-    PASSWORD(R.string.equil_title_serial),
-    FILL(R.string.equil_title_fill),
-    ATTACH(R.string.equil_title_attach),
-    AIR(R.string.equil_title_air),
-    SELECT_INSULIN(CoreUiR.string.select_insulin),
-    SITE_LOCATION(CoreUiR.string.site_rotation),
-    CONFIRM(CoreUiR.string.confirm),
+    ASSEMBLE(EquilStrings.equil_title_assemble),
+    BLE_SCAN(CoreUiStrings.step_ble_scan),
+    PASSWORD(EquilStrings.equil_title_serial),
+    FILL(EquilStrings.equil_title_fill),
+    ATTACH(EquilStrings.equil_title_attach),
+    AIR(EquilStrings.equil_title_air),
+    SELECT_INSULIN(CoreUiStrings.select_insulin),
+    SITE_LOCATION(CoreUiStrings.site_rotation),
+    CONFIRM(CoreUiStrings.confirm),
 
     // CHANGE_INSULIN flow: ChangeInsulin → Assemble → [SelectInsulin] → Fill → [SiteLocation] → Attach → [Air] → Confirm
     // SiteLocation and Air (prime cannula) only when a new infusion set was put on, see EquilWorkflow.steps.
-    CHANGE_INSULIN(R.string.equil_change),
+    CHANGE_INSULIN(EquilStrings.equil_change),
 
     // UNPAIR flow: UnpairDetach → UnpairConfirm
-    UNPAIR_DETACH(R.string.equil_title_unpair_detach),
-    UNPAIR_CONFIRM(CoreUiR.string.pump_unpair_confirm_title),
-
-    // Terminal
-    CANCEL(0)
+    UNPAIR_DETACH(EquilStrings.equil_title_unpair_detach),
+    UNPAIR_CONFIRM(CoreUiStrings.pump_unpair_confirm_title)
 }
 
 enum class EquilWorkflow {

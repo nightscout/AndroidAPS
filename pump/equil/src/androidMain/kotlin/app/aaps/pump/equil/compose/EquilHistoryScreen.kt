@@ -39,13 +39,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsTopAppBar
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.driver.definition.EquilHistoryEntryGroup
 import kotlinx.coroutines.launch
@@ -75,10 +76,10 @@ internal fun EquilHistoryScreen(
     Scaffold(
         topBar = {
             AapsTopAppBar(
-                title = { Text(stringResource(R.string.equil_title_history_events)) },
+                title = { Text(stringResource(EquilStrings.equil_title_history_events)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(app.aaps.core.ui.R.string.back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
                     }
                 }
             )
@@ -93,12 +94,12 @@ internal fun EquilHistoryScreen(
                 Tab(
                     selected = pagerState.currentPage == 0,
                     onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                    text = { Text(stringResource(R.string.equil_tab_action)) }
+                    text = { Text(stringResource(EquilStrings.equil_tab_action)) }
                 )
                 Tab(
                     selected = pagerState.currentPage == 1,
                     onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                    text = { Text(stringResource(R.string.equil_tab_equil)) }
+                    text = { Text(stringResource(EquilStrings.equil_tab_equil)) }
                 )
             }
 
@@ -135,7 +136,7 @@ private fun CommandHistoryTab(
 
         if (records.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.equil_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(EquilStrings.equil_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
@@ -165,7 +166,7 @@ private fun CommandHistoryRow(record: EquilHistoryRecord, viewModel: EquilHistor
         Column(Modifier.weight(1f)) {
             record.type?.let {
                 Text(
-                    text = stringResource(it.resourceId),
+                    text = stringResource(it.text),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -186,27 +187,27 @@ private fun CommandHistoryRow(record: EquilHistoryRecord, viewModel: EquilHistor
 @Composable
 private fun commandValue(record: EquilHistoryRecord, viewModel: EquilHistoryViewModel): String {
     if (!record.isSuccess()) {
-        return stringResource(EquilHistoryViewModel.failureStringRes(record.resolvedStatus))
+        return stringResource(EquilHistoryViewModel.failureText(record.resolvedStatus))
     }
     return when (record.type) {
         EquilHistoryRecord.EventType.SET_TEMPORARY_BASAL -> {
             val tbr = record.tempBasalRecord
             val duration = (tbr?.duration?.div(60_000) ?: 0)
-            stringResource(R.string.equil_common_history_tbr_value, tbr?.rate ?: 0.0, duration)
+            stringResource(EquilStrings.equil_common_history_tbr_value, tbr?.rate ?: 0.0, duration)
         }
 
         EquilHistoryRecord.EventType.SET_EXTENDED_BOLUS  -> {
             val tbr = record.tempBasalRecord
             val duration = (tbr?.duration?.div(60_000) ?: 0)
             val rate = if (duration > 0) (tbr!!.rate * (60.0 / duration)) else 0.0
-            stringResource(R.string.equil_common_history_tbr_value, rate, duration)
+            stringResource(EquilStrings.equil_common_history_tbr_value, rate, duration)
         }
 
         EquilHistoryRecord.EventType.SET_BOLUS           ->
-            record.bolusRecord?.let { stringResource(R.string.equil_common_history_bolus_value, it.amount) } ?: ""
+            record.bolusRecord?.let { stringResource(EquilStrings.equil_common_history_bolus_value, it.amount) } ?: ""
 
         EquilHistoryRecord.EventType.INSERT_CANNULA      ->
-            stringResource(R.string.history_manual_confirm)
+            stringResource(EquilStrings.history_manual_confirm)
 
         EquilHistoryRecord.EventType.EQUIL_ALARM         ->
             record.note ?: ""
@@ -217,7 +218,7 @@ private fun commandValue(record: EquilHistoryRecord, viewModel: EquilHistoryView
             } ?: ""
 
         else                                             ->
-            stringResource(R.string.equil_success)
+            stringResource(EquilStrings.equil_success)
     }
 }
 
@@ -237,7 +238,7 @@ private fun GroupFilterDropdown(
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         TextField(
-            value = stringResource(selected.resourceId),
+            value = stringResource(selected.text),
             onValueChange = {},
             readOnly = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
@@ -249,7 +250,7 @@ private fun GroupFilterDropdown(
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             EquilHistoryEntryGroup.entries.forEach { group ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(group.resourceId)) },
+                    text = { Text(stringResource(group.text)) },
                     onClick = {
                         onSelected(group)
                         expanded = false
@@ -268,7 +269,7 @@ private fun GroupFilterDropdown(
 private fun PumpEventTab(events: List<PumpEventItem>) {
     if (events.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.equil_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(EquilStrings.equil_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else {
         LazyColumn(Modifier.fillMaxSize()) {
@@ -284,16 +285,16 @@ private fun PumpEventTab(events: List<PumpEventItem>) {
 private fun PumpEventRow(item: PumpEventItem) {
     val (text, color) = when (item) {
         is PumpEventItem.Bolus -> {
-            stringResource(R.string.equil_record_bolus, item.amountU) to BolusColor
+            stringResource(EquilStrings.equil_record_bolus, item.amountU) to BolusColor
         }
 
         is PumpEventItem.BasalChange -> {
-            val res = if (item.isTemporary) R.string.equil_record_basal_temp else R.string.equil_record_basal
+            val res = if (item.isTemporary) EquilStrings.equil_record_basal_temp else EquilStrings.equil_record_basal
             stringResource(res, "%.3f".format(item.rateUH)) to BasalColor
         }
 
         is PumpEventItem.Event -> {
-            stringResource(item.descriptionRes) to NormalColor
+            stringResource(item.description) to NormalColor
         }
     }
 

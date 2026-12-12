@@ -11,10 +11,11 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.equil.EquilPumpPlugin
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.events.EventEquilDataChanged
 import app.aaps.pump.equil.events.EventEquilModeChanged
@@ -33,10 +34,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Unit test for the shared Equil overview state logic. [EquilOverviewViewModel] extends
@@ -80,26 +81,26 @@ internal class EquilOverviewViewModelTest {
         whenever(equilManager.isActivationCompleted()).thenReturn(true)
 
         // Every info-row / action label the VM builds. Unstubbed rh.gs -> null -> non-null String NPE.
-        whenever(rh.gs(R.string.equil_pair)).thenReturn("Pair")
-        whenever(rh.gs(R.string.equil_dressing)).thenReturn("Dressing")
-        whenever(rh.gs(R.string.equil_unbind)).thenReturn("Unbind")
-        whenever(rh.gs(CoreUiR.string.history)).thenReturn("History")
-        whenever(rh.gs(R.string.equil_serialnumber)).thenReturn("Serial")
-        whenever(rh.gs(R.string.equil_firmware_version)).thenReturn("Firmware")
-        whenever(rh.gs(R.string.equil_mode)).thenReturn("Mode")
-        whenever(rh.gs(R.string.equil_mode_running)).thenReturn("Running")
-        whenever(rh.gs(R.string.equil_mode_suspended)).thenReturn("Suspended")
-        whenever(rh.gs(R.string.equil_mode_stopped)).thenReturn("Stopped")
-        whenever(rh.gs(R.string.equil_init_insulin_error)).thenReturn("Init error")
-        whenever(rh.gs(R.string.equil_insulin_reservoir)).thenReturn("Reservoir")
-        whenever(rh.gs(R.string.equil_basal_speed)).thenReturn("Basal speed")
-        whenever(rh.gs(R.string.equil_total_delivered)).thenReturn("Total delivered")
-        whenever(rh.gs(R.string.equil_common_overview_button_resume_delivery)).thenReturn("Resume")
-        whenever(rh.gs(R.string.equil_common_overview_button_suspend_delivery)).thenReturn("Suspend")
-        whenever(rh.gs(CoreUiR.string.last_connection_label)).thenReturn("Last connection")
-        whenever(rh.gs(CoreUiR.string.battery_label)).thenReturn("Battery")
-        whenever(rh.gs(CoreUiR.string.refresh)).thenReturn("Refresh")
-        whenever(rh.gs(CoreUiR.string.user_request)).thenReturn("User request")
+        doReturn("Pair").whenever(rh).gs(EquilStrings.equil_pair)
+        doReturn("Dressing").whenever(rh).gs(EquilStrings.equil_dressing)
+        doReturn("Unbind").whenever(rh).gs(EquilStrings.equil_unbind)
+        doReturn("History").whenever(rh).gs(CoreUiStrings.history)
+        doReturn("Serial").whenever(rh).gs(EquilStrings.equil_serialnumber)
+        doReturn("Firmware").whenever(rh).gs(EquilStrings.equil_firmware_version)
+        doReturn("Mode").whenever(rh).gs(EquilStrings.equil_mode)
+        doReturn("Running").whenever(rh).gs(EquilStrings.equil_mode_running)
+        doReturn("Suspended").whenever(rh).gs(EquilStrings.equil_mode_suspended)
+        doReturn("Stopped").whenever(rh).gs(EquilStrings.equil_mode_stopped)
+        doReturn("Init error").whenever(rh).gs(EquilStrings.equil_init_insulin_error)
+        doReturn("Reservoir").whenever(rh).gs(EquilStrings.equil_insulin_reservoir)
+        doReturn("Basal speed").whenever(rh).gs(EquilStrings.equil_basal_speed)
+        doReturn("Total delivered").whenever(rh).gs(EquilStrings.equil_total_delivered)
+        doReturn("Resume").whenever(rh).gs(EquilStrings.equil_common_overview_button_resume_delivery)
+        doReturn("Suspend").whenever(rh).gs(EquilStrings.equil_common_overview_button_suspend_delivery)
+        doReturn("Last connection").whenever(rh).gs(CoreUiStrings.last_connection_label)
+        doReturn("Battery").whenever(rh).gs(CoreUiStrings.battery_label)
+        doReturn("Refresh").whenever(rh).gs(CoreUiStrings.refresh)
+        doReturn("User request").whenever(rh).gs(CoreUiStrings.user_request)
     }
 
     @AfterEach

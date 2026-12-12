@@ -8,7 +8,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.keys.EquilStringKey
 import app.aaps.shared.tests.TestBase
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -85,7 +85,7 @@ class EquilAlertsTest : TestBase() {
         val alert = alerts.raised.single()
         assertEquals(EquilAlertKind.AUTO_OFF, alert.kind)
         assertEquals(AlertSeverity.WARNING, alert.severity)
-        assertEquals(TextRef.AndroidRes(R.string.equil_shutdown_be), alert.text)
+        assertEquals(EquilStrings.equil_shutdown_be, alert.text)
     }
 
     /** The core rings a new occurrence (another time) and not the same one again. */
@@ -102,7 +102,7 @@ class EquilAlertsTest : TestBase() {
 
     @Test
     fun `a bolus corrected from the pump log is information that the answer ends`() {
-        val text = TextRef.AndroidRes(R.string.equil_bolus_not_given).withArgs("0.50 U")
+        val text = EquilStrings.equil_bolus_not_given.withArgs("0.50 U")
         sut.bolusCorrected(text)
 
         val alert = alerts.raised.single()
@@ -125,7 +125,7 @@ class EquilAlertsTest : TestBase() {
         assertEquals(AlertSeverity.WARNING, first.severity)
         assertEquals(AlertLifetime.CONDITION, first.lifetime)
         assertEquals(START, first.raisedAt)
-        assertEquals(R.string.equil_low_insulin_level, (first.text as TextRef.AndroidRes).id)
+        assertEquals(EquilStrings.equil_low_insulin_level, (first.text as TextRef.Named).copy(args = emptyList()))
 
         now += 10 * MINUTE
         sut.reservoir(9, running = true, serial = SERIAL)
@@ -141,7 +141,7 @@ class EquilAlertsTest : TestBase() {
         sut.reservoir(0, running = true, serial = SERIAL)
         val empty = active("reservoir_0")!!
         assertEquals(AlertSeverity.CRITICAL, empty.severity)
-        assertEquals(TextRef.AndroidRes(R.string.equil_reservoir_empty), empty.text)
+        assertEquals(EquilStrings.equil_reservoir_empty, empty.text)
         assertEquals(now, empty.raisedAt)
         assertEquals(listOf("reservoir_10", "reservoir_5", "reservoir_2"), alerts.resolved)
         assertEquals(1, alerts.active.value.size)
@@ -181,7 +181,7 @@ class EquilAlertsTest : TestBase() {
         sut.battery(10, SERIAL)
         val low = active("battery_10")!!
         assertEquals(AlertSeverity.WARNING, low.severity)
-        assertEquals(TextRef.AndroidRes(R.string.equil_low_battery_level).withArgs(10), low.text)
+        assertEquals(EquilStrings.equil_low_battery_level.withArgs(10), low.text)
 
         sut.battery(5, SERIAL)
         assertEquals(START, active("battery_10")?.raisedAt)

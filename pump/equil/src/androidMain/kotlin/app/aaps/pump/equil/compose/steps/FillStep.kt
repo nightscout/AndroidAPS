@@ -14,14 +14,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.compose.EquilWizardViewModel
 
 @Composable
@@ -65,24 +66,24 @@ internal fun FillStepContent(
 ) {
     WizardStepLayout(
         primaryButton = if (fillComplete) WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.next),
+            text = stringResource(CoreUiStrings.next),
             onClick = onNext
         ) else null,
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(R.string.equil_title_fill),
+            text = stringResource(EquilStrings.equil_title_fill),
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            text = stringResource(R.string.equil_insert),
+            text = stringResource(EquilStrings.equil_insert),
             style = MaterialTheme.typography.bodyLarge
         )
         Text(
-            text = stringResource(R.string.equil_insert2),
+            text = stringResource(EquilStrings.equil_insert2),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )
@@ -100,21 +101,21 @@ internal fun FillStepContent(
                         strokeWidth = 2.dp
                     )
                     Text(
-                        text = stringResource(R.string.equil_dressing_onkey_msg),
+                        text = stringResource(EquilStrings.equil_dressing_onkey_msg),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(AapsSpacing.medium))
                 OutlinedButton(onClick = onStopFill) {
-                    Text(stringResource(R.string.equil_stop))
+                    Text(stringResource(EquilStrings.equil_stop))
                 }
             } else {
                 Button(
                     onClick = onStartFill,
                     enabled = !isLoading
                 ) {
-                    Text(stringResource(R.string.equil_fill))
+                    Text(stringResource(EquilStrings.equil_fill))
                 }
             }
         }

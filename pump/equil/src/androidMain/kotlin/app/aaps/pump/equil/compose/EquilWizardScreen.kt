@@ -2,11 +2,11 @@ package app.aaps.pump.equil.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.compose.pump.ProfileGateWizardStep
 import app.aaps.core.ui.compose.pump.WizardScreen
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.compose.steps.AirStep
 import app.aaps.pump.equil.compose.steps.AssembleStep
 import app.aaps.pump.equil.compose.steps.AttachStep
@@ -30,7 +30,7 @@ internal fun EquilWizardScreen(
     val currentStepIndex by viewModel.currentStepIndex.collectAsStateWithLifecycle()
     val canGoBack by viewModel.canGoBack.collectAsStateWithLifecycle()
 
-    val titleResId by viewModel.titleResId.collectAsStateWithLifecycle()
+    val title by viewModel.title.collectAsStateWithLifecycle()
 
     WizardScreen(
         currentStep = wizardStep,
@@ -38,9 +38,9 @@ internal fun EquilWizardScreen(
         currentStepIndex = currentStepIndex,
         canGoBack = canGoBack,
         onBack = { viewModel.handleCancel() },
-        cancelDialogTitle = stringResource(R.string.equil_common_wizard_exit_confirmation_title),
-        cancelDialogText = stringResource(R.string.equil_common_wizard_exit_confirmation_text),
-        title = stringResource(titleResId),
+        cancelDialogTitle = stringResource(EquilStrings.equil_common_wizard_exit_confirmation_title),
+        cancelDialogText = stringResource(EquilStrings.equil_common_wizard_exit_confirmation_text),
+        title = stringResource(title),
         setToolbarConfig = setToolbarConfig,
         stepContent = { step, onCancel ->
             when (step) {
@@ -57,8 +57,6 @@ internal fun EquilWizardScreen(
                 EquilWizardStep.CHANGE_INSULIN -> ChangeInsulinStep(viewModel, onCancel)
                 EquilWizardStep.UNPAIR_DETACH -> UnpairDetachStep(viewModel, onCancel)
                 EquilWizardStep.UNPAIR_CONFIRM -> UnpairConfirmStep(viewModel, onCancel)
-
-                EquilWizardStep.CANCEL -> {} // Terminal, finish event emitted
             }
         }
     )

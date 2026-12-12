@@ -110,14 +110,14 @@ class EquilPumpPlugin(
         .mainType(PluginType.PUMP)
         .composeContent { _ ->
             EquilComposeContent(
-                pluginName = rh.gs(R.string.equil_name),
+                pluginName = rh.gs(EquilStrings.equil_name),
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck
             )
         }
         .icon(IcPluginEquil)
-        .pluginName(TextRef.AndroidRes(R.string.equil_name))
-        .description(TextRef.AndroidRes(R.string.equil_pump_description)),
+        .pluginName(EquilStrings.equil_name)
+        .description(EquilStrings.equil_pump_description),
     ownPreferences = EquilBooleanKey.entries + EquilIntPreferenceKey.entries + EquilStringKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump {
@@ -155,8 +155,8 @@ class EquilPumpPlugin(
         preferences.observe(EquilIntPreferenceKey.EquilTone).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) {
             val mode = preferences.get(EquilIntPreferenceKey.EquilTone)
             val r = commandQueue.customCommand(CmdAlarmSet(mode, aapsLogger, preferences, equilManager))
-            if (r.success) rxBus.send(EventShowSnackbar(rh.gs(R.string.equil_pump_updated), EventShowSnackbar.Type.Info))
-            else rxBus.send(EventShowSnackbar(rh.gs(R.string.equil_error), EventShowSnackbar.Type.Error))
+            if (r.success) rxBus.send(EventShowSnackbar(rh.gs(EquilStrings.equil_pump_updated), EventShowSnackbar.Type.Info))
+            else rxBus.send(EventShowSnackbar(rh.gs(EquilStrings.equil_error), EventShowSnackbar.Type.Error))
         }
         // Re-program the pod thresholds whenever the max bolus or the max basal changes (and on profile
         // set — see setNewBasalProfile). The pod enforces the basal threshold (see CmdSettingSet) as a
@@ -178,8 +178,8 @@ class EquilPumpPlugin(
         val r = commandQueue.customCommand(
             CmdSettingSet(maxBolus, maxBasal, aapsLogger, preferences, equilManager)
         )
-        if (r.success) rxBus.send(EventShowSnackbar(rh.gs(R.string.equil_pump_updated), EventShowSnackbar.Type.Info))
-        else rxBus.send(EventShowSnackbar(rh.gs(R.string.equil_error), EventShowSnackbar.Type.Error))
+        if (r.success) rxBus.send(EventShowSnackbar(rh.gs(EquilStrings.equil_pump_updated), EventShowSnackbar.Type.Info))
+        else rxBus.send(EventShowSnackbar(rh.gs(EquilStrings.equil_error), EventShowSnackbar.Type.Error))
     }
 
     var tempActivationProgress = ActivationProgress.NONE
@@ -269,7 +269,7 @@ class EquilPumpPlugin(
             if (pumpEnactResult.success) equilManager.setBasalSchedule(basalSchedule, readBasalFromPump())
             return pumpEnactResult
         }
-        return pumpEnactResultProvider().enacted(false).success(false).comment(rh.gs(R.string.equil_pump_not_run))
+        return pumpEnactResultProvider().enacted(false).success(false).comment(rh.gs(EquilStrings.equil_pump_not_run))
     }
 
     override fun isThisProfileSet(profile: PumpProfile): Boolean {
@@ -328,12 +328,12 @@ class EquilPumpPlugin(
         val mode = equilManager.equilState?.runMode
         if (mode !== RunMode.RUN) {
             return pumpEnactResultProvider().enacted(false).success(false)
-                .bolusDelivered(0.0).comment(rh.gs(R.string.equil_pump_not_run))
+                .bolusDelivered(0.0).comment(rh.gs(EquilStrings.equil_pump_not_run))
         }
         val lastInsulin = equilManager.equilState?.currentInsulin ?: 0
         return if (detailedBolusInfo.insulin > lastInsulin) {
             pumpEnactResultProvider().success(false).enacted(false).bolusDelivered(0.0)
-                .comment(R.string.equil_not_enough_insulin)
+                .comment(EquilStrings.equil_not_enough_insulin)
         } else deliverBolus(detailedBolusInfo)
     }
 
@@ -351,12 +351,12 @@ class EquilPumpPlugin(
         aapsLogger.debug(LTag.PUMPCOMM, "setTempBasalAbsolute=====$absoluteRate====$durationInMinutes===$enforceNew")
         if (durationInMinutes <= 0 || durationInMinutes % BASAL_STEP_DURATION.standardMinutes != 0L) {
             return pumpEnactResultProvider().success(false)
-                .comment(rh.gs(R.string.equil_error_set_temp_basal_failed_validation, BASAL_STEP_DURATION.standardMinutes))
+                .comment(rh.gs(EquilStrings.equil_error_set_temp_basal_failed_validation, BASAL_STEP_DURATION.standardMinutes))
         }
         val mode = equilManager.equilState?.runMode
         if (mode !== RunMode.RUN) {
             return pumpEnactResultProvider().enacted(false).success(false)
-                .comment(rh.gs(R.string.equil_pump_not_run))
+                .comment(rh.gs(EquilStrings.equil_pump_not_run))
         }
         var pumpEnactResult = pumpEnactResultProvider()
         pumpEnactResult.success(false)
@@ -528,7 +528,7 @@ class EquilPumpPlugin(
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "equil_settings",
-        titleResId = R.string.equil_name,
+        title = EquilStrings.equil_name,
         items = listOf(
             EquilIntPreferenceKey.EquilTone,
             EquilIntPreferenceKey.EquilBolusSpeed

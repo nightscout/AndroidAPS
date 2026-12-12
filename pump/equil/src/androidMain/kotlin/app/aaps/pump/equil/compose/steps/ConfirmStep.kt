@@ -7,13 +7,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.compose.EquilWizardStep
 import app.aaps.pump.equil.compose.EquilWizardViewModel
 
@@ -50,17 +51,17 @@ internal fun ConfirmStepContent(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.finish),
+            text = stringResource(CoreUiStrings.finish),
             onClick = onFinish,
             loading = isLoading
         ),
         secondaryButton = if (!isLoading) WizardButton(
-            text = stringResource(if (onBack != null) app.aaps.core.ui.R.string.back else app.aaps.core.ui.R.string.cancel),
+            text = stringResource(if (onBack != null) CoreUiStrings.back else CoreUiStrings.cancel),
             onClick = onBack ?: onCancel
         ) else null
     ) {
         Text(
-            text = stringResource(R.string.equil_install),
+            text = stringResource(EquilStrings.equil_install),
             style = MaterialTheme.typography.titleMedium
         )
 

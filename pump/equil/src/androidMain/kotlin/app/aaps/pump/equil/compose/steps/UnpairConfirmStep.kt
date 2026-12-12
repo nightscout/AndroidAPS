@@ -7,13 +7,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.compose.EquilWizardViewModel
 
 @Composable
@@ -56,7 +57,7 @@ internal fun UnpairConfirmStepContent(
     if (unpairResult != null) {
         WizardStepLayout(
             primaryButton = WizardButton(
-                text = stringResource(app.aaps.core.ui.R.string.finish),
+                text = stringResource(CoreUiStrings.finish),
                 onClick = onDismissResult
             )
         ) {
@@ -68,22 +69,22 @@ internal fun UnpairConfirmStepContent(
     } else {
         WizardStepLayout(
             primaryButton = WizardButton(
-                text = stringResource(app.aaps.core.ui.R.string.finish),
+                text = stringResource(CoreUiStrings.finish),
                 onClick = onConfirm,
                 loading = isLoading
             ),
             secondaryButton = WizardButton(
-                text = stringResource(app.aaps.core.ui.R.string.cancel),
+                text = stringResource(CoreUiStrings.cancel),
                 onClick = onCancel
             )
         ) {
             Text(
-                text = stringResource(R.string.equil_unpair_alert, serialNumber),
+                text = stringResource(EquilStrings.equil_unpair_alert, serialNumber),
                 style = MaterialTheme.typography.bodyLarge
             )
             Spacer(Modifier.height(AapsSpacing.medium))
             Text(
-                text = stringResource(R.string.equil_unbind_content),
+                text = stringResource(EquilStrings.equil_unbind_content),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error
             )

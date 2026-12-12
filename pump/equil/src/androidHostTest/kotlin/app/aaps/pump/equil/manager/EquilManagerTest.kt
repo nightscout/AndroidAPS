@@ -11,7 +11,8 @@ import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.database.EquilHistoryPump
@@ -27,6 +28,7 @@ import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.manager.command.BaseCmd
 import app.aaps.pump.equil.manager.command.CmdHistoryGet
 import app.aaps.pump.equil.manager.command.CmdLargeBasalSet
+import app.aaps.pump.equil.stubEquilText
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,6 +57,7 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.Mockito.mockingDetails
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.times
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
@@ -75,6 +78,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setUp() {
+        stubEquilText(rh)
         equilManager = EquilManager(
             aapsLogger,
             rxBus,
@@ -93,12 +97,12 @@ class EquilManagerTest : TestBaseWithProfile() {
         )
     }
 
-    /** The pump log showed less for a bolus than AAPS counted: one information alert with [textRes]. */
-    private fun assertBolusCorrected(textRes: Int) {
+    /** The pump log showed less for a bolus than AAPS counted: one information alert with the text [text]. */
+    private fun assertBolusCorrected(text: TextRef) {
         val alert = alerts.raised.single()
         assertEquals(EquilAlertKind.BOLUS_CORRECTED, alert.kind)
         assertEquals(AlertSeverity.INFO, alert.severity)
-        assertEquals(textRes, (alert.text as TextRef.AndroidRes).id)
+        assertEquals(text, (alert.text as TextRef.Named).copy(args = emptyList()))
     }
 
     // --- pump suspend keeps IOB right (#3830) ---
@@ -301,7 +305,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
     private fun prepareHistory() {
         prepareRunMode(RunMode.RUN)
-        whenever(rh.gs(R.string.equil_history_item3)).thenReturn("Blockage")
+        doReturn("Blockage").whenever(rh).gs(EquilStrings.equil_history_item3)
     }
 
     @Test
@@ -353,7 +357,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     @Test
     fun `a dead battery gets a 0 U per hour gap until delivery starts again (real records 1561-1568)`() = runTest {
         prepareHistory()
-        whenever(rh.gs(R.string.equil_history_item16)).thenReturn("Battery empty!")
+        doReturn("Battery empty!").whenever(rh).gs(EquilStrings.equil_history_item16)
         val empty = now - 300 * minute
         val powerOn = now - 10 * minute
         val delivering = powerOn + 5000
@@ -417,7 +421,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     @Test
     fun `an empty reservoir alarms and opens a 0 U per hour gap`() = runTest {
         prepareHistory()
-        whenever(rh.gs(R.string.equil_history_item2)).thenReturn("Reservoir empty")
+        doReturn("Reservoir empty").whenever(rh).gs(EquilStrings.equil_history_item2)
 
         readEmptyReservoirHistory()
 
@@ -509,7 +513,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     @Test
     fun `a bolus that ran into an empty reservoir records only what was given`() = runTest {
         prepareHistory()
-        whenever(rh.gs(R.string.equil_history_item2)).thenReturn("Reservoir empty")
+        doReturn("Reservoir empty").whenever(rh).gs(EquilStrings.equil_history_item2)
         whenever(rh.gs(any<TextRef>())).thenReturn("Bolus stopped")
         val bolus = DetailedBolusInfo().apply { insulin = 12.0; timestamp = bolusStart - 3000 }
         val result = pumpEnactResultProvider().success(true).enacted(true).bolusDelivered(12.0)
@@ -526,7 +530,7 @@ class EquilManagerTest : TestBaseWithProfile() {
             eq(bolusEnd), argThat<PumpInsulin> { abs(cU - 11.95) < 0.0001 }, anyOrNull(), eq(bolus.timestamp), eq(PumpType.EQUIL), eq("7000F3")
         )
         assertEquals(listOf(EquilAlertKind.RESERVOIR, EquilAlertKind.BOLUS_CORRECTED), alerts.raised.map { it.kind })
-        assertEquals(R.string.equil_bolus_stopped, (alerts.raised.last().text as TextRef.AndroidRes).id)
+        assertEquals(EquilStrings.equil_bolus_stopped, (alerts.raised.last().text as TextRef.Named).copy(args = emptyList()))
         // The progress dialog said "delivered successfully"; it now shows what was given.
         verify(bolusProgressData).updateProgress(eq(99), eq(TextRef.Literal("Bolus stopped")), argThat<PumpInsulin> { abs(cU - 11.95) < 0.0001 })
     }
@@ -548,7 +552,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     @Test
     fun `a bolus the pump stopped as abnormal records what was given (real records 1741-1743)`() = runTest {
         prepareHistory()
-        whenever(rh.gs(R.string.equil_history_item18)).thenReturn("Abnormal infusion stopped")
+        doReturn("Abnormal infusion stopped").whenever(rh).gs(EquilStrings.equil_history_item18)
         whenever(rh.gs(any<TextRef>())).thenReturn("Bolus stopped")
         // 1 U sent with 2 s (30 U/min): the pump stopped it in the same second and rewound.
         val bolus = DetailedBolusInfo().apply { insulin = 1.0; timestamp = bolusStart }
@@ -602,7 +606,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         verify(pumpSync).syncBolusWithPumpId(
             eq(sent + 1000), argThat<PumpInsulin> { cU == 0.0 }, anyOrNull(), eq(sent - 1000), eq(PumpType.EQUIL), eq("7000F3")
         )
-        assertBolusCorrected(R.string.equil_bolus_not_given)
+        assertBolusCorrected(EquilStrings.equil_bolus_not_given)
         assertEquals(null, equilManager.uncertainBolus)
     }
 
@@ -621,7 +625,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         verify(pumpSync).syncBolusWithPumpId(
             eq(sent + 1000), argThat<PumpInsulin> { abs(cU - 0.55) < 0.0001 }, anyOrNull(), eq(sent - 1000), eq(PumpType.EQUIL), eq("7000F3")
         )
-        assertBolusCorrected(R.string.equil_bolus_stopped)
+        assertBolusCorrected(EquilStrings.equil_bolus_stopped)
     }
 
     @Test
@@ -731,7 +735,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     @Test
     fun `a bolus is recorded with its whole amount before it runs`() = runTest {
         prepareRunMode(RunMode.RUN)
-        whenever(rh.gs(app.aaps.core.ui.R.string.virtualpump_resultok)).thenReturn("OK")
+        doReturn("OK").whenever(rh).gs(CoreUiStrings.virtualpump_resultok)
         val sentAt = now - 60_000
         // The pump answers every command at once.
         doAnswer { (it.arguments[0] as BaseCmd).apply { commandSent = true; commandSentAt = sentAt; cmdSuccess = true }; Unit }

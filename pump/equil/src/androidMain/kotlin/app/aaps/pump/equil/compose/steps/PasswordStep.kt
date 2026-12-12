@@ -17,21 +17,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.clearFocusOnTap
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.equil.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.compose.EquilWizardViewModel
-import app.aaps.core.ui.R as CoreUiR
 
 private val HEX_4_PATTERN = Regex("^[A-F0-9]{4}$")
 
@@ -51,25 +51,25 @@ internal fun PasswordStep(
     val focusManager = LocalFocusManager.current
 
     var password by rememberSaveable { mutableStateOf("") }
-    val passwordErrorText = stringResource(app.aaps.core.ui.R.string.error_mustbe4hexadidits)
+    val passwordErrorText = stringResource(CoreUiStrings.error_mustbe4hexadidits)
     val isPasswordValid = password.isEmpty() || HEX_4_PATTERN.matches(password)
 
     WizardStepLayout(
         modifier = Modifier.clearFocusOnTap(focusManager),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(R.string.equil_pair_password_title, selectedDeviceName),
+            text = stringResource(EquilStrings.equil_pair_password_title, selectedDeviceName),
             style = MaterialTheme.typography.titleMedium
         )
 
         OutlinedTextField(
             value = password,
             onValueChange = { password = it.uppercase().take(4) },
-            label = { Text(stringResource(R.string.equil_set_pair_password)) },
+            label = { Text(stringResource(EquilStrings.equil_set_pair_password)) },
             isError = password.isNotEmpty() && !HEX_4_PATTERN.matches(password),
             supportingText = if (password.isNotEmpty() && !HEX_4_PATTERN.matches(password)) {
                 { Text(passwordErrorText) }
@@ -80,15 +80,15 @@ internal fun PasswordStep(
         )
 
         Text(
-            text = stringResource(R.string.equil_password_tips),
+            text = stringResource(EquilStrings.equil_password_tips),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(Modifier.height(AapsSpacing.medium))
 
-        val pairLabel = stringResource(R.string.equil_pair)
-        val busyLabel = stringResource(CoreUiR.string.please_wait)
+        val pairLabel = stringResource(EquilStrings.equil_pair)
+        val busyLabel = stringResource(CoreUiStrings.please_wait)
         Button(
             onClick = {
                 if (isPasswordValid) {
@@ -115,8 +115,8 @@ internal fun PasswordStep(
                 )
             } else {
                 Text(
-                    text = if (scanError != null) stringResource(app.aaps.core.ui.R.string.retry)
-                    else stringResource(R.string.equil_pair)
+                    text = if (scanError != null) stringResource(CoreUiStrings.retry)
+                    else stringResource(EquilStrings.equil_pair)
                 )
             }
         }

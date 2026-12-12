@@ -55,7 +55,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun prepareMocks() {
-
+        stubEquilText(rh)
         whenever(rh.gs(anyInt())).thenReturn("")
         whenever(equilManager.lastConnectionFlow).thenReturn(MutableStateFlow(0L))
         whenever(equilManager.lastBolusTimeFlow).thenReturn(MutableStateFlow(null))

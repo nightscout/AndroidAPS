@@ -10,11 +10,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.compose.EquilUiConstants
 import app.aaps.pump.equil.compose.EquilWizardViewModel
@@ -53,17 +55,17 @@ internal fun AttachStepContent(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.next),
+            text = stringResource(CoreUiStrings.next),
             onClick = onNext,
             loading = isLoading
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(R.string.equil_attach),
+            text = stringResource(EquilStrings.equil_attach),
             style = MaterialTheme.typography.titleMedium
         )
         GlideImage(

@@ -14,7 +14,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.keys.EquilStringKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -90,7 +90,7 @@ class EquilAlerts(
         level(
             EquilAlertKind.BATTERY, BATTERY_STEPS.lastOrNull { percent <= it }, serial,
             effectOf = { DosingEffect.SOON },
-            textOf = { TextRef.AndroidRes(R.string.equil_low_battery_level).withArgs(percent) }
+            textOf = { EquilStrings.equil_low_battery_level.withArgs(percent) }
         )
 
     /**
@@ -103,8 +103,8 @@ class EquilAlerts(
             EquilAlertKind.RESERVOIR, if (running) RESERVOIR_STEPS.lastOrNull { units <= it } else null, serial,
             effectOf = { step -> if (step == 0) DosingEffect.NOW else DosingEffect.SOON },
             textOf = { step ->
-                if (step == 0) TextRef.AndroidRes(R.string.equil_reservoir_empty)
-                else TextRef.AndroidRes(R.string.equil_low_insulin_level).withArgs(rh.gs(InterfacesStrings.format_insulin_units, units.toDouble()))
+                if (step == 0) EquilStrings.equil_reservoir_empty
+                else EquilStrings.equil_low_insulin_level.withArgs(rh.gs(InterfacesStrings.format_insulin_units, units.toDouble()))
             }
         )
 

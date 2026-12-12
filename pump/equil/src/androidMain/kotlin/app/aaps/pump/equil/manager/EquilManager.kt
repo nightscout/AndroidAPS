@@ -21,10 +21,11 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.EquilSupport
-import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilAdvertisement
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
@@ -459,12 +460,12 @@ class EquilManager(
                         // The user pressed stop and the pump did not answer it: "delivered successfully" would hide that
                         // the stop may not have worked. The pump log decides later, see UncertainBolus.
                         val requested = PumpInsulin(detailedBolusInfo.insulin)
-                        val text = rh.gs(R.string.equil_stop_not_answered, ch.insulinAmountString(requested))
+                        val text = rh.gs(EquilStrings.equil_stop_not_answered, ch.insulinAmountString(requested))
                         bolusProgressData.updateProgress(100, TextRef.Literal(text), requested)
                         result.comment = text
                     } else {
                         bolusProgressData.updateProgress(percent = 100)
-                        result.comment = rh.gs(app.aaps.core.ui.R.string.virtualpump_resultok)
+                        result.comment = rh.gs(CoreUiStrings.virtualpump_resultok)
                     }
                 }
 
@@ -474,13 +475,13 @@ class EquilManager(
                     result.success = false
                     result.enacted(true)
                     percent = 100f
-                    result.comment = rh.gs(R.string.equil_bolus_outcome_unknown, ch.insulinAmountString(PumpInsulin(detailedBolusInfo.insulin)))
+                    result.comment = rh.gs(EquilStrings.equil_bolus_outcome_unknown, ch.insulinAmountString(PumpInsulin(detailedBolusInfo.insulin)))
                 }
 
                 BolusStart.NOT_SENT  -> {
                     result.success = false
                     result.enacted(false)
-                    result.comment = rh.gs(R.string.equil_command_connect_error)
+                    result.comment = rh.gs(EquilStrings.equil_command_connect_error)
                 }
             }
             result.bolusDelivered = stoppedAmount ?: (percent / 100.0 * detailedBolusInfo.insulin)
@@ -550,7 +551,7 @@ class EquilManager(
         result.bolusDelivered = given
         pumpSync.syncBolusWithPumpId(bolusTime, PumpInsulin(given), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolusTime))
-        val textRef = TextRef.AndroidRes(R.string.equil_bolus_stopped).withArgs(ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
+        val textRef = EquilStrings.equil_bolus_stopped.withArgs(ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
         val text = rh.gs(textRef)
         // The progress dialog is still open and said "delivered successfully" at 100 %.
         bolusProgressData.updateProgress((given / requested * 100).toInt(), TextRef.Literal(text), PumpInsulin(given))
@@ -594,8 +595,8 @@ class EquilManager(
         }
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolus.recordTime))
         val requested = ch.insulinAmountString(PumpInsulin(bolus.requested))
-        val text = if (given == 0.0) TextRef.AndroidRes(R.string.equil_bolus_not_given).withArgs(requested)
-        else TextRef.AndroidRes(R.string.equil_bolus_stopped).withArgs(ch.insulinAmountString(PumpInsulin(given)), requested)
+        val text = if (given == 0.0) EquilStrings.equil_bolus_not_given.withArgs(requested)
+        else EquilStrings.equil_bolus_stopped.withArgs(ch.insulinAmountString(PumpInsulin(given)), requested)
         // Information, not an alarm: the pump did less than AAPS counted, never more.
         equilAlerts.bolusCorrected(text)
     }
@@ -1179,7 +1180,7 @@ class EquilManager(
         val record = EquilHistoryRecord(EquilHistoryRecord.EventType.EQUIL_ALARM, eventTime, getSerialNumber())
         record.resolvedAt = System.currentTimeMillis()
         record.resolvedStatus = ResolvedResult.SUCCESS
-        record.note = rh.gs(alarm.textRes)
+        record.note = rh.gs(alarm.message)
         equilHistoryRecordDao.insert(record)
         equilAlerts.pumpLog(alarm, eventTime)
     }
@@ -1193,10 +1194,10 @@ class EquilManager(
      */
     private fun recordInCareportal(port: Int, type: Int, level: Int, alarm: PumpLogAlarm?, eventTime: Long) {
         if (alarm != null && !equilAlerts.isLate(eventTime)) return
-        val textRes = alarm?.textRes
-            ?: PumpEvent.getEventStringRes(port, type, level)?.takeIf { PumpEvent.stopsDelivery(port, type, level) }
+        val message = alarm?.message
+            ?: PumpEvent.eventText(port, type, level)?.takeIf { PumpEvent.stopsDelivery(port, type, level) }
             ?: return
-        val note = rh.gs(textRes)
+        val note = rh.gs(message)
         val serial = getSerialNumber()
         launchPumpSync {
             pumpSync.insertTherapyEventIfNewWithTimestamp(eventTime, TE.Type.ANNOUNCEMENT, note, null, PumpType.EQUIL, serial)

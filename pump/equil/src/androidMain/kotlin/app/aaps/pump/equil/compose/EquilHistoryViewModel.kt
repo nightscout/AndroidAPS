@@ -1,6 +1,5 @@
 package app.aaps.pump.equil.compose
 
-import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -11,8 +10,9 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.equil.EquilPumpPlugin
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryPump
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecord
@@ -160,12 +160,12 @@ class EquilHistoryViewModel(
             if (entry.largeRate > 0) bolusStart = entry
 
             // Hardware/alarm events
-            val eventRes = PumpEvent.getEventStringRes(entry.port, entry.type, entry.level)
-            if (eventRes != null) {
+            val eventText = PumpEvent.eventText(entry.port, entry.type, entry.level)
+            if (eventText != null) {
                 result += PumpEventItem.Event(
                     timestamp = entry.eventTimestamp,
                     rowId = entry.id,
-                    descriptionRes = eventRes
+                    description = eventText
                 )
             }
         }
@@ -229,13 +229,13 @@ class EquilHistoryViewModel(
             else                                                 -> EquilHistoryEntryGroup.All
         }
 
-        fun failureStringRes(status: ResolvedResult?): Int = when (status) {
-            ResolvedResult.NOT_FOUNT     -> R.string.equil_command_not_found
-            ResolvedResult.CONNECT_ERROR -> R.string.equil_command_connect_error
-            ResolvedResult.FAILURE       -> R.string.equil_command_connect_no_response
-            ResolvedResult.SUCCESS       -> R.string.equil_success
-            ResolvedResult.NONE          -> R.string.equil_none
-            else                         -> R.string.equil_command__unknown
+        fun failureText(status: ResolvedResult?): TextRef = when (status) {
+            ResolvedResult.NOT_FOUNT     -> EquilStrings.equil_command_not_found
+            ResolvedResult.CONNECT_ERROR -> EquilStrings.equil_command_connect_error
+            ResolvedResult.FAILURE       -> EquilStrings.equil_command_connect_no_response
+            ResolvedResult.SUCCESS       -> EquilStrings.equil_success
+            ResolvedResult.NONE          -> EquilStrings.equil_none
+            else                         -> EquilStrings.equil_command__unknown
         }
     }
 }
@@ -271,6 +271,6 @@ sealed class PumpEventItem {
     data class Event(
         override val timestamp: Long,
         override val rowId: Long,
-        @StringRes val descriptionRes: Int,
+        val description: TextRef,
     ) : PumpEventItem()
 }

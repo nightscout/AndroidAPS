@@ -3,17 +3,17 @@ package app.aaps.pump.equil.keys
 import app.aaps.core.keys.PreferenceType
 import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 
 enum class EquilIntPreferenceKey(
     override val key: String,
     override val defaultValue: Int,
     override val min: Int = Int.MIN_VALUE,
     override val max: Int = Int.MAX_VALUE,
-    private val titleResId: Int,
-    private val summaryResId: Int? = null,
+    override val title: TextRef,
+    override val summary: TextRef? = null,
     override val preferenceType: PreferenceType = PreferenceType.TEXT_FIELD,
-    private val entriesResIds: Map<Int, Int> = emptyMap(),
+    override val entries: Map<Int, TextRef> = emptyMap(),
 ) : IntPreferenceKey {
 
     EquilTone(
@@ -21,13 +21,13 @@ enum class EquilIntPreferenceKey(
         defaultValue = 3,
         min = 0,
         max = 3,
-        titleResId = R.string.equil_tone,
+        title = EquilStrings.equil_tone,
         preferenceType = PreferenceType.LIST,
-        entriesResIds = mapOf(
-            0 to R.string.equil_tone_mode_mute,
-            1 to R.string.equil_tone_mode_tone,
-            2 to R.string.equil_tone_mode_shake,
-            3 to R.string.equil_tone_mode_tone_and_shake
+        entries = mapOf(
+            0 to EquilStrings.equil_tone_mode_mute,
+            1 to EquilStrings.equil_tone_mode_tone,
+            2 to EquilStrings.equil_tone_mode_shake,
+            3 to EquilStrings.equil_tone_mode_tone_and_shake
         )
     ),
 
@@ -40,19 +40,15 @@ enum class EquilIntPreferenceKey(
         defaultValue = 40,
         min = 5,
         max = 40,
-        titleResId = R.string.equil_bolus_speed,
-        summaryResId = R.string.equil_bolus_speed_summary,
+        title = EquilStrings.equil_bolus_speed,
+        summary = EquilStrings.equil_bolus_speed_summary,
         preferenceType = PreferenceType.LIST,
-        entriesResIds = mapOf(
-            40 to R.string.equil_bolus_speed_1_5,
-            20 to R.string.equil_bolus_speed_3,
-            10 to R.string.equil_bolus_speed_6,
-            5 to R.string.equil_bolus_speed_12
+        entries = mapOf(
+            40 to EquilStrings.equil_bolus_speed_1_5,
+            20 to EquilStrings.equil_bolus_speed_3,
+            10 to EquilStrings.equil_bolus_speed_6,
+            5 to EquilStrings.equil_bolus_speed_12
         )
     ),
     ;
-
-    override val title: TextRef = TextRef.AndroidRes(titleResId)
-    override val summary: TextRef? = summaryResId?.let { TextRef.AndroidRes(it) }
-    override val entries: Map<Int, TextRef> = entriesResIds.mapValues { TextRef.AndroidRes(it.value) }
 }

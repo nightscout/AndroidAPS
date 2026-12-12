@@ -16,13 +16,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.compose.EquilUiConstants
 import app.aaps.pump.equil.compose.EquilWizardViewModel
@@ -71,18 +73,18 @@ internal fun ChangeInsulinStepContent(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.next),
+            text = stringResource(CoreUiStrings.next),
             onClick = onNext,
             loading = isLoading,
             enabled = newInfusionSet != null && !isLoading
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(R.string.equil_change_content),
+            text = stringResource(EquilStrings.equil_change_content),
             style = MaterialTheme.typography.bodyLarge
         )
         GlideImage(
@@ -95,18 +97,18 @@ internal fun ChangeInsulinStepContent(
             contentScale = ContentScale.Fit
         )
         Text(
-            text = stringResource(R.string.equil_new_infusion_set_question),
+            text = stringResource(EquilStrings.equil_new_infusion_set_question),
             style = MaterialTheme.typography.titleMedium
         )
         Column(modifier = Modifier.selectableGroup()) {
             InfusionSetOption(
-                label = stringResource(R.string.equil_new_infusion_set_yes),
+                label = stringResource(EquilStrings.equil_new_infusion_set_yes),
                 selected = newInfusionSet == true,
                 enabled = !isLoading,
                 onClick = { onNewInfusionSet(true) }
             )
             InfusionSetOption(
-                label = stringResource(R.string.equil_new_infusion_set_no),
+                label = stringResource(EquilStrings.equil_new_infusion_set_no),
                 selected = newInfusionSet == false,
                 enabled = !isLoading,
                 onClick = { onNewInfusionSet(false) }
@@ -114,7 +116,7 @@ internal fun ChangeInsulinStepContent(
         }
         if (newInfusionSet == false) {
             Text(
-                text = stringResource(R.string.equil_same_infusion_set_hint),
+                text = stringResource(EquilStrings.equil_same_infusion_set_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

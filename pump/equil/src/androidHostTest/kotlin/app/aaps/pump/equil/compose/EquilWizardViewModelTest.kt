@@ -24,7 +24,7 @@ import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.equil.EquilPumpPlugin
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.emulator.EquilEmulatorPeripheral
 import app.aaps.pump.equil.emulator.EquilPumpEmulator
@@ -199,7 +199,7 @@ internal class EquilWizardViewModelTest {
         assertThat(sut.errorMessage.value).isNull()
         // workflowSteps is still empty before a workflow is initialized -> index coerced to 0
         assertThat(sut.currentStepIndex.value).isEqualTo(0)
-        assertThat(sut.titleResId.value).isEqualTo(EquilWizardStep.FILL.titleResId)
+        assertThat(sut.title.value).isEqualTo(EquilWizardStep.FILL.title)
     }
 
     @Test
@@ -223,7 +223,7 @@ internal class EquilWizardViewModelTest {
     @Test
     fun `a pump that is not supported is not stopped for a reservoir change`() {
         whenever(equilManager.getResistanceThreshold()).thenReturn(null)
-        whenever(rh.gs(R.string.equil_not_supported)).thenReturn("not supported")
+        doReturn("not supported").whenever(rh).gs(EquilStrings.equil_not_supported)
 
         sut.startChangeInsulin()
         mainDispatcher.scheduler.advanceUntilIdle()
@@ -237,7 +237,7 @@ internal class EquilWizardViewModelTest {
     @Test
     fun `a pump that is not supported is not filled`() {
         whenever(equilManager.getResistanceThreshold()).thenReturn(null)
-        whenever(rh.gs(R.string.equil_not_supported)).thenReturn("not supported")
+        doReturn("not supported").whenever(rh).gs(EquilStrings.equil_not_supported)
 
         sut.startFill()
         mainDispatcher.scheduler.advanceUntilIdle()

@@ -4,7 +4,7 @@ import app.aaps.core.interfaces.alerts.AlertGroup
 import app.aaps.core.interfaces.alerts.AlertOrigin
 import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -95,7 +95,7 @@ class EquilAlertKindTest {
     fun `the text under the title says more than the title, or there is none`() {
         assertNull(EquilAlertKind.alarmOf(4, 2, 2)?.text)
         assertNull(EquilAlertKind.alarmOf(4, 6, 2)?.text)
-        assertEquals(TextRef.AndroidRes(R.string.equil_history_item2), EquilAlertKind.alarmOf(4, 1, 2)?.text)
-        assertEquals(TextRef.AndroidRes(R.string.equil_shutdown_be), EquilAlertKind.alarmOf(4, 6, 1)?.text)
+        assertEquals(EquilStrings.equil_history_item2, EquilAlertKind.alarmOf(4, 1, 2)?.text)
+        assertEquals(EquilStrings.equil_shutdown_be, EquilAlertKind.alarmOf(4, 6, 1)?.text)
     }
 }

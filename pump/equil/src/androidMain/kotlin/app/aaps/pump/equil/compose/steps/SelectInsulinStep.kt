@@ -2,11 +2,12 @@ package app.aaps.pump.equil.compose.steps
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.insulin.SelectInsulin
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.equil.compose.EquilWizardViewModel
 
 @Composable
@@ -20,12 +21,12 @@ internal fun SelectInsulinStep(
 
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.next),
+            text = stringResource(CoreUiStrings.next),
             onClick = { viewModel.moveToNextStep(app.aaps.pump.equil.compose.EquilWizardStep.SELECT_INSULIN) },
             enabled = selectedInsulin != null
         ),
         secondaryButton = WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {

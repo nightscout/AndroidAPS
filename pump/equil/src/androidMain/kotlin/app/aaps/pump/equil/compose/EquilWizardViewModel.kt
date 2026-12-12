@@ -29,6 +29,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.ProfileGateStepHost
 import app.aaps.core.ui.compose.pump.WizardScan
 import app.aaps.core.ui.compose.pump.activateProfileFromGate
@@ -37,7 +38,7 @@ import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilPumpPlugin
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.ble.EquilAdvertisement
 import app.aaps.pump.equil.ble.GattAttributes
 import app.aaps.pump.equil.data.RunMode
@@ -136,8 +137,8 @@ class EquilWizardViewModel(
     private val _currentStepIndex = MutableStateFlow(0)
     val currentStepIndex: StateFlow<Int> = _currentStepIndex.asStateFlow()
 
-    private val _titleResId = MutableStateFlow(R.string.equil_title_assemble)
-    val titleResId: StateFlow<Int> = _titleResId.asStateFlow()
+    private val _title = MutableStateFlow<TextRef>(EquilStrings.equil_title_assemble)
+    val title: StateFlow<TextRef> = _title.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -373,10 +374,10 @@ class EquilWizardViewModel(
         _currentStepIndex.value = index
         // CHANGE_INSULIN workflow uses different title for ASSEMBLE step
         val titleOverride = if (_workflow.value == EquilWorkflow.CHANGE_INSULIN && step == EquilWizardStep.ASSEMBLE)
-            R.string.equil_title_dressing
+            EquilStrings.equil_title_dressing
         else
-            step.titleResId
-        _titleResId.value = titleOverride
+            step.title
+        _title.value = titleOverride
     }
 
     fun handleCancel() {
@@ -497,11 +498,11 @@ class EquilWizardViewModel(
                 pair(deviceName, deviceAddress)
             } else {
                 _scanning.value = false
-                _scanError.value = rh.gs(R.string.equil_not_supported)
+                _scanError.value = rh.gs(EquilStrings.equil_not_supported)
             }
         } else {
             _scanning.value = false
-            _scanError.value = rh.gs(R.string.equil_pair_error)
+            _scanError.value = rh.gs(EquilStrings.equil_pair_error)
             equilManager.setAddress("")
             equilManager.setSerialNumber("")
         }
@@ -519,11 +520,11 @@ class EquilWizardViewModel(
                 pumpSettings(deviceAddress, deviceName)
             } else {
                 _scanning.value = false
-                _scanError.value = rh.gs(R.string.equil_password_error)
+                _scanError.value = rh.gs(EquilStrings.equil_password_error)
             }
         } else {
             _scanning.value = false
-            _scanError.value = rh.gs(R.string.equil_pair_error)
+            _scanError.value = rh.gs(EquilStrings.equil_pair_error)
             equilManager.setAddress("")
             equilManager.setSerialNumber("")
         }
@@ -544,7 +545,7 @@ class EquilWizardViewModel(
             moveStep(EquilWizardStep.FILL)
         } else {
             _scanning.value = false
-            _scanError.value = rh.gs(R.string.equil_pair_error)
+            _scanError.value = rh.gs(EquilStrings.equil_pair_error)
             equilManager.setAddress("")
             equilManager.setSerialNumber("")
         }
@@ -557,7 +558,7 @@ class EquilWizardViewModel(
     fun startFill() {
         // Without the threshold of this pump the fill cannot tell when the reservoir is full
         if (equilManager.getResistanceThreshold() == null) {
-            _errorMessage.value = rh.gs(R.string.equil_not_supported)
+            _errorMessage.value = rh.gs(EquilStrings.equil_not_supported)
             return
         }
         autoFillActive = true
@@ -601,7 +602,7 @@ class EquilWizardViewModel(
                 aapsLogger.warn(LTag.PUMPCOMM, "fillSetStep FAILED at $fillStepCount")
                 autoFillActive = false
                 _autoFilling.value = false
-                _errorMessage.value = rh.gs(R.string.equil_error)
+                _errorMessage.value = rh.gs(EquilStrings.equil_error)
                 return
             }
             fillStepCount += EquilConst.EQUIL_STEP_FILL
@@ -614,7 +615,7 @@ class EquilWizardViewModel(
                 aapsLogger.warn(LTag.PUMPCOMM, "fillReadStatus FAILED at $fillStepCount")
                 autoFillActive = false
                 _autoFilling.value = false
-                _errorMessage.value = rh.gs(R.string.equil_error)
+                _errorMessage.value = rh.gs(EquilStrings.equil_error)
                 return
             }
             if (statusResult.enacted) {
@@ -628,7 +629,7 @@ class EquilWizardViewModel(
                 aapsLogger.error(LTag.PUMPCOMM, "fillReadStatus: MAX STEP EXCEEDED $fillStepCount")
                 autoFillActive = false
                 _autoFilling.value = false
-                _errorMessage.value = rh.gs(R.string.equil_replace_reservoir)
+                _errorMessage.value = rh.gs(EquilStrings.equil_replace_reservoir)
                 return
             }
             // autoFillActive still true, piston not reached, not at max — continue loop
@@ -649,7 +650,7 @@ class EquilWizardViewModel(
             if (r.success) {
                 _airRemovalDone.value = true
             } else {
-                _errorMessage.value = rh.gs(R.string.equil_error)
+                _errorMessage.value = rh.gs(EquilStrings.equil_error)
             }
         }
     }
@@ -690,7 +691,7 @@ class EquilWizardViewModel(
             setProfile()
         } else {
             _isLoading.value = false
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -712,7 +713,7 @@ class EquilWizardViewModel(
             setTime()
         } else {
             _isLoading.value = false
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -727,7 +728,7 @@ class EquilWizardViewModel(
             }
         } else {
             _isLoading.value = false
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -737,7 +738,7 @@ class EquilWizardViewModel(
         if (r.success) {
             moveToStepAfterPriming()
         } else {
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -758,7 +759,7 @@ class EquilWizardViewModel(
             setModel()
         } else {
             _isLoading.value = false
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -769,7 +770,7 @@ class EquilWizardViewModel(
             setLimits()
         } else {
             _isLoading.value = false
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -784,7 +785,7 @@ class EquilWizardViewModel(
             equilManager.setRunMode(RunMode.RUN)
             saveActivation()
         } else {
-            _errorMessage.value = rh.gs(R.string.equil_error)
+            _errorMessage.value = rh.gs(EquilStrings.equil_error)
         }
     }
 
@@ -909,7 +910,7 @@ class EquilWizardViewModel(
         // Checked before the pump is stopped: a pump AAPS does not support keeps running, and the fill that would
         // follow could not tell when the reservoir is full.
         if (equilManager.getResistanceThreshold() == null) {
-            _errorMessage.value = rh.gs(R.string.equil_not_supported)
+            _errorMessage.value = rh.gs(EquilStrings.equil_not_supported)
             return
         }
         _isLoading.value = true
@@ -926,7 +927,7 @@ class EquilWizardViewModel(
                 equilManager.setActivationProgress(ActivationProgress.CANNULA_CHANGE)
                 moveStep(EquilWizardStep.ASSEMBLE)
             } else {
-                _errorMessage.value = rh.gs(R.string.equil_error)
+                _errorMessage.value = rh.gs(EquilStrings.equil_error)
             }
         }
     }
@@ -951,7 +952,7 @@ class EquilWizardViewModel(
                 equilManager.setRunMode(RunMode.STOP)
                 equilPumpPlugin.resetData()
                 equilManager.setActivationProgress(ActivationProgress.CANNULA_CHANGE)
-                _errorMessage.value = rh.gs(R.string.equil_error)
+                _errorMessage.value = rh.gs(EquilStrings.equil_error)
                 moveStep(EquilWizardStep.UNPAIR_CONFIRM)
             }
         }
@@ -964,7 +965,7 @@ class EquilWizardViewModel(
         viewModelScope.launch {
             val r = commandQueue.customCommand(CmdUnPair(name, preferences.get(EquilStringKey.PairPassword), aapsLogger, preferences, equilManager))
             _isLoading.value = false
-            val message = if (!r.success) rh.gs(R.string.equil_removed_anyway) else rh.gs(R.string.equil_device_unpaired)
+            val message = if (!r.success) rh.gs(EquilStrings.equil_removed_anyway) else rh.gs(EquilStrings.equil_device_unpaired)
             equilManager.setSerialNumber("")
             equilManager.setAddress("")
             rxBus.send(EventEquilUnPairChanged())

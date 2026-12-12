@@ -5,7 +5,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.pump.equil.EquilPumpPlugin
-import app.aaps.pump.equil.R
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryPump
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecord
@@ -180,18 +180,18 @@ internal class EquilHistoryViewModelTest {
     }
 
     @Test
-    fun failureStringRes_mapsResolvedResultToStringRes() {
-        assertThat(EquilHistoryViewModel.failureStringRes(ResolvedResult.NOT_FOUNT))
-            .isEqualTo(R.string.equil_command_not_found)
-        assertThat(EquilHistoryViewModel.failureStringRes(ResolvedResult.CONNECT_ERROR))
-            .isEqualTo(R.string.equil_command_connect_error)
-        assertThat(EquilHistoryViewModel.failureStringRes(ResolvedResult.FAILURE))
-            .isEqualTo(R.string.equil_command_connect_no_response)
-        assertThat(EquilHistoryViewModel.failureStringRes(ResolvedResult.SUCCESS))
-            .isEqualTo(R.string.equil_success)
-        assertThat(EquilHistoryViewModel.failureStringRes(ResolvedResult.NONE))
-            .isEqualTo(R.string.equil_none)
-        assertThat(EquilHistoryViewModel.failureStringRes(null))
-            .isEqualTo(R.string.equil_command__unknown)
+    fun failureText_mapsResolvedResultToStringRes() {
+        assertThat(EquilHistoryViewModel.failureText(ResolvedResult.NOT_FOUNT))
+            .isEqualTo(EquilStrings.equil_command_not_found)
+        assertThat(EquilHistoryViewModel.failureText(ResolvedResult.CONNECT_ERROR))
+            .isEqualTo(EquilStrings.equil_command_connect_error)
+        assertThat(EquilHistoryViewModel.failureText(ResolvedResult.FAILURE))
+            .isEqualTo(EquilStrings.equil_command_connect_no_response)
+        assertThat(EquilHistoryViewModel.failureText(ResolvedResult.SUCCESS))
+            .isEqualTo(EquilStrings.equil_success)
+        assertThat(EquilHistoryViewModel.failureText(ResolvedResult.NONE))
+            .isEqualTo(EquilStrings.equil_none)
+        assertThat(EquilHistoryViewModel.failureText(null))
+            .isEqualTo(EquilStrings.equil_command__unknown)
     }
 }

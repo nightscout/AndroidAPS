@@ -1,15 +1,16 @@
 package app.aaps.pump.equil.driver.definition
 
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.pump.equil.R
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.equil.EquilStrings
 
-enum class EquilHistoryEntryGroup(val resourceId: Int) {
+enum class EquilHistoryEntryGroup(val text: TextRef) {
 
-    All(R.string.equil_history_group_all),
-    Pair(R.string.equil_history_group_pair),
-    Bolus(R.string.equil_history_group_bolus),
-    Basal(R.string.equil_history_group_basal),
-    Configuration(R.string.equil_history_group_configuration),
+    All(EquilStrings.equil_history_group_all),
+    Pair(EquilStrings.equil_history_group_pair),
+    Bolus(EquilStrings.equil_history_group_bolus),
+    Basal(EquilStrings.equil_history_group_basal),
+    Configuration(EquilStrings.equil_history_group_configuration),
     ;
 
     var translated: String? = null
@@ -26,7 +27,7 @@ enum class EquilHistoryEntryGroup(val resourceId: Int) {
         fun getTranslatedList(rh: ResourceHelper): List<EquilHistoryEntryGroup> {
             if (translatedList.isEmpty()) {
                 for (pumpHistoryEntryGroup in entries) {
-                    pumpHistoryEntryGroup.translated = rh.gs(pumpHistoryEntryGroup.resourceId)
+                    pumpHistoryEntryGroup.translated = rh.gs(pumpHistoryEntryGroup.text)
                     translatedList.add(pumpHistoryEntryGroup)
                 }
             }
