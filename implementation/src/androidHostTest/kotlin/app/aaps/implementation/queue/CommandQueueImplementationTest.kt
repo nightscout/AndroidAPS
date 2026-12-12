@@ -252,6 +252,36 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     }
 
     /**
+     * A driver that throws an Error, not an Exception (Combo does when it has no pump). The command was never completed,
+     * so its caller waited for ever: the loop with its lock held, until the app restarted (#5724).
+     */
+    @Test
+    fun `a command whose driver throws an Error fails instead of waiting for ever`() = runTest {
+        testPumpPlugin.duringBolus = { throw Error("There is no currently acquired pump") }
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, TestCommandExecutionPlatform(), notificationManager
+        )
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 8000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.success).isFalse()
+        assertThat(commandQueue.performing()).isNull()
+    }
+
+    /**
      * A pump that is neither connected nor connecting is asked to connect, and then the command runs. A Medtronic
      * after a failed tune-up reports this now: it reported connecting, so the queue only waited until it timed out
      * and never asked it to connect, and nothing tuned again (#3253).
