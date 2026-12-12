@@ -269,7 +269,6 @@
     <string name="isf_short">معامل حساسية الأنسولين (ISF)</string>
     <string name="canceling_tbr_failed">فشل إلغاء المعدل القاعدي المؤقت</string>
     <string name="canceling_eb_failed">فشل إلغاء الجرعة الممتدة</string>
-    <string name="virtualpump_uploadstatus_title">رفع حالة المضخة إلى NS أو Tidepool</string>
     <string name="iob_label">الأنسولين النشط (IOB)</string>
     <string name="loopstatus_targets">الأهداف:</string>
     <string name="loopstatus_OAPS_result">نتيجة OAPS:</string>
