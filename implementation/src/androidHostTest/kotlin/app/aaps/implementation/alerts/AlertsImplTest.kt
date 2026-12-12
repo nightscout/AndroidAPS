@@ -25,6 +25,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
+import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.SystemNotificationPlatform
@@ -1330,6 +1331,59 @@ class AlertsImplTest : TestBase() {
 
         assertThat(sut.active.value).isEmpty()
         assertThat(answers).isEqualTo(0)
+    }
+
+    /**
+     * The button pressed in the notification list, as `NotificationBottomSheet` does it: the action, and then the card
+     * is taken away. The action waits, so the card goes while it runs, as with the real timer. Taken as the answer, the
+     * card going away ran onAnswered, so "+5 min" could stop the timer it had just moved (2026-12-12).
+     */
+    private fun pressInNotificationList() {
+        val card = card()
+        card.actions.single().action()
+        notificationManager.dismiss(NotificationHandle(card.instanceKey))
+    }
+
+    @Test
+    fun `an event action pressed in the notification list does not run its answer`() {
+        var answers = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(
+                key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT,
+                action = AlertAction(TextRef.Literal("+5 min")) { answer.await() }, onAnswered = { answers++ }
+            )
+        )
+
+        pressInNotificationList()
+        scope.runCurrent()
+        answer.complete(true)
+        scope.runCurrent()
+
+        assertThat(answers).isEqualTo(0)
+        assertThat(sut.active.value).isEmpty()
+    }
+
+    @Test
+    fun `an event action pressed in the notification list that fails brings its card back`() {
+        var answers = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(
+                key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT,
+                action = AlertAction(TextRef.Literal("+5 min")) { answer.await() }, onAnswered = { answers++ }
+            )
+        )
+
+        pressInNotificationList()
+        scope.runCurrent()
+        answer.complete(false)
+        scope.runCurrent()
+
+        assertThat(answers).isEqualTo(0)
+        assertThat(sut.active.value.map { it.key }).containsExactly("eat-reminder")
+        // Still ringing: the user still has to eat
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
     }
 
     /** A pump's alert is silenced while its step runs: the pump takes its time, and the driver resolves it. */

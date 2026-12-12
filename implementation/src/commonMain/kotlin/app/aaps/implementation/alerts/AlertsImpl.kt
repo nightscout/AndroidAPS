@@ -513,7 +513,8 @@ class AlertsImpl(
      * its own time to confirm; the driver resolves it when that happens. A [AlertLifetime.EVENT] is not silenced,
      * because its action *is* the answer: "+5 min" on the "time to eat" timer moves the timer and ends the alarm
      * itself, and when it fails the alarm has to go on ringing - the user still has to eat. So an event is resolved
-     * when its action succeeds, and left exactly as it was when it does not.
+     * when its action succeeds, and left exactly as it was when it does not. The notification list takes the card away
+     * with the press. That is not the user's answer, and the card comes back when the action fails.
      *
      * A press while the action of this alert runs does nothing. A pump takes some seconds, and a second start is
      * refused by the command queue, which looked like a failure of the first one (seen on a real pod, 2026-12-11).
@@ -551,8 +552,14 @@ class AlertsImpl(
             }
             aapsLogger.debug(LTag.PUMP, "Pump alert action ${alert.source}/${alert.key} done=$done")
             when {
-                !done                                             ->
+                !done                                             -> {
+                    lock.withLock {
+                        // An event whose card the notification list took away with the press: the card comes back,
+                        // so the alarm goes on as it was before the press
+                        if (alert.lifetime == AlertLifetime.EVENT && entries[source to key] === entry && entry.card == null) showCard(entry, ring = false)
+                    }
                     rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.pump_alert_action_failed), EventShowSnackbar.Type.Error))
+                }
 
                 alert.lifetime == AlertLifetime.EVENT -> resolve(source, key)
             }
@@ -903,6 +910,12 @@ class AlertsImpl(
             entry.card = null
             val alert = entry.alert
             when {
+                // Its own button was pressed and its action runs. The notification list takes the card away with the
+                // press, but the action is the answer, not this. Taken as the answer, it also ran onAnswered, and "+5 min"
+                // in the list could stop the "time to eat" timer that it had just moved (2026-12-12). [act] ends the
+                // alert when the action succeeds, and shows the card again when it fails.
+                alert.lifetime == AlertLifetime.EVENT && entry.acting        -> Unit
+
                 // The user answered it, however they did it, and an event is over once it is answered.
                 alert.lifetime == AlertLifetime.EVENT                      -> {
                     aapsLogger.debug(LTag.PUMP, "Alert card removed, and it was the answer: ${alert.source}/${alert.key}")
