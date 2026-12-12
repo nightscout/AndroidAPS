@@ -161,7 +161,8 @@ abstract class CentralBleConnection(
                 if (result.failure.kind in CANNOT_CONNECT_NOW) {
                     if (stop != null) stop.await(SLEEP_WHEN_FAILING_TO_CONNECT_MS, TimeUnit.MILLISECONDS) else Thread.sleep(SLEEP_WHEN_FAILING_TO_CONNECT_MS)
                 }
-                throw FailedToConnectException("${device.value}: ${result.failure}")
+                // The user reads this message, so it has the address only, as with the old link. The failure is logged above.
+                throw FailedToConnectException(device.value)
             }
         }
     }
