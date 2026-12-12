@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">Tillat fjernkommandoer via SMS</string>
     <string name="pref_title_sms_report_pump_unreachable">Rapporter utilgjengelig pumpe via SMS</string>
     <string name="pref_summary_sms_report_pump_unreachable">Send SMS-varsling når pumpen blir utilgjengelig.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">Last opp pumpestatus til NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">NS-alarmer</string>
     <string name="pref_title_ns_notifications_from_announcements">NS-kunngjøringer</string>
