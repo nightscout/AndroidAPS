@@ -204,8 +204,8 @@ Known exceptions in drivers that are in the tree now:
 - **Every driver but Diaconn G8, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
   G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
   they move next.
-- **Every driver but Carelevo, the Dana drivers and Diaconn G8, A1-A10 and T4:** they still raise alarms on their own.
-  They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
+  own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
   next reworked.
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
@@ -232,6 +232,12 @@ Known exceptions in drivers that are in the tree now:
   says it stopped or the grade is critical (`DiaconnAlertKind.effectOf`).
 - **Diaconn G8, R14:** run on the emulator (`DiaconnUiTest.aPumpAlarmIsAnsweredOrMuted`); a real G8 sends a report
   only when its reservoir or battery is low or the insulin is blocked. Not checked on a real G8 yet.
+- **Equil, A4 and A5 for the pump log alarms:** the alarms come from the pump log, and each record is read once. The
+  pump does not say which alarms it still holds and has no command to clear one, so a log alarm is an event the user's
+  answer ends, with no action. One that is still open when the app restarts does not come back. The battery and
+  reservoir levels are conditions and keep their time over a restart.
+- **Equil, R14:** run on the emulator (`EquilUiTest.aPumpAlarmIsAnsweredOrMuted`); no alarm that does no harm could be
+  made on the desk Equil. Not checked with a real Equil alarm yet.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real

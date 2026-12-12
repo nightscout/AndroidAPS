@@ -2,6 +2,8 @@ package app.aaps.pump.equil.manager
 
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.pump.equil.alerts.EquilAlerts
+import app.aaps.pump.equil.alerts.RecordingAlerts
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.database.EquilHistoryPump
@@ -53,7 +55,7 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
         whenever(preferences.get(EquilStringKey.Password)).thenReturn("0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF")
         equilManager = EquilManager(
             aapsLogger, rxBus, preferences, rh, pumpSync, equilBLE, equilHistoryRecordDao, equilHistoryPumpDao,
-            pumpEnactResultProvider, dateUtil, ch, bolusProgressData, CoroutineScope(UnconfinedTestDispatcher())
+            pumpEnactResultProvider, dateUtil, ch, bolusProgressData, EquilAlerts(RecordingAlerts(), preferences, rh, dateUtil, aapsLogger), CoroutineScope(UnconfinedTestDispatcher())
         )
         equilManager.clearPodState()
         equilManager.setSerialNumber("A0B1BD")

@@ -2,21 +2,17 @@ package app.aaps.pump.equil
 
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.objects.constraints.ConstraintObject
+import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
-import app.aaps.pump.equil.keys.EquilBooleanKey
-import app.aaps.pump.equil.keys.EquilBooleanPreferenceKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdBasalGet
 import app.aaps.pump.equil.manager.customCommands.CmdCancelStaleTempBasal
@@ -35,13 +31,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
-import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -52,6 +48,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var protectionCheck: ProtectionCheck
     @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var equilAlerts: EquilAlerts
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
 
@@ -67,91 +64,60 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, context,
-                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, blePreCheck, config
+                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, blePreCheck, config, equilAlerts
             )
     }
 
-    // --- low insulin / low battery alarms (#3837) ---
+    // --- low reservoir and low battery: the levels the pump sent go to EquilAlerts (#3837) ---
 
-    private val alarmFlags = mutableMapOf<EquilBooleanKey, Boolean>()
-    private val pumpState = EquilManager.EquilState().apply { runMode = RunMode.RUN }
+    private val pumpState = EquilManager.EquilState()
 
-    /** playAlarm runs on every pump data update; flags are kept in a map like real preferences. */
-    private fun prepareAlarms(insulin: Int, battery: Int? = 100) {
+    private fun prepareLevels(insulin: Int, battery: Int? = 100, runMode: RunMode = RunMode.RUN, activated: Boolean = true) {
         pumpState.currentInsulin = insulin
         pumpState.battery = battery
+        pumpState.runMode = runMode
         whenever(equilManager.equilState).thenReturn(pumpState)
-        whenever(equilManager.isActivationCompleted()).thenReturn(true)
-        whenever(preferences.get(EquilBooleanPreferenceKey.EquilAlarmInsulin)).thenReturn(true)
-        whenever(preferences.get(EquilBooleanPreferenceKey.EquilAlarmBattery)).thenReturn(true)
-        whenever(preferences.get(any<EquilBooleanKey>())).thenAnswer { alarmFlags[it.arguments[0]] ?: false }
-        doAnswer { alarmFlags[it.arguments[0] as EquilBooleanKey] = it.arguments[1] as Boolean; null }
-            .whenever(preferences).put(any<EquilBooleanKey>(), any<Boolean>())
-    }
-
-    private fun alarmsPosted(id: NotificationId): Int =
-        Mockito.mockingDetails(notificationManager).invocations.count { it.method.name == "post" && it.arguments[0] == id }
-
-    @Test
-    fun `2 U alarm sounds once, not again on every pump update`() {
-        prepareAlarms(insulin = 2)
-
-        repeat(5) { equilPumpPlugin.playAlarm() }
-
-        // It used to be posted again with sound on every update, so it could not be snoozed.
-        assertEquals(1, alarmsPosted(NotificationId.EQUIL_ALARM_INSULIN))
+        whenever(equilManager.getSerialNumber()).thenReturn("A0B1BD")
+        whenever(equilManager.isActivationCompleted()).thenReturn(activated)
     }
 
     @Test
-    fun `each low insulin level alarms once while the reservoir goes down`() {
-        for (insulin in listOf(10, 9, 5, 4, 2, 1, 0, 0)) {
-            prepareAlarms(insulin)
-            equilPumpPlugin.playAlarm()
-        }
+    fun `the levels the pump sent go to the alerts`() {
+        prepareLevels(insulin = 2, battery = 8)
 
-        // 10 U, 5 U, 2 U and empty: one alarm each.
-        assertEquals(4, alarmsPosted(NotificationId.EQUIL_ALARM_INSULIN))
+        equilPumpPlugin.checkLevels()
+
+        verify(equilAlerts).battery(8, "A0B1BD")
+        verify(equilAlerts).reservoir(2, true, "A0B1BD")
     }
 
     @Test
-    fun `battery under 5 percent alarms once`() {
-        prepareAlarms(insulin = 100, battery = 4)
+    fun `an unknown battery level after a reservoir change is no low battery`() {
+        prepareLevels(insulin = 100, battery = null)
 
-        repeat(3) { equilPumpPlugin.playAlarm() }
+        equilPumpPlugin.checkLevels()
 
-        assertEquals(1, alarmsPosted(NotificationId.EQUIL_LOW_BATTERY))
+        verify(equilAlerts, never()).battery(any(), any())
     }
 
-    /** It was posted IMPORTANT, a level that does not play the sound, so the more urgent battery alarm was silent. */
+    /** During a reservoir change the level says nothing: no new step, only one reached before. */
     @Test
-    fun `battery under 5 percent rings as urgent as at 10 percent`() {
-        prepareAlarms(insulin = 100, battery = 4)
+    fun `the reservoir of a pump that gives no insulin is no new step`() {
+        prepareLevels(insulin = 0, runMode = RunMode.STOP)
+        equilPumpPlugin.checkLevels()
+        prepareLevels(insulin = 0, activated = false)
+        equilPumpPlugin.checkLevels()
 
-        equilPumpPlugin.playAlarm()
-
-        val post = Mockito.mockingDetails(notificationManager).invocations.single { it.method.name == "post" && it.arguments[0] == NotificationId.EQUIL_LOW_BATTERY }
-        assertEquals(NotificationLevel.URGENT, post.arguments[2])
-        assertEquals(AlarmSound.ALARM, post.arguments.firstOrNull { it is AlarmSound })
-    }
-
-    @Test
-    fun `an unknown battery level after a reservoir change does not alarm`() {
-        prepareAlarms(insulin = 100, battery = null)
-
-        equilPumpPlugin.playAlarm()
-
-        assertEquals(0, alarmsPosted(NotificationId.EQUIL_LOW_BATTERY))
+        verify(equilAlerts, times(2)).reservoir(0, false, "A0B1BD")
     }
 
     @Test
-    fun `a reservoir change arms the alarms again`() {
-        prepareAlarms(insulin = 2)
-        equilPumpPlugin.playAlarm()
-
+    fun `a reservoir change ends the levels, an unpair removes the pump's alerts`() {
         equilPumpPlugin.resetData()
-        equilPumpPlugin.playAlarm()
+        verify(equilAlerts).reservoirChanged()
 
-        assertEquals(2, alarmsPosted(NotificationId.EQUIL_ALARM_INSULIN))
+        equilPumpPlugin.clearData()
+        verify(equilAlerts).pumpRemoved()
     }
 
     // --- cancel the stale temp basal after a resume (#3830, #4486) ---

@@ -20,6 +20,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilSupport
@@ -39,7 +40,9 @@ import app.aaps.pump.equil.database.ResolvedResult
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BluetoothConnectionState
-import app.aaps.pump.equil.events.EventEquilAlarm
+import app.aaps.pump.equil.alerts.EquilAlertKind
+import app.aaps.pump.equil.alerts.EquilAlerts
+import app.aaps.pump.equil.alerts.PumpLogAlarm
 import app.aaps.pump.equil.events.EventEquilDataChanged
 import app.aaps.pump.equil.events.EventEquilInsulinChanged
 import app.aaps.pump.equil.events.EventEquilModeChanged
@@ -99,6 +102,7 @@ class EquilManager(
     private val dateUtil: DateUtil,
     private val ch: ConcentrationHelper,
     private val bolusProgressData: BolusProgressData,
+    private val equilAlerts: EquilAlerts,
     @ApplicationScope private val appScope: CoroutineScope
 ) {
 
@@ -139,9 +143,6 @@ class EquilManager(
         }
         equilBLE.init(this)
     }
-
-    fun getEquilError(port: Int, type: Int, level: Int): String =
-        PumpEvent.getErrorString(rh, port, type, level)
 
     fun closeBleAuto() {
         equilBLE.closeBleAuto()
@@ -546,10 +547,12 @@ class EquilManager(
         result.bolusDelivered = given
         pumpSync.syncBolusWithPumpId(bolusTime, PumpInsulin(given), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolusTime))
-        val text = rh.gs(R.string.equil_bolus_stopped, ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
+        val textRef = TextRef.AndroidRes(R.string.equil_bolus_stopped).withArgs(ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
+        val text = rh.gs(textRef)
         // The progress dialog is still open and said "delivered successfully" at 100 %.
         bolusProgressData.updateProgress((given / requested * 100).toInt(), TextRef.Literal(text), PumpInsulin(given))
-        rxBus.send(EventEquilAlarm(text))
+        // Information only: the cause of the stop is a pump log alarm of its own, which rings.
+        equilAlerts.bolusCorrected(textRef)
         // Not given in full: so the bolus alarm of AAPS rings too, as for any bolus the pump did not give.
         result.success = false
         result.comment = text
@@ -588,10 +591,10 @@ class EquilManager(
         }
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolus.recordTime))
         val requested = ch.insulinAmountString(PumpInsulin(bolus.requested))
-        val text = if (given == 0.0) rh.gs(R.string.equil_bolus_not_given, requested)
-        else rh.gs(R.string.equil_bolus_stopped, ch.insulinAmountString(PumpInsulin(given)), requested)
+        val text = if (given == 0.0) TextRef.AndroidRes(R.string.equil_bolus_not_given).withArgs(requested)
+        else TextRef.AndroidRes(R.string.equil_bolus_stopped).withArgs(ch.insulinAmountString(PumpInsulin(given)), requested)
         // Information, not an alarm: the pump did less than AAPS counted, never more.
-        rxBus.send(EventEquilAlarm(text, sound = false))
+        equilAlerts.bolusCorrected(text)
     }
 
     fun stopBolus(bolusProfile: BolusProfile): PumpEnactResult {
@@ -1157,10 +1160,10 @@ class EquilManager(
         val eventTime = calendar.timeInMillis
         uncertainBolus?.onLogEntry(index, port, type, level, largeRate, eventTime)
         uncertainExtended?.onLogEntry(index, port, type, largeRate, eventTime)
-        val errorTips = getEquilError(port, type, level)
-        if (errorTips.isNotEmpty()) raiseAlarm(errorTips, eventTime)
+        val alarm = EquilAlertKind.alarmOf(port, type, level)
+        if (alarm != null) raiseAlarm(alarm, eventTime)
         syncDeliveryStoppedGap(port, type, level, rate, eventTime)
-        recordInCareportal(port, type, level, errorTips, eventTime)
+        recordInCareportal(port, type, level, alarm, eventTime)
         rxBus.send(EventEquilDataChanged())
     }
 
@@ -1169,27 +1172,28 @@ class EquilManager(
      * The advertisement is caught only some of the time, and it showed the same alarm again on every
      * connection (#5077). An alarm that is only read late does not sound as if it had just happened.
      */
-    private fun raiseAlarm(text: String, eventTime: Long) {
+    private fun raiseAlarm(alarm: PumpLogAlarm, eventTime: Long) {
         val record = EquilHistoryRecord(EquilHistoryRecord.EventType.EQUIL_ALARM, eventTime, getSerialNumber())
         record.resolvedAt = System.currentTimeMillis()
         record.resolvedStatus = ResolvedResult.SUCCESS
-        record.note = text
+        record.note = rh.gs(alarm.textRes)
         equilHistoryRecordDao.insert(record)
-        val recent = dateUtil.now() - eventTime < T.mins(ALARM_SOUND_MAX_AGE_MINUTES).msecs()
-        rxBus.send(EventEquilAlarm(text, sound = recent))
+        equilAlerts.pumpLog(alarm, eventTime)
     }
 
     /**
      * Pump alarms and events that stop delivery are also written to the careportal as an announcement,
-     * at the pump's own time, so the user can see later when and why the pump stopped (#4132). Battery
-     * empty is not an alarm (the pump is dead then), but it is recorded. Reading the same record again
+     * at the pump's own time, so the user can see later when and why the pump stopped (#4132). An alarm
+     * that rings is written there by `Alerts` already, so here only what does not ring: an alarm read
+     * late, and battery empty, which is no alarm (the pump is dead then). Reading the same record again
      * does not create a second entry: the event is only inserted if none exists at that time.
      */
-    private fun recordInCareportal(port: Int, type: Int, level: Int, errorTips: String, eventTime: Long) {
-        val note = errorTips.ifEmpty {
-            if (PumpEvent.stopsDelivery(port, type, level)) PumpEvent.getEventStringRes(port, type, level)?.let { rh.gs(it) } ?: "" else ""
-        }
-        if (note.isEmpty()) return
+    private fun recordInCareportal(port: Int, type: Int, level: Int, alarm: PumpLogAlarm?, eventTime: Long) {
+        if (alarm != null && !equilAlerts.isLate(eventTime)) return
+        val textRes = alarm?.textRes
+            ?: PumpEvent.getEventStringRes(port, type, level)?.takeIf { PumpEvent.stopsDelivery(port, type, level) }
+            ?: return
+        val note = rh.gs(textRes)
         val serial = getSerialNumber()
         launchPumpSync {
             pumpSync.insertTherapyEventIfNewWithTimestamp(eventTime, TE.Type.ANNOUNCEMENT, note, null, PumpType.EQUIL, serial)
@@ -1280,9 +1284,6 @@ class EquilManager(
     }
 
     companion object {
-
-        /** A pump alarm read later than this after it happened is shown without sound. */
-        const val ALARM_SOUND_MAX_AGE_MINUTES = 30L
 
         /** A stored record the pump logged less than this ago is a real one, see `lastRecordReadPastTheNewest`. */
         private const val REAL_RECORD_MAX_AGE_HOURS = 24L

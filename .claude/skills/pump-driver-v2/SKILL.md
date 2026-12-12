@@ -94,6 +94,16 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for
   the queue after it (`awaitQueueIdle`): a pump that writes its profile after the pairing keeps the link up meanwhile,
   the Diaconn G8 for 30 s, and `readStatusOnNewLink` waits for the link to close.
+- `Alerts` writes the careportal note of every alert that is not INFO (on the master, when "Create announcements from
+  errors" is on). A driver that wrote its own note for a pump alarm writes it now only for what does not ring, or the
+  same record is written twice. Equil writes its own only for an alarm read late (INFO) and for "battery empty", which
+  is no alarm (`EquilManager.recordInCareportal`).
+- An alarm from the pump log takes the pump's time as `raisedAt`. A pump clock set in whole seconds, with records in
+  whole seconds, is up to 2 s behind the phone, so the shared alarm scenarios allow that (`PUMP_CLOCK_BEHIND_MS`).
+- A level the pump sends (battery, reservoir) with several steps is one condition per kind, with the step in its key:
+  a lower step ends the one before and is a new occurrence, which rings. A higher reading before the reservoir change
+  is noise and keeps the step (`EquilAlerts.level`). A driver setting that turned such an alarm off goes: the kind is
+  protected, and the user's choice is in the alert settings.
 
 ## Step 2: emulator
 
