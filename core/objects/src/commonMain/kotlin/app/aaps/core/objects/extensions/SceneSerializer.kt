@@ -107,7 +107,9 @@ private fun List<SceneAction>.toJsonArray(): JsonArray =
                     when (action) {
                         is SceneAction.TempTarget      -> {
                             put("type", "temp_target")
-                            put("reason", action.reason.text)
+                            // Not read any more: a scene's temp target is always Custom. Still written, so an older
+                            // app that reads this scene (export, client) gets the same JSON as before.
+                            put("reason", TT.Reason.CUSTOM.text)
                             put("targetMgdl", action.targetMgdl)
                         }
 
@@ -143,8 +145,8 @@ private fun JsonArray.toSceneActions(): List<SceneAction> {
     return mapNotNull { element ->
         val obj = element.jsonObject
         when (obj.lenientStringOrNull("type")) {
+            // The "reason" of an older scene is ignored: the scene sets a Custom temp target (see SceneAction.TempTarget).
             "temp_target"    -> SceneAction.TempTarget(
-                reason = TT.Reason.fromString(obj.lenientString("reason")),
                 // No default: an unreadable target must not silently become 0 mg/dl.
                 targetMgdl = obj.lenientDoubleOrNull("targetMgdl") ?: error("temp target without targetMgdl")
             )
