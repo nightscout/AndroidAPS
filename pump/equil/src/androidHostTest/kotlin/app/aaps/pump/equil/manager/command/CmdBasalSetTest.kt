@@ -7,7 +7,8 @@ import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
 import app.aaps.pump.equil.keys.EquilBooleanKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.shared.tests.TestBaseWithProfile
-import org.joda.time.Duration
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -33,8 +34,8 @@ class CmdBasalSetTest : TestBaseWithProfile() {
         // Create a simple basal schedule
         val entries = listOf(
             BasalScheduleEntry(1.0, Duration.ZERO),
-            BasalScheduleEntry(1.5, Duration.standardHours(6)),
-            BasalScheduleEntry(0.8, Duration.standardHours(12))
+            BasalScheduleEntry(1.5, 6.hours),
+            BasalScheduleEntry(0.8, 12.hours)
         )
         basalSchedule = BasalSchedule(entries)
 
@@ -127,9 +128,9 @@ class CmdBasalSetTest : TestBaseWithProfile() {
     fun `getFirstData should handle multiple basal entries`() {
         val entries = listOf(
             BasalScheduleEntry(1.0, Duration.ZERO),
-            BasalScheduleEntry(1.5, Duration.standardHours(6)),
-            BasalScheduleEntry(0.8, Duration.standardHours(12)),
-            BasalScheduleEntry(2.0, Duration.standardHours(18))
+            BasalScheduleEntry(1.5, 6.hours),
+            BasalScheduleEntry(0.8, 12.hours),
+            BasalScheduleEntry(2.0, 18.hours)
         )
         val schedule = BasalSchedule(entries)
         val cmd = CmdBasalSet(schedule, profile, aapsLogger, preferences, equilManager)

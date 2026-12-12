@@ -1,6 +1,7 @@
 plugins {
     id("kmp-android-library")
     alias(libs.plugins.ksp)
+    id("kotlinx-serialization")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     // Metro builds this module's classes into the graph.
@@ -42,7 +43,6 @@ kotlin {
         }
         androidMain {
             dependencies {
-                implementation(libs.com.google.code.gson)
                 // The animations of the pair wizard (GIF).
                 implementation(libs.com.github.bumptech.glide.compose)
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
@@ -63,6 +63,8 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
                 // The profiles of TestBaseWithProfile are read from JSON, which the Android stub would give as null.
                 implementation(libs.org.json.android)
+                // The reference for the JSON the driver saves: Gson wrote it before.
+                implementation(libs.com.google.code.gson)
                 runtimeOnly(libs.org.junit.platform.launcher)
             }
         }

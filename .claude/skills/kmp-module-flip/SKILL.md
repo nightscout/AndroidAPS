@@ -547,7 +547,19 @@ accepted unseen). What those tests found is worth knowing before the next move:
   (`CarelevoStoredJsonGoldenTest`). Two reads differ, and both are better: a missing field takes the
   Kotlin default (Gson gave 0 or null, also in a non-null field), and an enum name the build does not
   know throws, where Gson gave null - give such an enum a serializer that falls back to an "unknown"
-  entry, or one bad entry makes the whole stored list unreadable.
+  entry, or one bad entry makes the whole stored list unreadable. For an enum field that has a default,
+  `coerceInputValues = true` gives the default for an unknown name.
+- **On Android, Gson writes the fields in alphabetical order.** ART gives the declared fields sorted by
+  name. kotlinx writes them in the order of declaration. The keys and the values are the same, so the
+  golden test compares the parsed JSON, not the text (`EquilStateJsonTest` in `:pump:equil`). Take the
+  samples from a phone log, not from a JVM test: on the JVM, Gson writes the order of declaration.
+- **Gson writes a joda type that has no adapter as its private fields.** A joda `Duration` is
+  `{"iMillis":3600000}`. Read and write it with a serializer of a private class with that one field
+  (`JodaDurationSerializer` in `:pump:equil`), so an update reads the state the old build saved.
+- **One unreadable part makes the whole saved state unreadable**, in Gson and in kotlinx. For a pump
+  state that means "not paired" after an update. Give each nested record a serializer that reads it as
+  null when it fails (`OrNullSerializer` in `:pump:equil`). A check in the class's `init` runs in kotlinx
+  (Gson skipped the constructor), so a stored value that breaks the check is read as null too.
 - **`java.time.LocalDateTime` maths is clock maths.** `plusDays`, `plusHours` and
   `ChronoUnit.MINUTES.between` ignore clock changes. In kotlinx-datetime keep that in the move by doing
   the sum on the date, or through `TimeZone.UTC`, not with a `TimeZone` that has summer time. Pin it

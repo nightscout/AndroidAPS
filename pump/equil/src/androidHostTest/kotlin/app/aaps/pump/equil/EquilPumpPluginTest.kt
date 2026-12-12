@@ -18,11 +18,16 @@ import app.aaps.pump.equil.manager.command.CmdBasalGet
 import app.aaps.pump.equil.manager.command.CmdTimeSet
 import app.aaps.pump.equil.manager.customCommands.CmdCancelStaleTempBasal
 import app.aaps.shared.tests.TestBaseWithProfile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import org.joda.time.DateTime
-import org.joda.time.Duration
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -220,39 +225,28 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `BASAL_STEP_DURATION should be 30 minutes`() {
-        val basal_step_duration = Duration.standardMinutes(30)
-        assertEquals(30, basal_step_duration.standardMinutes)
+    fun `timeOfDay is the wall clock time from midnight`() {
+        assertEquals((12.hours + 30.minutes).inWholeMilliseconds, EquilPumpPlugin.timeOfDay(millisAt(2024, 1, 1, 12, 30, 0), PRAGUE).inWholeMilliseconds)
     }
 
     @Test
-    fun `toDuration should convert DateTime to Duration correctly`() {
-        val dateTime = DateTime(2024, 1, 1, 12, 30, 0)
-        val duration = EquilPumpPlugin.toDuration(dateTime)
-
-        assertNotNull(duration)
-        // 12:30:00 = 12*60*60*1000 + 30*60*1000 = 45000000 ms
-        assertEquals(45000000L, duration.millis)
+    fun `timeOfDay at midnight is zero`() {
+        assertEquals(Duration.ZERO, EquilPumpPlugin.timeOfDay(millisAt(2024, 1, 1, 0, 0, 0), PRAGUE))
     }
 
     @Test
-    fun `toDuration at midnight should return zero duration`() {
-        val dateTime = DateTime(2024, 1, 1, 0, 0, 0)
-        val duration = EquilPumpPlugin.toDuration(dateTime)
-
-        assertEquals(0L, duration.millis)
+    fun `timeOfDay does not depend on the date`() {
+        assertEquals(EquilPumpPlugin.timeOfDay(millisAt(2024, 1, 1, 15, 45, 30), PRAGUE), EquilPumpPlugin.timeOfDay(millisAt(2025, 12, 31, 15, 45, 30), PRAGUE))
     }
 
     @Test
-    fun `toDuration should only consider time of day`() {
-        val dateTime1 = DateTime(2024, 1, 1, 15, 45, 30)
-        val dateTime2 = DateTime(2025, 12, 31, 15, 45, 30)
-
-        val duration1 = EquilPumpPlugin.toDuration(dateTime1)
-        val duration2 = EquilPumpPlugin.toDuration(dateTime2)
-
-        // Same time of day should give same duration regardless of date
-        assertEquals(duration1.millis, duration2.millis)
+    fun `timeOfDay follows the clock on the days it changes`() {
+        // 2026-03-29 the clock goes from 02:00 to 03:00; one hour after 01:30 is 03:30
+        assertEquals(3.hours + 30.minutes, EquilPumpPlugin.timeOfDay(millisAt(2026, 3, 29, 1, 30, 0) + 1.hours.inWholeMilliseconds, PRAGUE))
+        // 2026-10-25 the clock goes from 03:00 back to 02:00, so 02:30 comes twice
+        val first = millisAt(2026, 10, 25, 2, 30, 0)
+        assertEquals(2.hours + 30.minutes, EquilPumpPlugin.timeOfDay(first, PRAGUE))
+        assertEquals(2.hours + 30.minutes, EquilPumpPlugin.timeOfDay(first + 1.hours.inWholeMilliseconds, PRAGUE))
     }
 
     @Test
@@ -288,30 +282,10 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `toDuration should handle hour boundaries`() {
-        val dateTime = DateTime(2024, 1, 1, 1, 0, 0)
-        val duration = EquilPumpPlugin.toDuration(dateTime)
-
-        // 1:00:00 = 1*60*60*1000 = 3600000 ms
-        assertEquals(3600000L, duration.millis)
-    }
-
-    @Test
-    fun `toDuration should handle seconds`() {
-        val dateTime = DateTime(2024, 1, 1, 0, 0, 30)
-        val duration = EquilPumpPlugin.toDuration(dateTime)
-
-        // 0:00:30 = 30*1000 = 30000 ms
-        assertEquals(30000L, duration.millis)
-    }
-
-    @Test
-    fun `toDuration at end of day should return correct duration`() {
-        val dateTime = DateTime(2024, 1, 1, 23, 59, 59)
-        val duration = EquilPumpPlugin.toDuration(dateTime)
-
-        // 23:59:59 = 23*60*60*1000 + 59*60*1000 + 59*1000 = 86399000 ms
-        assertEquals(86399000L, duration.millis)
+    fun `timeOfDay counts hours and seconds`() {
+        assertEquals(1.hours, EquilPumpPlugin.timeOfDay(millisAt(2024, 1, 1, 1, 0, 0), PRAGUE))
+        assertEquals(30.seconds, EquilPumpPlugin.timeOfDay(millisAt(2024, 1, 1, 0, 0, 30), PRAGUE))
+        assertEquals(23.hours + 59.minutes + 59.seconds, EquilPumpPlugin.timeOfDay(millisAt(2024, 1, 1, 23, 59, 59), PRAGUE))
     }
 
     @Test
@@ -329,7 +303,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `the delivered basal is what the pump reported after the set`() {
         activatedPump(EquilManager.EquilState().apply {
-            basalSchedule = BasalSchedule(List(24) { BasalScheduleEntry(0.79, Duration.standardHours(it.toLong())) })
+            basalSchedule = BasalSchedule(List(24) { BasalScheduleEntry(0.79, it.hours) })
             reportedBasal = List(24) { 0.7875 }
         })
 
@@ -343,7 +317,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `without a report the delivered basal is the schedule as it was sent`() {
         activatedPump(EquilManager.EquilState().apply {
-            basalSchedule = BasalSchedule(List(24) { BasalScheduleEntry(if (it < 6) 0.79 else 1.0, Duration.standardHours(it.toLong())) })
+            basalSchedule = BasalSchedule(List(24) { BasalScheduleEntry(if (it < 6) 0.79 else 1.0, it.hours) })
         })
 
         val delivered = equilPumpPlugin.deliveredBasal()!!
@@ -357,7 +331,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     fun `the base basal is the delivered rate of this hour`() {
         activatedPump(EquilManager.EquilState().apply {
             runMode = RunMode.RUN
-            basalSchedule = BasalSchedule(List(24) { BasalScheduleEntry(0.79, Duration.standardHours(it.toLong())) })
+            basalSchedule = BasalSchedule(List(24) { BasalScheduleEntry(0.79, it.hours) })
             reportedBasal = List(24) { 0.7875 }
         })
 
@@ -461,5 +435,14 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         assertTrue(equilPumpPlugin.pumpDescription.isRefillingCapable)
         assertFalse(equilPumpPlugin.pumpDescription.isBatteryReplaceable)
         assertTrue(equilPumpPlugin.pumpDescription.isPatchPump)
+    }
+
+    private companion object {
+
+        val PRAGUE = TimeZone.of("Europe/Prague")
+
+        /** The first instant of this wall clock time in Prague. */
+        fun millisAt(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Long =
+            LocalDateTime(year, month, day, hour, minute, second).toInstant(PRAGUE).toEpochMilliseconds()
     }
 }

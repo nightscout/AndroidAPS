@@ -7,6 +7,7 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.di.PumpDriver
@@ -70,6 +71,10 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -80,10 +85,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.joda.time.DateTime
-import org.joda.time.Duration
 import kotlin.math.max
 import dev.zacsweers.metro.IntKey as MetroIntKey
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
@@ -300,7 +305,7 @@ class EquilPumpPlugin(
         val state = equilManager.equilState ?: return null
         state.reportedBasal?.let { rates -> return rates.mapIndexed { hour, rate -> Profile.ProfileValue(hour * SECONDS_PER_HOUR, rate) } }
         val schedule = state.basalSchedule ?: return null
-        return schedule.getEntries().map { Profile.ProfileValue(it.startTime.standardSeconds.toInt(), CmdBasalSet.deliveredRate(it.rate)) }
+        return schedule.getEntries().map { Profile.ProfileValue(it.startTime.inWholeSeconds.toInt(), CmdBasalSet.deliveredRate(it.rate)) }
     }
 
     override val lastDataTime: StateFlow<Long> = equilManager.lastConnectionFlow
@@ -311,8 +316,8 @@ class EquilPumpPlugin(
     override val baseBasalRate: PumpRate
         get() {
             if (isSuspended()) return PumpRate(0.0)
-            val now = toDuration(DateTime.now())
-            val delivered = deliveredBasal()?.lastOrNull { it.timeAsSeconds <= now.standardSeconds }?.value
+            val now = timeOfDay(Clock.System.now().toEpochMilliseconds())
+            val delivered = deliveredBasal()?.lastOrNull { it.timeAsSeconds <= now.inWholeSeconds }?.value
             return PumpRate(delivered ?: equilManager.equilState?.basalSchedule?.rateAt(now) ?: 0.0)
         }
 
@@ -350,9 +355,9 @@ class EquilPumpPlugin(
         tbrType: TemporaryBasalType
     ): PumpEnactResult {
         aapsLogger.debug(LTag.PUMPCOMM, "setTempBasalAbsolute=====$absoluteRate====$durationInMinutes===$enforceNew")
-        if (durationInMinutes <= 0 || durationInMinutes % BASAL_STEP_DURATION.standardMinutes != 0L) {
+        if (durationInMinutes <= 0 || durationInMinutes % BASAL_STEP_DURATION.inWholeMinutes != 0L) {
             return pumpEnactResultProvider().success(false)
-                .comment(rh.gs(EquilStrings.equil_error_set_temp_basal_failed_validation, BASAL_STEP_DURATION.standardMinutes))
+                .comment(rh.gs(EquilStrings.equil_error_set_temp_basal_failed_validation, BASAL_STEP_DURATION.inWholeMinutes))
         }
         val mode = equilManager.equilState?.runMode
         if (mode !== RunMode.RUN) {
@@ -518,13 +523,15 @@ class EquilPumpPlugin(
 
     companion object {
 
-        private val BASAL_STEP_DURATION: Duration = Duration.standardMinutes(30)
+        private val BASAL_STEP_DURATION: Duration = 30.minutes
         private const val SECONDS_PER_HOUR = 3600
 
         /** Longer than the queue keeps an idle link (5 s) plus the time the pump keeps it (about 9.5 s). */
         private const val UNCERTAIN_BOLUS_READ_DELAY_MS = 20_000L
         private const val UNCERTAIN_BOLUS_READS = 5
-        fun toDuration(dateTime: DateTime): Duration = Duration(dateTime.toLocalTime().millisOfDay.toLong())
+        /** The local wall clock time of [millis] in [zone], from midnight. */
+        fun timeOfDay(millis: Long, zone: TimeZone = SystemTimeZone.current()): Duration =
+            Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).time.toMillisecondOfDay().milliseconds
     }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(

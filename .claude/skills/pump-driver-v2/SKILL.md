@@ -43,7 +43,10 @@ driver has moved, remove it from "Drivers still on version 1" at the end.
 - **An update must keep the user's pairing.** Users update the app and do not pair again. Every step except the
   wizard's must work with the keys, the bond and the device id that the old build stored. Install over the old build
   and test before you pair again. Dana's keys were stored with Android's Base64, which ends them with a line break,
-  and the Kotlin decoder refuses that until it is trimmed (`BLEComm.decodeStoredKey`).
+  and the Kotlin decoder refuses that until it is trimmed (`BLEComm.decodeStoredKey`). Equil keeps its
+  pairing in a state that Gson saved, with joda fields in it. The move to kotlinx reads it
+  (`EquilStateJsonTest`, with states from a phone log). Then the real phone must show the pump as paired
+  after the update, and after one more app start, which reads the state that kotlinx saved.
 - No driver change is pushed before its real-pump test. The full gate runs before each push.
 
 ## Order of work

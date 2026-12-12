@@ -32,6 +32,7 @@ import app.aaps.pump.equil.ble.EquilAdvertisement
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.data.RunMode
+import app.aaps.pump.equil.database.BolusRecordOrNull
 import app.aaps.pump.equil.database.BolusType
 import app.aaps.pump.equil.database.EquilBasalValuesRecord
 import app.aaps.pump.equil.database.EquilBolusRecord
@@ -41,8 +42,10 @@ import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.database.EquilTempBasalRecord
 import app.aaps.pump.equil.database.ResolvedResult
+import app.aaps.pump.equil.database.TempBasalRecordOrNull
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
+import app.aaps.pump.equil.driver.definition.BasalScheduleOrNull
 import app.aaps.pump.equil.driver.definition.BluetoothConnectionState
 import app.aaps.pump.equil.alerts.EquilAlertKind
 import app.aaps.pump.equil.alerts.EquilAlerts
@@ -64,12 +67,6 @@ import app.aaps.pump.equil.manager.command.CmdRunningModeGet
 import app.aaps.pump.equil.manager.command.CmdTempBasalGet
 import app.aaps.pump.equil.manager.command.CmdTempBasalSet
 import app.aaps.pump.equil.manager.command.PumpEvent
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonDeserializer
-import com.google.gson.JsonElement
-import com.google.gson.JsonPrimitive
-import com.google.gson.JsonSerializer
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -82,10 +79,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
 import org.apache.commons.lang3.StringUtils
-import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
-import org.joda.time.format.ISODateTimeFormat
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -111,7 +107,6 @@ class EquilManager(
     @ApplicationScope private val appScope: CoroutineScope
 ) {
 
-    private val gsonInstance: Gson = createGson()
     private val runModeSyncMutex = Mutex()
     var equilState: EquilState? = null
         private set
@@ -811,7 +806,7 @@ class EquilManager(
         } else {
             aapsLogger.info(LTag.PUMP, "loadPodState: serialized Pod state was provided: $storedPodState")
             try {
-                gsonInstance.fromJson(storedPodState, EquilState::class.java) ?: EquilState()
+                equilStateJson.decodeFromString(EquilState.serializer(), storedPodState)
             } catch (ex: Exception) {
                 aapsLogger.error(LTag.PUMP, "loadPodState: could not deserialize PodState: $storedPodState", ex)
                 EquilState()
@@ -837,7 +832,7 @@ class EquilManager(
     fun hasPodState(): Boolean = equilState != null // 0x0=discarded
 
     fun storePodState() {
-        val podState = gsonInstance.toJson(this.equilState)
+        val podState = equilStateJson.encodeToString(EquilState.serializer().nullable, this.equilState)
         aapsLogger.debug(LTag.PUMP, "storePodState: storing podState: $podState")
         storePodState(podState)
     }
@@ -855,7 +850,7 @@ class EquilManager(
             // The log of another pump says nothing about it.
             uncertainBolus = null
             podStateLoaded = true
-            val podState = gsonInstance.toJson(equilState)
+            val podState = equilStateJson.encodeToString(EquilState.serializer().nullable, equilState)
             aapsLogger.debug(LTag.PUMP, "storePodState: storing podState: $podState")
             storePodState(podState)
             syncOverviewFlows()
@@ -1051,6 +1046,8 @@ class EquilManager(
         storePodState()
     }
 
+    /** The pump state, saved as JSON in `EquilStringKey.State` (`equilStateJson`). */
+    @Serializable
     class EquilState {
 
         var activationProgress: ActivationProgress? = null
@@ -1062,7 +1059,9 @@ class EquilManager(
         var currentInsulin = 0
         var startInsulin = 0
         var battery: Int? = null
+        @Serializable(with = TempBasalRecordOrNull::class)
         var tempBasal: EquilTempBasalRecord? = null
+        @Serializable(with = BolusRecordOrNull::class)
         var bolusRecord: EquilBolusRecord? = null
         var runMode: RunMode? = null
 
@@ -1073,6 +1072,7 @@ class EquilManager(
 
         var bluetoothConnectionState: BluetoothConnectionState? = BluetoothConnectionState.DISCONNECTED
         var startHistoryIndex = 0
+        @Serializable(with = BasalScheduleOrNull::class)
         var basalSchedule: BasalSchedule? = null
 
         /** The hourly rates the pump reported for [basalSchedule] after it was set, see CmdBasalGet. null when not read. */
@@ -1337,15 +1337,5 @@ class EquilManager(
          * of a real pump was up to 14 s old (2026-12-12, firmware 5.4).
          */
         private const val CLOCK_SET_LAG_MS = 30_000L
-
-        private fun createGson(): Gson {
-            val gsonBuilder = GsonBuilder()
-                .registerTypeAdapter(DateTime::class.java, JsonSerializer { dateTime: DateTime?, _, _ -> JsonPrimitive(ISODateTimeFormat.dateTime().print(dateTime)) })
-                .registerTypeAdapter(DateTime::class.java, JsonDeserializer { json: JsonElement?, _, _ -> ISODateTimeFormat.dateTime().parseDateTime(json!!.asString) })
-                .registerTypeAdapter(DateTimeZone::class.java, JsonSerializer { timeZone: DateTimeZone?, _, _ -> JsonPrimitive(timeZone!!.id) })
-                .registerTypeAdapter(DateTimeZone::class.java, JsonDeserializer { json: JsonElement?, _, _ -> DateTimeZone.forID(json!!.asString) })
-
-            return gsonBuilder.create()
-        }
     }
 }
