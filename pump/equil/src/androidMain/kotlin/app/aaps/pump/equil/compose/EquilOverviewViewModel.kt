@@ -41,6 +41,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -90,10 +91,10 @@ class EquilOverviewViewModel(
 
     init {
         rxBus.toFlow(EventEquilDataChanged::class)
-            .onEach { _refreshTrigger.value = System.currentTimeMillis() }
+            .onEach { _refreshTrigger.value = Clock.System.now().toEpochMilliseconds() }
             .launchIn(viewModelScope)
         rxBus.toFlow(EventEquilModeChanged::class)
-            .onEach { _refreshTrigger.value = System.currentTimeMillis() }
+            .onEach { _refreshTrigger.value = Clock.System.now().toEpochMilliseconds() }
             .launchIn(viewModelScope)
     }
 
@@ -280,7 +281,7 @@ class EquilOverviewViewModel(
             aapsLogger.debug(LTag.PUMPCOMM, "toggleMode result: ${r.success}")
             if (r.success) {
                 equilManager.setRunMode(targetMode)
-                _refreshTrigger.value = System.currentTimeMillis()
+                _refreshTrigger.value = Clock.System.now().toEpochMilliseconds()
             }
         }
     }

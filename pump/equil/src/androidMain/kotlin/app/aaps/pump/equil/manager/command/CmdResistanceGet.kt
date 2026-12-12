@@ -3,18 +3,18 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdResistanceGet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     init {
         port = "1515"
@@ -44,21 +44,18 @@ class CmdResistanceGet(
             // the read fails and the fill stops.
             aapsLogger.error(LTag.PUMPCOMM, "CmdResistanceGet: resistance=$value, no threshold, the pump is not supported")
             enacted = false
-            synchronized(this) {
-                failed = true
-                notify()
-            }
+            failed = true
+            wake()
             return
         }
-        cmdSuccess = true
         enacted = value >= resistanceThreshold
         aapsLogger.debug(
             LTag.PUMPCOMM,
             "CmdResistanceGet: resistance=$value, threshold=$resistanceThreshold, enacted=$enacted (pin ${if (enacted) "REACHED" else "NOT reached"} piston)"
         )
-        synchronized(this) {
-            notify()
-        }
+        // Last, after enacted: the wait for the answer ends as soon as it sees the flag.
+        cmdSuccess = true
+        wake()
     }
 
     override fun decodeConfirm(): EquilResponse? {

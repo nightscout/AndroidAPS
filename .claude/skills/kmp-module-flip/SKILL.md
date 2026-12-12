@@ -444,6 +444,16 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
 - `Object.wait`/`notifyAll` on a counter becomes a `MutableStateFlow` and, in a suspend function,
   `withTimeoutOrNull(ms) { flow.first { it == 0 } }`. A callback that waited this way becomes a `suspend` function type;
   a lambda given to it needs no change.
+- A command that sets its answer and calls `notify` in one `synchronized(this)` block gets a `wake()` where `notify` was,
+  and the waiter waits for a counter that `wake()` raises (`BaseCmd.awaitAnswer` in `:pump:equil`). The monitor made
+  all the fields of the block one step for the waiter. Without it, a waiter that comes late sees the done flag at once,
+  so set the done flag **last**. `CmdPair` set `cmdSuccess` before `enacted = false`, and a late waiter would have
+  taken a wrong password for a success.
+- A `Handler` with delayed messages becomes a small interface (`LinkTimers` in `:pump:equil`) with a coroutine version
+  that keeps what the handler did: several messages of one kind can wait, a remove cancels all of that kind, and they
+  run one at a time (`limitedParallelism(1)`). A test that mocked the handler gets a fake of the interface.
+- Each `@Synchronized` method of one class shares one `AapsLock`, because they all locked the same object. An import
+  helper that puts the new import after the last import puts it above `package` in a file with no imports.
 - Each `synchronized(x)` gets its own `AapsLock`, never one on an object that is also saved or replaced.
 - `AtomicInteger` becomes `kotlin.concurrent.atomics.AtomicInt` (`@OptIn(ExperimentalAtomicApi::class)`);
   `incrementAndFetch` is an extension function and needs its own import.

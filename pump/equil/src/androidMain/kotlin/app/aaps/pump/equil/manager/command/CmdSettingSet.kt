@@ -3,11 +3,11 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdSettingSet(
     maxBolus: Double,
@@ -15,7 +15,7 @@ class CmdSettingSet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     var lowAlarm: Double = 0.0
     var bolusThresholdStep: Int = EquilConst.EQUIL_BOLUS_THRESHOLD_STEP
@@ -59,10 +59,8 @@ class CmdSettingSet(
     }
 
     override fun decodeConfirmData(data: ByteArray) {
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     override fun isPairStep(): Boolean = true

@@ -72,6 +72,8 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -278,7 +280,7 @@ class EquilWizardViewModel(
 
         viewModelScope.launch {
             _siteRotationEntries.value = persistenceLayer.getTherapyEventDataFromTime(
-                System.currentTimeMillis() - T.days(45).msecs(), false
+                Clock.System.now().toEpochMilliseconds() - T.days(45).msecs(), false
             ).filter { it.type == TE.Type.CANNULA_CHANGE || it.type == TE.Type.SENSOR_CHANGE }
 
             // PS lookup is async; resolve it before building the page list so PROFILE_GATE
@@ -325,7 +327,7 @@ class EquilWizardViewModel(
         val iCfg = insulinManager.insulins.firstOrNull() ?: return
         viewModelScope.launch {
             // A refused switch says why and keeps the gate on screen.
-            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, Sources.Equil, System.currentTimeMillis()))
+            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, Sources.Equil, Clock.System.now().toEpochMilliseconds()))
                 moveToNextStep(EquilWizardStep.PROFILE_GATE)
             else aapsLogger.error(LTag.PUMP, "ProfileGate: createProfileSwitch failed for $name")
         }
@@ -573,13 +575,13 @@ class EquilWizardViewModel(
     }
 
     fun finishFill() {
-        val time = System.currentTimeMillis()
+        val time = Clock.System.now().toEpochMilliseconds()
         val record = EquilHistoryRecord(
             id = time,
             type = EquilHistoryRecord.EventType.FILL,
             timestamp = time,
             serialNumber = equilPumpPlugin.serialNumber(),
-            resolvedAt = System.currentTimeMillis(),
+            resolvedAt = Clock.System.now().toEpochMilliseconds(),
             resolvedStatus = ResolvedResult.SUCCESS
         )
         // Was posted to the pump plugin's Handler. viewModelScope ties the write to the wizard that
@@ -788,7 +790,7 @@ class EquilWizardViewModel(
     }
 
     private suspend fun saveActivation() {
-        activationTimestamp = System.currentTimeMillis()
+        activationTimestamp = Clock.System.now().toEpochMilliseconds()
         executeInsulinProfileSwitch()
         if (_workflow.value == EquilWorkflow.PAIR) {
             pumpSync.connectNewPump()
@@ -826,7 +828,7 @@ class EquilWizardViewModel(
                 type = EquilHistoryRecord.EventType.INSERT_CANNULA,
                 timestamp = time,
                 serialNumber = equilPumpPlugin.serialNumber(),
-                resolvedAt = System.currentTimeMillis(),
+                resolvedAt = Clock.System.now().toEpochMilliseconds(),
                 resolvedStatus = ResolvedResult.SUCCESS
             )
             // Was posted to the pump plugin's Handler. viewModelScope ties the write to the wizard that
@@ -836,7 +838,7 @@ class EquilWizardViewModel(
                 equilHistoryRecordDao.insert(record)
             }
         }
-        equilManager.setLastDataTime(System.currentTimeMillis())
+        equilManager.setLastDataTime(Clock.System.now().toEpochMilliseconds())
         equilManager.setActivationProgress(ActivationProgress.COMPLETED)
         _events.emit(EquilWizardEvent.Finish)
     }

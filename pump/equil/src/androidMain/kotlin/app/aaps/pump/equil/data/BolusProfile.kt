@@ -1,5 +1,7 @@
 package app.aaps.pump.equil.data
 
+import kotlin.concurrent.Volatile
+
 /** The running bolus, shared by the bolus command and the stop, which runs on another thread. */
 class BolusProfile {
 

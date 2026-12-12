@@ -3,16 +3,16 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdDevicesGet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     init {
         port = "0000"
@@ -43,10 +43,8 @@ class CmdDevicesGet(
                 Utils.bytesToHex(data) + "=====" + value + "===" + firmwareVersion
         )
         equilManager.setFirmwareVersion(firmwareVersion)
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType = EquilHistoryRecord.EventType.READ_DEVICES

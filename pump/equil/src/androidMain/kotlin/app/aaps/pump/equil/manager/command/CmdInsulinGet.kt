@@ -2,16 +2,16 @@ package app.aaps.pump.equil.manager.command
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdInsulinGet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     init {
         this.port = "0505"
@@ -38,10 +38,8 @@ class CmdInsulinGet(
         val insulin = data[6].toInt() and 0xff
         equilManager.setStartInsulin(insulin)
         equilManager.setCurrentInsulin(insulin)
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType? = null

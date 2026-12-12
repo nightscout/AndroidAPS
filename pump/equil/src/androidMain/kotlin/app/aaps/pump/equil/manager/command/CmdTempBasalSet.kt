@@ -3,17 +3,17 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdTempBasalSet(
     var insulin: Double, var duration: Int,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     var step: Int = 0
     var pumpTime: Int
@@ -49,10 +49,8 @@ class CmdTempBasalSet(
     override fun decodeConfirmData(data: ByteArray) {
         // val index = data[4].toInt()
         // val status = data[6].toInt() and 0xff
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType? =

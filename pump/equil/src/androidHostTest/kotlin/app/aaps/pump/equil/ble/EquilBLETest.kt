@@ -1,6 +1,5 @@
 package app.aaps.pump.equil.ble
 
-import android.os.Handler
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleResult
@@ -24,6 +23,7 @@ import app.aaps.pump.equil.manager.command.BaseCmd
 import app.aaps.pump.equil.manager.command.CmdRunningModeGet
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -53,9 +53,16 @@ class EquilBLETest : TestBase() {
     private val pump = TestPump()
     private val central = EmulatedBleCentral().also { it.add(pump) }
 
-    /** Runs what the driver posts at once, as its handler thread would after the wait. Its time limits do nothing. */
-    private val handler: Handler = mock<Handler>().also { handler ->
-        whenever(handler.postDelayed(any(), any())).thenAnswer { (it.arguments[0] as Runnable).run(); true }
+    /** Runs the delayed connect at once, as the timers would after the wait. The time limits are only written down. */
+    private val timers = object : LinkTimers {
+        val posted = CopyOnWriteArrayList<Pair<Int, Long>>()
+
+        override fun post(kind: Int, delayMs: Long, action: () -> Unit) {
+            posted += kind to delayMs
+            if (kind == EquilBLE.CONNECT_DELAY_WHAT) action()
+        }
+
+        override fun remove(kind: Int) {}
     }
 
     private lateinit var equilBLE: EquilBLE
@@ -64,7 +71,7 @@ class EquilBLETest : TestBase() {
     fun setUp() {
         whenever(equilManager.equilState).thenReturn(equilState)
         equilBLE = EquilBLE(aapsLogger, central, rxBus)
-        equilBLE.handler = handler
+        equilBLE.timers = timers
         equilBLE.init(equilManager)
     }
 
@@ -373,7 +380,7 @@ class EquilBLETest : TestBase() {
     fun theAdvertisementScanForAKnownPumpIsStoppedAfterAWhile() {
         equilBLE.connect("test")
 
-        verify(handler).sendEmptyMessageDelayed(EquilBLE.TIME_OUT_WHAT, EquilConst.EQUIL_ADVERT_SCAN_TIME_OUT)
+        assertThat(timers.posted).contains(EquilBLE.TIME_OUT_WHAT to EquilConst.EQUIL_ADVERT_SCAN_TIME_OUT)
     }
 
     /** A status read finds the pump by its advertisement, and connects to the pump it found. */
@@ -384,7 +391,7 @@ class EquilBLETest : TestBase() {
         equilBLE.writeCmd(mock<CmdRunningModeGet>())
 
         waitFor("the connect") { "connect" in pump.events }
-        verify(handler, never()).sendEmptyMessageDelayed(eq(EquilBLE.TIME_OUT_WHAT), any())
+        assertThat(timers.posted.map { it.first }).doesNotContain(EquilBLE.TIME_OUT_WHAT)
     }
 
     private fun advertisement() = Advertisement(

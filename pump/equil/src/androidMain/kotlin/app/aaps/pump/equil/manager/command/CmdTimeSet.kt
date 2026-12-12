@@ -2,17 +2,17 @@ package app.aaps.pump.equil.manager.command
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
 import java.util.Calendar
+import kotlin.time.Clock
 
 class CmdTimeSet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     init {
         port = "0505"
@@ -51,11 +51,9 @@ class CmdTimeSet(
     }
 
     override fun decodeConfirmData(data: ByteArray) {
-        equilManager.clockWasSet(System.currentTimeMillis())
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        equilManager.clockWasSet(Clock.System.now().toEpochMilliseconds())
+        cmdSuccess = true
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType = EquilHistoryRecord.EventType.SET_TIME

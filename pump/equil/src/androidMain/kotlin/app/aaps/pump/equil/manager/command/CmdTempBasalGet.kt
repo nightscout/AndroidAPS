@@ -3,16 +3,16 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdTempBasalGet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     var time = 0
     private var step = 0
@@ -40,10 +40,8 @@ class CmdTempBasalGet(
         time = Utils.bytes2Int(byteArrayOf(data[10], data[11], data[12], data[13]))
         aapsLogger.debug(LTag.PUMPCOMM, "CmdTempBasalGet===$step====$time")
         //        Utils.by
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType? = null

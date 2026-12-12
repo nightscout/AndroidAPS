@@ -4,6 +4,7 @@ import app.aaps.pump.equil.manager.UncertainBolus.Companion.ADVERTISEMENT_FRESH_
 import app.aaps.pump.equil.manager.UncertainBolus.Companion.PORT_STATUS
 import app.aaps.pump.equil.manager.UncertainBolus.Companion.TYPE_STATUS
 import app.aaps.pump.equil.manager.UncertainBolus.Companion.isAfter
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 
 /**

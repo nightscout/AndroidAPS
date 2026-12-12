@@ -3,7 +3,6 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notifyAll
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.keys.EquilStringKey
 import app.aaps.pump.equil.manager.AESUtil
@@ -11,6 +10,7 @@ import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
 import java.security.MessageDigest
+import kotlin.time.Clock
 
 class CmdPair(
     name: String,
@@ -19,7 +19,7 @@ class CmdPair(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseCmd(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseCmd(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     var sn: String?
 
@@ -116,11 +116,9 @@ class CmdPair(
         aapsLogger.debug(LTag.PUMPCOMM, "decrypted====$pwd1")
         aapsLogger.debug(LTag.PUMPCOMM, "decrypted====$pwd2")
         if (ERROR_PWD == pwd1 && ERROR_PWD == pwd2) {
-            synchronized(this) {
-                cmdSuccess = true
-                enacted = false
-                notifyAll()
-            }
+            enacted = false
+            cmdSuccess = true
+            wake()
             return null
         }
 
@@ -135,10 +133,8 @@ class CmdPair(
     }
 
     override fun decodeConfirm(): EquilResponse? {
-        synchronized(this) {
-            cmdSuccess = true
-            notifyAll()
-        }
+        cmdSuccess = true
+        wake()
         return null
     }
 

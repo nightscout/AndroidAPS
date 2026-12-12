@@ -3,20 +3,20 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
 import java.security.MessageDigest
+import kotlin.time.Clock
 
 class CmdUnPair(
     name: String, val password: String,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseCmd(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseCmd(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     var sn: String?
     var randomPassword: ByteArray? = null
@@ -124,10 +124,8 @@ class CmdUnPair(
     override fun decodeConfirm(): EquilResponse? {
         //val equilCmdModel = decodeModel()
         //val content = AESUtil.decrypt(equilCmdModel, Utils.hexStringToBytes(runPwd))
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
         return null
     }
 

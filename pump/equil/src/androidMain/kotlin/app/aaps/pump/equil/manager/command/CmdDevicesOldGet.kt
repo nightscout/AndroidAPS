@@ -3,7 +3,6 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilCmdModel
@@ -11,13 +10,14 @@ import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
 import java.util.Locale
+import kotlin.time.Clock
 
 class CmdDevicesOldGet(
     var address: String,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     /** "major.minor", null until the pump has answered. */
     private var firmwareVersion: String? = null
@@ -108,10 +108,8 @@ class CmdDevicesOldGet(
         equilManager.setFirmwareVersion(fv)
         aapsLogger.debug(LTag.PUMPCOMM, "CmdDevicesOldGet====" + Utils.bytesToHex(data) + "========" + fv)
         reqModel.ciphertext = Utils.bytesToHex(getNextData())
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
         return responseCmd(reqModel, "0000" + reqModel.code)
     }
 
@@ -147,10 +145,8 @@ class CmdDevicesOldGet(
         firmwareVersion = fv
         equilManager.setFirmwareVersion(fv)
         aapsLogger.debug(LTag.PUMPCOMM, "CmdDevicesOldGet====" + Utils.bytesToHex(data) + "=====" + value + "===" + fv)
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     /** Whether AAPS supports the pump with [serialNumber] and the firmware it reported, see [EquilSupport]. */

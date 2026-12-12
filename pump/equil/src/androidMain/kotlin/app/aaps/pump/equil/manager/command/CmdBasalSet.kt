@@ -4,13 +4,13 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notifyAll
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.keys.EquilBooleanKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
 import java.math.BigDecimal
+import kotlin.time.Clock
 
 class CmdBasalSet(
     var basalSchedule: BasalSchedule,
@@ -18,7 +18,7 @@ class CmdBasalSet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     override fun getFirstData(): ByteArray {
         val indexByte = Utils.intToBytes(pumpReqIndex)
@@ -54,11 +54,9 @@ class CmdBasalSet(
     }
 
     override fun decodeConfirmData(data: ByteArray) {
-        synchronized(this) {
-            preferences.put(EquilBooleanKey.BasalSet, true)
-            cmdSuccess = true
-            notifyAll()
-        }
+        preferences.put(EquilBooleanKey.BasalSet, true)
+        cmdSuccess = true
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType {

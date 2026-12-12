@@ -1,8 +1,7 @@
 package app.aaps.pump.equil.ble
 
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Message
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.Advertisement
@@ -21,7 +20,6 @@ import app.aaps.core.interfaces.pump.ble.Subscription
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
-import app.aaps.core.utils.notifyAll
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.database.ResolvedResult
 import app.aaps.pump.equil.di.EquilCentral
@@ -38,6 +36,8 @@ import app.aaps.pump.equil.manager.command.CmdRunningModeGet
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -78,7 +78,6 @@ class EquilBLE(
     var isConnected = false
     var connecting = false
     private var connectInitiated = false
-    private var connectRunnable: Runnable? = null
     var macAddress: String? = null
     /**
      * An error in a link or scan job is logged, not thrown at the app: the job's `finally` has reset the connection by
@@ -90,7 +89,7 @@ class EquilBLE(
     private var scanJob: Job? = null
 
     /** For [linkJob], [lastLinkJob] and [out]. */
-    private val linkLock = Any()
+    private val linkLock = AapsLock()
 
     /** The job that connects and runs the link of now (see [runLink]), null while there is none. */
     @Volatile private var linkJob: Job? = null
@@ -204,7 +203,7 @@ class EquilBLE(
 
     /** The link of [job] is up: what is written from now on goes out on it. False when a newer connection has started. */
     private fun linkUp(job: Job?, packets: Channel<ByteArray>): Boolean {
-        synchronized(linkLock) {
+        linkLock.withLock {
             if (linkJob !== job) return false
             out = packets
         }
@@ -212,11 +211,11 @@ class EquilBLE(
         connecting = false
         isConnected = true
         equilManager?.equilState?.bluetoothConnectionState = BluetoothConnectionState.CONNECTED
-        handler.removeMessages(TIME_OUT_CONNECT_WHAT)
+        timers.remove(TIME_OUT_CONNECT_WHAT)
         // Link up: stop the parallel advert-harvest scan (the pump stops advertising once connected; if it
         // already caught an advert it stopped itself in the scan collector).
         stopScan()
-        synchronized(notifyLock) {
+        notifyLock.withLock {
             // New link: notifications not yet enabled. Block command dispatch until onNotificationsOn.
             notificationEnabled = false
             dispatchedCmd = null
@@ -227,7 +226,7 @@ class EquilBLE(
 
     private fun onNotificationsOn() {
         aapsLogger.debug(LTag.PUMPBTCOMM, "Notifications on")
-        synchronized(notifyLock) {
+        notifyLock.withLock {
             notificationEnabled = true
             // Notifications are now live: send the pending command (queue-opened or the one that opened
             // this link). Null-safe + send-once via dispatchedCmd, so it can't double-send with writeCmd().
@@ -241,7 +240,7 @@ class EquilBLE(
      * [disconnect] ended, or an older one, has nothing more to reset.
      */
     private fun linkEnded(job: Job?) {
-        synchronized(linkLock) {
+        linkLock.withLock {
             if (linkJob !== job) return
             linkJob = null
             out = null
@@ -257,7 +256,7 @@ class EquilBLE(
      * a delayed connect can run while [stop] runs.
      */
     private fun startLink(address: String) {
-        synchronized(linkLock) {
+        linkLock.withLock {
             if (stopped) {
                 aapsLogger.debug(LTag.PUMPBTCOMM, "Driver stopped: no new link")
                 return
@@ -280,7 +279,7 @@ class EquilBLE(
 
     /** Ends the link of now, or a connect still running. [runLink] closes the link. */
     private fun closeLink() {
-        synchronized(linkLock) {
+        linkLock.withLock {
             val job = linkJob
             linkJob = null
             out = null
@@ -326,36 +325,38 @@ class EquilBLE(
 
     private fun bleConnectErrorForResult() {
         baseCmd?.let { baseCmd ->
-            synchronized(baseCmd) {
-                baseCmd.cmdSuccess = false
-                baseCmd.failed = true
-                baseCmd.notifyAll()
+            baseCmd.cmdSuccess = false
+            baseCmd.failed = true
+            baseCmd.wake()
+        }
+    }
+
+    fun ready() {
+        cmdLock.withLock {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "ready: ===$baseCmd")
+            dataList = ArrayList()
+            baseCmd?.let { baseCmd ->
+                equilResponse = baseCmd.getEquilResponse()
+                indexData = 0
+                writeData()
             }
         }
     }
 
-    @Synchronized fun ready() {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "ready: ===$baseCmd")
-        dataList = ArrayList()
-        baseCmd?.let { baseCmd ->
-            equilResponse = baseCmd.getEquilResponse()
-            indexData = 0
-            writeData()
-        }
-    }
-
-    @Synchronized private fun nextCmd2() {
-        dataList = ArrayList()
-        aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== ${baseCmd?.isEnd}====")
-        baseCmd?.let { baseCmd ->
-            equilResponse = baseCmd.getNextEquilResponse()
-            aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== $baseCmd===${equilResponse?.send?.joinToString { Utils.bytesToHex(it) }}")
-            if ((equilResponse?.send?.size ?: 0) == 0) {
-                aapsLogger.debug(LTag.PUMPBTCOMM, "equilResponse is null")
-                return
+    private fun nextCmd2() {
+        cmdLock.withLock {
+            dataList = ArrayList()
+            aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== ${baseCmd?.isEnd}====")
+            baseCmd?.let { baseCmd ->
+                equilResponse = baseCmd.getNextEquilResponse()
+                aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== $baseCmd===${equilResponse?.send?.joinToString { Utils.bytesToHex(it) }}")
+                if ((equilResponse?.send?.size ?: 0) == 0) {
+                    aapsLogger.debug(LTag.PUMPBTCOMM, "equilResponse is null")
+                    return
+                }
+                indexData = 0
+                writeData()
             }
-            indexData = 0
-            writeData()
         }
     }
 
@@ -364,8 +365,7 @@ class EquilBLE(
         connecting = false
         connectInitiated = false
         // Cancel any pending delayed connect so a stale runnable can't open a link after teardown.
-        connectRunnable?.let { handler.removeCallbacks(it) }
-        connectRunnable = null
+        timers.remove(CONNECT_DELAY_WHAT)
         stopScan() // cancel any in-flight advert-harvest scan (hybrid connect); also clears startTrue
         autoScan = false
         equilManager?.equilState?.bluetoothConnectionState = BluetoothConnectionState.DISCONNECTED
@@ -373,7 +373,7 @@ class EquilBLE(
         closeLink()
         baseCmd = null
         preCmd = null
-        synchronized(notifyLock) {
+        notifyLock.withLock {
             notificationEnabled = false
             dispatchedCmd = null
         }
@@ -402,16 +402,17 @@ class EquilBLE(
         if (connectInitiated || stopped) return
         connectInitiated = true
         // UNVERIFIED whether the pump needs the 500 ms: version 1 waited so before each connect.
-        val runnable = Runnable {
+        timers.post(CONNECT_DELAY_WHAT, 500) {
             aapsLogger.debug(LTag.PUMPCOMM, "connectEquil======")
             startLink(address)
         }
-        connectRunnable = runnable
-        handler.postDelayed(runnable, 500)
     }
 
     private var baseCmd: BaseCmd? = null
     private var preCmd: BaseCmd? = null
+
+    /** Guards the packets of the command of now: ready, nextCmd2, writeData, decode and writeConf. Reentrant. */
+    private val cmdLock = AapsLock()
 
     // Notification-readiness gate for the current link. `isConnected` flips true when the link is up, BEFORE the
     // notifications are on. A command whose first packet went out in that window got no answer: the pump's replies
@@ -419,7 +420,7 @@ class EquilBLE(
     // (bolus, tempBasal and profile/CmdSettingSet all hit this through different writeCmd branches). Fix: never send
     // the FIRST command on a link until onNotificationsOn confirms notifications; dispatchedCmd makes that send-once
     // so it can't double with writeCmd(). See #4910 (this is its follow-up).
-    private val notifyLock = Any()
+    private val notifyLock = AapsLock()
     @Volatile private var notificationEnabled = false
     private var dispatchedCmd: BaseCmd? = null
 
@@ -448,7 +449,7 @@ class EquilBLE(
         }
         autoScan = baseCmd is CmdRunningModeGet || baseCmd is CmdInsulinGet
         if (isConnected) {
-            synchronized(notifyLock) {
+            notifyLock.withLock {
                 if (!notificationEnabled) {
                     // Fresh link, notifications not enabled yet: defer EVERY send path (pair step,
                     // continuation, first command). onNotificationsOn -> dispatchCmd() sends it once
@@ -459,7 +460,7 @@ class EquilBLE(
             }
         }
         if (isConnected && baseCmd.isPairStep()) {
-            synchronized(notifyLock) { dispatchCmd() }
+            notifyLock.withLock { dispatchCmd() }
         } else if (isConnected) {
             val prevCmd = preCmd
             if (prevCmd != null) {
@@ -470,11 +471,11 @@ class EquilBLE(
                 // Link opened by the queue's connect() phase, notifications already up: send this
                 // command as the first one on the open link (else the pump idle-disconnects, status 19).
                 // See issue #4910.
-                synchronized(notifyLock) { dispatchCmd() }
+                notifyLock.withLock { dispatchCmd() }
             }
         } else {
             findEquil(mac)
-            handler.sendEmptyMessageDelayed(TIME_OUT_CONNECT_WHAT, baseCmd.connectTimeOut.toLong())
+            timers.post(TIME_OUT_CONNECT_WHAT, baseCmd.connectTimeOut.toLong()) { connectTimedOut() }
         }
         preCmd = baseCmd
     }
@@ -502,41 +503,46 @@ class EquilBLE(
 
     private var equilResponse: EquilResponse? = null
     private var indexData = 0
-    @Synchronized fun writeData() {
-        equilResponse?.let { equilResponse ->
-            val diff = System.currentTimeMillis() - equilResponse.cmdCreateTime
-            if (diff < EquilConst.EQUIL_CMD_TIME_OUT) {
-                if (indexData < equilResponse.send.size) {
-                    val data = equilResponse.send[indexData]
-                    aapsLogger.debug(LTag.PUMPBTCOMM, "write: ${Utils.bytesToHex(data)}")
-                    send(data)
-                    indexData++
-                } else { // no more data to send
-                }
-            } else aapsLogger.debug(LTag.PUMPCOMM, "equil cmd time out ")
+    fun writeData() {
+        cmdLock.withLock {
+            equilResponse?.let { equilResponse ->
+                val diff = Clock.System.now().toEpochMilliseconds() - equilResponse.cmdCreateTime
+                if (diff < EquilConst.EQUIL_CMD_TIME_OUT) {
+                    if (indexData < equilResponse.send.size) {
+                        val data = equilResponse.send[indexData]
+                        aapsLogger.debug(LTag.PUMPBTCOMM, "write: ${Utils.bytesToHex(data)}")
+                        send(data)
+                        indexData++
+                    } else { // no more data to send
+                    }
+                } else aapsLogger.debug(LTag.PUMPCOMM, "equil cmd time out ")
+            }
         }
     }
 
     private var dataList: List<String> = ArrayList()
-    @Synchronized
     fun decode(buffer: ByteArray) {
-        val str = Utils.bytesToHex(buffer)
-        aapsLogger.debug(LTag.PUMPBTCOMM, "decode=====$str")
-        val response = baseCmd?.decodeEquilPacket(buffer)
-        if (response != null) {
-            writeConf(response)
-            dataList = ArrayList()
+        cmdLock.withLock {
+            val str = Utils.bytesToHex(buffer)
+            aapsLogger.debug(LTag.PUMPBTCOMM, "decode=====$str")
+            val response = baseCmd?.decodeEquilPacket(buffer)
+            if (response != null) {
+                writeConf(response)
+                dataList = ArrayList()
+            }
         }
     }
 
-    @Synchronized private fun writeConf(equilResponse: EquilResponse?) {
-        try {
-            dataList = ArrayList()
-            this.equilResponse = equilResponse
-            indexData = 0
-            writeData()
-        } catch (e: Exception) {
-            aapsLogger.error(LTag.PUMPBTCOMM, "Error", e)
+    private fun writeConf(equilResponse: EquilResponse?) {
+        cmdLock.withLock {
+            try {
+                dataList = ArrayList()
+                this.equilResponse = equilResponse
+                indexData = 0
+                writeData()
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.PUMPBTCOMM, "Error", e)
+            }
         }
     }
 
@@ -558,7 +564,7 @@ class EquilBLE(
         // (battery, reservoir, history index). Stop it after a while, or with the pump out of range the
         // most power hungry scan mode runs until the queue gives up. A scan that has to find the pump
         // (autoScan) keeps running; the connect timeout of the command ends it.
-        if (!autoScan) handler.sendEmptyMessageDelayed(TIME_OUT_WHAT, EquilConst.EQUIL_ADVERT_SCAN_TIME_OUT)
+        if (!autoScan) timers.post(TIME_OUT_WHAT, EquilConst.EQUIL_ADVERT_SCAN_TIME_OUT) { stopScan() }
 
         val pump = DeviceId(mac)
         scanJob = scope.launch {
@@ -623,32 +629,27 @@ class EquilBLE(
 
     fun stopScan() {
         startTrue = false
-        handler.removeMessages(TIME_OUT_WHAT)
+        timers.remove(TIME_OUT_WHAT)
         scanJob?.cancel()
         scanJob = null
     }
 
-    var handler: Handler = object : Handler(HandlerThread(this::class.simpleName + "MessageHandler").also { it.start() }.looper) {
-        override fun handleMessage(msg: Message) {
-            super.handleMessage(msg)
-            when (msg.what) {
-                TIME_OUT_WHAT -> stopScan()
+    /** The delayed work of the link: the time limits of the scan and of a connect, and the delayed connect. */
+    internal var timers: LinkTimers = CoroutineLinkTimers(aapsLogger)
 
-                TIME_OUT_CONNECT_WHAT -> {
-                    stopScan()
-                    aapsLogger.debug(LTag.PUMPCOMM, "TIME_OUT_CONNECT_WHAT====")
-                    baseCmd?.resolvedResult = ResolvedResult.CONNECT_ERROR
-                    bleConnectErrorForResult()
-                    disconnect()
-                }
-            }
-        }
+    private fun connectTimedOut() {
+        stopScan()
+        aapsLogger.debug(LTag.PUMPCOMM, "TIME_OUT_CONNECT_WHAT====")
+        baseCmd?.resolvedResult = ResolvedResult.CONNECT_ERROR
+        bleConnectErrorForResult()
+        disconnect()
     }
 
     companion object {
 
         const val TIME_OUT_WHAT = 0x12
         const val TIME_OUT_CONNECT_WHAT = 0x13
+        const val CONNECT_DELAY_WHAT = 0x14
 
         /**
          * The longest wait for a connect. Version 1 had none: the command's own limit or the queue ended it, and they

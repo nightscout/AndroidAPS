@@ -3,11 +3,11 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notifyAll
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
 import java.math.BigDecimal
+import kotlin.time.Clock
 
 /**
  * Reads the basal the pump runs (#2454). It answers with its 48 half hours, each the insulin of that half hour in
@@ -17,7 +17,7 @@ class CmdBasalGet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     /** The insulin of each hour of the day from midnight, in U/h, as the pump reported it. null until it did. */
     var hourlyRates: List<Double>? = null
@@ -51,11 +51,9 @@ class CmdBasalGet(
         if (data.size < RATES_START + 2 * HALF_HOURS) return
         val rates = (0 until 24).map { hour -> STEP.multiply(BigDecimal(halfHour(data, 2 * hour) + halfHour(data, 2 * hour + 1))).toDouble() }
         aapsLogger.debug(LTag.PUMPCOMM, "CmdBasalGet hourly rates: $rates")
-        synchronized(this) {
-            hourlyRates = rates
-            cmdSuccess = true
-            notifyAll()
-        }
+        hourlyRates = rates
+        cmdSuccess = true
+        wake()
     }
 
     private fun halfHour(data: ByteArray, index: Int): Int =

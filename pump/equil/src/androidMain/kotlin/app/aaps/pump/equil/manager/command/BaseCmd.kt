@@ -11,6 +11,13 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilPacketCodec
 import app.aaps.pump.equil.manager.EquilResponse
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 abstract class BaseCmd(
     val createTime: Long,
@@ -40,6 +47,36 @@ abstract class BaseCmd(
     /** When [commandSent] became true. The pump cannot act on the command before it. */
     @Volatile var commandSentAt: Long = 0
     var enacted = true
+
+    /** Counts the calls of [wake]. */
+    private val wakes = MutableStateFlow(0)
+
+    /**
+     * Ends a wait in [awaitAnswer]. Call it where the answer is complete, after every field of it is set. Set
+     * [cmdSuccess] or [failed] last, just before it: a wait that starts late ends as soon as it sees one of them.
+     */
+    fun wake() {
+        wakes.update { it + 1 }
+    }
+
+    /**
+     * Waits until the answer is there ([cmdSuccess] or [failed]), at most [timeoutMs]. It blocks the calling thread, as
+     * the monitor wait before it did. The answer can come before the wait begins, so the wait is for the answer itself,
+     * and a [wake] without one does not end it.
+     */
+    fun awaitAnswer(timeoutMs: Long) {
+        val end = now() + timeoutMs
+        while (!cmdSuccess && !failed) {
+            val seen = wakes.value
+            if (cmdSuccess || failed) break
+            val left = end - now()
+            if (left <= 0) break
+            runBlocking { withTimeoutOrNull(left) { wakes.first { it != seen } } }
+        }
+    }
+
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
+
     var response: EquilResponse? = null
     var runPwd: String? = null
     var runCode: String? = null
@@ -53,7 +90,7 @@ abstract class BaseCmd(
 
     abstract fun getEventType(): EquilHistoryRecord.EventType?
 
-    override val statusDescription: String = this.javaClass.getSimpleName()
+    override val statusDescription: String = this::class.simpleName ?: ""
 
     fun checkData(data: ByteArray): Boolean {
         val resp = response ?: return false

@@ -3,16 +3,16 @@ package app.aaps.pump.equil.manager.command
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 class CmdRunningModeGet(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     override fun getFirstData(): ByteArray {
         val indexByte = Utils.intToBytes(pumpReqIndex)
@@ -34,11 +34,9 @@ class CmdRunningModeGet(
         val mode = data[6].toInt() and 0xff
         aapsLogger.debug(LTag.PUMPCOMM, "CmdRunningModeGet====$mode")
         equilManager.setRunMode(mode)
-        equilManager.setLastDataTime(System.currentTimeMillis())
+        equilManager.setLastDataTime(Clock.System.now().toEpochMilliseconds())
         cmdSuccess = true
-        synchronized(this) {
-            notify()
-        }
+        wake()
     }
 
     override fun getEventType(): EquilHistoryRecord.EventType? = null

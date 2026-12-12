@@ -1,13 +1,13 @@
 package app.aaps.pump.equil
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -69,6 +69,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -235,7 +236,7 @@ class EquilPumpPlugin(
             pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdDevicesGet(aapsLogger, preferences, equilManager)) }
             // The pump keeps its own clock and stamps its history with it. A clock that drifted, or stayed behind after a
             // battery change, gives records at a wrong time; the advertisement of this link says where it stands.
-            equilManager.pumpClockToSet(System.currentTimeMillis())?.let { off ->
+            equilManager.pumpClockToSet(Clock.System.now().toEpochMilliseconds())?.let { off ->
                 aapsLogger.info(LTag.PUMPCOMM, "The pump clock is ${off / 1000} s off the phone clock: setting it")
                 pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdTimeSet(aapsLogger, preferences, equilManager)) }
             }
@@ -264,7 +265,7 @@ class EquilPumpPlugin(
             val maxBasal = ch.toPumpRate(max(preferences.get(DoubleKey.ApsMaxBasal), profile.getMaxDailyBasal())).cU
             val settingResult = equilManager.executeCmd(CmdSettingSet(maxBolus, maxBasal, aapsLogger, preferences, equilManager))
             if (!settingResult.success) return settingResult
-            SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
+            sleepBlocking(EquilConst.EQUIL_BLE_NEXT_CMD)
             val pumpEnactResult = equilManager.executeCmd(CmdBasalSet(basalSchedule, profile, aapsLogger, preferences, equilManager))
             if (pumpEnactResult.success) equilManager.setBasalSchedule(basalSchedule, readBasalFromPump())
             return pumpEnactResult
@@ -282,7 +283,7 @@ class EquilPumpPlugin(
 
     /** The hourly rates the pump reports it runs, read right after a set (#2454). null when the read failed. */
     private fun readBasalFromPump(): List<Double>? {
-        SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
+        sleepBlocking(EquilConst.EQUIL_BLE_NEXT_CMD)
         val basalGet = CmdBasalGet(aapsLogger, preferences, equilManager)
         val result = equilManager.executeCmd(basalGet)
         if (!result.success) aapsLogger.warn(LTag.PUMPCOMM, "The basal could not be read after it was set: ${result.comment}")
@@ -366,7 +367,7 @@ class EquilPumpPlugin(
                 pumpEnactResult = cancelTempBasal(true)
             }
             if (pumpEnactResult.success) {
-                SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
+                sleepBlocking(EquilConst.EQUIL_BLE_NEXT_CMD)
                 pumpEnactResult = equilManager.setTempBasal(absoluteRate, durationInMinutes, false)
                 if (pumpEnactResult.success) {
                     pumpEnactResult.isTempCancel = false
@@ -477,7 +478,7 @@ class EquilPumpPlugin(
         val bolus = equilManager.uncertainBolus ?: return
         val startedScope = scope ?: return
         startedScope.launch {
-            delay((bolus.readAfter - System.currentTimeMillis()).coerceAtLeast(0) + UNCERTAIN_BOLUS_READ_DELAY_MS)
+            delay((bolus.readAfter - Clock.System.now().toEpochMilliseconds()).coerceAtLeast(0) + UNCERTAIN_BOLUS_READ_DELAY_MS)
             repeat(UNCERTAIN_BOLUS_READS) {
                 if (equilManager.uncertainBolus !== bolus) return@launch
                 commandQueue.customCommand(CmdModeAndHistoryGet())

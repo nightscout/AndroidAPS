@@ -1,6 +1,8 @@
 package app.aaps.pump.equil.manager
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.pump.equil.manager.command.PumpEvent
 import kotlin.math.abs
 
@@ -49,18 +51,20 @@ internal class UncertainBolus(
     class Logged(val start: Long, var end: Long? = null)
 
     private val logged = mutableListOf<Logged>()
+    private val lock = AapsLock()
 
     /** Called for each log entry the driver reads, in the order of the log. */
-    @Synchronized
     fun onLogEntry(index: Int, port: Int, type: Int, level: Int, largeRate: Int, time: Long) {
         if (!isAfter(index, indexBefore)) return
-        val open = logged.lastOrNull()?.takeIf { it.end == null }
-        val status = port == PORT_STATUS && type == TYPE_STATUS
-        when {
-            // UNVERIFIED: a status entry during a bolus, for a basal change, keeps the bolus speed. It is no new bolus.
-            status && largeRate > 0 -> if (open == null) logged += Logged(start = time)
-            open == null            -> {}
-            status || PumpEvent.stopsDelivery(port, type, level) -> open.end = time
+        lock.withLock {
+            val open = logged.lastOrNull()?.takeIf { it.end == null }
+            val status = port == PORT_STATUS && type == TYPE_STATUS
+            when {
+                // UNVERIFIED: a status entry during a bolus, for a basal change, keeps the bolus speed. It is no new bolus.
+                status && largeRate > 0 -> if (open == null) logged += Logged(start = time)
+                open == null            -> {}
+                status || PumpEvent.stopsDelivery(port, type, level) -> open.end = time
+            }
         }
     }
 
@@ -68,8 +72,7 @@ internal class UncertainBolus(
      * The bolus of the log that is this one: the only one after [indexBefore], or the one that started closest to
      * [sentAt]. Null when the log has no bolus after [indexBefore].
      */
-    @Synchronized
-    fun inLog(): Logged? = logged.minByOrNull { abs(it.start - sentAt) }
+    fun inLog(): Logged? = lock.withLock { logged.minByOrNull { abs(it.start - sentAt) } }
 
     companion object {
 

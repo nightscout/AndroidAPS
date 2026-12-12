@@ -8,6 +8,7 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
+import kotlin.time.Clock
 
 abstract class BaseSetting(
     createTime: Long,
@@ -35,9 +36,7 @@ abstract class BaseSetting(
             equilCmdModel = AESUtil.aesEncrypt(pwd, data)
             return responseCmd(equilCmdModel, DEFAULT_PORT + "0000")
         } catch (_: Exception) {
-            synchronized(this) {
-                cmdSuccess = false
-            }
+            cmdSuccess = false
         }
         return null
     }
@@ -98,7 +97,7 @@ abstract class BaseSetting(
         val equilCmdModel = AESUtil.aesEncrypt(Utils.hexStringToBytes(pwd2), data)
         runCode = reqModel.code
         // What is returned here is written to the pump next: the command itself.
-        commandSentAt = System.currentTimeMillis()
+        commandSentAt = Clock.System.now().toEpochMilliseconds()
         commandSent = true
         return responseCmd(equilCmdModel, port + runCode)
     }
@@ -115,14 +114,12 @@ abstract class BaseSetting(
             var equilCmdModel: EquilCmdModel = AESUtil.aesEncrypt(Utils.hexStringToBytes(runPwd!!), data)
             // On a link that is still open the command goes out at once, with the session of the command before: no
             // decode() runs for it. Found by the pump scenario tests, where the flag was never set.
-            commandSentAt = System.currentTimeMillis()
+            commandSentAt = Clock.System.now().toEpochMilliseconds()
             commandSent = true
             return responseCmd(equilCmdModel, port + runCode)
         } catch (e: Exception) {
             aapsLogger.debug(LTag.PUMPCOMM, "getNextEquilResponse===" + e.message)
-            synchronized(this) {
-                cmdSuccess = false
-            }
+            cmdSuccess = false
         }
         return null
     }

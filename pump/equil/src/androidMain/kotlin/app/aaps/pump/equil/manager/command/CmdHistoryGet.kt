@@ -4,11 +4,11 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.utils.notify
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.Utils
 import java.util.Calendar
+import kotlin.time.Clock
 
 class CmdHistoryGet(
     var currentIndex: Int,
@@ -16,7 +16,7 @@ class CmdHistoryGet(
     preferences: Preferences,
     private val dateUtil: DateUtil,
     equilManager: EquilManager
-) : BaseSetting(System.currentTimeMillis(), aapsLogger, preferences, equilManager) {
+) : BaseSetting(Clock.System.now().toEpochMilliseconds(), aapsLogger, preferences, equilManager) {
 
     private var battery = 0
     private var medicine = 0
@@ -91,12 +91,10 @@ class CmdHistoryGet(
         // Update lastDataTime from command response (not just BLE advertisements)
         // This ensures lastDataTime stays fresh even when BLE scan
         // doesn't return advertisement packets (phone-specific BLE behavior)
-        equilManager.setLastDataTime(System.currentTimeMillis())
+        equilManager.setLastDataTime(Clock.System.now().toEpochMilliseconds())
         aapsLogger.debug(LTag.PUMPCOMM, this.toString())
-        synchronized(this) {
-            cmdSuccess = true
-            notify()
-        }
+        cmdSuccess = true
+        wake()
     }
 
     override fun toString(): String =
