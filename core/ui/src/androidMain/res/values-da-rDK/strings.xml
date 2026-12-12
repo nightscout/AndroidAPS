@@ -400,9 +400,6 @@
     <string name="scene_management_desc">Opret, rediger og administrer scener</string>
     <string name="scene_start_from_template">Start fra skabelon</string>
     <string name="scene_editor_target">Målværdi</string>
-    <string name="scene_editor_tt_preset">Forvalg for midlertidigt mål</string>
-    <string name="scene_editor_no_tt_presets">Ingen forvalg for midlertidigt mål er sat op</string>
-    <string name="scene_editor_select_tt_preset">Vælg et forvalg</string>
     <string name="scene_editor_percentage">Procent</string>
     <string name="scene_editor_profile">Profil</string>
     <string name="scene_editor_keep_current_profile">-- Behold nuværende --</string>
