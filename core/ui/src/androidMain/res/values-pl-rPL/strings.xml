@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Anulowanie bazy tymczasowej nie powiodło się</string>
     <string name="canceling_eb_failed">Anulowanie przedłużonego bolusa nie powiodło się</string>
-    <string name="virtualpump_uploadstatus_title">Prześlij status pompy do NS lub Tidepool</string>
     <string name="iob_label">Aktywna insulina (IOB)</string>
     <string name="loopstatus_targets">CELE:</string>
     <string name="loopstatus_OAPS_result">WYNIK OAPS:</string>
