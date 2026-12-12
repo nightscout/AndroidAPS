@@ -1,6 +1,5 @@
 package app.aaps.pump.tandem.common.driver.connector
 
-import android.content.Context
 import app.aaps.core.data.model.BS
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -30,6 +29,7 @@ import app.aaps.pump.common.driver.connector.commands.response.DataCommandRespon
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.common.R as Rpc
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
+import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
 import app.aaps.pump.tandem.common.data.PumpProfileDto
 import app.aaps.pump.tandem.common.data.defs.QuickBolusType
@@ -49,10 +49,7 @@ import app.aaps.pump.tandem.common.driver.connector.response.MalfunctionStatusDt
 import app.aaps.pump.tandem.common.driver.connector.response.PumpGlobalsDto
 import app.aaps.pump.tandem.common.driver.connector.response.PumpVersionDto
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
-import app.aaps.pump.tandem.common.util.PumpX2L
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
-import com.jwoglom.pumpx2.pump.PumpState
-import com.jwoglom.pumpx2.pump.bluetooth.TandemConfig
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.models.InsulinUnit
 import com.jwoglom.pumpx2.pump.messages.models.NotificationBundle
@@ -134,6 +131,7 @@ import org.joda.time.DateTime
 import java.time.Instant
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -146,15 +144,14 @@ import kotlin.math.roundToLong
 @SingleIn(AppScope::class)
 @Inject
 class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
-                          var context: Context,
                           var tandemPumpUtil: TandemPumpUtil,
                           var rxBus: RxBus,
                           var resourceHelper: ResourceHelper,
                           var preferences: Preferences,
                           aapsLogger: AAPSLogger,
-                          val pumpX2L: PumpX2L,
                           private var tandemDataConverter: TandemDataConverter,
-                          var bolusProgressData: BolusProgressData
+                          var bolusProgressData: BolusProgressData,
+                          private val linkFactory: TandemLinkFactory
 ): PumpConnectorAbstract(aapsLogger = aapsLogger) {
 
     private var tandemPumpCommunicationManager: TandemPumpCommunicationManager? = null
@@ -196,22 +193,15 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                 btAddressUsed = null
             }
 
-            PumpState.enableActionsAffectingInsulinDelivery()
-
-            val cfg = TandemConfig()
-                .withFilterToBluetoothMac(newBtAddress)
-                .withPairingCodeType(TandemPumpUtil.PAIRING_CODE_TYPE)
-
             this.tandemPumpCommunicationManager = TandemPumpCommunicationManager(
-                context = context,
                 aapsLogger = aapsLogger,
                 pumpUtil = tandemPumpUtil,
                 pumpStatus = tandemPumpStatus,
-                pumpConfig = cfg,
                 rxBus = rxBus,
                 preferences = preferences,
                 resourceHelper = resourceHelper,
-                timberTree = pumpX2L
+                address = newBtAddress,
+                linkFactory = linkFactory
             )
             this.btAddressUsed = newBtAddress
             tandemPumpStatus.pumpAddress = newBtAddress
@@ -836,19 +826,29 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
 
     private fun checkResponse(responseMessage: Message?, description: String): String? {
-        return if (responseMessage==null || responseMessage is ErrorResponse) {
-            val responseText = if (responseMessage==null) {
-                "Response for $description was null (timeout or some other problem)."
-            } else {
-                val errorResponse: ErrorResponse = responseMessage
-                "Received Error Response: ${errorResponse.errorCode.name} on ${description}."
+        return when (responseMessage) {
+            null             -> {
+                val responseText = "Response for $description was null (timeout or some other problem)."
+                aapsLogger.error(TAG, responseText)
+                responseText
             }
 
-            aapsLogger.error(TAG, responseText)
+            is ErrorResponse -> {
+                val errorResponse: ErrorResponse = responseMessage
+                val responseText = "Received Error Response: ${errorResponse.errorCode.name} on ${description}."
+                aapsLogger.error(TAG, responseText)
+                responseText
+            }
 
-            responseText
-        } else {
-            null
+            is StatusMessage if !responseMessage.isStatusOK -> {
+                val responseText = "Operation was not successful on ${description}."
+                aapsLogger.error(TAG, responseText)
+                responseText
+            }
+
+            else                                            -> {
+                null
+            }
         }
     }
 
@@ -929,8 +929,13 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
         val idpSegments = tandemDataConverter.getIDPSegmentsFromProfile(profile)
 
         if (idpSegments.size> TandemPumpUtil.MAX_BOLUS_SEGMENTS) {
-            aapsLogger.error(LTag.PUMPCOMM, "sendBasalProfile - You have more than ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} basal segments. Profile must be adjusted to have only ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} segments. Last valid segment (${TandemPumpUtil.MAX_BOLUS_SEGMENTS}) will be extended over remaining time.")
+            val errorMsg = "sendBasalProfile - You have more than ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} basal segments. Profile must be adjusted to have only ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} segments."
+            aapsLogger.error(LTag.PUMPCOMM, errorMsg)
             tandemPumpUtil.sendNotification(TandemNotificationType.TandemBasalProfileError)
+            return DataCommandResponse(commandType = PumpCommandType.SetBasalProfile,
+                                       success = false,
+                                       errorDescription = errorMsg,
+                                       value = null)
         }
 
         val gsonText = tandemPumpUtil.gson.toJson(idpSegments)
@@ -948,7 +953,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                                                   idpSegments[0].profileBasalRate,
                                                   idpSegments[0].profileTargetBG,
                                                   idpSegments[0].profileISF,
-                                                  (profile.iCfg?.dia?.toInt() ?: 0) * 60,
+                                                  ((profile.iCfg?.dia ?: 0.0) * 60.0).roundToInt(),
                                                   0) // for AAPS profile we are setting this to 0
 
             val responseMessage = getCommunicationManager()?.sendCommand(createIDPRequest) as CreateIDPResponse?
@@ -971,19 +976,17 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             // delete all segments excepts first one
             if (pumpProfileDto.mapSegments.size>1) {
                 for (index in (pumpProfileDto.mapSegments.size-1) downTo 1) {
-                    deleteIDPSegment(pumpProfileDto.mapSegments[index]!!, index)
+                    val deleteIDPSegment = deleteIDPSegment(pumpProfileDto.mapSegments[index]!!, index)
+                    if (!deleteIDPSegment) {
+                        return DataCommandResponse(PumpCommandType.SetBasalProfile, false, "Failed to delete basal segment $index", false)
+                    }
                 }
             }
         }
 
         val idpId = pumpProfileDto.activeIdpId!!
 
-        var segmentCount = idpSegments.size-1
-
-        if (segmentCount>(TandemPumpUtil.MAX_BOLUS_SEGMENTS-1)) {
-            segmentCount = (TandemPumpUtil.MAX_BOLUS_SEGMENTS-1)
-        }
-
+        val segmentCount = idpSegments.size-1
 
         for(index in 0..segmentCount) {
 
@@ -1051,11 +1054,11 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
 
     override fun getTime(): DataCommandResponse<PumpTimeDifferenceDto?> {
-        // TimeSinceResetRequest
+
         aapsLogger.info(LTag.PUMPCOMM, "getTime")
 
         val responseMessage = getCommunicationManager()?.sendCommand(TimeSinceResetRequest())
-            as TimeSinceResetResponse
+            as TimeSinceResetResponse?
 
         val responseText = checkResponse(responseMessage, "TimeSinceResetRequest")
 
@@ -1063,11 +1066,11 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             return DataCommandResponse(PumpCommandType.GetTime, false, responseText, null)
         }
 
-        val dtPump = DateTime(responseMessage.currentTimeInstant.toEpochMilli())
+        val dtPump = DateTime(responseMessage!!.currentTimeInstant.toEpochMilli())
 
         val pumpTimeDifference = PumpTimeDifferenceDto(DateTime.now(), dtPump)
 
-        return DataCommandResponse(PumpCommandType.SetTime, true,
+        return DataCommandResponse(PumpCommandType.GetTime, true,
                                    null,
                                    pumpTimeDifference)
     }

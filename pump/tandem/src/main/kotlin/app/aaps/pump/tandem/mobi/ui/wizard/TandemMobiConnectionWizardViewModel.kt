@@ -87,15 +87,6 @@ class TandemMobiConnectionWizardViewModel(
 
     init {
         // Subscribe to pairing status events
-        // disposable += rxBus
-        //     .toObservable(EventTandemPairingStatus::class.java)
-        //     .observeOn(aapsSchedulers.main)
-        //     .subscribe({ event ->
-        //         handlePairingEvent(event)
-        //     }, { throwable ->
-        //         aapsLogger.error(LTag.PUMP, "Error receiving pairing event", throwable)
-        //     })
-
         rxBus.toFlow(EventTandemPairingStatus::class)
             .collectResilient(mainScope, aapsLogger, LTag.PUMPCOMM, start = CoroutineStart.UNDISPATCHED)
             { handlePairingEvent(it) }
@@ -442,9 +433,6 @@ class TandemMobiConnectionWizardViewModel(
             }
             it.shutdownPairingManager()
         }
-
-        // Create a dummy PumpBLEConfigActivity interface for the pairing manager
-        // val dummyActivity = object : PumpBLEConfigActivity() {}
 
         pairingManager = TandemPairingManager(
             context = context,

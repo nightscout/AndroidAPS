@@ -242,3 +242,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   the start of that basal; it took it at 30.5 s. Test a shorter wait on the real pump before the emulator copies it.
 - A percent pump turns the loop's rate into a percent of the base rate. A trap needs a base on which the rate is a
   float error away from a step and still under the limits (1 U/h, 200 %): the amount scenario switches to 80 %.
+- A driver may keep its link open by design: the Tandem driver keeps its pumpX2 link. Its adapter sets
+  `keepsLinkOpen = true`, and `checkLinkClosed` then checks nothing. Do not `@Ignore` the tests that check the link: seven
+  shared tests call it (`fullRun` among them, which is not `open`), and they test much more than the link.
+- A pump that only another app can stop, and only while AAPS does not run (a Tandem Mobi with ControlX2): skip the
+  shared `aSuspendOnThePumpIsRecorded` and test the stop in `switchPumpAwayAndBack { ... }`, whose `whileAway` step runs
+  while the driver is stopped. The emulator's `suspendOnPump` then returns false while a link is up.

@@ -1,0 +1,267 @@
+package app.aaps.pump.tandem.emulator
+
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
+import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
+import com.google.common.truth.Truth.assertThat
+import com.jwoglom.pumpx2.pump.messages.Message
+import com.jwoglom.pumpx2.pump.messages.helpers.Dates
+import com.jwoglom.pumpx2.pump.messages.request.control.BolusPermissionRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.CancelBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.InitiateBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SuspendPumpingRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.CurrentBolusStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LastBolusStatusV2Request
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
+import com.jwoglom.pumpx2.pump.messages.response.control.BolusPermissionResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.CancelBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.InitiateBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBolusStatusResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LastBolusStatusV2Response
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateResponse
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLogStreamResponse
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.TempRateActivatedHistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.TempRateCompletedHistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.qualifyingEvent.QualifyingEvent
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.time.Instant
+
+/**
+ * The emulated pump against what a real Mobi sent in the capture of 2026-12-09 (temp basal, SMB of 0.13 U, status
+ * reads) and against the pumpX2 tests. No key, signature or real serial is used.
+ */
+class TandemPumpEmulatorTest {
+
+    private lateinit var emulator: TandemPumpEmulator
+
+    @BeforeEach
+    fun setUp() {
+        emulator = TandemPumpEmulator().also { it.speed = EmulatorSpeed.FAST }
+    }
+
+    private inline fun <reified T : Message> ask(request: Message): T =
+        emulator.handle(request).messages.single() as T
+
+    @Test
+    fun `an idle temp rate is answered as the real pump did`() {
+        val answer = ask<TempRateResponse>(TempRateRequest())
+        // Captured: TempRateResponse[active=false,duration=0,percentage=100,startTimeRaw=0]
+        assertThat(answer.active).isFalse()
+        assertThat(answer.percentage).isEqualTo(100)
+        assertThat(answer.startTimeRaw).isEqualTo(0)
+        assertThat(answer.duration).isEqualTo(0)
+    }
+
+    @Test
+    fun `the home screen during a temp basal has the captured bytes`() {
+        assertThat(ask<SetTempRateResponse>(SetTempRateRequest(30, 150)).status).isEqualTo(0)
+        // Captured, temp basal and no CGM: cargo={0,-1,-56,-56,-56,2,-56,0,0}
+        assertThat(emulator.handle(HomeScreenMirrorRequest()).messages.single().cargo)
+            .isEqualTo(byteArrayOf(0, -1, -56, -56, -56, 2, -56, 0, 0))
+    }
+
+    @Test
+    fun `a temp basal runs and is logged in ms, as the pumpX2 tests show`() {
+        val set = ask<SetTempRateResponse>(SetTempRateRequest(30, 150))
+        val rate = ask<TempRateResponse>(TempRateRequest())
+        assertThat(rate.active).isTrue()
+        assertThat(rate.percentage).isEqualTo(150)
+        // pumpX2 tests: duration 900 for 15 min, in seconds.
+        assertThat(rate.duration).isEqualTo(1800)
+        assertThat(emulator.snapshot(linkUp = true).tempBasal?.percent).isEqualTo(150)
+
+        emulator.handle(StopTempRateRequest())
+        assertThat(ask<TempRateResponse>(TempRateRequest()).active).isFalse()
+
+        val logs = readHistory()
+        val activated = logs.filterIsInstance<TempRateActivatedHistoryLog>().single()
+        assertThat(activated.tempRateId).isEqualTo(set.tempRateId)
+        assertThat(activated.duration).isEqualTo(1_800_000f)
+        val completed = logs.filterIsInstance<TempRateCompletedHistoryLog>().single()
+        assertThat(completed.tempRateId).isEqualTo(set.tempRateId)
+        // Stopped at once: nearly all of the 30 min is left, in ms.
+        assertThat(completed.timeLeft).isGreaterThan(1_790_000L)
+    }
+
+    @Test
+    fun `a bolus goes through requesting and delivering and ends as the captured SMB`() {
+        val permission = ask<BolusPermissionResponse>(BolusPermissionRequest())
+        assertThat(permission.status).isEqualTo(0)
+        val id = permission.bolusId
+        val requestedAt = Dates.fromInstantToJan12008EpochSeconds(Instant.now())
+
+        // Captured: InitiateBolusResponse(bolusId, status=0, statusTypeId=0)
+        val start = ask<InitiateBolusResponse>(InitiateBolusRequest(130, id, 8, 0, 130, 0, 0, 0))
+        assertThat(start.status).isEqualTo(0)
+        assertThat(start.bolusId).isEqualTo(id)
+
+        // Captured: "requesting" (2) with the time of the request.
+        val requesting = ask<CurrentBolusStatusResponse>(CurrentBolusStatusRequest())
+        assertThat(requesting.statusId).isEqualTo(2)
+        assertThat(requesting.bolusId).isEqualTo(id)
+        assertThat(requesting.timestamp).isAtLeast(requestedAt)
+        assertThat(requesting.requestedVolume).isEqualTo(130)
+        assertThat(requesting.bolusSourceId).isEqualTo(8)
+
+        val seen = HashSet<Int>()
+        val until = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < until) {
+            val status = ask<CurrentBolusStatusResponse>(CurrentBolusStatusRequest()).statusId
+            seen += status
+            if (status == 0) break
+            // The driver polls every 500 ms.
+            Thread.sleep(500)
+        }
+        assertThat(seen).containsAtLeast(1, 0)
+
+        // Captured: LastBolusStatusV2Response(status=1, bolusStatusId=3, delivered=130, requested=130, bolusSourceId=8)
+        val last = ask<LastBolusStatusV2Response>(LastBolusStatusV2Request())
+        assertThat(last.status).isEqualTo(1)
+        assertThat(last.bolusId).isEqualTo(id)
+        assertThat(last.bolusStatusId).isEqualTo(3)
+        assertThat(last.deliveredVolume).isEqualTo(130)
+        assertThat(last.requestedVolume).isEqualTo(130)
+        assertThat(last.bolusSourceId).isEqualTo(8)
+
+        val completed = readHistory().filterIsInstance<BolusCompletedHistoryLog>().single()
+        assertThat(completed.bolusId).isEqualTo(id)
+        assertThat(completed.completionStatusId).isEqualTo(3)
+        assertThat(completed.insulinDelivered).isWithin(0.0001f).of(0.13f)
+        assertThat(emulator.snapshot(linkUp = true).boluses).containsExactly(0.13)
+    }
+
+    @Test
+    fun `a cancel ends the bolus as stopped by the user, and a second cancel fails as in pumpX2`() {
+        val id = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        ask<InitiateBolusResponse>(InitiateBolusRequest(5000, id, 8, 0, 5000, 0, 0, 0))
+
+        assertThat(ask<CancelBolusResponse>(CancelBolusRequest(id)).statusId).isEqualTo(0)
+        val again = ask<CancelBolusResponse>(CancelBolusRequest(id))
+        assertThat(again.statusId).isEqualTo(1)
+        assertThat(again.reasonId).isEqualTo(2)
+
+        assertThat(ask<LastBolusStatusV2Response>(LastBolusStatusV2Request()).bolusStatusId).isEqualTo(0)
+        assertThat(readHistory().filterIsInstance<BolusCompletedHistoryLog>().single().completionStatusId).isEqualTo(0)
+    }
+
+    @Test
+    fun `a stopped pump refuses the bolus permission as in pumpX2`() {
+        emulator.handle(SuspendPumpingRequest())
+        val permission = ask<BolusPermissionResponse>(BolusPermissionRequest())
+        assertThat(permission.status).isEqualTo(1)
+        assertThat(permission.bolusId).isEqualTo(0)
+        assertThat(permission.nackReasonId).isEqualTo(1)
+    }
+
+    @Test
+    fun `a start without the permitted id is refused`() {
+        assertThat(ask<InitiateBolusResponse>(InitiateBolusRequest(130, 1234, 8, 0, 130, 0, 0, 0)).status).isNotEqualTo(0)
+        assertThat(emulator.snapshot(linkUp = true).bolusRunning).isFalse()
+    }
+
+    @Test
+    fun `the events of a temp basal come back with its answer, as captured`() {
+        val answer = emulator.handle(SetTempRateRequest(30, 150))
+        assertThat(answer.events.flatten()).containsAtLeast(QualifyingEvent.HOME_SCREEN_CHANGE, QualifyingEvent.BASAL_CHANGE)
+    }
+
+    @Test
+    fun `lost answers fire in the order they were set`() {
+        emulator.loseAnswer(EmulatedCommand.TEMP_BASAL_STOP)
+        emulator.loseAnswer(EmulatedCommand.STATUS)
+        emulator.handle(SetTempRateRequest(30, 150))
+
+        // The status fault waits until the stop fault fired.
+        assertThat(emulator.handle(TempRateRequest()).messages).isNotEmpty()
+        assertThat(emulator.handle(StopTempRateRequest()).messages).isEmpty()
+        // The stop was done: only its answer was lost.
+        assertThat(emulator.snapshot(linkUp = true).tempBasal).isNull()
+        assertThat(emulator.handle(TempRateRequest()).messages).isEmpty()
+        assertThat(emulator.handle(TempRateRequest()).messages).isNotEmpty()
+    }
+
+    @Test
+    fun `a lost command is not carried out`() {
+        emulator.loseCommand(EmulatedCommand.TEMP_BASAL_START)
+        assertThat(emulator.handle(SetTempRateRequest(30, 150)).messages).isEmpty()
+        assertThat(emulator.snapshot(linkUp = true).tempBasal).isNull()
+    }
+
+    @Test
+    fun `the pump cannot lose an extended bolus command`() {
+        assertThat(emulator.loseCommand(EmulatedCommand.EXTENDED_BOLUS_START)).isFalse()
+        assertThat(emulator.loseAnswer(EmulatedCommand.EXTENDED_BOLUS_STOP)).isFalse()
+    }
+
+    @Test
+    fun `a stream message holds up to 3 records, the newest first, as in the pumpX2 tests`() {
+        repeat(4) {
+            emulator.handle(SetTempRateRequest(30, 150 + it))
+        }
+        val status = ask<HistoryLogStatusResponse>(HistoryLogStatusRequest())
+        val count = (status.lastSequenceNum - status.firstSequenceNum + 1).toInt()
+        val messages = emulator.handle(HistoryLogRequest(status.firstSequenceNum, count)).messages
+        assertThat(messages.first()).isInstanceOf(HistoryLogResponse::class.java)
+        val streams = messages.drop(1).map { it as HistoryLogStreamResponse }
+        streams.forEach { stream ->
+            assertThat(stream.numberOfHistoryLogs).isAtMost(3)
+            val numbers = stream.historyLogs.map { it.sequenceNum }
+            assertThat(numbers).isInOrder(Comparator.reverseOrder<Long>())
+        }
+        assertThat(streams.sumOf { it.numberOfHistoryLogs }).isEqualTo(count)
+    }
+
+    @Test
+    fun `the reservoir goes down while a bolus runs, not only at its end`() {
+        val before = emulator.snapshot(linkUp = true).reservoir!!
+        val id = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        ask<InitiateBolusResponse>(InitiateBolusRequest(2000, id, 8, 0, 2000, 0, 0, 0))
+
+        val until = System.currentTimeMillis() + 10_000
+        var during: Double? = null
+        while (System.currentTimeMillis() < until) {
+            val state = emulator.snapshot(linkUp = true)
+            if (!state.bolusRunning) break
+            if (before - state.reservoir!! >= 0.2) { during = state.reservoir; break }
+            Thread.sleep(50)
+        }
+        assertThat(during).isNotNull()
+        while (emulator.snapshot(linkUp = true).bolusRunning && System.currentTimeMillis() < until) Thread.sleep(100)
+        assertThat(emulator.snapshot(linkUp = true).reservoir).isWithin(0.0001).of(before - 2.0)
+    }
+
+    @Test
+    fun `a saved pump goes on with its bolus`() {
+        val id = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        ask<InitiateBolusResponse>(InitiateBolusRequest(1000, id, 8, 0, 1000, 0, 0, 0))
+
+        val restored = TandemPumpEmulator.restore(emulator.saveState())
+        assertThat(restored.snapshot(linkUp = false).bolusRunning).isTrue()
+        val until = System.currentTimeMillis() + 10_000
+        while (restored.snapshot(linkUp = false).bolusRunning && System.currentTimeMillis() < until) Thread.sleep(100)
+        assertThat(restored.snapshot(linkUp = false).boluses).containsExactly(1.0)
+    }
+
+    @Test
+    fun `the base rate is the rate of the active profile`() {
+        assertThat(emulator.snapshot(linkUp = true).basal).containsExactlyElementsIn(List(24) { 1.0 })
+    }
+
+    /** All records of the pump, parsed back as the driver parses them. */
+    private fun readHistory() = run {
+        val status = ask<HistoryLogStatusResponse>(HistoryLogStatusRequest())
+        val count = (status.lastSequenceNum - status.firstSequenceNum + 1).toInt()
+        emulator.handle(HistoryLogRequest(status.firstSequenceNum, count)).messages
+            .filterIsInstance<HistoryLogStreamResponse>()
+            .flatMap { it.historyLogs }
+    }
+}

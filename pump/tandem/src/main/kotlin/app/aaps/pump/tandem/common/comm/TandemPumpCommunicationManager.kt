@@ -1,17 +1,18 @@
 package app.aaps.pump.tandem.common.comm
 
-import android.content.Context
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.ui.extensions.runOnUiThread
 import app.aaps.pump.common.data.PumpTimeDifferenceDto
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.PumpErrorType
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
+import app.aaps.pump.tandem.common.comm.link.TandemLink
+import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
+import app.aaps.pump.tandem.common.comm.link.TandemLinkListener
 import app.aaps.pump.tandem.common.comm.ui.TandemUiStateWriter
 import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
@@ -20,41 +21,34 @@ import app.aaps.pump.tandem.common.driver.tandemDataStore
 import app.aaps.pump.tandem.common.events.EventHandleQualifyingEvent
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
-import app.aaps.pump.tandem.common.util.PumpX2L
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
-import com.jwoglom.pumpx2.pump.PumpState
 import com.jwoglom.pumpx2.pump.TandemError
-import com.jwoglom.pumpx2.pump.bluetooth.TandemBluetoothHandler
-import com.jwoglom.pumpx2.pump.bluetooth.TandemConfig
-import com.jwoglom.pumpx2.pump.bluetooth.TandemPump
 import com.jwoglom.pumpx2.pump.messages.Message
-import com.jwoglom.pumpx2.pump.messages.response.authentication.AbstractCentralChallengeResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ApiVersionResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpVersionResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TimeSinceResetResponse
 import com.jwoglom.pumpx2.pump.messages.response.qualifyingEvent.QualifyingEvent
-import com.welie.blessed.ConnectionState
-import com.welie.blessed.BluetoothPeripheral
-import com.welie.blessed.HciStatus
 import org.joda.time.DateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * This is low-level driver that does all communication with pump, with an exception to pairing.
+ *
+ * It talks to the pump through a [TandemLink] made by [linkFactory] for the pump with Bluetooth address [address]: the
+ * real one is pumpX2 over Bluetooth. This class has the logic (connect loop, handshake, waiting for answers) and does
+ * not know which link it has.
  */
 class TandemPumpCommunicationManager(
-    context: Context,
     var resourceHelper: ResourceHelper,
     var aapsLogger: AAPSLogger,
     var rxBus: RxBus,
     var preferences: Preferences,
     var pumpUtil: TandemPumpUtil,
     var pumpStatus: TandemPumpStatus,
-    var pumpConfig: TandemConfig,
-    var timberTree: PumpX2L
-) : TandemPump(context, pumpConfig) {
+    private val address: String,
+    private val linkFactory: TandemLinkFactory
+) : TandemLinkListener {
 
-    lateinit var peripheral: BluetoothPeripheral
     @Volatile var connected = false
     @Volatile var errorConnecting = false
 
@@ -82,7 +76,7 @@ class TandemPumpCommunicationManager(
 
     private var handshakingStartTime: Long = 0L
 
-    var bluetoothHandler: TandemBluetoothHandler? = null
+    @Volatile private var link: TandemLink? = null
 
     val inFlightRequests: MutableSet<Message> = ConcurrentHashMap.newKeySet()
     val inFlightResponses: MutableSet<Message> = ConcurrentHashMap.newKeySet()
@@ -105,9 +99,7 @@ class TandemPumpCommunicationManager(
 
         aapsLogger.info(TAG, "connect() ")
 
-        if (bluetoothHandler==null) {
-            createBluetoothHandler()
-        }
+        val link = this.link ?: linkFactory.create(address, this).also { this.link = it }
 
         connected = false
         val wasPlannedDisconnect = plannedDisconnect
@@ -119,7 +111,7 @@ class TandemPumpCommunicationManager(
         )
         val connectStartTime = System.currentTimeMillis()
         operationMode = OperationMode.ConnectionMode
-        bluetoothHandler!!.startScan()
+        link.start()
 
         while (operationMode == OperationMode.ConnectionMode) {
 
@@ -179,12 +171,8 @@ class TandemPumpCommunicationManager(
         plannedDisconnect = true
         aapsLogger.info(TAG, "disconnect(): plannedDisconnect=true (preventReconnect=${pumpUtil.preventReconnect} before teardown)")
 
-        // Fully tear down the BLE handler: cancel any live peripheral
-        // connection, stop the central, and null the pumpx2 singleton so the
-        // next connect() builds a fresh handler. blessed's close() alone does
-        // not disconnect already-connected peripherals.
-        pumpUtil.forceResetBluetoothHandler(bluetoothHandler)
-        bluetoothHandler = null
+        // Fully tear down the link, so the next connect() builds a fresh one.
+        closeLink()
 
         connected = false
         operationMode = OperationMode.None
@@ -200,42 +188,32 @@ class TandemPumpCommunicationManager(
     }
 
 
-    private fun createBluetoothHandler(): TandemBluetoothHandler? {
-        if (bluetoothHandler != null) {
-            return bluetoothHandler
-        }
-        aapsLogger.info(TAG, "createBluetoothHandler for Communication")
-
-        runOnUiThread {
-            bluetoothHandler = TandemBluetoothHandler.getInstance(context, this, timberTree)
-        }
-
-        while (bluetoothHandler == null) {
-            aapsLogger.debug(TAG, "Waiting for bluetoothHandler on ui thread")
-            pumpUtil.sleep(500)
-        }
-
-        return bluetoothHandler
+    /**
+     * Ends the link for good. Ending it means "do not connect again by yourself", so the preventReconnect latch is set
+     * here, for every kind of link. The handshake clears it again.
+     */
+    private fun closeLink() {
+        val wasPreventReconnect = pumpUtil.preventReconnect
+        pumpUtil.preventReconnect = true
+        aapsLogger.info(TAG, "closeLink: preventReconnect $wasPreventReconnect -> true (link=${link != null})")
+        link?.close()
+        link = null
     }
 
 
-    override fun onInitialPumpConnection(peripheral: BluetoothPeripheral)  {
-        aapsLogger.info(TAG, "onInitialPumpConnection: $peripheral")
+    override fun onInitialConnection() {
+        aapsLogger.info(TAG, "onInitialConnection")
 
-        this.peripheral = peripheral
         connected = false
         errorConnecting = false
         operationMode = OperationMode.ConnectionMode
         handshakingStartTime = System.currentTimeMillis()
         pumpUtil.driverStatus = PumpDriverState.Handshaking
-        super.onInitialPumpConnection(peripheral)
     }
 
 
-    override fun onPumpConnected(peripheral: BluetoothPeripheral?) {
-        aapsLogger.info(TAG, "onPumpConnected: $peripheral")
-
-        super.onPumpConnected(peripheral)
+    override fun onConnected() {
+        aapsLogger.info(TAG, "onConnected")
     }
 
 
@@ -262,8 +240,14 @@ class TandemPumpCommunicationManager(
             }
         }
 
+        val link = this.link
+        if (link == null) {
+            aapsLogger.error(TAG, "No link to the pump, ${request.javaClass.simpleName} is not sent.")
+            return null
+        }
+
         this.inFlightRequests.add(request)
-        sendCommand(peripheral, request)
+        link.send(request)
         aapsLogger.info(LTag.PUMPCOMM, "Sending Request: [code=${request.opCode()},class=${request::class.simpleName}]")
 
         val timeoutTime = System.currentTimeMillis() + COMMAND_TIMEOUT
@@ -291,8 +275,7 @@ class TandemPumpCommunicationManager(
 
 
     private fun isPumpStillConnected(): Boolean {
-        val bleConnected = ::peripheral.isInitialized &&
-            peripheral.state == ConnectionState.CONNECTED
+        val bleConnected = link?.isLinkUp() == true
         if (!bleConnected && connected) {
             aapsLogger.warn(TAG, "BLE no longer connected; updating state.")
             connected = false
@@ -312,8 +295,7 @@ class TandemPumpCommunicationManager(
         errorConnecting = false
         connected = false
 
-        pumpUtil.forceResetBluetoothHandler(bluetoothHandler)
-        bluetoothHandler = null
+        closeLink()
         operationMode = OperationMode.None
 
         val reconnectResult = connect()
@@ -328,15 +310,8 @@ class TandemPumpCommunicationManager(
 
 
     private fun initializePump(request: Message): Boolean {
-        var times = 0
-        while (!::peripheral.isInitialized && times < 10) {
-            aapsLogger.warn(LTag.PUMPCOMM, "Waiting for peripheral for sendCommand with ${request.opCode()} - ${request.javaClass.name}")
-            pumpUtil.sleep(1000)
-            times++
-        }
-
-        if (!::peripheral.isInitialized) {
-            aapsLogger.warn(LTag.PUMPCOMM, "Failed sendCommand, no peripheral with ${request.opCode()} - ${request.javaClass.name}")
+        if (link?.awaitReady() != true) {
+            aapsLogger.warn(LTag.PUMPCOMM, "Failed sendCommand, link not ready for ${request.opCode()} - ${request.javaClass.name}")
             return false
         }
         return true
@@ -355,13 +330,14 @@ class TandemPumpCommunicationManager(
 
         aapsLogger.debug(LTag.PUMPCOMM, "Sending Request: [code=${request.opCode()},class=${request::class.simpleName}]")
 
-        sendCommand(peripheral, request)
+        val link = this.link ?: return false
+        link.send(request)
 
         return true
     }
 
 
-    override fun onReceiveMessage(peripheral: BluetoothPeripheral, message: Message) {
+    override fun onMessage(message: Message) {
         aapsLogger.info(LTag.PUMPBTCOMM, "Received Response: ${message.opCode()} - ${message.javaClass.simpleName} - Mode: $operationMode")
 
         when(operationMode) {
@@ -470,38 +446,25 @@ class TandemPumpCommunicationManager(
     }
 
 
-    override fun onReceiveQualifyingEvent(peripheral: BluetoothPeripheral, events: Set<QualifyingEvent>) {
+    override fun onQualifyingEvents(events: Set<QualifyingEvent>) {
         aapsLogger.info(TAG, "QE: onReceiveQualifyingEvent: %s (creating AAPS event)", events)
         rxBus.send(EventHandleQualifyingEvent(events = events, dateTime = System.currentTimeMillis()))
     }
 
 
-    override fun onWaitingForPairingCode(peripheral: BluetoothPeripheral?, centralChallenge: AbstractCentralChallengeResponse?) {
-        aapsLogger.info(TAG, "TandemCommMgr: onWaitingForPairingCode ")
+    override fun storedPairingCode(): String? {
+        val pairingCode = pumpUtil.getStringPreferenceOrDefaultOrNull(TandemStringPreferenceKey.PumpPairCode, null)
 
-        val pairingCodePS = PumpState.getPairingCode(context)
-
-        if (pairingCodePS==null) {
-            aapsLogger.info(TAG, "TandemCommMgr: PumpState doesn't have PairCode, reading from local configuration.")
-            val pairingCode = pumpUtil.getStringPreferenceOrDefaultOrNull(TandemStringPreferenceKey.PumpPairCode, null)
-            //sp.getStringOrNull(TandemPumpConst.Prefs.PumpPairCode, null)
-            //aapsLogger.info(TAG, "TandemCommMgr: onWaitingForPairingCode. Pairing Code: ${pairingCode} ")
-
-            if (pairingCode.isNullOrBlank()) {
-                aapsLogger.error(LTag.PUMPCOMM, "TandemCommMgr: onWaitingForPairingCode. It seems your Pairing code was not saved.")
-                sendInvalidPairingCodeError()
-                return
-            }
-
-            pair(peripheral, centralChallenge, pairingCode)
-        } else {
-            aapsLogger.info(TAG, "TandemCommMgr: Taking PairCode from PumpState.")
-            pair(peripheral, centralChallenge, pairingCodePS)
+        if (pairingCode.isNullOrBlank()) {
+            aapsLogger.error(LTag.PUMPCOMM, "TandemCommMgr: onWaitingForPairingCode. It seems your Pairing code was not saved.")
+            sendInvalidPairingCodeError()
+            return null
         }
+        return pairingCode
     }
 
 
-    override fun onPumpCriticalError(peripheral: BluetoothPeripheral?, reason: TandemError?) {
+    override fun onCriticalError(reason: TandemError?) {
         aapsLogger.error(TAG, "CF: Pump Critical Error: $reason")
         dataStore.postDebugLastTandemError(reason)
 
@@ -528,12 +491,10 @@ class TandemPumpCommunicationManager(
                 )
             }
         }
-
-        super.onPumpCriticalError(peripheral, reason)
     }
 
 
-    override fun onPumpDisconnected(peripheral: BluetoothPeripheral?, status: HciStatus?): Boolean {
+    override fun onDisconnected(status: String?): Boolean {
         aapsLogger.error(TAG, "Pump Disconnected: $status")
         // Veto pumpX2's auto-reconnect when the queue/host intentionally disconnected:
         // the command queue owns the connection lifecycle, and an autonomous reconnect here
@@ -544,10 +505,10 @@ class TandemPumpCommunicationManager(
         forceDisconnect(onDisconnect = true,
                         hciStatus = status)
         plannedDisconnect = false
-        return shouldReconnect && super.onPumpDisconnected(peripheral, status)
+        return shouldReconnect
     }
 
-    fun forceDisconnect(onDisconnect: Boolean, hciStatus: HciStatus? = null,  tandemError: TandemError? = null) {
+    fun forceDisconnect(onDisconnect: Boolean, hciStatus: String? = null, tandemError: TandemError? = null) {
         aapsLogger.error(TAG, "forceDisconnect: onDisconnect=${onDisconnect}" +
             ", hciStatus=${hciStatus}, tandemError=${tandemError}, plannedDisconnect=$plannedDisconnect")
         pumpUtil.driverStatus = PumpDriverState.Disconnected

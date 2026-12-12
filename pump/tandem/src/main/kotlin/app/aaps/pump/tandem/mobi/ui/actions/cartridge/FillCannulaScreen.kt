@@ -58,6 +58,7 @@ import app.aaps.pump.tandem.mobi.ui.actions.setUpPreviewState
 import app.aaps.pump.tandem.mobi.ui.util.DecimalOutlinedText
 import app.aaps.pump.common.test.PreviewAAPSLogger
 import app.aaps.pump.common.test.PreviewResourceHelper
+import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.mobi.ui.util.intervalOf
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.models.InsulinUnit
@@ -84,7 +85,8 @@ fun FillCannulaScreen(
     navigateBack: () -> Unit,
     showHeader: Boolean = true,
     onStepChanged: (Int) -> Unit,
-    coreCartridgeActionsModel: CoreCartridgeActionsModelInterface
+    coreCartridgeActionsModel: CoreCartridgeActionsModelInterface,
+    refreshMainAppData: (RefreshData) -> Unit
 ) {
     val ds = LocalTandemDataStore.current
 
@@ -198,6 +200,7 @@ fun FillCannulaScreen(
                             sendPumpCommand(HomeScreenMirrorRequest())
                         }
                         isSuspending = false
+                        refreshMainAppData(RefreshData.PUMP_STATE_CHANGED)
                     }
                 }) { Text(resourceHelper.gs(R.string.ca_btn_suspend_insulin)) }
             },
@@ -231,6 +234,7 @@ fun FillCannulaScreen(
                         ds.completedCartridgeActions.value =
                             (ds.completedCartridgeActions.value ?: emptySet()) +
                                 CompletedCartridgeAction.FILL_CANNULA
+                        refreshMainAppData(RefreshData.PUMP_STATE_CHANGED)
                         ds.loadStatus.value = null
                         navigateBack()
                     }
@@ -303,8 +307,7 @@ fun FillCannulaScreen(
         stepIndicator = {
             StepProgressIndicator(
                 currentStep = currentStep,
-                totalSteps = totalSteps //,
-                //resourceHelper = resourceHelper,
+                totalSteps = totalSteps
             )
         },
         notifications = notifications,
@@ -665,7 +668,8 @@ private fun FillCannulaScreenPreview() {
                 resourceHelper = PreviewResourceHelper(),
                 onStepChanged = {},
                 coreCartridgeActionsModel = CoreCartridgeActionsModelTest(),
-                aapsLogger = PreviewAAPSLogger()
+                aapsLogger = PreviewAAPSLogger(),
+                refreshMainAppData = {}
             )
         }
     }

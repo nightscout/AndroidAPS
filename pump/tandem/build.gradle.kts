@@ -39,6 +39,9 @@ dependencies {
     // pump-common
     implementation(project(":pump:common"))
 
+    // The in-tree emulator, picked by the `emulate_tandem` option (TandemLinkBindings).
+    implementation(project(":pump:tandem:emulator"))
+
     // room database
     api(libs.androidx.room.runtime)
     implementation(libs.androidx.room.rxjava3)
@@ -53,5 +56,6 @@ dependencies {
     implementation(libs.androidx.compose.navigation)
     implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.io.github.vanpra.compose.dialogs.datetime)
+
 
 }

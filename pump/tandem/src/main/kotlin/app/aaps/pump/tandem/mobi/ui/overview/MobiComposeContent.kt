@@ -463,6 +463,7 @@ class MobiComposeContent(
                     resourceHelper = resourceHelper,
                     showHeader = false,
                     coreCartridgeActionsModel = coreCartridgeActionsModel,
+                    refreshMainAppData = { data -> tandemUiController.refreshMainAppData(data) },
                     onStepChanged = { step ->
                         currentWizardStep = step
                     },

@@ -11,6 +11,7 @@ import app.aaps.core.objects.extensions.pureProfileFromJson
 import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.pump.common.data.BasalProfileDto
 import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
+import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.tandem.common.data.IDPSegmentDto
 import app.aaps.pump.tandem.common.data.PumpProfileDto
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -20,11 +21,15 @@ import app.aaps.shared.tests.TestBase
 import app.aaps.shared.tests.TestPumpPlugin
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBatteryAbstractResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBatteryV2Response
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.IDPSegmentResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.IDPSettingsResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateResponse
 import org.json.JSONObject
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import org.mockito.Mock
 import org.mockito.Mockito
 import org.mockito.Mockito.anyInt
@@ -71,14 +76,6 @@ class TandemDataConverterTest : TestBase() {
 
 
     @Test
-    fun getTbrMap() {
-    }
-
-    @Test
-    fun setTbrMap() {
-    }
-
-    @Test
     fun convertMessageToValue() {
     }
 
@@ -88,6 +85,13 @@ class TandemDataConverterTest : TestBase() {
 
     @Test
     fun getTempBasalRate() {
+        val tempRateResponse = this.unitToTest!!.getTempBasalRate(TempRateResponse(true, 150, 0L, 30))
+
+        assertNotNull(tempRateResponse)
+        assertNotNull(tempRateResponse.value)
+        val tempPair = tempRateResponse.value!!
+        assertEquals(150.0, tempPair.insulinRate, 0.1)
+        assertEquals(30, tempPair.durationMinutes)
     }
 
     @Test
@@ -197,8 +201,9 @@ class TandemDataConverterTest : TestBase() {
                      basalRate = 1200, targetBg = 108, index = 2, sensitivity = 108, carbRatio = 30000)
         checkSegment(segment = idpSegmentsFromProfile[3], timeAsHours = 13,
                      basalRate = 1400, targetBg = 90, index = 3, sensitivity = 126, carbRatio = 20000)
+        // ISF 7.1 mmol/L is 127.93 mg/dL: rounded to 128, not cut to 127 (D5 in _docs/PUMP_DRIVER_ACCEPTANCE.md)
         checkSegment(segment = idpSegmentsFromProfile[4], timeAsHours = 18,
-                     basalRate = 2200, targetBg = 90, index = 4, sensitivity = 127, carbRatio = 20000)
+                     basalRate = 2200, targetBg = 90, index = 4, sensitivity = 128, carbRatio = 20000)
         checkSegment(segment = idpSegmentsFromProfile[5], timeAsHours = 20,
                      basalRate = 3000, targetBg = 108, index = 5, sensitivity = 144, carbRatio = 60000)
 
@@ -224,43 +229,13 @@ class TandemDataConverterTest : TestBase() {
 
     @Test
     fun getBatteryResponse() {
-    }
+        val batteryResponse = this.unitToTest!!.getBatteryResponse(CurrentBatteryV2Response(0, 54, 0, 0, 0, 0, 0))
 
-    @Test
-    fun decodeHistoryLogs() {
-    }
-
-    @Test
-    fun decodeHistoryLog() {
-    }
-
-    @Test
-    fun createHistoryLogDto() {
-    }
-
-    @Test
-    fun getAapsLogger() {
-    }
-
-    @Test
-    fun setAapsLogger() {
+        assertNotNull(batteryResponse)
+        assertEquals(54, batteryResponse.value)
     }
 
 
 
-    @Test
-    fun getPumpStatus() {
-    }
 
-    @Test
-    fun setPumpStatus() {
-    }
-
-    @Test
-    fun getPumpUtil() {
-    }
-
-    @Test
-    fun setPumpUtil() {
-    }
 }

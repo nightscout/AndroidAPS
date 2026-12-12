@@ -1,10 +1,12 @@
 package app.aaps.pump.tandem.common.comm.history
 
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpInsulin
+import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.pump.tandem.common.database.data.DbDataHandler
 import app.aaps.pump.tandem.common.database.data.entity.TandemSiteChangeEntity
@@ -14,6 +16,8 @@ import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistor
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.CannulaFilledHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.CartridgeFilledHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.PumpingResumedHistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.PumpingSuspendedHistoryLog
 import dev.zacsweers.metro.AppScope
 import kotlinx.coroutines.runBlocking
 import dev.zacsweers.metro.Inject
@@ -133,12 +137,38 @@ class HistoryPostProcessor(
                     }
                 }
 
-                else -> {
-                    // only if needed for debugging
-                    //aapsLogger.error(TAG, "${historyPrefix}Ignored Entry ${historyLog}")
+        // is PumpingSuspendedHistoryLog -> {
+        //     runBlocking {
+        //         pumpSync.syncTemporaryBasalWithPumpId(
+        //             timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
+        //             rate = PumpRate(0.0),
+        //             duration = T.hours(80).msecs(),   // no end known; the resume record ends it
+        //             isAbsolute = true,
+        //             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
+        //             pumpId = historyLog.sequenceNum,
+        //             pumpType = pumpStatus.pumpType,
+        //             pumpSerial = pumpStatus.serialNumber.toString()
+        //         )
+        //     }
+        // }
+        //
+        // is PumpingResumedHistoryLog -> {
+        //     runBlocking {
+        //         pumpSync.syncStopTemporaryBasalWithPumpId(
+        //             timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
+        //             endPumpId = historyLog.sequenceNum,
+        //             pumpType = pumpStatus.pumpType,
+        //             pumpSerial = pumpStatus.serialNumber.toString()
+        //         )
+        //     }
+        // }
+
+        else -> {
+                            // only if needed for debugging
+                            //aapsLogger.error(TAG, "${historyPrefix}Ignored Entry ${historyLog}")
+                        }
+                    }
                 }
-            }
-        }
     }
 
 

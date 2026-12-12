@@ -107,7 +107,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Created by andy on 04.02.2025.
@@ -352,14 +354,14 @@ class TandemMobiPumpPlugin(
         val currentTime = System.currentTimeMillis() - 5000
 
         if (refreshEvent.refreshEvents.contains(RefreshData.PUMP_STATE_CHANGED)) {
-            scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.Custom_1, currentTime)
+            scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.PumpStatus, currentTime)
             statusChanged = true
         }
 
         if (refreshEvent.refreshEvents.contains(RefreshData.PUMP_CANNULA_CHANGED) ||
             refreshEvent.refreshEvents.contains(RefreshData.PUMP_SITE_CHANGED)) {
             scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.RemainingInsulin, currentTime)
-            scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.Custom_1, currentTime)
+            scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.PumpStatus, currentTime)
             scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.GetTemporaryBasal, currentTime)
             statusChanged = true
         }
@@ -450,7 +452,8 @@ class TandemMobiPumpPlugin(
 
         if (requestedAmount>maxBasalBySettings) {
 
-            val percent = (maxBasalBySettings / baseBasalRate.cU)
+            // A limit: round down, so the cap is never above the max basal. The small add keeps 149.99999 at 150.
+            val percent = floor(maxBasalBySettings / baseBasalRate.cU * 100 + 1e-9).toInt()
 
             if (percent > SetTempRateRequest.MAX_PERCENT) {
                 percentRate.set(
@@ -460,7 +463,7 @@ class TandemMobiPumpPlugin(
                 )
             } else {
                 percentRate.set(
-                    percent.toInt(),
+                    percent,
                     rh.gs(TextRef.AndroidRes(R.string.tandem_constraint_basal_rate_percent_max_pump), maxBasalBySettings),
                     this
                 )
@@ -684,7 +687,6 @@ class TandemMobiPumpPlugin(
 
                     PumpDataRefreshType.PumpTime         -> {
                         aapsLogger.info(LTag.PUMP, "Refresh_PumpTime")
-                        pumpConnectionManager.getTime()
                         if (checkTimeAndOptionallySetTime(readTime = true)) {
                             resetDisplay = true
                         }
@@ -993,6 +995,7 @@ class TandemMobiPumpPlugin(
         if (pumpStatus.settings!=null) {
 
             val changedItems = mutableListOf<String>()
+            val failedToChangeItems = mutableListOf<String>()
 
             var maxBolus = (pumpStatus.settings!![TandemPumpSettingType.MAX_BOLUS]) as Int
             val maxBolusRequired = tandemPumpUtil.getIntPreferenceOrDefault(TandemIntPreferenceKey.MaxBolus)
@@ -1002,8 +1005,12 @@ class TandemMobiPumpPlugin(
             aapsLogger.debug(TAG, "Current Max Bolus: ${maxBolus}, Required: $maxBolusRequired")
 
             if (maxBolus != maxBolusRequired) {
-                pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_MAX_BOLUS, maxBolusRequired)
-                changedItems.add("Max Bolus")
+                val executeCustomCommand = pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_MAX_BOLUS, maxBolusRequired)
+                if (executeCustomCommand.isSuccess) {
+                    changedItems.add("Max Bolus")
+                } else {
+                    failedToChangeItems.add("Max Bolus")
+                }
             }
 
             // note: TandemPumpSettingType stores as milliunits (long)
@@ -1018,22 +1025,35 @@ class TandemMobiPumpPlugin(
             aapsLogger.debug(TAG, "Current Max Basal: ${maxBasalInt}, Required: $maxBasalRequired")
 
             if (maxBasalInt != maxBasalRequired) {
-                pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_MAX_BASAL, maxBasalRequired)
-                changedItems.add("Max Basal")
+                val executeCustomCommand = pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_MAX_BASAL, maxBasalRequired)
+                if (executeCustomCommand.isSuccess) {
+                    changedItems.add("Max Basal")
+                } else {
+                    failedToChangeItems.add("Max Basal")
+                }
             }
 
             val controlIQEnabled = (pumpStatus.settings!![TandemPumpSettingType.CONTROL_IQ_ENABLED]) as Boolean
 
             if (controlIQEnabled) {
-                pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_CONTROL_IQ, false)
-                changedItems.add("Control IQ")
+                val executeCustomCommand = pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_CONTROL_IQ, false)
+                if (executeCustomCommand.isSuccess) {
+                    changedItems.add("Disable Control IQ")
+                } else {
+                    failedToChangeItems.add("Disable Control IQ")
+                }
+
             }
 
             val pumpGlobalsResponse = (pumpStatus.settings!![TandemPumpSettingType.QUICK_BOLUS]) as PumpGlobalsResponse
 
             if (isQuickBolusIncorrectlySet(pumpGlobalsResponse)) {
-                val stringQB = setQuickBolus()
-                changedItems.add(stringQB)
+                val [success, description] = setQuickBolus()
+                if (success) {
+                    changedItems.add(description)
+                } else {
+                    failedToChangeItems.add(description)
+                }
                 this.newQuickBolusType = null
             }
 
@@ -1041,6 +1061,13 @@ class TandemMobiPumpPlugin(
                 val changedItemsString = changedItems.joinToString(", ")
 
                 tandemPumpUtil.sendNotification(notificationType = TandemNotificationType.TandemPumpSettingsUpdated,
+                                                changedItemsString)
+            }
+
+            if (failedToChangeItems.isNotEmpty()) {
+                val changedItemsString = failedToChangeItems.joinToString(", ")
+
+                tandemPumpUtil.sendNotification(notificationType = TandemNotificationType.TandemPumpSettingsFailedToUpdate,
                                                 changedItemsString)
             }
         }
@@ -1070,14 +1097,16 @@ class TandemMobiPumpPlugin(
     }
 
 
-    private fun setQuickBolus(): String {
+    private fun setQuickBolus(): Pair<Boolean,String> {
 
-        pumpConnectionManager.executeCustomCommand(command = TandemCustomCommand.SET_QUICK_BOLUS,
-                             data = newQuickBolusType)
+        val executeCustomCommand = pumpConnectionManager.executeCustomCommand(
+            command = TandemCustomCommand.SET_QUICK_BOLUS,
+            data = newQuickBolusType
+        )
 
         val stringQuickBolus = rh.gs(TextRef.AndroidRes(this.newQuickBolusType!!.friendlyName))
 
-        return "Quick Bolus (${stringQuickBolus})"
+        return executeCustomCommand.isSuccess to "Quick Bolus (${stringQuickBolus})"
 
     }
 
@@ -1317,10 +1346,11 @@ class TandemMobiPumpPlugin(
                                       enforceNew: Boolean, tbrType: TemporaryBasalType
     ): PumpEnactResult {
         aapsLogger.info(LTag.PUMP, "TBR setTempBasalAbsolute called with a rate of $absoluteRate for $durationInMinutes min [enforce=$enforceNew,tbrType=${tbrType.name}].")
-        val unroundedPercentage = ((absoluteRate / baseBasalRate.cU) * 100).toInt()
-        aapsLogger.info(LTag.PUMP, "TBR abs=$absoluteRate,base=${pumpStatus.basalProfileForHour},percent: $unroundedPercentage")
+        // Multiply first, then round: 0.6 / 0.4 * 100 is 149.99999..., which must be 150, not 149 (a cut) or 200.
+        val roundedPercentage = (absoluteRate / baseBasalRate.cU * 100).roundToInt()
+        aapsLogger.info(LTag.PUMP, "TBR abs=$absoluteRate,base=${pumpStatus.basalProfileForHour},percent: $roundedPercentage")
         // Already inside a queued op — call body directly to avoid nested submit (deadlock).
-        return setTempBasalPercent(unroundedPercentage, durationInMinutes, enforceNew, tbrType)
+        return setTempBasalPercent(roundedPercentage, durationInMinutes, enforceNew, tbrType)
     }
 
 

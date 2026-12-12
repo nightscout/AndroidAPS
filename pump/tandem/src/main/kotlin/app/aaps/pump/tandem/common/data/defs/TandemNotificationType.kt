@@ -34,6 +34,12 @@ enum class TandemNotificationType(override var notificationType: NotificationId,
                               notificationUrgency = NotificationLevel.NORMAL,
                               validMinutes = 60),
 
+    TandemPumpSettingsFailedToUpdate(notificationType = NotificationId.TANDEM_PUMP_SETTINGS_NOT_UPDATED,
+                              resourceId =  R.string.tandem_notification_pump_settings_failed_to_change,
+                              notificationUrgency = NotificationLevel.IMPORTANT,
+                              validMinutes = 60),
+
+
     TandemBasalProfileError(notificationType = NotificationId.TANDEM_BASAL_PROFILE_ERROR,
                             resourceId = R.string.tandem_error_profile_only_16_segments,
                             notificationUrgency = NotificationLevel.URGENT,

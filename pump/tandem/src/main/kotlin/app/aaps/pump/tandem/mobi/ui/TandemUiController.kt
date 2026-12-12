@@ -36,8 +36,6 @@ class TandemUiController(
     var tandemPumpConnector: TandemPumpConnector
 )   {
 
-    // TODO fix logs (I set a lot of them to error so that I can easily see what is happening)
-
     companion object {
         var TAG = LTag.PUMPCOMM
     }
@@ -75,8 +73,7 @@ class TandemUiController(
             setOfActions.clear()
 
         } else if (disposeType== AdditionalConfigurationScreens.Data) {
-            aapsLogger.info(LTag.PUMP, "Data Activity was closed. Sending event to refresh.")
-            tandemPumpUtil.refreshPumpStatus(listOf(RefreshData.SEMAPHORE_EVENTS))
+            aapsLogger.info(LTag.PUMP, "Data Activity was closed. No refresh event sent (semaphore refreshes automatically).")
         }
 
         this.tandemUICommunication.tandemPumpCommunicationManager = null

@@ -306,6 +306,7 @@
     <string name="tandem_notification_wrong_pairing_code">Your Pairing Code is no longer valid. Please reconfigure your Tandem Pump.</string>
     <string name="tandem_notification_site_reminder">Tandem - Site Reminder. You need to change your site/cannula.</string>
     <string name="tandem_notification_pump_settings_changed">Changed following settings on the pump: %s</string>
+    <string name="tandem_notification_pump_settings_failed_to_change">Following settings failed to change on the pump: %s</string>
 
 
     <string name="common_on">On</string>
