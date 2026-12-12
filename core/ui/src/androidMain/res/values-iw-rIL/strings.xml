@@ -400,9 +400,6 @@
     <string name="scene_management_desc">יצירה, עריכה וניהול של תרחישים</string>
     <string name="scene_start_from_template">התחלה מתבנית</string>
     <string name="scene_editor_target">יעד</string>
-    <string name="scene_editor_tt_preset">הגדרה מוכנה של יעד זמני</string>
-    <string name="scene_editor_no_tt_presets">לא הוגדרו יעדים זמניים מוכנים</string>
-    <string name="scene_editor_select_tt_preset">בחירת הגדרה מוכנה</string>
     <string name="scene_editor_percentage">אחוז</string>
     <string name="scene_editor_profile">פרופיל</string>
     <string name="scene_editor_keep_current_profile">-- השארת הפרופיל הנוכחי --</string>
