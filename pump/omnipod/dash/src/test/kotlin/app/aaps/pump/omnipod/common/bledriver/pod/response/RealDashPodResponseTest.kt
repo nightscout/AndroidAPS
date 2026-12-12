@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.response
 
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ResponseUtil
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
@@ -14,8 +15,8 @@ import org.junit.jupiter.api.Test
  * The pod: firmware 4.10.0, Bluetooth firmware 1.4.0, product id 4. It was filled with water and not worn. The answers
  * were taken from the AAPS log on 2026-12-08 (`Session.parseResponse` logs each answer after it is decrypted), with a
  * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09, the two
- * around 50 U in the reservoir from 2026-12-10, and the answers with an active alert from 2026-12-11, the third day of
- * the same pod.
+ * around 50 U in the reservoir from 2026-12-10, the answers with an active alert from 2026-12-11, the third day of
+ * the same pod, and the two answers of its last hour from 2026-12-12: the pod stopped by itself at 80 hours.
  *
  * Each string is the whole decrypted answer: the pod id (4 bytes), the sequence number and the length (2 bytes), the
  * body, and a CRC (2 bytes). The driver gives the body to `ResponseUtil.parseResponse`, and so does this test.
@@ -455,6 +456,54 @@ class RealDashPodResponseTest {
         )
     }
 
+    // ---- The end of the pod, 2026-12-12 --------------------------------------------------------------------------
+
+    @Test
+    fun `the status with the two alerts of the last hour`() {
+        // The answer to "get status" (sequence number 2), 79 hours and 11 minutes after the activation. The pod raised
+        // both alerts at 79 hours; this was the first command after that.
+        status("000010910c0a1d2906e10000424a3c7481c6").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3522,
+            lastProgrammingSequence = 0,
+            bolusPulsesRemaining = 0,
+            minutes = 4751,
+            reservoirPulses = 116,
+            alerts = setOf(AlertType.EXPIRATION_IMMINENT, AlertType.EXPIRATION)
+        )
+    }
+
+    @Test
+    fun `a pod that stopped at 80 hours answers a command with its fault`() {
+        // The answer to "stop delivery" for the temp basal (0000109108071f05494e532e028151), sequence number 2, three
+        // minutes after the pod stopped. The pod did not run the command: it answered with the alarm status.
+        val answer = Answer("000010910c180216020d0000000e0dc21c12c0007412c3840009000009228323")
+
+        assertThat(answer.sequence).isEqualTo(3)
+        assertThat(answer.length).isEqualTo(answer.body.size)
+        val response = ResponseUtil.parseResponse(answer.body) as AlarmStatusResponse
+        assertThat(response.messageLength.toInt()).isEqualTo(22)
+        assertThat(response.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
+        assertThat(response.bolusPulsesRemaining.toInt()).isEqualTo(0)
+        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(14)
+        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(3522)
+        assertThat(response.alarmType).isEqualTo(AlarmType.ALARM_PUMP_EXPIRED)
+        // 80 hours, to the minute
+        assertThat(response.alarmTime.toInt()).isEqualTo(4800)
+        assertThat(response.reservoirPulsesRemaining.toInt()).isEqualTo(116)
+        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4803)
+        // The alerts of the last hour stay in the answer; the driver ends them when it raises the fault
+        assertThat(response.activeAlerts).containsExactly(AlertType.EXPIRATION_IMMINENT, AlertType.EXPIRATION)
+        assertThat(response.occlusionAlarm).isFalse()
+        assertThat(response.pulseInfoInvalid).isFalse()
+        assertThat(response.podStatusWhenAlarmOccurred).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
+        assertThat(response.immediateBolusWhenAlarmOccurred).isFalse()
+        // The reference AAPS showed on the alarm card
+        assertThat(response.pdmRef).isEqualTo("16-00980-17605-028")
+    }
+
     // ---- The envelope --------------------------------------------------------------------------------------------
 
     @Test
@@ -473,7 +522,8 @@ class RealDashPodResponseTest {
             0 to "00001091040a1d290557700000204f88807c",  // get status
             2 to "000010910c0a1d29067d1000003f913c016a",  // silence alerts
             4 to "00001091140a1d69068b20060840d92082ad",  // program bolus
-            8 to "00001091240a1d29068ec0000040dd1900d3"   // silence alerts
+            8 to "00001091240a1d29068ec0000040dd1900d3",  // silence alerts
+            2 to "000010910c180216020d0000000e0dc21c12c0007412c3840009000009228323" // stop delivery, answered with the fault
         )
 
         for ((commandSequence, hex) in commandsAndAnswers) {
