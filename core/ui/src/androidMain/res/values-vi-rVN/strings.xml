@@ -271,7 +271,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Hủy liều nền tạm thời thất bại</string>
     <string name="canceling_eb_failed">Hủy liều bolus kéo dài thất bại</string>
-    <string name="virtualpump_uploadstatus_title">Tải trạng thái bơm lên NS hoặc Tidepool</string>
     <string name="iob_label">Insulin còn hoạt động (IOB)</string>
     <string name="loopstatus_targets">MỤC TIÊU:</string>
     <string name="loopstatus_OAPS_result">KẾT QUẢ OAPS:</string>
