@@ -33,8 +33,8 @@ object AESUtil {
         return ivBytes
     }
 
-    fun aesEncrypt(pwd: ByteArray?, data: ByteArray?): EquilCmdModel {
-        val iv = generateRandomIV(12)
+    /** [iv] is random for every message. A test gives a fixed one to compare the bytes with known values. */
+    fun aesEncrypt(pwd: ByteArray?, data: ByteArray?, iv: ByteArray = generateRandomIV(12)): EquilCmdModel {
         val key: SecretKey = SecretKeySpec(pwd, "AES")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val gcmParameterSpec = GCMParameterSpec(128, iv)
