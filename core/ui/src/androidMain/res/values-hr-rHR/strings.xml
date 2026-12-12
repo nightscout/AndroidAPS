@@ -400,9 +400,6 @@
     <string name="scene_management_desc">Stvarajte i uređujte scene te upravljajte njima</string>
     <string name="scene_start_from_template">Počni od predloška</string>
     <string name="scene_editor_target">Cilj</string>
-    <string name="scene_editor_tt_preset">TT predložak</string>
-    <string name="scene_editor_no_tt_presets">Nema konfiguriranih TT predložaka</string>
-    <string name="scene_editor_select_tt_preset">Odaberi predložak</string>
     <string name="scene_editor_percentage">Postotak</string>
     <string name="scene_editor_profile">Profil</string>
     <string name="scene_editor_keep_current_profile">-- Zadrži trenutni --</string>
