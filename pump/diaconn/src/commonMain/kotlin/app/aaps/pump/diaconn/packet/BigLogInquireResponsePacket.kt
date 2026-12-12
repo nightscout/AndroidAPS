@@ -56,6 +56,7 @@ import app.aaps.pump.diaconn.pumplog.LogTbStopV3
 import app.aaps.pump.diaconn.pumplog.PumpLogUtil
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
+import app.aaps.pump.diaconn.common.DiaconnLogClock
 import app.aaps.pump.diaconn.common.DiaconnTime
 import kotlin.math.max
 
@@ -131,6 +132,12 @@ class BigLogInquireResponsePacket(
                 var status: String
                 val diaconnG8HistoryRecord = DiaconnHistoryRecord(0)
 
+                val logScan = diaconnG8Pump.logScan
+                if (logScan != null) {
+                    // Only which records there are, before a read on the pump clock (`DiaconnG8Service.readPumpStatus`)
+                    logScan.add(DiaconnLogClock.orderOf(wrappingCount, logNum) to pumpLogKind)
+                    continue
+                }
                 if (diaconnG8Pump.isPlatformUploadStarted) {
                     // Diaconn Platform upload start
                     aapsLogger.debug(LTag.PUMPCOMM, "make api upload parameter")
@@ -147,7 +154,7 @@ class BigLogInquireResponsePacket(
                         LogInjectMealSuccess.LOG_KIND     -> {
                             val logItem = LogInjectMealSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             // The pump logs a bolus when it ends: AAPS stores it from its start. The pump history keeps the log time.
                             val bolusStart = diaconnG8Pump.bolusStartOf(logDateTime, logItem.injectAmount / 100.0)
                             val detailedBolusInfo = detailedBolusInfoStorage.findDetailedBolusInfo(bolusStart, logItem.injectAmount / 100.0)
@@ -183,7 +190,7 @@ class BigLogInquireResponsePacket(
                         LogInjectMealFail.LOG_KIND        -> {
                             val logItem = LogInjectMealFail.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             // The pump logs a bolus when it ends: AAPS stores it from its start. The pump history keeps the log time.
                             val bolusStart = diaconnG8Pump.bolusStartOf(logDateTime, logItem.injectAmount / 100.0)
                             val detailedBolusInfo = detailedBolusInfoStorage.findDetailedBolusInfo(bolusStart, logItem.injectAmount / 100.0)
@@ -220,7 +227,7 @@ class BigLogInquireResponsePacket(
                             val logItem = LogInjectNormalSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
 
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             // The pump logs a bolus when it ends: AAPS stores it from its start. The pump history keeps the log time.
                             val bolusStart = diaconnG8Pump.bolusStartOf(logDateTime, logItem.injectAmount / 100.0)
                             val detailedBolusInfo = detailedBolusInfoStorage.findDetailedBolusInfo(bolusStart, logItem.injectAmount / 100.0)
@@ -256,7 +263,7 @@ class BigLogInquireResponsePacket(
                         LogInjectNormalFail.LOG_KIND      -> {
                             val logItem = LogInjectNormalFail.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             // APS DB process
                             // The pump logs a bolus when it ends: AAPS stores it from its start. The pump history keeps the log time.
@@ -295,7 +302,7 @@ class BigLogInquireResponsePacket(
                         LogSetSquareInjection.LOG_KIND    -> {
                             val logItem = LogSetSquareInjection.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             val newRecord = pumpSync.syncExtendedBolusWithPumpId(
                                 timestamp = logDateTime,
                                 rate = PumpRate(logItem.setAmount / 100.0),
@@ -325,7 +332,7 @@ class BigLogInquireResponsePacket(
                         LogInjectSquareSuccess.LOG_KIND   -> {
                             val logItem = LogInjectSquareSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_BOLUS
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.duration = logItem.getInjectTime()
@@ -341,7 +348,7 @@ class BigLogInquireResponsePacket(
                         LogInjectSquareFail.LOG_KIND      -> {
                             val logItem = LogInjectSquareFail.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             val newRecord = pumpSync.syncStopExtendedBolusWithPumpId(
                                 timestamp = logDateTime,
                                 endPumpId = logDateTime,
@@ -368,7 +375,7 @@ class BigLogInquireResponsePacket(
                         LogSetDualInjection.LOG_KIND      -> {
                             val logItem = LogSetDualInjection.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             // the square (extended) part of a dual bolus
                             val newRecord = pumpSync.syncExtendedBolusWithPumpId(
@@ -401,7 +408,7 @@ class BigLogInquireResponsePacket(
                         LogInjectionDualNormal.LOG_KIND   -> {
                             val logItem = LogInjectionDualNormal.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             // The pump logs a bolus when it ends: AAPS stores it from its start. The pump history keeps the log time.
                             val bolusStart = diaconnG8Pump.bolusStartOf(logDateTime, logItem.injectAmount / 100.0)
                             val detailedBolusInfo = detailedBolusInfoStorage.findDetailedBolusInfo(bolusStart, logItem.injectAmount / 100.0)
@@ -442,7 +449,7 @@ class BigLogInquireResponsePacket(
                         LogInjectDualSuccess.LOG_KIND     -> {
                             val logItem = LogInjectDualSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_BOLUS
                             diaconnG8HistoryRecord.timestamp = logDateTime
@@ -460,7 +467,7 @@ class BigLogInquireResponsePacket(
                         LogInjectDualFail.LOG_KIND        -> {
                             val logItem = LogInjectDualFail.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             val newRecord = pumpSync.syncStopExtendedBolusWithPumpId(
                                 timestamp = logDateTime,
                                 endPumpId = logDateTime,
@@ -488,7 +495,7 @@ class BigLogInquireResponsePacket(
                         LogInjection1HourBasal.LOG_KIND   -> {
                             val logItem = LogInjection1HourBasal.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_BASALHOUR
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.value = logItem.beforeAmount / 100.0
@@ -503,7 +510,7 @@ class BigLogInquireResponsePacket(
                         LogSuspendV2.LOG_KIND             -> {
                             val logItem = LogSuspendV2.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             // The user stopped the insulin on the pump. It went only to this list, and AAPS counted the
                             // basal the pump did not give.
                             val newRecord = PumpSuspendSync.started(pumpSync, logDateTime, logDateTime, PumpType.DIACONN_G8, diaconnG8Pump.serialNo.toString())
@@ -521,7 +528,7 @@ class BigLogInquireResponsePacket(
                         LogSuspendReleaseV2.LOG_KIND      -> {
                             val logItem = LogSuspendReleaseV2.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             val newRecord = PumpSuspendSync.ended(pumpSync, logDateTime, logDateTime, PumpType.DIACONN_G8, diaconnG8Pump.serialNo.toString())
                             // The pump goes back to a temp basal it ran before the stop: AAPS records it from here.
                             diaconnG8Pump.lastPumpRestart = max(diaconnG8Pump.lastPumpRestart, logDateTime)
@@ -539,7 +546,7 @@ class BigLogInquireResponsePacket(
                         LogChangeInjectorSuccess.LOG_KIND -> {
                             val logItem = LogChangeInjectorSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             if (preferences.get(DiaconnBooleanKey.LogInsulinChange)) {
                                 val newRecord = pumpSync.insertTherapyEventIfNewWithTimestamp(
                                     timestamp = logDateTime,
@@ -567,7 +574,7 @@ class BigLogInquireResponsePacket(
                         LogChangeTubeSuccess.LOG_KIND     -> {
                             val logItem = LogChangeTubeSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             if (preferences.get(DiaconnBooleanKey.LogTubeChange)) {
                                 val newRecord = pumpSync.insertTherapyEventIfNewWithTimestamp(
                                     timestamp = logDateTime,
@@ -598,7 +605,7 @@ class BigLogInquireResponsePacket(
                         LogInjection1Day.LOG_KIND         -> { // Daily Bolus Log
                             val logItem = LogInjection1Day.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_DAILY
                             diaconnG8HistoryRecord.timestamp = DiaconnTime.startOfDay(logDateTime)
@@ -646,7 +653,7 @@ class BigLogInquireResponsePacket(
                         LogInjection1DayBasal.LOG_KIND    -> { // Daily Basal Log
                             val logItem = LogInjection1DayBasal.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_DAILY
                             diaconnG8HistoryRecord.timestamp = DiaconnTime.startOfDay(logDateTime)
@@ -694,7 +701,7 @@ class BigLogInquireResponsePacket(
                         LogChangeNeedleSuccess.LOG_KIND   -> {
                             val logItem = LogChangeNeedleSuccess.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             if (preferences.get(DiaconnBooleanKey.LogCannulaChange)) {
                                 val newRecord = pumpSync.insertTherapyEventIfNewWithTimestamp(
                                     timestamp = logDateTime,
@@ -724,7 +731,7 @@ class BigLogInquireResponsePacket(
                             val logItem = LogTbStartV3.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
 
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             var absoluteRate = 0.0
                             if (logItem.getTbInjectRateRatio() >= 50000) {
                                 val tempBasalPercent = logItem.getTbInjectRateRatio() - 50000
@@ -766,7 +773,7 @@ class BigLogInquireResponsePacket(
                         LogTbStopV3.LOG_KIND              -> {
                             val logItem = LogTbStopV3.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             var absoluteRate = 0.0
                             if (logItem.getTbInjectRateRatio() >= 50000) {
                                 val tempBasalPercent = logItem.getTbInjectRateRatio() - 50000
@@ -799,7 +806,7 @@ class BigLogInquireResponsePacket(
                         LogAlarmBattery.LOG_KIND          -> { // BATTERY SHORTAGE ALARM
                             val logItem = LogAlarmBattery.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
@@ -815,7 +822,7 @@ class BigLogInquireResponsePacket(
                             val logItem = LogAlarmBlock.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
 
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
@@ -832,7 +839,7 @@ class BigLogInquireResponsePacket(
                             val logItem = LogAlarmShortAge.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
 
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
@@ -849,11 +856,16 @@ class BigLogInquireResponsePacket(
                             val logItem = LogResetSysV3.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
 
-                            val logDateTime = DiaconnTime.logMillis(logItem.dttm)
+                            val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
 
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_ALARM
                             diaconnG8HistoryRecord.timestamp = logDateTime
                             diaconnG8HistoryRecord.stringValue = getReasonName(pumpLogKind, logItem.reason)
+                            // As for every record: the next read starts after the newest stored one. Without these, a reset as
+                            // the newest record was read again after AAPS set the clock, then with a time of the wrong clock.
+                            diaconnG8HistoryRecord.lognum = logNum
+                            diaconnG8HistoryRecord.wrappingCount = wrappingCount
+                            diaconnG8HistoryRecord.pumpUid = diaconnG8Pump.pumpUid
                             diaconnHistoryRecordDao.createOrUpdate(diaconnG8HistoryRecord)
                             if (logItem.reason == 3.toByte()) {
                                 if (preferences.get(DiaconnBooleanKey.LogBatteryChange)) {
@@ -874,6 +886,8 @@ class BigLogInquireResponsePacket(
                         }
 
                         else                              -> {
+                            // A real G8 wrote such a record when its clock was set (2026-12-09): its bytes tell what it is.
+                            aapsLogger.debug(LTag.PUMPCOMM, "Pump log record $wrappingCount/$logNum of kind $pumpLogKind not read: $logDataToHexString")
                             status = rh.gs(DiaconnStrings.diaconn_g8_logsyncinprogress)
                             rxBus.send(EventPumpStatusChanged(status))
                             continue

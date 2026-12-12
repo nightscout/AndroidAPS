@@ -46,7 +46,6 @@ fun OverviewScreenStacked(
     profileProgress: Float,
     sceneRunning: Boolean = false,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -104,7 +103,7 @@ fun OverviewScreenStacked(
     // With the compact header (a large font) everything scrolls too: that header is tall, and pinned it
     // left the graphs only a strip.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val layout = headerLayout(maxWidth)
+        val layout = headerLayout(maxWidth, insulinNow, tempTargetText, sensitivityUiState)
         val compact = layout == HeaderLayout.UNDER_BG
         // The pinned part grows with the font, the window does not
         val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT * LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -150,7 +149,6 @@ fun OverviewScreenStacked(
                 profileProgress = profileProgress,
                 sceneRunning = sceneRunning,
                 tempTargetText = tempTargetText,
-                tempTargetShortText = tempTargetShortText,
                 tempTargetState = tempTargetState,
                 tempTargetProgress = tempTargetProgress,
                 tempTargetReason = tempTargetReason,

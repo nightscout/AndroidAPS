@@ -9,6 +9,8 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.equil.alerts.EquilAlerts
+import app.aaps.pump.equil.alerts.RecordingAlerts
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
@@ -77,7 +79,7 @@ class EquilManagerStateTest {
     private fun newManager() = EquilManager(
         aapsLogger, rxBus, preferences, rh, pumpSync, equilBLE, equilHistoryRecordDao,
         equilHistoryPumpDao, { mock<PumpEnactResult>() }, dateUtil,
-        ch, bolusProgressData, CoroutineScope(UnconfinedTestDispatcher())
+        ch, bolusProgressData, EquilAlerts(RecordingAlerts(), preferences, rh, dateUtil, aapsLogger), CoroutineScope(UnconfinedTestDispatcher())
     )
 
     @Test

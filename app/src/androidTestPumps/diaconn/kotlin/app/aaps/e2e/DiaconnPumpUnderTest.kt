@@ -45,9 +45,18 @@ class DiaconnPumpUnderTest : PumpUnderTest {
         scenario.awaitTrue("the Diaconn service is bound") { service.get(accessors.diaconnG8Plugin) != null }
     }
 
-    /** As the wizard pairs: a scan, the pump picked, then the status read the plugin starts for a new pump. */
+    /** Paired once in this test: the same emulated pump paired again keeps what the driver stored of it. */
+    private var pairedBefore = false
+
+    /**
+     * As the wizard pairs: a scan, the pump picked, then the status read the plugin starts for a new pump. The pumps of
+     * earlier tests are forgotten at the first pairing only. Forgotten at a pairing again too, the driver read the start
+     * record of a running temp basal again, and AAPS got it back whole; the real app keeps what it stored, so a real G8
+     * paired again lost the temp basal from the unpair to the next status read, and the scenario passed (2026-12-11).
+     */
     override fun pair(scenario: PumpScenario) {
-        forgetEarlierPumps()
+        if (!pairedBefore) forgetEarlierPumps()
+        pairedBefore = true
         // A test pump never goes to the Diaconn cloud. The driver also refuses it while the emulator is on.
         testGraphs.preferences.put(DiaconnBooleanKey.SendLogsToCloud, false)
         withViewModel(scenario, DiaconnPairWizardViewModel::class.java) { wizard ->

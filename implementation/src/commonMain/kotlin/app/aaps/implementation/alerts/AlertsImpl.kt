@@ -104,7 +104,9 @@ class AlertsImpl(
         var card: NotificationHandle? = null,
         /** Epoch ms until when it does not ring; 0 when not silenced. */
         var silencedUntil: Long = 0L,
-        var silenceEnd: Job? = null
+        var silenceEnd: Job? = null,
+        /** Its action runs. A pump needs some seconds for it, and one more press must not start it a second time. */
+        var acting: Boolean = false
     )
 
     private data class Silence(val source: String, val key: String, val raisedAt: Long, val until: Long)
@@ -133,6 +135,9 @@ class AlertsImpl(
 
     private val _active = MutableStateFlow<List<Alert>>(emptyList())
     override val active: StateFlow<List<Alert>> = _active.asStateFlow()
+
+    private val _acting = MutableStateFlow<Set<Pair<String, String>>>(emptySet())
+    override val acting: StateFlow<Set<Pair<String, String>>> = _acting.asStateFlow()
 
     private val _choices = MutableStateFlow<Map<String, AlertChoice>>(emptyMap())
     private val choicesView = _choices.asStateFlow()
@@ -508,13 +513,24 @@ class AlertsImpl(
      * its own time to confirm; the driver resolves it when that happens. A [AlertLifetime.EVENT] is not silenced,
      * because its action *is* the answer: "+5 min" on the "time to eat" timer moves the timer and ends the alarm
      * itself, and when it fails the alarm has to go on ringing - the user still has to eat. So an event is resolved
-     * when its action succeeds, and left exactly as it was when it does not.
+     * when its action succeeds, and left exactly as it was when it does not. The notification list takes the card away
+     * with the press. That is not the user's answer, and the card comes back when the action fails.
+     *
+     * A press while the action of this alert runs does nothing. A pump takes some seconds, and a second start is
+     * refused by the command queue, which looked like a failure of the first one (seen on a real pod, 2026-12-11).
      */
     override fun act(source: String, key: String) {
-        val alert = lock.withLock {
+        val (entry, alert) = lock.withLock {
             val entry = entries[source to key] ?: return
+            if (entry.acting) {
+                aapsLogger.debug(LTag.PUMP, "Pump alert action $source/$key runs already")
+                return
+            }
+            // Set before the silence: the card the silence posts then has its button off
+            entry.acting = entry.alert.action != null
             if (entry.alert.lifetime == AlertLifetime.CONDITION) silenceEntry(entry, entry.alert.silenceMinutes)
-            entry.alert
+            publish()
+            entry to entry.alert
         }
         val action = alert.action ?: return
         appScope.launch {
@@ -525,11 +541,25 @@ class AlertsImpl(
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "Pump alert action failed: ${alert.source}/${alert.key}", e)
                 false
+            } finally {
+                lock.withLock {
+                    // The entry that was pressed, not the one under this key now: the alert may have ended and come back
+                    entry.acting = false
+                    publish()
+                    // Still there, because the action failed or the pump holds the alert on: its button is on again
+                    if (alert.lifetime == AlertLifetime.CONDITION && entries[source to key] === entry && entry.card != null) showCard(entry, ring = false)
+                }
             }
             aapsLogger.debug(LTag.PUMP, "Pump alert action ${alert.source}/${alert.key} done=$done")
             when {
-                !done                                             ->
+                !done                                             -> {
+                    lock.withLock {
+                        // An event whose card the notification list took away with the press: the card comes back,
+                        // so the alarm goes on as it was before the press
+                        if (alert.lifetime == AlertLifetime.EVENT && entries[source to key] === entry && entry.card == null) showCard(entry, ring = false)
+                    }
                     rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.pump_alert_action_failed), EventShowSnackbar.Type.Error))
+                }
 
                 alert.lifetime == AlertLifetime.EVENT -> resolve(source, key)
             }
@@ -718,7 +748,11 @@ class AlertsImpl(
             validTo = 0L,
             sound = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) soundFor(alert) else null,
             ringtoneUri = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) ringtoneFor(alert) else null,
-            actions = alert.action?.let { listOf(NotificationAction(it.label) { act(alert.source, alert.key) }) } ?: emptyList(),
+            // Off while the action runs. Only for a condition: its card is posted again when the action starts and when
+            // it ends, the card of an event is not.
+            actions = alert.action?.let {
+                listOf(NotificationAction(it.label, enabled = !(entry.acting && alert.lifetime == AlertLifetime.CONDITION)) { act(alert.source, alert.key) })
+            } ?: emptyList(),
             validityCheck = null,
             // What the system notification and the watch announce it as: the title the caller gave, else the alert's
             // own ("Low", "Occlusion"). Named by its level instead, a WARNING reached the tray as "Info" (2026-11-25).
@@ -839,6 +873,7 @@ class AlertsImpl(
     /** Caller holds [lock]. */
     private fun publish() {
         _active.value = entries.values.map { it.alert }
+        _acting.value = entries.filterValues { it.acting }.keys.toSet()
     }
 
     /**
@@ -875,6 +910,12 @@ class AlertsImpl(
             entry.card = null
             val alert = entry.alert
             when {
+                // Its own button was pressed and its action runs. The notification list takes the card away with the
+                // press, but the action is the answer, not this. Taken as the answer, it also ran onAnswered, and "+5 min"
+                // in the list could stop the "time to eat" timer that it had just moved (2026-12-12). [act] ends the
+                // alert when the action succeeds, and shows the card again when it fails.
+                alert.lifetime == AlertLifetime.EVENT && entry.acting        -> Unit
+
                 // The user answered it, however they did it, and an event is over once it is answered.
                 alert.lifetime == AlertLifetime.EVENT                      -> {
                     aapsLogger.debug(LTag.PUMP, "Alert card removed, and it was the answer: ${alert.source}/${alert.key}")
