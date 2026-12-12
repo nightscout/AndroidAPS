@@ -402,9 +402,6 @@
     <string name="scene_management_desc">Tạo, chỉnh sửa và quản lý các ngữ cảnh</string>
     <string name="scene_start_from_template">Bắt đầu từ mẫu</string>
     <string name="scene_editor_target">Mục tiêu</string>
-    <string name="scene_editor_tt_preset">Thiết lập sẵn TT</string>
-    <string name="scene_editor_no_tt_presets">Chưa cấu hình thiết lập sẵn TT nào</string>
-    <string name="scene_editor_select_tt_preset">Chọn cài đặt sẵn</string>
     <string name="scene_editor_percentage">Phần trăm</string>
     <string name="scene_editor_profile">Cấu hình</string>
     <string name="scene_editor_keep_current_profile">-- Giữ nguyên hiện tại --</string>
