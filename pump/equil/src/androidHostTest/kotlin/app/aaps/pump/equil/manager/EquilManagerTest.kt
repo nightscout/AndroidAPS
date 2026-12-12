@@ -23,6 +23,7 @@ import app.aaps.pump.equil.database.EquilTempBasalRecord
 import app.aaps.pump.equil.alerts.EquilAlertKind
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.alerts.RecordingAlerts
+import app.aaps.pump.equil.database.stubHistoryDaos
 import app.aaps.pump.equil.events.EventEquilResumed
 import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.manager.command.BaseCmd
@@ -58,10 +59,12 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,6 +82,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     @BeforeEach
     fun setUp() {
         stubEquilText(rh)
+        stubHistoryDaos(equilHistoryRecordDao, equilHistoryPumpDao)
         equilManager = EquilManager(
             aapsLogger,
             rxBus,
@@ -315,7 +319,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         equilManager.decodeHistory(historyRecord(1700, now - 2 * minute, 4, 2, 2))
 
         assertEquals(listOf(EquilAlertKind.BLOCKAGE to AlertSeverity.CRITICAL), alerts.raised.map { it.kind to it.severity })
-        verify(equilHistoryRecordDao).insert(argThat<EquilHistoryRecord> { type == EquilHistoryRecord.EventType.EQUIL_ALARM && note == "Blockage" })
+        verifyBlocking(equilHistoryRecordDao) { insert(argThat<EquilHistoryRecord> { type == EquilHistoryRecord.EventType.EQUIL_ALARM && note == "Blockage" }) }
         // It rings, so Alerts writes it to the careportal, not the driver.
         verify(pumpSync, never()).insertTherapyEventIfNewWithTimestamp(any(), any(), anyOrNull(), anyOrNull(), any(), any())
     }
@@ -805,8 +809,10 @@ class EquilManagerTest : TestBaseWithProfile() {
 
     /** The last real record read, as the database gives it: logged by the pump 5 minutes ago. */
     private fun lastRealRecordRead(index: Int) {
-        whenever(equilHistoryPumpDao.newestLoggedSince(eq("7000F3"), eq(now - 24 * 3600_000L)))
-            .thenReturn(EquilHistoryPump().apply { eventIndex = index; eventTimestamp = now - 5 * 60_000 })
+        equilHistoryPumpDao.stub {
+            onBlocking { newestLoggedSince(eq("7000F3"), eq(now - 24 * 3600_000L)) } doReturn
+                EquilHistoryPump().apply { eventIndex = index; eventTimestamp = now - 5 * 60_000 }
+        }
     }
 
     /**

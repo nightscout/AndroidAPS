@@ -72,7 +72,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -584,10 +583,9 @@ class EquilWizardViewModel(
             resolvedStatus = ResolvedResult.SUCCESS
         )
         // Was posted to the pump plugin's Handler. viewModelScope ties the write to the wizard that
-        // caused it, and the insert is a blocking Room call so it still needs a background
-        // dispatcher. The old form also dropped the record silently whenever the plugin was not
-        // started, because the handler was null then.
-        viewModelScope.launch(Dispatchers.IO) {
+        // caused it. The old form also dropped the record silently whenever the plugin was not
+        // started, because the handler was null then. The insert is suspend: Room runs it off the main thread.
+        viewModelScope.launch {
             equilHistoryRecordDao.insert(record)
         }
         moveStep(EquilWizardStep.ATTACH)
@@ -832,10 +830,9 @@ class EquilWizardViewModel(
                 resolvedStatus = ResolvedResult.SUCCESS
             )
             // Was posted to the pump plugin's Handler. viewModelScope ties the write to the wizard that
-            // caused it, and the insert is a blocking Room call so it still needs a background
-            // dispatcher. The old form also dropped the record silently whenever the plugin was not
-            // started, because the handler was null then.
-            viewModelScope.launch(Dispatchers.IO) {
+            // caused it. The old form also dropped the record silently whenever the plugin was not
+            // started, because the handler was null then. The insert is suspend: Room runs it off the main thread.
+            viewModelScope.launch {
                 equilHistoryRecordDao.insert(record)
             }
         }

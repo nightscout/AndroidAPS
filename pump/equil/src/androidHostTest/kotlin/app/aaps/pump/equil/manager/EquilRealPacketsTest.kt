@@ -9,6 +9,7 @@ import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.database.EquilHistoryPump
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
+import app.aaps.pump.equil.database.stubHistoryDaos
 import app.aaps.pump.equil.keys.EquilStringKey
 import app.aaps.pump.equil.manager.command.CmdExtendedBolusSet
 import app.aaps.pump.equil.manager.command.CmdHistoryGet
@@ -25,7 +26,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -51,6 +52,7 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setUp() {
+        stubHistoryDaos(equilHistoryRecordDao, equilHistoryPumpDao)
         whenever(preferences.get(EquilStringKey.Device)).thenReturn("0123456789ABCDEF")
         whenever(preferences.get(EquilStringKey.Password)).thenReturn("0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF")
         equilManager = EquilManager(
@@ -121,7 +123,7 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
     private fun storedRecord(answer: String): EquilHistoryPump {
         equilManager.decodeHistory(Utils.hexStringToBytes(answer))
         val stored = argumentCaptor<EquilHistoryPump>()
-        verify(equilHistoryPumpDao).insert(stored.capture())
+        verifyBlocking(equilHistoryPumpDao) { insert(stored.capture()) }
         return stored.lastValue
     }
 

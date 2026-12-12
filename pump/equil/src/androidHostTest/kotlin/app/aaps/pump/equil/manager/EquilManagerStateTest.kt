@@ -14,6 +14,7 @@ import app.aaps.pump.equil.alerts.RecordingAlerts
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
+import app.aaps.pump.equil.database.stubHistoryDaos
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BluetoothConnectionState
 import app.aaps.pump.equil.keys.EquilStringKey
@@ -67,6 +68,7 @@ class EquilManagerStateTest {
 
     @BeforeEach
     fun setUp() {
+        stubHistoryDaos(equilHistoryRecordDao, equilHistoryPumpDao)
         whenever(preferences.get(EquilStringKey.State)).thenAnswer { persisted }
         whenever(preferences.put(org.mockito.kotlin.eq(EquilStringKey.State), org.mockito.kotlin.any())).thenAnswer {
             persisted = it.getArgument(1)

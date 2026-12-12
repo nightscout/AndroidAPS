@@ -462,6 +462,12 @@ A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `
 - Every DAO function is `suspend` or returns a `Flow`: Room on iOS takes no blocking DAO function. A caller that is not
   suspend wraps the call in `runBlocking`, as the Dana history packets do, when it already runs off the main thread.
   The tests then stub with `stub { onBlocking { f(any()) } doAnswer { ... } }` and check with `verifyBlocking`.
+  A mock answers null for a suspend function, also for one that returns `Long`. A caller that keeps the id of an
+  insert then fails with a `NullPointerException`: stub the inserts of every test that reaches them
+  (`stubHistoryDaos` in the Equil tests).
+- A Gson `@TypeConverter` becomes kotlinx JSON that writes the same text, so the old rows stay readable. Build it
+  with `buildJsonArray` and read it with `parseToJsonElement`, in Gson's field order, and keep Gson in a host test
+  as the reference, with a row copied from a real phone (`ConvertersTest` in `:pump:equil`).
 
 Opening the file (`Room.databaseBuilder`) stays per platform. The entities and the schema do not change, so the
 Android file and its data are kept.

@@ -1,6 +1,7 @@
 package app.aaps.pump.equil.di
 
 import android.content.Context
+import androidx.room.Room
 import app.aaps.pump.equil.database.EquilHistoryDatabase
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
@@ -17,7 +18,10 @@ object EquilHistoryBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideDatabase(context: Context): EquilHistoryDatabase = EquilHistoryDatabase.build(context)
+    fun provideDatabase(context: Context): EquilHistoryDatabase =
+        Room.databaseBuilder(context.applicationContext, EquilHistoryDatabase::class.java, EquilHistoryDatabase.FILE_NAME)
+            .fallbackToDestructiveMigration(false)
+            .build()
 
     @Provides
     @SingleIn(AppScope::class)

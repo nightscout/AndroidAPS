@@ -36,12 +36,12 @@ kotlin {
                 implementation(project(":core:ui"))
                 // The in-tree emulator, picked by the `emulate_equil` option.
                 implementation(project(":pump:equil:emulator"))
+                // The pump history of the driver, with Room for every target.
+                api(libs.androidx.room.runtime)
             }
         }
         androidMain {
             dependencies {
-                // The pump history of the driver. It goes to shared code later, with Room for every target.
-                api(libs.androidx.room.runtime)
                 implementation(libs.com.google.code.gson)
                 // The animations of the pair wizard (GIF).
                 implementation(libs.com.github.bumptech.glide.compose)
@@ -70,6 +70,10 @@ kotlin {
 }
 
 dependencies {
-    // Room writes the database's constructor. Android only while the database is in androidMain.
+    // Room writes the database's constructor for each target. A target without it still compiles and fails only when
+    // the database is first opened.
     add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+    add("kspJvm", libs.androidx.room.compiler)
 }

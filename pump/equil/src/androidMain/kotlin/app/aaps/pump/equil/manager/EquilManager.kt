@@ -678,7 +678,9 @@ class EquilManager(
         }
 
         if (equilHistoryRecord.type != null) {
-            val id = equilHistoryRecordDao.insert(equilHistoryRecord)
+            // The DAO is suspend for iOS. The callers run on the queue or the Bluetooth thread and waited for the
+            // blocking Room call before, so they wait here too. The same for each DAO call below.
+            val id = runBlocking { equilHistoryRecordDao.insert(equilHistoryRecord) }
             equilHistoryRecord.id = id
             aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord is $id")
         }
@@ -689,7 +691,7 @@ class EquilManager(
         aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord2 is ${equilHistoryRecord.id} $result")
         equilHistoryRecord.resolvedAt = System.currentTimeMillis()
         equilHistoryRecord.resolvedStatus = result
-        val status = equilHistoryRecordDao.update(equilHistoryRecord)
+        val status = runBlocking { equilHistoryRecordDao.update(equilHistoryRecord) }
         aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord3== is ${equilHistoryRecord.id} ${equilHistoryRecord.resolvedStatus} status $status")
     }
 
@@ -770,7 +772,7 @@ class EquilManager(
     private fun lastRecordReadPastTheNewest(startIndex: Int, index: Int): Int? {
         if (startIndex == index) return null
         val since = dateUtil.now() - T.hours(REAL_RECORD_MAX_AGE_HOURS).msecs()
-        val lastReal = equilHistoryPumpDao.newestLoggedSince(getSerialNumber(), since)?.eventIndex ?: return null
+        val lastReal = runBlocking { equilHistoryPumpDao.newestLoggedSince(getSerialNumber(), since) }?.eventIndex ?: return null
         val toNewest = (index - lastReal + HISTORY_SIZE) % HISTORY_SIZE
         val toStart = (startIndex - lastReal + HISTORY_SIZE) % HISTORY_SIZE
         return if (toNewest < toStart) lastReal else null
@@ -1159,7 +1161,7 @@ class EquilManager(
         equilHistoryPump.parm = parm
         equilHistoryPump.eventIndex = index
         equilHistoryPump.serialNumber = getSerialNumber()
-        val id = equilHistoryPumpDao.insert(equilHistoryPump)
+        val id = runBlocking { equilHistoryPumpDao.insert(equilHistoryPump) }
         aapsLogger.debug(LTag.PUMPCOMM, "decodeHistory insert id $id")
         val eventTime = calendar.timeInMillis
         uncertainBolus?.onLogEntry(index, port, type, level, largeRate, eventTime)
@@ -1181,7 +1183,7 @@ class EquilManager(
         record.resolvedAt = System.currentTimeMillis()
         record.resolvedStatus = ResolvedResult.SUCCESS
         record.note = rh.gs(alarm.message)
-        equilHistoryRecordDao.insert(record)
+        runBlocking { equilHistoryRecordDao.insert(record) }
         equilAlerts.pumpLog(alarm, eventTime)
     }
 
