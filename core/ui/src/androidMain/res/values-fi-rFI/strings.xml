@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Tilapäisen basaalin peruminen epäonnistui</string>
     <string name="canceling_eb_failed">Jatketun boluksen peruminen epäonnistui</string>
-    <string name="virtualpump_uploadstatus_title">Lähetä pumpun tila NS:ään tai Tidepooliin</string>
     <string name="iob_label">Aktiivinen insuliini (IOB)</string>
     <string name="loopstatus_targets">TAVOITTEET:</string>
     <string name="loopstatus_OAPS_result">OAPS-TULOS:</string>
