@@ -1048,7 +1048,7 @@ class TandemMobiPumpPlugin(
             val pumpGlobalsResponse = (pumpStatus.settings!![TandemPumpSettingType.QUICK_BOLUS]) as PumpGlobalsResponse
 
             if (isQuickBolusIncorrectlySet(pumpGlobalsResponse)) {
-                val [success, description] = setQuickBolus()
+                val (success, description) = setQuickBolus()
                 if (success) {
                     changedItems.add(description)
                 } else {
