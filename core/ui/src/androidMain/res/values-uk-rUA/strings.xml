@@ -400,9 +400,6 @@
     <string name="scene_management_desc">Створення, редагування та керування сценами</string>
     <string name="scene_start_from_template">Почати з шаблону</string>
     <string name="scene_editor_target">Ціль</string>
-    <string name="scene_editor_tt_preset">Шаблон ТЦ</string>
-    <string name="scene_editor_no_tt_presets">Шаблони ТЦ не налаштовано</string>
-    <string name="scene_editor_select_tt_preset">Виберіть шаблон</string>
     <string name="scene_editor_percentage">Відсоток</string>
     <string name="scene_editor_profile">Профіль</string>
     <string name="scene_editor_keep_current_profile">-- Залишити поточний --</string>
