@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Annullering af midlertidig basal mislykkedes</string>
     <string name="canceling_eb_failed">Annullering af forlænget bolus mislykkedes</string>
-    <string name="virtualpump_uploadstatus_title">Upload pumpestatus til NS eller Tidepool</string>
     <string name="iob_label">Insulin om bord (IOB)</string>
     <string name="loopstatus_targets">MÅL:</string>
     <string name="loopstatus_OAPS_result">OAPS RESULTAT:</string>
