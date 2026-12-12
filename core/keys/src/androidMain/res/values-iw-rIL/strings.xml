@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">הפעלת פקודות מרחוק באמצעות SMS</string>
     <string name="pref_title_sms_report_pump_unreachable">דיווח ב־SMS כאשר המשאבה אינה זמינה</string>
     <string name="pref_summary_sms_report_pump_unreachable">שליחת הודעת SMS כאשר המשאבה אינה זמינה.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">העלאת מצב המשאבה ל־Nightscout</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">התראות Nightscout</string>
     <string name="pref_title_ns_notifications_from_announcements">הכרזות Nightscout</string>
