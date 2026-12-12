@@ -1,6 +1,5 @@
 package app.aaps.pump.equil.compose
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.ICfg
@@ -90,7 +89,6 @@ import kotlinx.coroutines.launch
 @ViewModelKey
 @Inject
 class EquilWizardViewModel(
-    private val context: Context,
     private val rh: ResourceHelper,
     private val aapsLogger: AAPSLogger,
     private val preferences: Preferences,

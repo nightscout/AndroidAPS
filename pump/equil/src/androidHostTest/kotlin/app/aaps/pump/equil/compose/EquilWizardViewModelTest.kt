@@ -1,6 +1,5 @@
 package app.aaps.pump.equil.compose
 
-import android.content.Context
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Sources
@@ -67,7 +66,6 @@ import org.mockito.kotlin.whenever
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class EquilWizardViewModelTest {
 
-    @Mock private lateinit var context: Context
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var aapsLogger: AAPSLogger
     @Mock private lateinit var preferences: Preferences
@@ -101,7 +99,7 @@ internal class EquilWizardViewModelTest {
         // a launched body runs it with mainDispatcher.scheduler.advanceUntilIdle().
         Dispatchers.setMain(mainDispatcher)
         sut = EquilWizardViewModel(
-            context, rh, aapsLogger, preferences, commandQueue, equilPumpPlugin, equilManager,
+            rh, aapsLogger, preferences, commandQueue, equilPumpPlugin, equilManager,
             pumpSync, persistenceLayer, equilHistoryRecordDao, constraintsChecker, ch, profileFunction,
             profileRepository, rxBus, insulinManager, hardLimits, central
         )

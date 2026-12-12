@@ -1,6 +1,5 @@
 package app.aaps.pump.equil.compose
 
-import android.content.Context
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.PumpRate
@@ -56,7 +55,6 @@ internal class EquilOverviewViewModelTest {
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var preferences: Preferences
     @Mock private lateinit var rxBus: RxBus
-    @Mock private lateinit var context: Context
 
     private val equilPumpPlugin: EquilPumpPlugin = mock()
     private val equilManager: EquilManager = mock()
@@ -110,15 +108,11 @@ internal class EquilOverviewViewModelTest {
 
     private fun createViewModel() = EquilOverviewViewModel(
         rh, aapsLogger, dateUtil, ch, equilPumpPlugin, equilManager,
-        commandQueue, preferences, rxBus, context
+        commandQueue, preferences, rxBus
     )
 
     @Test
-    fun nullEquilState_hasNoInfoRows_onlyRefresh() {
-        // isPaired = !TextUtils.isEmpty(devName); TextUtils.isEmpty returns false under the plain-JVM
-        // mockable android.jar, so isPaired is effectively always true here — the not-paired branch
-        // isn't reachable without Robolectric. With a null equilState the paired path yields no rows.
-        // Activation is mocked as completed, so only Refresh is offered (no run mode to suspend/resume).
+    fun nullEquilState_isNotPaired_offersOnlyPair() {
         whenever(equilManager.equilState).thenReturn(null)
 
         val state = createViewModel().uiState.value
@@ -126,6 +120,27 @@ internal class EquilOverviewViewModelTest {
         assertThat(state.infoRows).isEmpty()
         assertThat(state.statusBanner).isNull()
         assertThat(state.queueStatus).isNull()
+        assertThat(state.primaryActions).isEmpty()
+        assertThat(state.managementActions.map { it.label }).containsExactly("Pair")
+    }
+
+    @Test
+    fun stateWithoutSerialNumber_isNotPaired() {
+        whenever(equilManager.equilState).thenReturn(EquilManager.EquilState().apply { serialNumber = ""; runMode = RunMode.RUN })
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.infoRows).isEmpty()
+        assertThat(state.managementActions.map { it.label }).containsExactly("Pair")
+    }
+
+    @Test
+    fun pairedWithoutRunMode_offersOnlyRefresh() {
+        // Activation is mocked as completed, so only Refresh is offered (no run mode to suspend or resume).
+        whenever(equilManager.equilState).thenReturn(EquilManager.EquilState().apply { serialNumber = "SN123" })
+
+        val state = createViewModel().uiState.value
+
         assertThat(state.primaryActions.map { it.label }).containsExactly("Refresh")
         assertThat(state.managementActions.map { it.label }).containsExactly("Dressing", "History", "Unbind")
     }
@@ -164,7 +179,7 @@ internal class EquilOverviewViewModelTest {
 
     @Test
     fun refresh_readsPumpStatus() = runTest {
-        whenever(equilManager.equilState).thenReturn(EquilManager.EquilState().apply { runMode = RunMode.RUN })
+        whenever(equilManager.equilState).thenReturn(EquilManager.EquilState().apply { serialNumber = "SN123"; runMode = RunMode.RUN })
         val refresh = createViewModel().uiState.value.primaryActions.first { it.label == "Refresh" }
 
         refresh.onClick()

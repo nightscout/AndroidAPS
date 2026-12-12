@@ -1,7 +1,5 @@
 package app.aaps.pump.equil.compose
 
-import android.content.Context
-import android.text.TextUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.History
@@ -73,8 +71,7 @@ class EquilOverviewViewModel(
     private val equilManager: EquilManager,
     private val commandQueue: CommandQueue,
     private val preferences: Preferences,
-    private val rxBus: RxBus,
-    private val context: Context
+    private val rxBus: RxBus
 ) : ViewModel() {
 
     private val _events = MutableSharedFlow<EquilOverviewEvent>(extraBufferCapacity = 5)
@@ -107,8 +104,7 @@ class EquilOverviewViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), buildUiState())
 
     private fun buildUiState(): PumpOverviewUiState {
-        val devName = equilManager.equilState?.serialNumber
-        val isPaired = !TextUtils.isEmpty(devName)
+        val isPaired = !equilManager.equilState?.serialNumber.isNullOrEmpty()
 
         val infoRows = if (isPaired) buildPairedInfoRows() else emptyList()
         val primaryActions = buildPrimaryActions(isPaired)

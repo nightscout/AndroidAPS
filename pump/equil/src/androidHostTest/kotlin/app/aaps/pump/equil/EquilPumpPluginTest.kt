@@ -69,7 +69,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         whenever(equilManager.batteryFlow).thenReturn(MutableStateFlow(null))
         equilPumpPlugin =
             EquilPumpPlugin(
-                aapsLogger, rh, preferences, commandQueue, rxBus, context,
+                aapsLogger, rh, preferences, commandQueue, rxBus,
                 pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, bleReadyCheck, equilAlerts
             )
     }

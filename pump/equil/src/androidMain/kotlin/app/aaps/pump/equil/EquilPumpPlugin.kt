@@ -1,6 +1,5 @@
 package app.aaps.pump.equil
 
-import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
@@ -101,7 +100,6 @@ class EquilPumpPlugin(
     preferences: Preferences,
     commandQueue: CommandQueue,
     private val rxBus: RxBus,
-    private val context: Context,
     private val pumpSync: PumpSync,
     private val equilManager: EquilManager,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
