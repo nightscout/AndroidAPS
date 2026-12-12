@@ -29,7 +29,6 @@ class OmnipodTimeChange {
 
     private var inProgress = false
     private var retryAt = Long.MIN_VALUE
-    private var failureAlerted = false
 
     @Synchronized
     fun isInProgress(): Boolean = inProgress
@@ -47,26 +46,11 @@ class OmnipodTimeChange {
         retryAt = now + 60000
     }
 
-    /** True only for the first of a run of failures, so the retry every minute does not keep sounding an alarm. */
-    @Synchronized
-    fun shouldSoundOnFailure(): Boolean {
-        if (failureAlerted) return false
-        failureAlerted = true
-        return true
-    }
-
-    /** Called once the correction succeeds, so the next unrelated failure sounds again. */
-    @Synchronized
-    fun resetFailureAlert() {
-        failureAlerted = false
-    }
-
     /** Back to the state of a new start. For a driver that stops. */
     @Synchronized
     fun reset() {
         inProgress = false
         retryAt = Long.MIN_VALUE
-        failureAlerted = false
     }
 
     companion object {

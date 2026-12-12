@@ -34,6 +34,12 @@ internal class PodLink {
     @Volatile var up = true
 }
 
+/** A radio of the emulated pod. A test reaches the pod behind it, whichever radio its driver uses. */
+interface EmulatedPodRadio {
+
+    val emulator: PodEmulator
+}
+
 /** The state of the link as the driver's pod state keeps it. The real connection writes the same three. */
 enum class PodLinkState { CONNECTING, CONNECTED, DISCONNECTED }
 

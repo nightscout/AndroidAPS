@@ -65,7 +65,7 @@ enum class Sources {
     Medtronic,
     Omnipod,            //No entry currently
     OmnipodEros,
-    OmnipodDash,        //No entry currently
+    OmnipodDash,
     Omnipod5,
     EOPatch2,
     Equil,

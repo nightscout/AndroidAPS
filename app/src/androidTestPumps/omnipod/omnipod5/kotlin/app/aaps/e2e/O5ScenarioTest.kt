@@ -4,10 +4,13 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
+import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.emulator.OmnipodEmulatorTransport
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Ignore
@@ -35,6 +38,11 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
     @Ignore("A pod has no clock and no history: it reports only minutes since its activation and pulses")
     @Test
     override fun aBolusWithThePumpClockOffIsStoredAtItsTime() {
+    }
+
+    @Ignore("A pod is deactivated at its unpair and stops its insulin, so the same pod is never paired again")
+    @Test
+    override fun aPumpPairedAgainKeepsWhatItRuns() {
     }
 
     /**
@@ -89,13 +97,79 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("basal program of the pod between the two activation steps").that(basalBetweenTheSteps).isNull()
         assertWithMessage("status read").that(scenario.readStatus().success).isTrue()
         scenario.checkStatusShown()
+        // A failed profile write is an alert of the queue; a write the pod did not confirm is a pump alert of the driver.
         scenario.checkNoAlarm(CoreAlert.PROFILE_UPDATE_FAILED)
+        scenario.checkNoAlarm(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
         scenario.checkNoCard(NotificationId.WRONG_PUMP_DATA)
+    }
+
+    /**
+     * The pod gives the bolus and its answer is lost. The bolus is counted, and it is also reported as given: the driver
+     * reads the pod before it builds the result.
+     */
+    @Test
+    fun aBolusWhoseAnswerIsLostIsReportedAsGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("fault").that(scenario.control.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+
+        val result = scenario.bolus(BOLUS)
+        scenario.awaitTrue("the pod ended the bolus", PumpScenario.BOLUS_TIMEOUT) { !scenario.control.state().bolusRunning }
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave the bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords()
+        assertWithMessage("result: success=${result.success} enacted=${result.enacted} bolusDelivered=${result.bolusDelivered}")
+            .that(result.success).isTrue()
+    }
+
+    /** A bolus start that never reaches the pod, after an earlier bolus on the same pod, is reported as not given. */
+    @Test
+    fun aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("first bolus").that(scenario.bolus(BOLUS).success).isTrue()
+        scenario.checkBolusRecords()
+        assertWithMessage("fault").that(scenario.control.loseCommand(EmulatedCommand.BOLUS_START)).isTrue()
+
+        val lost = scenario.bolus(BOLUS)
+        assertWithMessage("result: success=${lost.success} enacted=${lost.enacted} bolusDelivered=${lost.bolusDelivered}")
+            .that(lost.success).isFalse()
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave only the first bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
+    }
+
+    /**
+     * The pod takes the bolus and its answer is lost. Then the pod stops the bolus on its own, as at an occlusion, so
+     * the read that would confirm the bolus gets the fault of the pod. AAPS must count what the pod gave, and must
+     * tell the user that the bolus was not given in full.
+     */
+    @Test
+    fun aBolusWhoseAnswerIsLostAndThatThePodStopsCountsWhatItGave() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("lost answer").that(scenario.control.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+        assertWithMessage("fault").that(scenario.control.stopNextBolusAt(POD_STOPS_AT)).isTrue()
+
+        val wentThrough = scenario.userBolus(STOPPED_BOLUS)
+        scenario.readStatus()
+
+        val given = scenario.control.state().boluses
+        assertWithMessage("the pod gave one bolus").that(given).hasSize(1)
+        assertWithMessage("the pod stopped it early").that(given.single()).isLessThan(STOPPED_BOLUS)
+        assertWithMessage("the pod gave a part of it").that(given.single()).isGreaterThan(0.0)
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
+        assertWithMessage("the bolus is reported as given").that(wentThrough).isFalse()
+        scenario.checkAlarm()
     }
 
     private companion object {
 
         const val BOLUS = 0.5
+        const val STOPPED_BOLUS = 2.0
+        const val POD_STOPS_AT = 0.5
 
         /** From the request for a profile write to its command in the queue. It takes well under a second. */
         const val REQUEST_WAIT_MS = 3_000L

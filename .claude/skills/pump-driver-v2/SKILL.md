@@ -51,7 +51,7 @@ driver has moved, remove it from "Drivers still on version 1" at the end.
 | # | Step | Dana commits | Real pump after it |
 |---|---|---|---|
 | 0 | Capture: the pump's packets, timing and alarms | `54155b6433` | - |
-| 1 | Alarms through `Alerts` | `90dbaab35b` | a status read; R14 (on the emulator if no alarm is harmless) |
+| 1 | Alarms through `Alerts` | `90dbaab35b` (Omnipod: `04d291ea99`, `b8a4ce8277`, `3332a29d8e`) | a status read; R14 (on the emulator if no alarm is harmless) |
 | 2 | Emulator: one pump side behind both radios | `cdff353260` | - (emulator only) |
 | 3 | Pair wizard: scan and bond through the central | `7ed7ff7919` | R1 with a new pairing |
 | 4 | The driver's link on `BleCentral`/`BleLink`, version 1 deleted | `f5865993d4` | R1-R12 |
@@ -89,6 +89,15 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   times the alerts were raised) goes into the golden list `app/src/testFull/resources/prefs-schema.txt`.
 - The emulator raises the pump's alarms with the real bytes, so S9 runs. Before, the Dana RS emulator sent none and
   S9 was `@Ignore`d, which looked like a pass.
+- A pump that the user changes (a pod, a patch): no new alert while the change runs, the user is already at it. A
+  fault first found then still goes into the history once: the alert core writes the announcement only of an alert
+  that rings, so the driver writes this one (`OmnipodAlerts.update` gives it back; Dash and Omnipod 5, 2026-12-09).
+- A fault rings in the words of the user's own device when two drivers share kinds: the kind's title stays neutral
+  for the alert settings, and each driver gives the title and text of the alert (`PodFaultTexts`).
+- Before deleting a notification id, a string or a key, search every source type (`.kt`, `.java`, `.xml`). Eros is
+  Java: a search in `.kt` only removed two ids that Eros still used, and only the Eros compile found it.
+- A new `pluginScope.launch` (an announcement written in the background, for example) goes into the golden list of
+  `PluginLifetimeWorkScanTest`, with what a cancel would do.
 - R14 needs an alarm that does no harm on the real pump. With none, test the alarm screen on the emulator
   (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`, `acf2d5105f`) and write the exception. Only a CRITICAL alert
   opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for
@@ -192,6 +201,25 @@ How the Diaconn G8 sorted its fixed waits (December 2026, before its real-pump t
 pump needs it", the 50 ms before each write and the 1.6 s after the notifications are on before the pump counts as
 connected; dropped the 200 ms twice around a reconnect and the 2 s after a disconnect (both for the Android stack, which
 the central now waits for), and the 10 s after a bond request (it held the queue; the bond goes on by itself).
+
+A driver with Bluetooth interfaces of its own (Omnipod Dash, December 2026, before its real-pod test): its code above
+the radio waits on threads (`BleConnection`, `BleCharacteristicIO`). The new classes implement those interfaces on
+`BleLink` with `runBlocking` (`comm/central`), and the protocol above them is not touched. They become suspend when the
+code moves to commonMain.
+
+- Read three things from a log of the real pump first, because version 2 makes the driver choose what Android chose
+  before: the properties of each characteristic (Android wrote without response when the characteristic offers it; the
+  driver now names the write type), notifications or indications, and how the pump advertises. The central scans for
+  the old kind of advertisement only: the `eventType` of a logged scan result has bit `0x10` for it. A driver that
+  scanned with `setLegacy(false)` may have a pump that needs more.
+- An operation that gets no result in its time closes the link in version 2. A driver that went on after a late write
+  confirmation ("sent, not confirmed") now loses the answer on that link. Look in the logs how often it happened.
+- A binding of the driver's old interface with no qualifier may be injected by a sister driver: Omnipod 5 took the
+  `BleDeviceManager` of the Dash bindings. Search for every injector before you change what the binding gives.
+- When the scan and the link sit behind one emulator, they move in one commit: the test hooks (out of range, a new
+  pump) live in one radio, and a driver that scans through one and connects through the other tests neither.
+- The emulated pump may get a new address (a new pod). `EmulatedBleCentral` keeps a device under the address it had
+  when it was added, so the device is removed and added again then (`PodEmulatorPeripheral`, its `onNewPod`).
 
 ## Steps 5 and 6: shared code
 

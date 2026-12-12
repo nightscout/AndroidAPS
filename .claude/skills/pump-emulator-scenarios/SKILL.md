@@ -194,6 +194,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 - `RetryRule` runs a test once more after a timeout, never after a wrong result (an `AssertionError`). A flake shows
   only in the log: grep the logcat for `RetryRule: `. So a scenario check reports a wrong result with an assertion,
   not with `check`/`checkNotNull`, which throw `IllegalStateException` and would be retried.
+- The log buffer of the emulator is too small for a whole class: after a run of 58 minutes its first 6 minutes were
+  gone, and a retry in them would not have been seen. Write the log to a file from the start instead: after
+  `adb -s <serial> logcat -c`, run `adb -s <serial> logcat > logcat.txt` in the background until the run ends.
 - The queue drops a status read while another one waits or runs, and reports it as failed. A driver start queues one,
   and during a bolus it waits for the bolus end. The `readStatus` step waits for that one first.
 - A driver that keeps no pump state is ready (`isInitialized()`) only after its first status read, as at an app start.

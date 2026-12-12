@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Locale
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 internal fun formatControllerId(controllerId: Long): String = String.format(Locale.US, "0x%08X", controllerId)
 
@@ -104,7 +104,7 @@ class O5CredentialImportViewModel @Inject constructor(
     fun importCurrentInput() {
         val text = _inputText.value.trim()
         if (text.isEmpty()) {
-            _importResult.value = ImportResult.Failure(rh.gs(R.string.omnipod_5_certificate_import_paste_first))
+            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_paste_first))
             return
         }
 
@@ -119,7 +119,7 @@ class O5CredentialImportViewModel @Inject constructor(
     fun importFromWebMessage(text: String): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
-            _importResult.value = ImportResult.Failure(rh.gs(R.string.omnipod_5_certificate_import_empty))
+            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_empty))
             return false
         }
         importText(trimmed)
@@ -135,7 +135,7 @@ class O5CredentialImportViewModel @Inject constructor(
         val controllerId = if (text.startsWith("{")) importJsonCredential(text) else importPackedCredential(text)
         if (controllerId == null) {
             _importResult.value = ImportResult.Failure(
-                rh.gs(R.string.omnipod_5_certificate_import_parse_error)
+                rh.gs(O5R.string.omnipod_5_certificate_import_parse_error)
             )
             return
         }

@@ -151,14 +151,19 @@ class PodEmulator(
 
     // ---- Pairing, called by the transport ------------------------------------------------------------------------
 
-    /** The pairing ended: the pod keeps the long term key. Not after [loseNextPairingKey], once. */
-    @Synchronized fun paired(ltk: ByteArray) {
+    /**
+     * The pairing ended: the pod keeps the long term key, the id the controller gave it ([podId]) and the id of the
+     * controller ([controllerId]). Not after [loseNextPairingKey], once.
+     */
+    @Synchronized fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null) {
         if (nextPairingKeyLost) {
             nextPairingKeyLost = false
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the key of this pairing is lost")
             return
         }
         state.ltk = ltk
+        state.pairedPodId = podId?.toInt()
+        state.pairedControllerId = controllerId?.toInt()
     }
 
     // ---- Commands ------------------------------------------------------------------------------------------------
@@ -238,6 +243,8 @@ class PodEmulator(
             }
 
             CMD_SILENCE_ALERTS -> {
+                // Only the slots of the mask: with two alerts active, a real Dash pod silenced the one it was asked
+                // for and kept the other (firmware 4.10.0, 2026-12-11, RealDashPodResponseTest).
                 val mask = first.body.getOrNull(NONCE_SIZE)?.toInt() ?: 0
                 s.activeAlerts = s.activeAlerts and mask.inv() and 0xff
             }
@@ -247,6 +254,12 @@ class PodEmulator(
             CMD_DEACTIVATE     -> deactivate()
             else               -> return nak(NAK_ILLEGAL_PARAM)
         }
+        // A real Dash pod moved its last programming sequence for an alert setting and a test beep (firmware 4.10.0,
+        // 2026-12-09) and for a silence of alerts (2026-12-11, all in RealDashPodResponseTest), as the insulin
+        // commands, the stop and the deactivation do. A real Omnipod 5 pod did so for an alert setting and a test beep
+        // (firmware 9.0.3, 2026-12-11). UNVERIFIED for CMD_SILENCE_ALERTS on Omnipod 5: no real pod has shown it yet.
+        // The drivers do not depend on the answer: both send none of these commands while a dose command waits for
+        // its confirmation.
         s.lastProgrammingSequence = sequence
         return defaultStatus()
     }
@@ -505,6 +518,10 @@ class PodEmulator(
         val s = state
         s.bolus = null
         if (bolus.priming) {
+            // Not as a real pod: here all 52 pulses of the first priming step are counted in the total. A real pod
+            // counted fewer: 46 on a Dash pod (firmware 4.10.0, 2026-12-08, see `RealDashPodResponseTest`) and 45 on an
+            // Omnipod 5 pod (firmware 12.0.2, 2026-11-27). The 10 pulses of the cannula step were all counted.
+            // UNVERIFIED: why, and if the number is the same on every pod.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME

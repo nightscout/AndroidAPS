@@ -1,12 +1,16 @@
 package app.aaps.pump.omnipod.dash
 
 import app.aaps.core.data.pump.defs.PumpType
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
 import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
@@ -25,31 +29,75 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.SessionKeys
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManagerImpl
+import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManagerImpl
 import app.aaps.pump.omnipod.dash.history.DashHistory
+import app.aaps.pump.omnipod.dash.ui.compose.DashPodFaultTexts
 import app.aaps.shared.tests.AAPSLoggerTest
+import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import app.aaps.pump.omnipod.common.R as CommonR
 
 class OmnipodDashAlarmTest {
 
+    private val alerts = RecordingAlerts()
+    private val pumpSync: PumpSync = mock()
+    private lateinit var podState: OmnipodDashPodStateManagerImpl
+
     @Test
-    fun `a received Dash fault updates pod state and posts an audible notification`() = runTest {
+    fun `a received Dash fault updates pod state and rings as a pump alert`() = runTest {
+        readFaultedPod(deactivating = false)
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
+        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_SAWCOP_RESET)
+        val fault = OmnipodAlertKind.of(AlarmType.ALARM_SAWCOP_RESET)!!
+        val alert = alerts.active.value.single()
+        assertThat(alert.kind).isEqualTo(fault)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.CONDITION)
+        assertThat(alert.raisedAt).isEqualTo(NOW)
+        // In the words of the Dash PDM: a reset of the pod is a "Pod error", with its Ref for a support call
+        assertThat(alert.title).isEqualTo(DashPodFaultTexts.title(PdmFaultCategory.POD_ERROR))
+        assertThat(alert.text).isEqualTo(DashPodFaultTexts.text(PdmFaultCategory.POD_ERROR, podState.pdmRef))
+        assertThat(podState.pdmRef).isNotNull()
+        // A fault cannot be silenced on the pod: it has no action
+        assertThat(alert.action).isNull()
+        // The alert core writes the one announcement of an alert, so the driver writes none of its own
+        verifyBlocking(pumpSync, never()) { insertAnnouncement(any(), any(), any(), any()) }
+    }
+
+    /** The user is already changing the pod: the fault does not ring, but the history still says why insulin stopped. */
+    @Test
+    fun `a fault found while the pod is being deactivated does not ring but is announced`() = runTest {
+        readFaultedPod(deactivating = true)
+
+        assertThat(alerts.raised).isEmpty()
+        verifyBlocking(pumpSync, timeout(2_000)) {
+            insertAnnouncement(error = eq("Pod fault\nRef: test"), pumpId = any(), pumpType = eq(PumpType.OMNIPOD_DASH), pumpSerial = eq("2"))
+        }
+    }
+
+    /** Reads a pod that answers with a fault (a real Dash reply), with or without a deactivation in the queue. */
+    private suspend fun readFaultedPod(deactivating: Boolean) {
         val logger = AAPSLoggerTest()
         val preferences: Preferences = mock()
-        val podState = OmnipodDashPodStateManagerImpl(logger, mock(), preferences).apply {
+        podState = OmnipodDashPodStateManagerImpl(logger, mock(), preferences).apply {
             activationProgress = ActivationProgress.COMPLETED
             uniqueId = 2L
             bluetoothAddress = "00:11:22:33:44:55"
@@ -86,7 +134,6 @@ class OmnipodDashAlarmTest {
         val manager = OmnipodDashManagerImpl(logger, podState, bleManager, schedulers)
         val history: DashHistory = mock()
         whenever(history.updateFromState(podState)).thenReturn(Completable.complete())
-        val pumpSync: PumpSync = mock()
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "2"))
         val rh: ResourceHelper = mock()
         whenever(
@@ -97,19 +144,24 @@ class OmnipodDashAlarmTest {
             )
         ).thenReturn("Pod fault")
         whenever(rh.gs(eq(CommonR.string.omnipod_common_pdm_ref), any<String>())).thenReturn("Ref: test")
+        val commandQueue: CommandQueue = mock()
+        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(deactivating)
         val notifications: NotificationManager = mock()
+        whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenReturn("")
+        val dateUtil: DateUtil = mock()
+        whenever(dateUtil.now()).thenReturn(NOW)
         val plugin = OmnipodDashPumpPlugin(
             aapsLogger = logger,
             rh = rh,
             preferences = preferences,
-            commandQueue = mock(),
+            commandQueue = commandQueue,
             omnipodManager = manager,
             podStateManager = podState,
             history = history,
             pumpSync = pumpSync,
             rxBus = mock(),
             aapsSchedulers = schedulers,
-            uiInteraction = mock(),
+            omnipodAlerts = OmnipodAlerts(alerts, preferences, dateUtil, logger),
             notificationManager = notifications,
             pumpEnactResultProvider = { mock() },
             bolusProgressData = mock(),
@@ -119,25 +171,10 @@ class OmnipodDashAlarmTest {
         )
 
         plugin.getPumpStatus("Refresh")
+    }
 
-        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
-        assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
-        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_SAWCOP_RESET)
-        assertThat(podState.alarmSynced).isTrue()
-        verify(notifications).post(
-            id = eq(NotificationId.OMNIPOD_POD_FAULT),
-            text = eq("Pod fault\nRef: test"),
-            level = eq(NotificationId.OMNIPOD_POD_FAULT.defaultLevel),
-            validMinutes = eq(0),
-            sound = eq(AlarmSound.BOLUS_ERROR),
-            actions = eq(emptyList()),
-            validityCheck = anyOrNull()
-        )
-        verify(pumpSync).insertAnnouncement(
-            error = eq("Pod fault\nRef: test"),
-            pumpId = any(),
-            pumpType = eq(PumpType.OMNIPOD_DASH),
-            pumpSerial = eq("2")
-        )
+    private companion object {
+
+        const val NOW = 1_700_000_000_000L
     }
 }

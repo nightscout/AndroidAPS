@@ -4,7 +4,6 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -17,11 +16,15 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBasalCommand
+import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBeepsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramTempBasalCommand
+import app.aaps.pump.omnipod.common.bledriver.pod.command.SilenceAlertsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.StopDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SuspendDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
@@ -29,9 +32,14 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
+import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
+import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandHandleTimeChange
+import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
+import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
+import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.core.data.pump.defs.PumpType
@@ -43,6 +51,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.nextBasalExpected
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
+import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
@@ -109,6 +118,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     private lateinit var state: O5PodStateManager
     private lateinit var plugin: O5PumpPlugin
+    private val alerts = RecordingAlerts()
 
     @BeforeEach
     fun setup() {
@@ -118,6 +128,10 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             it.cumulativeBolusPulsesDelivered = 0
             it.updateFromDefaultStatusResponse(status(0, DeliveryStatus.BASAL_ACTIVE))
         }
+        // The raise times OmnipodAlerts keeps between app starts
+        var raisedAt = ""
+        whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
+        doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
         plugin = newPlugin()
         whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenReturn(Single.just(7L))
@@ -127,11 +141,11 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         whenever(history.markFailure(any())).thenReturn(Completable.complete())
         whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(Completable.complete())
         whenever(ble.connect()).thenReturn(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus outcome unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal outcome unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Profile outcome unknown")
-        whenever(rh.gs(R.string.omnipod_5_error_uncertain_smb)).thenReturn("SMB outcome unknown: %s")
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus outcome unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal outcome unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Profile outcome unknown")
+        whenever(rh.gs(O5R.string.omnipod_5_error_uncertain_smb)).thenReturn("SMB outcome unknown: %s")
         runBlocking {
             whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenReturn(true)
             whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)
@@ -141,15 +155,16 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     private fun newPlugin() = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, ble, state, history, sync,
-            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase
+            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase,
+            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger)
         )
 
-    private fun status(sequence: Int, delivery: DeliveryStatus, remaining: Int = 0): DefaultStatusResponse {
+    private fun status(sequence: Int, delivery: DeliveryStatus, remaining: Int = 0, alerts: Int = 0): DefaultStatusResponse {
         val bytes = ByteBuffer.allocate(10)
             .put(0x1d.toByte())
             .put(((delivery.value.toInt() shl 4) or 8).toByte())
             .putInt((sequence shl 11) or remaining)
-            .putInt(1000)
+            .putInt((alerts shl 23) or 1000)
             .array()
         return DefaultStatusResponse(bytes)
     }
@@ -565,6 +580,82 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         verify(sync).syncStopTemporaryBasalWithPumpId(eq(pending.startedAt), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
     }
 
+    /** A profile write on a pod that delivers: the suspend is sent, and its answer is lost. */
+    private suspend fun profileWriteWithLostSuspendAnswer(profile: PumpProfile): O5PodStateManager.PendingDoseCommand {
+        state.activationProgress = ActivationProgress.COMPLETED
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.7)))
+        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+        assertThat(plugin.setNewBasalProfile(profile).success).isFalse()
+        verify(ble).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand }, any())
+        return state.pendingDoseCommand!!
+    }
+
+    @Test
+    fun `lost suspend answer of a profile write is recorded once when the pod reports it is stopped`() = runBlocking<Unit> {
+        val profile = mock<PumpProfile>()
+        val pending = profileWriteWithLostSuspendAnswer(profile)
+        assertThat(pending.type).isEqualTo(O5PodStateManager.PendingDoseType.SUSPEND)
+        assertThat(state.deliverySuspended).isFalse()
+
+        state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.SUSPENDED))
+        plugin.reconcilePendingDose()
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(plugin.isSuspended()).isTrue()
+        assertThat(state.suspendAlertsEnabled).isTrue()
+        assertThat(state.activeTempBasalRate).isEqualTo(0.0)
+        // The record starts when the suspend was sent, not when it was confirmed.
+        verify(sync, times(1)).syncTemporaryBasalWithPumpId(
+            eq(pending.startedAt), argThat { cU == 0.0 }, any(), eq(true),
+            eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(pending.startedAt), eq(PumpType.OMNIPOD_5), eq("12345")
+        )
+        // The history entry belongs to the profile write, and that write failed.
+        verify(history, never()).markSuccess(any())
+
+        // The core asks for the profile again while this is false. That write starts the pod, without a second suspend.
+        assertThat(plugin.isThisProfileSet(profile)).isFalse()
+        respondToTimeCommands()
+        assertThat(plugin.setNewBasalProfile(profile).success).isTrue()
+        assertThat(plugin.isSuspended()).isFalse()
+        assertThat(plugin.isThisProfileSet(profile)).isTrue()
+        verify(ble, times(1)).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
+    }
+
+    @Test
+    fun `lost suspend answer records nothing when the pod still delivers`() = runBlocking<Unit> {
+        val pending = profileWriteWithLostSuspendAnswer(mock<PumpProfile>())
+
+        // The same sequence number as the suspend: the delivery status has the last word.
+        state.updateFromDefaultStatusResponse(status(pending.sequenceNumber!!.toInt(), DeliveryStatus.BASAL_ACTIVE))
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(plugin.isSuspended()).isFalse()
+        assertThat(state.activeTempBasalRate).isNull()
+        verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+    }
+
+    @Test
+    fun `a suspend on its own whose answer is lost is recorded with its history entry`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        whenever(rh.gs(R.string.omnipod_common_error_failed_to_suspend_delivery)).thenReturn("Suspend failed")
+        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+
+        assertThat(plugin.executeCustomCommand(CommandSuspendDelivery()).success).isFalse()
+        val pending = state.pendingDoseCommand!!
+        assertThat(pending.type).isEqualTo(O5PodStateManager.PendingDoseType.SUSPEND)
+        assertThat(pending.historyId).isEqualTo(7L)
+
+        state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.SUSPENDED))
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(plugin.isSuspended()).isTrue()
+        verify(history).markSuccess(7L)
+    }
+
     @Test
     fun `old active basal does not confirm a rejected new profile`() = runBlocking<Unit> {
         val old = BasalProgram(listOf(BasalProgram.Segment(0, 48, 100)))
@@ -607,6 +698,157 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.activeTempBasalRate).isNull()
         verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
         verify(history).markFailure(7L)
+    }
+
+    /**
+     * The answer to a temp basal is lost, and the pod gives no answer to any command after it, so the temp basal
+     * waits. An alert is active, so a silence would have something to send.
+     */
+    private fun loseTempBasalAnswerWithAnActiveAlert() {
+        state.updateFromDefaultStatusResponse(status(0, DeliveryStatus.BASAL_ACTIVE, alerts = 0x01))
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            when (val command = it.getArgument<Command>(0)) {
+                // The pod gets the temp basal (sequence 1), but its answer is lost.
+                is ProgramTempBasalCommand -> Observable.just<PodEvent>(PodEvent.CommandSent(command))
+                    .concatWith(Observable.error(IllegalStateException("Response lost")))
+
+                else                       -> Observable.error(IllegalStateException("No answer"))
+            }
+        }
+        state.msgSequenceNumber = 1
+    }
+
+    /**
+     * The driver sends no other command while a dose waits, so the pod's last programming sequence should still name
+     * the waiting command. This is the second line: when the number has moved on all the same, a temp basal that runs
+     * is recorded, whatever the number says.
+     */
+    @Test
+    fun `a running temp basal confirms a lost temp basal answer when the sequence number has moved on`() = runBlocking<Unit> {
+        loseTempBasalAnswerWithAnActiveAlert()
+
+        assertThat(plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isFalse()
+        val pending = state.pendingDoseCommand!!
+        state.updateFromDefaultStatusResponse(status(2, DeliveryStatus.TEMP_BASAL_ACTIVE))
+        assertThat(state.sequenceNumberOfLastProgrammingCommand).isNotEqualTo(pending.sequenceNumber)
+
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.activeTempBasalRate).isEqualTo(0.7)
+        verify(sync, times(1)).syncTemporaryBasalWithPumpId(
+            eq(pending.startedAt), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+        )
+        verify(history).markSuccess(7L)
+    }
+
+    @Test
+    fun `no temp basal with a sequence number that has moved on records the lost temp basal as not given`() = runBlocking<Unit> {
+        loseTempBasalAnswerWithAnActiveAlert()
+
+        assertThat(plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isFalse()
+        state.updateFromDefaultStatusResponse(status(2, DeliveryStatus.BASAL_ACTIVE))
+
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.activeTempBasalRate).isNull()
+        verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+        verify(history, never()).markSuccess(7L)
+    }
+
+    /**
+     * A silence of alerts or a test beep gives no insulin, but it can move the pod's last programming sequence, which
+     * is the proof that the pod took the waiting dose command. So it is not sent while the dose waits and the pod
+     * cannot be read.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = ["silence", "beep"])
+    fun `a command that gives no insulin is not sent while a dose waits and the pod gives no answer`(which: String) = runBlocking<Unit> {
+        loseTempBasalAnswerWithAnActiveAlert()
+        assertThat(plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isFalse()
+        val pending = state.pendingDoseCommand!!
+
+        val result = plugin.executeCustomCommand(if (which == "silence") CommandSilenceAlerts() else CommandPlayTestBeep())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Earlier dose unknown")
+        assertThat(state.pendingDoseCommand).isEqualTo(pending)
+        verify(ble, never()).sendCommand(argThat { this is SilenceAlertsCommand || this is ProgramBeepsCommand }, any())
+    }
+
+    /**
+     * The pod can be read: the status read settles the waiting temp basal from the pod's sequence number, and only
+     * then the other command is sent.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = ["silence", "beep"])
+    fun `a command that gives no insulin first settles the waiting dose and is then sent`(which: String) = runBlocking<Unit> {
+        // A temp basal that was sent with sequence 4 waits. An alert is active.
+        state.updateFromDefaultStatusResponse(status(3, DeliveryStatus.BASAL_ACTIVE, alerts = 0x01))
+        state.pendingDoseCommand = O5PodStateManager.PendingDoseCommand(
+            type = O5PodStateManager.PendingDoseType.TEMP_BASAL_START,
+            requestedRate = 0.7,
+            requestedDurationMinutes = 30,
+            startedAt = System.currentTimeMillis(),
+            sequenceNumber = 4,
+            historyId = 7L,
+            tempBasalType = PumpSync.TemporaryBasalType.NORMAL
+        )
+        val sent = mutableListOf<Command>()
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                sent += command
+                // The pod took the temp basal: a status read shows its sequence number and a temp basal that runs.
+                // The other command is the pod's last programming command after it: sequence 5.
+                val response = if (command is GetStatusCommand) status(4, DeliveryStatus.TEMP_BASAL_ACTIVE, alerts = 0x01)
+                else status(5, DeliveryStatus.TEMP_BASAL_ACTIVE)
+                state.updateFromDefaultStatusResponse(response)
+                Observable.just<PodEvent>(PodEvent.ResponseReceived(command, response))
+            }
+        }
+
+        val result = plugin.executeCustomCommand(if (which == "silence") CommandSilenceAlerts() else CommandPlayTestBeep())
+
+        assertThat(result.success).isTrue()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.activeTempBasalRate).isEqualTo(0.7)
+        // Only status reads before it, and at least one.
+        val other = sent.indexOfFirst { it !is GetStatusCommand }
+        assertThat(other).isGreaterThan(0)
+        assertThat(sent[other] is SilenceAlertsCommand || sent[other] is ProgramBeepsCommand).isTrue()
+        verify(sync, times(1)).syncTemporaryBasalWithPumpId(
+            any(), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+        )
+    }
+
+    @Test
+    fun `the alert settings are not sent while a dose waits`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.pendingDoseCommand = pendingBolus()
+
+        val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Earlier dose unknown")
+        assertThat(state.syncedAlertSettings).isNull()
+        verify(ble, never()).sendCommand(any(), any())
+    }
+
+    @Test
+    fun `the suspend alert is not turned off while a dose waits`() = runBlocking<Unit> {
+        state.suspendAlertsEnabled = true
+        state.pendingDoseCommand = pendingBolus()
+
+        val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Earlier dose unknown")
+        assertThat(state.suspendAlertsEnabled).isTrue()
+        verify(ble, never()).sendCommand(any(), any())
     }
 
     @Test
@@ -1099,14 +1341,13 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.5; it.bolusType = BS.Type.SMB })
         assertThat(state.pendingDoseCommand).isNotNull()
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
-        verify(notificationManager).post(
-            eq(NotificationId.OMNIPOD_UNCERTAIN_SMB), any<String>(), level = any(), validMinutes = any(),
-            sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-        )
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
         state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.BASAL_ACTIVE))
         plugin.reconcilePendingDose()
         assertThat(state.lastBolusDeliveredUnits).isEqualTo(0.5)
         assertThat(state.pendingDoseCommand).isNull()
+        // Settled: nothing left to report
+        assertThat(alerts.activeKinds()).isEmpty()
     }
 
     @Test
@@ -1210,5 +1451,210 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.4)
         assertThat(state.pendingDoseCommand).isNull()
         verify(sync).syncBolusWithPumpId(eq(1000L), argThat<PumpInsulin> { cU > 0.39 && cU < 0.41 }, any(), eq(7L), any(), any())
+    }
+
+    /**
+     * The pod gets every command and answers it, but the answer to one command of [lostAnswer] is lost. A status read
+     * after it answers. When [podTakes] is false, that command never reached the pod: the status read shows the
+     * sequence number of the command before it, and the delivery does not change.
+     */
+    private fun loseAnswer(
+        lostAnswer: Class<out Command>,
+        podTakes: Boolean,
+        deliveryBefore: DeliveryStatus,
+        deliveryAfter: DeliveryStatus
+    ) {
+        // The pod's last command is the one before the next sequence number, so an old number cannot match by chance.
+        var lastSequence = (state.msgSequenceNumber.toInt() + 15) and 0x0f
+        var delivery = deliveryBefore
+        state.updateFromDefaultStatusResponse(status(lastSequence, delivery))
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                if (command is GetStatusCommand) {
+                    val response = status(lastSequence, delivery)
+                    state.updateFromDefaultStatusResponse(response)
+                    return@defer Observable.just<PodEvent>(PodEvent.ResponseReceived(command, response))
+                }
+                val sequence = state.msgSequenceNumber.toInt() and 0x0f
+                state.increaseMessageSequenceNumber()
+                if (lostAnswer.isInstance(command)) {
+                    if (podTakes) {
+                        lastSequence = sequence
+                        delivery = deliveryAfter
+                    }
+                    Observable.just<PodEvent>(PodEvent.CommandSent(command))
+                        .concatWith(Observable.error(IllegalStateException("Response lost")))
+                } else {
+                    lastSequence = sequence
+                    val response = status(sequence, delivery)
+                    state.updateFromDefaultStatusResponse(response)
+                    Observable.just<PodEvent>(PodEvent.CommandSent(command), PodEvent.ResponseReceived(command, response))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a bolus the pod gave with its answer lost is reported as given`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        loseAnswer(ProgramBolusCommand::class.java, podTakes = true, DeliveryStatus.BASAL_ACTIVE, DeliveryStatus.BASAL_ACTIVE)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.00001).of(1.0)
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(history).markSuccess(7L)
+        verify(history, never()).markFailure(any())
+    }
+
+    @Test
+    fun `a bolus whose answer is lost and that never reached the pod is reported as not given`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        loseAnswer(ProgramBolusCommand::class.java, podTakes = false, DeliveryStatus.BASAL_ACTIVE, DeliveryStatus.BASAL_ACTIVE)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(history).markFailure(7L)
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    @Test
+    fun `a temp basal the pod took with its answer lost is reported as set`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        loseAnswer(ProgramTempBasalCommand::class.java, podTakes = true, DeliveryStatus.BASAL_ACTIVE, DeliveryStatus.TEMP_BASAL_ACTIVE)
+
+        val result = plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.absolute).isEqualTo(0.7)
+        assertThat(state.activeTempBasalRate).isEqualTo(0.7)
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(history).markSuccess(7L)
+        verify(history, never()).markFailure(any())
+    }
+
+    @Test
+    fun `a temp basal whose answer is lost and that never reached the pod is reported as not set`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        loseAnswer(ProgramTempBasalCommand::class.java, podTakes = false, DeliveryStatus.BASAL_ACTIVE, DeliveryStatus.TEMP_BASAL_ACTIVE)
+
+        val result = plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(history).markFailure(7L)
+        verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+    }
+
+    @Test
+    fun `a temp basal cancel the pod took with its answer lost is reported as done`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        loseAnswer(StopDeliveryCommand::class.java, podTakes = true, DeliveryStatus.TEMP_BASAL_ACTIVE, DeliveryStatus.BASAL_ACTIVE)
+
+        val result = plugin.cancelTempBasal(false)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+    }
+
+    @Test
+    fun `a basal program the pod took with its answer lost is reported as written`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        // A pod that is stopped already gets no suspend first, so the basal program is the only command.
+        loseAnswer(ProgramBasalCommand::class.java, podTakes = true, DeliveryStatus.SUSPENDED, DeliveryStatus.BASAL_ACTIVE)
+        val profile = mock<PumpProfile>()
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.7), Profile.ProfileValue(43200, 1.2)))
+
+        val result = plugin.setNewBasalProfile(profile)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5))
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(history, never()).markFailure(any())
+    }
+
+    @Test
+    fun `a temp basal rate off the pulse grid is rounded down and recorded as the pod runs it`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        respondToTimeCommands()
+
+        // 0.38 is nearer to 0.40, but the pod must never run more than was asked.
+        val result = plugin.setTempBasalAbsolute(0.38, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.absolute).isEqualTo(0.35)
+        assertThat(state.activeTempBasalRate).isEqualTo(0.35)
+        verify(sync).syncTemporaryBasalWithPumpId(
+            any(), argThat { cU == 0.35 }, eq(1_800_000L), eq(true), eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+        )
+    }
+
+    @Test
+    fun `the answer to a temp basal updates the reservoir and the last connection at once`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        respondToTimeCommands()
+        assertThat(plugin.reservoirLevel.value.cU).isNotEqualTo(50.0)
+        assertThat(plugin.lastDataTime.value).isEqualTo(0L)
+
+        // The answer of the pod says 1000 pulses are left: 50 U. No status read follows.
+        val result = plugin.setTempBasalAbsolute(0.5, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isTrue()
+        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(50.0)
+        assertThat(plugin.lastDataTime.value).isEqualTo(state.lastStatusResponseReceived)
+        assertThat(plugin.lastDataTime.value).isGreaterThan(0L)
+    }
+
+    @Test
+    fun `a temp basal rate on the pulse grid keeps its last pulse`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        respondToTimeCommands()
+
+        // 0.15 / 0.05 is 2.9999999999999996 in floating point. A plain floor would drop a pulse.
+        val result = plugin.setTempBasalAbsolute(0.15, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.absolute).isEqualTo(0.15)
+        assertThat(state.activeTempBasalRate).isEqualTo(0.15)
+    }
+
+    @Test
+    fun `a bolus off the pulse grid is rounded down and recorded as the pulses the pod gives`() = runBlocking<Unit> {
+        useBolusClock()
+        stubBolusDelivery()
+
+        // 0.38 is nearer to 0.40, but the pod must never give more than was asked.
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.38 })
+
+        assertThat(result.success).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.00001).of(0.35)
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(ble).sendCommand(argThat { this is ProgramBolusCommand }, any())
+    }
+
+    @Test
+    fun `a bolus smaller than one pulse stores nothing and sends nothing`() = runBlocking<Unit> {
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_too_small)).thenReturn("Too small")
+
+        // 0.03 U is nearer to one pulse than to none, and was rounded up to 0.05 U before. It is refused now.
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.03 })
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("Too small")
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(history, never()).createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+        verify(ble, never()).sendCommand(any(), any())
     }
 }

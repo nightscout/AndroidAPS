@@ -145,7 +145,7 @@ interface O5PodStateManager {
     /**
      * A single dose-affecting command whose outcome is not yet confirmed - set
      * optimistically right before the [app.aaps.pump.omnipod.omnipod5.bledriver.comm
-     * .O5BleManager.sendCommand] `Observable` for a bolus/temp-basal/basal-program
+     * .O5BleManager.sendCommand] `Observable` for a bolus/temp-basal/basal-program/suspend
      * command is subscribed, and cleared once the next status response confirms (or
      * denies) it actually took effect. This is the field that makes uncertain BLE
      * outcomes (dose sent but response never arrived) recoverable rather than silently
@@ -153,7 +153,8 @@ interface O5PodStateManager {
      */
     var pendingDoseCommand: PendingDoseCommand?
 
-    enum class PendingDoseType { BOLUS, TEMP_BASAL_START, TEMP_BASAL_CANCEL, BASAL_PROGRAM }
+    /** [SUSPEND] is a stop of all delivery: the one sent before a basal program, or one on its own. */
+    enum class PendingDoseType { BOLUS, TEMP_BASAL_START, TEMP_BASAL_CANCEL, BASAL_PROGRAM, SUSPEND }
 
     data class PendingDoseCommand(
         val type: PendingDoseType,
@@ -281,12 +282,6 @@ interface O5PodStateManager {
     val occlusionAlarm: Boolean?
     val podStatusWhenAlarmOccurred: PodStatus?
     val rssi: Short?
-
-    /** True after recording the current fault or activation timeout with [PumpSync.insertAnnouncement].
-     *  An unread fault stays pending so a later status check can record its code and reference.
-     *  Set by `O5PumpPlugin.checkPodFault`, called from its stopped-pod handling.
-     *  Mirrors `OmnipodDashPodStateManager.alarmSynced`; reset only via [reset] (a new pod pairing). */
-    var alarmSynced: Boolean
 
 
     /** Wall-clock epoch millis the pod was activated, computed from status page 5's
@@ -494,7 +489,6 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         private set
     @Volatile override var rssi: Short? = null
         private set
-    @Volatile override var alarmSynced: Boolean = false
 
     @Volatile override var podActivatedAt: Long? = null
         private set
@@ -676,7 +670,6 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         occlusionAlarm = null
         podStatusWhenAlarmOccurred = null
         rssi = null
-        alarmSynced = false
         podActivatedAt = null
         triggeredAlertTimes = null
         suspendAlertsEnabled = true

@@ -8,12 +8,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
  *
  * Dash and O5 share the same GATT *service* UUID and *command* characteristic UUID -
  * only the *data* characteristic and the pre-pairing advertisement UUID scheme differ.
- * This is additive, standalone infrastructure: existing Dash code paths
- * ([app.aaps.pump.omnipod.common.bledriver.comm.legacy.scan.BleDiscoveredDevice],
- * [app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner]) still use
- * their own inline UUID string literals and are untouched by this file; it exists so new
- * pod-type-aware scanning code has one correct place to read these values from instead of
- * re-deriving them.
+ * The scan and the connection of both drivers read these values from here.
  */
 object BluetoothServiceUuids {
 

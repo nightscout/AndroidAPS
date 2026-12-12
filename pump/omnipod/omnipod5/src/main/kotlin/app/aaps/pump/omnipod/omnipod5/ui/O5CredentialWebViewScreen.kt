@@ -29,10 +29,10 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.aaps.core.ui.compose.AapsSpacing
-import app.aaps.pump.omnipod.common.R
 import java.io.IOException
 import kotlin.math.max
 import app.aaps.core.ui.R as CoreUiR
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Name the web page uses to reach the app bridge: the page calls
@@ -84,7 +84,7 @@ fun O5CredentialWebViewScreen(
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = stringResource(R.string.omnipod_5_certificate_bridge_unsupported),
+                text = stringResource(O5R.string.omnipod_5_certificate_bridge_unsupported),
                 style = MaterialTheme.typography.bodyMedium
             )
         }

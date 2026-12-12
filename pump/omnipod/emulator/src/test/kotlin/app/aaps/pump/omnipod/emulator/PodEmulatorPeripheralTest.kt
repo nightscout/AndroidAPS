@@ -1,0 +1,191 @@
+package app.aaps.pump.omnipod.emulator
+
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.pump.ble.Advertisement
+import app.aaps.core.interfaces.pump.ble.BleFailure
+import app.aaps.core.interfaces.pump.ble.BleLink
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.BleUuid
+import app.aaps.core.interfaces.pump.ble.CharacteristicId
+import app.aaps.core.interfaces.pump.ble.CharacteristicProperty
+import app.aaps.core.interfaces.pump.ble.ConnectOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
+import app.aaps.core.interfaces.pump.ble.LinkState
+import app.aaps.core.interfaces.pump.ble.ScanFilter
+import app.aaps.core.interfaces.pump.ble.WriteType
+import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandCTS
+import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
+import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
+import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
+import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
+import app.aaps.shared.tests.AAPSLoggerTest
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.mock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The emulated pod as a device of Bluetooth version 2, [PodEmulatorPeripheral], behind an [EmulatedBleCentral]: what
+ * a scan finds, what a connect gets, and that packets pass in both directions.
+ */
+class PodEmulatorPeripheralTest {
+
+    private val logger = AAPSLoggerTest()
+    private val config = mock<Config>()
+
+    private class Pod(val central: EmulatedBleCentral, val peripheral: PodEmulatorPeripheral, val type: PodType) {
+
+        val cmd = CharacteristicId(PodEmulatorPeripheral.SERVICE, BleUuid.of(BluetoothServiceUuids.COMMAND_CHARACTERISTIC_UUID))
+        val data = CharacteristicId(PodEmulatorPeripheral.SERVICE, BleUuid.of(BluetoothServiceUuids.dataCharacteristicUuid(type)))
+
+        /** The filter the driver scans with for a pod that is not paired yet. */
+        val newPodFilter = ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.unpairedAdvertisementUuid(type))))
+
+        suspend fun scan(filter: ScanFilter = newPodFilter): Advertisement? = withTimeoutOrNull(SHORT) { central.scan(filter).first() }
+
+        suspend fun connect(): BleLink = (central.connect(peripheral.device) as BleResult.Ok).value
+    }
+
+    private fun pod(type: PodType = PodType.DASH): Pod {
+        val central = EmulatedBleCentral(logger)
+        val emulator = if (type.isO5) PodEmulator(logger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) else PodEmulator(logger)
+        lateinit var peripheral: PodEmulatorPeripheral
+        peripheral = PodEmulatorPeripheral(emulator, logger, config, type) { old ->
+            central.remove(old)
+            central.add(peripheral)
+        }
+        central.add(peripheral)
+        return Pod(central, peripheral, type)
+    }
+
+    @Test
+    fun `a new Dash pod advertises as a real one`() = runBlocking {
+        val pod = pod()
+
+        val found = pod.scan()!!
+
+        assertThat(found.device).isEqualTo(pod.peripheral.device)
+        assertThat(found.serviceUuids).hasSize(9)
+        val advertisement = PodAdvertisement.parse(found.serviceUuids, PodType.DASH)!!
+        assertThat(advertisement.podId).isEqualTo(0xFFFFFFFEL)
+        assertThat(advertisement.pairable).isTrue()
+    }
+
+    @Test
+    fun `a new Omnipod 5 pod advertises as a real one`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+
+        val found = pod.scan()!!
+
+        // The id a real pod advertised, see PodAdvertisementTest.
+        assertThat(found.serviceUuids.map { it.value }).containsExactly("ce1f923d-c539-48ea-7300-0afffffffe00")
+        assertThat(PodAdvertisement.parse(found.serviceUuids, PodType.OMNIPOD_5)!!.pairable).isTrue()
+    }
+
+    @Test
+    fun `a paired Dash pod advertises its pod id`() = runBlocking {
+        val pod = pod()
+        pod.peripheral.emulator.paired(ByteArray(16), podId = 0x1091L, controllerId = 0x1092L)
+
+        val advertisement = PodAdvertisement.parse(pod.scan()!!.serviceUuids, PodType.DASH)!!
+
+        assertThat(advertisement.podId).isEqualTo(0x1091L)
+        assertThat(advertisement.pairable).isFalse()
+    }
+
+    @Test
+    fun `a scan for a new Omnipod 5 pod does not find a paired one`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+        pod.peripheral.emulator.paired(ByteArray(16), podId = 0x1093L, controllerId = 0x1092L)
+
+        assertThat(pod.scan()).isNull()
+        val paired = pod.scan(ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x1092L)))))!!
+        assertThat(PodAdvertisement.parse(paired.serviceUuids, PodType.OMNIPOD_5)!!.pdmId).isEqualTo(0x1092L)
+    }
+
+    @Test
+    fun `the characteristics are those of the real pods`() {
+        val dash = pod()
+        val omnipod5 = pod(PodType.OMNIPOD_5)
+        val indicated = setOf(CharacteristicProperty.READ, CharacteristicProperty.WRITE, CharacteristicProperty.WRITE_WITHOUT_RESPONSE, CharacteristicProperty.INDICATE)
+
+        assertThat(dash.peripheral.services.characteristics).containsExactly(dash.cmd, indicated, dash.data, indicated)
+        assertThat(omnipod5.peripheral.services.characteristics).containsExactly(
+            omnipod5.cmd, indicated,
+            omnipod5.data, setOf(CharacteristicProperty.READ, CharacteristicProperty.WRITE_WITHOUT_RESPONSE, CharacteristicProperty.NOTIFY)
+        )
+        assertThat(dash.data).isNotEqualTo(omnipod5.data)
+    }
+
+    @Test
+    fun `a pod out of range does not advertise and does not connect`() = runBlocking {
+        val pod = pod()
+        pod.peripheral.setOutOfRange(true)
+
+        assertThat(pod.scan()).isNull()
+        val connect = pod.central.connect(pod.peripheral.device, ConnectOptions(timeout = SHORT))
+        assertThat((connect as BleResult.Failed).failure.kind).isEqualTo(BleFailure.Kind.TIMEOUT)
+
+        pod.peripheral.setOutOfRange(false)
+        assertThat(pod.scan()).isNotNull()
+    }
+
+    @Test
+    fun `the pod answers a request to send with a clear to send`() = runBlocking {
+        val pod = pod()
+        val link = pod.connect()
+        // As the driver: the hello packet, then the two subscriptions.
+        assertThat(link.write(pod.cmd, BleCommandHello(OmnipodDashBleManagerImpl.CONTROLLER_ID).data, WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+        assertThat(link.subscribe(pod.cmd)).isEqualTo(BleResult.Ok(Unit))
+        assertThat(link.subscribe(pod.data)).isEqualTo(BleResult.Ok(Unit))
+
+        assertThat(link.write(pod.cmd, BleCommandRTS.data, WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+
+        val answer = withTimeout(LONG) { link.incoming.first() }
+        assertThat(answer.characteristic).isEqualTo(pod.cmd)
+        assertThat(answer.data).isEqualTo(BleCommandCTS.data)
+        assertThat(pod.peripheral.state().linkUp).isTrue()
+
+        link.close()
+        assertThat(pod.peripheral.state().linkUp).isFalse()
+    }
+
+    @Test
+    fun `a broken link is lost for the phone`() = runBlocking {
+        val pod = pod()
+        val link = pod.connect()
+
+        pod.peripheral.breakLink()
+
+        val state = withTimeout(LONG) { link.state.first { it != LinkState.Up } }
+        assertThat(state).isInstanceOf(LinkState.Lost::class.java)
+        assertThat(link.write(pod.cmd, BleCommandRTS.data, WriteType.WITHOUT_RESPONSE)).isInstanceOf(BleResult.Failed::class.java)
+        assertThat(pod.peripheral.state().linkUp).isFalse()
+    }
+
+    @Test
+    fun `a new pod has a new address and the old pod is gone`() = runBlocking {
+        val pod = pod()
+        val old = pod.peripheral.device
+
+        pod.peripheral.replaceWithNewPump()
+
+        assertThat(pod.peripheral.device).isNotEqualTo(old)
+        assertThat(pod.scan()!!.device).isEqualTo(pod.peripheral.device)
+        assertThat(pod.central.connect(old, ConnectOptions(timeout = SHORT))).isInstanceOf(BleResult.Failed::class.java)
+        pod.connect().close()
+    }
+
+    private companion object {
+
+        val SHORT = 300.milliseconds
+        val LONG = 10.seconds
+    }
+}

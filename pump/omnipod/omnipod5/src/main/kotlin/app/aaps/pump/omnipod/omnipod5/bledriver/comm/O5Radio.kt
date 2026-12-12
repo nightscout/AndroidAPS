@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
+import app.aaps.pump.omnipod.common.bledriver.comm.legacy.LegacyBleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.legacy.O5BleConnectionFactory
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.PodTypeAwarePodScanner
@@ -35,8 +36,14 @@ class O5LegacyRadio @Inject constructor(
     private val context: Context,
     private val aapsLogger: AAPSLogger,
     private val bleConnectionFactory: O5BleConnectionFactory,
-    override val deviceManager: BleDeviceManager
+    private val legacyDeviceManager: LegacyBleDeviceManager
 ) : O5Radio {
+
+    /**
+     * The one on Android Bluetooth, named by its class: the [BleDeviceManager] of the app graph is the Dash driver's,
+     * which is on Bluetooth version 2.
+     */
+    override val deviceManager: BleDeviceManager get() = legacyDeviceManager
 
     override fun scanForNewPod(): String {
         val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?)?.adapter
