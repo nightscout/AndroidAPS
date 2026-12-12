@@ -235,7 +235,7 @@ pump needs it", the 50 ms before each write and the 1.6 s after the notification
 connected; dropped the 200 ms twice around a reconnect and the 2 s after a disconnect (both for the Android stack, which
 the central now waits for), and the 10 s after a bond request (it held the queue; the bond goes on by itself).
 
-A driver with Bluetooth interfaces of its own (Omnipod Dash, December 2026, before its real-pod test): its code above
+A driver with Bluetooth interfaces of its own (Omnipod Dash, December 2026, tested on two real pods): its code above
 the radio waits on threads (`BleConnection`, `BleCharacteristicIO`). The new classes implement those interfaces on
 `BleLink` with `runBlocking` (`comm/central`), and the protocol above them is not touched. They become suspend when the
 code moves to commonMain.
@@ -361,8 +361,6 @@ Remove a line when its driver has moved.
   wizard moves (step 3), and what an iPhone gives must be tested with a real Equil.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
-- **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write
-  confirmations, the MTU, and the pod id in nine advertised service UUIDs. The hardest one; it moves last.
 - **EOPatch2** (`:pump:eopatch`): has a Bluetooth stack of its own on RxAndroidBle (`Patch`, `PatchScanner`,
   `PatchManagerExecutor`), not `BleTransport`, and RxJava throughout. It needs an emulator before anything moves.
 - **Medtronic and Omnipod Eros** talk to a RileyLink with Bluetooth code of their own (`:pump:rileylink`).
