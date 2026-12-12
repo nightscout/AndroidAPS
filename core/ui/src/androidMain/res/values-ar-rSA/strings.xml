@@ -400,9 +400,6 @@
     <string name="scene_management_desc">إنشاء وتعديل وإدارة المشاهد</string>
     <string name="scene_start_from_template">البدء من قالب</string>
     <string name="scene_editor_target">الهدف</string>
-    <string name="scene_editor_tt_preset">الهدف المؤقت المسبق</string>
-    <string name="scene_editor_no_tt_presets">لم يتم إعداد أهداف مؤقتة مسبقة</string>
-    <string name="scene_editor_select_tt_preset">اختر إعداداً مسبقاً</string>
     <string name="scene_editor_percentage">النسبة المئوية</string>
     <string name="scene_editor_profile">الملف الشخصي</string>
     <string name="scene_editor_keep_current_profile">-- الإبقاء على الحالي --</string>
