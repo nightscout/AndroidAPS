@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">Дозволити віддалені команди через SMS</string>
     <string name="pref_title_sms_report_pump_unreachable">Повідомляти через SMS про недоступну помпу</string>
     <string name="pref_summary_sms_report_pump_unreachable">Надсилати SMS-сповіщення, коли помпа стає недоступною.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">Вивантажувати статус помпи в NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">Сигнали NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Оголошення NS</string>
