@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">임시 기저 취소 실패</string>
     <string name="canceling_eb_failed">확장 볼러스 취소 실패</string>
-    <string name="virtualpump_uploadstatus_title">NS 또는 Tidepool에 펌프 상태 업로드</string>
     <string name="iob_label">활성 인슐린 (IOB)</string>
     <string name="loopstatus_targets">목표:</string>
     <string name="loopstatus_OAPS_result">OAPS 결과:</string>
