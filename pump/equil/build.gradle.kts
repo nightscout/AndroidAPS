@@ -1,17 +1,10 @@
 plugins {
-    alias(libs.plugins.android.library)
+    id("kmp-android-library")
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
+    // Metro builds this module's classes into the graph.
     alias(libs.plugins.metro)
-    id("android-module-dependencies")
-    id("test-module-dependencies")
-    id("jacoco-module-dependencies")
-}
-
-
-android {
-
-    namespace = "app.aaps.pump.equil"
 }
 
 ksp {
@@ -19,23 +12,62 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The Equil driver (also Lumipod). Its code moves from androidMain to commonMain step by step.
+kotlin {
+    android {
+        namespace = "app.aaps.pump.equil"
+        androidResources { enable = true }
+        withHostTest {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+    sourceSets {
+        commonMain {
+            dependencies {
+                api(project(":pump:equil:protocol"))
+                implementation(project(":core:data"))
+                implementation(project(":core:interfaces"))
+                implementation(project(":core:keys"))
+                implementation(project(":core:objects"))
+                implementation(project(":core:utils"))
+                implementation(project(":core:ui"))
+                // The in-tree emulator, picked by the `emulate_equil` option.
+                implementation(project(":pump:equil:emulator"))
+            }
+        }
+        androidMain {
+            dependencies {
+                // The pump history of the driver. It goes to shared code later, with Room for every target.
+                api(libs.androidx.room.runtime)
+                implementation(libs.com.google.code.gson)
+                // The animations of the pair wizard (GIF).
+                implementation(libs.com.github.bumptech.glide.compose)
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
+            }
+        }
+        // Written by hand: test-module-dependencies applies com.android.library, so this module cannot use it.
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(project(":shared:tests"))
+                implementation(kotlin("test"))
+                implementation(libs.org.junit.jupiter)
+                implementation(libs.org.junit.jupiter.api)
+                implementation(libs.org.mockito.junit.jupiter)
+                implementation(libs.org.mockito.kotlin)
+                implementation(libs.joda.time)
+                implementation(libs.com.google.truth)
+                implementation(libs.org.skyscreamer.jsonassert)
+                implementation(libs.kotlinx.coroutines.test)
+                // The profiles of TestBaseWithProfile are read from JSON, which the Android stub would give as null.
+                implementation(libs.org.json.android)
+                runtimeOnly(libs.org.junit.platform.launcher)
+            }
+        }
+    }
+}
+
 dependencies {
-    api(project(":pump:equil:protocol"))
-    implementation(project(":pump:equil:emulator"))
-    implementation(project(":core:data"))
-    implementation(project(":core:interfaces"))
-    implementation(project(":core:keys"))
-    implementation(project(":core:objects"))
-    implementation(project(":core:utils"))
-    implementation(project(":core:ui"))
-
-    testImplementation(project(":shared:tests"))
-
-    implementation(libs.jetbrains.compose.ui.tooling.preview)
-    debugImplementation(libs.jetbrains.compose.ui.tooling)
-    implementation(libs.com.github.bumptech.glide.compose)
-    implementation(libs.com.google.code.gson)
-
-    api(libs.androidx.room.runtime)
-    ksp(libs.androidx.room.compiler)
+    // Room writes the database's constructor. Android only while the database is in androidMain.
+    add("kspAndroid", libs.androidx.room.compiler)
 }
