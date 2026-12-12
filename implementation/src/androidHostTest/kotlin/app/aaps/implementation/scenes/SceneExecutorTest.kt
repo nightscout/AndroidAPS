@@ -152,6 +152,29 @@ class SceneExecutorTest : TestBaseWithProfile() {
     }
 
     /**
+     * A scene's temp target is Custom. The Driving template's Hypo showed a hypo in Nightscout, and the scene lock lets
+     * anybody end a Hypo temp target, so the scene lost its target while it ran.
+     */
+    // Block body: the last assertion returns a value, and JUnit 5 skips a @Test that returns one without saying so
+    @Test fun `a scene sets a Custom temp target`() {
+        runBlocking {
+            val inserted = TT(id = 5, timestamp = now, duration = T.mins(30).msecs(), reason = TT.Reason.CUSTOM, lowTarget = 108.0, highTarget = 108.0)
+            whenever(persistenceLayer.insertAndCancelCurrentTemporaryTarget(any(), any(), any(), anyOrNull(), any()))
+                .thenReturn(PersistenceLayer.TransactionResult<TT>().also { it.inserted.add(inserted) })
+            val driving = Scene(id = "s4", name = "Driving", actions = listOf(SceneAction.TempTarget(targetMgdl = 108.0)))
+
+            sut.activate(driving, durationMinutes = 30)
+
+            val written = argumentCaptor<TT>().also {
+                verify(persistenceLayer).insertAndCancelCurrentTemporaryTarget(it.capture(), any(), any(), anyOrNull(), any())
+            }.firstValue
+            assertThat(written.reason).isEqualTo(TT.Reason.CUSTOM)
+            assertThat(written.lowTarget).isEqualTo(108.0)
+            assertThat(written.highTarget).isEqualTo(108.0)
+        }
+    }
+
+    /**
      * The expiry is the ONLY thing that takes a scene's temp target, profile switch and SMB setting off
      * again. If it is not armed, the scene runs forever. This could not be asserted while the executor
      * called `WorkManager.getInstance(context)` itself - that threw on a mocked context and the executor
@@ -540,7 +563,7 @@ class SceneExecutorTest : TestBaseWithProfile() {
 
         val changed = changedState()
         assertThat(changed.scopedRecords.ttId).isEqualTo(55L)
-        assertThat(changed.scene.actions).contains(SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 150.0))
+        assertThat(changed.scene.actions).contains(SceneAction.TempTarget(targetMgdl = 150.0))
     }
 
     /** The new switch is written before the old one is cut: the profile from before the scene is never asked for */

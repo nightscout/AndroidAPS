@@ -284,7 +284,7 @@ class SceneExecutor(
 
         change.targetMgdl?.let { target ->
             val current = scene.actions.filterIsInstance<SceneAction.TempTarget>().firstOrNull()
-            val action = current?.copy(targetMgdl = target) ?: SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = target)
+            val action = current?.copy(targetMgdl = target) ?: SceneAction.TempTarget(targetMgdl = target)
             // Cuts the scene's target and starts the new one
             val result = executeAction(action, minutes, now)
             actionResults += result
@@ -338,7 +338,7 @@ class SceneExecutor(
         icon = Scene.ONGOING_ICON,
         actions = listOfNotNull(
             change.profilePercentage?.let { SceneAction.ProfileSwitch(profileName = "", percentage = it) },
-            change.targetMgdl?.let { SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = it) },
+            change.targetMgdl?.let { SceneAction.TempTarget(targetMgdl = it) },
             change.smb?.let { SceneAction.SmbToggle(enabled = it) }
         ),
         isDeletable = false
@@ -357,7 +357,7 @@ class SceneExecutor(
             val current = state.scene.actions.filterIsInstance<SceneAction.ProfileSwitch>().firstOrNull()
             add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(current?.copy(percentage = percentage) ?: SceneAction.ProfileSwitch(profileName = "", percentage = percentage))))
         }
-        change.targetMgdl?.let { add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = it)))) }
+        change.targetMgdl?.let { add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(SceneAction.TempTarget(targetMgdl = it)))) }
         change.smb?.let { add(ConfirmationLine(ConfirmationRole.NORMAL, sceneActionLine(SceneAction.SmbToggle(enabled = it)))) }
     }
 
@@ -607,7 +607,8 @@ class SceneExecutor(
                     val tempTarget = TT(
                         timestamp = now,
                         duration = ttDuration,
-                        reason = action.reason,
+                        // Always Custom, see SceneAction.TempTarget
+                        reason = TT.Reason.CUSTOM,
                         lowTarget = action.targetMgdl,
                         highTarget = action.targetMgdl
                     )
