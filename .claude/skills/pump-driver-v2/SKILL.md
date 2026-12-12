@@ -99,7 +99,8 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   same record is written twice. Equil writes its own only for an alarm read late (INFO) and for "battery empty", which
   is no alarm (`EquilManager.recordInCareportal`).
 - An alarm from the pump log takes the pump's time as `raisedAt`. A pump clock set in whole seconds, with records in
-  whole seconds, is up to 2 s behind the phone, so the shared alarm scenarios allow that (`PUMP_CLOCK_BEHIND_MS`).
+  whole seconds, is more than 2 s behind the phone at times (2.1 s seen), so the shared alarm scenarios allow 3 s
+  (`PUMP_CLOCK_BEHIND_MS`).
 - A level the pump sends (battery, reservoir) with several steps is one condition per kind, with the step in its key:
   a lower step ends the one before and is a new occurrence, which rings. A higher reading before the reservoir change
   is noise and keeps the step (`EquilAlerts.level`). A driver setting that turned such an alarm off goes: the kind is
@@ -119,6 +120,14 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   packet that did not arrive again for a short while, as long as its link is up (`DiaconnPumpSide`).
 - The emulator module depends on the driver's common module, never on the driver. Then the driver can depend on the
   emulator without a cycle.
+- A version 1 radio may hide link faults. The Equil one handled a write with no link up, and sent an answer after
+  the driver's `disconnect()`. The pump side takes a packet only on the link that is up, and sends an answer only on
+  the link it is for (`EquilPumpSide.received`, `deliverResponse`). Run the scenarios after the split: such a change
+  can show a driver fault that the old radio hid.
+- What only version 1 has stays in its radio: the write callback (`onCharacteristicWritten`), a new serial at a
+  discovery scan, the raw scan record. Build the raw record from the pump side in the real pump's layout, so that
+  version 1 reads the same bytes as before and version 2 gets them as sections (`EquilPumpSide.scanRecord`).
+- One characteristic can carry both ways: the Equil's f001 is written and notifies (`EquilEmulatorPeripheral.UART`).
 
 ## Step 3: pair wizard
 
@@ -307,8 +316,11 @@ Remove a line when its driver has moved.
 
 - **Equil** (and Lumipod, the same driver): reads the pump's state at fixed offsets 11 to 27 of the raw scan record
   (`EquilManager.decodeData`: clock, battery, insulin, basal rate, history index, newest history event; the wizard
-  takes the history index from bytes 23 and 24). Version 2 has no raw record, because iOS has none: capture a real
-  advertisement first and find those bytes in its manufacturer data or service data.
+  takes the history index from bytes 23 and 24). Version 2 has no raw record, because iOS has none. A real Equil 5.4
+  (2026-12-11) has these bytes in its first manufacturer data block of company 0x000D (block index = raw offset - 11).
+  A second 0x000D block follows in the scan response, its device info, and `Advertisement` keeps one block per
+  company: Android keeps the last, so the state is lost. How `Advertisement` carries both is decided before the
+  wizard moves (step 3), and what an iPhone gives must be tested with a real Equil.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write
