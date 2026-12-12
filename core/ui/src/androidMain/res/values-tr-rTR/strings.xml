@@ -405,9 +405,6 @@
     <string name="scene_management_desc">Senaryolar oluşturun, düzenleyin ve yönetin</string>
     <string name="scene_start_from_template">Bir şablondan başla</string>
     <string name="scene_editor_target">Hedef</string>
-    <string name="scene_editor_tt_preset">GH ön ayarı</string>
-    <string name="scene_editor_no_tt_presets">Hiçbir GH ön ayarı yapılandırılmamış</string>
-    <string name="scene_editor_select_tt_preset">Bir ön ayar seçin</string>
     <string name="scene_editor_percentage">Yüzde</string>
     <string name="scene_editor_profile">Profil</string>
     <string name="scene_editor_keep_current_profile">-- Mevcut olanı koru --</string>
