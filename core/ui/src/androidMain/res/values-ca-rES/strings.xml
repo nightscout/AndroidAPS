@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Error en cancel·lar la basal temporal</string>
     <string name="canceling_eb_failed">Error en cancel·lar el bolus estès</string>
-    <string name="virtualpump_uploadstatus_title">Enviar estat de la bomba a NS o Tidepool</string>
     <string name="iob_label">Insulina \"a bord\" (IOB)</string>
     <string name="loopstatus_targets">OBJECTIUS:</string>
     <string name="loopstatus_OAPS_result">RESULTAT OAPS:</string>
