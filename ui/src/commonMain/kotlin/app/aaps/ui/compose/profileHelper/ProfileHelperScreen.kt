@@ -67,15 +67,20 @@ import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.UiStrings
+import app.aaps.ui.compose.profileHelper.defaultProfile.DefaultProfile
 import app.aaps.ui.compose.profileManagement.viewmodels.ProfileHelperViewModel
 import app.aaps.ui.compose.stats.TddStatsCompose
 
 /**
  * Enumeration of available profile calculation/source types.
+ *
+ * @property takesWeight its tab asks for the weight as the other choice to the TDD, because the profile can work out
+ *   the TDD from it. Only Motol can. DPV takes the basal as a share of the TDD and never reads the weight, so with only
+ *   a weight entered it made a profile with no basal at all.
  */
-enum class ProfileType {
+enum class ProfileType(val takesWeight: Boolean = false) {
 
-    MOTOL_DEFAULT,
+    MOTOL_DEFAULT(takesWeight = true),
     DPV_DEFAULT,
     CURRENT,
     AVAILABLE_PROFILE,
@@ -204,6 +209,8 @@ fun ProfileHelperScreen(
             ) {
                 when (profileTypes[tabIndex]) {
                     ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> {
+                        // Not above 18 years: the TDD is not estimated from the weight for adults
+                        val weightAsked = profileTypes[tabIndex].takesWeight && DefaultProfile.estimatesTddFromWeight(ages[tabIndex])
                         DefaultProfileContent(
                             age = ages[tabIndex],
                             onAgeChange = { ages[tabIndex] = it },
@@ -214,8 +221,9 @@ fun ProfileHelperScreen(
                             pct = pcts[tabIndex],
                             onPctChange = { pcts[tabIndex] = it },
                             showPct = profileTypes[tabIndex] == ProfileType.DPV_DEFAULT,
-                            showWeight = tdds[tabIndex] == 0.0,
-                            showTdd = weights[tabIndex] == 0.0,
+                            showWeight = weightAsked && tdds[tabIndex] == 0.0,
+                            // A TDD that is set is always shown, also when an age or type change brought back the weight
+                            showTdd = !weightAsked || weights[tabIndex] == 0.0 || tdds[tabIndex] > 0.0,
                             modifier = Modifier.padding(16.dp)
                         )
                     }

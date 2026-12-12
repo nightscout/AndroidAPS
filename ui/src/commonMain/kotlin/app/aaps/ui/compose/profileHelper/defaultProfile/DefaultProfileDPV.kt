@@ -32,12 +32,13 @@ class DefaultProfileDPV(
      */
     fun profile(age: Int, tdd: Double, basalSumPct: Double, units: GlucoseUnit): PureProfile? {
         val basalSum = tdd * basalSumPct
-        val basalBlocks = when (age) {
-            in 1..5   -> hourlyBlocks(oneToFive, basalSum)
-            in 6..11  -> hourlyBlocks(sixToEleven, basalSum)
-            in 12..18 -> hourlyBlocks(twelveToEighteen, basalSum)
-            // Ages outside 1..18, which includes the old `age > 18` branch.
-            else      -> return null
+        val basalBlocks = when {
+            age in 1..5   -> hourlyBlocks(oneToFive, basalSum)
+            age in 6..11  -> hourlyBlocks(sixToEleven, basalSum)
+            // Above 18 too: the pattern of age 18 is used, see DefaultProfile.OLDEST_DATA_AGE
+            age >= 12     -> hourlyBlocks(twelveToEighteen, basalSum)
+            // Below 1 year: no data
+            else          -> return null
         }
         val target = profileUtil.fromMgdlToUnits(108.0, units)
         return PureProfile(
