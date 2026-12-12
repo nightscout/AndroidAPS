@@ -108,6 +108,19 @@ class EquilPumpEmulatorTest {
         assertFalse(state.isTempBasalRunning)
     }
 
+    @Test
+    fun `the detach ends the temp basal and stops the pump`() {
+        state.isTempBasalRunning = true
+        state.tempBasalStep = 80
+        state.tempBasalDuration = 1800
+        sendInitial()
+        sendCommand(byteArrayOf(0x01, 0x06), Utils.intToBytes(32000))
+        assertFalse(state.isTempBasalRunning)
+        assertEquals(0, state.tempBasalDuration)
+        // 2 is "stopped", as the pump reports its running mode.
+        assertEquals(2, state.runningMode)
+    }
+
     // --- Bolus set / CmdLargeBasalSet (0x01, 0x03) ---
 
     @Test

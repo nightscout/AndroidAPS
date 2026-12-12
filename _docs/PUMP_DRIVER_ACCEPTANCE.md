@@ -201,7 +201,7 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
+- **Every driver but Diaconn G8 and Equil, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
   G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
   they move next.
 - **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
@@ -248,6 +248,11 @@ Known exceptions in drivers that are in the tree now:
   On a real pump (2026-12-12, firmware 5.4) a 1 U bolus stopped after 13 s counted 0.35 U, and the log shows 13 s at
   0.025 U/s (0.325 U, but the whole seconds can be 1 s off). The log cannot tell it better, so this stays (decided
   2026-12-12).
+- **Equil, R15:** the unpair detaches the pump first, and the detach stops it. A real Equil (2026-12-12, firmware 5.4)
+  ran a temp basal before the unpair and none after the new pairing, so there is nothing to count again: AAPS ends the
+  temp basal at the detach, and after the new pairing neither has one (`EquilScenarioTest`,
+  `aTempBasalEndsWithTheUnpairOnThePumpAndInAaps`). Not known whether the detach or the pairing ends it, and not checked
+  with an extended bolus.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real

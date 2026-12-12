@@ -267,3 +267,7 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   the start of that basal; it took it at 30.5 s. Test a shorter wait on the real pump before the emulator copies it.
 - A percent pump turns the loop's rate into a percent of the base rate. A trap needs a base on which the rate is a
   float error away from a step and still under the limits (1 U/h, 200 %): the amount scenario switches to 80 %.
+- The queue keeps a link 5 s after its last command, also after an unpair. A test that pairs again at once sends the
+  first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
+  answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
+  before the new pairing.

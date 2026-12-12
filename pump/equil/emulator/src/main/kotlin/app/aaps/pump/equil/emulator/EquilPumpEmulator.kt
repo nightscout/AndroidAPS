@@ -324,6 +324,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
             cmdType1 == 0x01 && cmdType2 == 0x00 -> processModelOrTimeSet(data)
             cmdType1 == 0x01 && cmdType2 == 0x0b -> processAlarmSet(data)
             cmdType1 == 0x01 && cmdType2 == 0x05 -> processSettingSet(data)
+            cmdType1 == 0x01 && cmdType2 == 0x06 -> processDetach()
 
             else                                 -> indexedResponse()
         }
@@ -587,6 +588,16 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
         state.runningMode = mode
         if (wasRunning && mode != RUNNING_MODE_RUNNING) log(TYPE_PAUSE)
         else logRateChange(before)
+    }
+
+    /**
+     * The detach before an unpair or a reservoir change (`CmdInsulinChange`): the pump stops and pulls its plunger back.
+     * Seen on a real pump (2026-12-12, firmware 5.4): a temp basal that ran before the detach was gone after the new
+     * pairing. UNVERIFIED: that the detach ends it and not the pairing, and which entries the pump logs.
+     */
+    private fun processDetach(): ByteArray = synchronized(state) {
+        stopDelivery {}
+        indexedResponse()
     }
 
     private fun processTimeSet(data: ByteArray) {
