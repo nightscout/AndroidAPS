@@ -480,7 +480,10 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
 - **D1 and D2, the link:** `onStop` closes the link, and only the queue opens and closes it. To check for Dash: the
   driver ignores the queue's `disconnect` between the two parts of an activation ("disconnect ignored, pod
   activation is running", seen on 2026-12-12). That is inside the pairing, where the list lets the wizard talk to
-  the pump.
+  the pump. Seen on real pods on 2026-12-12, the merged build: the active pump was switched from Omnipod 5 to Dash,
+  and the driver that stopped closed its link at once ("Disconnecting OMNIPOD_5 closeGatt=true"). The Dash pod had
+  run by itself for about 8 hours while Omnipod 5 was the active pump. Its pairing was kept: the first status read
+  connected in 2.3 seconds, and a 0.35 U bolus after it was given (7 pulses).
 - **D10 Unpairing:** no link and no bond after an unpair, and a new pairing first removes an old bond. Read in the
   code on 2026-12-12, not run: a deactivation removes the bond before it drops the pod, in both drivers, when
   bonding is on. "Discard Pod" does not: `removePod` (Dash) and `removeDiscardedPod` (Omnipod 5) reset the pod state
@@ -493,7 +496,9 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
   Bluetooth went off 1.2 seconds after a status read, while the link was still up; the central ended the link at once
   ("Bluetooth was switched off"), the connection reported it as lost and the pod state went to disconnected. With
   Bluetooth on again, the next status read connected in 1 second, and a 0.35 U bolus after it was given (7 pulses).
-  Not tested for Dash yet: its pod is not the active pump now.
+  Dash, the same test on the same day (firmware 11.7.0, RBV-ATLAS): passed. Bluetooth went off 2.3 seconds after
+  a status read, the link ended at once in the same way, and with Bluetooth on again the next status read connected
+  in 1.9 seconds.
 - **A new R15:** the same pump unpaired while a temp basal runs, and paired again. A pod cannot be paired again
   after it is deactivated or discarded, so this is to decide, as R7 and R9. **The R15 of this file is another
   thing** (which commands move the pod's sequence number). It gets another name after nl-ruud's open pull request
