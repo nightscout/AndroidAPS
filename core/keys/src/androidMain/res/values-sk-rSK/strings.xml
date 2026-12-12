@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">Povoliť príkazy na diaľku cez SMS</string>
     <string name="pref_title_sms_report_pump_unreachable">Nahlásiť nedostupnú pumpu cez SMS</string>
     <string name="pref_summary_sms_report_pump_unreachable">Odoslať SMS oznámenie, keď sa pumpa stane nedostupnou.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">Nahrať stav pumpy na NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">NS alarmy</string>
     <string name="pref_title_ns_notifications_from_announcements">NS oznámenia</string>
