@@ -22,7 +22,6 @@ import app.aaps.plugins.constraints.objectives.objectives.Objective7
 import app.aaps.plugins.constraints.objectives.objectives.Objective8
 import app.aaps.plugins.constraints.objectives.objectives.Objective9
 import app.aaps.plugins.constraints.objectives.objectives.PlainDurationText
-import app.aaps.pump.virtual.VirtualPumpPlugin
 import app.aaps.shared.impl.sharedPreferences.SPImpl
 import app.aaps.shared.tests.SharedPreferencesMock
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -37,7 +36,6 @@ import org.mockito.kotlin.mock
 
 class ObjectivesPluginTest : TestBaseWithProfile() {
 
-    @Mock lateinit var virtualPumpPlugin: VirtualPumpPlugin
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var loop: Loop
     @Mock lateinit var passwordCheck: PasswordCheck
@@ -59,7 +57,7 @@ class ObjectivesPluginTest : TestBaseWithProfile() {
         // Real formatter: pure arithmetic over a duration, and only read for display.
         val durationText = PlainDurationText()
         val objectives = listOf(
-            Objective0(emulatedPreferences, text, durationText, dateUtil, activePlugin, virtualPumpPlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
+            Objective0(emulatedPreferences, text, durationText, dateUtil, activePlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
             Objective1(emulatedPreferences, text, durationText, dateUtil),
             Objective2(emulatedPreferences, text, durationText, dateUtil),
             Objective3(emulatedPreferences, text, durationText, dateUtil),

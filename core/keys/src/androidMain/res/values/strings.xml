@@ -97,9 +97,6 @@
     <string name="pref_title_sms_report_pump_unreachable">Report pump unreachable via SMS</string>
     <string name="pref_summary_sms_report_pump_unreachable">Send SMS notification when pump becomes unreachable.</string>
 
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">Upload pump status to NS</string>
-
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">NS alarms</string>
     <string name="pref_title_ns_notifications_from_announcements">NS announcements</string>
