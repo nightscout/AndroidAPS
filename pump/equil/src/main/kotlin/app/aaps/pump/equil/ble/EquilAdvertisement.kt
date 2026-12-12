@@ -1,7 +1,6 @@
 package app.aaps.pump.equil.ble
 
 import app.aaps.core.interfaces.pump.ble.Advertisement
-import app.aaps.core.interfaces.pump.ble.BleUuid
 import app.aaps.pump.equil.manager.Utils
 
 /**
@@ -15,14 +14,11 @@ import app.aaps.pump.equil.manager.Utils
  *
  * So the state is the first [STATUS_SIZE] bytes of the first block that is long enough.
  *
- * The state block holds what the version 1 driver reads at the raw record offsets 11 to 27 (`EquilManager.decodeData`):
+ * The state block holds what the version 1 driver read at the raw record offsets 11 to 27 (`EquilManager.decodeStatus`):
  * the index in the block is the raw offset - 11. Byte 0 is the year - 2000, bytes 1 to 5 the pump clock (month, day,
  * hour, minute, second), so the block changes every second.
  */
 object EquilAdvertisement {
-
-    /** The service every Equil advertises. */
-    val SERVICE: BleUuid = BleUuid.of(GattAttributes.SERVICE_RADIO)
 
     const val COMPANY_ID = 0x000D
 

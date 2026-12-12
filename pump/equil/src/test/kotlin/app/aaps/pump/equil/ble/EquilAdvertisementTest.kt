@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 class EquilAdvertisementTest {
 
     private fun advertisement(vararg blocks: String) = Advertisement(
-        device = DeviceId("AA:BB:CC:DD:EE:FF"), name = "Equil - A12345", rssi = -50, serviceUuids = listOf(EquilAdvertisement.SERVICE),
+        device = DeviceId("AA:BB:CC:DD:EE:FF"), name = "Equil - A12345", rssi = -50, serviceUuids = listOf(GattAttributes.SERVICE),
         manufacturerData = blocks.associate { EquilAdvertisement.COMPANY_ID to Utils.hexStringToBytes(it) }, serviceData = emptyMap(),
         manufacturerBlocks = blocks.map { ManufacturerBlock(EquilAdvertisement.COMPANY_ID, Utils.hexStringToBytes(it)) }
     )

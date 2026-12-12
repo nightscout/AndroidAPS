@@ -25,6 +25,7 @@ import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.R
+import app.aaps.pump.equil.ble.EquilAdvertisement
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.data.RunMode
@@ -1258,20 +1259,20 @@ class EquilManager(
         )
     }
 
-    fun decodeData(data: ByteArray) {
-        // data[11..16] = pump date and time (year - 2000, month, day, hour, minute, second), not used here
-        val battery = data[17].toInt() and 0xff
-        val insulin = data[18].toInt() and 0xff
-        val rate1 = bytesToInt(data[20], data[19])
+    /** The pump's state from its advertisement: the state block, see `EquilAdvertisement.statusOf`. */
+    fun decodeStatus(status: ByteArray) {
+        // status[0..5] = pump date and time (year - 2000, month, day, hour, minute, second), not used here
+        val battery = status[6].toInt() and 0xff
+        val insulin = status[7].toInt() and 0xff
+        val rate1 = bytesToInt(status[9], status[8])
         val rate = internalDecodeSpeedToUH(rate1)
-        //val largeRate = bytesToInt(data[22], data[21]).toFloat()
-        val historyIndex = bytesToInt(data[24], data[23])
-        // data[25..27] = port, type, level of the newest history event. Alarms are not raised from here
+        val historyIndex = EquilAdvertisement.historyIndex(status)
+        // status[14..16] = port, type, level of the newest history event. Alarms are not raised from here
         // but from the history record itself (see raiseAlarm), so each one only once.
-        val port = data[25].toInt() and 0xff
-        val type = data[26].toInt() and 0xff
-        val level = data[27].toInt() and 0xff
-        aapsLogger.debug(LTag.PUMPCOMM, "decodeData historyIndex $historyIndex newest event port:$port type:$type level:$level")
+        val port = status[14].toInt() and 0xff
+        val type = status[15].toInt() and 0xff
+        val level = status[16].toInt() and 0xff
+        aapsLogger.debug(LTag.PUMPCOMM, "decodeStatus historyIndex $historyIndex newest event port:$port type:$type level:$level")
         // Index 0 is no log at all (the pump counts from 1), so it says nothing about the newest entry. Such an
         // advertisement once made a given bolus look "not given" (an emulator that handed out an old advertisement).
         if (historyIndex > 0) advertisedAt = System.currentTimeMillis()

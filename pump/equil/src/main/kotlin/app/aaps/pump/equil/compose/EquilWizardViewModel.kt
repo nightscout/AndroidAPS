@@ -39,6 +39,7 @@ import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilAdvertisement
+import app.aaps.pump.equil.ble.GattAttributes
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
@@ -439,7 +440,7 @@ class EquilWizardViewModel(
      */
     private suspend fun scanForPumps() {
         try {
-            central.scan(ScanFilter(services = listOf(EquilAdvertisement.SERVICE))).collect { advertisement ->
+            central.scan(ScanFilter(services = listOf(GattAttributes.SERVICE))).collect { advertisement ->
                 val name = advertisement.name
                 if (name.isNullOrEmpty()) return@collect
                 val address = advertisement.device.value

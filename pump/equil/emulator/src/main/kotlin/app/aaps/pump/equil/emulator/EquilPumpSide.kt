@@ -22,9 +22,8 @@ import java.util.concurrent.TimeUnit
  * lets [emulator] answer it and sends the answer back in packets, with the pump's own timing. It closes a link that is
  * idle, and it says what the pump advertises.
  *
- * Two radios drive it: the Bluetooth version 1 transport ([EquilEmulatorBleTransport]) and the version 2 peripheral
- * ([EquilEmulatorPeripheral]). The radio calls [linkUp] when a link comes up, [received] for each packet written, and
- * [linkDown] when the link ends. The pump side sends with the `send` it got in [linkUp], and ends the link with `drop`.
+ * Its radio is the Bluetooth version 2 peripheral ([EquilEmulatorPeripheral]). The radio calls [linkUp] when a link
+ * comes up, [received] for each packet written, and [linkDown] when the link ends. The pump side sends with the `send` it got in [linkUp], and ends the link with `drop`.
  *
  * Each link has a number. What the pump sends belongs to the link it was meant for: an answer for a link that is gone
  * is not sent on a newer one.
@@ -189,7 +188,7 @@ class EquilPumpSide(
     }
 
     /** Runs [block] on a thread of its own, which [awaitPendingCallbacks] waits for. */
-    fun launchAsync(block: () -> Unit) {
+    private fun launchAsync(block: () -> Unit) {
         val t = Thread(block)
         synchronized(pendingThreads) {
             pendingThreads.removeAll { !it.isAlive }
@@ -399,10 +398,11 @@ class EquilPumpSide(
 
     /**
      * The first manufacturer data block of company [COMPANY_ID], 20 bytes: the pump's state, read by
-     * `EquilManager.decodeData` at the raw offsets 11 to 27 (block index = raw offset - 11). [0-5] the pump clock (the
-     * driver does not read it; 0 here), [6] battery, [7] insulin, [8-9] basal rate, [12-13] newest log index (low byte
-     * first), [14-16] port, type and level of the newest log entry. The newest log index is how the driver learns that
-     * there is something to read: with 0 here it never read the pump log of the emulator.
+     * `EquilManager.decodeStatus` (version 1 read it at the raw offsets 11 to 27: block index = raw offset - 11). [0-5]
+     * the year - 2000 and the pump clock (the driver does not read them; 0 here), [6] battery, [7] insulin, [8-9] basal
+     * rate, [12-13] newest log index (low byte first), [14-16] port, type and level of the newest log entry. The newest
+     * log index is how the driver learns that there is something to read: with 0 here it never read the pump log of the
+     * emulator.
      */
     fun statusBlock(): ByteArray {
         val (newest, basalSpeed) = emulator.advertised()
@@ -422,23 +422,6 @@ class EquilPumpSide(
         return data
     }
 
-    /**
-     * The whole advertisement as Android gives it (`ScanRecord.getBytes`), in the order a real Equil 5.4 sent it
-     * (2026-12-11): flags, the service 0xF000, the status block ([statusBlock]), the name (padded with spaces, as seen),
-     * the transmit power, and a second block of company [COMPANY_ID] with the device info ([DEVICE_INFO]).
-     */
-    fun scanRecord(): ByteArray {
-        val name = advertisedName().padEnd(NAME_LENGTH).toByteArray(Charsets.US_ASCII)
-        val status = statusBlock()
-        val deviceInfo = deviceInfoBlock()
-        return byteArrayOf(0x02, 0x01, 0x06) +
-            byteArrayOf(0x03, 0x02, 0x00, 0xF0.toByte()) +
-            byteArrayOf((status.size + 3).toByte(), 0xFF.toByte(), COMPANY_ID.toByte(), (COMPANY_ID shr 8).toByte()) + status +
-            byteArrayOf((name.size + 1).toByte(), 0x09) + name +
-            byteArrayOf(0x02, 0x0A, 0x00) +
-            byteArrayOf((deviceInfo.size + 3).toByte(), 0xFF.toByte(), COMPANY_ID.toByte(), (COMPANY_ID shr 8).toByte()) + deviceInfo
-    }
-
     companion object {
 
         /** The address the emulated pump has. */
@@ -452,8 +435,6 @@ class EquilPumpSide(
         /** See [statusBlock]. */
         const val STATUS_BLOCK_SIZE = 20
 
-        /** Seen on a real Equil 5.4 with a 6-character serial: the name with two spaces after it, 16 characters. */
-        private const val NAME_LENGTH = 16
 
         /**
          * The second manufacturer data block of a real Equil 5.4 (2026-12-11). Its meaning is not known; the same bytes

@@ -126,7 +126,8 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   can show a driver fault that the old radio hid.
 - What only version 1 has stays in its radio: the write callback (`onCharacteristicWritten`), a new serial at a
   discovery scan, the raw scan record. Build the raw record from the pump side in the real pump's layout, so that
-  version 1 reads the same bytes as before and version 2 gets them as sections (`EquilPumpSide.scanRecord`).
+  version 1 reads the same bytes as before and version 2 gets them as sections (the Equil emulator did, until step 4
+  removed its version 1 radio).
 - One characteristic can carry both ways: the Equil's f001 is written and notifies (`EquilEmulatorPeripheral.UART`).
 
 ## Step 3: pair wizard
@@ -196,6 +197,13 @@ How Dana RS runs a link (`BLEComm.runLink`):
   starts when `subscribe` is Ok.
 - The job waits until `link.state` leaves `Up`, then closes the link in `finally`, under `NonCancellable`, and resets
   what AAPS knows of the connection.
+- At the end of a link, stop the writer but let the reader finish (with a short limit) before the rest is cancelled.
+  `incoming` ends with the link, so the wait is short. A reader cancelled at once can lose the last packet: one that
+  was waiting gets the packet just as the link ends, and the cancel reaches it before it runs. Packets already in the
+  buffer are not at risk; a test cannot time this case (`EquilBLE.runLink`, `READ_REST_LIMIT`). Dana RS and Diaconn
+  still cancel at once.
+- Give the driver's scope a `CoroutineExceptionHandler` that logs. An exception in a link or scan job otherwise goes
+  to the thread and ends the app, after `finally` has already reset the connection.
 - A sender that waits for an answer stops when the link ends: `finally` first completes the link's `LinkOut.ended`, and
   the sender waits for the answer or that end. A real Dana-i waited its whole 5 s after Bluetooth was switched off
   (2026-12-11). The link must count as down before the sender goes on, and a status read checks it before it sets
@@ -239,6 +247,20 @@ How the Diaconn G8 sorted its fixed waits (December 2026, before its real-pump t
 pump needs it", the 50 ms before each write and the 1.6 s after the notifications are on before the pump counts as
 connected; dropped the 200 ms twice around a reconnect and the 2 s after a disconnect (both for the Android stack, which
 the central now waits for), and the 10 s after a bond request (it held the queue; the bond goes on by itself).
+
+What the Equil link kept of version 1 (December 2026, `EquilBLE.runLink`):
+
+- **Android's auto connect** (`ConnectOptions.androidAutoConnect`): the link comes up as soon as the pump is in range,
+  with no scan first. A scan before each connect took 60-90 s on many phones (#5040). The command's own connect time
+  limit ends a connect that does not come up, as before.
+- **The write type of the characteristic.** Version 1 wrote with the type Android gives the characteristic, which is
+  "without response" when it offers that. Version 2 asks for a type on each write: take it from the characteristic's
+  properties in `link.services`, and log them once, so the real pump's properties are on record.
+- **A scan beside the connect, to read the state** of a pump that advertises it: the first advertisement of the pump
+  is read and the scan ends, with a time limit. The pump stops advertising once the link is up, so the link's start
+  ends the scan too.
+- **The first command waits for the notifications** (#4910): it goes out when `subscribe` is Ok, not when the link is
+  up. A link whose `subscribe` fails ends at once and fails the command, which before waited for its full time.
 
 ## Steps 5 and 6: shared code
 
@@ -330,11 +352,10 @@ The rest can run from the phone over adb:
 
 Remove a line when its driver has moved.
 
-- **Equil** (and Lumipod, the same driver): steps 1 to 3 done (December 2026); the pairing wizard scans through the
-  central. The driver's link is still on `BleTransport`, and before each connect it reads the pump's state at the raw
-  scan record offsets 11 to 27 (`EquilManager.decodeData`: clock, battery, insulin, basal rate, history index, newest
-  history event). On version 2 that is the state block, `EquilAdvertisement.statusOf` (block index = raw offset - 11),
-  which reads the forms of Android and iOS both.
+- **Equil** (and Lumipod, the same driver): steps 1 to 4 done (December 2026); the wizard and the link run on the
+  central, and version 1 is deleted. The pump's state comes from the state block of its advertisement
+  (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android and iOS both.
+  Shared code (steps 5 to 7) is next.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write

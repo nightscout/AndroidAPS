@@ -112,24 +112,21 @@ class EquilPumpSideTest {
     }
 
     /**
-     * The layout of a real Equil 5.4's advertisement (2026-12-11), with the bytes the driver reads where it reads them:
-     * battery at 17, insulin at 18, the newest log index at 23 and 24, its port, type and level at 25 to 27.
+     * The blocks of a real Equil 5.4's advertisement (2026-12-11), with the bytes the driver reads where it reads them:
+     * battery at 6 and insulin at 7 of the state block (raw offsets 17 and 18), and the device info as the real pump
+     * sends it.
      */
     @Test
-    fun theScanRecordHasTheLayoutOfARealEquil() {
-        state.serialNumber = "A12345"
+    fun theBlocksHaveTheLayoutOfARealEquil() {
         state.battery = 82
         state.currentInsulin = 150
 
-        val record = pumpSide.scanRecord()
+        val status = pumpSide.statusBlock()
 
-        assertThat(record.size).isEqualTo(62)
-        assertThat(record.copyOfRange(0, 11)).isEqualTo(byteArrayOf(0x02, 0x01, 0x06, 0x03, 0x02, 0x00, 0xF0.toByte(), 0x17, 0xFF.toByte(), 0x0D, 0x00))
-        assertThat(record[17].toInt() and 0xFF).isEqualTo(82)
-        assertThat(record[18].toInt() and 0xFF).isEqualTo(150)
-        assertThat(record.copyOfRange(31, 33)).isEqualTo(byteArrayOf(0x11, 0x09))
-        assertThat(String(record.copyOfRange(33, 49), Charsets.US_ASCII)).isEqualTo("Equil - A12345  ")
-        assertThat(record.copyOfRange(49, 62)).isEqualTo(byteArrayOf(0x02, 0x0A, 0x00, 0x09, 0xFF.toByte(), 0x0D, 0x00, 0x0A, 0x00, 0x0B, 0x01, 0x0B, 0x0D))
+        assertThat(status.size).isEqualTo(20)
+        assertThat(status[6].toInt() and 0xFF).isEqualTo(82)
+        assertThat(status[7].toInt() and 0xFF).isEqualTo(150)
+        assertThat(pumpSide.deviceInfoBlock()).isEqualTo(byteArrayOf(0x0A, 0x00, 0x0B, 0x01, 0x0B, 0x0D))
     }
 
     @Test
@@ -142,7 +139,5 @@ class EquilPumpSideTest {
         assertThat(status.size).isEqualTo(EquilPumpSide.STATUS_BLOCK_SIZE)
         assertThat(Utils.bytesToInt(status[13], status[12])).isEqualTo(newest.index)
         assertThat(status.copyOfRange(14, 17)).isEqualTo(byteArrayOf(newest.port.toByte(), newest.type.toByte(), newest.level.toByte()))
-        // The same bytes as in the whole record, 11 further on
-        assertThat(pumpSide.scanRecord().copyOfRange(11, 31)).isEqualTo(status)
     }
 }

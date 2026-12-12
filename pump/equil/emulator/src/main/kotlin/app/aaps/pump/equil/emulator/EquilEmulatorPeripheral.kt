@@ -31,9 +31,11 @@ class EquilEmulatorPeripheral(
 
     override val services: GattServices = GattServices(
         mapOf(
-            // UNVERIFIED: the properties of a real Equil's f001. The version 1 driver turns on notifications and writes
-            // with Android's default write type.
-            UART to setOf(CharacteristicProperty.NOTIFY, CharacteristicProperty.WRITE, CharacteristicProperty.WRITE_WITHOUT_RESPONSE)
+            // The properties of f001 on a real Equil 5.4 (2026-12-12). The driver writes without response, as the
+            // version 1 driver did.
+            UART to setOf(
+                CharacteristicProperty.READ, CharacteristicProperty.WRITE, CharacteristicProperty.WRITE_WITHOUT_RESPONSE, CharacteristicProperty.NOTIFY
+            )
         )
     )
 
@@ -89,10 +91,10 @@ class EquilEmulatorPeripheral(
 
     companion object {
 
-        /** The pump's service, as the driver's `GattAttributes.SERVICE_RADIO`. */
+        /** The pump's service, as the driver's `GattAttributes.SERVICE` (`GattAttributesTest` checks both are the same). */
         val SERVICE: BleUuid = BleUuid.of("0000f000-0000-1000-8000-00805f9b34fb")
 
-        /** The pump sends and is written on it, as the driver's `GattAttributes.NRF_UART_NOTIFY` and `NRF_UART_WRITE`. */
+        /** The pump sends and is written on it, as the driver's `GattAttributes.UART`. */
         val UART = CharacteristicId(SERVICE, BleUuid.of("0000f001-0000-1000-8000-00805f9b34fb"))
 
         private const val RSSI = -50

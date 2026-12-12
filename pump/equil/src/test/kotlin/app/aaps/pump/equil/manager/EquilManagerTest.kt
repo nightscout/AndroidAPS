@@ -578,10 +578,10 @@ class EquilManagerTest : TestBaseWithProfile() {
 
     /** A connection: the advertisement with the newest log index. */
     private fun advertise(newestIndex: Int) {
-        val data = ByteArray(28)
-        data[23] = (newestIndex and 0xff).toByte()
-        data[24] = (newestIndex shr 8).toByte()
-        equilManager.decodeData(data)
+        val status = ByteArray(20)
+        status[12] = (newestIndex and 0xff).toByte()
+        status[13] = (newestIndex shr 8).toByte()
+        equilManager.decodeStatus(status)
     }
 
     @Test
