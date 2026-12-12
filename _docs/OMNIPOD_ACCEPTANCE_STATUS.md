@@ -486,7 +486,9 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
   the pump. Seen on real pods on 2026-12-12, the merged build: the active pump was switched from Omnipod 5 to Dash,
   and the driver that stopped closed its link at once ("Disconnecting OMNIPOD_5 closeGatt=true"). The Dash pod had
   run by itself for about 8 hours while Omnipod 5 was the active pump. Its pairing was kept: the first status read
-  connected in 2.3 seconds, and a 0.35 U bolus after it was given (7 pulses).
+  connected in 2.3 seconds, and a 0.35 U bolus after it was given (7 pulses). The switch back on 2026-12-13: the
+  Omnipod 5 pod had run by itself for 2 hours 20 minutes, its pairing was kept, and the first status read connected
+  in 0.9 seconds.
 - **D10 Unpairing:** no link and no bond after an unpair, and a new pairing first removes an old bond. Read in the
   code on 2026-12-12, not run: a deactivation removes the bond before it drops the pod, in both drivers, when
   bonding is on. "Discard Pod" does not: `removePod` (Dash) and `removeDiscardedPod` (Omnipod 5) reset the pod state
@@ -506,6 +508,36 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
   after it is deactivated or discarded, so this is to decide, as R7 and R9. **The R15 of this file is another
   thing** (which commands move the pod's sequence number). It gets another name after nl-ruud's open pull request
   for that row is in, so the two changes do not collide.
+
+## Exceptions asked for a pod
+
+The list lets a requirement stay open when a pump cannot meet it, if that stays visible: an `@Ignore` with the reason,
+or a line in the PR that names the requirement and the reason. These are the lines for Dash and Omnipod 5. They are
+proposed by olorinmaia on 2026-12-13. nl-ruud and premnirmal have not agreed yet, and the maintainers have the last
+word. When they are agreed they go into the text of the PR.
+
+- **R7, a bolus given on the pump, and a history read:** a pod has no buttons, and it keeps no history that AAPS
+  can read. Every bolus starts in AAPS. What the requirement protects is covered in another way: each status answer
+  of the pod has its pulse count and the pulses left of a bolus, and a dose command whose answer was lost is settled
+  against the next status (D7 and D8, and R3 and R12 on real pods). The scenarios `aBolusGivenOnThePumpIsImported`
+  and `aBolusWithThePumpClockOffIsStoredAtItsTime` are `@Ignore`d with the reason in both scenario classes.
+- **R9, the insulin stopped and started on the pump:** a pod has no buttons. The drivers offer the user no stop
+  either: Dash has the button but never shows it, Omnipod 5 has none. A pod is stopped only as a step of a profile
+  write or a time change, and the pod confirmed each of those on real pods (R6 and R8). A pod that is left stopped
+  raises the alert `DELIVERY_SUSPENDED`, and "Resume Delivery" starts it again (`aStoppedPodIsResumedFromTheScreens`).
+  The scenario `aSuspendOnThePumpIsRecorded` is `@Ignore`d with the reason in both scenario classes.
+- **R15 of the list, the same pump unpaired and paired again:** the unpair of a pod is its deactivation, which stops
+  the pod for good, and a pod can be activated only once. After "Discard Pod" AAPS has dropped the keys of the pod and
+  cannot talk to it again. A pod has no extended bolus. What is left of D9 and D10 for a pod is the removal itself:
+  AAPS counts no insulin of a removed pod (R13 on real pods, the scenario `aDeadPumpCanBeRemoved`). A switch to
+  another pump driver and back is not an unpair; it kept the pairing on real pods of both kinds (2026-12-12 and
+  2026-12-13). The scenario `aPumpPairedAgainKeepsWhatItRuns` is `@Ignore`d with the reason in both scenario classes.
+- **U2, the Refresh of the history screen:** a pod keeps no history. "Pod History" shows what the driver stored
+  itself: each command it sent and how it ended. There is nothing to read again from the pod, so the screen has no
+  Refresh. The screen tests open it and find the records of the activation.
+
+R8 was in question 9 too. It is no exception any more: the time of the pod is updated after a time zone change, on
+real pods of both kinds (see R8).
 
 ## Questions to decide
 
@@ -542,6 +574,8 @@ maintainers have the last word.
    these drivers, so every suspend is a step of other work. See "Step 1: alert kinds".
 8. Do the sound preferences of Dash go away (A2)?
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
+   **Proposed 2026-12-13 (olorinmaia):** R7, R9, the R15 of the list and the Refresh of U2 are; R8 is tested and is
+   not. The lines are in "Exceptions asked for a pod".
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
 11. One cause, two alarms (found 2026-12-09 on the emulator). A profile write whose new basal is lost leaves the pod
     stopped. Two alerts then ring, each with its own alarm screen: "Profile not set in the pump" (the core's
