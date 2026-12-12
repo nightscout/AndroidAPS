@@ -15,6 +15,7 @@ import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdBasalGet
+import app.aaps.pump.equil.manager.command.CmdTimeSet
 import app.aaps.pump.equil.manager.customCommands.CmdCancelStaleTempBasal
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -429,6 +430,28 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
 
         assertFalse(result.success)
         verify(equilManager, never()).executeCmd(any())
+    }
+
+    // --- the pump clock: a status read sets it when the advertisement shows it off ---
+
+    @Test
+    fun `a status read sets a pump clock that is off`() = runTest {
+        activatedPump(EquilManager.EquilState())
+        whenever(equilManager.pumpClockToSet(any())).thenReturn(5 * 60_000L)
+
+        equilPumpPlugin.getPumpStatus("test")
+
+        verify(commandQueue).customCommand(any<CmdTimeSet>())
+    }
+
+    @Test
+    fun `a status read leaves a pump clock that is right`() = runTest {
+        activatedPump(EquilManager.EquilState())
+        whenever(equilManager.pumpClockToSet(any())).thenReturn(null)
+
+        equilPumpPlugin.getPumpStatus("test")
+
+        verify(commandQueue, never()).customCommand(any<CmdTimeSet>())
     }
 
     @Test

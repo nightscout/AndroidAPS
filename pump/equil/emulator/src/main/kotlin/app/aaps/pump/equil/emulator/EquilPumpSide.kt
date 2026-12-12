@@ -11,11 +11,15 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilPacketCodec
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import kotlin.time.Instant
 
 /**
  * The emulated Equil as its radio sees it: it takes the 16-byte packets the phone writes, puts each message together,
@@ -399,14 +403,23 @@ class EquilPumpSide(
     /**
      * The first manufacturer data block of company [COMPANY_ID], 20 bytes: the pump's state, read by
      * `EquilManager.decodeStatus` (version 1 read it at the raw offsets 11 to 27: block index = raw offset - 11). [0-5]
-     * the year - 2000 and the pump clock (the driver does not read them; 0 here), [6] battery, [7] insulin, [8-9] basal
-     * rate, [12-13] newest log index (low byte first), [14-16] port, type and level of the newest log entry. The newest
-     * log index is how the driver learns that there is something to read: with 0 here it never read the pump log of the
-     * emulator.
+     * the year - 2000 and the pump clock in local time, [6] battery, [7] insulin, [8-9] basal rate, [12-13] newest log
+     * index (low byte first), [14-16] port, type and level of the newest log entry. The newest log index is how the
+     * driver learns that there is something to read: with 0 here it never read the pump log of the emulator.
+     *
+     * The clock is the phone clock and the offset a test gave it ([shiftPumpClock]), until the driver sets it. The clock
+     * of a real Equil was 2 to 14 s behind the phone in its advertisements (2026-12-12, firmware 5.4); not copied here.
      */
     fun statusBlock(): ByteArray {
         val (newest, basalSpeed) = emulator.advertised()
         val data = ByteArray(STATUS_BLOCK_SIZE)
+        val clock = Instant.fromEpochMilliseconds(System.currentTimeMillis() + pumpState.clockOffsetMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        data[0] = (clock.year - 2000).toByte()
+        data[1] = clock.month.number.toByte()
+        data[2] = clock.day.toByte()
+        data[3] = clock.hour.toByte()
+        data[4] = clock.minute.toByte()
+        data[5] = clock.second.toByte()
         data[6] = pumpState.battery.toByte()
         data[7] = pumpState.currentInsulin.toByte()
         data[8] = (basalSpeed and 0xFF).toByte()

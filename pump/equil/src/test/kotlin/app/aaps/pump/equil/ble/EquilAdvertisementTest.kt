@@ -5,6 +5,9 @@ import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.ManufacturerBlock
 import app.aaps.pump.equil.manager.Utils
 import com.google.common.truth.Truth.assertThat
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.Test
 
 /** The pump's state from an Equil advertisement, in each form a real phone gave it. */
@@ -46,6 +49,21 @@ class EquilAdvertisementTest {
     @Test
     fun theDeviceInfoAloneHasNoState() {
         assertThat(EquilAdvertisement.statusOf(advertisement(DEVICE_INFO))).isNull()
+    }
+
+    /** A Pixel, 2026-12-12 14:45:10 by the phone: the pump clock says 14:45:00. */
+    @Test
+    fun theStateHasThePumpClock() {
+        val zone = TimeZone.of("Europe/Prague")
+        val status = Utils.hexStringToBytes("1A0C0C0E2D0045A8F8000000108004000000000A")
+
+        assertThat(EquilAdvertisement.clockOf(status, zone)).isEqualTo(LocalDateTime(2026, 12, 12, 14, 45, 0).toInstant(zone).toEpochMilliseconds())
+    }
+
+    /** No date, as an emulator that sends zeros: no clock. */
+    @Test
+    fun aStateWithoutADateHasNoClock() {
+        assertThat(EquilAdvertisement.clockOf(ByteArray(EquilAdvertisement.STATUS_SIZE), TimeZone.UTC)).isNull()
     }
 
     private companion object {

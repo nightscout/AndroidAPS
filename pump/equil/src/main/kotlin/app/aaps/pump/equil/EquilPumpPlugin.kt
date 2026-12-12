@@ -233,6 +233,12 @@ class EquilPumpPlugin(
             // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
             pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdModeAndHistoryGet()) }
             pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdDevicesGet(aapsLogger, preferences, equilManager)) }
+            // The pump keeps its own clock and stamps its history with it. A clock that drifted, or stayed behind after a
+            // battery change, gives records at a wrong time; the advertisement of this link says where it stands.
+            equilManager.pumpClockToSet(System.currentTimeMillis())?.let { off ->
+                aapsLogger.info(LTag.PUMPCOMM, "The pump clock is ${off / 1000} s off the phone clock: setting it")
+                pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdTimeSet(aapsLogger, preferences, equilManager)) }
+            }
         }
     }
 

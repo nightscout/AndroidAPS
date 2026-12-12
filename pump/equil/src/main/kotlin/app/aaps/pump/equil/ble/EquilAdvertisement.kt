@@ -2,6 +2,9 @@ package app.aaps.pump.equil.ble
 
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.pump.equil.manager.Utils
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 /**
  * What an Equil advertises, read from an [Advertisement] of the central (Bluetooth version 2).
@@ -30,4 +33,15 @@ object EquilAdvertisement {
 
     /** The index of the newest record in the pump log, from a state block: raw offsets 23 and 24, low byte first. */
     fun historyIndex(status: ByteArray): Int = Utils.bytesToInt(status[13], status[12])
+
+    /**
+     * The pump clock from a state block, as a time in [zone]. The pump has no zone: it keeps the local time the phone
+     * gave it. Bytes 0 to 5 are the year - 2000, the month, day, hour, minute and second. null when they are no date.
+     */
+    fun clockOf(status: ByteArray, zone: TimeZone): Long? {
+        fun byte(index: Int) = status[index].toInt() and 0xff
+        return runCatching {
+            LocalDateTime(2000 + byte(0), byte(1), byte(2), byte(3), byte(4), byte(5)).toInstant(zone).toEpochMilliseconds()
+        }.getOrNull()
+    }
 }

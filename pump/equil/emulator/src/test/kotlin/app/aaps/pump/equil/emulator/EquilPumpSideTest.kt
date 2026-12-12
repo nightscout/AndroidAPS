@@ -5,7 +5,11 @@ import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilPacketCodec
 import app.aaps.pump.equil.manager.Utils
+import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.util.Collections
@@ -139,5 +143,18 @@ class EquilPumpSideTest {
         assertThat(status.size).isEqualTo(EquilPumpSide.STATUS_BLOCK_SIZE)
         assertThat(Utils.bytesToInt(status[13], status[12])).isEqualTo(newest.index)
         assertThat(status.copyOfRange(14, 17)).isEqualTo(byteArrayOf(newest.port.toByte(), newest.type.toByte(), newest.level.toByte()))
+    }
+
+    /** The pump clock in local time at 0 to 5: the phone clock and the offset a test gave it. */
+    @Test
+    fun theStatusBlockHasThePumpClock() {
+        assertThat(pumpSide.shiftPumpClock(5 * 60_000L)).isTrue()
+
+        assertThat(advertisedClock(pumpSide.statusBlock()) - System.currentTimeMillis()).isIn(Range.closed(5 * 60_000L - 2_000, 5 * 60_000L + 1_000))
+    }
+
+    private fun advertisedClock(status: ByteArray): Long {
+        fun byte(index: Int) = status[index].toInt() and 0xFF
+        return LocalDateTime(2000 + byte(0), byte(1), byte(2), byte(3), byte(4), byte(5)).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
     }
 }

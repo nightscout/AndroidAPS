@@ -334,9 +334,11 @@ The rest can run from the phone over adb:
 - Read the screen again right before each tap, also in the middle of one test. The bolus dialog moves its Stop button
   when the pump connects: an Equil R3 tap at the place read 19 s earlier missed, and the whole bolus was given. The
   bottom bar moves too, when the loop mode changes.
-- R8 for a driver that does not compare the pump clock itself (Equil): a manual change of the phone time reaches the
-  driver as `timezoneOrDSTChanged(TimeChangeType.TimeChanged)`. Move the phone a few minutes, and check the time the
-  driver sends and the time the pump reports after it. Write down that a pump whose own clock drifts is not caught.
+- R8: a running app gets each manual change of the phone time as `timezoneOrDSTChanged(TimeChangeType.TimeChanged)`,
+  which hides the driver's own clock check. To test the check, `am force-stop` the app, move the phone time a few
+  minutes, and start the app: a stopped app gets no time broadcast, so the first link must find the pump clock off
+  and set it. Do it in both directions with a temp basal running, and read the temp basal from the pump afterwards
+  (the pump screen's Refresh). A real Equil kept its temp basal through a clock set both ways (2026-12-12).
 - R12: `am force-stop` the app during the bolus and start it again, then check that the bolus has one record. The
   pump's record of the bolus end may come one link later.
 - Instrumented tests run only on a temporary emulator, never on the test phone: they clear the app's settings.
