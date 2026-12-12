@@ -238,9 +238,11 @@ class OmnipodDashPumpPlugin(
 
     /**
      * Drops the pod from AAPS: after a deactivation, and when the user discards a pod that does not answer. A removed
-     * pod gives nothing, so the 0 U/h record starts now and not at the next check, up to a minute later.
+     * pod gives nothing, so the 0 U/h record starts now and not at the next check, up to a minute later. The bond of
+     * the pod goes too, before the reset clears the address it needs.
      */
     fun removePod() {
+        omnipodManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
         pluginScope.launch {

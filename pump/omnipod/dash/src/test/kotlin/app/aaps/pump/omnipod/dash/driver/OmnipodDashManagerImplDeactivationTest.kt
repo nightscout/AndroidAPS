@@ -75,6 +75,18 @@ class OmnipodDashManagerImplDeactivationTest {
         verify(bleManager).sendCommand(any(), any())
     }
 
+    /** The plugin removes the bond when it removes the pod, so "Discard Pod" removes it too. */
+    @Test
+    fun `the bond is removed on request, not by the deactivation command`() {
+        whenever(bleManager.connect(any<Long>())).thenReturn(Observable.empty())
+
+        sut.deactivatePod().test().assertComplete()
+        verify(bleManager, never()).removeBond()
+
+        sut.removeBond()
+        verify(bleManager).removeBond()
+    }
+
     private companion object {
 
         const val UNIQUE_ID = 0x1091L

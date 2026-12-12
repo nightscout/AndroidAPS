@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleException
 import app.aaps.core.interfaces.pump.ble.BleUuid
+import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.keys.interfaces.Preferences
@@ -19,6 +20,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
 import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -58,9 +60,17 @@ class CentralBleDeviceManager(
         return true
     }
 
+    /**
+     * Removes the bond of a pod that is gone, when the phone has one. It does not ask if bonding is wanted now: the
+     * user may have turned it off after the bond was made, and the bond of a pod that is gone has no use.
+     */
     override fun removeBond(podAddress: String) {
-        if (!bondingWanted) return
-        val result = runBlocking { central.bonding?.removeBond(DeviceId(podAddress)) }
+        // Null where the system pairs by itself.
+        val bonding = central.bonding ?: return
+        val device = DeviceId(podAddress)
+        val result = runBlocking {
+            if (bonding.bondState(device).first() == BondState.NONE) null else bonding.removeBond(device)
+        } ?: return
         aapsLogger.debug(LTag.PUMPBTCOMM, "Remove bond resulted $result")
     }
 
