@@ -87,6 +87,21 @@ enum class ProfileType(val takesWeight: Boolean = false) {
     PROFILE_SWITCH
 }
 
+/**
+ * True when a tab of [type] asks for the weight as the other choice to the TDD: only a profile that can work out the
+ * TDD from it ([ProfileType.takesWeight]), and not for an adult ([DefaultProfile.estimatesTddFromWeight]).
+ */
+internal fun asksForWeight(type: ProfileType, age: Int): Boolean =
+    type.takesWeight && DefaultProfile.estimatesTddFromWeight(age)
+
+/**
+ * True when a Motol or DPV tab has what its profile needs: a TDD, or a weight where the weight is asked for. The
+ * weight is kept per tab, so one left from another type or age must not count: it let the button copy a DPV profile
+ * with no basal, or do nothing at all for an adult.
+ */
+internal fun hasProfileInput(type: ProfileType, age: Int, tdd: Double, weight: Double): Boolean =
+    tdd > 0 || (asksForWeight(type, age) && weight > 0)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileHelperScreen(
@@ -114,11 +129,11 @@ fun ProfileHelperScreen(
     // Check if comparison data is valid (both profiles have sufficient data)
     val isCompareTabValid = run {
         val profile0Valid = when (profileTypes[0]) {
-            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> tdds[0] > 0 || weights[0] > 0
+            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> hasProfileInput(profileTypes[0], ages[0], tdds[0], weights[0])
             else                                               -> true
         }
         val profile1Valid = when (profileTypes[1]) {
-            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> tdds[1] > 0 || weights[1] > 0
+            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> hasProfileInput(profileTypes[1], ages[1], tdds[1], weights[1])
             else                                               -> true
         }
         profile0Valid && profile1Valid
@@ -209,8 +224,7 @@ fun ProfileHelperScreen(
             ) {
                 when (profileTypes[tabIndex]) {
                     ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> {
-                        // Not above 18 years: the TDD is not estimated from the weight for adults
-                        val weightAsked = profileTypes[tabIndex].takesWeight && DefaultProfile.estimatesTddFromWeight(ages[tabIndex])
+                        val weightAsked = asksForWeight(profileTypes[tabIndex], ages[tabIndex])
                         DefaultProfileContent(
                             age = ages[tabIndex],
                             onAgeChange = { ages[tabIndex] = it },
