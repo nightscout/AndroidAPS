@@ -208,6 +208,7 @@ data class UserEntry(
         Ottai,              //From Ottai plugin
         SyaiTag,            //From Syai Tag plugin
         SiBionic,
+        Sibionics,
         Sino,
         Instara,            // From Instara plugin
         NotificationReader,
