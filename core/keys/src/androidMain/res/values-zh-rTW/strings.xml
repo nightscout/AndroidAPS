@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">允許透過簡訊進行遠端指令</string>
     <string name="pref_title_sms_report_pump_unreachable">透過簡訊回報幫浦無法使用</string>
     <string name="pref_summary_sms_report_pump_unreachable">當幫浦變為無法使用時傳送簡訊通知。</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">上傳幫浦狀態至 NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">NS 警報</string>
     <string name="pref_title_ns_notifications_from_announcements">NS 公告</string>
