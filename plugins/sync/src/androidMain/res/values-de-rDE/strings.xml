@@ -105,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout ist eingerichtet und das Telefon ist gekoppelt. Der Master zeigt es als aktiv an, wenn es verbunden ist.</string>
     <string name="client_setup_done_ns_only">Nightscout ist eingerichtet. Um den Master von diesem Telefon aus zu steuern, kopple es ebenfalls.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS nutzt Nightscout jetzt auf eine neue Weise. Dieses Telefon lädt nur auf Nightscout hoch. Es nimmt keine Behandlungen, temporären Ziele oder Profiländerungen mehr an, die in Nightscout oder von anderen Apps eingegeben wurden. Um Änderungen von einem anderen Telefon vorzunehmen, verwende AAPSClient mit Client-Steuerung (NSClient-Einstellungen → Fernbedienung → Client-Steuerung zulassen). Eine vollständige Synchronisierung nimmt nur die Daten, die AAPS geschrieben hat.</string>
+    <string name="nsclient_sync_changed_client">AAPS verwendet Nightscout jetzt auf eine neue Art und Weise. Änderungen, die in dieser App vorgenommen wurden, erreichen den Master nur über die Client-Kontrolle. Verbinde dieses Telefon mit dem Master (Verwalten → Paaren mit dem Master) und schalte die Client-Steuerung auf Master zulassen.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS erkennt dieses Gerät nicht mehr. Öffne Verwalten → Kopplung mit Master zum erneuten Koppeln.</string>
     <string name="ns_client">Nightscout-Client</string>
     <string name="ns_client_url">URL:</string>
@@ -116,6 +118,7 @@
     <string name="full_sync">Vollständige Synchronisierung</string>
     <string name="full_sync_comment">Vollständig synchronisieren? Kann mehrere Stunden dauern. Bis dahin erscheinen keine neuen Daten in Nightscout.</string>
     <string name="ns_alarm_options">Alarm-Optionen</string>
+    <string name="ns_alarms_need_websocket">Funktioniert nur, wenn die Client-Steuerung eingeschaltet ist oder Nightscout die BZ-Quelle ist. Nur dann behält das Telefon eine WebSocket-Verbindung zu Nightscout.</string>
     <string name="ns_remote_control_options">Fernsteuerung</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Wenn aktiviert, werden die Daten auf Testserver statt auf die regulären Server hochgeladen.</string>
