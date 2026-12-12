@@ -491,9 +491,12 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
   in 0.9 seconds.
 - **D10 Unpairing:** no link and no bond after an unpair, and a new pairing first removes an old bond. Read in the
   code on 2026-12-12, not run: a deactivation removes the bond before it drops the pod, in both drivers, when
-  bonding is on. "Discard Pod" does not: `removePod` (Dash) and `removeDiscardedPod` (Omnipod 5) reset the pod state
-  and never call `removeBond`, so a bond with a discarded pod would stay on the phone. To decide: remove the bond
-  there too. Both drivers close the link when they stop (`closeLink`). A new pod has a new address, so a new pairing
+  bonding is on. "Discard Pod" did not: `removePod` (Dash) and `removeDiscardedPod` (Omnipod 5) reset the pod state
+  and never called `removeBond`, so a bond with a discarded pod would stay on the phone. Changed on 2026-12-13:
+  both remove the bond before they reset the pod state (Dash does it in `removePod` for a deactivation too, so it is
+  in one place), and `CentralBleDeviceManager.removeBond` removes a bond the phone has also when the user turned
+  bonding off after it was made. Tests: `OmnipodDashPumpPluginStateTest`, `OmnipodDashManagerImplDeactivationTest`,
+  `O5PumpPluginTest`, `CentralBleDeviceManagerTest`. Both drivers close the link when they stop (`closeLink`). A new pod has a new address, so a new pairing
   has no old bond of its own to remove. No real pod has accepted a bond yet, so none of this is seen on one.
 - **R10 both ways:** out of range, and the phone's Bluetooth off and on. Dash: both passed (2026-12-08 and
   2026-12-12). Omnipod 5: both passed (2026-12-11 and 2026-12-12). In each of those tests Bluetooth went off while no link
