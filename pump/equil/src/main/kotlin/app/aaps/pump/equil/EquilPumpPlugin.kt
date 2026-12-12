@@ -238,6 +238,12 @@ class EquilPumpPlugin(
 
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         aapsLogger.debug(LTag.PUMPCOMM, "setNewBasalProfile")
+        if (!equilManager.isActivationCompleted()) {
+            // No Equil is paired, so there is nothing to write yet: the pairing writes the profile that runs then. Not
+            // enacted, so AAPS says nothing about a profile in the pump. A refusal here rang the "Profile not set in the
+            // pump" alarm for each user who chose a profile before the first pairing. Omnipod Dash answers the same.
+            return pumpEnactResultProvider().success(true).enacted(false)
+        }
         val mode = equilManager.equilState?.runMode
         if (mode === RunMode.RUN || mode === RunMode.SUSPEND) {
             val basalSchedule = BasalSchedule.mapProfileToBasalSchedule(profile)

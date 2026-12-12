@@ -409,6 +409,29 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `with no pump paired a profile is not written and is no failure`() = runTest {
+        // A user chooses a profile before the first pairing. A failure here rang the "Profile not set" alarm; the
+        // pairing writes the profile.
+        whenever(equilManager.isActivationCompleted()).thenReturn(false)
+
+        val result = equilPumpPlugin.setNewBasalProfile(mock<PumpProfile>())
+
+        assertTrue(result.success)
+        assertFalse(result.enacted)
+        verify(equilManager, never()).executeCmd(any())
+    }
+
+    @Test
+    fun `a paired pump that is stopped refuses a profile`() = runTest {
+        activatedPump(EquilManager.EquilState().apply { runMode = RunMode.STOP })
+
+        val result = equilPumpPlugin.setNewBasalProfile(mock<PumpProfile>())
+
+        assertFalse(result.success)
+        verify(equilManager, never()).executeCmd(any())
+    }
+
+    @Test
     fun `pumpDescription offers fill but not battery change`() {
         // Users asked for Prime/Fill: the pump can be detached from the base plate and primed into the air.
         // The Equil wizard fits the charged battery itself, so Pump battery change stays hidden.

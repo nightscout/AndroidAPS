@@ -253,7 +253,14 @@ class PumpScenario(private val pump: PumpUnderTest) {
             aapsRunsBasal(BASAL_RATE) && pumpGivesBasal(BASAL_RATE)
         }
         awaitQueueIdle()
-        // No wait here: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
+        // A pump that is not paired yet can report that it is stopped (Equil does), and the loop then stores
+        // SUSPENDED_BY_PUMP. It ends that mode about 1 s after the last command of the pairing, and until then the queue
+        // refuses a bolus. A user is never that quick after a pairing, a test is: wait for it.
+        awaitTrue("AAPS knows that the pump runs") {
+            testGraphs.activePlugin.activePumpInternal.isSuspended() ||
+                runBlocking { testGraphs.persistenceLayer.getRunningModeActiveAt(testGraphs.dateUtil.now()) }.mode != RM.Mode.SUSPENDED_BY_PUMP
+        }
+        // No other wait: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
         // record of the first command can have a time just before the first profile. AAPS must keep it.
     }
 

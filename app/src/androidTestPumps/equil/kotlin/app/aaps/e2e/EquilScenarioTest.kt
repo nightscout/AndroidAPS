@@ -1,8 +1,11 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.core.interfaces.alerts.CoreAlert
+import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpUnderTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,6 +15,22 @@ import org.junit.runner.RunWith
 class EquilScenarioTest : AbstractPumpScenarioTest() {
 
     override fun pumpUnderTest(): PumpUnderTest = EquilPumpUnderTest()
+
+    /**
+     * A user chooses a profile before the first pairing. AAPS runs it with no alarm: the driver refused it once, and
+     * the "Profile not set in the pump" alarm rang before any pump was paired. The pairing then writes it.
+     */
+    @Test
+    fun aProfileChosenBeforeThePairingRingsNoAlarm() {
+        scenario.bringUp()
+        scenario.awaitTrue("AAPS runs the profile") {
+            runBlocking { testGraphs.persistenceLayer.getEffectiveProfileSwitchActiveAt(testGraphs.dateUtil.now()) } != null
+        }
+        scenario.checkNoAlarm(CoreAlert.PROFILE_UPDATE_FAILED)
+
+        scenario.pair()
+        scenario.checkNoAlarm(CoreAlert.PROFILE_UPDATE_FAILED)
+    }
 
     @Ignore(
         "Not looked at on a real Equil whether it goes on with a temp basal after its unpair, which detaches it. The " +
