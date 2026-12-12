@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Не вдалося скасувати тимчасовий базал</string>
     <string name="canceling_eb_failed">Не вдалося скасувати подовжений болюс</string>
-    <string name="virtualpump_uploadstatus_title">Вивантажувати статус помпи в NS або Tidepool</string>
     <string name="iob_label">Активний інсулін (IOB)</string>
     <string name="loopstatus_targets">ЦІЛІ:</string>
     <string name="loopstatus_OAPS_result">РЕЗУЛЬТАТ OAPS:</string>
