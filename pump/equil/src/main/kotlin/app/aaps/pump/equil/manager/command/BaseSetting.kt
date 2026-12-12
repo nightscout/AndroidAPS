@@ -97,6 +97,7 @@ abstract class BaseSetting(
         val pwd2 = content.substring(8)
         runPwd = pwd2
         val data = getFirstData()
+        logPlain("command", data)
         val equilCmdModel = AESUtil.aesEncrypt(Utils.hexStringToBytes(pwd2), data)
         runCode = reqModel.code
         // What is returned here is written to the pump next: the command itself.
@@ -111,6 +112,7 @@ abstract class BaseSetting(
         isEnd = false
         response = EquilResponse(createTime)
         val data = getFirstData()
+        logPlain("command", data)
         try {
             aapsLogger.debug(LTag.PUMPCOMM, "getNextEquilResponse=== start ")
             var equilCmdModel: EquilCmdModel = AESUtil.aesEncrypt(Utils.hexStringToBytes(runPwd!!), data)
@@ -138,9 +140,15 @@ abstract class BaseSetting(
         val equilCmdModel = decodeModel()
         runCode = equilCmdModel.code
         val content = AESUtil.decrypt(equilCmdModel, Utils.hexStringToBytes(runPwd!!))
+        aapsLogger.debug(LTag.PUMPBTCOMM, "${javaClass.simpleName} answer: $content")
         decodeConfirmData(Utils.hexStringToBytes(content))
         val data = getNextData()
+        logPlain("next", data)
         val equilCmdModel2 = AESUtil.aesEncrypt(Utils.hexStringToBytes(runPwd!!), data)
         return responseCmd(equilCmdModel2, port + runCode)
     }
+
+    /** The plain bytes of a message to the pump, as real packets for tests. The keys are not logged. */
+    private fun logPlain(what: String, data: ByteArray?) =
+        aapsLogger.debug(LTag.PUMPBTCOMM, "${javaClass.simpleName} $what: ${data?.let { Utils.bytesToHex(it) }}")
 }

@@ -31,7 +31,11 @@ class TestCommandExecutionPlatform(
 
     override fun hasBluetoothPermission(): Boolean = bluetoothPermission
 
+    /** What switching the phone's Bluetooth off and on does, for a test of the Bluetooth watchdog. */
+    var onRestartBluetooth: () -> Unit = {}
+
     override suspend fun restartBluetooth() {
         bluetoothRestarts++
+        onRestartBluetooth()
     }
 }

@@ -94,6 +94,17 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for
   the queue after it (`awaitQueueIdle`): a pump that writes its profile after the pairing keeps the link up meanwhile,
   the Diaconn G8 for 30 s, and `readStatusOnNewLink` waits for the link to close.
+- `Alerts` writes the careportal note of every alert that is not INFO (on the master, when "Create announcements from
+  errors" is on). A driver that wrote its own note for a pump alarm writes it now only for what does not ring, or the
+  same record is written twice. Equil writes its own only for an alarm read late (INFO) and for "battery empty", which
+  is no alarm (`EquilManager.recordInCareportal`).
+- An alarm from the pump log takes the pump's time as `raisedAt`. A pump clock set in whole seconds, with records in
+  whole seconds, is more than 2 s behind the phone at times (2.1 s seen), so the shared alarm scenarios allow 3 s
+  (`PUMP_CLOCK_BEHIND_MS`).
+- A level the pump sends (battery, reservoir) with several steps is one condition per kind, with the step in its key:
+  a lower step ends the one before and is a new occurrence, which rings. A higher reading before the reservoir change
+  is noise and keeps the step (`EquilAlerts.level`). A driver setting that turned such an alarm off goes: the kind is
+  protected, and the user's choice is in the alert settings.
 
 ## Step 2: emulator
 
@@ -109,6 +120,14 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   packet that did not arrive again for a short while, as long as its link is up (`DiaconnPumpSide`).
 - The emulator module depends on the driver's common module, never on the driver. Then the driver can depend on the
   emulator without a cycle.
+- A version 1 radio may hide link faults. The Equil one handled a write with no link up, and sent an answer after
+  the driver's `disconnect()`. The pump side takes a packet only on the link that is up, and sends an answer only on
+  the link it is for (`EquilPumpSide.received`, `deliverResponse`). Run the scenarios after the split: such a change
+  can show a driver fault that the old radio hid.
+- What only version 1 has stays in its radio: the write callback (`onCharacteristicWritten`), a new serial at a
+  discovery scan, the raw scan record. Build the raw record from the pump side in the real pump's layout, so that
+  version 1 reads the same bytes as before and version 2 gets them as sections (`EquilPumpSide.scanRecord`).
+- One characteristic can carry both ways: the Equil's f001 is written and notifies (`EquilEmulatorPeripheral.UART`).
 
 ## Step 3: pair wizard
 
@@ -117,14 +136,23 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - Before the scan, the shared `BleReadyCheck` (`:core:ui`) with the driver's own central.
 - Bond through `central.bonding`. It is null on iOS, where the system pairs by itself, so the code must work without
   it. A new pairing removes a bond the phone still has with that pump and waits until it is gone: a Dana does not
-  answer a phone whose bond it has lost. Then wait for `BONDED`. A pump that needs an encrypted link gets nothing
-  while the state is `BONDING`.
+  answer a phone whose bond it has lost (`BleBonding.removeBondAndWait`). Then wait for `BONDED`. A pump that needs an
+  encrypted link gets nothing while the state is `BONDING`.
+- **Unpair (D10):** the queue closes its link when the pump is no longer set up, so the driver must not keep the link
+  up by itself: Diaconn kept it for ever on firmware 3.58 ("permanent connection"), and its stop left it open (D1,
+  D2). The unpair removes the phone's bond; with no app bonding (iOS) the screen tells the user to forget the pump in
+  the Bluetooth settings.
 - Store the `DeviceId` as the scan gave it, and compare it as it is. Never connect to a MAC address that the pump
   reports in its own protocol: iOS has no MAC addresses.
 - The wizard may talk to the pump directly, not through the queue (acceptance D2).
 - **The same pump paired again is not a new pump.** Call `pumpSync.connectNewPump()` only when the serial differs
   from the stored one. Otherwise AAPS ends the temp basal that the pump still runs (`40124b33af`, with
   `DanaRSScenarioTest.theSamePumpPairedAgainKeepsItsTempBasal`). Check this in every wizard.
+- **What the unpair ended comes back only with the same pump id** (D9, R15). The unpair ends the running temp basal and
+  extended bolus in AAPS, and `PumpSync` puts them back after the new pairing only when the driver sends them with the
+  pump id it used before. A driver that keeps the pump log it has read does not read their start again, and a record
+  made from the status has another id: Diaconn counted its temp basal from the new pairing only, and no extended bolus
+  at all. It now sends them again from the stored start records (`DiaconnLogStart`).
 - **Another pump paired removes the old one**, so no alert of the old pump stays (A6). Compare with the name stored
   before the pairing, not with what the driver holds: the Dana RS wizard sets the new name for the handshake, so the
   plugin compared the new name with itself and kept the old pump's alerts (`DanaRSPlugin.changePump(previousName)`).
@@ -154,6 +182,11 @@ How Dana RS runs a link (`BLEComm.runLink`):
   starts when `subscribe` is Ok.
 - The job waits until `link.state` leaves `Up`, then closes the link in `finally`, under `NonCancellable`, and resets
   what AAPS knows of the connection.
+- A sender that waits for an answer stops when the link ends: `finally` first completes the link's `LinkOut.ended`, and
+  the sender waits for the answer or that end. A real Dana-i waited its whole 5 s after Bluetooth was switched off
+  (2026-12-11). The link must count as down before the sender goes on, and a status read checks it before it sets
+  the last connection: a read cut by the end of the link counted as a connection, with the values of the read before.
+  Dana's `sendMessage` calls `disconnect()` after a missed answer; Diaconn calls `linkEnded` before it completes `ended`.
 - An exception in the handling of what the pump sent is caught and logged. In version 1 the Bluetooth callback caught
   it; in a coroutine it ends the link, or the app.
 - A failed write is logged. `WITHOUT_RESPONSE` Ok means only that the phone sent it: whether the pump got it shows in
@@ -283,12 +316,17 @@ Remove a line when its driver has moved.
 
 - **Equil** (and Lumipod, the same driver): reads the pump's state at fixed offsets 11 to 27 of the raw scan record
   (`EquilManager.decodeData`: clock, battery, insulin, basal rate, history index, newest history event; the wizard
-  takes the history index from bytes 23 and 24). Version 2 has no raw record, because iOS has none: capture a real
-  advertisement first and find those bytes in its manufacturer data or service data.
+  takes the history index from bytes 23 and 24). Version 2 has no raw record, because iOS has none. A real Equil 5.4
+  (2026-12-11) has these bytes in its first manufacturer data block of company 0x000D (block index = raw offset - 11).
+  A second 0x000D block follows in the scan response, its device info, and `Advertisement` keeps one block per
+  company: Android keeps the last, so the state is lost. How `Advertisement` carries both is decided before the
+  wizard moves (step 3), and what an iPhone gives must be tested with a real Equil.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write
   confirmations, the MTU, and the pod id in nine advertised service UUIDs. The hardest one; it moves last.
+- **EOPatch2** (`:pump:eopatch`): has a Bluetooth stack of its own on RxAndroidBle (`Patch`, `PatchScanner`,
+  `PatchManagerExecutor`), not `BleTransport`, and RxJava throughout. It needs an emulator before anything moves.
 - **Medtronic and Omnipod Eros** talk to a RileyLink with Bluetooth code of their own (`:pump:rileylink`).
 - **Not Bluetooth LE**: DanaR, DanaR Korean, DanaR v2, Insight and Combo use classic Bluetooth, which an iPhone
   cannot reach. They stay Android only.

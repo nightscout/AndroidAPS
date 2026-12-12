@@ -613,7 +613,9 @@ abstract class AbstractPumpScenarioTest {
     private fun pumpAlarmRaisesAnAlarm(alarm: EmulatedAlarm, asAlert: Boolean = false) {
         scenario.bringUp()
         scenario.pair()
-        val raisedAt = System.currentTimeMillis()
+        // A pump that logs its alarms in its own clock (Equil) gives the alert the pump's time, which is behind the phone,
+        // see PUMP_CLOCK_BEHIND_MS.
+        val raisedAt = System.currentTimeMillis() - PUMP_CLOCK_BEHIND_MS
         assertWithMessage("the pump raises $alarm").that(scenario.control.raise(alarm)).isTrue()
         // AAPS learns of it at the latest at its next connection to the pump.
         scenario.readStatusOnNewLink()
@@ -663,6 +665,12 @@ abstract class AbstractPumpScenarioTest {
     private companion object {
 
         const val KILL_RESTART_ARGUMENT = "killRestart"
+
+        /**
+         * How far a pump clock can be behind the phone: AAPS sets it in whole seconds (up to 1 s lost), the command takes a
+         * moment to reach the pump, and the pump logs in whole seconds (up to 1 s more). Seen on the Equil emulator: 2.1 s.
+         */
+        const val PUMP_CLOCK_BEHIND_MS = 3_000L
 
         const val BOLUS = 0.5
         const val STOPPED_BOLUS = 2.0

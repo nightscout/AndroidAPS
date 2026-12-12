@@ -149,7 +149,17 @@ class AndroidBleCentral(
 
     private val watchingLinkEnds = AtomicBoolean(false)
 
-    /** Registered at the first connect, so it sees the end of every link this app closes. */
+    /** The connections that are open or opening, so that Bluetooth switched off ends them (see [watchLinkEnds]). */
+    private val liveConnections: MutableSet<Connection> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Registered at the first connect, so it sees the end of every link this app closes, and Bluetooth switched off.
+     *
+     * Bluetooth switched off ends every link, but Android does not always say so for each one. On a Pixel 9a the
+     * Bluetooth process started again, no connection state came for the open link of a Diaconn G8, and the link stayed
+     * up for the app. Its next write, 13 minutes later, went into the dead link and failed (`DeadObjectException`,
+     * 2026-12-11). So the adapter's own broadcast ends them.
+     */
     private fun watchLinkEnds() {
         if (!watchingLinkEnds.compareAndSet(false, true)) return
         val receiver = object : BroadcastReceiver() {
@@ -158,6 +168,21 @@ class AndroidBleCentral(
             }
         }
         registerBluetoothReceiver(receiver, BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        val adapterReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> bluetoothSwitchedOff()
+                }
+            }
+        }
+        registerBluetoothReceiver(adapterReceiver, BluetoothAdapter.ACTION_STATE_CHANGED)
+    }
+
+    /** No link outlives the adapter: every open one ends, and no connect waits for an old one to go down. */
+    private fun bluetoothSwitchedOff() {
+        closedLinks.values.forEach { it.complete(Unit) }
+        closedLinks.clear()
+        liveConnections.toList().forEach { it.bluetoothSwitchedOff() }
     }
 
     /** See [closedLinks]. */
@@ -257,6 +282,7 @@ class AndroidBleCentral(
         watchLinkEnds()
         awaitLastLinkDown(remote)
         val connection = Connection(device)
+        liveConnections.add(connection)
         val result = try {
             withTimeoutOrNull(options.timeout) { connection.open(remote, options) }
                 ?: BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT, message = "$device did not connect in ${options.timeout}"))
@@ -360,18 +386,30 @@ class AndroidBleCentral(
                     connected.complete(null)
                 }
 
-                BluetoothProfile.STATE_DISCONNECTED -> {
-                    val link = synchronized(lock) {
-                        reportedDown = true
-                        if (link == null) lostBeforeTheLink = BleFailure(BleFailure.Kind.REFUSED, status, "disconnected while connecting")
-                        link
-                    }
-                    if (link != null) link.lost(BleFailure(BleFailure.Kind.NO_LINK, status, "disconnected"))
-                    else {
-                        connected.complete(lostBeforeTheLink)
-                        discovered.complete(lostBeforeTheLink)
-                    }
-                }
+                BluetoothProfile.STATE_DISCONNECTED ->
+                    down(BleFailure(BleFailure.Kind.NO_LINK, status, "disconnected"), BleFailure(BleFailure.Kind.REFUSED, status, "disconnected while connecting"))
+            }
+        }
+
+        /** Bluetooth was switched off: the link is gone, whether Android reports it or not. */
+        fun bluetoothSwitchedOff() =
+            down(
+                BleFailure(BleFailure.Kind.BLUETOOTH_OFF, message = "Bluetooth was switched off"),
+                BleFailure(BleFailure.Kind.BLUETOOTH_OFF, message = "Bluetooth was switched off while connecting")
+            )
+
+        /** The link went down, as [lost] when it was up, as [lostWhileConnecting] when the connect still ran. Once only. */
+        private fun down(lost: BleFailure, lostWhileConnecting: BleFailure) {
+            val link = synchronized(lock) {
+                if (reportedDown) return
+                reportedDown = true
+                if (link == null) lostBeforeTheLink = lostWhileConnecting
+                link
+            }
+            if (link != null) link.lost(lost)
+            else {
+                connected.complete(lostBeforeTheLink)
+                discovered.complete(lostBeforeTheLink)
             }
         }
 
@@ -468,6 +506,7 @@ class AndroidBleCentral(
                 released = true
                 gatt to (wasUp && !reportedDown)
             }
+            liveConnections.remove(this)
             if (gatt == null) return
             // Android keeps the physical link for a while: the next connect to this device waits for it (closedLinks).
             // A link the system reported down is gone already.

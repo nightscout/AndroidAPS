@@ -1,5 +1,6 @@
 package app.aaps.e2e
 
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -97,6 +98,32 @@ class DiaconnScenarioTest : AbstractPumpScenarioTest() {
                 .that(stored.duration).isEqualTo(onPump)
         }
         scenario.checkTempBasal()
+    }
+
+    /**
+     * R15 on the emulator (D9, D10): the same pump unpaired right after a status read, while the queue still holds its
+     * link and a temp basal runs, then paired again. A real G8 stayed connected after such an unpair, so the wizard did
+     * not find it, and after the new pairing AAPS had no temp basal from the unpair to the next status read, while the
+     * pump ran it all the time (2026-12-11).
+     */
+    @Test
+    fun theSamePumpUnpairedRightAfterAReadIsFoundAgainAndKeepsItsTempBasal() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("temp basal").that(scenario.tempBasal(RATE, TEMP_BASAL_MINUTES).success).isTrue()
+        assertWithMessage("status read").that(scenario.readStatus().success).isTrue()
+        assertWithMessage("the queue still holds the link").that(scenario.control.state().linkUp).isTrue()
+
+        scenario.unpair()
+        val unpaired = System.currentTimeMillis()
+        scenario.checkLinkClosed()
+        SystemClock.sleep(PAIRED_AGAIN_AFTER_MS)
+        scenario.pair()
+        assertWithMessage("status read after the new pairing").that(scenario.readStatus().success).isTrue()
+
+        scenario.checkTempBasal()
+        val betweenThePairings = runBlocking { testGraphs.persistenceLayer.getTemporaryBasalActiveAt(unpaired + PAIRED_AGAIN_AFTER_MS / 2) }
+        assertWithMessage("AAPS counts the temp basal between the unpair and the new pairing").that(betweenThePairings).isNotNull()
     }
 
     /**
@@ -208,6 +235,13 @@ class DiaconnScenarioTest : AbstractPumpScenarioTest() {
         const val RATE = 1.0
         const val SHORT_MINUTES = 15
         const val ODD_MINUTES = 45
+        const val TEMP_BASAL_MINUTES = 30
+
+        /**
+         * As a real user, who takes minutes to pair again: AAPS takes the last minute before a registration as the new
+         * pump's anyway, so a shorter time would not test the gap.
+         */
+        const val PAIRED_AGAIN_AFTER_MS = 70_000L
         const val MINUTE_MS = 60_000L
         const val QUARTER_HOUR_MS = 15 * MINUTE_MS
         const val HOUR_MINUTES = 60

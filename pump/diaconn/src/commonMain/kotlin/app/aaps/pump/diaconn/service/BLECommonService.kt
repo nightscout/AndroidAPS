@@ -37,6 +37,7 @@ import app.aaps.pump.diaconn.packet.InsulinLackReportPacket
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -49,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
@@ -95,8 +97,20 @@ class BLECommonService internal constructor(
     /** The job that connects and runs the link of now (see [runLink]). */
     @Volatile private var linkJob: Job? = null
 
-    /** The requests to write on the link of now, in order: a writer of the link sends them. Null while no link is up. */
-    @Volatile private var writes: Channel<ByteArray>? = null
+    /**
+     * One link as [sendMessage] sees it: the requests to write on it, in order (a writer of the link sends them), and its
+     * end. Both in one object, so a sender never takes the end of an old link for the new one.
+     */
+    private class LinkOut {
+
+        val requests = Channel<ByteArray>(Channel.UNLIMITED)
+
+        /** Completed when the link ends: the wait for an answer ends with it. */
+        val ended = CompletableDeferred<Unit>()
+    }
+
+    /** The link of now, null while no link is up. */
+    @Volatile private var writes: LinkOut? = null
 
     @Volatile var isConnected = false
     @Volatile var isConnecting = false
@@ -162,7 +176,8 @@ class BLECommonService internal constructor(
     private suspend fun runLink(device: DeviceId, from: String) {
         val self = currentCoroutineContext()[Job]
         var current: BleLink? = null
-        val requests = Channel<ByteArray>(Channel.UNLIMITED)
+        val out = LinkOut()
+        val requests = out.requests
         try {
             current = when (val result = central.connect(device)) {
                 is BleResult.Ok     -> result.value
@@ -175,7 +190,7 @@ class BLECommonService internal constructor(
                 aapsLogger.error(LTag.PUMPBTCOMM, "Not a Diaconn G8: its characteristics are missing")
                 return
             }
-            if (!linkUp(self, requests)) return
+            if (!linkUp(self, out)) return
             val up = current
             coroutineScope {
                 // What comes on an old link once a newer connection has started is not for that connection
@@ -203,16 +218,22 @@ class BLECommonService internal constructor(
                 coroutineContext.cancelChildren()
             }
         } finally {
+            // First AAPS takes the pump as disconnected, then a request that waits for its answer stops waiting. So the
+            // request and what comes after it see the link down: a status read cut by the end of the link must not count
+            // as a connection. Before, a request waited its whole time after the link had ended (seen on a real Dana-i
+            // with Bluetooth switched off, 2026-12-11; this code waited the same way). No sender holds the lock while it
+            // waits, so linkEnded can run here.
+            linkEnded(self)
+            out.ended.complete(Unit)
             requests.close()
             withContext(NonCancellable) { current?.close() }
-            linkEnded(self)
         }
     }
 
     /** The link of [job] is up: what is written from now on goes out on it. False when a newer connection has started. */
-    private fun linkUp(job: Job?, requests: Channel<ByteArray>): Boolean = lock.withLock {
+    private fun linkUp(job: Job?, out: LinkOut): Boolean = lock.withLock {
         if (linkJob !== job) return false
-        writes = requests
+        writes = out
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTED))
         return true
     }
@@ -311,11 +332,12 @@ class BLECommonService internal constructor(
         val bytes = message.encode(sequence)
         processedMessageByte = bytes
 
-        val requests = writes
-        if (requests == null) {
+        val link = writes
+        if (link == null) {
             aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> IGNORING (NOT CONNECTED) " + message.friendlyName)
             return
         }
+        val requests = link.requests
 
         // The request is in the send queue before it is written: an answer is matched to it there, and one that came
         // before the add was dropped as an unknown message.
@@ -326,12 +348,23 @@ class BLECommonService internal constructor(
         // Written in order after what is queued before, by the writer of the link
         if (requests.trySend(bytes).isFailure) aapsLogger.warn(LTag.PUMPBTCOMM, "The link ended, " + message.friendlyName + " not sent")
 
-        // Waits until the answer is in, at most waitMillis. The answer wakes this request in processResponseMessage. It woke
-        // only the answer packet, so each request waited its whole time: 5 s a message, a status read 41 s on a real G8
-        // that answered each one in 0.1 s. This blocks the thread as the wait on the packet's monitor did. That wait was
-        // skipped when the answer was marked received before it started, so the sender of a log page could go on before
-        // the page's records were stored. This one waits for the wake, which comes after them.
-        runBlocking { withTimeoutOrNull(waitMillis) { message.awaitWake() } }
+        // Waits until the answer is in or the link has ended, at most waitMillis. The answer wakes this request in
+        // processResponseMessage. It woke only the answer packet, so each request waited its whole time: 5 s a message, a
+        // status read 41 s on a real G8 that answered each one in 0.1 s. This blocks the thread as the wait on the
+        // packet's monitor did. That wait was skipped when the answer was marked received before it started, so the
+        // sender of a log page could go on before the page's records were stored. This one waits for the wake, which
+        // comes after them.
+        runBlocking { withTimeoutOrNull(waitMillis) { awaitWhileLinkUp(link) { message.awaitWake() } } }
+    }
+
+    /** Waits for [answer], or until [link] ends: no answer comes on a link that has ended. */
+    private suspend fun awaitWhileLinkUp(link: LinkOut, answer: suspend () -> Unit) = coroutineScope {
+        val answered = launch { answer() }
+        select<Unit> {
+            answered.onJoin {}
+            link.ended.onAwait {}
+        }
+        answered.cancel()
     }
 
     // process common packet response

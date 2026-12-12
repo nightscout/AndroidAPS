@@ -44,10 +44,11 @@ class DiaconnEmulatorPeripheral(
 
     /**
      * The pump advertises its name and its service: the version 1 driver found a real G8 by a scan for that service.
-     * Nothing while it is out of range.
+     * Nothing while it is out of range, and nothing while a link is up: a real G8 (firmware 2.50) left connected after
+     * its unpair was not found by the pairing wizard's scan until the phone's Bluetooth went off (2026-12-11).
      */
     override fun advertisement(): Advertisement? =
-        if (pumpSide.outOfRange) null
+        if (pumpSide.outOfRange || current != null) null
         else Advertisement(device, name = pumpSide.deviceName, rssi = RSSI, serviceUuids = listOf(SERVICE), manufacturerData = emptyMap(), serviceData = emptyMap())
 
     /** The link comes up a moment after the connect, as on the version 1 front. Out of range: it never does. */

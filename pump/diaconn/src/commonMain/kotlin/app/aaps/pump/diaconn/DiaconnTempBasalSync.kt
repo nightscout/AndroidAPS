@@ -23,6 +23,9 @@ object DiaconnTempBasalSync {
      * @param pumpRuns the pump runs a temp basal of [rate] U/h from [pumpStart] to [pumpEnd]
      * @param notBefore the end of the last stop on the pump, from its history, or 0 when not known. A temp basal the pump
      * runs is recorded only from there: the part before it is recorded already, or was the stop.
+     * @param logStart the start record of the temp basal the pump runs, from the pump log the driver has read, or null.
+     * Recorded again as the history read recorded it, AAPS puts back what only a pump change ended: the same pump paired
+     * again.
      */
     suspend fun followStatus(
         pumpSync: PumpSync,
@@ -32,12 +35,15 @@ object DiaconnTempBasalSync {
         pumpEnd: Long,
         rate: Double,
         notBefore: Long,
+        logStart: DiaconnLogStart?,
         now: Long,
         serial: String
     ) {
         val recorded = pumpSync.expectedPumpState().temporaryBasal
         if (recorded?.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND) return
         if (pumpRuns && recorded == null) {
+            // A start before the last stop on the pump was cut by the stop: only the part after it is missing.
+            if (logStart != null && logStart.timestamp >= notBefore && recordAgain(pumpSync, aapsLogger, logStart, serial)) return
             // With no stop known, only from now: an earlier start could lie over a record AAPS has already.
             val start = if (notBefore > 0) max(pumpStart, notBefore) else now
             if (start >= pumpEnd) return
@@ -56,5 +62,24 @@ object DiaconnTempBasalSync {
             aapsLogger.debug(LTag.PUMP, "AAPS has a temp basal the pump does not run, ending it now")
             pumpSync.syncStopTemporaryBasalWithPumpId(timestamp = now, endPumpId = now, pumpType = PumpType.DIACONN_G8, pumpSerial = serial)
         }
+    }
+
+    /**
+     * The temp basal of [logStart] recorded with the values and the pump id the history read gave it. The type is left
+     * as AAPS has it. True when AAPS has a temp basal now: it refuses one that another record followed.
+     */
+    private suspend fun recordAgain(pumpSync: PumpSync, aapsLogger: AAPSLogger, logStart: DiaconnLogStart, serial: String): Boolean {
+        aapsLogger.debug(LTag.PUMP, "The pump runs the temp basal of its log record ${logStart.timestamp} that AAPS does not have, recording it again")
+        pumpSync.syncTemporaryBasalWithPumpId(
+            timestamp = logStart.timestamp,
+            rate = PumpRate(logStart.value),
+            duration = logStart.duration,
+            isAbsolute = true,
+            type = null,
+            pumpId = logStart.timestamp,
+            pumpType = PumpType.DIACONN_G8,
+            pumpSerial = serial
+        )
+        return pumpSync.expectedPumpState().temporaryBasal != null
     }
 }

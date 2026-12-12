@@ -41,7 +41,6 @@ class DiaconnG8Pump(
     var pumpIncarnationNum: Int = 65536
     var isPumpVersionGe2_63: Boolean = false // the pump firmware is 2.63 or later
     var isPumpVersionGe3_53: Boolean = false // the pump firmware is 3.53 or later
-    var isPumpVersionGe3_58: Boolean = false // BLE permanent connection support
     var insulinWarningGrade: Int = 0
     var insulinWarningProcess: Int = 0
     var insulinWarningRemain: Int = 0

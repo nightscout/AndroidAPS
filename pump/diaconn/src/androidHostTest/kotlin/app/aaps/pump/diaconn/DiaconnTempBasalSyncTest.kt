@@ -26,8 +26,8 @@ class DiaconnTempBasalSyncTest : TestBaseWithProfile() {
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(temporaryBasal, null, null, null, SERIAL))
     }
 
-    private suspend fun follow(pumpRuns: Boolean, notBefore: Long) =
-        DiaconnTempBasalSync.followStatus(pumpSync, aapsLogger, pumpRuns, PUMP_START, PUMP_END, RATE, notBefore, NOW, SERIAL)
+    private suspend fun follow(pumpRuns: Boolean, notBefore: Long, logStart: DiaconnLogStart? = null) =
+        DiaconnTempBasalSync.followStatus(pumpSync, aapsLogger, pumpRuns, PUMP_START, PUMP_END, RATE, notBefore, logStart, NOW, SERIAL)
 
     // The JVM name of a method with a value class parameter (the rate) has a suffix.
     private fun calls(name: String): List<Invocation> = mockingDetails(pumpSync).invocations.filter { it.method.name.startsWith(name) }
@@ -91,6 +91,48 @@ class DiaconnTempBasalSyncTest : TestBaseWithProfile() {
         assertThat(calls("syncTemporaryBasalWithPumpId")).isEmpty()
     }
 
+    /**
+     * The same pump paired again: the unpair cut the temp basal in AAPS, and the history read does not give its start
+     * again. Recorded with the pump id of its log record, AAPS puts it back; with the start of the status, a real G8 had
+     * no temp basal from the unpair to the new pairing (2026-12-11).
+     */
+    @Test
+    fun theTempBasalOfALogRecordIsRecordedAgainWithItsPumpId() = runTest {
+        whenever(pumpSync.expectedPumpState()).thenReturn(state(null), state(recorded(PumpSync.TemporaryBasalType.NORMAL, LOG_START)))
+
+        follow(pumpRuns = true, notBefore = 0, logStart = DiaconnLogStart(LOG_START, RATE, T_30_MIN))
+
+        val sync = calls("syncTemporaryBasalWithPumpId").single()
+        // timestamp, rate, duration, isAbsolute, type, pumpId, ...: the type stays as AAPS has it
+        assertThat(sync.arguments[0]).isEqualTo(LOG_START)
+        assertThat(sync.arguments[2]).isEqualTo(T_30_MIN)
+        assertThat(sync.arguments[4]).isNull()
+        assertThat(sync.arguments[5]).isEqualTo(LOG_START)
+    }
+
+    // AAPS refuses it when another temp basal followed it: then as before, with no log record.
+    @Test
+    fun whenAapsRefusesTheLogRecordTheTempBasalIsRecordedFromTheStatus() = runTest {
+        aapsHas(null)
+
+        follow(pumpRuns = true, notBefore = RESTART, logStart = DiaconnLogStart(LOG_START, RATE, T_30_MIN))
+
+        val syncs = calls("syncTemporaryBasalWithPumpId")
+        assertThat(syncs.map { it.arguments[5] }).containsExactly(LOG_START, RESTART).inOrder()
+    }
+
+    // A stop on the pump after the start cut the temp basal: only the part after the stop is missing.
+    @Test
+    fun aLogRecordFromBeforeTheLastStopIsNotUsed() = runTest {
+        aapsHas(null)
+
+        follow(pumpRuns = true, notBefore = RESTART, logStart = DiaconnLogStart(PUMP_START, RATE, T_30_MIN))
+
+        assertThat(calls("syncTemporaryBasalWithPumpId").single().arguments[5]).isEqualTo(RESTART)
+    }
+
+    private fun state(temporaryBasal: PumpSync.PumpState.TemporaryBasal?) = PumpSync.PumpState(temporaryBasal, null, null, null, SERIAL)
+
     private companion object {
 
         const val SERIAL = "64004"
@@ -99,6 +141,9 @@ class DiaconnTempBasalSyncTest : TestBaseWithProfile() {
         const val PUMP_START = 1_794_419_550_000L
         const val PUMP_END = PUMP_START + T_30_MIN
         const val RESTART = PUMP_START + 280_000L
+
+        /** The log has the start to the second, the status in whole minutes. */
+        const val LOG_START = RESTART + 4_000L
         const val NOW = PUMP_START + 300_000L
     }
 }

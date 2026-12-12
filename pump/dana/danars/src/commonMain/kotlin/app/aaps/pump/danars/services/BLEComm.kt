@@ -45,6 +45,7 @@ import app.aaps.pump.danars.encryption.EncryptionType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
@@ -148,8 +150,20 @@ class BLEComm(
     /** The job that connects and runs the link of now (see [runLink]). */
     @Volatile private var linkJob: Job? = null
 
-    /** The pieces to write on the link of now, in order. A writer of the link sends them one after another. */
-    @Volatile private var writes: Channel<ByteArray>? = null
+    /**
+     * One link as [sendMessage] sees it: the pieces to write on it, in order (a writer of the link sends them one after
+     * another), and its end. Both in one object, so a sender never takes the end of an old link for the new one.
+     */
+    private class LinkOut {
+
+        val pieces = Channel<ByteArray>(Channel.UNLIMITED)
+
+        /** Completed when the link ends, without [lock]: the sender holds it while it waits for an answer. */
+        val ended = CompletableDeferred<Unit>()
+    }
+
+    /** The link of now, null while no link is up. */
+    @Volatile private var writes: LinkOut? = null
 
     private val _pairingState = MutableSharedFlow<PairingState>(replay = 1, extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         .apply { tryEmit(PairingState()) }
@@ -264,7 +278,8 @@ class BLEComm(
     private suspend fun runLink(device: DeviceId, from: String) {
         val self = currentCoroutineContext()[Job]
         var current: BleLink? = null
-        val pieces = Channel<ByteArray>(Channel.UNLIMITED)
+        val out = LinkOut()
+        val pieces = out.pieces
         // Nothing of the link before is left half read: it has ended, connect() waits for that
         bufferLock.withLock { bufferLength = 0 }
         try {
@@ -281,7 +296,7 @@ class BLEComm(
                 aapsLogger.error(LTag.PUMPBTCOMM, "Not a Dana RS: its characteristics are missing")
                 return
             }
-            if (!linkUp(self, pieces)) return
+            if (!linkUp(self, out)) return
             val up = current
             coroutineScope {
                 // What comes on an old link once a newer connection has started is not for that connection
@@ -304,6 +319,9 @@ class BLEComm(
                 coroutineContext.cancelChildren()
             }
         } finally {
+            // First, with no lock: a sender that waits for an answer holds the lock that linkEnded needs. A real Dana-i
+            // sender waited its whole 5 s after Bluetooth was switched off (2026-12-11).
+            out.ended.complete(Unit)
             pieces.close()
             withContext(NonCancellable) { current?.close() }
             linkEnded(self)
@@ -323,15 +341,15 @@ class BLEComm(
     }
 
     /** The link of [job] is up: what is written from now on goes out on it. False when a newer connection has started. */
-    private fun linkUp(job: Job?, pieces: Channel<ByteArray>): Boolean = lock.withLock {
+    private fun linkUp(job: Job?, out: LinkOut): Boolean = lock.withLock {
         if (linkJob !== job) return false
-        writes = pieces
+        writes = out
         return true
     }
 
     /** Queues [bytes] for the pump on the link of now, in pieces of [CHUNK_SIZE] bytes. Nothing goes out with no link. */
     private fun write(bytes: ByteArray) {
-        val pieces = writes
+        val pieces = writes?.pieces
         if (pieces == null) {
             aapsLogger.warn(LTag.PUMPBTCOMM, "No link, ${bytes.size} bytes not sent")
             return
@@ -342,7 +360,7 @@ class BLEComm(
 
     /** Drops what is queued and not written yet. */
     private fun clearWrites() {
-        writes?.let { pieces -> while (pieces.tryReceive().isSuccess) Unit }
+        writes?.pieces?.let { pieces -> while (pieces.tryReceive().isSuccess) Unit }
     }
 
     /** The bond state now. A device the phone cannot use (no Bluetooth, not an address) counts as not bonded. */
@@ -991,13 +1009,15 @@ class BLEComm(
         // aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + DanaRS_Packet.toHexString(bytes))
         if (encryption != EncryptionType.ENCRYPTION_DEFAULT)
             bytes = bleEncryption.encryptSecondLevelPacket(bytes)
+        // The link it goes out on: the wait below ends with it
+        val link = writes
         // Cut in pieces and written in order after what is queued before, by the writer of the link
         write(bytes)
         if (!message.isReceived) {
             aapsLogger.debug(LTag.PUMPBTCOMM, "waiting for reply " + message.friendlyName)
-            // Blocks this thread until the answer or the time limit, as the wait on the packet's monitor did. That
-            // wait could end early with no answer (a wakeup Java allows) and needed a loop; this one ends only so.
-            runBlocking { withTimeoutOrNull(messageTimeoutMs) { message.awaitReceived() } }
+            // Blocks this thread until the answer, the end of the link or the time limit, as the wait on the packet's
+            // monitor did. That wait could end early with no answer (a wakeup Java allows) and needed a loop.
+            runBlocking { withTimeoutOrNull(messageTimeoutMs) { awaitWhileLinkUp(link) { message.awaitReceived() } } }
             aapsLogger.debug(LTag.PUMPBTCOMM, "wait finished " + message.friendlyName + " isReceived=" + message.isReceived)
         } else {
             aapsLogger.debug(LTag.PUMPBTCOMM, "already received " + message.friendlyName + " (no wait needed)")
@@ -1011,6 +1031,17 @@ class BLEComm(
         // verify encryption for v3 & BLE
         if (message is DanaRSPacketEtcKeepConnection && !message.isReceived)
             disconnect("KeepAlive not received")
+    }
+
+    /** Waits for [answer], or until [link] ends: no answer comes on a link that has ended. With no link, for [answer] only. */
+    private suspend fun awaitWhileLinkUp(link: LinkOut?, answer: suspend () -> Unit) = coroutineScope {
+        val answered = launch { answer() }
+        if (link == null) answered.join()
+        else select<Unit> {
+            answered.onJoin {}
+            link.ended.onAwait {}
+        }
+        answered.cancel()
     }
 
     // process common packet response

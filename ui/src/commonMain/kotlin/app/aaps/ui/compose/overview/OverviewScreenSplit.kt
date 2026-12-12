@@ -48,7 +48,6 @@ fun OverviewScreenSplit(
     profileProgress: Float,
     sceneRunning: Boolean = false,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -131,7 +130,7 @@ fun OverviewScreenSplit(
                 // The same rule as in portrait, for the width of this column: the chips beside BG where they fit,
                 // and with a large font BG above the values. This column scrolls with BG in it, so it goes back
                 // to the top on return.
-                val layout = headerLayout(maxWidth - 4.dp)
+                val layout = headerLayout(maxWidth - 4.dp, insulinNow, tempTargetText, sensitivityUiState)
                 val scrollState = rememberScrollState()
                 ScrollToTopOnStart(scrollState, enabled = true)
                 Column(
@@ -157,7 +156,6 @@ fun OverviewScreenSplit(
                         profileProgress = profileProgress,
                         sceneRunning = sceneRunning,
                         tempTargetText = tempTargetText,
-                        tempTargetShortText = tempTargetShortText,
                         tempTargetState = tempTargetState,
                         tempTargetProgress = tempTargetProgress,
                         tempTargetReason = tempTargetReason,

@@ -143,8 +143,15 @@ class DiaconnG8Plugin(
         super.onStop()
     }
 
+    /**
+     * A stopped driver keeps no link: after a switch to another pump the queue talks to that pump, so nothing else would
+     * close it (acceptance D1). A G8 that stays connected does not advertise, and no scan finds it.
+     */
     private fun stopService() {
-        diaconnG8Service?.stop()
+        diaconnG8Service?.let { service ->
+            if (service.isConnected || service.isConnecting) service.disconnect("Driver stopped")
+            service.stop()
+        }
         diaconnG8Service = null
     }
 
@@ -156,11 +163,6 @@ class DiaconnG8Plugin(
         val isDeviceChanged = mDeviceAddress.isNotEmpty() && mDeviceAddress != newAddress
         // Unpaired, or another pump paired: nothing of the old pump is left. The same pump paired again keeps its alerts.
         if (isDeviceChanged) diaconnAlerts.pumpRemoved()
-
-        // Firmware 3.58+: force disconnect since disconnect() is skipped for permanent connection
-        if (isDeviceChanged && diaconnG8Pump.isPumpVersionGe3_58) {
-            diaconnG8Service?.disconnect("Pump changed")
-        }
 
         mDeviceAddress = newAddress
         mDeviceName = newName
@@ -188,13 +190,12 @@ class DiaconnG8Plugin(
     override fun isConnecting(): Boolean = diaconnG8Service?.isConnecting == true
     override fun isHandshakeInProgress(): Boolean = false
 
+    /**
+     * The queue closes the link when it has nothing more to do (acceptance D2). Firmware 3.58 and later kept the link up
+     * for ever ("permanent connection"): after an unpair the pump stayed connected and was not found again.
+     */
     override fun disconnect(reason: String) {
         aapsLogger.debug(LTag.PUMP, "Diaconn G8 disconnect from: $reason")
-        // Firmware 3.58+: permanent BLE connection, skip actual disconnect
-        if (diaconnG8Pump.isPumpVersionGe3_58) {
-            aapsLogger.debug(LTag.PUMP, "Skipping disconnect for firmware 3.58+ (permanent connection)")
-            return
-        }
         diaconnG8Service?.disconnect(reason)
     }
 
