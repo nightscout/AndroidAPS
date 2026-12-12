@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">Autoriser les commandes à distance par SMS</string>
     <string name="pref_title_sms_report_pump_unreachable">Signaler Pompe hors de portée via SMS</string>
     <string name="pref_summary_sms_report_pump_unreachable">Envoyer une notification par SMS lorsque la pompe devient inaccessible.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">Envoyer l\'état de la pompe sur NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">Alarmes NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Annonces de NS</string>
