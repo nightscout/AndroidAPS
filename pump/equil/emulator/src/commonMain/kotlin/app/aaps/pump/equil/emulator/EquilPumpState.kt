@@ -3,14 +3,16 @@ package app.aaps.pump.equil.emulator
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
-import java.io.Serializable
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
  * Mutable state of the emulated Equil pump.
  * Inspectable from tests for assertions. Serializable, so a test that kills the app can keep the pump as it was.
  */
-class EquilPumpState : Serializable {
+@Serializable
+class EquilPumpState {
 
     // Device info — serial must start with 'A' (real Equil format: Axxxxx)
     var serialNumber: String = "A00001"
@@ -81,7 +83,7 @@ class EquilPumpState : Serializable {
     var alarmMode: Int = 0
 
     // Pump time
-    var pumpTimeMillis: Long = Instant.fromEpochMilliseconds(System.currentTimeMillis()).toEpochMilliseconds()
+    var pumpTimeMillis: Long = Clock.System.now().toEpochMilliseconds()
 
     // Safety settings (CmdSettingSet)
     var bolusThresholdStep: Int = 0
@@ -106,32 +108,24 @@ class EquilPumpState : Serializable {
 
     /** Pairing: password key (32 hex bytes = 64 hex chars) returned to app during CmdPair */
     var pairingPasswordKey: String = "FEDCBA9876543210FEDCBA9876543210FEDCBA9876543210FEDCBA9876543210"
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
 }
 
 /**
  * A bolus as the pump gives it: [steps] (160 per unit) spread over [durationMs], the time the command asked for.
  * UNVERIFIED: that the steps are given evenly over that time. The driver shows its progress the same way.
  */
-class RunningBolus(val startedAt: Long, val steps: Int, val durationMs: Long) : Serializable {
+@Serializable
+class RunningBolus(val startedAt: Long, val steps: Int, val durationMs: Long) {
 
     /** Steps given so far. */
     var givenSteps: Int = 0
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
 }
 
 /**
  * One entry of the pump log, in the layout CmdHistoryGet reads. [rate] and [largeRate] are the basal and the bolus
  * speed in steps of 0.00625 U/h. [port], [type] and [level] name the event, see `PumpEvent` in the driver.
  */
+@Serializable
 data class HistoryEvent(
     val year: Int,
     val month: Int,
@@ -148,7 +142,7 @@ data class HistoryEvent(
     val level: Int,
     val parm: Int,
     val port: Int = PORT_STATUS
-) : Serializable {
+) {
 
     companion object {
 
@@ -159,7 +153,7 @@ data class HistoryEvent(
         fun now(
             index: Int, type: Int, rate: Int = 0, level: Int = 0, parm: Int = 0, battery: Int = 80, insulin: Int = 150,
             port: Int = PORT_STATUS, largeRate: Int = 0
-        ): HistoryEvent = at(System.currentTimeMillis(), index, type, rate, level, parm, battery, insulin, port, largeRate)
+        ): HistoryEvent = at(Clock.System.now().toEpochMilliseconds(), index, type, rate, level, parm, battery, insulin, port, largeRate)
 
         /** An entry with the pump time [timeMillis]. The pump time has whole seconds. */
         fun at(
@@ -185,7 +179,5 @@ data class HistoryEvent(
                 port = port
             )
         }
-
-        private const val serialVersionUID = 1L
     }
 }

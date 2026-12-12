@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.pump.ble.ManufacturerBlock
 import app.aaps.core.interfaces.pump.ble.PeripheralLink
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
+import kotlin.concurrent.Volatile
 
 /**
  * The Bluetooth version 2 front of the emulated Equil: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and

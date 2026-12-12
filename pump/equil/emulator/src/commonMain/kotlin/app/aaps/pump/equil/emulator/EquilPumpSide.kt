@@ -1,5 +1,7 @@
 package app.aaps.pump.equil.emulator
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -11,13 +13,21 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilPacketCodec
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -59,12 +69,12 @@ class EquilPumpSide(
     private var linkNumber = 0
 
     /** The number of the link that is up now, or null. */
-    val currentLink: Int? get() = synchronized(lock) { link?.number }
+    val currentLink: Int? get() = lock.withLock { link?.number }
 
-    private val lock = Any()
+    private val lock = AapsLock()
 
     // Only under [lock]: the message being put together, and the pump's numbers of its answers on this link.
-    private var receiveBuffer = EquilResponse(System.currentTimeMillis())
+    private var receiveBuffer = EquilResponse(now())
     private var pumpReqIndex = 0
     private var lastResponseIndex = 0
 
@@ -74,10 +84,10 @@ class EquilPumpSide(
      */
     fun linkUp(send: (ByteArray) -> Unit, drop: () -> Unit): Int? {
         if (outOfRange) return null
-        val number = synchronized(lock) {
+        val number = lock.withLock {
             linkNumber++
             link = Link(linkNumber, send, drop)
-            receiveBuffer = EquilResponse(System.currentTimeMillis())
+            receiveBuffer = EquilResponse(now())
             pumpReqIndex = 0
             linkNumber
         }
@@ -97,17 +107,17 @@ class EquilPumpSide(
      * The link ended, from either side: nothing sent for it arrives any more. With [number], only that link ends: a late
      * end of an older link does not end a newer one. False when that link was not up.
      */
-    fun linkDown(number: Int? = null): Boolean = synchronized(lock) {
+    fun linkDown(number: Int? = null): Boolean = lock.withLock {
         val up = link ?: return false
         if (number != null && up.number != number) return false
         link = null
-        idleClose?.cancel(false)
+        idleClose?.cancel()
         true
     }
 
     /** The pump ends the link that is up, as a broken link or its idle close does. */
     private fun dropLink(number: Int? = null) {
-        val up = synchronized(lock) {
+        val up = lock.withLock {
             val up = link ?: return
             if (number != null && up.number != number) return
             link = null
@@ -156,7 +166,19 @@ class EquilPumpSide(
 
     // --- Idle close ---
 
-    @Volatile private var idleClose: ScheduledFuture<*>? = null
+    @Volatile private var idleClose: Job? = null
+    private val idleLock = AapsLock()
+
+    /**
+     * A failure in the pump's own work is logged and the run goes on: the test that cares fails on its own assertion.
+     * Uncaught, it would end the app, or in a unit test fail the next `runTest` instead.
+     */
+    private val failureHandler = CoroutineExceptionHandler { _, e ->
+        aapsLogger?.error(LTag.PUMPEMULATOR, "EquilPumpSide: the pump's own work failed", e)
+    }
+
+    /** The pump's own times: the idle close. Not in [work], so a test does not wait for it. */
+    private val timerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + failureHandler)
 
     /**
      * Seen on a real pump (#3467, 2026-11-08): it closes the link about 9.5 s after the last message in either direction.
@@ -164,40 +186,35 @@ class EquilPumpSide(
      * driver read the pump log at once, and the link stayed. A time of the pump, so the same at both speeds.
      * Called on every message; the newest call wins.
      */
-    @Synchronized
-    private fun armIdleClose(number: Int) {
-        idleClose?.cancel(false)
-        idleClose = timer.schedule({
+    private fun armIdleClose(number: Int) = idleLock.withLock {
+        idleClose?.cancel()
+        idleClose = timerScope.launch {
+            delay(LINK_IDLE_CLOSE_MS)
             if (currentLink == number) {
                 aapsLogger?.debug(LTag.PUMPEMULATOR, "EquilPumpSide: the pump closes the idle link")
                 dropLink(number)
             }
-        }, LINK_IDLE_CLOSE_MS, TimeUnit.MILLISECONDS)
+        }
     }
 
     // --- Messages ---
 
-    // Background threads, so tests can wait for them to finish.
-    private val pendingThreads = mutableListOf<Thread>()
+    /** The answers on their way, so tests can wait for them to finish. */
+    private val work = SupervisorJob()
+    private val scope = CoroutineScope(work + Dispatchers.Default + failureHandler)
 
     /**
-     * Wait for all pending async callbacks to complete.
+     * Wait at most [timeoutMs] for all the answers on their way.
      * Call this in tests before teardown to avoid Mockito mock-cleared races.
      */
     fun awaitPendingCallbacks(timeoutMs: Long = 2000) {
-        val threads = synchronized(pendingThreads) { pendingThreads.toList() }
-        for (t in threads) t.join(timeoutMs)
-        synchronized(pendingThreads) { pendingThreads.removeAll { !it.isAlive } }
+        val jobs = work.children.toList()
+        runBlocking { withTimeoutOrNull(timeoutMs) { jobs.joinAll() } }
     }
 
-    /** Runs [block] on a thread of its own, which [awaitPendingCallbacks] waits for. */
-    private fun launchAsync(block: () -> Unit) {
-        val t = Thread(block)
-        synchronized(pendingThreads) {
-            pendingThreads.removeAll { !it.isAlive }
-            pendingThreads.add(t)
-        }
-        t.start()
+    /** Runs [block] on a coroutine of its own, which [awaitPendingCallbacks] waits for. */
+    private fun launchAsync(block: suspend () -> Unit) {
+        scope.launch { block() }
     }
 
     /**
@@ -212,13 +229,13 @@ class EquilPumpSide(
         }
         armIdleClose(number)
 
-        // Captured atomically inside the synchronized block when end-bit is set.
+        // Captured under the lock when the end bit is set.
         var capturedMessage: EquilResponse? = null
         var isEndPacket = false
         var isShortMessage = false
         var isRawCommand = false
 
-        synchronized(lock) {
+        lock.withLock {
             aapsLogger?.debug(LTag.PUMPEMULATOR, "EquilPumpSide: received ${data.size} bytes (link $number)")
 
             // Reset buffer when a new message starts (offset 0 with stale data from previous command).
@@ -227,7 +244,7 @@ class EquilPumpSide(
             val packetOffset = data[3].toInt() and 0xFF
             if (packetOffset == 0 && receiveBuffer.send.isNotEmpty()) {
                 aapsLogger?.debug(LTag.PUMPEMULATOR, "EquilPumpSide: new message detected, resetting buffer")
-                receiveBuffer = EquilResponse(System.currentTimeMillis())
+                receiveBuffer = EquilResponse(now())
             }
 
             // Validate CRC8 and duplicate offset
@@ -254,7 +271,7 @@ class EquilPumpSide(
                         capturedMessage = receiveBuffer
                     }
                 }
-                receiveBuffer = EquilResponse(System.currentTimeMillis())
+                receiveBuffer = EquilResponse(now())
             }
         }
 
@@ -304,13 +321,13 @@ class EquilPumpSide(
             if (responseModel == null) return
 
             responseModel.code = responsePort.substring(4)
-            val index = synchronized(lock) {
+            val index = lock.withLock {
                 // The ack of a confirmation repeats the index of the answer it confirms, see lastResponseWasConfirmationAck.
                 val index = if (!isPairing && emulator.lastResponseWasConfirmationAck) lastResponseIndex else pumpReqIndex++
                 lastResponseIndex = index
                 index
             }
-            val responsePackets = EquilPacketCodec.buildPackets(responseModel, responsePort, index, System.currentTimeMillis())
+            val responsePackets = EquilPacketCodec.buildPackets(responseModel, responsePort, index, now())
 
             deliverResponse(number, responsePackets)
         } catch (e: Exception) {
@@ -321,18 +338,17 @@ class EquilPumpSide(
     /**
      * Sends the answer on the link [number], from a thread of its own. Nothing of it goes out once that link is gone.
      */
-    @Suppress("SleepInsteadOfDelay")
     private fun deliverResponse(number: Int, responsePackets: EquilResponse) {
         launchAsync {
             // Seen on a real pump (2026-11-08): the first packet of an answer comes 60 to 100 ms after the last packet of
             // the command, the next ones 10 to 65 ms apart. The real-speed run copies that, to find races that only show
             // when an answer does not come at once.
             val real = speed == EmulatorSpeed.REAL
-            Thread.sleep(if (real) REAL_ANSWER_MS else FAST_ANSWER_MS)
+            delay(if (real) REAL_ANSWER_MS else FAST_ANSWER_MS)
             for ((i, buf) in responsePackets.send.withIndex()) {
-                if (i > 0 && real) Thread.sleep(REAL_PACKET_GAP_MS)
+                if (i > 0 && real) delay(REAL_PACKET_GAP_MS)
                 // A link that broke during the answer gets no more of it.
-                val up = synchronized(lock) { link?.takeIf { it.number == number } }
+                val up = lock.withLock { link?.takeIf { it.number == number } }
                 if (up == null) {
                     aapsLogger?.debug(LTag.PUMPEMULATOR, "EquilPumpSide: discarding the answer of link $number, its link is gone")
                     return@launchAsync
@@ -371,8 +387,8 @@ class EquilPumpSide(
         model.ciphertext = Utils.bytesToHex(responseData)
         model.code = "0E0E"
 
-        val index = synchronized(lock) { pumpReqIndex++ }
-        val responsePackets = EquilPacketCodec.buildPackets(model, "0000" + model.code, index, System.currentTimeMillis())
+        val index = lock.withLock { pumpReqIndex++ }
+        val responsePackets = EquilPacketCodec.buildPackets(model, "0000" + model.code, index, now())
         deliverResponse(number, responsePackets)
     }
 
@@ -387,7 +403,7 @@ class EquilPumpSide(
      * pump a new serial at every scan of the pairing wizard.
      */
     fun advertisedName(): String {
-        synchronized(lock) {
+        lock.withLock {
             if (!pumpState.serialGiven) {
                 serialNumberProvider?.invoke()?.let { pumpState.serialNumber = it }
                 pumpState.serialGiven = true
@@ -412,7 +428,7 @@ class EquilPumpSide(
     fun statusBlock(): ByteArray {
         val (newest, basalSpeed) = emulator.advertised()
         val data = ByteArray(STATUS_BLOCK_SIZE)
-        val clock = Instant.fromEpochMilliseconds(System.currentTimeMillis() + pumpState.clockOffsetMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val clock = Instant.fromEpochMilliseconds(now() + pumpState.clockOffsetMs).toLocalDateTime(TimeZone.currentSystemDefault())
         data[0] = (clock.year - 2000).toByte()
         data[1] = clock.month.number.toByte()
         data[2] = clock.day.toByte()
@@ -433,6 +449,9 @@ class EquilPumpSide(
         }
         return data
     }
+
+    /** The phone clock. The pump clock is this and [EquilPumpState.clockOffsetMs]. */
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
 
     companion object {
 
@@ -461,10 +480,5 @@ class EquilPumpSide(
         private const val REAL_ANSWER_MS = 100L
         private const val REAL_PACKET_GAP_MS = 40L
         private const val FAST_ANSWER_MS = 5L
-
-        /** The pump's own times: the idle close and the advertisements. One daemon thread for all, so a test never waits for it. */
-        val timer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
-            Thread(runnable, "EquilEmulatorPumpTimer").apply { isDaemon = true }
-        }
     }
 }

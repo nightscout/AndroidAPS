@@ -438,6 +438,9 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
   `SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { /* log */ }`, with `delay` and `ensureActive()`.
   Keep the handler: an uncaught exception there fails the next `runTest` of the module, not the test that caused it.
   A test's "wait for the threads" becomes `runBlocking { withTimeoutOrNull(ms) { job.children.toList().joinAll() } }`.
+- A `ScheduledExecutorService` timer becomes a job, `launch { delay(ms); ... }`, kept in a variable and cancelled with
+  `cancel()`. Put it on a scope of its own, not in the job that the tests wait for: else each wait lasts until the
+  timer ends (`EquilPumpSide.armIdleClose`, 9.5 s).
 - `Object.wait`/`notifyAll` on a counter becomes a `MutableStateFlow` and, in a suspend function,
   `withTimeoutOrNull(ms) { flow.first { it == 0 } }`. A callback that waited this way becomes a `suspend` function type;
   a lambda given to it needs no change.

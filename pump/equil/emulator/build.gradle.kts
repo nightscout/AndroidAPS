@@ -1,9 +1,11 @@
 plugins {
     id("kmp-android-library")
+    // The emulated pump is saved for a test that kills the app.
+    id("kotlinx-serialization")
 }
 
 // The emulated Equil: the protocol answered as a real pump does, and its radio on the Bluetooth v2
-// EmulatedBleCentral. The code is in androidMain until it moves to commonMain.
+// EmulatedBleCentral. On every platform, so the driver can be run without a pump on iOS too.
 kotlin {
     android {
         namespace = "app.aaps.pump.equil.emulator"
@@ -11,7 +13,7 @@ kotlin {
         withHostTest { }
     }
     sourceSets {
-        androidMain {
+        commonMain {
             dependencies {
                 implementation(project(":core:interfaces"))
                 implementation(project(":pump:equil:protocol"))

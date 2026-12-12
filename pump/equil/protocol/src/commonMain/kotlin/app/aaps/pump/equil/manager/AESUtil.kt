@@ -15,14 +15,17 @@ object AESUtil {
 
     private const val TAG_BYTES = 16
 
-    private val sha256 by lazy { CryptographyProvider.Default.get(SHA256).hasher() }
+    private val sha256Hasher by lazy { CryptographyProvider.Default.get(SHA256).hasher() }
     private val aesKeyDecoder by lazy { CryptographyProvider.Default.get(AES.GCM).keyDecoder() }
 
     private fun generateAESKeyFromPassword(password: String): ByteArray =
-        sha256.hashBlocking(password.encodeToByteArray()).copyOfRange(2, 18)
+        sha256(password.encodeToByteArray()).copyOfRange(2, 18)
 
     fun getEquilPassWord(password: String): ByteArray =
         Utils.concat(generateAESKeyFromPassword("Equil"), generateAESKeyFromPassword(password))
+
+    /** SHA-256 of [data]. The pairing key of a pump is the SHA-256 of its serial. */
+    fun sha256(data: ByteArray): ByteArray = sha256Hasher.hashBlocking(data)
 
     fun generateRandomIV(length: Int): ByteArray = CryptographyRandom.nextBytes(length)
 

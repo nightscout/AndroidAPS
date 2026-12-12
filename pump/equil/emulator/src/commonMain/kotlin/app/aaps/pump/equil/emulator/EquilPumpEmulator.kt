@@ -1,5 +1,7 @@
 package app.aaps.pump.equil.emulator
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -14,13 +16,12 @@ import app.aaps.pump.equil.manager.Utils
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.security.MessageDigest
-import java.util.Calendar
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Emulates the Equil pump's command processing.
@@ -58,11 +59,22 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * reservoir. It gets its serial the first time it advertises (`EquilPumpSide.advertisedName`).
      */
     fun replaceWithNewPod() {
-        state = EquilPumpState()
-        lostCommands.clear()
-        lostAnswers.clear()
+        stateLock.withLock { state = EquilPumpState() }
+        faultLock.withLock {
+            lostCommands.clear()
+            lostAnswers.clear()
+        }
         reset()
     }
+
+    /**
+     * Guards [state]. A lock of its own, because [replaceWithNewPod] replaces the state object: a lock on that object
+     * would let a second thread in on the new one.
+     */
+    private val stateLock = AapsLock()
+
+    /** Guards the lost commands and the lost answers. */
+    private val faultLock = AapsLock()
 
     private var phase = Phase.AWAITING_INITIAL
     private var reqIndex = 10
@@ -128,9 +140,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      */
     fun processPairInitial(model: EquilCmdModel, serialNumberHex: String): EquilCmdModel {
         aapsLogger?.debug(LTag.PUMPEMULATOR, "Emulator: processPairInitial sn='${state.serialNumber}'")
-        val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(Utils.hexStringToBytes(serialNumberHex))
-        val snKey = digest.digest()
+        val snKey = AESUtil.sha256(Utils.hexStringToBytes(serialNumberHex))
 
         // Decrypt to extract randomPassword
         val contentHex: String
@@ -198,14 +208,14 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
             return null
         }
         val contentBytes = Utils.hexStringToBytes(contentHex)
-        val cmdType = if (contentBytes.size >= 6) "%02X,%02X".format(contentBytes[4], contentBytes[5]) else "??"
+        val cmdType = if (contentBytes.size >= 6) "${Utils.bytesToHex(contentBytes.copyOfRange(4, 5))},${Utils.bytesToHex(contentBytes.copyOfRange(5, 6))}" else "??"
         val command = commandOf(contentBytes)
         if (take(lostCommands, command)) {
             // The pump never got it: it does nothing and sends nothing. The next command starts a new exchange.
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Emulator: $command lost before the pump")
             return null
         }
-        synchronized(state) { state.commands++ }
+        stateLock.withLock { state.commands++ }
         val responseData = processCommand(contentBytes, incomingPort)
         lastCommandResponse = responseData
         aapsLogger?.debug(LTag.PUMPEMULATOR, "Emulator: handleCommandData cmd=$cmdType responseSize=${responseData.size} response=${Utils.bytesToHex(responseData)}")
@@ -373,7 +383,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
         // Seen on a real pump (2026-11-08): its activation logged (4,7,0) "prime" with rate 0. UNVERIFIED: that it is
         // written when the fill reaches the piston. Without it a new emulated pump had an empty log, which advertises
         // index 0, and a driver cannot learn anything from that.
-        if (awaitingPrime && resistance >= PISTON_REACHED) synchronized(state) {
+        if (awaitingPrime && resistance >= PISTON_REACHED) stateLock.withLock {
             awaitingPrime = false
             log(TYPE_PRIME, rate = 0)
         }
@@ -405,7 +415,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
         // CmdHistoryGet asks for one entry by its index: [index(4)][0x02,0x01][history index(4)].
         val requested = if (data.size >= 10) getInt(data, 6) else state.historyIndex
-        val event = synchronized(state) {
+        val event = stateLock.withLock {
             state.historyEvents.lastOrNull { it.index == requested } ?: state.historyEvents.lastOrNull() ?: HistoryEvent.now(state.historyIndex, 0)
         }
 
@@ -437,7 +447,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     // --- SET handlers ---
 
     private fun processTempBasalSet(data: ByteArray): ByteArray {
-        if (data.size >= 14) synchronized(state) {
+        if (data.size >= 14) stateLock.withLock {
             val step = getInt(data, 6)
             val seconds = getInt(data, 10)
             if (step > 0 && refusesTempBasal(step)) return refusedResponse()
@@ -462,7 +472,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
                 state.tempBasalStep = step
                 state.tempBasalDuration = seconds
                 state.isTempBasalRunning = true
-                state.tempBasalStartTime = System.currentTimeMillis()
+                state.tempBasalStartTime = now()
             }
             if (!zeroEnds && !zeroStarts) logRateChange(before)
         }
@@ -486,15 +496,15 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
             if (field1 != 0 || field2 != 0) {
                 // CmdLargeBasalSet (bolus)
-                if (synchronized(state) { refusesBolus(field1) }) return refusedResponse()
+                if (stateLock.withLock { refusesBolus(field1) }) return refusedResponse()
                 state.lastBolusStep = field1
                 state.lastBolusStepTime = field2
-                state.lastBolusTime = System.currentTimeMillis()
+                state.lastBolusTime = now()
                 startBolus(steps = field1, seconds = field2)
             } else if (field3 != 0 || field4 != 0) {
                 // CmdExtendedBolusSet. Seen on a real pump (2026-11-10): a status entry with the speed of the extended bolus
                 // as largeRate (160 for 0.5 U in 30 min).
-                synchronized(state) {
+                stateLock.withLock {
                     state.extendedBolusStep = field3
                     state.extendedBolusDuration = field4
                     state.isExtendedBolusRunning = field3 > 0
@@ -505,7 +515,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
                 // real pump ends both. Seen on a real pump (2026-11-10): the cancel of an extended bolus logs a status entry
                 // with largeRate 0.
                 stopBolus()
-                synchronized(state) {
+                stateLock.withLock {
                     val wasExtended = state.isExtendedBolusRunning
                     state.extendedBolusStep = 0
                     state.extendedBolusDuration = 0
@@ -522,22 +532,22 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * the basal, which goes on during the bolus, as rate. The history screen of the driver reads a bolus from it.
      * UNVERIFIED: a bolus sent while one runs. The emulator ends the first one where it is.
      */
-    private fun startBolus(steps: Int, seconds: Int) = synchronized(state) {
+    private fun startBolus(steps: Int, seconds: Int) = stateLock.withLock {
         stopBolus()
         // #5142: 30 U/min ended at once in "abnormal infusion stopped" (real records 1741-1743), 12 U/min worked.
         // UNVERIFIED: where between the two the limit is. The driver promises never to go faster than 12 U/min.
         if (steps / BOLUS_STEPS_PER_UNIT / seconds.coerceAtLeast(1) * 60 > MAX_UNITS_PER_MINUTE + LIMIT_ROUNDING) {
             stopDelivery { log(TYPE_POWER_EVENT, LEVEL_ALARM, port = HistoryEvent.PORT_POWER) }
-            return@synchronized
+            return@withLock
         }
-        state.runningBolus = RunningBolus(startedAt = System.currentTimeMillis(), steps = steps, durationMs = seconds * 1000L)
+        state.runningBolus = RunningBolus(startedAt = now(), steps = steps, durationMs = seconds * 1000L)
         log(TYPE_STATUS, largeRate = bolusSpeed(steps, seconds))
     }
 
     /** The bolus ends with what it gave until now. */
-    private fun stopBolus() = synchronized(state) {
+    private fun stopBolus() = stateLock.withLock {
         settle()
-        finishBolus(System.currentTimeMillis())
+        finishBolus(now())
     }
 
     private fun processBasalSet(data: ByteArray): ByteArray {
@@ -581,7 +591,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * rate it runs again, and that is the temp basal of before the suspend (#3830).
      * UNVERIFIED: whether the time of the temp basal goes on during the suspend. The emulator lets it go on.
      */
-    private fun setRunningMode(mode: Int) = synchronized(state) {
+    private fun setRunningMode(mode: Int) = stateLock.withLock {
         settle()
         val before = basalSpeed()
         val wasRunning = state.runningMode == RUNNING_MODE_RUNNING
@@ -595,7 +605,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * Seen on a real pump (2026-12-12, firmware 5.4): a temp basal that ran before the detach was gone after the new
      * pairing. UNVERIFIED: that the detach ends it and not the pairing, and which entries the pump logs.
      */
-    private fun processDetach(): ByteArray = synchronized(state) {
+    private fun processDetach(): ByteArray = stateLock.withLock {
         stopDelivery {}
         indexedResponse()
     }
@@ -611,7 +621,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
             val ldt = LocalDateTime(year, month, day, hour, minute, second)
             state.pumpTimeMillis = ldt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
             // From now on the pump logs its entries in the time it was given.
-            synchronized(state) { state.clockOffsetMs = state.pumpTimeMillis - System.currentTimeMillis() }
+            stateLock.withLock { state.clockOffsetMs = state.pumpTimeMillis - now() }
         }
     }
 
@@ -670,13 +680,13 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
     private fun putIndex(array: ByteArray) {
         val indexBytes = Utils.intToBytes(reqIndex)
-        System.arraycopy(indexBytes, 0, array, 0, 4)
+        indexBytes.copyInto(array, 0)
         reqIndex++
     }
 
     private fun putInt(array: ByteArray, offset: Int, value: Int) {
         val bytes = Utils.intToBytes(value)
-        System.arraycopy(bytes, 0, array, offset, 4)
+        bytes.copyInto(array, offset)
     }
 
     private fun getInt(data: ByteArray, offset: Int): Int =
@@ -685,14 +695,14 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     // --- Test hooks, see EquilEmulatorPeripheral ---
 
     /** The next [command] never reaches the pump. */
-    fun loseCommand(command: EmulatedCommand): Boolean = synchronized(lostCommands) { lostCommands.add(command) }
+    fun loseCommand(command: EmulatedCommand): Boolean = faultLock.withLock { lostCommands.add(command) }
 
     /** The pump runs the next [command], and its answer is lost. */
-    fun loseAnswer(command: EmulatedCommand): Boolean = synchronized(lostAnswers) { lostAnswers.add(command) }
+    fun loseAnswer(command: EmulatedCommand): Boolean = faultLock.withLock { lostAnswers.add(command) }
 
     /** Only the first fault can fire, so faults fire in the order the test set them. */
     private fun take(list: MutableList<EmulatedCommand>, command: EmulatedCommand?): Boolean =
-        command != null && synchronized(list) { list.firstOrNull() == command && list.removeAt(0) == command }
+        command != null && faultLock.withLock { list.firstOrNull() == command && list.removeAt(0) == command }
 
     /** What the pump does for [data], by its type and fields. Null for a command no hook names. */
     private fun commandOf(data: ByteArray): EmulatedCommand? {
@@ -720,7 +730,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     }
 
     /** What the pump holds now. @param linkUp a phone is connected, which only the transport knows */
-    fun snapshot(linkUp: Boolean): EmulatedPumpState = synchronized(state) {
+    fun snapshot(linkUp: Boolean): EmulatedPumpState = stateLock.withLock {
         // It also ends a temp basal whose time is over.
         settle()
         EmulatedPumpState(
@@ -743,13 +753,13 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     }
 
     /** All the pump holds, with the bolus it gives, for a test that kills the app. Read back with [restore]. */
-    fun saveState(): ByteArray = synchronized(state) {
+    fun saveState(): ByteArray = stateLock.withLock {
         settle()
-        ByteArrayOutputStream().also { bytes -> ObjectOutputStream(bytes).use { it.writeObject(state) } }.toByteArray()
+        Json.encodeToString(EquilPumpState.serializer(), state).encodeToByteArray()
     }
 
     /** The newest log entry, or null, and the basal speed now: what the pump advertises. */
-    fun advertised(): Pair<HistoryEvent?, Int> = synchronized(state) {
+    fun advertised(): Pair<HistoryEvent?, Int> = stateLock.withLock {
         settle()
         state.historyEvents.lastOrNull() to basalSpeed()
     }
@@ -758,7 +768,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * The pump reports [alarm] now, with the log entries a real pump writes for it, as in the real records in
      * `EquilManagerTest` of the driver. False for an alarm this pump has not.
      */
-    fun raise(alarm: EmulatedAlarm): Boolean = synchronized(state) {
+    fun raise(alarm: EmulatedAlarm): Boolean = stateLock.withLock {
         settle()
         when (alarm) {
             EmulatedAlarm.LOW_RESERVOIR    -> log(TYPE_RESERVOIR, LEVEL_WARNING)
@@ -768,9 +778,9 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
                 stopDelivery { log(TYPE_RESERVOIR, LEVEL_ALARM) }
             }
 
-            EmulatedAlarm.OCCLUSION        -> blockage(System.currentTimeMillis())
+            EmulatedAlarm.OCCLUSION        -> blockage(now())
             EmulatedAlarm.LOW_BATTERY      -> log(TYPE_BATTERY, LEVEL_WARNING, port = HistoryEvent.PORT_POWER)
-            EmulatedAlarm.STOPPED_TOO_LONG -> return@synchronized false
+            EmulatedAlarm.STOPPED_TOO_LONG -> return@withLock false
         }
         true
     }
@@ -779,8 +789,8 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * Brings the pump up to now: the bolus steps due by now are given, and a bolus or a temp basal whose time is over
      * ends, with its log entry at that time. The pump clock is the phone clock, so this is all the pump needs.
      */
-    private fun settle() = synchronized(state) {
-        val now = System.currentTimeMillis()
+    private fun settle() = stateLock.withLock {
+        val now = now()
         // The time since the last look: the basal used insulin, and the pump used battery.
         val since = state.lastSettleAt
         state.lastSettleAt = now
@@ -839,12 +849,12 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * Sets the battery, with the entries a real pump writes. UNVERIFIED: the level of the low battery warning (5,0,1).
      * At 0 the real records 1561-1564: battery empty, the temp basal ends, a status with rate 0, rewind; delivery stops.
      */
-    fun setBattery(percent: Int) = synchronized(state) {
+    fun setBattery(percent: Int) = stateLock.withLock {
         val before = state.battery
         state.battery = percent.coerceIn(0, 100)
         if (before > BATTERY_LOW_PERCENT && state.battery <= BATTERY_LOW_PERCENT && state.battery > 0) log(TYPE_BATTERY, LEVEL_WARNING, port = HistoryEvent.PORT_POWER)
         if (before > 0 && state.battery == 0) {
-            finishBolus(System.currentTimeMillis(), logEnd = false)
+            finishBolus(now(), logEnd = false)
             log(TYPE_BATTERY, LEVEL_ALARM, port = HistoryEvent.PORT_POWER)
             if (state.isTempBasalRunning) {
                 log(TYPE_TEMP_BASAL_END)
@@ -857,7 +867,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     }
 
     /** The pump clock goes [offsetMs] further off the phone clock, as a clock that drifted or was not set. */
-    fun shiftClock(offsetMs: Long): Boolean = synchronized(state) {
+    fun shiftClock(offsetMs: Long): Boolean = stateLock.withLock {
         state.clockOffsetMs += offsetMs
         true
     }
@@ -881,7 +891,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
     /** All delivery stops now: the bolus and the temp basal end, the pump logs [event], rewinds and stops. */
     private fun stopDelivery(event: () -> Unit) {
-        finishBolus(System.currentTimeMillis(), logEnd = false)
+        finishBolus(now(), logEnd = false)
         if (state.isTempBasalRunning) {
             log(TYPE_TEMP_BASAL_END)
             clearTempBasal()
@@ -906,7 +916,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     private fun log(
         type: Int, level: Int = 0, port: Int = HistoryEvent.PORT_STATUS,
         largeRate: Int = if (type == TYPE_STATUS && port == HistoryEvent.PORT_STATUS) runningBolusSpeed() else 0,
-        at: Long = System.currentTimeMillis(), rate: Int = basalSpeed(at)
+        at: Long = now(), rate: Int = basalSpeed(at)
     ) {
         state.historyIndex++
         state.historyEvents.add(
@@ -922,15 +932,15 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      * Seen on a real pump (2026-11-08): a status entry is written when the basal changes, with the new rate. A temp basal
      * at the rate of the base basal writes none.
      */
-    private fun logRateChange(before: Int, at: Long = System.currentTimeMillis()) {
+    private fun logRateChange(before: Int, at: Long = now()) {
         if (basalSpeed(at) != before) log(TYPE_STATUS, at = at)
     }
 
     /** The basal the pump gives at [at], in steps of 0.00625 U/h, as the log and the advertisement show it. */
-    private fun basalSpeed(at: Long = System.currentTimeMillis()): Int = when {
+    private fun basalSpeed(at: Long = now()): Int = when {
         state.runningMode != RUNNING_MODE_RUNNING           -> 0
         state.isTempBasalRunning && at < tempBasalEnd()     -> (state.tempBasalStep / TEMP_BASAL_STEPS_PER_UNIT / SPEED_UNITS_PER_STEP).roundToInt()
-        else                                                -> state.basalRates[Calendar.getInstance().apply { timeInMillis = at }.get(Calendar.HOUR_OF_DAY)]
+        else                                                -> state.basalRates[Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.currentSystemDefault()).hour]
     }
 
     /** UNVERIFIED: that a status entry during an extended bolus, for a basal change, has its speed too. */
@@ -943,6 +953,9 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      */
     private fun bolusSpeed(steps: Int, seconds: Int): Int =
         (steps / BOLUS_STEPS_PER_UNIT / seconds.coerceAtLeast(1) * 3600 / SPEED_UNITS_PER_STEP).roundToInt() and 0xFFFF
+
+    /** The phone clock, which is also the pump clock. */
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
 
     companion object {
 
@@ -1009,6 +1022,6 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
         /** The pump of [saveState], in a new process. */
         fun restore(saved: ByteArray, aapsLogger: AAPSLogger? = null): EquilPumpEmulator =
-            EquilPumpEmulator(ObjectInputStream(ByteArrayInputStream(saved)).use { it.readObject() } as EquilPumpState, aapsLogger)
+            EquilPumpEmulator(Json.decodeFromString(EquilPumpState.serializer(), saved.decodeToString()), aapsLogger)
     }
 }
