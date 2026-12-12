@@ -10,7 +10,6 @@ import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
-import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 class CmdPair(
@@ -71,8 +70,7 @@ class CmdPair(
                 return null
             }
             val flag = isEnd(code)
-            val buffer = ByteBuffer.wrap(data)
-            response!!.add(buffer)
+            response!!.add(data)
             if (!flag) {
                 return null
             }
@@ -91,8 +89,7 @@ class CmdPair(
             return null
         }
         val flag = isEnd(code)
-        val buffer = ByteBuffer.wrap(data)
-        response!!.add(buffer)
+        response!!.add(data)
         if (!flag) {
             return null
         }

@@ -1,21 +1,13 @@
 package app.aaps.pump.equil.manager
 
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.security.SecureRandom
-import java.util.Locale
+import dev.whyoleg.cryptography.random.CryptographyRandom
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
 object Utils {
 
-    fun generateRandomPassword(length: Int): ByteArray {
-        val secureRandom = SecureRandom()
-        val password = ByteArray(length)
-        secureRandom.nextBytes(password)
-        return password
-    }
+    fun generateRandomPassword(length: Int): ByteArray = CryptographyRandom.nextBytes(length)
 
     fun bytesToInt(highByte: Byte, lowByte: Byte): Int {
         val highValue = (highByte.toInt() and 0xFF) shl 8
@@ -27,10 +19,26 @@ object Utils {
         return value
     }
 
-    fun internalDecodeSpeedToUH(i: Int): Float = BigDecimal(i).multiply(BigDecimal("0.00625")).toFloat()
-    fun internalDecodeSpeedToUH2(i: Int): BigDecimal = BigDecimal(i).multiply(BigDecimal("0.00625"))
-    fun decodeSpeedToUH(i: Int): Float = BigDecimal(i).multiply(BigDecimal("0.00625")).toFloat()
-    fun decodeSpeedToUS(i: Int): Double = internalDecodeSpeedToUH2(i).divide(BigDecimal("3600"), 10, RoundingMode.DOWN).toDouble()
+    fun internalDecodeSpeedToUH(i: Int): Float = decodeSpeedToUH(i)
+
+    /**
+     * Pump steps of 0.00625 U (1/160 U) to U/h, as the nearest Float. Both numbers of the division are exact in Float
+     * for a step count under 2^24, and a Float division rounds to the nearest, so this is the exact value rounded once.
+     */
+    fun decodeSpeedToUH(i: Int): Float = i.toFloat() / 160f
+
+    /**
+     * Pump steps per hour to U/s, cut (towards zero) to 10 decimals. Steps per hour / 576000 is U/s. The cut is done on
+     * whole numbers of 1e-10 U/s, in two parts so that no Int overflows a Long. The count is under 2^53, so the Double
+     * division rounds the exact value once.
+     */
+    fun decodeSpeedToUS(i: Int): Double {
+        val whole = i / STEP_HOURS_PER_UNIT_SECOND
+        val rest = i % STEP_HOURS_PER_UNIT_SECOND
+        val tenBillionths = whole * TEN_BILLION + rest * TEN_BILLION / STEP_HOURS_PER_UNIT_SECOND
+        return tenBillionths.toDouble() / 1e10
+    }
+
     /**
      * A rate in pump steps of 0.00625 U, as [unitsToSteps]. It was cut: 0.6 U/h at 150 % is 0.8999999999999999 in Double,
      * half of it for a half hour gave 71 steps in place of 72, so the pump ran 0.8875 U/h. The pump limits of
@@ -51,13 +59,9 @@ object Utils {
     }
 
     private const val STEPS_PER_UNIT = 160.0
+    private const val STEP_HOURS_PER_UNIT_SECOND = 576_000L
+    private const val TEN_BILLION = 10_000_000_000L
     private const val ON_GRID = 1e-9
-
-    fun decodeSpeedToUHT(i: Double): Double {
-        val a = BigDecimal(i.toString())
-        val b = BigDecimal("0.00625")
-        return a.divide(b).toDouble()
-    }
 
     fun basalToByteArray(v: Double): ByteArray {
         val value = decodeSpeedToUH(v)
@@ -80,7 +84,7 @@ object Utils {
     }
 
     fun hexStringToBytes(hex: String): ByteArray {
-        val hexString = hex.uppercase(Locale.getDefault())
+        val hexString = hex.uppercase()
         val length = hexString.length / 2
         val hexChars = hexString.toCharArray()
         val d = ByteArray(length)
@@ -99,7 +103,7 @@ object Utils {
         val result = ByteArray(length)
         var pos = 0
         for (array in arrays) {
-            System.arraycopy(array, 0, result, pos, array.size)
+            array.copyInto(result, pos)
             pos += array.size
         }
         return result
@@ -147,7 +151,7 @@ object Utils {
             hexChars[j * 2] = hexArray[v ushr 4]
             hexChars[j * 2 + 1] = hexArray[v and 0x0F]
         }
-        return String(hexChars)
+        return hexChars.concatToString()
     }
 
     fun bytesToHex(bytes: ByteArray?): String {
@@ -158,6 +162,6 @@ object Utils {
             hexChars[j * 2] = hexArray[v ushr 4]
             hexChars[j * 2 + 1] = hexArray[v and 0x0F]
         }
-        return String(hexChars)
+        return hexChars.concatToString()
     }
 }

@@ -4,7 +4,7 @@ plugins {
 
 // The Equil wire protocol: packet framing, the 0.00625 U/step encoding, CRC and AES pairing crypto.
 // No Android and no driver internals, so both the real driver and the emulator use it, and neither depends on the
-// other. The code is in androidMain until it moves to commonMain.
+// other. All of it is shared code.
 kotlin {
     android {
         namespace = "app.aaps.pump.equil.protocol"
@@ -12,6 +12,19 @@ kotlin {
         withHostTest { }
     }
     sourceSets {
+        commonMain {
+            dependencies {
+                // AES-256-GCM, SHA-256 and the random IV and keys, on every platform.
+                implementation(libs.cryptography.core)
+                implementation(libs.cryptography.provider.optimal)
+            }
+        }
+        // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator.
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         // Written by hand: test-module-dependencies applies com.android.library, so this module cannot use it.
         getByName("androidHostTest") {
             dependencies {

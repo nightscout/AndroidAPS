@@ -31,8 +31,7 @@ class CmdBasalSet(
             val bs = Utils.basalToByteArray(value)
             aapsLogger.debug(
                 LTag.PUMPCOMM,
-                (i.toString() + "==CmdBasalSet==" + value + "====" + rate + "===" + Utils.decodeSpeedToUH(value) + "==="
-                    + Utils.decodeSpeedToUHT(value))
+                (i.toString() + "==CmdBasalSet==" + value + "====" + rate + "===" + Utils.decodeSpeedToUH(value))
             )
             list.add(bs[1])
             list.add(bs[0])

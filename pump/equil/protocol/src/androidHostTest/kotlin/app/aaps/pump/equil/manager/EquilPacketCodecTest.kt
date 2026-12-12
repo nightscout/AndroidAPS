@@ -111,7 +111,7 @@ class EquilPacketCodecTest {
         // Add a packet with offset 0
         val first = ByteArray(16)
         first[3] = 0x00  // offset 0
-        response.add(java.nio.ByteBuffer.wrap(first))
+        response.add(first)
 
         // Try to add another packet with the same offset
         val data = ByteArray(16)
@@ -125,7 +125,7 @@ class EquilPacketCodecTest {
         val response = EquilResponse(0L)
         val first = ByteArray(16)
         first[3] = 0x00  // offset 0
-        response.add(java.nio.ByteBuffer.wrap(first))
+        response.add(first)
 
         val data = ByteArray(16)
         data[3] = 0x0A  // offset 10 (different)
@@ -150,18 +150,18 @@ class EquilPacketCodecTest {
 
         // Verify CRC8 on every packet
         for (buf in response.send) {
-            val bytes = buf.array()
+            val bytes = buf
             val expectedCrc = Crc.crc8Maxim(bytes.copyOfRange(0, 5))
             assertEquals(expectedCrc.toByte(), bytes[5], "CRC8 mismatch on packet")
         }
 
         // Last packet should have end bit set
-        val lastPacket = response.send.last().array()
+        val lastPacket = response.send.last()
         assertTrue(EquilPacketCodec.isEnd(lastPacket[4]))
 
         // Non-last packets should not have end bit
         if (response.send.size > 1) {
-            val firstPacket = response.send.first().array()
+            val firstPacket = response.send.first()
             assertFalse(EquilPacketCodec.isEnd(firstPacket[4]))
         }
     }
@@ -197,7 +197,7 @@ class EquilPacketCodecTest {
 
         // All packets should have valid CRC8
         for (buf in response.send) {
-            val bytes = buf.array()
+            val bytes = buf
             val expectedCrc = Crc.crc8Maxim(bytes.copyOfRange(0, 5))
             assertEquals(expectedCrc.toByte(), bytes[5])
         }

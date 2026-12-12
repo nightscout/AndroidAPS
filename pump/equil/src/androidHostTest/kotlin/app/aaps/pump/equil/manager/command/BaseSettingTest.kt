@@ -230,13 +230,13 @@ class BaseSettingTest : TestBaseWithProfile() {
 
         // Every packet must have valid CRC8
         for (buf in response.send) {
-            val bytes = buf.array()
+            val bytes = buf
             val expectedCrc = app.aaps.pump.equil.manager.Crc.crc8Maxim(bytes.copyOfRange(0, 5))
             assertEquals(expectedCrc.toByte(), bytes[5], "CRC8 mismatch on framed packet")
         }
 
         // Last packet must have end bit set
-        val lastBytes = response.send.last.array()
+        val lastBytes = response.send.last()
         assertTrue(EquilPacketCodec.isEnd(lastBytes[4]), "Last packet should have end bit set")
     }
 

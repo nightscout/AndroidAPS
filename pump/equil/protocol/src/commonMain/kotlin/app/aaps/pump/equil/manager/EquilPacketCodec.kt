@@ -1,9 +1,5 @@
 package app.aaps.pump.equil.manager
 
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.nio.ByteBuffer
-
 /**
  * Shared packet framing logic for Equil BLE communication.
  *
@@ -43,10 +39,7 @@ object EquilPacketCodec {
         val equilResponse = EquilResponse(createTime)
         val maxLen = (allByte.size - 8) / 10 + index
         for (i in 0 until maxLen) {
-            var buffer = ByteBuffer.allocate(16)
-            if (i > 0 && lastLen < 10) {
-                buffer = ByteBuffer.allocate(6 + lastLen)
-            }
+            val buffer = PacketWriter(if (i > 0 && lastLen < 10) 6 + lastLen else 16)
             buffer.put(0x00.toByte())
             buffer.put(0x00.toByte())
             if (i == maxLen - 1) {
@@ -58,9 +51,7 @@ object EquilPacketCodec {
                 buffer.put((10 * i).toByte())
                 buffer.put(clearEndBit(reqIndex.toByte()))
             }
-            val crcArray = ByteArray(5)
-            System.arraycopy(buffer.array(), 0, crcArray, 0, 5)
-            buffer.put(Crc.crc8Maxim(crcArray).toByte())
+            buffer.put(Crc.crc8Maxim(buffer.bytes.copyOfRange(0, 5)).toByte())
             if (i == 0) {
                 buffer.put(allByte[byteIndex++])
                 buffer.put(allByte[byteIndex++])
@@ -84,7 +75,7 @@ object EquilPacketCodec {
                 }
             }
             lastLen = allByte.size - byteIndex
-            equilResponse.add(buffer)
+            equilResponse.add(buffer.bytes)
         }
         return equilResponse
     }
@@ -101,12 +92,12 @@ object EquilPacketCodec {
         var index = 0
         for (b in response.send) {
             if (index == 0) {
-                val bs = b.array()
+                val bs = b
                 for (i in bs.size - 4 until bs.size) list.add(bs[i])
                 val codeByte = byteArrayOf(bs[10], bs[11])
                 equilCmdModel.code = Utils.bytesToHex(codeByte)
             } else {
-                val bs = b.array()
+                val bs = b
                 for (i in 6 until bs.size) {
                     list.add(bs[i])
                 }
@@ -127,7 +118,7 @@ object EquilPacketCodec {
      */
     fun validatePacket(data: ByteArray, response: EquilResponse): Boolean {
         if (response.send.isNotEmpty()) {
-            val preData = response.send[response.send.size - 1].array()
+            val preData = response.send[response.send.size - 1]
             val index = data[3].toInt() and 0xff
             val preIndex = preData[3].toInt() and 0xff
             if (index == preIndex) return false
@@ -149,9 +140,14 @@ object EquilPacketCodec {
     /** Extract the 6-bit packet index from the control byte. */
     fun getIndex(b: Byte): Int = b.toInt() and 63
 
-    /** Ceiling integer division. */
-    private fun ceilDiv(a: Int, b: Int): Int {
-        val bg = BigDecimal(a.toDouble() / b)
-        return bg.setScale(0, RoundingMode.UP).toInt()
+    /** Writes bytes one after the other into a packet of a fixed size. A write past its end throws. */
+    private class PacketWriter(size: Int) {
+
+        val bytes = ByteArray(size)
+        private var position = 0
+
+        fun put(b: Byte) {
+            bytes[position++] = b
+        }
     }
 }

@@ -10,6 +10,9 @@ import kotlin.test.assertFailsWith
  * The values were made with Node's crypto (SHA-256, AES-256-GCM), which is not the code under test. The key of the
  * serial `0A0308040808` is also in the log of the emulator, written by the `javax.crypto` code (2026-12-12).
  * The test uses only `kotlin.test`, so it can run on every platform.
+ *
+ * Each encryption has its own IV. AES-GCM must never use one key with one IV twice, and the JVM provider refuses it
+ * ("Cannot reuse iv for GCM encryption"). The driver makes a random IV for each message.
  */
 class EquilCryptoGoldenTest {
 
@@ -35,16 +38,16 @@ class EquilCryptoGoldenTest {
 
     @Test
     fun encryptionOfAPairingMessageGivesTheKnownCiphertextAndTag() {
-        val model = AESUtil.aesEncrypt(Utils.hexStringToBytes(SERIAL_KEY), Utils.hexStringToBytes(PAIR_PLAIN), Utils.hexStringToBytes(IV))
-        assertEquals("0DDDE2ECF6E6679DA106CBE9825D1F3410B4433A02E0DABBBFBA47806DE8AA79", model.ciphertext)
-        assertEquals("6FF04EC66E3201CE95A4EA131D36EA14", model.tag)
+        val model = AESUtil.aesEncrypt(Utils.hexStringToBytes(SERIAL_KEY), Utils.hexStringToBytes(PAIR_PLAIN), Utils.hexStringToBytes("0B0A09080706050403020100"))
+        assertEquals("C7AAE7D567A57D15480B1CB0E825E1EF5EDDDE503C6DD44296C148C998B25E52", model.ciphertext)
+        assertEquals("8D7CDC325B8F4C1E3912E79269F6D0F1", model.tag)
     }
 
     @Test
     fun encryptionOfNothingGivesOnlyTheTag() {
-        val model = AESUtil.aesEncrypt(Utils.hexStringToBytes(SERIAL_KEY), ByteArray(0), Utils.hexStringToBytes(IV))
+        val model = AESUtil.aesEncrypt(Utils.hexStringToBytes(SERIAL_KEY), ByteArray(0), Utils.hexStringToBytes("101112131415161718191A1B"))
         assertEquals("", model.ciphertext)
-        assertEquals("C477E7DA6CD632B30F675059A172ABA5", model.tag)
+        assertEquals("1090360A9025C0F180906241A2F27B0F", model.tag)
     }
 
     @Test

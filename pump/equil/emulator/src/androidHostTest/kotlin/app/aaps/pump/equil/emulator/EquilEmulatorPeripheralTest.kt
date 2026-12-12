@@ -23,7 +23,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import java.nio.ByteBuffer
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -95,7 +94,7 @@ class EquilEmulatorPeripheralTest {
 
         val encrypted = AESUtil.aesEncrypt(state.devicePassword, Utils.concat(Utils.intToBytes(10), ByteArray(8)))
         EquilPacketCodec.buildPackets(encrypted, "0F0F0000", 0, System.currentTimeMillis()).send.forEach {
-            assertThat(link.write(EquilEmulatorPeripheral.UART, it.array(), WriteType.WITH_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+            assertThat(link.write(EquilEmulatorPeripheral.UART, it, WriteType.WITH_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
         }
 
         val answer = mutableListOf<ByteArray>()
@@ -145,7 +144,7 @@ class EquilEmulatorPeripheralTest {
     private suspend fun exchange(link: BleLink, incoming: Channel<ByteArray>, data: ByteArray, password: ByteArray, port: String, index: Int): List<ByteArray> {
         val encrypted = AESUtil.aesEncrypt(password, data)
         EquilPacketCodec.buildPackets(encrypted, port, index, System.currentTimeMillis()).send.forEach {
-            assertThat(link.write(EquilEmulatorPeripheral.UART, it.array(), WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+            assertThat(link.write(EquilEmulatorPeripheral.UART, it, WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
         }
         val answer = mutableListOf<ByteArray>()
         withTimeout(5.seconds) { while (answer.isEmpty() || !EquilPacketCodec.isEnd(answer.last()[4])) answer += incoming.receive() }
@@ -154,7 +153,7 @@ class EquilEmulatorPeripheralTest {
 
     /** The plain answer, decrypted with the session password. */
     private fun plain(answer: List<ByteArray>): ByteArray {
-        val response = EquilResponse(System.currentTimeMillis()).apply { answer.forEach { add(ByteBuffer.wrap(it)) } }
+        val response = EquilResponse(System.currentTimeMillis()).apply { answer.forEach { add(it) } }
         return Utils.hexStringToBytes(AESUtil.decrypt(EquilPacketCodec.parseModel(response), state.sessionPassword))
     }
 

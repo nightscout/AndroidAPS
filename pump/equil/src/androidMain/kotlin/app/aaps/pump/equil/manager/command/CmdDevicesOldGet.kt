@@ -10,7 +10,6 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
-import java.nio.ByteBuffer
 import java.util.Locale
 
 class CmdDevicesOldGet(
@@ -32,22 +31,7 @@ class CmdDevicesOldGet(
         isEnd = false
         response = EquilResponse(createTime)
         val temp = EquilResponse(createTime)
-        val buffer = ByteBuffer.allocate(14)
-        buffer.put(0x00.toByte())
-        buffer.put(0x00.toByte())
-        buffer.put(0x0E.toByte())
-        buffer.put(0x00.toByte())
-        buffer.put(0x80.toByte())
-        buffer.put(0x78.toByte())
-        buffer.put(0x00.toByte())
-        buffer.put(0x00.toByte())
-        buffer.put(0x00.toByte())
-        buffer.put(0x00.toByte())
-        buffer.put(0x01.toByte())
-        buffer.put(0x7B.toByte())
-        buffer.put(0x02.toByte())
-        buffer.put(0x00.toByte())
-        temp.add(buffer)
+        temp.add(byteArrayOf(0x00, 0x00, 0x0E, 0x00, 0x80.toByte(), 0x78, 0x00, 0x00, 0x00, 0x00, 0x01, 0x7B, 0x02, 0x00))
         return temp
     }
 
@@ -78,8 +62,7 @@ class CmdDevicesOldGet(
                 return null
             }
             val flag = isEnd(code)
-            val buffer = ByteBuffer.wrap(data)
-            response!!.add(buffer)
+            response!!.add(data)
             if (!flag) {
                 return null
             }
@@ -98,8 +81,7 @@ class CmdDevicesOldGet(
             return null
         }
         val flag = isEnd(code)
-        val buffer = ByteBuffer.wrap(data)
-        response!!.add(buffer)
+        response!!.add(data)
         if (!flag) {
             return null
         }
@@ -139,13 +121,13 @@ class CmdDevicesOldGet(
         var index = 0
         for (b in response!!.send) {
             if (index == 0) {
-                val bs = b.array()
+                val bs = b
                 val codeByte = byteArrayOf(bs[10], bs[11])
                 list.add(bs[bs.size - 2])
                 list.add(bs[bs.size - 1])
                 equilCmdModel.code = Utils.bytesToHex(codeByte)
             } else {
-                val bs = b.array()
+                val bs = b
                 for (i in 6 until bs.size) {
                     list.add(bs[i])
                 }

@@ -145,7 +145,7 @@ class CmdDevicesOldGetTest : TestBaseWithProfile() {
 
         assertNotNull(response)
         assertEquals(1, response.send.size)
-        assertEquals(14, response.send[0].array().size)
+        assertEquals(14, response.send[0].size)
     }
 
     @Test

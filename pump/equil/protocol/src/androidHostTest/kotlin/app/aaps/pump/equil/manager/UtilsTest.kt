@@ -78,13 +78,6 @@ class UtilsTest : TestBase() {
     }
 
     @Test
-    fun `internalDecodeSpeedToUH2 should return BigDecimal correctly`() {
-        val result = Utils.internalDecodeSpeedToUH2(100)
-        // Use compareTo for BigDecimal comparison (ignores scale differences)
-        assertEquals(0, BigDecimal("0.625").compareTo(result))
-    }
-
-    @Test
     fun `decodeSpeedToUH int should decode speed correctly`() {
         assertEquals(0.00625f, Utils.decodeSpeedToUH(1), 0.00001f)
         assertEquals(1.25f, Utils.decodeSpeedToUH(200), 0.00001f)
@@ -122,12 +115,6 @@ class UtilsTest : TestBase() {
         val encoded = Utils.decodeSpeedToUH(originalRate)
         val decoded = Utils.internalDecodeSpeedToUH(encoded)
         assertEquals(originalRate, decoded.toDouble(), 0.001)
-    }
-
-    @Test
-    fun `decodeSpeedToUHT should return double correctly`() {
-        val result = Utils.decodeSpeedToUHT(1.0)
-        assertEquals(160.0, result, 0.001)
     }
 
     @Test

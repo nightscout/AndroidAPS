@@ -8,7 +8,6 @@ import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.EquilResponse
 import app.aaps.pump.equil.manager.Utils
-import java.nio.ByteBuffer
 
 abstract class BaseSetting(
     createTime: Long,
@@ -54,8 +53,7 @@ abstract class BaseSetting(
                 return null
             }
             val flag = isEnd(code)
-            val buffer = ByteBuffer.wrap(data)
-            response!!.add(buffer)
+            response!!.add(data)
             if (!flag) {
                 return null
             }
@@ -72,8 +70,7 @@ abstract class BaseSetting(
             return null
         }
         val flag = isEnd(code)
-        val buffer = ByteBuffer.wrap(data)
-        response!!.add(buffer)
+        response!!.add(data)
         if (!flag) {
             return null
         }

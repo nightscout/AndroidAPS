@@ -14,7 +14,6 @@ import app.aaps.pump.equil.manager.Utils
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
-import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -237,7 +236,7 @@ class EquilPumpSide(
                 return
             }
 
-            receiveBuffer.add(ByteBuffer.wrap(data.copyOf()))
+            receiveBuffer.add(data.copyOf())
 
             // Check end bit and atomically capture the buffer if message is complete
             if (EquilPacketCodec.isEnd(data[4])) {
@@ -245,12 +244,12 @@ class EquilPumpSide(
                 if (receiveBuffer.send.isNotEmpty()) {
                     var totalPayloadBytes = 0
                     for ((idx, buf) in receiveBuffer.send.withIndex()) {
-                        val bs = buf.array()
+                        val bs = buf
                         totalPayloadBytes += if (idx == 0) maxOf(0, bs.size - 10) else maxOf(0, bs.size - 6)
                     }
                     if (totalPayloadBytes < 28) {
                         isShortMessage = true
-                        isRawCommand = receiveBuffer.send.size == 1 && receiveBuffer.send.first().array().size == 14
+                        isRawCommand = receiveBuffer.send.size == 1 && receiveBuffer.send.first().size == 14
                     } else {
                         capturedMessage = receiveBuffer
                     }
@@ -269,7 +268,7 @@ class EquilPumpSide(
 
         val messageBuffer = capturedMessage ?: return
         try {
-            val firstPacket = messageBuffer.send.first().array()
+            val firstPacket = messageBuffer.send.first()
             if (firstPacket.size < 10) {
                 aapsLogger?.debug(LTag.PUMPEMULATOR, "EquilPumpSide: discarding short first packet (${firstPacket.size} bytes)")
                 return
@@ -338,7 +337,7 @@ class EquilPumpSide(
                     aapsLogger?.debug(LTag.PUMPEMULATOR, "EquilPumpSide: discarding the answer of link $number, its link is gone")
                     return@launchAsync
                 }
-                up.send(buf.array())
+                up.send(buf)
             }
             armIdleClose(number)
         }

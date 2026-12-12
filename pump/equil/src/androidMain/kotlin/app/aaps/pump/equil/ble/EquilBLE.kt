@@ -349,7 +349,7 @@ class EquilBLE(
         aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== ${baseCmd?.isEnd}====")
         baseCmd?.let { baseCmd ->
             equilResponse = baseCmd.getNextEquilResponse()
-            aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== $baseCmd===${equilResponse?.send}")
+            aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== $baseCmd===${equilResponse?.send?.joinToString { Utils.bytesToHex(it) }}")
             if ((equilResponse?.send?.size ?: 0) == 0) {
                 aapsLogger.debug(LTag.PUMPBTCOMM, "equilResponse is null")
                 return
@@ -507,7 +507,7 @@ class EquilBLE(
             val diff = System.currentTimeMillis() - equilResponse.cmdCreateTime
             if (diff < EquilConst.EQUIL_CMD_TIME_OUT) {
                 if (indexData < equilResponse.send.size) {
-                    val data = equilResponse.send[indexData].array()
+                    val data = equilResponse.send[indexData]
                     aapsLogger.debug(LTag.PUMPBTCOMM, "write: ${Utils.bytesToHex(data)}")
                     send(data)
                     indexData++

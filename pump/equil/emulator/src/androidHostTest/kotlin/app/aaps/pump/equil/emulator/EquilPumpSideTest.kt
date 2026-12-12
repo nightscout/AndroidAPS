@@ -38,7 +38,7 @@ class EquilPumpSideTest {
     /** The first request of each command, as the driver sends it: 16-byte packets. */
     private fun initialRequest(): List<ByteArray> {
         val encrypted = AESUtil.aesEncrypt(state.devicePassword, Utils.concat(Utils.intToBytes(10), ByteArray(8)))
-        return EquilPacketCodec.buildPackets(encrypted, "0F0F0000", 0, System.currentTimeMillis()).send.map { it.array() }
+        return EquilPacketCodec.buildPackets(encrypted, "0F0F0000", 0, System.currentTimeMillis()).send.toList()
     }
 
     @Test

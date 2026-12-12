@@ -1,7 +1,5 @@
 package app.aaps.pump.equil.manager
 
-import java.util.Locale
-
 object Crc {
 
     fun crc8Maxim(source: ByteArray): Int {
@@ -47,11 +45,7 @@ object Crc {
             }
             i++
         }
-        var result = Integer.toHexString(crc).uppercase(Locale.getDefault())
-        if (result.length != 4) {
-            val sb = StringBuffer("0000")
-            result = sb.replace(4 - result.length, 4, result).toString()
-        }
-        return Utils.hexStringToBytes(result)
+        // The CRC is 16 bits: four hex digits, zeros in front.
+        return Utils.hexStringToBytes(crc.toString(16).uppercase().padStart(4, '0'))
     }
 }

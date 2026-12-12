@@ -1,14 +1,9 @@
 package app.aaps.pump.equil.manager
 
-import java.nio.ByteBuffer
-import java.util.LinkedList
-
-/**
- *
- */
+/** The BLE packets of one message, in their order. */
 class EquilResponse(val cmdCreateTime: Long) {
 
-    val send: LinkedList<ByteBuffer> = LinkedList<ByteBuffer>()
+    val send: MutableList<ByteArray> = mutableListOf()
     var error_message: String? = null
     var delay: Long = 20
 
@@ -16,8 +11,8 @@ class EquilResponse(val cmdCreateTime: Long) {
         return error_message != null
     }
 
-    fun add(buffer: ByteBuffer) {
-        send.add(buffer)
+    fun add(packet: ByteArray) {
+        send.add(packet)
     }
 
     fun shouldDelay(): Boolean = delay > 0

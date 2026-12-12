@@ -38,7 +38,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.nio.ByteBuffer
 import java.util.Collections
 import kotlin.time.Duration.Companion.seconds
 
@@ -84,7 +83,7 @@ class EquilBLETest : TestBase() {
         @Volatile var failOn: Byte? = null
         @Volatile var slowOn: Byte? = null
 
-        override fun getEquilResponse(): EquilResponse = EquilResponse(createTime).apply { packets.forEach { add(ByteBuffer.wrap(it)) } }
+        override fun getEquilResponse(): EquilResponse = EquilResponse(createTime).apply { packets.forEach { add(it) } }
         override fun getNextEquilResponse(): EquilResponse = getEquilResponse()
         override fun decodeEquilPacket(data: ByteArray): EquilResponse? {
             received += data

@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.nio.ByteBuffer
 
 class EquilResponseTest : TestBase() {
 
@@ -59,7 +58,7 @@ class EquilResponseTest : TestBase() {
 
     @Test
     fun `add should add buffer to send list`() {
-        val buffer = ByteBuffer.allocate(16)
+        val buffer = ByteArray(16)
         equilResponse.add(buffer)
 
         assertEquals(1, equilResponse.send.size)
@@ -68,9 +67,9 @@ class EquilResponseTest : TestBase() {
 
     @Test
     fun `add should maintain order of buffers`() {
-        val buffer1 = ByteBuffer.allocate(16)
-        val buffer2 = ByteBuffer.allocate(32)
-        val buffer3 = ByteBuffer.allocate(8)
+        val buffer1 = ByteArray(16)
+        val buffer2 = ByteArray(32)
+        val buffer3 = ByteArray(8)
 
         equilResponse.add(buffer1)
         equilResponse.add(buffer2)
@@ -85,7 +84,7 @@ class EquilResponseTest : TestBase() {
     @Test
     fun `add should handle multiple buffers`() {
         for (i in 0 until 10) {
-            equilResponse.add(ByteBuffer.allocate(16))
+            equilResponse.add(ByteArray(16))
         }
         assertEquals(10, equilResponse.send.size)
     }
@@ -147,8 +146,8 @@ class EquilResponseTest : TestBase() {
 
     @Test
     fun `send list should support LinkedList operations`() {
-        val buffer1 = ByteBuffer.allocate(16)
-        val buffer2 = ByteBuffer.allocate(32)
+        val buffer1 = ByteArray(16)
+        val buffer2 = ByteArray(32)
 
         equilResponse.send.addFirst(buffer1)
         equilResponse.send.addLast(buffer2)
@@ -160,18 +159,18 @@ class EquilResponseTest : TestBase() {
 
     @Test
     fun `add should work with buffers of different sizes`() {
-        equilResponse.add(ByteBuffer.allocate(8))
-        equilResponse.add(ByteBuffer.allocate(16))
-        equilResponse.add(ByteBuffer.allocate(32))
-        equilResponse.add(ByteBuffer.allocate(64))
+        equilResponse.add(ByteArray(8))
+        equilResponse.add(ByteArray(16))
+        equilResponse.add(ByteArray(32))
+        equilResponse.add(ByteArray(64))
 
         assertEquals(4, equilResponse.send.size)
     }
 
     @Test
     fun `add should work with buffers containing data`() {
-        val buffer = ByteBuffer.allocate(16)
-        buffer.put(byteArrayOf(0x01, 0x02, 0x03, 0x04))
+        val buffer = ByteArray(16)
+        byteArrayOf(0x01, 0x02, 0x03, 0x04).copyInto(buffer)
 
         equilResponse.add(buffer)
 
@@ -186,12 +185,12 @@ class EquilResponseTest : TestBase() {
 
         response1.error_message = "Error 1"
         response1.delay = 10
-        response1.add(ByteBuffer.allocate(16))
+        response1.add(ByteArray(16))
 
         response2.error_message = "Error 2"
         response2.delay = 20
-        response2.add(ByteBuffer.allocate(32))
-        response2.add(ByteBuffer.allocate(64))
+        response2.add(ByteArray(32))
+        response2.add(ByteArray(64))
 
         assertEquals(1000L, response1.cmdCreateTime)
         assertEquals("Error 1", response1.error_message)
