@@ -400,9 +400,6 @@
     <string name="scene_management_desc">创建、编辑和管理情景</string>
     <string name="scene_start_from_template">从模板开始</string>
     <string name="scene_editor_target">目标</string>
-    <string name="scene_editor_tt_preset">临时目标预设</string>
-    <string name="scene_editor_no_tt_presets">未配置任何临时目标预设</string>
-    <string name="scene_editor_select_tt_preset">选择一个预设</string>
     <string name="scene_editor_percentage">百分比</string>
     <string name="scene_editor_profile">配置文件</string>
     <string name="scene_editor_keep_current_profile">-- 保持当前--</string>
