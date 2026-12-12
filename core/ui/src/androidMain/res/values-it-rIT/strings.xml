@@ -272,7 +272,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Basale temporanea: annullamento non riuscito</string>
     <string name="canceling_eb_failed">Bolo esteso: annullamento non riuscito</string>
-    <string name="virtualpump_uploadstatus_title">Carica stato micro su NS o Tidepool</string>
     <string name="iob_label">Insulina attiva (IOB)</string>
     <string name="loopstatus_targets">TARGET:</string>
     <string name="loopstatus_OAPS_result">RISULTATO OAPS:</string>
