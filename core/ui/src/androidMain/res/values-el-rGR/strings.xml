@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Απέτυχε η Ακύρωση Προσωρινού Ρυθμού</string>
     <string name="canceling_eb_failed">Η ακύρωση της εκτεταμένης δόσης bolus απέτυχε</string>
-    <string name="virtualpump_uploadstatus_title">Φόρτωση κατάστασης αντλίας στο NS ή στο Tidepool</string>
     <string name="iob_label">Ενεργή Ινσουλίνη (IOB)</string>
     <string name="loopstatus_targets">ΣΤΟΧΟΙ:</string>
     <string name="loopstatus_OAPS_result">ΑΠΟΤΕΛΕΣΜΑ OAPS:</string>
