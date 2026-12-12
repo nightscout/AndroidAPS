@@ -400,9 +400,6 @@
     <string name="scene_management_desc">Создание, редактирование и управление сценариями</string>
     <string name="scene_start_from_template">Начать с шаблона</string>
     <string name="scene_editor_target">Цель</string>
-    <string name="scene_editor_tt_preset">Предустановка ВЦ</string>
-    <string name="scene_editor_no_tt_presets">Предустановки ВЦ не настроены</string>
-    <string name="scene_editor_select_tt_preset">Выберите предустановку</string>
     <string name="scene_editor_percentage">Процент</string>
     <string name="scene_editor_profile">Профиль</string>
     <string name="scene_editor_keep_current_profile">-- Оставить текущий --</string>
