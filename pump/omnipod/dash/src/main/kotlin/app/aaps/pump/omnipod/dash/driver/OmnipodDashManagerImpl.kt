@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodBleManager
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
@@ -715,7 +716,9 @@ class OmnipodDashManagerImpl(
 
     override fun deactivatePod(): Observable<PodEvent> {
         return Observable.concat(
-            observeConnectToPod,
+            // The command queue does not connect to a pod that does not run, so this is the only connect for a pod
+            // that has stopped. It tries once more, because a first connect fails now and then.
+            observeConnectToPod.retry(1) { it is FailedToConnectException },
             observeSendDeactivateCommand
         ).interceptPodEvents()
     }
