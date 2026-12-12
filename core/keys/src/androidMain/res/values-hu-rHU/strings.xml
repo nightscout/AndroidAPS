@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">Távoli parancsok engedélyezése SMS-ben</string>
     <string name="pref_title_sms_report_pump_unreachable">Nem elérhető pumpa jelzése SMS-ben</string>
     <string name="pref_summary_sms_report_pump_unreachable">SMS-értesítés küldése, ha a pumpa nem érhető el.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">Pumpaállapot feltöltése NS-be</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">NS-riasztások</string>
     <string name="pref_title_ns_notifications_from_announcements">NS-közlemények</string>
