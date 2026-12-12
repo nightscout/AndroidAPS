@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">通过SMS短信允许远程命令</string>
     <string name="pref_title_sms_report_pump_unreachable">通过SMS短信报告泵失联状态</string>
     <string name="pref_summary_sms_report_pump_unreachable">当泵无法连接时，发送短信通知。</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">上传泵状态到 NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">NS 警报</string>
     <string name="pref_title_ns_notifications_from_announcements">NS 通知</string>
