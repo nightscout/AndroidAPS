@@ -488,8 +488,12 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
   there too. Both drivers close the link when they stop (`closeLink`). A new pod has a new address, so a new pairing
   has no old bond of its own to remove. No real pod has accepted a bond yet, so none of this is seen on one.
 - **R10 both ways:** out of range, and the phone's Bluetooth off and on. Dash: both passed (2026-12-08 and
-  2026-12-12). Omnipod 5: both passed (2026-12-11 and 2026-12-12). In each test Bluetooth went off while no link was
-  up; Bluetooth off during an open link is not tested on a real pod.
+  2026-12-12). Omnipod 5: both passed (2026-12-11 and 2026-12-12). In each of those tests Bluetooth went off while no link
+  was up. Bluetooth off during an open link, Omnipod 5, 2026-12-12, the merged build (`98aff1f51d`): passed.
+  Bluetooth went off 1.2 seconds after a status read, while the link was still up; the central ended the link at once
+  ("Bluetooth was switched off"), the connection reported it as lost and the pod state went to disconnected. With
+  Bluetooth on again, the next status read connected in 1 second, and a 0.35 U bolus after it was given (7 pulses).
+  Not tested for Dash yet: its pod is not the active pump now.
 - **A new R15:** the same pump unpaired while a temp basal runs, and paired again. A pod cannot be paired again
   after it is deactivated or discarded, so this is to decide, as R7 and R9. **The R15 of this file is another
   thing** (which commands move the pod's sequence number). It gets another name after nl-ruud's open pull request
