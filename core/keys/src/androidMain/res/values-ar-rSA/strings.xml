@@ -88,8 +88,6 @@
     <string name="pref_title_sms_allow_remote_commands">السماح بالأوامر عن بعد عبر الرسائل القصيرة (SMS)</string>
     <string name="pref_title_sms_report_pump_unreachable">الإبلاغ عن تعذر الوصول إلى المضخة عبر رسالة قصيرة SMS</string>
     <string name="pref_summary_sms_report_pump_unreachable">إرسال إشعار رسالة قصيرة SMS عند تعذر الوصول إلى المضخة.</string>
-    <!-- Virtual pump preferences -->
-    <string name="pref_title_virtual_pump_status_upload">رفع حالة المضخة إلى NS</string>
     <!-- NS Client preferences -->
     <string name="pref_title_ns_notifications_from_alarms">إنذارات NS</string>
     <string name="pref_title_ns_notifications_from_announcements">إعلانات NS</string>
