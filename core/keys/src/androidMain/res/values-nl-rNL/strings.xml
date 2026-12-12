@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Negeer de modus Niet storen</string>
     <string name="pref_summary_alert_override_dnd">Aan: Alarmen klinken ook wanneer de telefoon op stil staat of de modus Niet storen is ingeschakeld. Uit: Alarmen klinken dan niet. Wanneer de modus Niet storen is ingeschakeld, trillen ze alleen.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Upload BG-gegevens naar NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Registreer sensorwissel</string>
     <string name="pref_summary_bg_source_create_sensor_change">Registreer het plaatsen van een nieuwe sensor.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Upload pompstatus naar NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Upload data naar NS</string>
-    <string name="pref_summary_ns_upload_data">Upload behandelingen, tijdelijke basaalstanden en andere gegevens naar Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Ontvang CGM-gegevens van NS</string>
-    <string name="pref_summary_ns_receive_cgm">Accepteer CGM-metingen van Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Ontvang profielgegevens van NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Accepteer profielwijzigingen van Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Ontvang tijdelijke streefdoelen van NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Accepteer wijzigingen in tijdelijke streefdoelen van Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Ontvang profielwisselingen van NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Accepteer profielwissel van Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Ontvang insuline van NS</string>
-    <string name="pref_summary_ns_receive_insulin">Accepteer insulineregistraties van Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Ontvang koolhydraten van NS</string>
-    <string name="pref_summary_ns_receive_carbs">Accepteer koolhydraatregistraties van Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Ontvang behandelgebeurtenissen van NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Accepteer behandelgebeurtenissen van Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Ontvang loopmodus van NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Accepteer wijzigingen in de loopmodus van Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Ontvang TBR/VB van NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Accepteer tijdelijke basaalstanden en verlengde bolussen van Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS-alarmen</string>
     <string name="pref_title_ns_notifications_from_announcements">NS-meldingen</string>
     <string name="pref_title_ns_use_cellular">Gebruik mobiele data</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Maak meldingen aan bij fouten</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Maak meldingen aan voor benodigde koolhydraten</string>
     <string name="pref_title_ns_slow_sync">Langzaam synchroniseren</string>
-    <string name="pref_title_ns_use_ws">Gebruik websockets</string>
-    <string name="pref_summary_ns_use_ws">Gebruik websockets voor real-time communicatie met Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Sta bediening door clients toe</string>
-    <string name="pref_summary_ns_allow_client_control">Laat gekoppelde clientapparaten ondertekende opdrachten (bijvoorbeeld scènes starten of stoppen) verzenden via Nightscout. Dit schakelt ook de beveiligde modus in: wijzigingen die rechtstreeks in Nightscout zijn gemaakt, worden niet meer gebruikt.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Alleen wifi</string>
     <string name="pref_title_openhumans_charging_only">Alleen tijdens opladen</string>

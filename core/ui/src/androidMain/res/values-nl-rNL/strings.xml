@@ -196,6 +196,7 @@
     <string name="notconfigured">Niet ingesteld</string>
     <string name="loop_suspended_by_dst">Loop onderbroken voor zomer/wintertijd (DST)</string>
     <string name="required">nodig</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s benodigd</string>
     <string name="a11y_arrow_triple_down">heel snel dalend</string>
     <string name="a11y_arrow_double_down">snel dalend</string>
     <string name="a11y_arrow_single_down">dalend</string>
@@ -425,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">De master heeft bediening op afstand uitgeschakeld. De scènebesturing wordt hervat zodra dit op de master weer wordt ingeschakeld.</string>
     <string name="master_offline_banner">Het masterapparaat is niet bereikbaar. Bewerken is uitgeschakeld totdat de verbinding is hersteld.</string>
     <string name="master_control_disabled_banner">De master heeft bediening op afstand uitgeschakeld. Bewerken is niet mogelijk totdat deze functie op de master weer is ingeschakeld.</string>
-    <string name="hardened_mode_on">Beveiligde modus ingeschakeld</string>
-    <string name="hardened_mode_title">Beveiligde modus</string>
-    <string name="hardened_mode_info_open">Over de beveiligde modus</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Alleen lezen</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Maaltijden</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Zorgverlener</string>
@@ -437,7 +435,6 @@
     <string name="client_roles_info_open">Over rollen</string>
     <string name="client_roles_info">Elke gekoppelde telefoon heeft een rol. De mastertelefoon controleert deze voor elke opdracht en de gekoppelde telefoon toont alleen wat de rol toestaat. Een nieuwe rol wordt onmiddellijk actief, zonder opnieuw te koppelen.\n\nAlleen lezen: de telefoon blijft gekoppeld, maar toont alleen gegevens.\n\nMaaltijden: bolus, boluswizard, QuickWizard en koolhydraten. De telefoon kan ook een lopende bolus stoppen. Koolhydraten die hier worden ingevoerd, kunnen de loop meer insuline laten toedienen.\n\nVerzorger: alles wat een gebruiker doet in AAPS, zoals tijdelijke streefdoelen, profiel- en insulinewisselingen, loopmodus, tijdelijke basaalstand, verlengde bolus, scènes, CarePortal-gebeurtenissen, kalibraties en het verwijderen van registraties. Deze rol kan geen instellingen of voorinstellingen wijzigen.\n\nBeheerder: alles, inclusief instellingen en voorinstellingen (QuickWizard, voorinstellingen voor tijdelijke streefdoelen, scènes, profielen, automatisering en insuline).</string>
     <string name="client_read_only_banner">Deze telefoon heeft op de master alleen leestoegang.</string>
-    <string name="hardened_mode_info">De master accepteert wijzigingen alleen van gekoppelde clients. Wijzigingen die rechtstreeks in Nightscout worden aangebracht, bijvoorbeeld via de website of andere apps, worden niet overgenomen. Dit geldt voor behandelgegevens, tijdelijke streefdoelen, profielwijzigingen, wijzigingen van de loopmodus en verwijderingen. De instellingen voor het accepteren van gegevens uit Nightscout zijn verborgen zolang de beveiligde modus is ingeschakeld. SMS-opdrachten worden hierdoor niet beïnvloed.\n\nDe master blijft wel alle gegevens naar Nightscout uploaden, inclusief BG-gegevens. Als Nightscout de bron van de BG-gegevens is, blijft de master deze daar ook ophalen.\n\nGebruik ‘Volledige synchronisatie’ in NSClient om de geschiedenis op een nieuwe mastertelefoon te laden. Volledige synchronisatie haalt alle gegevens op die in Nightscout staan, inclusief profielen.\n\nVoor bediening op afstand via clients is een werkende WebSocket-verbinding met Nightscout nodig, zowel op de master als op gekoppelde clients. In de eenvoudige modus wordt de beveiligde modus altijd ingeschakeld. Verlaat de eenvoudige modus en schakel de bediening door clients op de master uit om de beveiligde modus uit te schakelen.</string>
     <string name="scene_lock_reason_master_offline">Master niet verbonden</string>
     <string name="scene_lock_reason_control_disabled">Bediening op afstand uitgeschakeld</string>
     <string name="scene_lock_reason_scene_active">Stop eerst de lopende scène</string>
@@ -591,6 +588,7 @@
     <string name="absolute">Absoluut</string>
     <string name="waitingforpumpresult">Wachtend op resultaat</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB is nu niet toegestaan</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g extra koolhydraten nodig binnen %2$d minuten</string>
     <string name="basalrate">Basaal</string>
@@ -1001,7 +999,7 @@
     <!-- Site Rotation -->
     <string name="select_location">Tik op de plek van aanbrengen</string>
     <!-- About -->
-    <string name="cta_dont_kill_my_app_info">Sluit mijn app niet af?</string>
+    <string name="cta_dont_kill_my_app_info">Don\'t kill my app?</string>
     <string name="fabric_upload_disabled">Upload van crashrapporten is uitgeschakeld!</string>
     <string name="about_link_urls">\n\nDocumentatie:\nhttps://wiki.aaps.app\n\nFacebook:\nhttps://www.facebook.com/groups/AndroidAPSUsers</string>
     <plurals name="days">

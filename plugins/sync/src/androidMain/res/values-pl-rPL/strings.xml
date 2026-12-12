@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autoryzowane telefony opiekuna</string>
     <string name="authorized_clients_add">Dodaj urządzenie opiekuna</string>
-    <string name="authorized_clients_comm_switch_title">Zezwalaj na sterowanie z urządzenia opiekuna</string>
-    <string name="authorized_clients_comm_switch_summary">Pozwól sparowanym klientom wysyłać podpisane polecenia przez Nightscout. Wyłącz, aby zatrzymać komunikację bez usuwania ich.</string>
     <string name="authorized_clients_state_active">Aktywny</string>
     <string name="authorized_clients_state_pending">Oczekujący</string>
     <string name="authorized_clients_last_seen">Ostatnio widziany %1$s</string>
@@ -116,7 +114,6 @@
     <string name="clear_log">Wyczyść log</string>
     <string name="full_sync">Pełna synchronizacja</string>
     <string name="full_sync_comment">Wykonać pełną synchronizację? Może ona potrwać wiele godzin i aż do jej zakończenia nie zobaczysz nowych danych w NS.</string>
-    <string name="ns_sync_options">Synchronizacja</string>
     <string name="ns_alarm_options">Opcje alarmu</string>
     <string name="ns_remote_control_options">Zdalne sterowanie</string>
     <!-- Tidepool -->

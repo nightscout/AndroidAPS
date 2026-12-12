@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Ignorera Stör ej-läge</string>
     <string name="pref_summary_alert_override_dnd">Påslaget: larm låter även när telefonen är Tyst eller Stör Ej. Avslaget: larm låter inte vid de inställningarna. I Stör Ej vibrerar endast telefonen.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Ladda upp BG-data till NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Logga sensorbyte</string>
     <string name="pref_summary_bg_source_create_sensor_change">Skapa sensorbyteshändelse när sensorn sätts in.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Ladda upp pumpstatus till NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Ladda upp data till NS</string>
-    <string name="pref_summary_ns_upload_data">Ladda upp behandlingar, tillfälliga basaldoser och andra data till Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Ta emot CGM-data från NS</string>
-    <string name="pref_summary_ns_receive_cgm">Acceptera blodsockeravläsningar från Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Ta emot profiler från NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Acceptera profiluppdateringar från Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Ta emot tillfälliga målvärden från NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Acceptera förändringar av tillfälliga målvärden från Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Ta emot profilbyten från NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Acceptera profilbyteshändelser från Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Ta emot insulin från NS</string>
-    <string name="pref_summary_ns_receive_insulin">Acceptera insulinbehandlingar från Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Ta emot kolhydrater från NS</string>
-    <string name="pref_summary_ns_receive_carbs">Acceptera kolhydratregistreringar från Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Ta emot loggade behandlingar från NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Acceptera loggade behandlingar från Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Ta emot körläge från NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Acceptera ändringar av körläge (sluten loop, öppen loop, ...) från Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Ta emot TBR/EB från NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Acceptera tillfälliga basalhastigheter och förlängda bolusar från Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS-alarm</string>
     <string name="pref_title_ns_notifications_from_announcements">NS-notiser</string>
     <string name="pref_title_ns_use_cellular">Använd mobildata</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Skapa notiser vid fel</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Skapa notiser vid behov av kolhydrater</string>
     <string name="pref_title_ns_slow_sync">Använd långsam synkronisering</string>
-    <string name="pref_title_ns_use_ws">Använd websockets</string>
-    <string name="pref_summary_ns_use_ws">Använd websockets för realtidskommunikation med Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Tillåt klientstyrning</string>
-    <string name="pref_summary_ns_allow_client_control">Låt parkopplade klientenheter skicka signerade kommandon (t.ex. starta/stoppa scener) över Nightscout. Detta aktiverar också härdat läge: ändringar som görs direkt i Nightscout tas inte längre emot.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Endast WiFi</string>
     <string name="pref_title_openhumans_charging_only">Endast vid laddning</string>

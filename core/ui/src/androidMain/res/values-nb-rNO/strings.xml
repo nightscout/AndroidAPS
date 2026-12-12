@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Loop pauset pga. klokkeomstilling</string>
     <string name="required">nødv</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s kreves</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s senere</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">treg absorpsjon</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">faller svært raskt</string>
     <string name="a11y_arrow_double_down">synker raskt</string>
     <string name="a11y_arrow_single_down">synker</string>
@@ -389,6 +392,8 @@
     <string name="scene_conflict_active_profile">Dette vil erstatte et aktivt profilbytte</string>
     <string name="scene_conflict_active_running_mode">Aktiv kjøremodus vil bli erstattet</string>
     <string name="scene_conflict_active_scene">Aktiv scene «%1$s» vil bli avsluttet først</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scenen «%1$s» kjører. Endre det i scenen, eller avslutt scenen først.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Midlertidig mål ikke satt: scenen «%1$s» kjører</string>
     <string name="scene_action_tt">Midlertidig mål: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profil: %1$d%%</string>
@@ -418,6 +423,17 @@
     <string name="scene_duration_indefinite">Ubestemt (manuell slutt)</string>
     <string name="scene_some_actions_failed">Noen handlinger mislyktes</string>
     <string name="scene_no_active">Ingen aktiv scene</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Slutter</string>
+    <string name="scene_change_no_end">Denne scenen har ingen slutt, så slutten kan ikke flyttes.</string>
+    <string name="scene_change_end_not_later">Den nye slutten må være senere enn nå.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Pågående</string>
+    <string name="scene_ongoing_needs_end">En pågående scene trenger en slutt.</string>
+    <string name="scene_ongoing_other_started">En annen scene ble startet først, så ingenting ble endret.</string>
+    <string name="scene_ongoing_summary">Endre profilprosenten, målet eller SMB for en stund</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Bruk</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Start</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Til du avslutter den</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Ingen</string>
     <string name="scene_some_reverts_failed">Reversering av noen handlinger feilet</string>
     <string name="scene_no_profile_store">Finner ingen profiler</string>
     <string name="scene_no_actions">Scenen har ingen handlinger</string>
@@ -426,9 +442,6 @@
     <string name="scene_lock_banner_control_disabled">Hovedenheten har deaktivert fjernstyring. Scenekontrollene blir tilgjengelige igjen når fjernstyring aktiveres på hovedenheten.</string>
     <string name="master_offline_banner">Hovedenheten kan ikke nås. Redigering er deaktivert til forbindelsen er gjenopprettet.</string>
     <string name="master_control_disabled_banner">Hovedenheten har deaktivert fjernstyring. Redigering er deaktivert til den aktiveres igjen på hovedenheten.</string>
-    <string name="hardened_mode_on">Herdet modus aktivert</string>
-    <string name="hardened_mode_title">Herdet modus</string>
-    <string name="hardened_mode_info_open">Om herdet modus</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Kun lesing</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Måltider</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Omsorgsperson</string>
@@ -438,7 +451,6 @@
     <string name="client_roles_info_open">Om roller</string>
     <string name="client_roles_info">Hver sammenkoblet telefon har en rolle. Hovedenheten kontrollerer rollen for hver kommando, og telefonen viser bare det rollen gir tilgang til. En ny rolle trer i kraft umiddelbart, uten at telefonen må sammenkobles på nytt.\n\nKun lesing: Telefonen forblir sammenkoblet, men viser bare data.\n\nMåltider: Bolus, boluskalkulator, hurtigknapper og karbohydrater. Den kan også stoppe en pågående bolus. Karbohydrater som registreres her, kan føre til at loop gir mer insulin.\n\nOmsorgsperson: Alt en bruker kan gjøre i AAPS, for eksempel sette midlertidige mål, bytte profil og insulin, endre kjøremodus, angi midlertidig basal, forlenget bolus, scener og Helseportal-hendelser, kalibrere og fjerne oppføringer. Rollen gir ikke tilgang til å endre innstillinger eller forhåndsinnstillinger.\n\nAdministrator: Alt, inkludert innstillinger og forhåndsinnstillinger (hurtigknapper, forhåndsinnstillinger for midlertidige mål, scener, profiler, automasjon og insulin).</string>
     <string name="client_read_only_banner">Denne telefonen har rollen Kun lesing på hovedenheten.</string>
-    <string name="hardened_mode_info">Hovedenheten godtar bare endringer fra sammenkoblede klienter. Den godtar ikke behandlinger, midlertidige mål, profilendringer, endringer i kjøremodus eller slettinger som gjøres direkte i Nightscout, for eksempel på nettstedet eller i andre apper. Innstillingene for å godta data fra Nightscout er skjult når herdet modus er aktivert. SMS-kommandoer påvirkes ikke.\n\nHovedenheten laster fortsatt opp alle data til Nightscout, inkludert blodsukkerverdier. Hvis den henter blodsukkerverdier fra Nightscout, fortsetter den å hente dem derfra.\n\nFor å laste inn historikken på en ny hovedenhet bruker du Full synkronisering i NSClient. Full synkronisering henter alt som finnes i Nightscout, inkludert profiler.\n\nFjernstyring fra klienter krever en fungerende WebSocket-forbindelse til Nightscout, både på hovedenheten og på de sammenkoblede klientene. Enkelmodus aktiverer alltid herdet modus. For å deaktivere herdet modus må du avslutte Enkelmodus og slå av klientstyring på hovedenheten.</string>
     <string name="scene_lock_reason_master_offline">Hovedenheten er frakoblet</string>
     <string name="scene_lock_reason_control_disabled">Fjernstyring deaktivert</string>
     <string name="scene_lock_reason_scene_active">Avslutt den aktive scenen først</string>
@@ -447,6 +459,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Avbryt midlertidig mål</string>
     <string name="clientcontrol_action_activate_scene">Aktiver scene %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Avslutt scene</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Endre scene %1$s</string>
     <string name="clientcontrol_action_update_settings">Oppdater innstillinger</string>
     <string name="clientcontrol_action_deliver_bolus">Lever bolus</string>
     <string name="clientcontrol_action_eat_reminder">Endre spisepåminnelse</string>
@@ -705,6 +718,7 @@
     <string name="uel_running_mode_updarted">KJØREMODUS OPPDATERT</string>
     <string name="uel_scene_activated">SCENE AKTIVERT</string>
     <string name="uel_scene_deactivated">SCENE DEAKTIVERT</string>
+    <string name="uel_scene_changed">SCENE ENDRET</string>
     <string name="uel_remote_config_changed">FJERNKONFIGURASJON ENDRET</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Nedre verdi for midlertidig mål</string>

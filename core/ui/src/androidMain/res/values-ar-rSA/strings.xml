@@ -426,9 +426,6 @@
     <string name="scene_lock_banner_control_disabled">قام الجهاز الرئيسي بتعطيل التحكم عن بعد. ستستأنف عناصر التحكم بالمشهد عند تفعيلها من الجهاز الرئيسي.</string>
     <string name="master_offline_banner">تعذر الوصول للجهاز الرئيسي. التعديل معطل حتى استعادة الاتصال.</string>
     <string name="master_control_disabled_banner">قام الجهاز الرئيسي بتعطيل التحكم عن بعد. التعديل معطل حتى يتم تفعيله من جديد في الجهاز الرئيسي.</string>
-    <string name="hardened_mode_on">وضع الحماية المشددة مفعّل</string>
-    <string name="hardened_mode_title">وضع الحماية المشددة</string>
-    <string name="hardened_mode_info_open">حول وضع الحماية المشددة</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">قراءة فقط</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">الوجبات</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">مقدم الرعاية</string>
@@ -438,7 +435,6 @@
     <string name="client_roles_info_open">حول الأدوار</string>
     <string name="client_roles_info">لكل هاتف مقترن دور. يتحقق الهاتف الرئيسي من الدور مع كل أمر، ولا يعرض الهاتف إلا ما يسمح به دوره. يسري الدور الجديد فوراً، دون اقتران مرة أخرى.\n\nقراءة فقط: يبقى الهاتف مقترناً، لكنه يعرض البيانات فقط.\n\nالوجبات: الجرعة، حاسبة الجرعة، المعالج السريع والكربوهيدرات. يمكنه أيضاً إيقاف جرعة قيد الضخ. الكربوهيدرات المدخلة هنا قد تجعل الحلقة تعطي المزيد من الأنسولين.\n\nمقدم الرعاية: كل ما يفعله المستخدم في AAPS، مثل الأهداف المؤقتة، وتبديل الملف الشخصي والأنسولين، ووضع الحلقة، والمعدل القاعدي المؤقت، والجرعة الممتدة، والمشاهد، وأحداث بوابة الرعاية، والمعايرات، وحذف الإدخالات. لا يمكنه تغيير الإعدادات أو الإعدادات المسبقة.\n\nالمسؤول: كل شيء، بما في ذلك الإعدادات والإعدادات المسبقة (المعالج السريع، الإعدادات المسبقة للأهداف المؤقتة، المشاهد، الملفات الشخصية، الأتمتة، الأنسولين).</string>
     <string name="client_read_only_banner">هذا الهاتف في وضع القراءة فقط على الهاتف الرئيسي.</string>
-    <string name="hardened_mode_info">يستقبل الهاتف الرئيسي التغييرات فقط من الأجهزة العميلة المقترنة. ولا يقبل العلاجات، أو الأهداف المؤقتة، أو تغييرات الملف الشخصي، أو تغييرات وضع التشغيل، أو عمليات الحذف التي تتم مباشرةً في Nightscout على سبيل المثال عبر الموقع الإلكتروني أو التطبيقات الأخرى. وتكون إعدادات قبول البيانات من Nightscout مخفية أثناء تفعيل وضع الحماية المشددة. ولا تتأثر أوامر الرسائل القصيرة.\n\nلا يزال الهاتف الرئيسي يقوم برفع كافة البيانات إلى Nightscout، بما في ذلك قراءات سكر الدم. وإذا كان يحصل على قراءات سكر الدم من Nightscout، فسيواصل تلقيها من هناك.\n\nلتحميل السجل على هاتف رئيسي جديد، استخدم \"المزامنة الكاملة\" في NSClient. تأخذ المزامنة الكاملة كل ما يوجد في Nightscout، بما في ذلك الملفات الشخصية.\n\nيتطلب التحكم عن بعد من الأجهزة العميلة اتصال WebSocket فعالاً بـ Nightscout، سواء على الهاتف الرئيسي أو على الأجهزة العميلة المقترنة. يؤدي الوضع المبسط دائمًا إلى تفعيل وضع الحماية المشددة. ولإيقافه، قم بمغادرة الوضع المبسط وقم بإيقاف التحكم من الأجهزة العميلة على الهاتف الرئيسي.</string>
     <string name="scene_lock_reason_master_offline">الجهاز الرئيسي غير متصل</string>
     <string name="scene_lock_reason_control_disabled">التحكم عن بعد معطل</string>
     <string name="scene_lock_reason_scene_active">قم بإنهاء المشهد الحالي أولاً</string>

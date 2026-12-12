@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 veya daha yeni Patch Pompa</string>
+    <string name="equil_pump_description">Equil Patch Pompası</string>
     <!--  start  -->
     <string name="equil_basal_speed">Temel Bazal</string>
     <string name="equil_dressing">Rezervuarı Değiştir</string>
@@ -131,8 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">İletime devam et</string>
     <string name="equil_common_wizard_exit_confirmation_text">Henüz tüm adımları tamamlamadınız. Çıkmak istediğinize emin misiniz?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Çıkış</string>
-    <string name="equil_support_error">Cihaz yazılımı sürümü çok düşük. Desteklenmiyor</string>
-    <string name="equil_password_tips">Equil v5.3 pompasıyla eşleştirme yapmak için isteğe bağlı olarak bir parola belirleyebilirsiniz. Bu parola, ileride eşleştirmeyi kaldırmak için de kullanılacaktır. Bu nedenle lütfen parolayı unutmayın. Parola kuralı: 4 karakter uzunluğunda olmalı ve ABCDEF0123456789 karakterlerinden seçilmelidir.</string>
+    <string name="equil_not_supported">AAPS, bu pompayı veya yazılımını desteklemez</string>
+    <string name="equil_password_tips">Equil pompasıyla eşleştirme yapmak için isteğe bağlı olarak bir parola belirleyebilirsiniz. Bu parola, ileride eşleştirmeyi kaldırmak için de kullanılacaktır. Bu nedenle lütfen parolayı unutmayın. Parola kuralı: 4 karakter uzunluğunda olmalı ve ABCDEF0123456789 karakterlerinden seçilmelidir.</string>
     <string name="equil_set_pair_password">Eşleştirme parolasını belirleyin</string>
     <string name="equil_hint1">Pompayı tabana yerleştirdikten sonra, havanın kalıcı iğneden boşaltılıp boşaltılmayacağını seçin.</string>
     <string name="equil_unbind">Cihaz Eşleşmesini Kaldır</string>

@@ -77,7 +77,7 @@
     <string name="ble_scan_connect_pump_base_first">Verbinde die Pumpenbasis mit einem neuen Patch, um ihn zu aktivieren. Dann wähle ihn von der Liste unten.</string>
     <string name="patch_begin_activation">Kein aktiver Patch. Drücken Sie <b>Weiter</b> um den Aktivierungsprozess zu starten.</string>
     <string name="connect_pump_base">Stelle sicher, dass die Pumpenbasis mit dem Patch verbunden ist, entferne die Restluft und fülle den Patch mit Insulin, dann drücke <b> danach </b>.</string>
-    <string name="note_min_70_units">Hinweis: Für die Aktivierung ist mindestens 70 Einheiten erforderlich.</string>
+    <string name="note_min_70_units">Hinweis: Für die Aktivierung sind mindestens 70 Einheiten erforderlich.</string>
     <string name="reservoir_text_and_level">Reservoir: %.2f IE</string>
     <string name="do_not_attach_to_body">Den Patch noch nicht an den Körper anhängen.</string>
     <string name="half_press_needle">Nadelknopf halb durchdrücken. Drücke dann <b>Weiter</b> um das Füllen zu starten.</string>

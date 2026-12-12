@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">AAPS potrebuje prístup k úložisku a povolenia na to, aby pracovalo správne. Prosím udeľte potrebné povolenia nižšie.</string>
     <string name="setupwizard_pump_riley_link_status">Stav RileyLinku:</string>
     <string name="setupwizard_client_control_title">Ovládanie z klienta</string>
-    <string name="setupwizard_client_control_info">Spárujte klientske zariadenia, aby mohli tomuto hlavnému zariadeniu posielať podpísané príkazy cez Nightscout. Toto je nový odporúčaný spôsob, ako diaľkovo ovládať AAPS.</string>
-    <string name="setupwizard_ns_receive_info">Príjem ošetrení a dát priamo z Nightscoutu (menej bezpečný spôsob) je teraz v predvolenom nastavení vypnutý. Otvorte nastavenie nižšie iba v prípade, že to stále potrebujete. Nevyhnutné, pokiaľ potrebujete zadávať dáta prostredníctvom NS alebo aplikácií tretích strán.</string>
-    <string name="setupwizard_open_ns_receive_settings">Prijímanie dát z Nightscoutu</string>
     <string name="setupwizard_pair_with_master_info">Spárujte tohto klienta s vaším hlavným AAPS telefónom, aby mohol posielať príkazy cez zabezpečené spojenie. Po spárovaní je nastavenie dokončené.</string>
     <string name="setupwizard_setup_from_master_title">Nastavenie z hlavného zariadenia</string>
     <string name="setupwizard_setup_from_master_info">Na hlavnom zariadení otvorte Autorizovaní klienti a pridajte tento telefón pomocou QR kódu. Naskenovanie QR kódu nakonfiguruje Nightscout s vlastným prístupovým tokenom a môže zároveň spárovať telefón. Po naskenovaní je nastavenie dokončené. Ak QR kód nemáte, tento krok preskočte a nakonfigurujte Nightscout manuálne.</string>
     <string name="setupwizard_scan_master_qr">Oskenovať QR kód</string>
-    <string name="setupwizard_pairing_ws_warning">Pre párovanie je nutné pripojenie k Nightscoutu cez WebSocket. Vráťte sa späť k predchádzajúcemu kroku a najskôr ho povoľte.</string>
     <string name="setupwizard_pairing_status_master">Spárovaní klienti: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Zatiaľ nemáte žiadnych spárovaných klientov</string>
     <string name="setupwizard_pairing_status_client_paired">Spárované s hlavným zariadením</string>

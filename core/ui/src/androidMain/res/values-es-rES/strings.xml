@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Lazo suspendido por DST (Horario de verano)</string>
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s necesarios</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s más tarde</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">absorción lenta</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">bajando muy rápido</string>
     <string name="a11y_arrow_double_down">bajando rápido</string>
     <string name="a11y_arrow_single_down">bajando</string>
@@ -389,6 +392,8 @@
     <string name="scene_conflict_active_profile">El cambio de perfil activo será reemplazado</string>
     <string name="scene_conflict_active_running_mode">El modo de funcionamiento activo será reemplazado</string>
     <string name="scene_conflict_active_scene">La escena activa \"%1$s\" finalizará primero</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">La escena \"%1$s\" está en ejecución. Cámbiela en la escena o finalice primero la escena</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Objetivo temporal no establecido: la escena \"%1$s\" está en ejecución</string>
     <string name="scene_action_tt">Objetivo temporal: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Perfil: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Perfil: %1$d%%</string>
@@ -418,6 +423,17 @@
     <string name="scene_duration_indefinite">Indefinido (finalización manual)</string>
     <string name="scene_some_actions_failed">Se produjeron errores en algunas acciones</string>
     <string name="scene_no_active">Sin escena activa</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Finaliza</string>
+    <string name="scene_change_no_end">Esta escena no tiene fin, por lo que no se puede mover su finalización</string>
+    <string name="scene_change_end_not_later">La nueva finalización debe ser posterior a la hora actual</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">En curso</string>
+    <string name="scene_ongoing_needs_end">Una escena en curso necesita una finalización</string>
+    <string name="scene_ongoing_other_started">Se inició otra escena primero, por lo que no se cambió nada</string>
+    <string name="scene_ongoing_summary">Cambie el porcentaje de perfil, el objetivo o SMB temporalmente</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Aplicar</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Iniciar</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Hasta que usted la finalice</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Ninguno</string>
     <string name="scene_some_reverts_failed">Se produjeron errores en algunas acciones de reversión</string>
     <string name="scene_no_profile_store">No hay un almacén de perfiles disponible</string>
     <string name="scene_no_actions">La escena no tiene acciones</string>
@@ -426,9 +442,6 @@
     <string name="scene_lock_banner_control_disabled">El máster ha desactivado el control remoto. Los controles de escena se reanudarán cuando se vuelva a activar en el máster</string>
     <string name="master_offline_banner">Dispositivo máster inaccesible. La edición está desactivada hasta que se restablezca la conexión.</string>
     <string name="master_control_disabled_banner">El máster ha desactivado el control remoto. La edición estará deshabilitada hasta que se vuelva a activar en el máster</string>
-    <string name="hardened_mode_on">Modo reforzado activado</string>
-    <string name="hardened_mode_title">Modo reforzado</string>
-    <string name="hardened_mode_info_open">Acerca del modo reforzado</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Solo lectura</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Comidas</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Cuidador</string>
@@ -438,7 +451,6 @@
     <string name="client_roles_info_open">Acerca de los roles</string>
     <string name="client_roles_info">Cada teléfono emparejado tiene un rol. El teléfono principal lo comprueba con cada comando y el teléfono muestra solo lo que su rol permite. Un nuevo rol se aplica de inmediato, sin necesidad de volver a emparejar.\n\nSolo lectura: el teléfono permanece emparejado, pero solo muestra datos.\n\nComidas: bolo, asistente de bolos, QuickWizard y carbohidratos. También puede detener un bolo en ejecución. Los carbohidratos introducidos aquí pueden hacer que el lazo administre más insulina.\n\nCuidador: todo lo que un usuario hace en AAPS, como objetivos temporales, cambios de perfil e insulina, modo de lazo, basal temporal, bolo extendido, escenas, eventos de careportal, calibraciones y eliminación de registros. No puede cambiar la configuración ni los ajustes predeterminados.\n\nAdministrador: todo, incluida la configuración y los ajustes predeterminados (QuickWizard, ajustes predeterminados de objetivos temporales, escenas, perfiles, automatización e insulina)</string>
     <string name="client_read_only_banner">Este teléfono está en modo solo lectura en el teléfono principal.</string>
-    <string name="hardened_mode_info">El teléfono principal solo acepta cambios de clientes emparejados. No acepta tratamientos, objetivos temporales, cambios de perfil, cambios de modo de ejecución ni eliminaciones que se realicen directamente en Nightscout, por ejemplo en la web o en otras aplicaciones. Las opciones para aceptar datos de Nightscout se ocultan mientras el modo reforzado está activado. Los comandos por SMS no se ven afectados.\n\nEl teléfono principal sigue subiendo todos los datos a Nightscout, incluida la glucosa en sangre. Si obtiene la glucosa en sangre de Nightscout, la seguirá recibiendo de allí.\n\nPara cargar el historial en un nuevo teléfono principal, utiliza Sincronización completa en NSClient. La sincronización completa toma todo lo que hay en Nightscout, perfiles incluidos.\n\nEl control remoto desde los clientes requiere una conexión WebSocket activa con Nightscout, tanto en el teléfono principal como en los clientes emparejados. El modo simple siempre activa el modo reforzado. Para desactivarlo, sal del modo simple y desactiva el control de clientes en el teléfono principal</string>
     <string name="scene_lock_reason_master_offline">Máster desconectado</string>
     <string name="scene_lock_reason_control_disabled">Control remoto desactivado</string>
     <string name="scene_lock_reason_scene_active">Detén primero la escena en ejecución</string>
@@ -447,6 +459,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Cancelar objetivo temporal</string>
     <string name="clientcontrol_action_activate_scene">Activar escena %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Finalizar escena</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Cambiar escena %1$s</string>
     <string name="clientcontrol_action_update_settings">Actualizar ajustes</string>
     <string name="clientcontrol_action_deliver_bolus">Administrar bolo</string>
     <string name="clientcontrol_action_eat_reminder">Cambiar recordatorio de comida</string>
@@ -705,6 +718,7 @@
     <string name="uel_running_mode_updarted">MODO DE FUNCIONAMIENTO ACTUALIZADO</string>
     <string name="uel_scene_activated">ESCENA ACTIVADA</string>
     <string name="uel_scene_deactivated">ESCENA DESACTIVADA</string>
+    <string name="uel_scene_changed">ESCENA CAMBIADA</string>
     <string name="uel_remote_config_changed">CAMBIO EN CONFIGURACIÓN REMOTA</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Valor inferior del objetivo temporal</string>

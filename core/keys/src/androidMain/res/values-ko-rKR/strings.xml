@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">방해 금지 모드 무시</string>
     <string name="pref_summary_alert_override_dnd">켜짐: 휴대폰이 무음이거나 방해 금지 모드여도 알람이 울립니다. 꺼짐: 이때는 알람이 울리지 않습니다. 방해 금지 모드에서는 진동만 합니다.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">혈당 데이터를 NS에 업로드</string>
     <string name="pref_title_bg_source_create_sensor_change">센서 교체 기록</string>
     <string name="pref_summary_bg_source_create_sensor_change">센서를 삽입하면 센서 교체 치료 이벤트를 만듭니다.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">NS에 펌프 상태 업로드</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">NS에 데이터 업로드</string>
-    <string name="pref_summary_ns_upload_data">처치, 임시 기저 및 기타 데이터를 Nightscout에 업로드합니다.</string>
-    <string name="pref_title_ns_receive_cgm">NS에서 CGM 데이터 받기</string>
-    <string name="pref_summary_ns_receive_cgm">Nightscout에서 CGM 값을 받습니다.</string>
-    <string name="pref_title_ns_receive_profile_store">NS에서 프로파일 저장소 받기</string>
-    <string name="pref_summary_ns_receive_profile_store">Nightscout에서 프로파일 저장소 업데이트를 받습니다.</string>
-    <string name="pref_title_ns_receive_temp_target">NS에서 임시 목표 받기</string>
-    <string name="pref_summary_ns_receive_temp_target">Nightscout에서 임시 목표 변경을 받습니다.</string>
-    <string name="pref_title_ns_receive_profile_switch">NS에서 프로파일 전환 받기</string>
-    <string name="pref_summary_ns_receive_profile_switch">Nightscout에서 프로파일 전환 이벤트를 받습니다.</string>
-    <string name="pref_title_ns_receive_insulin">NS에서 인슐린 받기</string>
-    <string name="pref_summary_ns_receive_insulin">Nightscout에서 인슐린 처치를 받습니다.</string>
-    <string name="pref_title_ns_receive_carbs">NS에서 탄수화물 받기</string>
-    <string name="pref_summary_ns_receive_carbs">Nightscout에서 탄수화물 입력을 받습니다.</string>
-    <string name="pref_title_ns_receive_therapy_event">NS에서 치료 이벤트 받기</string>
-    <string name="pref_summary_ns_receive_therapy_event">Nightscout에서 치료 이벤트를 받습니다.</string>
-    <string name="pref_title_ns_receive_running_mode">NS에서 실행 모드 받기</string>
-    <string name="pref_summary_ns_receive_running_mode">Nightscout에서 실행 모드 변경을 받습니다.</string>
-    <string name="pref_title_ns_receive_tbr_eb">NS에서 TBR/EB 받기</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Nightscout에서 임시 기저와 확장 볼러스를 받습니다.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS 알람</string>
     <string name="pref_title_ns_notifications_from_announcements">NS 공지</string>
     <string name="pref_title_ns_use_cellular">모바일 데이터 사용</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">오류로 공지 생성</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">필요 탄수화물로 공지 생성</string>
     <string name="pref_title_ns_slow_sync">느린 동기화 사용</string>
-    <string name="pref_title_ns_use_ws">웹소켓 사용</string>
-    <string name="pref_summary_ns_use_ws">Nightscout와의 실시간 통신에 웹소켓을 사용합니다.</string>
     <string name="pref_title_ns_allow_client_control">클라이언트 제어 허용</string>
-    <string name="pref_summary_ns_allow_client_control">페어링된 클라이언트 기기가 Nightscout를 통해 서명된 명령(예: 장면 시작/중지)을 보낼 수 있게 합니다. 이 설정은 강화 모드도 켭니다. Nightscout에서 직접 변경한 내용은 더 이상 받아들이지 않습니다.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">WiFi 연결 시에만</string>
     <string name="pref_title_openhumans_charging_only">충전 중에만</string>

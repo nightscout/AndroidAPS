@@ -197,6 +197,8 @@
     <string name="loop_suspended_by_dst">Loop wegen Zeitumstellung pausiert</string>
     <string name="required">angef.</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s erforderlich</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s später</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">Sehr schnell fallend</string>
     <string name="a11y_arrow_double_down">schnell fallend</string>
     <string name="a11y_arrow_single_down">fallend</string>
@@ -389,6 +391,8 @@
     <string name="scene_conflict_active_profile">Aktiver Profilwechsel wird ersetzt</string>
     <string name="scene_conflict_active_running_mode">Der aktive AAPS-Modus wird ersetzt</string>
     <string name="scene_conflict_active_scene">Aktive Szene \"%1$s\" wird zuerst beendet</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Szene \"%1$s\" wird ausgeführt. Nimm eine Änderung in der Szene vor oder beende die Szene zuerst.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Temp Ziel nicht gesetzt: Szene \"%1$s\" wird ausgeführt</string>
     <string name="scene_action_tt">Temporäres Ziel %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profil: %1$d%%</string>
@@ -418,6 +422,17 @@
     <string name="scene_duration_indefinite">Unbegrenzt (manuelles Ende)</string>
     <string name="scene_some_actions_failed">Einige Aktionen sind fehlgeschlagen</string>
     <string name="scene_no_active">Keine aktive Szene</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Endet</string>
+    <string name="scene_change_no_end">Diese Szene hat kein Ende, deshalb kann ihr Ende nicht verschoben werden.</string>
+    <string name="scene_change_end_not_later">Das neue Ende muss später sein als jetzt.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Fortlaufend</string>
+    <string name="scene_ongoing_needs_end">Eine fortlaufende Szene muss ein Ende haben.</string>
+    <string name="scene_ongoing_other_started">Eine andere Szene wurde zuerst gestartet, so dass nichts geändert wurde.</string>
+    <string name="scene_ongoing_summary">Ändere den Profil-Prozentsatz, das Ziel oder SMB für eine Weile</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Anwenden</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Start</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Bis du es beendet hast</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Kein</string>
     <string name="scene_some_reverts_failed">Einige Änderungen konnten nicht rückgängig gemacht werden</string>
     <string name="scene_no_profile_store">Kein Profilspeicher verfügbar</string>
     <string name="scene_no_actions">Die Szene enthält keine Aktionen</string>
@@ -426,9 +441,6 @@
     <string name="scene_lock_banner_control_disabled">Die Fernsteuerung ist auf dem Master deaktiviert. Die Szenensteuerung ist wieder verfügbar, sobald die Fernsteuerung auf dem Master erneut aktiviert wird.</string>
     <string name="master_offline_banner">Master nicht erreichbar. Die Bearbeitung ist gesperrt, bis die Verbindung wiederhergestellt ist.</string>
     <string name="master_control_disabled_banner">Die Fernsteuerung ist auf dem Master deaktiviert. Die Bearbeitung ist gesperrt, bis die Fernsteuerung auf dem Master erneut aktiviert wird.</string>
-    <string name="hardened_mode_on">Geschützter Modus aktiviert</string>
-    <string name="hardened_mode_title">Geschützter Modus</string>
-    <string name="hardened_mode_info_open">Informationen zum geschützten Modus</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Schreibgeschützt</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Mahlzeiten</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Betreuer</string>
@@ -438,7 +450,6 @@
     <string name="client_roles_info_open">​Über Rollen</string>
     <string name="client_roles_info">Jedes gekoppelte Telefon hat eine Rolle. Das Haupttelefon prüft diese bei jedem Befehl. Auf dem gekoppelten Telefon werden nur die Funktionen angezeigt, die seine Rolle erlaubt. Eine neue Rolle gilt sofort, ohne erneute Kopplung.\n\nNur lesen: Das Telefon bleibt gekoppelt, zeigt aber ausschließlich Daten an.\n\nMahlzeiten: Bolus, Bolusrechner, QuickWizard und Kohlenhydrate. Ein laufender Bolus kann ebenfalls gestoppt werden. Hier eingetragene Kohlenhydrate können dazu führen, dass der Loop mehr Insulin abgibt.\n\nBetreuung: Alle Bedienfunktionen in AAPS, etwa temporäre Ziele, Profil- und Insulinwechsel, Loop-Modus, temporäre Basalraten, verlängerte Boli, Szenen, Careportal-Ereignisse, Kalibrierungen und das Entfernen von Einträgen. Einstellungen und Voreinstellungen können nicht geändert werden.\n\nAdmin: Vollzugriff, einschließlich Einstellungen und Voreinstellungen (QuickWizard, Voreinstellungen für temporäre Ziele, Szenen, Profile, Automatisierung und Insulin).</string>
     <string name="client_read_only_banner">Dieses Telefon ist auf dem Haupttelefon auf „Nur lesen“ gesetzt.</string>
-    <string name="hardened_mode_info">Das Haupttelefon nimmt Änderungen nur von gekoppelten Clients an. Behandlungen, temporäre Ziele, Profilwechsel, Änderungen des AAPS-Modus oder Löschungen, die direkt in Nightscout vorgenommen werden, etwa über die Website oder andere Apps, werden nicht übernommen. Im abgesicherten Modus sind die Einstellungen zur Übernahme von Daten aus Nightscout ausgeblendet. SMS-Befehle sind davon nicht betroffen.\n\nDas Haupttelefon lädt weiterhin alle Daten einschließlich der Glukosewerte zu Nightscout hoch. Wenn es seine Glukosewerte aus Nightscout bezieht, empfängt es diese weiterhin von dort.\n\nUm den Verlauf auf ein neues Haupttelefon zu laden, verwende die vollständige Synchronisierung in NSClient. Dabei werden alle in Nightscout vorhandenen Daten einschließlich der Profile übernommen.\n\nDie Fernsteuerung über Clients erfordert sowohl auf dem Haupttelefon als auch auf den gekoppelten Clients eine funktionierende WebSocket-Verbindung zu Nightscout. Der einfache Modus aktiviert immer den abgesicherten Modus. Um den abgesicherten Modus auszuschalten, verlasse den einfachen Modus und deaktiviere die Client-Steuerung auf dem Haupttelefon.</string>
     <string name="scene_lock_reason_master_offline">Master nicht verbunden</string>
     <string name="scene_lock_reason_control_disabled">Fernsteuerung deaktiviert</string>
     <string name="scene_lock_reason_scene_active">Beende zuerst die aktive Szene</string>
@@ -447,6 +458,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Temporäres Ziel beenden</string>
     <string name="clientcontrol_action_activate_scene">Szene %1$s aktivieren</string>
     <string name="clientcontrol_action_deactivate_scene">Szene beenden</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Szene ändern %1$s</string>
     <string name="clientcontrol_action_update_settings">Einstellungen aktualisieren</string>
     <string name="clientcontrol_action_deliver_bolus">Bolus abgeben</string>
     <string name="clientcontrol_action_eat_reminder">Essenserinnerung ändern</string>
@@ -705,6 +717,7 @@
     <string name="uel_running_mode_updarted">AAPS-MODUS AKTUALISIERT</string>
     <string name="uel_scene_activated">SZENE AKTIVIERT</string>
     <string name="uel_scene_deactivated">SZENE DEAKTIVIERT</string>
+    <string name="uel_scene_changed">SCENE GEÄNDERT</string>
     <string name="uel_remote_config_changed">FERNKONFIGURATION GEÄNDERT</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Untergrenze des temporären Ziels</string>

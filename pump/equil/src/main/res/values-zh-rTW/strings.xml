@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 或更新版本的貼片式幫浦</string>
+    <string name="equil_pump_description">Equil 貼片式幫浦</string>
     <!--  start  -->
     <string name="equil_basal_speed">基礎速率</string>
     <string name="equil_dressing">更換儲液盒</string>
@@ -131,8 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">恢復輸送</string>
     <string name="equil_common_wizard_exit_confirmation_text">您尚未完成所有步驟。您確定要退出嗎？</string>
     <string name="equil_common_wizard_exit_confirmation_title">退出</string>
-    <string name="equil_support_error">韌體版本過低。不支援</string>
-    <string name="equil_password_tips">可選擇為與 Equil v5.3 幫浦配對設定密碼。此密碼未來也將用於取消配對，請務必記住。密碼規則：必須為 4 個字元，且只能從 ABCDEF0123456789 中選擇。</string>
+    <string name="equil_not_supported">AAPS 不支援此幫浦或其韌體版本</string>
+    <string name="equil_password_tips">可選擇設定密碼，以便與 Equil 幫浦配對。此密碼日後也會用於解除配對，請務必牢記。密碼規則：長度必須為 4 個字元，且只能使用 ABCDEF0123456789。</string>
     <string name="equil_set_pair_password">設定配對密碼</string>
     <string name="equil_hint1">安裝幫浦到底座後，選擇是否從駐留針頭中排除空氣。</string>
     <string name="equil_unbind">取消配對設備</string>

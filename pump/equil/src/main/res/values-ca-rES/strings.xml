@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Bomba patch Equil 5.3 o més nova</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basal base</string>
     <string name="equil_dressing">Canviar reservori</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Reprendre lliurament</string>
     <string name="equil_common_wizard_exit_confirmation_text">Encara no heu completat tots els passos. Esteu segurs que voleu sortir?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Sortir</string>
-    <string name="equil_support_error">Versió del firmware massa antiga. No és compatible</string>
-    <string name="equil_password_tips">Opcionalment, establiu una contrasenya per emparellar amb la bomba Equil v5.3. Aquesta contrasenya també es farà servir per desemparellar en el futur, així que assegureu-vos de recordar-la. Regla de la contrasenya: ha de tenir 4 caràcters, triats entre ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Establir contrasenya d\'emparellament</string>
     <string name="equil_hint1">Després de col·locar la bomba a la placa base, trieu si voleu purgar l\'aire de l\'agulla.</string>
     <string name="equil_unbind">Desemparellar dispositiu</string>

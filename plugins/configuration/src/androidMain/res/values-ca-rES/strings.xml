@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">AAPS necessita accés a l\'emmagatzematge i permisos per funcionar correctament. Concediu els permisos necessaris a continuació.</string>
     <string name="setupwizard_pump_riley_link_status">Estat RileyLink:</string>
     <string name="setupwizard_client_control_title">Control des de clients</string>
-    <string name="setupwizard_client_control_info">Emparelleu dispositius client perquè puguin enviar ordres signades a aquest dispositiu principal a través de Nightscout. Aquesta és la nova manera recomanada de controlar AAPS a distància.</string>
-    <string name="setupwizard_ns_receive_info">Acceptar tractaments i dades directament de Nightscout (manera menys segura) ara està desactivat per defecte. Obriu la configuració següent només si encara ho necessiteu. Cal si heu d\'introduir dades a través de NS o d\'apps de tercers.</string>
-    <string name="setupwizard_open_ns_receive_settings">Acceptació de dades de Nightscout</string>
     <string name="setupwizard_pair_with_master_info">Emparelleu aquest client amb el vostre AAPS principal perquè pugui enviar ordres per un canal segur. Després de l\'emparellament, la configuració s\'ha acabat.</string>
     <string name="setupwizard_setup_from_master_title">Configurar des del dispositiu principal</string>
     <string name="setupwizard_setup_from_master_info">Al dispositiu principal, obriu Clients autoritzats i afegiu aquest telèfon amb un codi QR. En escanejar-lo es configura Nightscout amb un token propi, i també es pot emparellar el telèfon. Després de l\'escaneig, la configuració s\'ha acabat. Sense codi QR, ometeu aquest pas i configureu Nightscout vosaltres mateixos.</string>
     <string name="setupwizard_scan_master_qr">Escanejar el codi QR</string>
-    <string name="setupwizard_pairing_ws_warning">Per emparellar cal la connexió WebSocket de Nightscout. Torneu al pas anterior i activeu-la primer.</string>
     <string name="setupwizard_pairing_status_master">Clients emparellats: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Encara no hi ha cap client emparellat</string>
     <string name="setupwizard_pairing_status_client_paired">Emparellat amb un dispositiu principal</string>

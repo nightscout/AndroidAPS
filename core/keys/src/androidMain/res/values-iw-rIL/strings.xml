@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">עקיפת מצב \'נא לא להפריע\'</string>
     <string name="pref_summary_alert_override_dnd">מופעל: ההתראות מצלצלות גם כשהטלפון בשקט או במצב נא לא להפריע. כבוי: ההתראות לא מצלצלות במצבים אלה. במצב נא לא להפריע הן רק רוטטות.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">העלאת נתוני סוכר ל־Nightscout</string>
     <string name="pref_title_bg_source_create_sensor_change">רישום החלפת חיישן</string>
     <string name="pref_summary_bg_source_create_sensor_change">יצירת אירוע טיפול להחלפת חיישן בעת הכנסת החיישן.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">העלאת מצב המשאבה ל־Nightscout</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">העלאת נתונים ל־Nightscout</string>
-    <string name="pref_summary_ns_upload_data">העלאת טיפולים, בזאלי זמני ונתונים נוספים ל-Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">קבלת נתוני CGM מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_cgm">קבלת קריאות CGM מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">קבלת מאגר פרופילים מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_profile_store">קבלת עדכונים למאגר הפרופילים מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">קבלת יעדים זמניים מ-Nightscout</string>
-    <string name="pref_summary_ns_receive_temp_target">קבלת שינויים ביעדים זמניים מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">קבלת החלפות פרופיל מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_profile_switch">קבלת אירועי החלפת פרופיל מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">קבלת אינסולין מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_insulin">קבלת טיפולי אינסולין מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">קבלת פחמימות מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_carbs">קבלת רשומות פחמימות מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">קבלת אירועי טיפול מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_therapy_event">קבלת אירועי טיפול מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">קבלת מצב הפעלה מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_running_mode">קבלת שינויים במצב הפעולה מ-Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">קבלת TBR/EB מ־Nightscout</string>
-    <string name="pref_summary_ns_receive_tbr_eb">קבלת קצבי בזאלי זמני ובולוסים ממושכים מ-Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">התראות Nightscout</string>
     <string name="pref_title_ns_notifications_from_announcements">הכרזות Nightscout</string>
     <string name="pref_title_ns_use_cellular">שימוש בנתונים סלולריים</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">יצירת הכרזות משגיאות</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">יצירת הכרזות מדרישות לפחמימות</string>
     <string name="pref_title_ns_slow_sync">שימוש בסנכרון איטי</string>
-    <string name="pref_title_ns_use_ws">שימוש ב־WebSockets</string>
-    <string name="pref_summary_ns_use_ws">שימוש ב־WebSockets לתקשורת בזמן אמת עם Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">מתן אפשרות לשליטה ממכשיר עוקב</string>
-    <string name="pref_summary_ns_allow_client_control">מאפשר למכשירי עוקב מצומדים לשלוח פקודות חתומות (למשל הפעלה/עצירה של תרחישים) דרך Nightscout. זה גם מפעיל מצב מוקשח: שינויים שנעשים ישירות ב-Nightscout כבר לא מתקבלים.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Wi‑Fi בלבד</string>
     <string name="pref_title_openhumans_charging_only">רק בזמן טעינה</string>

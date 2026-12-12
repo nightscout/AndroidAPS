@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">AAPS-u su potrebni pristup skladištu i dozvole da bi ispravno radio. Odobrite potrebne dozvole ispod.</string>
     <string name="setupwizard_pump_riley_link_status">Status RileyLink-a:</string>
     <string name="setupwizard_client_control_title">Upravljanje sa klijenta</string>
-    <string name="setupwizard_client_control_info">Uparite klijentske uređaje da bi mogli da šalju potpisane komande ovom glavnom uređaju preko Nightscout-a. Ovo je novi preporučeni način za daljinsko upravljanje AAPS-om.</string>
-    <string name="setupwizard_ns_receive_info">Prihvatanje tretmana i podataka direktno sa Nightscout-a (manje bezbedan način) sada je podrazumevano isključeno. Otvorite podešavanja ispod samo ako vam je to još uvek potrebno. Potrebno je ako unosite podatke preko NS-a ili aplikacija drugih proizvođača.</string>
-    <string name="setupwizard_open_ns_receive_settings">Prihvatanje podataka sa Nightscout-a</string>
     <string name="setupwizard_pair_with_master_info">Uparite ovaj klijent sa svojim glavnim AAPS uređajem da bi mogao da šalje komande preko bezbednog kanala. Posle uparivanja podešavanje je završeno.</string>
     <string name="setupwizard_setup_from_master_title">Podesi sa glavnog uređaja</string>
     <string name="setupwizard_setup_from_master_info">Na glavnom uređaju otvorite „Ovlašćeni klijenti“ i dodajte ovaj telefon pomoću QR koda. Skeniranje podešava Nightscout sa sopstvenim tokenom, a može i da upari telefon. Posle skeniranja podešavanje je završeno. Bez QR koda preskočite ovaj korak i sami podesite Nightscout.</string>
     <string name="setupwizard_scan_master_qr">Skeniraj QR kod</string>
-    <string name="setupwizard_pairing_ws_warning">Za uparivanje je potrebna Nightscout WebSocket veza. Vratite se na prethodni korak i prvo je uključite.</string>
     <string name="setupwizard_pairing_status_master">Upareni klijenti: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Još nema uparenih klijenata</string>
     <string name="setupwizard_pairing_status_client_paired">Upareno sa glavnim uređajem</string>

@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clientes autorizados</string>
     <string name="authorized_clients_add">Adicionar cliente</string>
-    <string name="authorized_clients_comm_switch_title">Permitir controlo pelos clientes</string>
-    <string name="authorized_clients_comm_switch_summary">Permitir que os clientes emparelhados enviem comandos assinados pelo Nightscout. Desligue para parar a comunicação sem os remover.</string>
     <string name="authorized_clients_state_active">Ativo</string>
     <string name="authorized_clients_state_pending">Pendente</string>
     <string name="authorized_clients_last_seen">Visto pela última vez: %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Limpar Registo</string>
     <string name="full_sync">Sincronização completa</string>
     <string name="full_sync_comment">Sincronização completa? Pode demorar muitas horas e, até terminar, não verá dados novos no NS.</string>
-    <string name="ns_sync_options">Sincronização</string>
     <string name="ns_alarm_options">Opções de alarme</string>
     <string name="ns_remote_control_options">Controlo remoto</string>
     <!-- Tidepool -->

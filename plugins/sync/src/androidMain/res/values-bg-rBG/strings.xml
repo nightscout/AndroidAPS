@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Оторизирани клиенти</string>
     <string name="authorized_clients_add">Добави клиент</string>
-    <string name="authorized_clients_comm_switch_title">Позволи контрол от клиенти</string>
-    <string name="authorized_clients_comm_switch_summary">Позволи на свързаните клиенти да изпращат команди през Nightscout. Изключете за спиране на комуникацията без да ги изтривате.</string>
     <string name="authorized_clients_state_active">Активен</string>
     <string name="authorized_clients_state_pending">В изчакване</string>
     <string name="authorized_clients_last_seen">Последно видян %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Изчисти лога</string>
     <string name="full_sync">Пълна синхронизация</string>
     <string name="full_sync_comment">Пълна синхронизация? Може да отнеме много часове и докато не приключи, няма да виждате нови данни в NS.</string>
-    <string name="ns_sync_options">Синхронизация</string>
     <string name="ns_alarm_options">Опции за аларми</string>
     <string name="ns_remote_control_options">Отдалечен контрол</string>
     <!-- Tidepool -->

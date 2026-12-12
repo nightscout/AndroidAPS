@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Thiết bị được ủy quyền</string>
     <string name="authorized_clients_add">Thêm máy phụ</string>
-    <string name="authorized_clients_comm_switch_title">Cho phép thiết bị phụ điều khiển</string>
-    <string name="authorized_clients_comm_switch_summary">Cho phép các thiết bị phụ đã ghép đôi gửi các lệnh đã ký xác thực qua Nightscout. Tắt tùy chọn này để ngừng liên lạc mà không cần xóa các thiết bị đó.</string>
     <string name="authorized_clients_state_active">Kích hoạt</string>
     <string name="authorized_clients_state_pending">Đang chờ xử lý</string>
     <string name="authorized_clients_last_seen">Lần cuối hoạt động: %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Xóa nhật ký</string>
     <string name="full_sync">Đồng bộ toàn bộ</string>
     <string name="full_sync_comment">Đồng bộ hóa toàn bộ? Quá trình này có thể mất nhiều giờ. Trong thời gian đồng bộ chưa hoàn tất, bạn sẽ không thấy dữ liệu mới trên NS.</string>
-    <string name="ns_sync_options">Đồng bộ hóa</string>
     <string name="ns_alarm_options">Tùy chọn cảnh báo</string>
     <string name="ns_remote_control_options">Điều khiển từ xa</string>
     <!-- Tidepool -->

@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Ohita Älä häiritse -tila</string>
     <string name="pref_summary_alert_override_dnd">Päällä: hälytykset soivat, vaikka puhelin on äänettömällä tai Älä häiritse -tilassa. Pois: hälytykset eivät silloin soi. Älä häiritse -tilassa ne vain värisevät.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Lähetä verensokeritiedot NS:ään</string>
     <string name="pref_title_bg_source_create_sensor_change">Kirjaa sensorin vaihto</string>
     <string name="pref_summary_bg_source_create_sensor_change">Luo sensorin vaihto -hoitotapahtuma, kun sensori asetetaan.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Lähetä pumpun tila NS:ään</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Lähetä tiedot NS:ään</string>
-    <string name="pref_summary_ns_upload_data">Lähetä hoidot, tilapäiset basaalit ja muut tiedot Nightscoutiin.</string>
-    <string name="pref_title_ns_receive_cgm">Vastaanota CGM-tiedot NS:stä</string>
-    <string name="pref_summary_ns_receive_cgm">Hyväksy CGM-lukemat Nightscoutista.</string>
-    <string name="pref_title_ns_receive_profile_store">Vastaanota profiilivarasto NS:stä</string>
-    <string name="pref_summary_ns_receive_profile_store">Hyväksy profiilivaraston päivitykset Nightscoutista.</string>
-    <string name="pref_title_ns_receive_temp_target">Vastaanota tilapäiset tavoitteet NS:stä</string>
-    <string name="pref_summary_ns_receive_temp_target">Hyväksy tilapäisten tavoitteiden muutokset Nightscoutista.</string>
-    <string name="pref_title_ns_receive_profile_switch">Vastaanota profiilin vaihdot NS:stä</string>
-    <string name="pref_summary_ns_receive_profile_switch">Hyväksy profiilin vaihdot Nightscoutista.</string>
-    <string name="pref_title_ns_receive_insulin">Vastaanota insuliini NS:stä</string>
-    <string name="pref_summary_ns_receive_insulin">Hyväksy insuliinihoidot Nightscoutista.</string>
-    <string name="pref_title_ns_receive_carbs">Vastaanota hiilihydraatit NS:stä</string>
-    <string name="pref_summary_ns_receive_carbs">Hyväksy hiilihydraattimerkinnät Nightscoutista.</string>
-    <string name="pref_title_ns_receive_therapy_event">Vastaanota hoitotapahtumat NS:stä</string>
-    <string name="pref_summary_ns_receive_therapy_event">Hyväksy hoitotapahtumat Nightscoutista.</string>
-    <string name="pref_title_ns_receive_running_mode">Vastaanota käyttötila NS:stä</string>
-    <string name="pref_summary_ns_receive_running_mode">Hyväksy käyttötilan muutokset Nightscoutista.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Vastaanota TBR/EB NS:stä</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Hyväksy tilapäiset basaalit ja jatketut bolukset Nightscoutista.</string>
     <string name="pref_title_ns_notifications_from_alarms">NS-hälytykset</string>
     <string name="pref_title_ns_notifications_from_announcements">NS-tiedotteet</string>
     <string name="pref_title_ns_use_cellular">Käytä mobiilidataa</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Luo tiedotteet virheistä</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Luo tiedotteet hiilihydraattitarpeesta</string>
     <string name="pref_title_ns_slow_sync">Käytä hidasta synkronointia</string>
-    <string name="pref_title_ns_use_ws">Käytä websocketeja</string>
-    <string name="pref_summary_ns_use_ws">Käytä websocketeja reaaliaikaiseen yhteyteen Nightscoutin kanssa.</string>
     <string name="pref_title_ns_allow_client_control">Salli client-ohjaus</string>
-    <string name="pref_summary_ns_allow_client_control">Salli pariksi yhdistettyjen clientien lähettää allekirjoitettuja komentoja (esim. tilanteiden aloitus/lopetus) Nightscoutin kautta. Tämä laittaa päälle myös kovennetun tilan: suoraan Nightscoutissa tehtyjä muutoksia ei enää oteta vastaan.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Vain WiFi</string>
     <string name="pref_title_openhumans_charging_only">Vain latauksen aikana</string>

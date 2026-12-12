@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">يحتاج تطبيق AAPS إلى إذن الوصول إلى التخزين وصلاحيات أخرى ليعمل بشكل صحيح. يرجى منح الصلاحيات المطلوبة أدناه.</string>
     <string name="setupwizard_pump_riley_link_status">حالة RileyLink:</string>
     <string name="setupwizard_client_control_title">التحكم من العميل</string>
-    <string name="setupwizard_client_control_info">قم بإقران أجهزة العميل حتى تتمكن من إرسال أوامر موقعة إلى هذا الجهاز الرئيسي عبر Nightscout. هذه هي الطريقة الجديدة الموصى بها للتحكم في AAPS عن بعد.</string>
-    <string name="setupwizard_ns_receive_info">قبول العلاجات والبيانات مباشرة من Nightscout (طريقة أقل أمانًا) أصبح معطلاً افتراضيًا. افتح الإعدادات أدناه فقط إذا كنت لا تزال بحاجة إليها. ضروري إذا كنت بحاجة إلى إدخال البيانات من خلال Nightscout أو تطبيقات الطرف الثالث.</string>
-    <string name="setupwizard_open_ns_receive_settings">قبول بيانات Nightscout</string>
     <string name="setupwizard_pair_with_master_info">قم بإقران هذا العميل بجهاز AAPS الرئيسي الخاص بك حتى يتمكن من إرسال الأوامر عبر قناة آمنة. بعد الاقتران، يكتمل الإعداد.</string>
     <string name="setupwizard_setup_from_master_title">الإعداد من الجهاز الرئيسي</string>
     <string name="setupwizard_setup_from_master_info">على الجهاز الرئيسي، افتح العملاء المصرح لهم وأضف هذا الهاتف باستخدام رمز الاستجابة السريعة QR. يؤدي مسح الرمز إلى إعداد Nightscout برمز مميز خاص به، ويمكنه إقران الهاتف أيضًا. بعد المسح، يكتمل الإعداد. بدون رمز الاستجابة السريعة QR، تخط هذه الخطوة وقم بإعداد Nightscout بنفسك.</string>
     <string name="setupwizard_scan_master_qr">مسح رمز الاستجابة السريعة QR</string>
-    <string name="setupwizard_pairing_ws_warning">اتصال WebSocket الخاص بـ Nightscout مطلوب للاقتران. ارجع إلى الخطوة السابقة وقم بتفعيله أولاً.</string>
     <string name="setupwizard_pairing_status_master">العملاء المقترنون: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">لم يتم اقتران أي عملاء بعد</string>
     <string name="setupwizard_pairing_status_client_paired">مقترن بالجهاز الرئيسي</string>

@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clienți autorizați</string>
     <string name="authorized_clients_add">Adăugați un client</string>
-    <string name="authorized_clients_comm_switch_title">Permiteți controlul clientului</string>
-    <string name="authorized_clients_comm_switch_summary">Permiteți clienților să trimită comenzi semnate prin Nightscout. Dezactivați pentru a opri comunicarea fără a-i elimina.</string>
     <string name="authorized_clients_state_active">Activ</string>
     <string name="authorized_clients_state_pending">În așteptare</string>
     <string name="authorized_clients_last_seen">Văzut ultima dată %1$s</string>
@@ -117,8 +115,8 @@
     <string name="clear_log">Ștergeți jurnalul</string>
     <string name="full_sync">Sincronizare completă</string>
     <string name="full_sync_comment">Sincronizare completă? Poate dura multe ore și până la final nu veți vedea date noi în NS.</string>
-    <string name="ns_sync_options">Sincronizare</string>
     <string name="ns_alarm_options">Opțiuni alarmare</string>
+    <string name="ns_alarms_need_websocket">Funcționează numai când controlul clientului este pornit sau Nightscout este sursa glicemiei. Numai atunci telefonul păstrează o conexiune WebSocket la Nightscout.</string>
     <string name="ns_remote_control_options">Control de la distanță</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Dacă este activată, încărcările vor merge către serverele de testare în loc de cele obișnuite</string>

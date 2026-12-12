@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Suprascrieți modul Nu Deranjați</string>
     <string name="pref_summary_alert_override_dnd">Activat: alarmele sună chiar și când telefonul este pe silențios sau în modul Nu deranjați. Dezactivat: atunci alarmele nu sună. În modul Nu deranjați doar vibrează.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Încărcați datele de glicemie în NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Înregistrați schimbarea senzorului</string>
     <string name="pref_summary_bg_source_create_sensor_change">Creați un eveniment de schimbare a senzorului când este introdus senzorul.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Încărcați starea pompei în NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Încărcați date în NS</string>
-    <string name="pref_summary_ns_upload_data">Încărcați tratamente, bazale temporare și alte date în Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Primiți date CGM din NS</string>
-    <string name="pref_summary_ns_receive_cgm">Acceptați citirile CGM de la Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Primiți baza de date cu profiluri din NS</string>
-    <string name="pref_summary_ns_receive_profile_store">Acceptați actualizările bazei de date de profiluri de la Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Primiți ținte temporare din NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Acceptați modificările țintelor temporare de la Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Primiți schimbări de profil din NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Acceptați evenimentele de schimbare a profilului de la Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Primiți date insulină din NS</string>
-    <string name="pref_summary_ns_receive_insulin">Acceptați tratamentele cu insulină din Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Primiți carbohidrații din NS</string>
-    <string name="pref_summary_ns_receive_carbs">Acceptați intrările de carbohidrați de la Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Primiți evenimente terapeutice din NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Acceptați evenimentele terapeutice din Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Primiți modul de funcționare din NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Acceptați modificările modului de funcționare din Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Primiți RBT/BE din NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Acceptați rate bazale temporare și bolusuri extinse din Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">Alarme NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Anunțuri NS</string>
     <string name="pref_title_ns_use_cellular">Utilizați datele mobile</string>
@@ -123,10 +102,8 @@
     <string name="pref_title_ns_create_announcements_from_errors">Creați anunțuri din erori</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Creați anunțuri din carbohidrații necesari</string>
     <string name="pref_title_ns_slow_sync">Utilizați sincronizare lentă</string>
-    <string name="pref_title_ns_use_ws">Utilizați websockets</string>
-    <string name="pref_summary_ns_use_ws">Utilizați conexiuni de tip websocket pentru comunicarea în timp real cu Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Permiteți controlul clientului</string>
-    <string name="pref_summary_ns_allow_client_control">Permiteți clienților asociați să trimită comenzi semnate (de ex. pornire/oprire scenarii) prin Nightscout. Aceasta activează și modul securizat: modificările făcute direct în Nightscout nu mai sunt preluate.</string>
+    <string name="pref_summary_ns_allow_client_control">Permiteți clienților asociați să trimită comenzi semnate prin Nightscout. Dezactivați pentru a le opri fără a le elimina. În timp ce este pornit, acest telefon păstrează o conexiune WebSocket la Nightscout deschisă, care folosește mai multă baterie.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Doar WiFi</string>
     <string name="pref_title_openhumans_charging_only">Doar la încărcare</string>

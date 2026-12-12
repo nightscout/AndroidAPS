@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Пач помпа Equil 5.3 или по-нова</string>
     <!--  start  -->
     <string name="equil_basal_speed">Базова базална стойност</string>
     <string name="equil_dressing">Смени резервоара</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Възобновяване доставянето на инсулин</string>
     <string name="equil_common_wizard_exit_confirmation_text">Не сте завършили стъпките. Сигурни ли сте?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Изход</string>
-    <string name="equil_support_error">Версията на фърмуера е твърде ниска и не се поддържа</string>
-    <string name="equil_password_tips">Парола за връзка с Equil v5.3 помпа. Тя ще се използва и за разкачане, ЗАПОМНЕТЕ Я. Правилото е: 4 символа, между ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Парола</string>
     <string name="equil_hint1">След закачането на помпата към базата, трябва ли да се изкара въздуха от иглата</string>
     <string name="equil_unbind">Разкачане на устройство</string>

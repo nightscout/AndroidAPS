@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">允許覆寫「請勿打擾」模式</string>
     <string name="pref_summary_alert_override_dnd">開啟：即使手機處於靜音或「勿擾模式」，鬧鐘仍會響起。關閉：在這些情況下，鬧鐘不會響鈴；處於「勿擾模式」時只會震動。</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">將血糖資料上傳至 NS</string>
     <string name="pref_title_bg_source_create_sensor_change">記錄傳感器更換</string>
     <string name="pref_summary_bg_source_create_sensor_change">傳感器安裝時建立傳感器更換的治療事件。</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">上傳幫浦狀態至 NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">上傳資料至 NS</string>
-    <string name="pref_summary_ns_upload_data">將處置、臨時基礎與其他資料上傳到 Nightscout。</string>
-    <string name="pref_title_ns_receive_cgm">從 NS 接收 CGM 資料</string>
-    <string name="pref_summary_ns_receive_cgm">接受來自 Nightscout 的 CGM 讀取值。</string>
-    <string name="pref_title_ns_receive_profile_store">從 NS 接收設定檔儲存庫</string>
-    <string name="pref_summary_ns_receive_profile_store">接受來自 Nightscout 的設定檔儲存庫更新。</string>
-    <string name="pref_title_ns_receive_temp_target">從 NS 接收臨時目標</string>
-    <string name="pref_summary_ns_receive_temp_target">接受來自 Nightscout 的臨時目標變更。</string>
-    <string name="pref_title_ns_receive_profile_switch">從 NS 接收設定檔切換</string>
-    <string name="pref_summary_ns_receive_profile_switch">接受來自 Nightscout 的設定檔切換事件。</string>
-    <string name="pref_title_ns_receive_insulin">從 NS 接收胰島素</string>
-    <string name="pref_summary_ns_receive_insulin">接受來自 Nightscout 的胰島素處置。</string>
-    <string name="pref_title_ns_receive_carbs">從 NS 接收碳水</string>
-    <string name="pref_summary_ns_receive_carbs">接受來自 Nightscout 的碳水輸入。</string>
-    <string name="pref_title_ns_receive_therapy_event">從 NS 接收治療事件</string>
-    <string name="pref_summary_ns_receive_therapy_event">接受來自 Nightscout 的治療事件。</string>
-    <string name="pref_title_ns_receive_running_mode">從 NS 接收執行模式</string>
-    <string name="pref_summary_ns_receive_running_mode">接受來自 Nightscout 的執行模式變更。</string>
-    <string name="pref_title_ns_receive_tbr_eb">從 NS 接收 TBR/EB</string>
-    <string name="pref_summary_ns_receive_tbr_eb">接受來自 Nightscout 的臨時基礎率與延長注射。</string>
     <string name="pref_title_ns_notifications_from_alarms">NS 警報</string>
     <string name="pref_title_ns_notifications_from_announcements">NS 公告</string>
     <string name="pref_title_ns_use_cellular">使用行動資料</string>
@@ -123,10 +102,8 @@
     <string name="pref_title_ns_create_announcements_from_errors">從錯誤建立公告</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">從需要的碳水建立公告</string>
     <string name="pref_title_ns_slow_sync">使用慢速同步</string>
-    <string name="pref_title_ns_use_ws">使用 WebSocket</string>
-    <string name="pref_summary_ns_use_ws">使用 WebSocket 與 Nightscout 進行即時通訊。</string>
     <string name="pref_title_ns_allow_client_control">允許用戶端控制</string>
-    <string name="pref_summary_ns_allow_client_control">允許配對的用戶端裝置透過 Nightscout 傳送已簽章的指令（例如啟動／停止場景）。這也會開啟強化模式：不再接受直接在 Nightscout 中進行的變更。</string>
+    <string name="pref_summary_ns_allow_client_control">允許已配對的用戶端透過 Nightscout 傳送簽章指令。關閉此功能即可停止用戶端，不必移除它們。此功能開啟時，這支手機會持續與 Nightscout 保持 WebSocket 連線，因此會消耗較多電量。</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">僅限 WiFi</string>
     <string name="pref_title_openhumans_charging_only">僅在充電時</string>

@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clients autoritzats</string>
     <string name="authorized_clients_add">Afegir client</string>
-    <string name="authorized_clients_comm_switch_title">Permetre el control des dels clients</string>
-    <string name="authorized_clients_comm_switch_summary">Permet que els clients emparellats enviïn ordres signades a través de Nightscout. Desactiveu-ho per aturar la comunicació sense eliminar-los.</string>
     <string name="authorized_clients_state_active">Actiu</string>
     <string name="authorized_clients_state_pending">Pendent</string>
     <string name="authorized_clients_last_seen">Vist per última vegada %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Buidar log</string>
     <string name="full_sync">Sincronització completa</string>
     <string name="full_sync_comment">Sincronització completa? Pot trigar moltes hores i, fins que no acabi, no veureu dades noves a NS.</string>
-    <string name="ns_sync_options">Sincronització</string>
     <string name="ns_alarm_options">Configuració alarmes</string>
     <string name="ns_remote_control_options">Control remot</string>
     <!-- Tidepool -->

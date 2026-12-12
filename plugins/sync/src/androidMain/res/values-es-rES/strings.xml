@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clientes autorizados</string>
     <string name="authorized_clients_add">Añadir cliente</string>
-    <string name="authorized_clients_comm_switch_title">Permitir el control del cliente</string>
-    <string name="authorized_clients_comm_switch_summary">Permite que los clientes vinculados envíen comandos firmados a través de Nightscout. Desactívalo para detener la comunicación sin eliminarlos</string>
     <string name="authorized_clients_state_active">Activo</string>
     <string name="authorized_clients_state_pending">Pendiente</string>
     <string name="authorized_clients_last_seen">Visto por última vez %1$s</string>
@@ -107,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout está configurado y el teléfono está emparejado. El máster lo muestra como activo cuando se ha conectado</string>
     <string name="client_setup_done_ns_only">Nightscout está configurado. Para controlar el máster desde este teléfono, emparéjalo también</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS ahora utiliza Nightscout de una nueva manera. Este teléfono únicamente sube datos a Nightscout. Ya no acepta tratamientos, objetivos temporales ni cambios de perfil introducidos en Nightscout o desde otras aplicaciones. Para realizar cambios desde otro teléfono, utilice AAPSClient con el control de clientes (Ajustes de NSClient → Control remoto → Permitir control de clientes). La sincronización completa toma únicamente los datos que escribió AAPS</string>
+    <string name="nsclient_sync_changed_client">AAPS ahora utiliza Nightscout de una nueva manera. Los cambios realizados en esta aplicación llegan al master únicamente a través del control de clientes. Empareje este teléfono con el master (Administrar → Emparejar con master) y active Permitir control de clientes en el master</string>
     <string name="clientcontrol_orphan_notification">El máster de AAPS ya no reconoce este dispositivo. Abre la pantalla Administrar → Emparejar con el máster para volver a emparejar</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -117,8 +117,8 @@
     <string name="clear_log">Borrar log</string>
     <string name="full_sync">Sincronización completa</string>
     <string name="full_sync_comment">¿Sincronización completa? Puede tardar muchas horas y hasta que finalice no verá datos nuevos en NS</string>
-    <string name="ns_sync_options">Sincronización</string>
     <string name="ns_alarm_options">Opciones de alarmas</string>
+    <string name="ns_alarms_need_websocket">Funciona únicamente cuando el control de clientes está activado o Nightscout es la fuente de glucemia. Solo entonces mantiene el teléfono una conexión WebSocket con Nightscout</string>
     <string name="ns_remote_control_options">Control remoto</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Si está activada, las subidas se realizarán a los servidores de prueba en lugar de a los habituales</string>

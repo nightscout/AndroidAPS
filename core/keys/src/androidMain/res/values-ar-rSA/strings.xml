@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">تجاوز وضع عدم الإزعاج</string>
     <string name="pref_summary_alert_override_dnd">عند التفعيل: تصدر الإنذارات صوتًا حتى عندما يكون الهاتف صامتًا أو في وضع عدم الإزعاج. عند التعطيل: لا تصدر الإنذارات صوتًا. وفي وضع عدم الإزعاج، تهتز فقط.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">رفع بيانات سكر الدم إلى NS</string>
     <string name="pref_title_bg_source_create_sensor_change">تسجيل تغيير المستشعر</string>
     <string name="pref_summary_bg_source_create_sensor_change">إنشاء حدث علاجي لتغيير المستشعر عند تركيبه.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">رفع حالة المضخة إلى NS</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">رفع البيانات إلى NS</string>
-    <string name="pref_summary_ns_upload_data">رفع العلاجات ومعدلات الأنسولين القاعدية المؤقتة والبيانات الأخرى إلى Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">استلام بيانات المراقبة المستمرة للغلوكوز CGM من NS</string>
-    <string name="pref_summary_ns_receive_cgm">قبول قراءات المراقبة المستمرة للغلوكوز (CGM) من Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">استلام مخزن الملفات الشخصية من NS</string>
-    <string name="pref_summary_ns_receive_profile_store">قبول تحديثات مخزن الملفات الشخصية من Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">استلام الأهداف المؤقتة من NS</string>
-    <string name="pref_summary_ns_receive_temp_target">قبول تغييرات الأهداف المؤقتة من Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">استلام عمليات تبديل الملف الشخصي من NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">قبول أحداث تبديل الملف الشخصي من Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">استلام بيانات الأنسولين من NS</string>
-    <string name="pref_summary_ns_receive_insulin">قبول علاجات الأنسولين من Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">استلام بيانات الكربوهيدرات من NS</string>
-    <string name="pref_summary_ns_receive_carbs">قبول إدخالات الكربوهيدرات من Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">استلام الأحداث العلاجية من NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">قبول الأحداث العلاجية من Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">استلام وضع التشغيل من NS</string>
-    <string name="pref_summary_ns_receive_running_mode">قبول تغييرات وضع التشغيل من Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">استلام المعدل القاعدي المؤقت/الجرعة الممتدة (TBR/EB) من NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">قبول المعدلات القاعدية المؤقتة والجرعات الممتدة من Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">إنذارات NS</string>
     <string name="pref_title_ns_notifications_from_announcements">إعلانات NS</string>
     <string name="pref_title_ns_use_cellular">استخدام بيانات الهاتف المحمول</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">إنشاء إعلانات عند حدوث أخطاء</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">إنشاء إعلانات عند الحاجة إلى الكربوهيدرات</string>
     <string name="pref_title_ns_slow_sync">استخدام المزامنة البطيئة</string>
-    <string name="pref_title_ns_use_ws">استخدام WebSockets</string>
-    <string name="pref_summary_ns_use_ws">استخدام WebSockets للتواصل الفوري مع Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">السماح بالتحكم من العميل</string>
-    <string name="pref_summary_ns_allow_client_control">السماح للأجهزة العميلة المقترنة بإرسال أوامر موقّعة (مثل بدء المشاهد أو إيقافها) عبر Nightscout. يؤدي ذلك أيضًا إلى تفعيل وضع الحماية المشددة: لن يتم اعتماد التغييرات التي تجرى مباشرة في Nightscout بعد الآن.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">واي فاي فقط</string>
     <string name="pref_title_openhumans_charging_only">أثناء الشحن فقط</string>

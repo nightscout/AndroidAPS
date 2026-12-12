@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">العملاء المصرح لهم</string>
     <string name="authorized_clients_add">إضافة عميل</string>
-    <string name="authorized_clients_comm_switch_title">السماح بالتحكم من العميل</string>
-    <string name="authorized_clients_comm_switch_summary">السماح للعملاء المقترنين بإرسال أوامر موقّعة عبر Nightscout. قم بالتعطيل لإيقاف الاتصال دون إزالتهم.</string>
     <string name="authorized_clients_state_active">نشط</string>
     <string name="authorized_clients_state_pending">قيد الانتظار</string>
     <string name="authorized_clients_last_seen">آخر ظهور %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">مسح السجل</string>
     <string name="full_sync">المزامنة الكاملة</string>
     <string name="full_sync_comment">مزامنة كاملة؟ قد يستغرق ذلك عدة ساعات وحتى ينتهي لن ترى بيانات جديدة في Nightscout.</string>
-    <string name="ns_sync_options">المزامنة</string>
     <string name="ns_alarm_options">خيارات الإنذار</string>
     <string name="ns_remote_control_options">التحكم عن بعد</string>
     <!-- Tidepool -->

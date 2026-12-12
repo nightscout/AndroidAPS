@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 ili novija pumpa bez katetera</string>
     <!--  start  -->
     <string name="equil_basal_speed">Osnovni bazal</string>
     <string name="equil_dressing">Promijeni spremnik</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Nastavi isporuku</string>
     <string name="equil_common_wizard_exit_confirmation_text">Još niste dovršili sve korake. Jeste li sigurni da želite izaći?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Izlaz</string>
-    <string name="equil_support_error">Verzija firmwarea je prestara. Nije podržana.</string>
-    <string name="equil_password_tips">Po želji postavite lozinku za uparivanje s pumpom Equil v5.3. Ova će se lozinka kasnije koristiti i za rasparivanje, stoga je svakako zapamtite. Pravilo za lozinku: mora se sastojati od 4 znaka, odabranih iz skupa ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Postavi lozinku za uparivanje</string>
     <string name="equil_hint1">Nakon postavljanja pumpe na postolje, odaberite želite li istisnuti zrak iz postavljene igle.</string>
     <string name="equil_unbind">Raspari uređaj</string>

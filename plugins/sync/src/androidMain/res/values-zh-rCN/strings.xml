@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">已授权的客户端</string>
     <string name="authorized_clients_add">添加客户端</string>
-    <string name="authorized_clients_comm_switch_title">允许客户端控制</string>
-    <string name="authorized_clients_comm_switch_summary">允许已配对的客户端通过 Nightscout 发送已签名的命令。关闭此选项可在不移除客户端的情况下停止通信。</string>
     <string name="authorized_clients_state_active">已激活</string>
     <string name="authorized_clients_state_pending">等待中</string>
     <string name="authorized_clients_last_seen">上次活跃时间 %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">清除日志</string>
     <string name="full_sync">完全同步</string>
     <string name="full_sync_comment">完全同步数据? 这可能需要很长时间，在完成以前你将无法在NS中看到新数据。</string>
-    <string name="ns_sync_options">同步</string>
     <string name="ns_alarm_options">警报选项</string>
     <string name="ns_remote_control_options">远程控制</string>
     <!-- Tidepool -->

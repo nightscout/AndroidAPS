@@ -37,14 +37,12 @@
     <string name="setupwizard_permissions_info">AAPS ha bisogno di accesso all\'archivio e di autorizzazioni per funzionare correttamente. Concedi le autorizzazioni richieste qui sotto.</string>
     <string name="setupwizard_pump_riley_link_status">Stato RileyLink:</string>
     <string name="setupwizard_client_control_title">Controllo client</string>
-    <string name="setupwizard_client_control_info">Associa i dispositivi client in modo che possano inviare comandi firmati a questo master su Nightscout. Questo è il nuovo modo consigliato per controllare AAPS da remoto.</string>
-    <string name="setupwizard_ns_receive_info">L\'accettazione di trattamenti e dati direttamente da Nightscout (modo meno sicuro) ora è disattivata per impostazione predefinita. Apri le impostazioni qui sotto solo se ne hai ancora bisogno. È necessaria se devi inserire dati tramite NS o app di terze parti.</string>
-    <string name="setupwizard_open_ns_receive_settings">Accettazione dati Nightscout</string>
+    <string name="setupwizard_client_control_info">Collega i dispositivi client in modo che possano inviare comandi firmati a questo master su Nightscout. Questo è il modo consigliato per controllare AAPS da remoto. Il controllo client è disattivato fino a quando non viene attivato nei client autorizzati.</string>
+    <string name="setupwizard_master_ns_info">Questo telefono richiede modifiche da altri telefoni solo attraverso il controllo client. Non richiede trattamenti, obiettivi di temperatura, cambiamenti del profilo, modifiche o eliminazioni della modalità in esecuzione effettuate in Nightscout, ad esempio sul sito web o in altre applicazioni. I comandi SMS non sono influenzati.\n\nQuesto telefono carica tutti i suoi dati su Nightscout. Se ottiene la sua glicemia da Nightscout, prende ancora glicemia da lì.\n\nPer caricare la cronologia su un nuovo telefono, utilizzare la sincronizzazione completa in NSClient.</string>
     <string name="setupwizard_pair_with_master_info">Associa questo client al tuo AAPS master, così può inviare comandi su un canale sicuro. Dopo l\'associazione, la configurazione è terminata.</string>
     <string name="setupwizard_setup_from_master_title">Configura dal master</string>
     <string name="setupwizard_setup_from_master_info">Sul master, apri Client autorizzati e aggiungi questo telefono con un codice QR. La scansione configura Nightscout con un token proprio e può anche associare il telefono. Dopo la scansione, la configurazione è terminata. Senza un codice QR, salta questo passaggio e configura Nightscout da solo.</string>
     <string name="setupwizard_scan_master_qr">Scansiona il codice QR</string>
-    <string name="setupwizard_pairing_ws_warning">La connessione WebSocket di Nightscout è necessaria per l\'associazione. Torna al passaggio precedente e prima abilitala.</string>
     <string name="setupwizard_pairing_status_master">Client associati: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Nessun client ancora associato</string>
     <string name="setupwizard_pairing_status_client_paired">Associato a un master</string>

@@ -128,6 +128,10 @@
     <string name="cafe_icon_label">Kahve</string>
     <string name="lunch_icon_label">Öğle yemeği</string>
     <string name="bakery_icon_label">Pastane</string>
+    <string name="cocktail_icon_label">Kokteyl</string>
+    <string name="wine_icon_label">Şarap</string>
+    <string name="beer_icon_label">Bira</string>
+    <string name="liquor_icon_label">Likör</string>
     <string name="sleep_icon_label">Uyku</string>
     <string name="night_icon_label">Gece</string>
     <string name="nights_stay_icon_label">Gece konaklama</string>
@@ -356,5 +360,23 @@
     <string name="cal_precheck_delta_too_high">Glikoz çok hızlı değişiyor (5 dakikada Δ %1$s %3$s, sınır %2$s). Değerin sabitlenmesini bekleyin.</string>
     <string name="cal_precheck_mark_sensor_change">Sensör değişimini işaretle</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
-    <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">%1$s\'yi değiştir</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">Hiçbiri</string>
+    <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">+%1$d%% Dirençli</string>
+    <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">−%1$d%% Duyarlı</string>
+    <string name="sensitivity_normal" comment="Sensitivity chip in the overview: insulin works as the profile expects (less than 5% away). One short word.">Normal</string>
+    <string name="sensitivity_off" comment="Sensitivity chip in the overview: autosens is switched off or has no result yet. One short word.">Kapalı</string>
+    <string name="sensitivity_summary_resistant" comment="First line of the sensitivity dialog, after a tap on the chip Resistant +5%. %1$d = how much, in percent. Example: Insulin works about 5% weaker than your profile expects. The loop uses about 5% more.">İnsülin profilinizin öngördüğünden yaklaşık %1$d%% daha zayıf etki ediyor. Döngü, yaklaşık %1$d%% daha fazla insülin kullanıyor.</string>
+    <string name="sensitivity_summary_sensitive" comment="First line of the sensitivity dialog, after a tap on the chip Sensitive −10%. %1$d = how much, in percent. Example: Insulin works about 10% stronger than your profile expects. The loop uses about 10% less.">İnsülin profilinizin öngördüğünden yaklaşık %1$d%% daha güçlü etki ediyor. Döngü, yaklaşık %1$d%% daha az miktarda insülin kullanıyor.</string>
+    <string name="sensitivity_summary_normal" comment="First line of the sensitivity dialog, after a tap on the chip Normal.">İnsülin profilinizin öngördüğü şekilde çalışıyor.</string>
+    <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Otoduyarlılık kapalı. Döngü, profilinizdeki değerleri kullanır.</string>
+    <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">Henüz bir otoduyarlılık sonucu yok. Döngü, profilinizi olduğu gibi kullanıyor.</string>
+    <string name="sensitivity_summary_variable_isf" comment="Last line of the sensitivity dialog when Dynamic ISF is used: the ISF in use changes with the glucose level, which is not the same as being resistant.">Dinamik İDF kullanımında aktif İDF değeri KŞ seviyenize göre değişir.</string>
+    <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">Döngü insülin ekler</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">Döngü insülini eksiltir</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">İnsülinde değişiklik yok</string>
 </resources>

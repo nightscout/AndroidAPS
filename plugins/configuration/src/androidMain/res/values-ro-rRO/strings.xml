@@ -37,14 +37,12 @@
     <string name="setupwizard_permissions_info">AAPS are nevoie de acces la stocare și de permisiuni pentru a funcționa corect. Vă rugăm să acordați permisiunile necesare mai jos.</string>
     <string name="setupwizard_pump_riley_link_status">Stare RileyLink:</string>
     <string name="setupwizard_client_control_title">Control client</string>
-    <string name="setupwizard_client_control_info">Asociați dispozitivele client pentru ca acestea să poată trimite comenzi semnate către acest dispozitiv principal prin Nightscout. Acesta este noul mod recomandat de a controla AAPS de la distanță.</string>
-    <string name="setupwizard_ns_receive_info">Acceptarea tratamentelor și a datelor direct de la Nightscout (mod mai puțin sigur) este acum dezactivată în mod implicit. Deschideți setările de mai jos numai dacă aveți nevoie de ele. Este necesar dacă introduceți date prin NS sau prin aplicații terțe.</string>
-    <string name="setupwizard_open_ns_receive_settings">Acceptarea datelor Nightscout</string>
+    <string name="setupwizard_client_control_info">Asociați dispozitive client astfel încât să poată trimite comenzi semnate către acest telefon principal prin Nightscout. Acesta este modul recomandat de a controla AAPS de la distanță. Controlul clientului este oprit până îl activați în Clienții autorizați.</string>
+    <string name="setupwizard_master_ns_info">Acest telefon se schimbă de la alte telefoane doar prin controlul clientului. Nu acceptă tratamente, ținte temporare, schimbări de profil, rulează modificări sau ștergeri făcute în Nightscout, de exemplu pe website sau în alte aplicații. Comenzile SMS nu sunt afectate.\n\nAcest telefon îşi încarcă toate datele în Nightscout. Dacă îşi ia glicemia de la Nightscout, tot ia glicemia de acolo.\n\nPentru a încărca istoricul pe un telefon nou, utilizați sincronizarea completă în NSClient.</string>
     <string name="setupwizard_pair_with_master_info">Asociați acest client cu dispozitivul principal AAPS, ca să poată trimite comenzi printr-un canal securizat. După asociere, configurarea este finalizată.</string>
     <string name="setupwizard_setup_from_master_title">Configurare de pe dispozitivul principal</string>
     <string name="setupwizard_setup_from_master_info">Pe dispozitivul principal, deschideți Clienți autorizați și adăugați acest telefon cu un cod QR. Scanarea configurează Nightscout cu un cod de acces propriu și poate și asocia telefonul. După scanare, configurarea este finalizată. Fără cod QR, săriți acest pas și configurați Nightscout singur.</string>
     <string name="setupwizard_scan_master_qr">Scanați codul QR</string>
-    <string name="setupwizard_pairing_ws_warning">Conexiunea Nightscout WebSocket este necesară pentru asociere. Mergeți înapoi la pasul anterior și activați-o mai întâi.</string>
     <string name="setupwizard_pairing_status_master">Clienți asociați: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Niciun client asociat încă</string>
     <string name="setupwizard_pairing_status_client_paired">Asociat cu un dispozitiv principal</string>

@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Valtuutetut clientit</string>
     <string name="authorized_clients_add">Lisää client</string>
-    <string name="authorized_clients_comm_switch_title">Salli client-ohjaus</string>
-    <string name="authorized_clients_comm_switch_summary">Salli pariksi yhdistettyjen clientien lähettää allekirjoitettuja komentoja Nightscoutin kautta. Poista käytöstä, jos haluat lopettaa yhteyden poistamatta niitä.</string>
     <string name="authorized_clients_state_active">Aktiivinen</string>
     <string name="authorized_clients_state_pending">Odottaa</string>
     <string name="authorized_clients_last_seen">Nähty viimeksi %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Tyhjennä loki</string>
     <string name="full_sync">Täysi synkronointi</string>
     <string name="full_sync_comment">Täysi synkronointi? Se voi kestää monta tuntia, etkä näe uusia tietoja NS:ssä ennen kuin se on valmis.</string>
-    <string name="ns_sync_options">Synkronointi</string>
     <string name="ns_alarm_options">Hälytysasetukset</string>
     <string name="ns_remote_control_options">Etäohjaus</string>
     <!-- Tidepool -->

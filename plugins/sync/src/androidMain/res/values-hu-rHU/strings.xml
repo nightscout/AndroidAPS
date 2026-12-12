@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Engedélyezett kliensek</string>
     <string name="authorized_clients_add">Kliens hozzáadása</string>
-    <string name="authorized_clients_comm_switch_title">Vezérlés engedélyezése a klienseknek</string>
-    <string name="authorized_clients_comm_switch_summary">A párosított kliensek aláírt parancsokat küldhetnek a Nightscouton keresztül. Kapcsolja ki, ha le szeretné állítani a kommunikációt a kliensek eltávolítása nélkül.</string>
     <string name="authorized_clients_state_active">Aktív</string>
     <string name="authorized_clients_state_pending">Függőben</string>
     <string name="authorized_clients_last_seen">Utoljára látva: %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Napló törlése</string>
     <string name="full_sync">Teljes szinkronizálás</string>
     <string name="full_sync_comment">Teljes szinkronizálás? Sok óráig is tarthat, és amíg be nem fejeződik, nem lát új adatokat az NS-ben.</string>
-    <string name="ns_sync_options">Szinkronizálás</string>
     <string name="ns_alarm_options">Riasztási lehetőségek</string>
     <string name="ns_remote_control_options">Távvezérlés</string>
     <!-- Tidepool -->

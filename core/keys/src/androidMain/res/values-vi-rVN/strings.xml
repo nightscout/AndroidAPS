@@ -34,7 +34,6 @@
     <string name="pref_title_alert_override_dnd">Bỏ qua chế độ Không làm phiền</string>
     <string name="pref_summary_alert_override_dnd">Bật: Báo thức vẫn phát âm thanh ngay cả khi điện thoại đang ở chế độ im lặng hoặc Không làm phiền. Tắt: Báo thức không phát âm thanh trong các chế độ này. Khi ở chế độ Không làm phiền, báo thức chỉ rung.</string>
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_upload_to_ns">Tải dữ liệu đường huyết lên NS</string>
     <string name="pref_title_bg_source_create_sensor_change">Ghi lại thay đổi cảm biến</string>
     <string name="pref_summary_bg_source_create_sensor_change">Tạo sự kiện thay cảm biến khi cảm biến được lắp.</string>
     <!-- APS preferences -->
@@ -92,26 +91,6 @@
     <!-- Virtual pump preferences -->
     <string name="pref_title_virtual_pump_status_upload">Tải trạng thái bơm lên Nightscout</string>
     <!-- NS Client preferences -->
-    <string name="pref_title_ns_upload_data">Tải dữ liệu lên NS</string>
-    <string name="pref_summary_ns_upload_data">Tải lên các dữ liệu điều trị, liều nền tạm thời và dữ liệu khác lên Nightscout.</string>
-    <string name="pref_title_ns_receive_cgm">Nhận dữ liệu CGM từ NS</string>
-    <string name="pref_summary_ns_receive_cgm">Chấp nhận dữ liệu CGM từ Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_store">Nhận dữ liệu cấu hình đã lưu</string>
-    <string name="pref_summary_ns_receive_profile_store">Chấp nhận cập nhật kho cấu hình từ Nightscout.</string>
-    <string name="pref_title_ns_receive_temp_target">Nhận mục tiêu tạm thời từ NS</string>
-    <string name="pref_summary_ns_receive_temp_target">Chấp nhận thay đổi mục tiêu tạm thời từ Nightscout.</string>
-    <string name="pref_title_ns_receive_profile_switch">Nhận chuyển đổi cấu hình từ NS</string>
-    <string name="pref_summary_ns_receive_profile_switch">Chấp nhận sự kiện chuyển cấu hình từ Nightscout.</string>
-    <string name="pref_title_ns_receive_insulin">Nhận insulin từ NS</string>
-    <string name="pref_summary_ns_receive_insulin">Chấp nhận dữ liệu tiêm insulin từ Nightscout.</string>
-    <string name="pref_title_ns_receive_carbs">Nhận carbs từ NS</string>
-    <string name="pref_summary_ns_receive_carbs">Chấp nhận các mục nhập carb từ Nightscout.</string>
-    <string name="pref_title_ns_receive_therapy_event">Nhận các sự kiện điều trị từ NS</string>
-    <string name="pref_summary_ns_receive_therapy_event">Chấp nhận các sự kiện điều trị từ Nightscout.</string>
-    <string name="pref_title_ns_receive_running_mode">Nhận chế độ hoạt động từ NS</string>
-    <string name="pref_summary_ns_receive_running_mode">Chấp nhận thay đổi chế độ hoạt động từ Nightscout.</string>
-    <string name="pref_title_ns_receive_tbr_eb">Nhận TBR/EB từ NS</string>
-    <string name="pref_summary_ns_receive_tbr_eb">Chấp nhận liều nền tạm thời và liều bolus kéo dài từ Nightscout.</string>
     <string name="pref_title_ns_notifications_from_alarms">Cảnh báo NS</string>
     <string name="pref_title_ns_notifications_from_announcements">Thông báo NS</string>
     <string name="pref_title_ns_use_cellular">Sử dụng dữ liệu di động</string>
@@ -123,10 +102,7 @@
     <string name="pref_title_ns_create_announcements_from_errors">Tạo thông báo từ lỗi</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Tạo thông báo khi cần carb</string>
     <string name="pref_title_ns_slow_sync">Sử dụng đồng bộ chậm</string>
-    <string name="pref_title_ns_use_ws">Sử dụng websockets</string>
-    <string name="pref_summary_ns_use_ws">Sử dụng WebSocket để giao tiếp thời gian thực với Nightscout.</string>
     <string name="pref_title_ns_allow_client_control">Cho phép thiết bị phụ điều khiển</string>
-    <string name="pref_summary_ns_allow_client_control">Cho phép các thiết bị phụ đã ghép đôi gửi lệnh có chữ ký qua Nightscout (ví dụ: bắt đầu/kết thúc ngữ cảnh). Tùy chọn này cũng bật chế độ bảo mật nâng cao: các thay đổi được thực hiện trực tiếp trên Nightscout sẽ không còn được áp dụng.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Chỉ dùng WiFi</string>
     <string name="pref_title_openhumans_charging_only">Chỉ sạc</string>

@@ -12,8 +12,6 @@
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autorizuoti klientai</string>
     <string name="authorized_clients_add">Pridėti klientą</string>
-    <string name="authorized_clients_comm_switch_title">Leisti valdyti iš kliento</string>
-    <string name="authorized_clients_comm_switch_summary">Leisti susietiems klientams siųsti pasirašytas komandas per Nightscout. Išjungus parinktį ryšys bus sustabdytas, bet klientai nepašalinti.</string>
     <string name="authorized_clients_state_active">Aktyvus</string>
     <string name="authorized_clients_state_pending">Laukiama</string>
     <string name="authorized_clients_last_seen">Paskutinį kartą matytas %1$s</string>
@@ -117,7 +115,6 @@
     <string name="clear_log">Išvalyti žurnalą</string>
     <string name="full_sync">Pilna sinchronizacija</string>
     <string name="full_sync_comment">Vykdyti pilną sinchronizaciją? Tai gali užtrukti daug valandų, ir kol ji nebus užbaigta, nematysite naujų duomenų NS.</string>
-    <string name="ns_sync_options">Sinchronizacija</string>
     <string name="ns_alarm_options">Įspėjimų nustatymai</string>
     <string name="ns_remote_control_options">Nuotolinis valdymas</string>
     <!-- Tidepool -->
