@@ -365,6 +365,8 @@ Check the active state.</string>
     <string name="cal_precheck_mark_sensor_change">標記傳感器更換</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">變更 %1$s</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">無</string>
     <!-- The sensitivity chip in the overview header, from the autosens ratio -->
     <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">阻抗 +%1$d%%</string>
     <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">敏感 −%1$d%%</string>
