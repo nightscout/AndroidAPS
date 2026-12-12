@@ -105,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout 已設定且手機已配對。當已連線時，主裝置會將其顯示為啟用中。</string>
     <string name="client_setup_done_ns_only">Nightscout 已設定。若要從此手機控制主裝置，請同時進行配對。</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS 現在以新的方式使用 Nightscout。這支手機只會將資料上傳至 Nightscout，不再接收在 Nightscout 或其他應用程式中輸入的治療、臨時目標或設定檔變更。若要從另一支手機進行變更，請使用 AAPSClient 的用戶端控制（NSClient 設定 → 遠端控制 → 允許用戶端控制）。完整同步只會取得 AAPS 寫入的資料。</string>
+    <string name="nsclient_sync_changed_client">AAPS 現在以新的方式使用 Nightscout。在這個應用程式中所做的變更，只有透過用戶端控制才能傳送至主機。將這支手機與主機配對（管理 → 與主機配對），並在主機上開啟「允許用戶端控制」。</string>
     <string name="clientcontrol_orphan_notification">AAPS 主裝置已無法辨識此裝置。請開啟 管理頁面 → 與主裝置配對 以重新配對。</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -116,6 +118,7 @@
     <string name="full_sync">完全同步</string>
     <string name="full_sync_comment">要進行完整同步嗎？這可能需要好幾個小時；同步完成前，你將無法在 NS 中看到新資料。</string>
     <string name="ns_alarm_options">警報選項</string>
+    <string name="ns_alarms_need_websocket">只有在用戶端控制已開啟，或 Nightscout 是血糖來源時才會運作。只有在這些情況下，手機才會持續與 Nightscout 保持 WebSocket 連線。</string>
     <string name="ns_remote_control_options">遠端控制</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">啟用後，資料會上傳至測試伺服器，而非一般伺服器。</string>
