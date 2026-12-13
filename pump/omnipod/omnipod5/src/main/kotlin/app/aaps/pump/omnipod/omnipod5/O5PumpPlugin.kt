@@ -336,10 +336,12 @@ class O5PumpPlugin @Inject constructor(
 
     /**
      * Drops a pod the user discards, as one that does not answer any more. A removed pod gives nothing, so the 0 U/h
-     * record starts now and not at the next check, up to a minute later. A deactivation does the same itself.
+     * record starts now and not at the next check, up to a minute later. The bond of the pod goes too, before the reset
+     * clears the address it needs. A deactivation does the same itself.
      */
     fun removeDiscardedPod() {
         val podSerial = serialNumber()
+        bleManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
         pluginScope.launch {

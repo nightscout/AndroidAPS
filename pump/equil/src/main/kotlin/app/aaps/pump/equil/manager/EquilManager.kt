@@ -20,8 +20,10 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
@@ -38,7 +40,9 @@ import app.aaps.pump.equil.database.ResolvedResult
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BluetoothConnectionState
-import app.aaps.pump.equil.events.EventEquilAlarm
+import app.aaps.pump.equil.alerts.EquilAlertKind
+import app.aaps.pump.equil.alerts.EquilAlerts
+import app.aaps.pump.equil.alerts.PumpLogAlarm
 import app.aaps.pump.equil.events.EventEquilDataChanged
 import app.aaps.pump.equil.events.EventEquilInsulinChanged
 import app.aaps.pump.equil.events.EventEquilModeChanged
@@ -98,6 +102,7 @@ class EquilManager(
     private val dateUtil: DateUtil,
     private val ch: ConcentrationHelper,
     private val bolusProgressData: BolusProgressData,
+    private val equilAlerts: EquilAlerts,
     @ApplicationScope private val appScope: CoroutineScope
 ) {
 
@@ -138,9 +143,6 @@ class EquilManager(
         }
         equilBLE.init(this)
     }
-
-    fun getEquilError(port: Int, type: Int, level: Int): String =
-        PumpEvent.getErrorString(rh, port, type, level)
 
     fun closeBleAuto() {
         equilBLE.closeBleAuto()
@@ -545,10 +547,12 @@ class EquilManager(
         result.bolusDelivered = given
         pumpSync.syncBolusWithPumpId(bolusTime, PumpInsulin(given), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolusTime))
-        val text = rh.gs(R.string.equil_bolus_stopped, ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
+        val textRef = TextRef.AndroidRes(R.string.equil_bolus_stopped).withArgs(ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
+        val text = rh.gs(textRef)
         // The progress dialog is still open and said "delivered successfully" at 100 %.
         bolusProgressData.updateProgress((given / requested * 100).toInt(), TextRef.Literal(text), PumpInsulin(given))
-        rxBus.send(EventEquilAlarm(text))
+        // Information only: the cause of the stop is a pump log alarm of its own, which rings.
+        equilAlerts.bolusCorrected(textRef)
         // Not given in full: so the bolus alarm of AAPS rings too, as for any bolus the pump did not give.
         result.success = false
         result.comment = text
@@ -587,10 +591,10 @@ class EquilManager(
         }
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolus.recordTime))
         val requested = ch.insulinAmountString(PumpInsulin(bolus.requested))
-        val text = if (given == 0.0) rh.gs(R.string.equil_bolus_not_given, requested)
-        else rh.gs(R.string.equil_bolus_stopped, ch.insulinAmountString(PumpInsulin(given)), requested)
+        val text = if (given == 0.0) TextRef.AndroidRes(R.string.equil_bolus_not_given).withArgs(requested)
+        else TextRef.AndroidRes(R.string.equil_bolus_stopped).withArgs(ch.insulinAmountString(PumpInsulin(given)), requested)
         // Information, not an alarm: the pump did less than AAPS counted, never more.
-        rxBus.send(EventEquilAlarm(text, sound = false))
+        equilAlerts.bolusCorrected(text)
     }
 
     fun stopBolus(bolusProfile: BolusProfile): PumpEnactResult {
@@ -714,10 +718,22 @@ class EquilManager(
         if (index == -1) {
             return pumpEnactResult.success(false)
         }
+        // 0: no advertisement has given the newest record yet. The loop below would read past it, into old records this
+        // pump keeps from before: a real pump read 20 records of March 2026 right after its pairing (2026-12-11).
+        if (index == 0) {
+            aapsLogger.debug(LTag.PUMPCOMM, "loadEquilHistory: the newest record is not known yet, no read")
+            return pumpEnactResult.success(true)
+        }
+        val lastRealRecord = lastRecordReadPastTheNewest(startIndex, index)
+        if (lastRealRecord != null) {
+            aapsLogger.warn(LTag.PUMPCOMM, "loadEquilHistory: read up to $startIndex, past the newest record $index: on from $lastRealRecord")
+            startIndex = lastRealRecord
+            setStartHistoryIndex(lastRealRecord)
+        }
         var allCount = 1
         while (startIndex != index && allCount < 20) {
             startIndex++
-            if (startIndex > 2000) {
+            if (startIndex > HISTORY_SIZE) {
                 startIndex = 1
             }
             SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
@@ -735,6 +751,25 @@ class EquilManager(
         decideUncertainBolus(complete = startIndex == index)
         decideUncertainExtended(complete = startIndex == index)
         return pumpEnactResult.success(true)
+    }
+
+    /**
+     * A read that ran past [index], the newest record of the pump, read old records of the pump after it. A driver
+     * before 2026-12 did that once right after a pairing, and then read 20 more old records at every read, until the
+     * log came round again. This finds that state and gives the index of the last real record read, to read on from.
+     *
+     * The log is a ring of 2000 records, so "past" needs a point to count from: the newest stored record that the pump
+     * logged in the last day. Old records of the pump are not in that day, so they are never that point. Going round
+     * the ring from it, a normal read stops at [index] or before it. When [index] comes first and [startIndex] after
+     * it, the read went past. Null when it did not, or when no record of the last day is stored.
+     */
+    private fun lastRecordReadPastTheNewest(startIndex: Int, index: Int): Int? {
+        if (startIndex == index) return null
+        val since = dateUtil.now() - T.hours(REAL_RECORD_MAX_AGE_HOURS).msecs()
+        val lastReal = equilHistoryPumpDao.newestLoggedSince(getSerialNumber(), since)?.eventIndex ?: return null
+        val toNewest = (index - lastReal + HISTORY_SIZE) % HISTORY_SIZE
+        val toStart = (startIndex - lastReal + HISTORY_SIZE) % HISTORY_SIZE
+        return if (toNewest < toStart) lastReal else null
     }
 
     fun executeCmd(command: BaseCmd): PumpEnactResult {
@@ -851,10 +886,8 @@ class EquilManager(
 
     fun getSerialNumber(): String = equilState?.serialNumber ?: "UNKNOWN"
 
-    fun getResistanceThreshold(): Int {
-        val firstChar = getSerialNumber().substringAfterLast(" - ").firstOrNull()?.uppercaseChar()
-        return if (firstChar in OLD_PUMP_SERIAL_PREFIXES) 500 else 220
-    }
+    /** The piston resistance of a filled reservoir for this pump, or null when AAPS does not support the pump. */
+    fun getResistanceThreshold(): Int? = EquilSupport.resistanceThreshold(equilState?.serialNumber, equilState?.firmwareVersion)
 
     fun setBolusRecord(bolusRecord: EquilBolusRecord?) {
         equilState?.bolusRecord = bolusRecord
@@ -1127,10 +1160,10 @@ class EquilManager(
         val eventTime = calendar.timeInMillis
         uncertainBolus?.onLogEntry(index, port, type, level, largeRate, eventTime)
         uncertainExtended?.onLogEntry(index, port, type, largeRate, eventTime)
-        val errorTips = getEquilError(port, type, level)
-        if (errorTips.isNotEmpty()) raiseAlarm(errorTips, eventTime)
+        val alarm = EquilAlertKind.alarmOf(port, type, level)
+        if (alarm != null) raiseAlarm(alarm, eventTime)
         syncDeliveryStoppedGap(port, type, level, rate, eventTime)
-        recordInCareportal(port, type, level, errorTips, eventTime)
+        recordInCareportal(port, type, level, alarm, eventTime)
         rxBus.send(EventEquilDataChanged())
     }
 
@@ -1139,27 +1172,28 @@ class EquilManager(
      * The advertisement is caught only some of the time, and it showed the same alarm again on every
      * connection (#5077). An alarm that is only read late does not sound as if it had just happened.
      */
-    private fun raiseAlarm(text: String, eventTime: Long) {
+    private fun raiseAlarm(alarm: PumpLogAlarm, eventTime: Long) {
         val record = EquilHistoryRecord(EquilHistoryRecord.EventType.EQUIL_ALARM, eventTime, getSerialNumber())
         record.resolvedAt = System.currentTimeMillis()
         record.resolvedStatus = ResolvedResult.SUCCESS
-        record.note = text
+        record.note = rh.gs(alarm.textRes)
         equilHistoryRecordDao.insert(record)
-        val recent = dateUtil.now() - eventTime < T.mins(ALARM_SOUND_MAX_AGE_MINUTES).msecs()
-        rxBus.send(EventEquilAlarm(text, sound = recent))
+        equilAlerts.pumpLog(alarm, eventTime)
     }
 
     /**
      * Pump alarms and events that stop delivery are also written to the careportal as an announcement,
-     * at the pump's own time, so the user can see later when and why the pump stopped (#4132). Battery
-     * empty is not an alarm (the pump is dead then), but it is recorded. Reading the same record again
+     * at the pump's own time, so the user can see later when and why the pump stopped (#4132). An alarm
+     * that rings is written there by `Alerts` already, so here only what does not ring: an alarm read
+     * late, and battery empty, which is no alarm (the pump is dead then). Reading the same record again
      * does not create a second entry: the event is only inserted if none exists at that time.
      */
-    private fun recordInCareportal(port: Int, type: Int, level: Int, errorTips: String, eventTime: Long) {
-        val note = errorTips.ifEmpty {
-            if (PumpEvent.stopsDelivery(port, type, level)) PumpEvent.getEventStringRes(port, type, level)?.let { rh.gs(it) } ?: "" else ""
-        }
-        if (note.isEmpty()) return
+    private fun recordInCareportal(port: Int, type: Int, level: Int, alarm: PumpLogAlarm?, eventTime: Long) {
+        if (alarm != null && !equilAlerts.isLate(eventTime)) return
+        val textRes = alarm?.textRes
+            ?: PumpEvent.getEventStringRes(port, type, level)?.takeIf { PumpEvent.stopsDelivery(port, type, level) }
+            ?: return
+        val note = rh.gs(textRes)
         val serial = getSerialNumber()
         launchPumpSync {
             pumpSync.insertTherapyEventIfNewWithTimestamp(eventTime, TE.Type.ANNOUNCEMENT, note, null, PumpType.EQUIL, serial)
@@ -1251,8 +1285,11 @@ class EquilManager(
 
     companion object {
 
-        /** A pump alarm read later than this after it happened is shown without sound. */
-        const val ALARM_SOUND_MAX_AGE_MINUTES = 30L
+        /** A stored record the pump logged less than this ago is a real one, see `lastRecordReadPastTheNewest`. */
+        private const val REAL_RECORD_MAX_AGE_HOURS = 24L
+
+        /** The pump log keeps this many records, index 1 to 2000, and then starts again at 1. */
+        private const val HISTORY_SIZE = 2000
 
         /** Bolus step 0.05 U. */
         private const val BOLUS_STEPS_PER_UNIT = 20.0
@@ -1266,8 +1303,6 @@ class EquilManager(
 
         /** After the end a bolus would have, by the phone clock: its last log entry is written by then. */
         private const val UNCERTAIN_BOLUS_MARGIN_MS = 3_000L
-
-        val OLD_PUMP_SERIAL_PREFIXES = setOf('0', '1', '3', 'A', 'D')
 
         private fun createGson(): Gson {
             val gsonBuilder = GsonBuilder()

@@ -138,6 +138,10 @@
     <string name="cafe_icon_label">Coffee</string>
     <string name="lunch_icon_label">Lunch</string>
     <string name="bakery_icon_label">Bakery</string>
+    <string name="cocktail_icon_label">Cocktail</string>
+    <string name="wine_icon_label">Wine</string>
+    <string name="beer_icon_label">Beer</string>
+    <string name="liquor_icon_label">Liquor</string>
     <string name="sleep_icon_label">Sleep</string>
     <string name="night_icon_label">Night</string>
     <string name="nights_stay_icon_label">Nights Stay</string>
@@ -388,7 +392,9 @@
     <string name="cal_precheck_delta_too_high">Glucose is changing too fast (Δ %1$s %3$s per 5 min, limit %2$s). Wait for stability.</string>
     <string name="cal_precheck_mark_sensor_change">Mark sensor change</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
-    <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">Change %1$s</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">None</string>
 
 <string name="eversense_calibration_in_progress" comment="%1$s=countdown timer, e.g. 14:32. Example: Calibration in progress (14:32)">Calibration in progress (%1$s)</string>
 

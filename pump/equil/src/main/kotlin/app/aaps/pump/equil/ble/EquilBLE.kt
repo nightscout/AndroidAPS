@@ -401,6 +401,9 @@ class EquilBLE(
         scanJob = scope.launch {
             bleTransport.scanner.scannedDevices.collect { device ->
                 device.scanRecordBytes?.let { bytes ->
+                    // The whole advertisement as Android gives it. Bluetooth version 2 has only its sections (iOS has
+                    // no raw record), so the bytes read below must be found in them.
+                    aapsLogger.debug(LTag.PUMPBTCOMM, "advertisement ${device.name} ${device.address}: ${Utils.bytesToHex(bytes)}")
                     bleHandler.post {
                         equilManager?.decodeData(bytes)
                     }

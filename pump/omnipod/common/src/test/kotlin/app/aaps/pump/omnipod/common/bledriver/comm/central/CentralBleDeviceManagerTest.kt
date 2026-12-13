@@ -141,14 +141,33 @@ class CentralBleDeviceManagerTest {
     }
 
     @Test
-    fun `the bond is removed only when bonding is on`() {
+    fun `the bond is removed when bonding is on`() {
+        inRange(NEW_ADDRESS, NEW_POD)
+        manager(bonding = true).ensureBondedIfRequired(NEW_ADDRESS)
+
+        manager(bonding = true).removeBond(NEW_ADDRESS)
+
+        assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
+    }
+
+    /** The user turned bonding off while the pod was bonded. The bond of a pod that is gone has no use. */
+    @Test
+    fun `the bond is removed also when bonding was turned off after it was made`() {
         inRange(NEW_ADDRESS, NEW_POD)
         manager(bonding = true).ensureBondedIfRequired(NEW_ADDRESS)
 
         manager(bonding = false).removeBond(NEW_ADDRESS)
-        assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.BONDED)
 
+        assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
+    }
+
+    @Test
+    fun `a pod with no bond has nothing to remove`() {
+        inRange(NEW_ADDRESS, NEW_POD)
+
+        manager(bonding = false).removeBond(NEW_ADDRESS)
         manager(bonding = true).removeBond(NEW_ADDRESS)
+
         assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
     }
 

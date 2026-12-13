@@ -357,6 +357,17 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(podStateManager).reset()
     }
 
+    /** The bond needs the address of the pod, which the reset clears. */
+    @Test
+    fun `a discarded pod loses its bond before its state is cleared`() {
+        plugin.removeDiscardedPod()
+
+        inOrder(bleManager, podStateManager) {
+            verify(bleManager).removeBond()
+            verify(podStateManager).reset()
+        }
+    }
+
     @Test
     fun `deactivation cancels all delivery first for a running pod`() {
         stubPodReadyForPreDeactivationCancel()

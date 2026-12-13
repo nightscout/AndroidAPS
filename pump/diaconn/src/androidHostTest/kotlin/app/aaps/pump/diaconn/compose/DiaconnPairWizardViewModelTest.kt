@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleBonding
 import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleLink
 import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.BondState
@@ -20,6 +21,7 @@ import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.pump.diaconn.service.DiaconnGatt
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import kotlin.time.Duration
 
@@ -58,16 +61,39 @@ internal class DiaconnPairWizardViewModelTest {
         var scanning = 0
         val bonds = mutableListOf<DeviceId>()
 
-        override val bonding: BleBonding = object : BleBonding {
+        /** What was asked of the bonding, in order. */
+        val bondCalls = mutableListOf<String>()
+
+        /** False: as a phone that refuses to remove a bond. */
+        var canRemoveBond = true
+
+        /** False: as iOS, where the system pairs by itself and the app has no bonding. */
+        var appBonding = true
+
+        /** Set: the bond ends only when this completes, as while the user types the pairing code. */
+        var bondTyped: CompletableDeferred<Unit>? = null
+
+        /** What the bond ends with. */
+        var bondResult: BleResult<Unit> = BleResult.Ok(Unit)
+
+        private val phoneBonding: BleBonding = object : BleBonding {
             override fun bondState(device: DeviceId): Flow<BondState> = flowOf(if (device in bonds) BondState.BONDED else BondState.NONE)
 
             override suspend fun createBond(device: DeviceId, timeout: Duration, pin: String?): BleResult<Unit> {
-                bonds += device
-                return BleResult.Ok(Unit)
+                bondCalls += "create"
+                bondTyped?.await()
+                if (bondResult is BleResult.Ok) bonds += device
+                return bondResult
             }
 
-            override suspend fun removeBond(device: DeviceId): BleResult<Unit> = BleResult.Ok(Unit)
+            override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
+                bondCalls += "remove"
+                if (canRemoveBond) bonds -= device
+                return BleResult.Ok(Unit)
+            }
         }
+
+        override val bonding: BleBonding? get() = phoneBonding.takeIf { appBonding }
 
         override fun scan(filter: ScanFilter): Flow<Advertisement> = flow {
             filters += filter
@@ -134,6 +160,152 @@ internal class DiaconnPairWizardViewModelTest {
         verify(rxBus).send(any<EventDiaconnG8DeviceChange>())
     }
 
+    /**
+     * Acceptance D10: a pump that has lost its side of the bond does not answer the old one, and a connect asks for a new
+     * bond only when the phone has none. The old bond goes before the pump is stored, so its status read uses the new one.
+     */
+    @Test
+    fun anOldBondIsRemovedBeforeThePumpIsStoredAndBonded() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        central.bonds += DeviceId(device.address)
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(central.bondCalls).containsExactly("remove", "create").inOrder()
+        assertThat(central.bonds).containsExactly(DeviceId(device.address))
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+    }
+
+    /** No bond to remove: the pairing bonds at once. */
+    @Test
+    fun withNoOldBondNothingIsRemoved() {
+        sut.selectDevice(ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF"))
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(central.bondCalls).containsExactly("create")
+    }
+
+    /** A phone that keeps the old bond: the pairing goes on with it after the wait, as for Dana RS. */
+    @Test
+    fun aBondThatStaysEndsTheWaitAndThePairingGoesOn() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        central.bonds += DeviceId(device.address)
+        central.canRemoveBond = false
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BONDING)
+        verify(preferences, never()).put(DiaconnStringNonKey.Address, device.address)
+
+        dispatcher.scheduler.advanceTimeBy(BOND_REMOVE_WAIT_MS + 1)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+        verify(preferences).put(DiaconnStringNonKey.Address, device.address)
+    }
+
+    /**
+     * A real G8 (fw 2.50, 2026-12-11) asks for its pairing code. The wizard said "paired" before the code was typed, and
+     * the driver talked to the pump on a link with no encryption. Now the pump is stored only when the phone is bonded.
+     */
+    @Test
+    fun thePumpIsStoredOnlyWhenThePhoneIsBonded() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        val typed = CompletableDeferred<Unit>()
+        central.bondTyped = typed
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BONDING)
+        assertThat(sut.uiState.value.bondFailed).isFalse()
+        verify(preferences, never()).put(DiaconnStringNonKey.Address, device.address)
+        verify(preferences, never()).put(DiaconnStringNonKey.Name, device.name)
+        verify(rxBus, never()).send(any<EventDiaconnG8DeviceChange>())
+
+        typed.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+        verify(preferences).put(DiaconnStringNonKey.Address, device.address)
+        verify(preferences).put(DiaconnStringNonKey.Name, device.name)
+        verify(rxBus).send(any<EventDiaconnG8DeviceChange>())
+    }
+
+    /** A wrong code, a cancelled dialog or no code in time: nothing is stored, and the step offers a new scan. */
+    @Test
+    fun aFailedBondStoresNothingAndOffersANewScan() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        central.bondResult = BleResult.Failed(BleFailure(BleFailure.Kind.REFUSED, message = "the bonding failed"))
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BONDING)
+        assertThat(sut.uiState.value.bondFailed).isTrue()
+        verify(preferences, never()).put(DiaconnStringNonKey.Address, device.address)
+        verify(preferences, never()).put(DiaconnStringNonKey.Name, device.name)
+        verify(rxBus, never()).send(any<EventDiaconnG8DeviceChange>())
+
+        sut.scanAgain()
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BLE_SCAN)
+        assertThat(sut.uiState.value.bondFailed).isFalse()
+        assertThat(sut.uiState.value.devices).isEmpty()
+        assertThat(central.scanning).isEqualTo(1)
+    }
+
+    /**
+     * The view model lives as long as the pump page. A second pairing in one app run opened on the "Pairing successful!"
+     * of the first one, with no pump paired (real G8, 2026-12-11). Opening the wizard resets it to the scan.
+     */
+    @Test
+    fun theWizardOpenedAgainAfterAPairingStartsAtTheScan() {
+        sut.selectDevice(ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF"))
+        dispatcher.scheduler.runCurrent()
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+
+        sut.reset()
+
+        assertThat(sut.uiState.value).isEqualTo(DiaconnPairWizardUiState())
+    }
+
+    /** The user leaves the wizard while the phone asks for the code, then types it: no pump is stored after the cancel. */
+    @Test
+    fun aCancelDuringTheBondStoresNoPump() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        val typed = CompletableDeferred<Unit>()
+        central.bondTyped = typed
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.BONDING)
+
+        sut.cancel()
+        typed.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        verify(preferences, never()).put(DiaconnStringNonKey.Address, device.address)
+        verify(preferences, never()).put(DiaconnStringNonKey.Name, device.name)
+        verify(rxBus, never()).send(any<EventDiaconnG8DeviceChange>())
+    }
+
+    /** iOS has no app bonding: the system pairs at the first encrypted access, so the pump is stored at once. */
+    @Test
+    fun withNoAppBondingThePumpIsStoredAtOnce() {
+        val device = ScannedDevice(name = "DIACONN-12345", address = "AA:BB:CC:DD:EE:FF")
+        central.appBonding = false
+
+        sut.selectDevice(device)
+        dispatcher.scheduler.runCurrent()
+
+        assertThat(sut.uiState.value.step).isEqualTo(DiaconnPairStep.COMPLETE)
+        assertThat(central.bondCalls).isEmpty()
+        verify(preferences).put(DiaconnStringNonKey.Address, device.address)
+        verify(rxBus).send(any<EventDiaconnG8DeviceChange>())
+    }
+
     /** Only Diaconn pumps advertise the Nordic UART service, as the version 1 scan filtered. */
     @Test
     fun theScanAsksForTheServiceOfThePump() {
@@ -191,5 +363,11 @@ internal class DiaconnPairWizardViewModelTest {
         advertise("", "11:22:33:44:55:66")
 
         assertThat(sut.uiState.value.devices).isEmpty()
+    }
+
+    private companion object {
+
+        /** The wait of the wizard for an old bond to go: 5 s, as for Dana RS. */
+        const val BOND_REMOVE_WAIT_MS = 5_000L
     }
 }

@@ -11,7 +11,7 @@ import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
-import app.aaps.pump.omnipod.emulator.OmnipodEmulatorTransport
+import app.aaps.pump.omnipod.emulator.EmulatedPodRadio
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Ignore
 import org.junit.Test
@@ -53,7 +53,7 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
     @Test
     fun aPairingWhoseKeyGivesNoSessionIsMadeAgain() {
         scenario.bringUp()
-        val pod = (scenario.control as OmnipodEmulatorTransport).emulator
+        val pod = (scenario.control as EmulatedPodRadio).emulator
         assertWithMessage("fault").that(pod.loseNextPairingKey()).isTrue()
         pump.initializePodRetries = 1
 

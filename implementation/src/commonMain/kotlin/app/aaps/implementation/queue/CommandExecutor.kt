@@ -141,6 +141,8 @@ class CommandExecutor(
         draining = true
         queue.waitingForDisconnect = false
         var connectLogged = false
+        // This run asked the pump to connect or sent it a command, so a link that is up is the queue's own (D2)
+        var queueUsedTheLink = false
         val wakeLock = platform.acquireWakeLock(rh.gs(config.appName) + ":CommandExecutor", T.mins(10).msecs())
         rxBus.send(EventQueueChanged())
         // The end of the last command, or the start of this drain. The connection limit counts from here.
@@ -193,6 +195,17 @@ class CommandExecutor(
                     // older comment here kept success = true to avoid the alarm; that reason went away
                     // when PumpEnactResult.cancelled arrived and the consumers learned to check it.
                     queue.cancelAll(CoreUiStrings.pump_not_configured, success = false)
+                    // Unpaired while the queue still held its link, as it does for a few seconds after the last command
+                    // (D10). The link used to stay up: a real Diaconn G8 stayed connected, and a connected pump does not
+                    // advertise, so the next pairing could not find it (2026-12-11). Only a link this run opened: a
+                    // pairing wizard may talk to a pump that is not set up yet (D2), and its link is not the queue's.
+                    if (queueUsedTheLink) {
+                        if (pump.isConnecting()) pump.stopConnecting()
+                        if (pump.isConnected()) {
+                            aapsLogger.debug(LTag.PUMPQUEUE, "pump not configured - closing the link of the queue")
+                            pump.disconnect("Pump not configured")
+                        }
+                    }
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
                     return
                 }
@@ -230,7 +243,6 @@ class CommandExecutor(
                     return
                 }
                 if (!pump.isConnected() && secondsElapsed > maxConnectionSeconds) {
-                    bolusProgressData.clear()
                     rxBus.send(EventPumpStatusChanged(rh.gs(CoreUiStrings.connectiontimedout)))
                     aapsLogger.debug(LTag.PUMPQUEUE, "timed out")
                     pump.stopConnecting()
@@ -244,6 +256,10 @@ class CommandExecutor(
                     watchdog = watchdog && platform.canRestartBluetooth &&
                         Clock.System.now().toEpochMilliseconds() - lastWatchdog > Constants.MIN_WATCHDOG_INTERVAL_IN_SECONDS * 1000
                     if (watchdog) {
+                        // The commands stay in the queue and run once the pump is connected again, so a bolus among
+                        // them keeps its progress. The drivers count the insulin given from it: cleared here, a bolus
+                        // the pump gave in full read as 0 U and raised the delivery error alarm (Dana-i, 2026-12-10),
+                        // and it ran with no dialog and no Stop button.
                         aapsLogger.debug(LTag.PUMPQUEUE, "BT watchdog - toggling the phone bluetooth")
                         preferences.put(LongNonKey.BtWatchdogLastBark, Clock.System.now().toEpochMilliseconds())
                         pump.disconnect("watchdog")
@@ -251,8 +267,11 @@ class CommandExecutor(
                         platform.restartBluetooth()
                         // start over again once after watchdog barked
                         lastCommandTime = Clock.System.now().toEpochMilliseconds()
+                        queueUsedTheLink = true
                         pump.connect("watchdog")
                     } else {
+                        // The queue is dropped: no bolus will run, so its progress goes too
+                        bolusProgressData.clear()
                         queue.clear()
                         aapsLogger.debug(LTag.PUMPQUEUE, "no connection possible")
                         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
@@ -276,6 +295,7 @@ class CommandExecutor(
                 if (!pump.isConnected()) {
                     aapsLogger.debug(LTag.PUMPQUEUE, "connect")
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTING, secondsElapsed.toInt()))
+                    queueUsedTheLink = true
                     pump.connect("Connection needed")
                     delay(1000)
                     continue
@@ -296,6 +316,7 @@ class CommandExecutor(
                         queue.pickup()
                         val cmd = queue.performing()
                         if (cmd != null) {
+                            queueUsedTheLink = true
                             aapsLogger.debug(LTag.PUMPQUEUE, "performing " + cmd.log())
                             rxBus.send(EventQueueChanged())
                             rxBus.send(EventPumpStatusChanged(cmd.status()))

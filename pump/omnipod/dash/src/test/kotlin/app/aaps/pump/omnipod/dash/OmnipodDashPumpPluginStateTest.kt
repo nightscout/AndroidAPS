@@ -131,6 +131,22 @@ class OmnipodDashPumpPluginStateTest {
 
     // endregion
 
+    // region a pod removed: after a deactivation, and by "Discard Pod"
+
+    /** The bond needs the address of the pod, which the reset clears. */
+    @Test
+    fun `a removed pod loses its bond before its state is cleared`() {
+        sut.removePod()
+
+        inOrder(omnipodManager, podStateManager) {
+            verify(omnipodManager).removeBond()
+            verify(podStateManager).reset()
+        }
+        verify(omnipodAlerts).podRemoved()
+    }
+
+    // endregion
+
     // region isThisProfileSet - the answer that gates setBasal
 
     /**

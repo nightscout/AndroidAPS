@@ -9,6 +9,10 @@ import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpWithConcentration
+import app.aaps.core.interfaces.pump.ble.BleBonding
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.AapsSchedulers
@@ -25,14 +29,18 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.events.EventDiaconnG8NewStatus
+import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.schedulers.Schedulers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -42,6 +50,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /**
@@ -67,6 +76,8 @@ internal class DiaconnOverviewViewModelTest {
 
     private val diaconnG8Pump: DiaconnG8Pump = mock()
     private val activePump: PumpWithConcentration = mock()
+    private val bonding: BleBonding = mock()
+    private val central: BleCentral = mock()
 
     @BeforeEach
     fun setUp() {
@@ -130,7 +141,7 @@ internal class DiaconnOverviewViewModelTest {
 
     private fun createViewModel() = DiaconnOverviewViewModel(
         aapsLogger, rh, rxBus, commandQueue, dateUtil, diaconnG8Pump,
-        activePlugin, persistenceLayer, uel, preferences, ch
+        activePlugin, persistenceLayer, uel, preferences, ch, central
     )
 
     @Test
@@ -183,5 +194,51 @@ internal class DiaconnOverviewViewModelTest {
         val state = createViewModel().uiState.value
 
         assertThat(state.primaryActions.filter { it.visible }).isEmpty()
+    }
+
+    /** Acceptance D10: a pump that has lost its side of the bond does not answer the old one. */
+    @Test
+    fun anUnpairRemovesThePhonesBond() = runTest {
+        whenever(preferences.get(DiaconnStringNonKey.Address)).thenReturn(ADDRESS)
+        whenever(central.bonding).thenReturn(bonding)
+        whenever(bonding.removeBond(DeviceId(ADDRESS))).thenReturn(BleResult.Ok(Unit))
+
+        createViewModel().performUnpair()
+
+        verify(bonding).removeBond(DeviceId(ADDRESS))
+        verify(preferences).remove(DiaconnStringNonKey.Address)
+    }
+
+    /** iOS has no app bonding: the system keeps the bond until the user forgets the pump in its settings. */
+    @Test
+    fun withNoAppBondingTheUserIsToldToForgetThePump() = runTest {
+        whenever(preferences.get(DiaconnStringNonKey.Address)).thenReturn(ADDRESS)
+        whenever(central.bonding).thenReturn(null)
+        val viewModel = createViewModel()
+        val events = mutableListOf<DiaconnOverviewEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+
+        viewModel.performUnpair()
+
+        assertThat(events).containsExactly(DiaconnOverviewEvent.ForgetInBluetoothSettings)
+    }
+
+    @Test
+    fun withAppBondingNoHintIsShown() = runTest {
+        whenever(preferences.get(DiaconnStringNonKey.Address)).thenReturn(ADDRESS)
+        whenever(central.bonding).thenReturn(bonding)
+        whenever(bonding.removeBond(DeviceId(ADDRESS))).thenReturn(BleResult.Ok(Unit))
+        val viewModel = createViewModel()
+        val events = mutableListOf<DiaconnOverviewEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+
+        viewModel.performUnpair()
+
+        assertThat(events).isEmpty()
+    }
+
+    private companion object {
+
+        const val ADDRESS = "AA:BB:CC:DD:EE:FF"
     }
 }

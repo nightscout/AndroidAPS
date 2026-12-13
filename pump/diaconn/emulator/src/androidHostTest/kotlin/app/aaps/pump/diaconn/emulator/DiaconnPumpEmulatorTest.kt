@@ -5,11 +5,14 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatedExtendedBolus
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import com.google.common.truth.Truth.assertThat
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 
 /**
  * The pump on its own, without the link: requests in, answers and reports out. The message codes and offsets are written
@@ -187,6 +190,71 @@ class DiaconnPumpEmulatorTest {
         val answer = ask(TIME)
         val clock = LocalDateTime.of(2000 + answer.u8(5), answer.u8(6), answer.u8(7), answer.u8(8), answer.u8(9), answer.u8(10))
         assertThat(Duration.between(clock, LocalDateTime.now()).abs().seconds).isAtMost(2)
+    }
+
+    @Test
+    fun aTimeSettingWhileATempBasalRunsIsRefusedAsBusy() {
+        assertThat(setTempBasal(status = 1, ratio = 1080)?.u8(4)).isEqualTo(0)
+
+        // Real G8 fw 2.50 (2026-12-09): 7, "in the midst of other operations", and no OTP
+        assertThat(ask(TIME_SETTING) { time(LocalDateTime.now()) }.u8(4)).isEqualTo(7)
+    }
+
+    @Test
+    fun aTimeSettingToAnotherDayWritesTheTotalsWithTheOldClock() {
+        state.clockOffsetMs = -DAY_MS
+        val oldClock = LocalDateTime.now().minusDays(1).toEpochSecond(ZoneOffset.UTC)
+        val sent = LocalDateTime.now().withNano(0)
+
+        assertThat(set(TIME_SETTING) { time(sent) }?.u8(4)).isEqualTo(0)
+
+        val log = sortedRecords().takeLast(4)
+        assertThat(log.map { it.u8(4) }).containsExactly(0x2E, 0x2F, 0x2C, 0xA0).inOrder()
+        assertThat(log.take(3).map { recordSeconds(it) - recordSeconds(log[0]) }).containsExactly(0L, 1L, 2L).inOrder()
+        assertThat(abs(recordSeconds(log[0]) - oldClock)).isAtMost(2)
+        assertThat(recordSeconds(log[3])).isEqualTo(sent.toEpochSecond(ZoneOffset.UTC))
+        assertThat(abs(state.clockOffsetMs)).isAtMost(2_000)
+    }
+
+    @Test
+    fun aTimeSettingOnTheSameDayWritesOnlyItsRecord() {
+        val sent = LocalDateTime.now().withNano(0)
+        // Not when the old clock is still on the day before
+        assumeTrue(sent.minusSeconds(SMALL_CLOCK_DIFFERENCE_S + 1).toLocalDate() == sent.toLocalDate())
+        state.clockOffsetMs = -SMALL_CLOCK_DIFFERENCE_S * 1000
+        val before = sortedRecords().size
+
+        assertThat(set(TIME_SETTING) { time(sent) }?.u8(4)).isEqualTo(0)
+
+        val log = sortedRecords()
+        assertThat(log.size).isEqualTo(before + 1)
+        // As the real G8 wrote it (2026-12-09): the time sent, as the time of the record and in its fields
+        assertThat(recordSeconds(log.last())).isEqualTo(sent.toEpochSecond(ZoneOffset.UTC))
+        val fields = PacketData().u8(0xA0).time(sent).u8(state.battery).bytes()
+        assertThat(hex(log.last()).substring(12)).isEqualTo(hex(fields))
+    }
+
+    @Test
+    fun aBatteryChangeWritesTheRecordsOfARealG8() {
+        assertThat(setTempBasal(status = 1, ratio = 1200)?.u8(4)).isEqualTo(0)
+        assertThat(setCarriedOut(EXTENDED_BOLUS) { u16(30).u16(150).u32(123) }?.u8(4)).isEqualTo(0)
+        val today = LocalDateTime.now().toLocalDate()
+
+        emulator.replaceBattery(60)
+        // The real G8 stopped the temp basal 13 s after the reset, FAST speed after 1 s.
+        assertThat(emulator.snapshot(linkUp = false).tempBasal).isNotNull()
+        awaitTrue { emulator.snapshot(linkUp = false).tempBasal == null }
+
+        val log = sortedRecords().takeLast(4)
+        assertThat(log.map { it.u8(4) }).containsExactly(0x2E, 0x2F, 0x01, 0x93).inOrder()
+        // The day totals with the last second of the old day, then the reset and the temp basal stop on a clock of 2117,
+        // as the real G8 wrote them (2026-12-09)
+        assertThat(recordSeconds(log[0])).isEqualTo(today.atTime(23, 59, 59).toEpochSecond(ZoneOffset.UTC))
+        assertThat(hex(log[2])).isEqualTo("43 1f 1f 16 01 3c 03 03 00 0d 00 ff")
+        assertThat(hex(log[3]).substring(12)).isEqualTo("93 b0 04 00 f0 c4 6c 38")
+        assertThat(recordSeconds(log[3]) - recordSeconds(log[2])).isEqualTo(DiaconnPumpEmulator.FAST_TEMP_BASAL_STOP_AFTER_RESET_MS / 1000)
+        assertThat(ask(TIME).u8(5)).isEqualTo(117)
+        assertThat(emulator.snapshot(linkUp = false).extendedBolus).isEqualTo(EmulatedExtendedBolus(1.5, 30))
     }
 
     @Test
@@ -651,6 +719,14 @@ class DiaconnPumpEmulatorTest {
 
     private fun allRecords(): List<ByteArray> = emulator.lock.withLock { state.log.map { it.data } }
 
+    private fun sortedRecords(): List<ByteArray> = emulator.lock.withLock { state.log.sortedBy { it.number }.map { it.data } }
+
+    /** The time of a log record: 32 bits of seconds, see `DiaconnLog`. */
+    private fun recordSeconds(record: ByteArray): Long = record.i32(0).toLong() and 0xFFFFFFFFL
+
+    private fun PacketData.time(time: LocalDateTime): PacketData =
+        u8(time.year - 2000).u8(time.monthValue).u8(time.dayOfMonth).u8(time.hour).u8(time.minute).u8(time.second)
+
     private fun awaitReport(msgType: Int): ByteArray {
         awaitTrue { reports.any { it.u8(1) == msgType } }
         return reports.first { it.u8(1) == msgType }
@@ -697,6 +773,9 @@ class DiaconnPumpEmulatorTest {
 
         /** The TB_DTTM the driver always sends. */
         const val TB_DTTM = 946652400
+        const val HOUR_MS = 3_600_000L
+        const val DAY_MS = 24 * HOUR_MS
+        const val SMALL_CLOCK_DIFFERENCE_S = 10L
 
         /** The hourly basal, the daily basal and the daily total. */
         val PERIODIC_KINDS = setOf(0x2C, 0x2E, 0x2F)

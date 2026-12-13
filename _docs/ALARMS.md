@@ -399,6 +399,10 @@ rings because of it (decided 2026-11-21: acceptable).
 - **Evaluated in shared code on every stored reading, on the master and on every client.** A client evaluates the
   readings it receives, so a follower does not need the Nightscout server's alarms. The reading checks of
   `CGM_DESIGN.md`, section 3, run first: a reading from the future must neither raise nor end an alarm.
+- **On the values the user sees.** The rules use the calibrated and smoothed values of the overview and the loop, not
+  the stored ones: a noisy stored value below a threshold that the screen showed above it rang (2026-12-10), and a
+  calibration that moves the values down could keep a real low quiet. The stored values are used only while the
+  calculation does not run. Missed readings count any stored reading.
 - **For every source.** A CGM driver, xDrip and a client get the same alarms from the same rules.
 - **The rules are the master's, the ringing is each phone's.** Thresholds, durations and which alarms are on are set
   on the master and synced to the clients, as the sensor lifetime is. Each phone decides only whether it rings and

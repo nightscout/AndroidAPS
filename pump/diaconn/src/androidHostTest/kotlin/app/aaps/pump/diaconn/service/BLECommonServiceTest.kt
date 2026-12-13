@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnStringsValues
@@ -22,6 +23,7 @@ import app.aaps.pump.diaconn.packet.DiaconnG8ResponseMessageHashTable
 import app.aaps.pump.diaconn.packet.DiaconnG8SettingResponseMessageHashTable
 import app.aaps.pump.diaconn.packet.LogStatusInquirePacket
 import app.aaps.pump.diaconn.packet.LogStatusInquireResponsePacket
+import app.aaps.pump.diaconn.packet.TempBasalInquirePacket
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
@@ -175,6 +177,29 @@ class BLECommonServiceTest : TestBaseWithProfile() {
         assertThat(stored.await(5, TimeUnit.SECONDS)).isTrue()
     }
 
+    /**
+     * A request waited its whole time for an answer after the link had ended (seen on a real Dana-i with Bluetooth
+     * switched off, 2026-12-11, and this code waited the same way). When the wait ends, AAPS takes the pump as
+     * disconnected already, so a status read cut by the end of the link does not count as a connection.
+     */
+    @Test
+    fun aLostLinkEndsTheWaitForAnAnswerAtOnce() {
+        // No answer comes, so the request still waits when the link ends
+        assertThat(pumpSide.loseCommand(EmulatedCommand.STATUS)).isTrue()
+        val request = TempBasalInquirePacket(packetInjector)
+        Thread {
+            Thread.sleep(LINK_LOST_AFTER)
+            pumpSide.setOutOfRange(true)
+        }.start()
+        val start = System.currentTimeMillis()
+
+        service.sendMessage(request, LONG_WAIT)
+
+        assertThat(service.isConnected).isFalse()
+        assertThat(request.isReceived).isFalse()
+        assertThat(System.currentTimeMillis() - start).isLessThan(LONG_WAIT / 2)
+    }
+
     private fun awaitTrue(what: String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 10_000
         while (!condition()) {
@@ -192,6 +217,9 @@ class BLECommonServiceTest : TestBaseWithProfile() {
         const val FIRST_LOG_NUMBER = 4053
         const val LONG_WAIT = 4000L
         const val SHORT_WAIT = 300L
+
+        /** When the test ends the link, while a request waits. */
+        const val LINK_LOST_AFTER = 200L
 
         /** How long the test makes the store of one record take. */
         const val STORE_TIME = 500L

@@ -24,8 +24,7 @@ import kotlin.experimental.xor
 /**
  * The pod's end of one link: it reads each message and answers it, until the link goes down.
  *
- * It is the same behind both radios of the emulated pod: [OmnipodEmulatorTransport], which takes the place of the
- * driver's own Bluetooth interfaces, and [PodEmulatorPeripheral], a device of Bluetooth version 2.
+ * It sits behind the radio of the emulated pod, [PodEmulatorPeripheral], a device of Bluetooth version 2.
  */
 internal class PodSide(
     private val emulator: PodEmulator,

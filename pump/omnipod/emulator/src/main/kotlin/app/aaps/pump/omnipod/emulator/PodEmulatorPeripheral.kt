@@ -26,8 +26,16 @@ import kotlin.concurrent.thread
 
 /**
  * The emulated pod as a device of Bluetooth version 2: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and
- * connects to. The pod itself is [emulator]. Its end of a link is [PodSide], the same as behind
- * [OmnipodEmulatorTransport].
+ * connects to. The pod itself is [emulator]. Its end of a link is [PodSide].
+ *
+ * Only the radio is replaced. Above it the driver runs as with a real pod: its `MessageIO` splits each message into
+ * packets with the RTS/CTS flow control, the pairing makes a long term key, each connection makes session keys with
+ * EAP-AKA, and every command is encrypted. The pod side of all that runs on its own thread, with the driver's own
+ * wire classes.
+ *
+ * What a lost command and a lost answer mean here: in both cases the message reached the pod over the radio and the
+ * driver sees it as sent, and no answer comes. After a lost command the pod did nothing; after a lost answer it ran
+ * the command. The driver can tell them apart only by the pod's "last programming command" number in a later status.
  *
  * What the phone sees of it is copied from real pods:
  * - Dash, firmware 4.10.0, 2026-12-08: the CMD and the DATA characteristic both offer read, write, write without

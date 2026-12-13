@@ -39,6 +39,17 @@ class CmdResistanceGet(
     override fun decodeConfirmData(data: ByteArray) {
         val value = Utils.bytesToInt(data[7], data[6])
         val resistanceThreshold = equilManager.getResistanceThreshold()
+        if (resistanceThreshold == null) {
+            // A pump AAPS does not support: its threshold is not known. "Not reached" would make the fill push on, so
+            // the read fails and the fill stops.
+            aapsLogger.error(LTag.PUMPCOMM, "CmdResistanceGet: resistance=$value, no threshold, the pump is not supported")
+            enacted = false
+            synchronized(this) {
+                failed = true
+                notify()
+            }
+            return
+        }
         cmdSuccess = true
         enacted = value >= resistanceThreshold
         aapsLogger.debug(

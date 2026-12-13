@@ -119,8 +119,10 @@ class DashCentralConnectionTest {
         val pod = RecordingPod().apply { answers = false }
         val connection = connection(pod)
 
-        assertThrows(FailedToConnectException::class.java) { connection.connect(ConnectionWaitCondition(timeoutMs = 200L)) }
+        val failure = assertThrows(FailedToConnectException::class.java) { connection.connect(ConnectionWaitCondition(timeoutMs = 200L)) }
 
+        // The user reads this text, so it is the text of the old link. Why the connect failed is in the log only.
+        assertThat(failure).hasMessageThat().isEqualTo("Failed to connect: $ADDRESS")
         assertThat(connection.connectionState()).isEqualTo(NotConnected)
         assertThat(connection.msgIO).isNull()
         verify(podState).bluetoothConnectionState = BluetoothConnectionState.DISCONNECTED

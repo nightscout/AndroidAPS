@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.response
 
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ResponseUtil
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import com.google.common.truth.Truth.assertThat
@@ -13,7 +15,8 @@ import org.junit.jupiter.api.Test
  * The pod: firmware 4.10.0, Bluetooth firmware 1.4.0, product id 4. It was filled with water and not worn. The answers
  * were taken from the AAPS log on 2026-12-08 (`Session.parseResponse` logs each answer after it is decrypted), with a
  * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09, the two
- * around 50 U in the reservoir from 2026-12-10.
+ * around 50 U in the reservoir from 2026-12-10, the answers with an active alert from 2026-12-11, the third day of
+ * the same pod, and the two answers of its last hour from 2026-12-12: the pod stopped by itself at 80 hours.
  *
  * Each string is the whole decrypted answer: the pod id (4 bytes), the sequence number and the length (2 bytes), the
  * body, and a CRC (2 bytes). The driver gives the body to `ResponseUtil.parseResponse`, and so does this test.
@@ -44,7 +47,8 @@ class RealDashPodResponseTest {
         lastProgrammingSequence: Int,
         bolusPulsesRemaining: Int,
         minutes: Int,
-        reservoirPulses: Int = RESERVOIR_ABOVE_50_UNITS
+        reservoirPulses: Int = RESERVOIR_ABOVE_50_UNITS,
+        alerts: Set<AlertType> = emptySet()
     ) {
         assertThat(deliveryStatus).isEqualTo(delivery)
         assertThat(podStatus).isEqualTo(pod)
@@ -52,8 +56,7 @@ class RealDashPodResponseTest {
         assertThat(sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(lastProgrammingSequence)
         assertThat(this.bolusPulsesRemaining.toInt()).isEqualTo(bolusPulsesRemaining)
         assertThat(minutesSinceActivation.toInt()).isEqualTo(minutes)
-        // No alert was active.
-        assertThat(activeAlerts).isEmpty()
+        assertThat(activeAlerts).containsExactlyElementsIn(alerts)
         assertThat(reservoirPulsesRemaining.toInt()).isEqualTo(reservoirPulses)
     }
 
@@ -327,6 +330,180 @@ class RealDashPodResponseTest {
         )
     }
 
+    // ---- Alerts and their silence, 2026-12-11 --------------------------------------------------------------------
+
+    @Test
+    fun `the status with the low reservoir alert`() {
+        // The answer to "get status" (sequence number 2). The limit was 20 U, which is 400 pulses. The status 15
+        // minutes before had 405 pulses and no alert.
+        status("000010910c0a1d29065470000838f98e80a6").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3240,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 0,
+            minutes = 3646,
+            reservoirPulses = 398,
+            alerts = setOf(AlertType.LOW_RESERVOIR)
+        )
+    }
+
+    @Test
+    fun `the status before a silence has the sequence number of the temp basal`() {
+        // The answer to "get status" (sequence number 0), about seven hours later. The alert was still active.
+        status("00001091040a1d29067d7000083f753c80ff").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3322,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 0,
+            minutes = 4061,
+            reservoirPulses = 316,
+            alerts = setOf(AlertType.LOW_RESERVOIR)
+        )
+    }
+
+    @Test
+    fun `a silence of alerts ends the alert and moves the sequence number of the last programming command`() {
+        // The answer to "silence alerts" for the low reservoir slot (0000109108071105494e532e1001ae), sequence number
+        // 2, sent 7 minutes after the status above. No other command was sent between the two.
+        status("000010910c0a1d29067d1000003f913c016a").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3322,
+            lastProgrammingSequence = 2,
+            bolusPulsesRemaining = 0,
+            minutes = 4068,
+            reservoirPulses = 316
+        )
+    }
+
+    @Test
+    fun `a silenced alert comes back after its limit is programmed again`() {
+        // The answer to "get status" (sequence number 8). The limit had been programmed again, with 15 U, which is
+        // 300 pulses, and the reservoir went below it.
+        status("00001091240a1d290686200008407d2a0175").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3340,
+            lastProgrammingSequence = 4,
+            bolusPulsesRemaining = 0,
+            minutes = 4127,
+            reservoirPulses = 298,
+            alerts = setOf(AlertType.LOW_RESERVOIR)
+        )
+    }
+
+    @Test
+    fun `the status with two alerts`() {
+        // The answer to "get status" (sequence number 0), 69 hours after the activation: the pod change reminder was
+        // set to 3 hours before the 72 hours.
+        status("00001091040a1d29068a70000c40c12280a4").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3348,
+            lastProgrammingSequence = 14,
+            bolusPulsesRemaining = 0,
+            minutes = 4144,
+            reservoirPulses = 290,
+            alerts = setOf(AlertType.USER_SET_EXPIRATION, AlertType.LOW_RESERVOIR)
+        )
+    }
+
+    @Test
+    fun `a silence of one alert leaves the other alert active`() {
+        // The answer to "silence alerts" for the slot of the pod change reminder only
+        // (0000109108071105494e532e0801fe), sequence number 2, sent after the status above.
+        status("000010910c0a1d29068a10000840c52281a1").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3348,
+            lastProgrammingSequence = 2,
+            bolusPulsesRemaining = 0,
+            minutes = 4145,
+            reservoirPulses = 290,
+            alerts = setOf(AlertType.LOW_RESERVOIR)
+        )
+    }
+
+    @Test
+    fun `the other alert is still active at the next command`() {
+        // The answer to "program bolus" (sequence number 4) of 6 pulses, 5 minutes after the silence above.
+        status("00001091140a1d69068b20060840d92082ad").shows(
+            delivery = DeliveryStatus.BOLUS_AND_TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3350,
+            lastProgrammingSequence = 4,
+            bolusPulsesRemaining = 6,
+            minutes = 4150,
+            reservoirPulses = 288,
+            alerts = setOf(AlertType.LOW_RESERVOIR)
+        )
+    }
+
+    @Test
+    fun `the silence of the last alert leaves none`() {
+        // The answer to "silence alerts" for the low reservoir slot (0000109120071105494e532e1082de), sequence number
+        // 8, one minute after the bolus above.
+        status("00001091240a1d29068ec0000040dd1900d3").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3357,
+            lastProgrammingSequence = 8,
+            bolusPulsesRemaining = 0,
+            minutes = 4151,
+            reservoirPulses = 281
+        )
+    }
+
+    // ---- The end of the pod, 2026-12-12 --------------------------------------------------------------------------
+
+    @Test
+    fun `the status with the two alerts of the last hour`() {
+        // The answer to "get status" (sequence number 2), 79 hours and 11 minutes after the activation. The pod raised
+        // both alerts at 79 hours; this was the first command after that.
+        status("000010910c0a1d2906e10000424a3c7481c6").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_BELOW_MIN_VOLUME,
+            totalPulses = 3522,
+            lastProgrammingSequence = 0,
+            bolusPulsesRemaining = 0,
+            minutes = 4751,
+            reservoirPulses = 116,
+            alerts = setOf(AlertType.EXPIRATION_IMMINENT, AlertType.EXPIRATION)
+        )
+    }
+
+    @Test
+    fun `a pod that stopped at 80 hours answers a command with its fault`() {
+        // The answer to "stop delivery" for the temp basal (0000109108071f05494e532e028151), sequence number 2, three
+        // minutes after the pod stopped. The pod did not run the command: it answered with the alarm status.
+        val answer = Answer("000010910c180216020d0000000e0dc21c12c0007412c3840009000009228323")
+
+        assertThat(answer.sequence).isEqualTo(3)
+        assertThat(answer.length).isEqualTo(answer.body.size)
+        val response = ResponseUtil.parseResponse(answer.body) as AlarmStatusResponse
+        assertThat(response.messageLength.toInt()).isEqualTo(22)
+        assertThat(response.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
+        assertThat(response.bolusPulsesRemaining.toInt()).isEqualTo(0)
+        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(14)
+        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(3522)
+        assertThat(response.alarmType).isEqualTo(AlarmType.ALARM_PUMP_EXPIRED)
+        // 80 hours, to the minute
+        assertThat(response.alarmTime.toInt()).isEqualTo(4800)
+        assertThat(response.reservoirPulsesRemaining.toInt()).isEqualTo(116)
+        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4803)
+        // The alerts of the last hour stay in the answer; the driver ends them when it raises the fault
+        assertThat(response.activeAlerts).containsExactly(AlertType.EXPIRATION_IMMINENT, AlertType.EXPIRATION)
+        assertThat(response.occlusionAlarm).isFalse()
+        assertThat(response.pulseInfoInvalid).isFalse()
+        assertThat(response.podStatusWhenAlarmOccurred).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
+        assertThat(response.immediateBolusWhenAlarmOccurred).isFalse()
+        // The reference AAPS showed on the alarm card
+        assertThat(response.pdmRef).isEqualTo("16-00980-17605-028")
+    }
+
     // ---- The envelope --------------------------------------------------------------------------------------------
 
     @Test
@@ -342,7 +519,11 @@ class RealDashPodResponseTest {
             14 to "000010913c0a1d680033601d00008bff02d2", // get status
             2 to "000010910c0a1d2800d49000001497ff8303",  // program beeps
             14 to "000010913c0a1d6804f370c8002033ff03ae", // program bolus
-            0 to "00001091040a1d290557700000204f88807c"   // get status
+            0 to "00001091040a1d290557700000204f88807c",  // get status
+            2 to "000010910c0a1d29067d1000003f913c016a",  // silence alerts
+            4 to "00001091140a1d69068b20060840d92082ad",  // program bolus
+            8 to "00001091240a1d29068ec0000040dd1900d3",  // silence alerts
+            2 to "000010910c180216020d0000000e0dc21c12c0007412c3840009000009228323" // stop delivery, answered with the fault
         )
 
         for ((commandSequence, hex) in commandsAndAnswers) {

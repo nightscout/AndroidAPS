@@ -34,14 +34,11 @@ internal class PodLink {
     @Volatile var up = true
 }
 
-/** A radio of the emulated pod. A test reaches the pod behind it, whichever radio its driver uses. */
+/** The radio of the emulated pod. A test reaches the pod behind it. */
 interface EmulatedPodRadio {
 
     val emulator: PodEmulator
 }
-
-/** The state of the link as the driver's pod state keeps it. The real connection writes the same three. */
-enum class PodLinkState { CONNECTING, CONNECTED, DISCONNECTED }
 
 /** One end of one characteristic. A write on a link that is down fails, and a read on it gets nothing. */
 internal open class PipeIO(
