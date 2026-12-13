@@ -177,6 +177,8 @@
     <string name="a11y_add_new_insulin">Voeg nieuwe insuline toe</string>
     <string name="a11y_delete_current_insulin">Verwijder huidige insuline</string>
     <string name="load_peak_from">Laad piekwaarde van</string>
+    <string name="load_target_from">Streefdoel overnemen uit</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">De laatste insuline kan niet verwijderd worden</string>
     <string name="cannot_delete_active_insulin">Actieve insuline kan niet verwijderd worden</string>
     <string name="reuse_profile_pct_hours">Hergebruik %1$d%% %2$dh</string>
@@ -373,4 +375,5 @@ configuratie_meer_invoegtoepassingen</string>
     <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Autosens is uitgeschakeld. De loop gebruikt het profiel ongewijzigd.</string>
     <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">Er is nog geen Autosens-resultaat beschikbaar. De loop gebruikt het profiel ongewijzigd.</string>
     <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
 </resources>
