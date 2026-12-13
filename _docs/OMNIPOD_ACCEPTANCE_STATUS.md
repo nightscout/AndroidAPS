@@ -881,13 +881,15 @@ maintainers have the last word.
    insulin is not stopped, the alerts of the pod end, the bond goes, and AAPS counts no insulin of the pod after it.
 11. One cause, two alarms (found 2026-12-09 on the emulator). A profile write whose new basal is lost leaves the pod
     stopped. Two alerts then ring, each with its own alarm screen: "Profile not set in the pump" (the core's
-    `CoreAlert.PROFILE_UPDATE_FAILED`, ends with the next profile write that works) and "Insulin delivery is suspended"
+    `CoreAlert.PROFILE_UPDATE_FAILED`, ends with the next profile write that works, and with
+    nightscout/AndroidAPS#5754, still open, also when the pump or pod is changed) and "Insulin delivery is suspended"
     (`DELIVERY_SUSPENDED`, ends when the pod runs again, for example after "Resume Delivery"). Each says something the
     other does not: what went wrong, and that no insulin goes in now. Keep both, or let one of them stand for the
     other? Only one would mean a change in the core or in the alert design, and it touches every pump driver.
     A related case, seen on a real pod on 2026-12-12: a pod that stopped by itself at 80 hours also got "Profile not
-    set in the pump", on top of "Pod Expired". There the cause is in the Dash driver (`isThisProfileSet` answers no
-    for a pod that has stopped), and it is left for later: see "Found in the Dash driver".
+    set in the pump", on top of "Pod Expired". There the cause was in the Dash driver (`isThisProfileSet` answered no
+    for a pod that has stopped). It is fixed in olorinmaia/AndroidAPS#11; Omnipod 5 did not have it: see "Found in
+    the Dash driver".
     **Proposed 2026-12-13 (olorinmaia and nl-ruud), for premnirmal to object to:** the case of a pod that has stopped
     for good is fixed (olorinmaia/AndroidAPS#11: no profile write, so no second alarm). For a profile write that stops
     half way on a pod that runs, keep both alarms: each says what the other does not, and one alarm for both would be a
