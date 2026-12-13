@@ -223,6 +223,19 @@ The JVM test run hides more. Compile `compileTestKotlinIosSimulatorArm64` after 
   `listOf(...)` as it is.
 - A test that extends `TestBase` and uses nothing from it can drop the base and move.
 
+The Carelevo and Dana tests (2026-12-13) needed these changes too:
+
+- Truth's `isTrue()` takes a `Boolean?`. `assertTrue(x)` does not: write `assertEquals(true, x)`.
+- Truth's `isEqualTo` compares arrays by content. `assertEquals` compares them by reference and fails, and
+  `assertNotEquals` on two arrays always passes. Use `assertContentEquals`.
+- `assertNotEquals(a, b)` with two different types needs `assertNotEquals<Any?>(a, b)`. `assertIs` of a generic
+  class needs a star: `assertIs<BleResponse.RspResponse<*>>(x)`.
+- `Assertions.assertTrue(...)` written with the class name stays unresolved: drop `Assertions.`.
+- JUnit's `@ParameterizedTest` with `@CsvSource` becomes one `@Test` with a list of pairs and a loop. Give each
+  check the case as its message: `assertEquals(kind, f(code), "code $code")`.
+- A fake that only a moved test uses moves with it. A JVM test can still use it, because `androidHostTest` and
+  `jvmTest` include `commonTest`.
+
 ## The Metro construction trap
 
 This is the worst one, and it has happened four times. A class that nothing contributes is **never**
@@ -330,10 +343,10 @@ overload in the interface, as `PumpEnactResult.comment(TextRef)` and
 `HardLimits.verifyHardLimits(..., valueName: TextRef, ...)` have now. Until such an overload exists,
 the caller cannot move.
 
-### Kotlin/Native rejects a comma in a backticked test name
+### Kotlin/Native rejects a comma or a bracket in a backticked test name
 
 `fun \`the tag is appended, making it longer\`()` compiles on JVM and fails Native with
-`Name contains illegal characters: ","`. It only shows up once a test reaches commonTest, so a
+`Name contains illegal characters: ","`. Brackets fail the same way (`"()"`). It only shows up once a test reaches commonTest, so a
 JVM-only test can carry one for years. Rewrite the name; do not rename the test's meaning.
 
 ### Moving crypto: the provider is stricter than javax was
