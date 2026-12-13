@@ -10,26 +10,44 @@ import app.aaps.pump.equil.database.EquilHistoryPump
 import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.database.stubHistoryDaos
+import app.aaps.pump.equil.driver.definition.BasalSchedule
+import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
+import app.aaps.pump.equil.keys.EquilBooleanKey
 import app.aaps.pump.equil.keys.EquilStringKey
+import app.aaps.pump.equil.manager.command.BaseSetting
+import app.aaps.pump.equil.manager.command.CmdAlarmSet
+import app.aaps.pump.equil.manager.command.CmdBasalGet
+import app.aaps.pump.equil.manager.command.CmdBasalSet
+import app.aaps.pump.equil.manager.command.CmdDevicesGet
 import app.aaps.pump.equil.manager.command.CmdExtendedBolusSet
 import app.aaps.pump.equil.manager.command.CmdHistoryGet
+import app.aaps.pump.equil.manager.command.CmdInsulinChange
+import app.aaps.pump.equil.manager.command.CmdInsulinGet
 import app.aaps.pump.equil.manager.command.CmdLargeBasalSet
 import app.aaps.pump.equil.manager.command.CmdModelSet
+import app.aaps.pump.equil.manager.command.CmdResistanceGet
 import app.aaps.pump.equil.manager.command.CmdRunningModeGet
+import app.aaps.pump.equil.manager.command.CmdSettingSet
+import app.aaps.pump.equil.manager.command.CmdStepSet
+import app.aaps.pump.equil.manager.command.CmdTempBasalGet
 import app.aaps.pump.equil.manager.command.CmdTempBasalSet
+import app.aaps.pump.equil.manager.command.CmdTimeSet
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.hours
 
 /**
  * Messages of a real Equil, firmware 5.4, captured on 2026-12-11 with the plain message log of `BaseSetting`, before the
@@ -182,5 +200,168 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
         assertEquals(1631, equilManager.getHistoryIndex())
         assertEquals(80, equilManager.equilState?.battery)
         assertEquals(195, equilManager.equilState?.currentInsulin)
+    }
+
+    // --- The same pump (firmware 5.4) on 2026-12-12 and 2026-12-13, on Bluetooth version 2: the pairing, a reservoir
+    // change, a profile write and the reads of the loop. The date and time of each capture is at its test. ---
+
+    @Test
+    fun `a profile write of 0_54 then 1_08 then 0_81 U per hour`() {
+        // 2026-12-13 08:49:37, during a pairing. Each hour is two half hours of the same value: 0.27 U is 43 steps of
+        // 1/160 U (0.26875 U; the step is cut, not rounded), 0.54 U is 86 steps, 0.405 U is 64 steps.
+        val entries = (0 until 24).map { hour ->
+            BasalScheduleEntry(
+                rate = when (hour) {
+                    in 0..5   -> 0.54
+                    in 6..19  -> 1.08
+                    else      -> 0.81
+                },
+                startTime = hour.hours
+            )
+        }
+        val command = CmdBasalSet(BasalSchedule(entries), validProfile, aapsLogger, preferences, equilManager)
+        assertEquals(
+            "0102" + "2B002B00".repeat(6) + "56005600".repeat(14) + "40004000".repeat(4),
+            command.getFirstData().afterRequestNumber()
+        )
+        // 2026-12-13 08:49:38
+        command.decodeConfirmData(Utils.hexStringToBytes("7F4A1928060201"))
+        assertTrue(command.cmdSuccess)
+        verify(preferences).put(EquilBooleanKey.BasalSet, true)
+    }
+
+    @Test
+    fun `the settings written at pairing allow a 15 U bolus and 2 U per hour of basal`() {
+        // 2026-12-13 08:46:30. The low reservoir alarm (1600), the occlusion limit (2800) and the insulin unit (8) are
+        // fixed. The bolus limit is 2400 steps of 1/160 U, the basal limit 320 steps of 1/160 U per hour.
+        assertEquals(
+            "0105000000000000000040060000F00A080040016009",
+            CmdSettingSet(15.0, 2.0, aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber()
+        )
+    }
+
+    @Test
+    fun `the alarm mode written at pairing`() {
+        // 2026-12-13 08:49:36: mode 0, as the tone setting of that phone was
+        val command = CmdAlarmSet(0, aapsLogger, preferences, equilManager)
+        assertEquals("010B00000000", command.getFirstData().afterRequestNumber())
+        command.decodeConfirmData(Utils.hexStringToBytes("7E4A1928060B01"))
+        assertTrue(command.cmdSuccess)
+    }
+
+    @Test
+    fun `the clock set is confirmed`() {
+        // 2026-12-13 08:49:39. The command holds the phone time (1A0C0D083127 = 26-12-13 08:49:39), which the test
+        // cannot fix, so only the answer is checked.
+        val command = CmdTimeSet(aapsLogger, preferences, equilManager)
+        command.decodeConfirmData(Utils.hexStringToBytes("804A1928060001"))
+        assertTrue(command.cmdSuccess)
+    }
+
+    @Test
+    fun `the detach before a reservoir change`() {
+        // 2026-12-13 08:43:09: the plunger goes back by 32000 steps (0x7D00). The answer has status 1, which AAPS takes
+        // as done.
+        val command = CmdInsulinChange(aapsLogger, preferences, equilManager)
+        assertEquals("0106007D0000", command.getFirstData().afterRequestNumber())
+        command.decodeConfirmData(Utils.hexStringToBytes("E7937904060601"))
+        assertTrue(command.cmdSuccess)
+    }
+
+    @Test
+    fun `a fill step of 160 steps and the resistance read after it`() {
+        // 2026-12-13 08:46:54 and 08:46:55. The log kept only the values of the answers (resistance 0, then 472 to
+        // 473 below the threshold 500), not their bytes, so only the commands are checked.
+        assertEquals("0107A0000000", CmdStepSet(false, 160, aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+        assertEquals("0202", CmdResistanceGet(aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+    }
+
+    @Test
+    fun `the reads of the loop and the pairing`() {
+        // 2026-12-13 08:41:50, 08:49:53, 08:41:53; 2026-12-12 22:10:11
+        assertEquals("0204", CmdTempBasalGet(aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+        assertEquals("0207", CmdInsulinGet(aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+        assertEquals("0200", CmdDevicesGet(aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+        assertEquals("0202", CmdBasalGet(aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+    }
+
+    /** AAPS takes a temp basal as running when its time is not 0, also at 0 U/h. */
+    @Test
+    fun `the temp basal read at 2 U per hour and at 0 U per hour and with none`() {
+        fun timeOf(answer: String) = CmdTempBasalGet(aapsLogger, preferences, equilManager).run {
+            decodeConfirmData(Utils.hexStringToBytes(answer))
+            assertTrue(cmdSuccess)
+            time
+        }
+        // 2026-12-13 08:41:50: 160 (2.0 U/h x 80) for 1800 s
+        assertEquals(1800, timeOf("175445110504A000000008070000"))
+        // 2026-12-12 21:18:17: 0 U/h for 7200 s
+        assertEquals(7200, timeOf("A37C4246050400000000201C0000"))
+        // 2026-12-12 21:10:14: no temp basal
+        assertEquals(0, timeOf("AD27632305040000000000000000"))
+    }
+
+    @Test
+    fun `the reservoir read gives whole units`() {
+        // 2026-12-13 08:49:54, after a pairing: 0x87 = 135 U, as the pump screen of AAPS showed
+        CmdInsulinGet(aapsLogger, preferences, equilManager).decodeConfirmData(Utils.hexStringToBytes("25966F2E050787000000"))
+        assertEquals(135, equilManager.equilState?.currentInsulin)
+        // 2026-12-12 21:07:43: 0x9B = 155 U
+        CmdInsulinGet(aapsLogger, preferences, equilManager).decodeConfirmData(Utils.hexStringToBytes("58A9D45005079B000000"))
+        assertEquals(155, equilManager.equilState?.currentInsulin)
+    }
+
+    @Test
+    fun `the device read gives the firmware`() {
+        // 2026-12-13 08:41:54: bytes 18 and 19 are 5 and 4
+        CmdDevicesGet(aapsLogger, preferences, equilManager).decodeConfirmData(Utils.hexStringToBytes("1A54451105000A000B010B0D00020000000005040000D0070000"))
+        assertEquals("5.4", equilManager.equilState?.firmwareVersion)
+    }
+
+    @Test
+    fun `the basal table read gives the rate of each hour`() {
+        // 2026-12-12 22:10:11. Each hour is two half hours of 45, 91 or 68 steps of 1/160 U: 0.5625, 1.1375 and
+        // 0.85 U per hour.
+        val command = CmdBasalGet(aapsLogger, preferences, equilManager)
+        command.decodeConfirmData(
+            Utils.hexStringToBytes("BF8FC8780502" + "2D00".repeat(12) + "5B00".repeat(28) + "4400".repeat(8))
+        )
+        assertEquals(List(6) { 0.5625 } + List(14) { 1.1375 } + List(4) { 0.85 }, command.hourlyRates)
+    }
+
+    @Test
+    fun `the history read of record 180 stores the start of a bolus`() {
+        // 2026-12-12 21:01:59 and 21:02:00: the record is from 21:00:12, battery 58 %, 156 U left, 90 U per hour
+        val command = CmdHistoryGet(180, aapsLogger, preferences, dateUtil, equilManager)
+        assertEquals("0201B4000000", command.getFirstData().afterRequestNumber())
+        command.decodeConfirmData(Utils.hexStringToBytes("076A965D05011A0C0C15000C3A9C00004038B40004000000"))
+        assertTrue(command.cmdSuccess)
+        val stored = argumentCaptor<EquilHistoryPump>()
+        verifyBlocking(equilHistoryPumpDao) { insert(stored.capture()) }
+        val record = stored.lastValue
+        assertEquals(180, record.eventIndex)
+        assertEquals(LocalDateTime.of(2026, 12, 12, 21, 0, 12).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 180, record.eventTimestamp)
+        assertEquals(58, record.battery)
+        assertEquals(156, record.insulin)
+        assertEquals(0x3840, record.largeRate)
+        assertEquals(4, record.port)
+        assertEquals(0, record.type)
+    }
+
+    /** Each answer is 06, the port of the command and 01. */
+    @Test
+    fun `the pump confirms a bolus and a temp basal and a run mode and the settings`() {
+        fun confirmed(command: BaseSetting, answer: String): Boolean {
+            command.decodeConfirmData(Utils.hexStringToBytes(answer))
+            return command.cmdSuccess
+        }
+        // 2026-12-12 22:00:15: a bolus of 0.1 U
+        assertTrue(confirmed(CmdLargeBasalSet(0.1, aapsLogger, preferences, equilManager), "84BEFE0E060301"))
+        // 2026-12-12 21:10:16: a temp basal of 0 U per hour for 90 min
+        assertTrue(confirmed(CmdTempBasalSet(0.0, 90, aapsLogger, preferences, equilManager), "AE276323060401"))
+        // 2026-12-12 21:07:44: the insulin started after a pairing
+        assertTrue(confirmed(CmdModelSet(RunMode.RUN.command, aapsLogger, preferences, equilManager), "59A9D450060001"))
+        // 2026-12-12 21:04:40: the settings of a pairing
+        assertTrue(confirmed(CmdSettingSet(15.0, 2.0, aapsLogger, preferences, equilManager), "8769745B060501"))
     }
 }
