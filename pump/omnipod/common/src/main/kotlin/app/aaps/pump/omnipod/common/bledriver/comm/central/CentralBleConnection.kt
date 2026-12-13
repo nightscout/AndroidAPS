@@ -97,8 +97,11 @@ abstract class CentralBleConnection(
         recordConnectionAttempt()
         updateConnectionState(LifecycleState.CONNECTING)
         closeLink()
+        val cmd = CharacteristicId(SERVICE, BleUuid.of(CharacteristicType.CMD.value))
+        val dataType = if (podType == PodType.OMNIPOD_5) CharacteristicType.DATA_O5 else CharacteristicType.DATA
+        val data = CharacteristicId(SERVICE, BleUuid.of(dataType.value))
         val newLink = try {
-            openLink(connectionWaitCond)
+            openLinkToThePod(connectionWaitCond, listOf(cmd to CharacteristicType.CMD.value, data to dataType.value))
         } catch (e: Exception) {
             updateConnectionState(LifecycleState.DISCONNECTED)
             connectionWaitCondition = null
@@ -107,11 +110,6 @@ abstract class CentralBleConnection(
         link = newLink
         updateConnectionState(LifecycleState.CONNECTED)
 
-        val cmd = CharacteristicId(SERVICE, BleUuid.of(CharacteristicType.CMD.value))
-        val dataType = if (podType == PodType.OMNIPOD_5) CharacteristicType.DATA_O5 else CharacteristicType.DATA
-        val data = CharacteristicId(SERVICE, BleUuid.of(dataType.value))
-        if (!newLink.services.has(cmd)) throw ConnectException("Characteristic not found: ${CharacteristicType.CMD.value}")
-        if (!newLink.services.has(data)) throw ConnectException("Characteristic not found: ${dataType.value}")
         // New queues for each link, so nothing of an old link is read on a new one.
         val cmdPackets = LinkedBlockingQueue<ByteArray>()
         val dataPackets = LinkedBlockingQueue<ByteArray>()
@@ -125,6 +123,24 @@ abstract class CentralBleConnection(
         cmdIO.readyToRead()
         dataIO.readyToRead()
         connectionWaitCondition = null
+    }
+
+    /**
+     * Opens a link that has the characteristics of the pod. On some phones the first link to a new pod comes up with
+     * no services, and a second connect right after it has them (a OnePlus 15 with Android 16,
+     * nightscout/AndroidAPS#5219: the activation failed until the user pressed Retry). So a link without them is
+     * closed and the connect is made once more. A second link without them ends the connect, and that link is closed
+     * too.
+     */
+    private fun openLinkToThePod(condition: ConnectionWaitCondition, needed: List<Pair<CharacteristicId, String>>): BleLink {
+        var missing = ""
+        for (attempt in 1..LINK_TRIES) {
+            val opened = openLink(condition)
+            missing = needed.firstOrNull { !opened.services.has(it.first) }?.second ?: return opened
+            aapsLogger.warn(LTag.PUMPBTCOMM, "The $podType link has no characteristic $missing (try $attempt of $LINK_TRIES), closing it")
+            runBlocking { opened.close() }
+        }
+        throw ConnectException("Characteristic not found: $missing")
     }
 
     /**
@@ -259,6 +275,9 @@ abstract class CentralBleConnection(
         /** How long Android tried a direct connect by itself, which was the limit of the old code. */
         private val CONNECT_TIMEOUT = 30.seconds
         private const val SLEEP_WHEN_FAILING_TO_CONNECT_MS = 10_000L
+
+        /** A link whose service list has no pod characteristics is tried once more. */
+        private const val LINK_TRIES = 2
         private val CANNOT_CONNECT_NOW = setOf(BleFailure.Kind.BLUETOOTH_OFF, BleFailure.Kind.NOT_AUTHORIZED, BleFailure.Kind.NOT_SUPPORTED)
     }
 }

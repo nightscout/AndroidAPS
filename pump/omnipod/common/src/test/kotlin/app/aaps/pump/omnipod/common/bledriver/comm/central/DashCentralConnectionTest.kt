@@ -34,6 +34,7 @@ import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -50,14 +51,19 @@ class DashCentralConnectionTest {
     private val central = EmulatedBleCentral(logger)
 
     /** A pod that keeps what the phone did. Its two characteristics are those of a real Dash pod (firmware 4.10.0). */
-    private class RecordingPod(withData: Boolean = true) : EmulatedPeripheral {
+    private class RecordingPod(withData: Boolean = true, private val linksWithNoServices: Int = 0) : EmulatedPeripheral {
 
         val did = CopyOnWriteArrayList<String>()
         @Volatile var answers = true
         @Volatile var link: PeripheralLink? = null
+        private val linksOpened = AtomicInteger()
+        private val ownServices = GattServices(if (withData) mapOf(CMD to PROPERTIES, DATA to PROPERTIES) else mapOf(CMD to PROPERTIES))
 
         override val device = DeviceId(ADDRESS)
-        override val services = GattServices(if (withData) mapOf(CMD to PROPERTIES, DATA to PROPERTIES) else mapOf(CMD to PROPERTIES))
+
+        /** The central reads this once for each link it opens. The first links can come up with no services. */
+        override val services: GattServices
+            get() = if (linksOpened.getAndIncrement() < linksWithNoServices) GattServices(emptyMap()) else ownServices
 
         override fun advertisement(): Advertisement? = null
 
@@ -215,6 +221,37 @@ class DashCentralConnectionTest {
 
         assertThat(refused).hasMessageThat().contains("Characteristic not found")
         assertThat(pod.did.filter { it.startsWith("write") }).isEmpty()
+    }
+
+    /** Seen on a OnePlus 15 with a new pod (nightscout/AndroidAPS#5219): the second connect has the service. */
+    @Test
+    fun `a first link with no services is closed and the connect is made once more`() {
+        val pod = RecordingPod(linksWithNoServices = 1)
+        val connection = connection(pod)
+
+        connection.connect(ConnectionWaitCondition(timeoutMs = TIMEOUT_MS))
+
+        assertThat(connection.connectionState()).isEqualTo(Connected)
+        assertThat(connection.msgIO).isNotNull()
+        awaitTrue("the pod saw the first link close") { "disconnect" in pod.did }
+        assertThat(pod.did.filter { it.startsWith("write") }).hasSize(1)
+        // One connect for the driver and the user, whatever it took.
+        verify(podState).connectionAttempts = 1
+    }
+
+    @Test
+    fun `two links with no services end the connect, and the link is closed`() {
+        val pod = RecordingPod(linksWithNoServices = 2)
+        val connection = connection(pod)
+
+        val refused = assertThrows(ConnectException::class.java) { connection.connect(ConnectionWaitCondition(timeoutMs = TIMEOUT_MS)) }
+
+        assertThat(refused).hasMessageThat().contains("Characteristic not found")
+        assertThat(connection.connectionState()).isEqualTo(NotConnected)
+        assertThat(connection.msgIO).isNull()
+        awaitTrue("the pod saw both links close") { pod.did.count { it == "disconnect" } == 2 }
+        assertThat(pod.did.filter { it.startsWith("write") }).isEmpty()
+        verify(podState).bluetoothConnectionState = BluetoothConnectionState.DISCONNECTED
     }
 
     private companion object {
