@@ -45,7 +45,7 @@ internal class SetTimeCommandTest {
     @Test
     fun `activation shape expects both info report opcodes and shares the request encoding`() {
         val cmd = SetTimeForPatchInfoCommand(subId = 0, volume = 200, aidMode = 0, dateTime = fixed)
-        assertEquals(listOf(0x93.toByte(), 0x94.toByte()).groupingBy { it }.eachCount(), cmd.expectedResponseOpcodes.toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(0x93.toByte(), 0x94.toByte()), cmd.expectedResponseOpcodes)
         assertEquals(SetTimeCommand(0, 200, 0, fixed).encode().toList(), cmd.encode().toList()) // identical 0x11 request
     }
 

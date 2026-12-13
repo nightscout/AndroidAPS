@@ -10,7 +10,7 @@ internal class SafetyCheckCommandTest {
 
     @Test
     fun `encode is a bare 0x12 request`() {
-        assertEquals(listOf(0x12.toByte()).groupingBy { it }.eachCount(), SafetyCheckCommand().encode().toList().toList().groupingBy { it }.eachCount())
+        assertEquals(listOf(0x12.toByte()), SafetyCheckCommand().encode().toList())
     }
 
     @Test

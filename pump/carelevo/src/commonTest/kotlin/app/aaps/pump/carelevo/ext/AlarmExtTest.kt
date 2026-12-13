@@ -2,10 +2,13 @@ package app.aaps.pump.carelevo.ext
 
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.carelevo.CarelevoStrings
+import app.aaps.pump.carelevo.CarelevoStringsValues
 import app.aaps.pump.carelevo.domain.type.AlarmCause
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 /**
  * Covers the full [AlarmCause] -> string-resource table in `AlarmExt.kt`.
@@ -295,7 +298,7 @@ internal class AlarmExtTest {
             AlarmCause.ALARM_NOTICE_LGS_FINISHED_UNKNOWN
         )
         // one shared title
-        assertEquals(listOf(CarelevoStrings.alarm_feat_title_notice_lgs_ended).groupingBy { it }.eachCount(), lgsEnded.map { it.stringResources().titleRes }.toSet().toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(CarelevoStrings.alarm_feat_title_notice_lgs_ended), lgsEnded.map { it.stringResources().titleRes }.toSet())
         // but six distinct descriptions
         assertEquals(6, lgsEnded.map { it.stringResources().notificationDescRes }.toSet().size)
     }
@@ -322,11 +325,15 @@ internal class AlarmExtTest {
     // Table-wide invariants (drives every when-branch a second way)
     // ---------------------------------------------------------------------------------------------
 
-    @Test fun `every cause maps to a non-empty resource table`() {
+    // A TextRef cannot be 0, as the resource id was: check that each text exists in English.
+    @Test fun `every cause has an English title and button text`() {
         for (cause in AlarmCause.entries) {
             val sr = cause.stringResources()
-            assertNotEquals<Any?>(0, sr.titleRes)
-            assertNotEquals<Any?>(0, sr.btnRes)
+            for (ref in listOfNotNull(sr.titleRes, sr.notificationDescRes, sr.btnRes)) {
+                val named = assertIs<TextRef.Named>(ref, "$cause")
+                val text = CarelevoStringsValues.textOf(named.name, null)
+                assertTrue(!text.isNullOrBlank(), "$cause has no English text for ${named.name}")
+            }
         }
     }
 
@@ -343,7 +350,7 @@ internal class AlarmExtTest {
         }.toSet()
         assertEquals(listOf(AlarmCause.ALARM_WARNING_BLE_NOT_CONNECTED,
             AlarmCause.ALARM_ALERT_BLE_NOT_CONNECTED,
-            AlarmCause.ALARM_NOTICE_ATTACH_PATCH_CHECK).groupingBy { it }.eachCount(), nullDescCauses.toList().groupingBy { it }.eachCount())
+            AlarmCause.ALARM_NOTICE_ATTACH_PATCH_CHECK).sorted(), nullDescCauses.sorted())
     }
 
     // ---------------------------------------------------------------------------------------------

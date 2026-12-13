@@ -25,12 +25,12 @@ internal class PatchInfoCommandTest {
 
     @Test
     fun `encode is a bare 0x33 request`() {
-        assertEquals(listOf(0x33.toByte()).groupingBy { it }.eachCount(), PatchInfoCommand().encode().toList().toList().groupingBy { it }.eachCount())
+        assertEquals(listOf(0x33.toByte()), PatchInfoCommand().encode().toList())
     }
 
     @Test
     fun `expected response opcodes are RPT1 and RPT2`() {
-        assertEquals(listOf(rpt1, rpt2).groupingBy { it }.eachCount(), PatchInfoCommand().expectedResponseOpcodes.toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(rpt1, rpt2), PatchInfoCommand().expectedResponseOpcodes)
     }
 
     @Test

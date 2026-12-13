@@ -226,7 +226,7 @@ class DiaconnEmulatorPeripheralTest {
     @Test
     fun aBolusOnThePumpNeedsNoLink() {
         assertTrue(peripheral.bolusOnPump(0.5))
-        assertEquals(listOf(0.5).groupingBy { it }.eachCount(), peripheral.state().boluses.toList().groupingBy { it }.eachCount())
+        assertEquals(listOf(0.5), peripheral.state().boluses)
         assertTrue(peripheral.suspendOnPump(true))
         assertTrue(peripheral.state().suspended)
     }

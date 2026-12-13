@@ -63,7 +63,7 @@ internal class BleClientExtendedContractTest {
 
         val resp = client.requestMultiple(cmd)
 
-        assertEquals(listOf(0x93.toByte(), 0x94.toByte()).groupingBy { it }.eachCount(), resp.parts.keys.toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(0x93.toByte(), 0x94.toByte()), resp.parts.keys)
         assertEquals(0x11.toByte(), resp.parts[0x93.toByte()]!![2])
         assertEquals(0x22.toByte(), resp.parts[0x94.toByte()]!![2])
         assertEquals(0x33.toByte(), gatt.recordedWrites.single().payload[0])
@@ -81,7 +81,7 @@ internal class BleClientExtendedContractTest {
 
         val resp = client.requestMultiple(cmd)
 
-        assertEquals(listOf(0x93.toByte(), 0x94.toByte()).groupingBy { it }.eachCount(), resp.parts.keys.toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(0x93.toByte(), 0x94.toByte()), resp.parts.keys)
     }
 
     @Test
@@ -138,7 +138,7 @@ internal class BleClientExtendedContractTest {
         val resp = client.requestMultiple(cmd)
         runCurrent()
 
-        assertEquals(listOf(0x93.toByte(), 0x94.toByte()).groupingBy { it }.eachCount(), resp.parts.keys.toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(0x93.toByte(), 0x94.toByte()), resp.parts.keys)
         assertEquals(0xA1.toByte(), unsolicited.single().opcode)
         collectorJob.cancel()
     }
@@ -412,7 +412,7 @@ internal class BleClientExtendedContractTest {
 
         val resp = client.requestMultiple(cmd)
 
-        assertEquals(listOf(0x93.toByte()).groupingBy { it }.eachCount(), resp.parts.keys.toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(0x93.toByte()), resp.parts.keys)
     }
 
     @Test

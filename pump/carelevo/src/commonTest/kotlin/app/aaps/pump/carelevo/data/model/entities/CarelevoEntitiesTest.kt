@@ -106,7 +106,7 @@ internal class CarelevoEntitiesTest {
         assertEquals("id-1", basal.infusionId)
         assertEquals("AA:BB:CC", basal.address)
         assertEquals(7, basal.mode)
-        assertEquals(listOf(seg).groupingBy { it }.eachCount(), basal.segments.toList().groupingBy { it }.eachCount())
+        assertEquals(listOf(seg), basal.segments)
         assertTrue(basal.isStop)
     }
 

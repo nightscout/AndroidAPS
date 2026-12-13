@@ -134,7 +134,7 @@ internal class ActiveAlarmSnapshotAlarmMapperTest {
         //   CRITICAL + lowBattery           -> (WARNING, 0x03) — matches a live 0xA1 report
         assertEquals(listOf(AlarmCause.ALARM_ALERT_PATCH_EXPIRED_PHASE_2,
             AlarmCause.ALARM_ALERT_RESUME_INSULIN_DELIVERY_TIMEOUT,
-            AlarmCause.ALARM_WARNING_LOW_BATTERY).groupingBy { it }.eachCount(), alarms.map { it.cause }.toList().groupingBy { it }.eachCount())
+            AlarmCause.ALARM_WARNING_LOW_BATTERY).sorted(), alarms.map { it.cause }.sorted())
         assertEquals(24, alarms.first { it.cause == AlarmCause.ALARM_ALERT_PATCH_EXPIRED_PHASE_2 }.value)
     }
 }

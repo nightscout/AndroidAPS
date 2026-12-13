@@ -162,7 +162,7 @@ internal class BleClientRoutingContractTest {
         runCurrent()
 
         // Every collected part comes back out — a complete round is never lost just because our side unwound.
-        assertEquals(listOf(0x93.toByte(), 0x94.toByte()).groupingBy { it }.eachCount(), unsolicited.map { it.opcode }.toList().groupingBy { it }.eachCount())
+        assertEquals(listOf(0x93.toByte(), 0x94.toByte()).sorted(), unsolicited.map { it.opcode }.sorted())
         collectorJob.cancel()
     }
 

@@ -37,7 +37,7 @@ class DanaAlertKindTest {
         DanaAlertKind.entries.forEach { kind ->
             assertNotEquals(DosingEffect.GLUCOSE, kind.effect)
             assertEquals(kind.effect.severity, kind.severity)
-            assertEquals(listOf(kind.severity).groupingBy { it }.eachCount(), kind.levels.toList().groupingBy { it }.eachCount())
+            assertEquals(setOf(kind.severity), kind.levels)
         }
     }
 
@@ -48,18 +48,18 @@ class DanaAlertKindTest {
             "dana.check_shaft", "dana.basal_compare", "dana.basal_max", "dana.daily_max", "dana.pump_check_error",
             "dana.bolus_block", "dana.time_difference", "dana.low_battery", "dana.low_reservoir", "dana.daily_limit_near",
             "dana.bg_check", "dana.missed_bolus"), DanaAlertKind.entries.map { it.id }.toList())
-        assertEquals(listOf(DanaAlertKind.SOURCE).groupingBy { it }.eachCount(), DanaAlertKind.entries.map { it.source }.toSet().toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(DanaAlertKind.SOURCE), DanaAlertKind.entries.map { it.source }.toSet())
     }
 
     /** The sorting agreed on 2026-12-01. */
     @Test
     fun theEffectsAreAsAgreed() {
         val byEffect = DanaAlertKind.entries.groupBy({ it.effect }, { it })
-        assertEquals(listOf(DanaAlertKind.LOW_BATTERY, DanaAlertKind.LOW_RESERVOIR, DanaAlertKind.DAILY_LIMIT_NEAR).groupingBy { it }.eachCount(), byEffect.getValue(DosingEffect.SOON).toList().groupingBy { it }.eachCount())
-        assertEquals(listOf(DanaAlertKind.BG_CHECK, DanaAlertKind.MISSED_BOLUS).groupingBy { it }.eachCount(), byEffect.getValue(DosingEffect.ACTION).toList().groupingBy { it }.eachCount())
+        assertEquals(listOf(DanaAlertKind.LOW_BATTERY, DanaAlertKind.LOW_RESERVOIR, DanaAlertKind.DAILY_LIMIT_NEAR).sorted(), byEffect.getValue(DosingEffect.SOON).sorted())
+        assertEquals(listOf(DanaAlertKind.BG_CHECK, DanaAlertKind.MISSED_BOLUS).sorted(), byEffect.getValue(DosingEffect.ACTION).sorted())
         assertNull(byEffect[DosingEffect.INFO])
         // Everything else stops the insulin or is not known to be harmless
-        assertEquals(listOf(AlertSeverity.CRITICAL).groupingBy { it }.eachCount(), byEffect[DosingEffect.NOW]!!.map { it.severity }.toSet().toList().groupingBy { it }.eachCount())
+        assertEquals(setOf(AlertSeverity.CRITICAL), byEffect[DosingEffect.NOW]!!.map { it.severity }.toSet())
         assertEquals(DanaAlertKind.entries.size - 5, byEffect.getValue(DosingEffect.NOW).size)
     }
 }
