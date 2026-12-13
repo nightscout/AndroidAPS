@@ -216,10 +216,14 @@ jobs:
       # Each shard runs its am instrument with a PROCESS-LEVEL retry: if the run crashes the app process
       # (SetupWizardE2ETest intermittently dies in a Compose/ViewRootImpl traversal - a process death
       # that the in-process RetryRule cannot catch) or yields no coverage, it re-runs once with a fresh
-      # process, which self-heals. A genuine test failure (FAILURES!!! with coverage present) is NOT
-      # retried - RetryRule already tried it in-process - so it fails fast. The step ends with `exit $RC`
+      # process, which self-heals. A genuine test failure (no "OK (N tests)", with coverage present) is
+      # NOT retried - RetryRule already tried it in-process - so it fails fast. The step ends with `exit $RC`
       # so a failed shard shows RED in the step list (not just the Collect gate); the shards are still
       # `background: true` to overlap the unit step, and Collect remains the job's definitive gate.
+      #
+      # A shard passes only when its output has "OK (N tests)". Looking for "FAILURES!!!" alone is not
+      # enough: with many failures am instrument cuts its result text off before that line. Shard B went
+      # green that way with 18 failed tests (2026-12-12).
       - run:
           name: App shard A — DanaRS heavy UI (emu-5554, am instrument)
           background: true
@@ -262,7 +266,8 @@ jobs:
               if grep -qE "Process crashed|INSTRUMENTATION_FAILED" shard-A-$attempt.txt || [ "${sz:-0}" -lt 50000 ]; then
                 echo "shard A attempt $attempt: process crash or missing coverage - retry with a fresh process"; continue
               fi
-              if grep -qE "FAILURES!!!" shard-A-$attempt.txt; then RC=1; else RC=0; fi
+              # Passed only with "OK (N tests)", see the note above the shards.
+              if grep -qE "^OK \([0-9]+ tests?\)" shard-A-$attempt.txt && ! grep -qE "FAILURES!!!" shard-A-$attempt.txt; then RC=0; else RC=1; fi
               break
             done
             echo $RC > /tmp/rc-A
@@ -308,7 +313,8 @@ jobs:
               if grep -qE "Process crashed|INSTRUMENTATION_FAILED" shard-B-$attempt.txt || [ "${sz:-0}" -lt 50000 ]; then
                 echo "shard B attempt $attempt: process crash or missing coverage - retry with a fresh process"; continue
               fi
-              if grep -qE "FAILURES!!!" shard-B-$attempt.txt; then RC=1; else RC=0; fi
+              # Passed only with "OK (N tests)", see the note above the shards.
+              if grep -qE "^OK \([0-9]+ tests?\)" shard-B-$attempt.txt && ! grep -qE "FAILURES!!!" shard-B-$attempt.txt; then RC=0; else RC=1; fi
               break
             done
             echo $RC > /tmp/rc-B
@@ -356,7 +362,8 @@ jobs:
               if grep -qE "Process crashed|INSTRUMENTATION_FAILED" shard-C-$attempt.txt || [ "${sz:-0}" -lt 50000 ]; then
                 echo "shard C attempt $attempt: process crash or missing coverage - retry with a fresh process"; continue
               fi
-              if grep -qE "FAILURES!!!" shard-C-$attempt.txt; then RC=1; else RC=0; fi
+              # Passed only with "OK (N tests)", see the note above the shards.
+              if grep -qE "^OK \([0-9]+ tests?\)" shard-C-$attempt.txt && ! grep -qE "FAILURES!!!" shard-C-$attempt.txt; then RC=0; else RC=1; fi
               break
             done
             echo $RC > /tmp/rc-C

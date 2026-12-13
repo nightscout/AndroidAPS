@@ -1,6 +1,6 @@
 package app.aaps.pump.equil.di
 
-import app.aaps.pump.equil.ble.EquilBleTransport
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.pump.equil.manager.EquilManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
@@ -18,5 +18,7 @@ import dev.zacsweers.metro.ContributesTo
 interface EquilAccessors {
 
     val equilManager: EquilManager
-    val equilBleTransport: EquilBleTransport
+
+    /** The driver's central: an `EmulatedBleCentral` with the emulated pump when the Equil emulator is on. */
+    @EquilCentral val equilCentral: BleCentral
 }

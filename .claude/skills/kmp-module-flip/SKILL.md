@@ -143,6 +143,34 @@ get nulls and no warning.
 **Grep the moved tests for the literal strings `src/test/` and `src/main/`.** A hard-coded path
 compiles fine and fails only at runtime.
 
+**If the module has strings, change its paths in `crowdin.yml` in the same commit** (`source` and
+`translation`). Nothing fails when they are old. Crowdin syncs only `dev`, so when the move was made
+on another branch, do the steps of "Moving a source file" in `.claude/procedures/CROWDIN.md` at the
+merge into `dev`: a moved file is a new file for Crowdin, and approvals can get lost.
+
+### Translations can change places when `dev` is merged after the move
+
+Git finds a moved file by its content. When several languages hold the same file, as the empty ones
+Crowdin makes for a new module do, git cannot tell them apart, and the next merge of `dev` puts the
+new text of one language into the folder of another. There is no conflict and the build is green.
+Each later merge then follows the wrong text. In Carelevo six languages changed places this way
+(issue #5704): a Russian phone showed Hungarian. A language that is new on `dev` after the move
+has the opposite problem: git leaves it in `src/main/res`, where a KMP module does not read it.
+
+`locale-check.js`, next to this file, finds both:
+
+- **Before the move:** `node .claude/skills/kmp-module-flip/locale-check.js before pump/insight`
+  lists the languages with identical files. These are the ones that can change places later. Two
+  languages that nobody translates any more (`sl`, `ta`, `cy`) are a small risk. Empty files of
+  languages that are being translated are a big one: wait for their text if you can.
+- **After each merge of `dev`, until the move itself is in `dev`:**
+  `node .claude/skills/kmp-module-flip/locale-check.js after origin/dev` lists files that hold
+  another language, files left in `src/main/res`, and old paths in `crowdin.yml`. Run it right after
+  the merge: it compares whole files, so it misses a wrong file once `dev` has changed that text.
+
+The fix is to copy the file of the same language from `dev`. This is the one case where a `values-xx`
+file is changed by hand, because it only puts Crowdin's own text back.
+
 Task names change with the layout, and a wrong name **runs no tests and still exits 0**:
 
 | source set | task |

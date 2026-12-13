@@ -14,6 +14,9 @@ class EquilPumpState : Serializable {
 
     // Device info — serial must start with 'A' (real Equil format: Axxxxx)
     var serialNumber: String = "A00001"
+
+    /** Whether the pump has its own serial yet. A new pump gets it the first time it advertises (`EquilPumpSide.advertisedName`). */
+    var serialGiven: Boolean = false
     var firmwareVersion: Float = 5.5f
 
     // Basal profile — 24 raw rate values (2 bytes each, as stored by CmdBasalSet)

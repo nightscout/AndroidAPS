@@ -37,6 +37,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import java.util.Calendar
 import kotlin.math.abs
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import app.aaps.core.utils.notifyAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -578,10 +582,10 @@ class EquilManagerTest : TestBaseWithProfile() {
 
     /** A connection: the advertisement with the newest log index. */
     private fun advertise(newestIndex: Int) {
-        val data = ByteArray(28)
-        data[23] = (newestIndex and 0xff).toByte()
-        data[24] = (newestIndex shr 8).toByte()
-        equilManager.decodeData(data)
+        val status = ByteArray(20)
+        status[12] = (newestIndex and 0xff).toByte()
+        status[13] = (newestIndex shr 8).toByte()
+        equilManager.decodeStatus(status)
     }
 
     @Test
@@ -859,4 +863,85 @@ class EquilManagerTest : TestBaseWithProfile() {
         assertEquals(null, equilManager.equilState)
     }
 
+    // --- the pump clock from the advertisement ---
+
+    /** An advertisement whose pump clock is [offsetMs] off the phone clock. */
+    private fun advertiseClock(offsetMs: Long) {
+        val clock = Instant.fromEpochMilliseconds(System.currentTimeMillis() + offsetMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val status = ByteArray(20)
+        status[0] = (clock.year - 2000).toByte()
+        status[1] = clock.month.number.toByte()
+        status[2] = clock.day.toByte()
+        status[3] = clock.hour.toByte()
+        status[4] = clock.minute.toByte()
+        status[5] = clock.second.toByte()
+        equilManager.decodeStatus(status)
+    }
+
+    @Test
+    fun `a pump clock 5 minutes behind is set once`() {
+        advertiseClock(-5 * minute)
+        val off = equilManager.pumpClockToSet(System.currentTimeMillis())
+
+        assertTrue(off != null && abs(off + 5 * minute) < 2_000, "off by $off")
+        // Asked once: a pump that does not take the time is not asked again at the next connection.
+        advertiseClock(-5 * minute)
+        assertEquals(null, equilManager.pumpClockToSet(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun `a pump clock 5 minutes ahead is set`() {
+        advertiseClock(5 * minute)
+
+        val off = equilManager.pumpClockToSet(System.currentTimeMillis())
+
+        assertTrue(off != null && abs(off - 5 * minute) < 2_000, "off by $off")
+    }
+
+    @Test
+    fun `a pump clock off by less than the limit is not set`() {
+        // The advertised clock of a real pump was up to 14 s behind the phone right after a set.
+        advertiseClock(-30_000)
+
+        assertEquals(null, equilManager.pumpClockToSet(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun `an old advertisement does not set the clock`() {
+        advertiseClock(-5 * minute)
+
+        assertEquals(null, equilManager.pumpClockToSet(System.currentTimeMillis() + 11 * minute))
+    }
+
+    @Test
+    fun `a time set shortly before means no new set`() {
+        advertiseClock(-5 * minute)
+        equilManager.clockWasSet(System.currentTimeMillis())
+
+        assertEquals(null, equilManager.pumpClockToSet(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun `an advertisement read well after a set can set the clock again`() {
+        // The pairing set the clock: that must not stop the check for long.
+        equilManager.clockWasSet(System.currentTimeMillis() - 2 * minute)
+        advertiseClock(-5 * minute)
+
+        assertTrue(equilManager.pumpClockToSet(System.currentTimeMillis()) != null)
+    }
+
+    @Test
+    fun `the clock is not set while the log must decide a bolus`() {
+        equilManager.uncertainBolus = uncertainBolus()
+        advertiseClock(-5 * minute)
+
+        assertEquals(null, equilManager.pumpClockToSet(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun `an advertisement without a date does not set the clock`() {
+        equilManager.decodeStatus(ByteArray(20))
+
+        assertEquals(null, equilManager.pumpClockToSet(System.currentTimeMillis()))
+    }
 }

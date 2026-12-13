@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
@@ -20,22 +20,27 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.compose.scenes.TempTargetEditor
 
 /**
+ * @param toUnits a target in mg/dL as the editor shows it, in [units]
+ * @param onTargetChange gets the target entered, in [units]
+ * @param formatBg a target in mg/dL in the user's units, without the unit
  * @see TempTargetStepPreview
  */
 @Composable
 internal fun TempTargetStep(
     state: SceneWizardViewModel.WizardState,
     onToggle: (Boolean) -> Unit,
-    onUpdate: (SceneAction) -> Unit,
+    units: GlucoseUnit,
+    toUnits: (Double) -> Double,
+    onTargetChange: (Double) -> Unit,
     ttPresets: List<TTPreset>,
-    formatBgWithUnits: (Double) -> String,
+    formatBg: (Double) -> String,
+    onCopyPreset: (TTPreset) -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit
 ) {
-    val canProceed = !state.ttEnabled || state.ttAction != null
     WizardStepLayout(
         secondaryButton = WizardButton(text = stringResource(CoreUiStrings.back), onClick = onBack),
-        primaryButton = WizardButton(text = stringResource(CoreUiStrings.next), onClick = onNext, enabled = canProceed)
+        primaryButton = WizardButton(text = stringResource(CoreUiStrings.next), onClick = onNext)
     ) {
         Text(
             text = stringResource(CoreUiStrings.temporary_target),
@@ -58,10 +63,12 @@ internal fun TempTargetStep(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
                 TempTargetEditor(
-                    action = state.ttAction,
-                    onUpdate = onUpdate,
+                    targetInUnits = toUnits(state.ttAction.targetMgdl),
+                    units = units,
+                    onTargetChange = onTargetChange,
                     ttPresets = ttPresets,
-                    formatBgWithUnits = formatBgWithUnits
+                    formatBg = formatBg,
+                    onCopyPreset = onCopyPreset
                 )
             }
         }

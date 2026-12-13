@@ -25,6 +25,7 @@ import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.R
+import app.aaps.pump.equil.ble.EquilAdvertisement
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.data.RunMode
@@ -76,12 +77,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
 import org.apache.commons.lang3.StringUtils
 import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
 import org.joda.time.format.ISODateTimeFormat
 import java.util.Calendar
 import java.util.Optional
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -1258,20 +1261,57 @@ class EquilManager(
         )
     }
 
-    fun decodeData(data: ByteArray) {
-        // data[11..16] = pump date and time (year - 2000, month, day, hour, minute, second), not used here
-        val battery = data[17].toInt() and 0xff
-        val insulin = data[18].toInt() and 0xff
-        val rate1 = bytesToInt(data[20], data[19])
+    /** The pump clock minus the phone clock by an advertisement, and the phone time the advertisement came. */
+    internal class AdvertisedClock(val offsetMs: Long, val readAt: Long)
+
+    /** From the newest advertisement with a clock, see [pumpClockToSet]. */
+    @Volatile internal var advertisedClock: AdvertisedClock? = null
+
+    /** Phone time a time set reached the pump last. In memory only. */
+    @Volatile private var clockSetAt: Long = 0
+
+    /** Phone time [pumpClockToSet] asked for a set last. In memory only. */
+    @Volatile private var clockSetAskedAt: Long = 0
+
+    /** A time set reached the pump, at [at] by the phone clock: the pairing, a time change of the phone or [pumpClockToSet]. */
+    fun clockWasSet(at: Long) {
+        clockSetAt = max(clockSetAt, at)
+    }
+
+    /**
+     * How far the pump clock is off the phone clock when it must be set now, else null. Before, only a time change of
+     * the phone set it, so a pump clock that drifted stayed off. A pump that does not take the time is asked again only
+     * [CLOCK_SET_INTERVAL_MS] after the last ask.
+     *
+     * The clock comes from the newest advertisement, read at most [CLOCK_READ_MAX_AGE_MS] ago and more than
+     * [CLOCK_SET_LAG_MS] after the last set, and it must be off by more than [CLOCK_LIMIT_MS]. Not while the log must
+     * still decide a bolus or an extended bolus: that takes their times from the pump clock.
+     */
+    fun pumpClockToSet(now: Long): Long? {
+        val clock = advertisedClock ?: return null
+        if (now - clock.readAt > CLOCK_READ_MAX_AGE_MS || clock.readAt - clockSetAt <= CLOCK_SET_LAG_MS) return null
+        if (now - clockSetAskedAt < CLOCK_SET_INTERVAL_MS) return null
+        if (abs(clock.offsetMs) <= CLOCK_LIMIT_MS) return null
+        if (uncertainBolus != null || uncertainExtended != null) return null
+        clockSetAskedAt = now
+        return clock.offsetMs
+    }
+
+    /** The pump's state from its advertisement: the state block, see `EquilAdvertisement.statusOf`. */
+    fun decodeStatus(status: ByteArray) {
+        val now = System.currentTimeMillis()
+        EquilAdvertisement.clockOf(status, TimeZone.currentSystemDefault())?.let { advertisedClock = AdvertisedClock(it - now, now) }
+        val battery = status[6].toInt() and 0xff
+        val insulin = status[7].toInt() and 0xff
+        val rate1 = bytesToInt(status[9], status[8])
         val rate = internalDecodeSpeedToUH(rate1)
-        //val largeRate = bytesToInt(data[22], data[21]).toFloat()
-        val historyIndex = bytesToInt(data[24], data[23])
-        // data[25..27] = port, type, level of the newest history event. Alarms are not raised from here
+        val historyIndex = EquilAdvertisement.historyIndex(status)
+        // status[14..16] = port, type, level of the newest history event. Alarms are not raised from here
         // but from the history record itself (see raiseAlarm), so each one only once.
-        val port = data[25].toInt() and 0xff
-        val type = data[26].toInt() and 0xff
-        val level = data[27].toInt() and 0xff
-        aapsLogger.debug(LTag.PUMPCOMM, "decodeData historyIndex $historyIndex newest event port:$port type:$type level:$level")
+        val port = status[14].toInt() and 0xff
+        val type = status[15].toInt() and 0xff
+        val level = status[16].toInt() and 0xff
+        aapsLogger.debug(LTag.PUMPCOMM, "decodeStatus historyIndex $historyIndex newest event port:$port type:$type level:$level")
         // Index 0 is no log at all (the pump counts from 1), so it says nothing about the newest entry. Such an
         // advertisement once made a given bolus look "not given" (an emulator that handed out an old advertisement).
         if (historyIndex > 0) advertisedAt = System.currentTimeMillis()
@@ -1303,6 +1343,25 @@ class EquilManager(
 
         /** After the end a bolus would have, by the phone clock: its last log entry is written by then. */
         private const val UNCERTAIN_BOLUS_MARGIN_MS = 3_000L
+
+        /**
+         * A pump clock further off the phone clock than this is set. The advertised clock was 2 to 14 s behind the phone
+         * on a real pump (2026-12-12, firmware 5.4) after the pump clock had been set, so a smaller limit would set it
+         * for nothing.
+         */
+        internal const val CLOCK_LIMIT_MS = 60_000L
+
+        /** An advertisement older than this says nothing about the pump clock now. */
+        private const val CLOCK_READ_MAX_AGE_MS = 10 * 60_000L
+
+        /** After a set was asked, the next is asked no sooner than this. */
+        private const val CLOCK_SET_INTERVAL_MS = 60 * 60_000L
+
+        /**
+         * An advertisement read this soon after a time set can still have the clock from before it: the advertised clock
+         * of a real pump was up to 14 s old (2026-12-12, firmware 5.4).
+         */
+        private const val CLOCK_SET_LAG_MS = 30_000L
 
         private fun createGson(): Gson {
             val gsonBuilder = GsonBuilder()

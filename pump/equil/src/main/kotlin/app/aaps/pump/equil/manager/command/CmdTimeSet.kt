@@ -51,6 +51,7 @@ class CmdTimeSet(
     }
 
     override fun decodeConfirmData(data: ByteArray) {
+        equilManager.clockWasSet(System.currentTimeMillis())
         synchronized(this) {
             cmdSuccess = true
             notify()

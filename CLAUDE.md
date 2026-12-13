@@ -142,6 +142,15 @@ reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused w
 
 ## Verify Before You Push
 
+- **When to run what** (decided 2026-12-12; the full gate before every local commit took too long):
+    - **Each local commit:** the tests of the modules you changed and of the modules that use them.
+      For a pump driver that is its own modules plus `:app:testFullDebugUnitTest`, which holds the
+      golden lists below. When DI bindings change, also compile the instrumented tests
+      (`:app:assembleFullDebugAndroidTest`).
+    - **Each push:** the full gate below. Push in batches, so it runs once for several commits.
+    - Run the full gate in the background while you test on a device: a real-pump test needs no
+      gradle once the app is installed. Do not edit files while it runs (`PreferenceKeySnapshotTest`
+      rewrites `prefs-schema.txt` when it differs).
 - **A rename or a signature change is never local.** Run the suite **CI** runs, not the modules you
   edited. The command is in `.github/workflows/unit-tests.yml`:
   ```

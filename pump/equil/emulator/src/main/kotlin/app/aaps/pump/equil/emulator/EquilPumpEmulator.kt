@@ -55,7 +55,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
 
     /**
      * A new pod takes the place of this one, as after the user removed a pod: not paired, nothing running, a full
-     * reservoir. Its serial comes with the next discovery scan, as on the real pump.
+     * reservoir. It gets its serial the first time it advertises (`EquilPumpSide.advertisedName`).
      */
     fun replaceWithNewPod() {
         state = EquilPumpState()
@@ -671,7 +671,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     private fun getInt(data: ByteArray, offset: Int): Int =
         Utils.bytes2Int(byteArrayOf(data[offset], data[offset + 1], data[offset + 2], data[offset + 3]))
 
-    // --- Test hooks, see EquilEmulatorBleTransport ---
+    // --- Test hooks, see EquilEmulatorPeripheral ---
 
     /** The next [command] never reaches the pump. */
     fun loseCommand(command: EmulatedCommand): Boolean = synchronized(lostCommands) { lostCommands.add(command) }

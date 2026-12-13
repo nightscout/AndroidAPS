@@ -257,7 +257,6 @@ key_equil_alerts_raised_at|EquilStringKey|false
 key_equil_basal_set|EquilBooleanKey|true
 key_equil_bolus_speed|EquilIntPreferenceKey|true
 key_equil_devices|EquilStringKey|true
-key_equil_emulator_device_name|EquilStringKey|false
 key_equil_pair_password|EquilStringKey|true
 key_equil_password|EquilStringKey|true
 key_equil_state1|EquilStringKey|true

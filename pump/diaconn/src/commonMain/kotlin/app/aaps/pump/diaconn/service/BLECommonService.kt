@@ -194,8 +194,8 @@ class BLECommonService internal constructor(
             val up = current
             coroutineScope {
                 // What comes on an old link once a newer connection has started is not for that connection
-                launch { up.incoming.collect { if (it.characteristic == DiaconnGatt.NOTIFY && linkJob === self) onAnswer(it.data) } }
-                launch {
+                val reader = launch { up.incoming.collect { if (it.characteristic == DiaconnGatt.NOTIFY && linkJob === self) onAnswer(it.data) } }
+                val writer = launch {
                     for (request in requests) {
                         delay(WRITE_DELAY)
                         val result = up.write(DiaconnGatt.WRITE, request, WriteType.WITHOUT_RESPONSE)
@@ -215,6 +215,10 @@ class BLECommonService internal constructor(
                     }
                 }
                 up.state.first { it != LinkState.Up }
+                // What the pump sent before the link ended is still read, as version 1 got the last answer before the
+                // "disconnected" callback. The data of a link ends with the link, so this wait is short.
+                writer.cancel()
+                withTimeoutOrNull(READ_REST_LIMIT) { reader.join() }
                 coroutineContext.cancelChildren()
             }
         } finally {
@@ -482,5 +486,8 @@ class BLECommonService internal constructor(
 
         /** How long the wait for a bond may take. The connect does not wait for it: the queue connects again. */
         val BOND_TIMEOUT = 60.seconds
+
+        /** How long the end of a link waits for what the pump sent before it ended, see `runLink`. */
+        val READ_REST_LIMIT = 1.seconds
     }
 }

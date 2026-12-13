@@ -170,14 +170,13 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
     }
 
     /**
-     * The whole advertisement as Android gave it. The pump's state is the first manufacturer data of company 0x000D,
-     * at raw offsets 11 to 27. A second 0x000D block (the device info) follows in the scan response: Android keeps only
-     * the last block of a company, so Bluetooth version 2 must keep both.
+     * The state block of the advertisement, as Android gave it (the whole record:
+     * 020106030200F017FF0D00 + this block + 1109457175696C202D204130423142442020020A0009FF0D000A000B010B0D). It is the
+     * first manufacturer data of company 0x000D, at raw offsets 11 to 30; `EquilAdvertisementTest` finds it.
      */
     @Test
     fun `the advertisement gives battery, reservoir and the newest history record`() {
-        val advertisement = "020106030200F017FF0D001A0C0B17200050C3000000005F860400000000201109457175696C202D204130423142442020020A0009FF0D000A000B010B0D"
-        equilManager.decodeData(Utils.hexStringToBytes(advertisement))
+        equilManager.decodeStatus(Utils.hexStringToBytes("1A0C0B17200050C3000000005F86040000000020"))
         assertEquals(1631, equilManager.getHistoryIndex())
         assertEquals(80, equilManager.equilState?.battery)
         assertEquals(195, equilManager.equilState?.currentInsulin)

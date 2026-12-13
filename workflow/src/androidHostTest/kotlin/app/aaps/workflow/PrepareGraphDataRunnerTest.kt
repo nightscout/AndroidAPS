@@ -1,5 +1,6 @@
 package app.aaps.workflow
 
+import androidx.collection.LongSparseArray
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.GV
@@ -152,6 +153,59 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
     @Test
     fun `an empty span yields nothing`() {
         assertThat(runner().carbsForBucket(emptyList(), T.mins(60).msecs())).isEmpty()
+    }
+
+    private fun autosensRow(time: Long, avgDeviation: Double): AutosensData = mock<AutosensData>().also {
+        whenever(it.time).thenReturn(time)
+        whenever(it.avgDeviation).thenReturn(avgDeviation)
+    }
+
+    private fun tableOf(vararg rows: AutosensData) = LongSparseArray<AutosensData>().also { table -> rows.forEach { table.put(it.time, it) } }
+
+    /**
+     * Crashlytics: a gap, a reading below 39 or a reading without a profile leaves fewer than 11 rows in the
+     * last hour. The read went past the end of the table, the IOB and COB pass failed and the loop did not run.
+     */
+    @Test
+    fun `the deviation slopes read only the rows of the last hour that are there`() {
+        val bgTime = T.hours(10).msecs()
+        val table = tableOf(
+            autosensRow(bgTime - T.mins(60).msecs(), 0.0), // the hour-ago row, not read
+            // then a gap, and only 3 of the 11 rows of the hour
+            autosensRow(bgTime - T.mins(15).msecs(), 2.0),
+            autosensRow(bgTime - T.mins(10).msecs(), -1.0),
+            autosensRow(bgTime - T.mins(5).msecs(), 1.0)
+        )
+
+        val slopes = runner().deviationSlopes(table, hourAgoIndex = 0, avgDeviation = 0.0, bgTime = bgTime)
+
+        // The highest deviation is 2.0, 15 minutes ago: 2.0 down to 0.0 in 3 steps of 5 minutes
+        assertThat(slopes.fromMaxDeviation).isWithin(1e-9).of(-2.0 / 3)
+        // The lowest is -1.0, 10 minutes ago: up to 0.0 in 2 steps
+        assertThat(slopes.fromMinDeviation).isWithin(1e-9).of(0.5)
+    }
+
+    @Test
+    fun `the deviation slopes read no more than 11 rows`() {
+        val bgTime = T.hours(10).msecs()
+        // The hour-ago row and 12 rows after it, one minute apart. Only the 12th has a deviation.
+        val rows = (0..12).map { autosensRow(bgTime - T.mins(13L - it).msecs(), if (it == 12) 3.0 else 0.0) }
+        val table = tableOf(*rows.toTypedArray())
+
+        val slopes = runner().deviationSlopes(table, hourAgoIndex = 0, avgDeviation = 0.0, bgTime = bgTime)
+
+        // Read, the 12th row would give a slope of -15 from the highest deviation
+        assertThat(slopes.fromMaxDeviation).isWithin(1e-9).of(0.0)
+        assertThat(slopes.fromMinDeviation).isWithin(1e-9).of(0.0)
+    }
+
+    @Test
+    fun `the deviation slopes have their default values when the hour-ago row is the last one`() {
+        val bgTime = T.hours(10).msecs()
+        val table = tableOf(autosensRow(bgTime - T.mins(60).msecs(), 0.0))
+
+        assertThat(runner().deviationSlopes(table, hourAgoIndex = 0, avgDeviation = 1.0, bgTime = bgTime))
+            .isEqualTo(PrepareGraphDataRunner.DeviationSlopes())
     }
 
     @Test

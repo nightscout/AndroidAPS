@@ -3,11 +3,11 @@ package app.aaps.pump.equil
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.objects.constraints.ConstraintObject
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.driver.definition.ActivationProgress
@@ -15,6 +15,7 @@ import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdBasalGet
+import app.aaps.pump.equil.manager.command.CmdTimeSet
 import app.aaps.pump.equil.manager.customCommands.CmdCancelStaleTempBasal
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +48,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var equilManager: EquilManager
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var protectionCheck: ProtectionCheck
-    @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var bleReadyCheck: BleReadyCheck
     @Mock lateinit var equilAlerts: EquilAlerts
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
@@ -64,7 +65,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, context,
-                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, blePreCheck, config, equilAlerts
+                pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, bleReadyCheck, equilAlerts
             )
     }
 
@@ -406,6 +407,51 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         assertTrue(equilPumpPlugin.setNewBasalProfile(profile).success)
 
         verify(equilManager).setBasalSchedule(any(), isNull())
+    }
+
+    @Test
+    fun `with no pump paired a profile is not written and is no failure`() = runTest {
+        // A user chooses a profile before the first pairing. A failure here rang the "Profile not set" alarm; the
+        // pairing writes the profile.
+        whenever(equilManager.isActivationCompleted()).thenReturn(false)
+
+        val result = equilPumpPlugin.setNewBasalProfile(mock<PumpProfile>())
+
+        assertTrue(result.success)
+        assertFalse(result.enacted)
+        verify(equilManager, never()).executeCmd(any())
+    }
+
+    @Test
+    fun `a paired pump that is stopped refuses a profile`() = runTest {
+        activatedPump(EquilManager.EquilState().apply { runMode = RunMode.STOP })
+
+        val result = equilPumpPlugin.setNewBasalProfile(mock<PumpProfile>())
+
+        assertFalse(result.success)
+        verify(equilManager, never()).executeCmd(any())
+    }
+
+    // --- the pump clock: a status read sets it when the advertisement shows it off ---
+
+    @Test
+    fun `a status read sets a pump clock that is off`() = runTest {
+        activatedPump(EquilManager.EquilState())
+        whenever(equilManager.pumpClockToSet(any())).thenReturn(5 * 60_000L)
+
+        equilPumpPlugin.getPumpStatus("test")
+
+        verify(commandQueue).customCommand(any<CmdTimeSet>())
+    }
+
+    @Test
+    fun `a status read leaves a pump clock that is right`() = runTest {
+        activatedPump(EquilManager.EquilState())
+        whenever(equilManager.pumpClockToSet(any())).thenReturn(null)
+
+        equilPumpPlugin.getPumpStatus("test")
+
+        verify(commandQueue, never()).customCommand(any<CmdTimeSet>())
     }
 
     @Test

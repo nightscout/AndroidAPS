@@ -8,7 +8,6 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -19,7 +18,6 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -43,6 +41,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginEquil
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.compose.EquilComposeContent
 import app.aaps.pump.equil.data.BolusProfile
@@ -104,8 +103,7 @@ class EquilPumpPlugin(
     private val ch: ConcentrationHelper,
     notificationManager: NotificationManager,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck,
-    private val config: Config,
+    private val bleReadyCheck: BleReadyCheck,
     private val equilAlerts: EquilAlerts
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
@@ -114,8 +112,7 @@ class EquilPumpPlugin(
             EquilComposeContent(
                 pluginName = rh.gs(R.string.equil_name),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck,
-                config = config
+                bleReadyCheck = bleReadyCheck
             )
         }
         .icon(IcPluginEquil)
@@ -236,11 +233,23 @@ class EquilPumpPlugin(
             // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
             pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdModeAndHistoryGet()) }
             pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdDevicesGet(aapsLogger, preferences, equilManager)) }
+            // The pump keeps its own clock and stamps its history with it. A clock that drifted, or stayed behind after a
+            // battery change, gives records at a wrong time; the advertisement of this link says where it stands.
+            equilManager.pumpClockToSet(System.currentTimeMillis())?.let { off ->
+                aapsLogger.info(LTag.PUMPCOMM, "The pump clock is ${off / 1000} s off the phone clock: setting it")
+                pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.customCommand(CmdTimeSet(aapsLogger, preferences, equilManager)) }
+            }
         }
     }
 
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         aapsLogger.debug(LTag.PUMPCOMM, "setNewBasalProfile")
+        if (!equilManager.isActivationCompleted()) {
+            // No Equil is paired, so there is nothing to write yet: the pairing writes the profile that runs then. Not
+            // enacted, so AAPS says nothing about a profile in the pump. A refusal here rang the "Profile not set in the
+            // pump" alarm for each user who chose a profile before the first pairing. Omnipod Dash answers the same.
+            return pumpEnactResultProvider().success(true).enacted(false)
+        }
         val mode = equilManager.equilState?.runMode
         if (mode === RunMode.RUN || mode === RunMode.SUSPEND) {
             val basalSchedule = BasalSchedule.mapProfileToBasalSchedule(profile)

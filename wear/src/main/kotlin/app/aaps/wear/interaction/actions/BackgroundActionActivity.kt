@@ -24,7 +24,11 @@ class BackgroundActionActivity : WearMetroActivity() {
         super.onCreate(savedInstanceState)
         intent.extras?.getString(DataLayerListenerServiceWear.KEY_ACTION)?.let { action ->
             aapsLogger.info(LTag.WEAR, "QuickWizardActivity.onCreate: action=$action")
-            val event = EventData.deserialize(action)
+            val event = runCatching { EventData.deserialize(action) }.getOrNull()
+            if (event == null || !isAllowed(event)) {
+                aapsLogger.error(LTag.WEAR, "BackgroundActionActivity.onCreate: refused action=$action")
+                return@let
+            }
             val fixedEvent = if (event is EventData.RunningModeSelected) {
                 // Re-read the latest timestamp from SP so a stale tile-cached action does not get
                 // rejected by the phone when a new RunningModeList has been issued since the tile rendered.
@@ -46,4 +50,23 @@ class BackgroundActionActivity : WearMetroActivity() {
         finishAffinity()
     }
 
+    companion object {
+
+        /**
+         * This activity must be exported because tiles start it, so any app on the watch can start
+         * it too. Forward only the actions that the tiles and the running mode picker send. For each
+         * of them the phone asks the user to confirm before anything is done.
+         */
+        internal fun isAllowed(event: EventData): Boolean = when (event) {
+            is EventData.ActionQuickWizardPreCheck,
+            is EventData.ActionTempTargetPreCheck,
+            is EventData.ActionScenePreCheck,
+            is EventData.ActionSceneStopPreCheck,
+            is EventData.ActionUserActionPreCheck,
+            is EventData.ActionProfileSwitchSendInitialData,
+            is EventData.RunningModeSelected -> true
+
+            else                             -> false
+        }
+    }
 }
