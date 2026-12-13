@@ -90,7 +90,7 @@ status word until then; the columns say what is written. Both drivers have the s
 | A2 | NOT MET | Written: no sound and no level from the driver. The sound preferences of both drivers are deleted. | The real-pod test. | nl-ruud |
 | A3 | NOT MET | Written: a `DosingEffect` for each kind (`OmnipodAlertKind.effect`), see "Step 1: alert kinds". | The real-pod test. | nl-ruud |
 | A4 | NOT MET | Written: each status read raises what the pod reports, also the first after a start. The time each alert started is stored (`DashStringNonPreferenceKey.AlertsRaisedAt`), so after a restart the same occurrence is raised again and a silence holds. `alarmSynced` is deleted. Dash on a real pod, 2026-12-11 (firmware 4.10.0, olorinmaia): the app was stopped by force while "Low Reservoir" was active and not silenced. After the start the alert was raised again before the first status read, with its chime, and its card showed the time from before the restart. Omnipod 5 on a real pod, 2026-12-13 (firmware 9.0.3, nl-ruud): the app was stopped by force twice while the pod change reminder was active and not silenced, and low reservoir had just been silenced on the pod. Each time the reminder was raised again before the first status read (8 seconds before it, both times), with one chime and no alarm screen, and low reservoir did not come back. | Both: a restart while an alert is silenced in AAPS; the card of a pod alert has no button for that, only "Silence on the pod". | nl-ruud |
-| A5 | PARTLY | Written: the action of a slot alert silences only its own slots (`CommandSilenceAlerts(alertTypes)`). A fault has no action: the pod has stopped for good. Screen test on the emulator: `AbstractOmnipodUiTest.aPodAlertIsSilencedOnThePodFromItsCard`. Question 6 on real pods: a pod silences only the slot it is asked for, on Dash (R14, 2026-12-11) and on Omnipod 5 (R14, 2026-12-13). | Nothing on a real pod. The status word is set when the A rows are reviewed together. | nl-ruud |
+| A5 | PARTLY | Written: the action of a slot alert silences only its own slots (`CommandSilenceAlerts(alertTypes)`). A fault has no action: the pod has stopped for good. Screen test on the emulator: `AbstractOmnipodUiTest.aPodAlertIsSilencedOnThePodFromItsCard`. Question 6 on real pods: a pod silences only the slot it is asked for, on Dash (R14, 2026-12-11) and on Omnipod 5 (R14, 2026-12-13). | Nothing more on a real pod. The status word is set when the A rows are reviewed together. | nl-ruud |
 | A6 | NOT MET | Written: a slot alert ends when the pod drops the slot, "delivery suspended" when the pod runs again, "not confirmed" when a status read settles the command, "time difference" when the time is set. `onStop` resolves all; a removed or discarded pod resolves all of the pod. Seen on the emulator (0.10), for both drivers: a slot silenced from its card ends its alert at once, without one more status read, and "delivery suspended" ends at once after a resume. | The real-pod test. | nl-ruud |
 | A7 | NOT MET | Written: `OmnipodAlertKind`, one kind per title (5 fault groups, 6 slot kinds, 3 kinds of the driver). | The real-pod test. | nl-ruud |
 | A8 | NOT MET | Written: `OmnipodDashAlertCatalogue` and `O5AlertCatalogue`, each bound with `@IntoSet`. | The real-pod test. | nl-ruud |
@@ -559,6 +559,12 @@ word. When they are agreed they go into the text of the PR.
 - **U2, the Refresh of the history screen:** a pod keeps no history. "Pod History" shows what the driver stored
   itself: each command it sent and how it ended. There is nothing to read again from the pod, so the screen has no
   Refresh. The screen tests open it and find the records of the activation.
+
+- **K1-K3, shared code** (olorinmaia and nl-ruud agree, 2026-12-13): both drivers are Android only. A move to shared
+  code changes the Bluetooth link, the crypto and the stored pod state, which is the code that was just tested on
+  real pods. A change that deep needs wider testing than a few pods and phones: more pod types, more phones and
+  more users, over a longer time. So K1-K3 stay open for 4.1, the move is a pull request of its own after 4.1, and
+  R1-R14 are run again on real pods after it.
 
 R8 was in question 9 too. It is no exception any more: the time of the pod is updated after a time zone change, on
 real pods of both kinds (see R8).
