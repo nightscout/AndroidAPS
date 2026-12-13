@@ -19,6 +19,7 @@ import app.aaps.pump.equil.manager.command.CmdAlarmSet
 import app.aaps.pump.equil.manager.command.CmdBasalGet
 import app.aaps.pump.equil.manager.command.CmdBasalSet
 import app.aaps.pump.equil.manager.command.CmdDevicesGet
+import app.aaps.pump.equil.manager.command.CmdDevicesOldGet
 import app.aaps.pump.equil.manager.command.CmdExtendedBolusSet
 import app.aaps.pump.equil.manager.command.CmdHistoryGet
 import app.aaps.pump.equil.manager.command.CmdInsulinChange
@@ -37,6 +38,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -363,5 +366,18 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
         assertTrue(confirmed(CmdModelSet(RunMode.RUN.command, aapsLogger, preferences, equilManager), "59A9D450060001"))
         // 2026-12-12 21:04:40: the settings of a pairing
         assertTrue(confirmed(CmdSettingSet(15.0, 2.0, aapsLogger, preferences, equilManager), "8769745B060501"))
+    }
+
+    @Test
+    fun `the model read before a pairing gives firmware 5_4 in three packets that are not encrypted`() {
+        // 2026-12-13 08:46:26, the first message of a pairing, as the Bluetooth link sent and got it
+        val command = CmdDevicesOldGet("", aapsLogger, preferences, equilManager)
+        assertEquals("00000E00807800000000017B0200", Utils.bytesToHex(command.getEquilResponse().send.single()))
+        assertNull(command.decodeEquilPacket(Utils.hexStringToBytes("0000100037770000017BC0BA05000A00")))
+        assertNull(command.decodeEquilPacket(Utils.hexStringToBytes("0000100A37900B010B0D000200000000")))
+        assertNotNull(command.decodeEquilPacket(Utils.hexStringToBytes("00000E14B79205040000D0070000")))
+        assertTrue(command.cmdSuccess)
+        assertEquals("5.4", equilManager.equilState?.firmwareVersion)
+        assertTrue(command.isSupport("A0B1BD"))
     }
 }
