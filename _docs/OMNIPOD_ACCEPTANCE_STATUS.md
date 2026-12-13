@@ -454,6 +454,7 @@ translator still has to accept them. Until then:
 ## Seen on a pod simulator (2026-12-13)
 
 nl-ruud ran a pod simulator on a Raspberry Pi, which the phone reaches over real Bluetooth, as Dash and as Omnipod 5.
+All five fault groups were tried on both.
 The app was built from `404b5c2909`, on the Pixel test phone. The simulator says it has firmware 4.10.0 and
 Bluetooth 1.3.0, also as Omnipod 5 (a real Omnipod 5 pod has 9.x). This is not a real pod, so it does not count for
 an R row. It shows that the driver, the alerts and the screens work over a real Bluetooth link, which the emulator
@@ -462,9 +463,9 @@ does not. Each fault was raised on its own new pod, read with a status read, and
 | Fault (code) | Dash: title | Dash: Ref | Omnipod 5: title | Omnipod 5: Ref |
 |---|---|---|---|---|
 | Occlusion (0x14) | "Occlusion Detected" | `17-00800-00351-020` | "Blockage detected" | none, as written |
-| Empty reservoir (0x18) | "Empty Reservoir" | `14-00800-00351-024` | not tried | |
+| Empty reservoir (0x18) | "Empty Reservoir" | `14-00800-00351-024` | "Pod Out of Insulin" | none, as written |
 | Pod expired (0x1c) | "Pod Expired" | `16-00800-00351-028` | "Pod Expired" | `16-00800-00351-028` |
-| Auto-off (0x29) | "Pod stopped (Auto-Off)" | `15-00800-00351-041` | not tried | |
+| Auto-off (0x29) | "Pod stopped (Auto-Off)" | `15-00800-00351-041` | "Pod stopped (Shut-Off)" | none, as written |
 | Pod error (0x10) | "Pod error" | `19-00800-00351-016` | "Pod Error" | `19-00800-00351-016` |
 
 What was seen each time:
@@ -479,7 +480,8 @@ What was seen each time:
   translated yet (A10).
 
 What the simulator does that a real pod would not: the reservoir part of each Ref is `51` ("more than 50 U"), also
-for an empty reservoir, because the simulator reports a full reservoir in its alarm status. A fault without a Ref
+for an empty reservoir, because the simulator reports a full reservoir in its alarm status
+(`reservoirPulsesRemaining=1023`, also when it was set to 1 U). A fault without a Ref
 (a code that AAPS does not know) was not tried: the simulator sends only known codes. Unit tests cover it
 (`OmnipodAlertsTest.aFaultWithoutAPdmCategoryIsAPodError`). The alerts that leave the insulin running were not
 tried on the simulator; most of them are seen on real pods (R14, A5).
