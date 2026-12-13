@@ -558,7 +558,10 @@ Things seen on a real Omnipod 5 pod (firmware 9.0.3) that are not a requirement 
   fixes from the open Dash issues** (app built from `abe586cbfc`, 2026-12-13, with `O5UiTest` before `DashUiTest`
   this time): `DashScenarioTest` 25 passed and 0 failed, `O5ScenarioTest` 27 passed and 0 failed (each 4 ignored, 3
   skipped), both restart pairs passed, `O5UiTest` and `DashUiTest` 5 of 5 each, and no test was run again by the
-  retry rule. So the retry needs `DashUiTest` right before `O5UiTest`.
+  retry rule. So the retry needs `DashUiTest` right before `O5UiTest`, but that order does not always give it: a
+  third run with `DashUiTest` first, the same day, passed both classes 5 of 5 with no retry. The retry rule logged
+  only "StaleObjectException: null" with no place; a local change that prints where a failed try broke was ready
+  for that run, and had nothing to print.
 - **The pod beeps once when it gets new alert settings** (seen 2026-12-13). After each change of the reminder hours
   or the low reservoir limit the pod beeped one series, and the next status read had no active alert. AAPS shows
   nothing, as it should. Not known whether a Dash pod does the same.
