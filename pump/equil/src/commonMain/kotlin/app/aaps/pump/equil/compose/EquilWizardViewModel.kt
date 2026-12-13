@@ -222,6 +222,14 @@ class EquilWizardViewModel(
     private var selectedDeviceAddress = ""
     @Volatile private var fillStepCount = 0
     @Volatile private var autoFillActive = false
+
+    /**
+     * After a fill step that failed, AAPS does not know where the pin is. A pump that lost its power moves the pin back
+     * to the start by itself, and a pump that only lost the link leaves it where it was. So the next fill first moves
+     * the pin back, and only then counts from 0. On 2026-12-13 a weak battery reset a real pump at step 18240, the
+     * count went on from there, and the wizard said that the reservoir was empty.
+     */
+    @Volatile private var rewindBeforeFill = false
     // endregion
 
     sealed class EquilWizardEvent {
@@ -268,6 +276,7 @@ class EquilWizardViewModel(
         _serialNumberDisplay.value = equilManager.equilState?.serialNumber ?: ""
         fillStepCount = 0
         autoFillActive = false
+        rewindBeforeFill = false
 
         viewModelScope.launch {
             _siteRotationEntries.value = persistenceLayer.getTherapyEventDataFromTime(
@@ -557,7 +566,41 @@ class EquilWizardViewModel(
         _autoFilling.value = true
         _fillComplete.value = false
         _errorMessage.value = null
-        viewModelScope.launch { fillLoop() }
+        viewModelScope.launch {
+            if (rewindBeforeFill && !rewindPin()) return@launch
+            fillLoop()
+        }
+    }
+
+    /**
+     * Moves the pin back to the start, with the command that starts a reservoir change. Then the count is 0 again.
+     *
+     * The pump answers the command at once and then moves the pin back. A real pump answered the moves of the fill
+     * during that time and did not make them (2026-12-13: the count found the piston 1600 steps too far). So the fill
+     * waits until the pin can be back, from the furthest place the count says it can be.
+     */
+    private suspend fun rewindPin(): Boolean {
+        val furthest = fillStepCount + EquilConst.EQUIL_STEP_FILL
+        aapsLogger.debug(LTag.PUMPCOMM, "fill: the pin position is not known, moving the pin back first (from at most $furthest)")
+        val r = commandQueue.customCommand(CmdInsulinChange(aapsLogger, preferences, equilManager))
+        if (!r.success) {
+            aapsLogger.warn(LTag.PUMPCOMM, "fill: moving the pin back FAILED")
+            fillInterrupted()
+            return false
+        }
+        delay(EquilConst.rewindTimeMs(furthest))
+        if (!autoFillActive) return false // stopped by the user: the next fill moves the pin back again
+        rewindBeforeFill = false
+        fillStepCount = 0
+        return true
+    }
+
+    /** A fill command got no answer: the fill stops, and the next one starts again after a rewind. */
+    private fun fillInterrupted() {
+        rewindBeforeFill = true
+        autoFillActive = false
+        _autoFilling.value = false
+        _errorMessage.value = rh.gs(EquilStrings.equil_fill_interrupted)
     }
 
     fun stopFill() {
@@ -591,9 +634,7 @@ class EquilWizardViewModel(
             aapsLogger.debug(LTag.PUMPCOMM, "fillSetStep result=${setResult.success}")
             if (!setResult.success) {
                 aapsLogger.warn(LTag.PUMPCOMM, "fillSetStep FAILED at $fillStepCount")
-                autoFillActive = false
-                _autoFilling.value = false
-                _errorMessage.value = rh.gs(EquilStrings.equil_error)
+                fillInterrupted()
                 return
             }
             fillStepCount += EquilConst.EQUIL_STEP_FILL
@@ -604,9 +645,7 @@ class EquilWizardViewModel(
             aapsLogger.debug(LTag.PUMPCOMM, "fillReadStatus result=${statusResult.success}, enacted=${statusResult.enacted}")
             if (!statusResult.success) {
                 aapsLogger.warn(LTag.PUMPCOMM, "fillReadStatus FAILED at $fillStepCount")
-                autoFillActive = false
-                _autoFilling.value = false
-                _errorMessage.value = rh.gs(EquilStrings.equil_error)
+                fillInterrupted()
                 return
             }
             if (statusResult.enacted) {

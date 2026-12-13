@@ -165,5 +165,6 @@
     <string name="equil_pump_updated">Pump updated</string>
 
     <string name="equil_replace_reservoir">The reservoir is empty. Please replace the reservoir</string>
+    <string name="equil_fill_interrupted">The fill stopped because the pump did not answer. If the pump battery is weak, change it now. When you start the fill again, the pump first moves the pin back and the fill starts again from the beginning.</string>
     <string name="equil_removed_anyway">Unpair command failed. Pump will be removed anyway. Password set during pairing is not removed from the pump.</string>
 </resources>

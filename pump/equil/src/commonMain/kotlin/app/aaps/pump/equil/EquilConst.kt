@@ -25,4 +25,13 @@ object EquilConst {
      */
     const val EQUIL_STEP_FILL = 320
     const val EQUIL_STEP_AIR = 120
+
+    /**
+     * How fast the pump moves the pin back, set low on purpose. A real Equil (5.4, 2026-12-13) moved it back from about
+     * step 3000 in about 4 s, which is some 800 steps per second.
+     */
+    private const val EQUIL_REWIND_STEPS_PER_SECOND = 500
+
+    /** The time the pump needs to move the pin back from [steps], with 1 s more. */
+    fun rewindTimeMs(steps: Int): Long = steps * 1000L / EQUIL_REWIND_STEPS_PER_SECOND + 1000L
 }

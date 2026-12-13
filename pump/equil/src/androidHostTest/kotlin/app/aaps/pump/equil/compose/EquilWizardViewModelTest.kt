@@ -31,6 +31,8 @@ import app.aaps.pump.equil.emulator.EquilPumpSide
 import app.aaps.pump.equil.emulator.EquilPumpState
 import app.aaps.pump.equil.emulator.HistoryEvent
 import app.aaps.pump.equil.manager.EquilManager
+import app.aaps.pump.equil.manager.command.CmdInsulinChange
+import app.aaps.pump.equil.manager.command.CmdStepSet
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -261,6 +263,140 @@ internal class EquilWizardViewModelTest {
         assertThat(sut.errorMessage.value).isEqualTo("not supported")
         assertThat(sut.autoFilling.value).isFalse()
         verifyNoInteractions(commandQueue)
+    }
+
+    /** The fill commands the queue got, in order: "rewind", "step" or "read". */
+    private val fillCommands = mutableListOf<String>()
+
+    /** The test time of the first pin move after the last rewind, and of that rewind. */
+    private var rewindAt = -1L
+    private var firstStepAfterRewindAt = -1L
+
+    /**
+     * Answers the fill commands. [stepFails] is asked for each pin move with its number (from 1, counted over the
+     * whole test). [rewindWorks] is asked for each rewind. The pin never reaches the piston, so a fill that does not
+     * fail runs until the step limit.
+     */
+    private fun answerFill(stepFails: (Int) -> Boolean = { false }, rewindWorks: () -> Boolean = { true }, onStep: (Int) -> Unit = {}) {
+        whenever(equilManager.getResistanceThreshold()).thenReturn(500)
+        doReturn("interrupted").whenever(rh).gs(EquilStrings.equil_fill_interrupted)
+        doReturn("empty").whenever(rh).gs(EquilStrings.equil_replace_reservoir)
+        var steps = 0
+        runBlocking {
+            whenever(commandQueue.customCommand(any())).thenAnswer { invocation ->
+                val ok = when (invocation.arguments[0]) {
+                    is CmdInsulinChange -> {
+                        fillCommands += "rewind"
+                        rewindAt = mainDispatcher.scheduler.currentTime
+                        firstStepAfterRewindAt = -1L
+                        rewindWorks()
+                    }
+
+                    is CmdStepSet       -> {
+                        if (firstStepAfterRewindAt < 0) firstStepAfterRewindAt = mainDispatcher.scheduler.currentTime
+                        fillCommands += "step"
+                        steps++
+                        onStep(steps)
+                        !stepFails(steps)
+                    }
+
+                    else                -> {
+                        fillCommands += "read"
+                        true
+                    }
+                }
+                mock<PumpEnactResult> {
+                    on { success } doReturn ok
+                    on { enacted } doReturn false
+                }
+            }
+        }
+    }
+
+    private fun fill() {
+        sut.startFill()
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /** The number of pin moves the last fill made, after its rewind if it had one. */
+    private fun stepsOfLastFill(): Int = fillCommands.takeLastWhile { it != "rewind" }.count { it == "step" }
+
+    /**
+     * A weak battery reset a real pump during the fill (2026-12-13): the pump moved the pin back to the start, but the
+     * count went on from step 18240, and after 14080 more steps the wizard said that the reservoir was empty. After a
+     * failed step the next fill now moves the pin back first and counts from 0.
+     */
+    @Test
+    fun `a fill step that fails makes the next fill move the pin back and count from the start`() {
+        answerFill(stepFails = { it == 4 })
+
+        fill()
+        assertThat(sut.errorMessage.value).isEqualTo("interrupted")
+        assertThat(sut.autoFilling.value).isFalse()
+
+        fillCommands.clear()
+        fill()
+        assertThat(fillCommands.first()).isEqualTo("rewind")
+        // The pump drops the moves it gets while the pin goes back. 3 moves were made, so the pin is at most at step 1280:
+        // 2.56 s at 500 steps per second, and 1 s more.
+        assertThat(firstStepAfterRewindAt - rewindAt).isAtLeast(3560L)
+        // 32000 steps is the limit, checked after each move of 320: the 101st move goes past it.
+        assertThat(stepsOfLastFill()).isEqualTo(101)
+        assertThat(sut.errorMessage.value).isEqualTo("empty")
+    }
+
+    /** A fill the user stops while the pin goes back makes no move, and the next fill moves the pin back again. */
+    @Test
+    fun `a fill stopped while the pin goes back moves it back again the next time`() {
+        answerFill(stepFails = { it == 1 })
+        fill()
+
+        fillCommands.clear()
+        sut.startFill()
+        mainDispatcher.scheduler.advanceTimeBy(500)
+        sut.stopFill()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertThat(fillCommands).containsExactly("rewind")
+        assertThat(sut.autoFilling.value).isFalse()
+
+        fillCommands.clear()
+        fill()
+        assertThat(fillCommands.first()).isEqualTo("rewind")
+        assertThat(stepsOfLastFill()).isEqualTo(101)
+    }
+
+    /** A fill the user stopped has its pin where the count says: the next fill goes on without a rewind. */
+    @Test
+    fun `a fill the user stopped goes on from its count`() {
+        answerFill(onStep = { if (it == 3) sut.stopFill() })
+
+        fill()
+        assertThat(sut.errorMessage.value).isNull()
+
+        fillCommands.clear()
+        fill()
+        assertThat(fillCommands).doesNotContain("rewind")
+        assertThat(stepsOfLastFill()).isEqualTo(98)
+    }
+
+    /** A rewind that gets no answer leaves the pin position unknown, so the fill after it tries the rewind again. */
+    @Test
+    fun `a rewind that fails moves no pin and is tried again`() {
+        var rewindAnswers = false
+        answerFill(stepFails = { it == 1 }, rewindWorks = { rewindAnswers })
+
+        fill()
+        fillCommands.clear()
+        fill()
+        assertThat(fillCommands).containsExactly("rewind")
+        assertThat(sut.errorMessage.value).isEqualTo("interrupted")
+        assertThat(sut.autoFilling.value).isFalse()
+
+        rewindAnswers = true
+        fillCommands.clear()
+        fill()
+        assertThat(fillCommands.first()).isEqualTo("rewind")
+        assertThat(stepsOfLastFill()).isEqualTo(101)
     }
 
     @Test
