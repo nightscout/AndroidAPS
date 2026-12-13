@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Các ngữ cảnh</string>
     <string name="action_run_scene">Chạy ngữ cảnh</string>
     <string name="action_run_scene_short">Chạy ngữ cảnh: %1$s</string>
+    <string name="action_stop_scene">Dừng ngữ cảnh</string>
+    <string name="action_stop_scene_short">Dừng ngữ cảnh: %1$s</string>
+    <string name="action_scene_not_running">Ngữ cảnh hiện không hoạt động</string>
+    <string name="precondition_scene_running_name">Ngữ cảnh đang hoạt động</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Ngữ cảnh %1$s đang hoạt động</string>
     <string name="action_enable_scene">Bật ngữ cảnh</string>
     <string name="action_enable_scene_short">Bật ngữ cảnh: %1$s</string>
     <string name="action_disable_scene">Tắt ngữ cảnh</string>

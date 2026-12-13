@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Šio telefono Nightscout prieigos raktas nėra administratoriaus prieigos raktas, todėl šis telefonas negali sukurti prieigos rakto klientui. Čia naudokite administratoriaus prieigos raktą arba pridėkite klientą naudodami PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout jau turi tokio pavadinimo prieigos raktą su kitomis teisėmis. Pasirinkite kitą pavadinimą.</string>
     <string name="authorized_clients_token_problem_name_in_use">Tokio pavadinimo klientas jau yra sąraše. Pasirinkite kitą pavadinimą arba pirmiausia pašalinkite tą klientą.</string>
+    <string name="authorized_clients_secret_not_stored">Šiame telefone nepavyko išsaugoti susiejimo rakto, todėl klientas nepridėtas. Jam skirtas PIN arba QR kodas neveiktų. Išsamią informaciją rasite AAPS žurnale.</string>
     <string name="authorized_clients_token_problem_failed">Naujas prieigos raktas Nightscout sąraše nepasirodė, todėl jis vėl pašalintas. Po šio bandymo neliko jokių pakeitimų. Bandykite dar kartą.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Naujas prieigos raktas Nightscout sąraše nepasirodė ir jo nepavyko vėl pašalinti. Ištrinkite prieigos raktą %1$s Nightscout sistemoje ir bandykite dar kartą.</string>
     <string name="authorized_clients_tokens_header">Tik Nightscout duomenų skaitymas</string>

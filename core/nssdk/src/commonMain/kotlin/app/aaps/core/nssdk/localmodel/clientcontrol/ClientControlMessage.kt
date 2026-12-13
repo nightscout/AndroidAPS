@@ -74,6 +74,30 @@ sealed class ClientControlMessage {
     ) : ClientControlMessage()
 
     /**
+     * Client asks the master to PREPARE a change of the running scene: the master checks it against ITS running scene,
+     * authors the confirmation lines, parks it, and returns the preview in the signed ack. TWO-STEP — a
+     * [SceneChangeCommit] follows and actually changes it. A null field leaves that part as it is: [endsAt] the new end
+     * (epoch ms, the master's clock), [profilePercentage], [targetMgdl], [smb] the scene's own SMB setting.
+     *
+     * A master older than this message cannot read it and answers with a plain failure.
+     */
+    @Serializable
+    @SerialName("scene_change_prepare")
+    data class SceneChangePrepare(
+        val endsAt: Long? = null,
+        val profilePercentage: Int? = null,
+        val targetMgdl: Double? = null,
+        val smb: Boolean? = null
+    ) : ClientControlMessage()
+
+    /** Client confirms a prepared change: the master applies the change parked under [bolusId] EXACTLY once. */
+    @Serializable
+    @SerialName("scene_change_commit")
+    data class SceneChangeCommit(
+        val bolusId: Long
+    ) : ClientControlMessage()
+
+    /**
      * Tells the master to deactivate whatever scene is currently active.
      *
      * `triggerChain = true` mirrors master's "Skip to <ChainTarget>" choice — after deactivating,
@@ -175,6 +199,22 @@ sealed class ClientControlMessage {
     @Serializable
     @SerialName("dismiss_alarm")
     data object DismissAlarm : ClientControlMessage()
+
+    /**
+     * "Silence everywhere" of a BG alarm on a client (`_docs/ALARMS.md`, step 2f): the master silences the same alarm
+     * and passes the silence to every client in its hot status doc. The client has already silenced its own, so this
+     * is fire-and-forget. [raisedAt] names the occurrence, [until] is the end of the silence, [sentAt] the client's
+     * clock when it was given; all epoch ms.
+     */
+    @Serializable
+    @SerialName("alert_silence")
+    data class AlertSilence(
+        val source: String,
+        val key: String,
+        val raisedAt: Long,
+        val until: Long,
+        val sentAt: Long
+    ) : ClientControlMessage()
 
     /**
      * Client asks the master to abort the in-progress bolus it initiated (the one being mirrored to this client).

@@ -56,7 +56,6 @@ fun TempTargetChip(
     reason: TT.Reason?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    sceneManaged: Boolean = false,
     enabled: Boolean = true
 ) {
     val iconColor = when (state) {
@@ -120,9 +119,6 @@ fun TempTargetChip(
                             .weight(1f, fill = false)
                             .padding(start = AapsSpacing.medium)
                     )
-                    if (sceneManaged) {
-                        SceneBadge(modifier = Modifier.padding(start = AapsSpacing.small))
-                    }
                 }
             }
         }

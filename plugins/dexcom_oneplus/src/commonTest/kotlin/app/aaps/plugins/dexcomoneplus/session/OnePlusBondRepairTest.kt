@@ -45,7 +45,7 @@ class OnePlusBondRepairTest {
     }
 
     @Test
-    fun `a repair stays until a healthy cycle, unless the bond goes stale again`() {
+    fun `a repair stays until a healthy cycle unless the bond goes stale again`() {
         assertEquals(OnePlusBondRepairState.REPAIRING, OnePlusBondRepair.next(OnePlusBondRepairState.REPAIRING, 1, provedHealthy = false))
         assertEquals(OnePlusBondRepairState.BROKEN, OnePlusBondRepair.next(OnePlusBondRepairState.REPAIRING, 2, provedHealthy = false))
     }
@@ -79,7 +79,7 @@ class OnePlusBondRepairTest {
     }
 
     @Test
-    fun `the session reports a broken bond and removes it only when asked, between two links`() {
+    fun `the session reports a broken bond and removes it only when asked and between two links`() {
         val gatt = FakeOnePlusGatt()
         val auth = AcceptedThenDropped(gatt, repairAt = 3, stopAt = 4)
         val states = mutableListOf<OnePlusBondRepairState>()
@@ -173,7 +173,7 @@ class OnePlusBondRepairTest {
     }
 
     @Test
-    fun `a new session starts from the state of the session before it, and says it`() {
+    fun `a new session starts from the state of the session before it and says it`() {
         val gatt = FakeOnePlusGatt()
         val auth = RefusedLinkUp(repairAt = Int.MAX_VALUE, stopAt = 1)
         val states = mutableListOf<OnePlusBondRepairState>()
@@ -232,7 +232,7 @@ class OnePlusBondRepairTest {
     }
 
     @Test
-    fun `the repair notice goes as soon as the link is healthy, not at the end of the cycle`() {
+    fun `the repair notice goes as soon as the link is healthy and not at the end of the cycle`() {
         val gatt = FakeOnePlusGatt().apply {
             controlPackets.add(glucosePacket())
             closeLinkWhenControlRunsOut = true

@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scener</string>
     <string name="action_run_scene">Kjør scene</string>
     <string name="action_run_scene_short">Kjør scene: %1$s</string>
+    <string name="action_stop_scene">Avslutt scene</string>
+    <string name="action_stop_scene_short">Avslutt scene: %1$s</string>
+    <string name="action_scene_not_running">Scenen kjører ikke</string>
+    <string name="precondition_scene_running_name">Scenen kjører</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scenen %1$s kjører</string>
     <string name="action_enable_scene">Aktiver scene</string>
     <string name="action_enable_scene_short">Aktiver scene: %1$s</string>
     <string name="action_disable_scene">Deaktiver scene</string>

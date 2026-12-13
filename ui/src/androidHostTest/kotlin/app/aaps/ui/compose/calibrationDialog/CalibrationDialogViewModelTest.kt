@@ -18,6 +18,7 @@ import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.shared.tests.generatedTextResolver
@@ -78,13 +79,12 @@ internal class CalibrationDialogViewModelTest {
         whenever(persistenceLayer.observeChanges(TE::class)).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeChanges(CAL::class)).thenReturn(emptyFlow())
         whenever(activePlugin.activeCalibration).thenReturn(calibration)
-        // A BG source that does not calibrate in the sensor, unless a test says so.
         whenever(activePlugin.activeBgSource).thenReturn(bgSource)
+        whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.AAPS)
         runBlocking { whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Accepted) }
         sut = newViewModel()
     }
 
-    /** The conditions are read when the view model is made, so a test that changes them makes a new one. */
     private fun newViewModel() = CalibrationDialogViewModel(
         profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config
     )
@@ -99,36 +99,47 @@ internal class CalibrationDialogViewModelTest {
     }
 
     @Test
+    fun `the field starts with the sensor reading for the AAPS calibration`() {
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+
+        assertThat(newViewModel().uiState.value.bg).isEqualTo(123.0)
+    }
+
+    @Test
+    fun `the field starts empty when the source calibrates itself`() {
+        // One tap on OK would send the sensor its own reading as a finger stick
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+        whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.SOURCE)
+
+        val viewModel = newViewModel()
+
+        assertThat(viewModel.uiState.value.bg).isEqualTo(0.0)
+        assertThat(viewModel.hasAction()).isFalse()
+    }
+
+    @Test
+    fun `the dialog offers only what a self-calibrating source takes`() {
+        whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.SOURCE)
+        whenever(bgSource.calibrationRangeMgdl).thenReturn(40.0..400.0)
+
+        assertThat(newViewModel().uiState.value.bgRange).isEqualTo(40.0..400.0)
+
+        // In mmol/L rounded to the step: 2.2 mmol/L is 39.6 mg/dL, which the source rounds to 40
+        whenever(profileUtil.units).thenReturn(GlucoseUnit.MMOL)
+        assertThat(newViewModel().uiState.value.bgRange).isEqualTo(2.2..22.2)
+    }
+
+    @Test
+    fun `the full range when the source takes every value`() {
+        assertThat(newViewModel().uiState.value.bgRange).isEqualTo(36.0..500.0)
+    }
+
+    @Test
     fun `updateBg sets the value and enables the action`() {
         sut.updateBg(120.0)
 
         assertThat(sut.uiState.value.bg).isEqualTo(120.0)
         assertThat(sut.hasAction()).isTrue()
-    }
-
-    @Test
-    fun `the calibration plugin's refusal blocks the dialog when the value stays in the app`() = runTest(dispatcher) {
-        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSession)
-        sut = newViewModel()
-        sut.updateBg(120.0)
-
-        advanceUntilIdle()
-
-        assertThat(sut.uiState.value.goesToSensor).isFalse()
-        assertThat(sut.uiState.value.canSubmit).isFalse()
-    }
-
-    @Test
-    fun `the calibration plugin's refusal does not block a value that goes to the sensor`() = runTest(dispatcher) {
-        whenever(bgSource.calibratesInSensor()).thenReturn(true)
-        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSession)
-        sut = newViewModel()
-        sut.updateBg(120.0)
-
-        advanceUntilIdle()
-
-        assertThat(sut.uiState.value.goesToSensor).isTrue()
-        assertThat(sut.uiState.value.canSubmit).isTrue()
     }
 
     @Test

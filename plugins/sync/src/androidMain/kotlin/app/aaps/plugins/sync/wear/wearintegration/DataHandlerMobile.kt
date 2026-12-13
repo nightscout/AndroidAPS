@@ -1051,7 +1051,9 @@ class DataHandlerMobile(
     private suspend fun handleProfileSwitchSendInitialData() {
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
-            sendToWear(EventData.ActionProfileSwitchOpenActivity(T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(), activeProfileSwitch.originalPercentage, activeProfileSwitch.originalDuration.toInt()))
+            // The duration is the requested switch's: the EPS has none
+            val duration = persistenceLayer.getProfileSwitchActiveAt(dateUtil.now())?.duration ?: 0L
+            sendToWear(EventData.ActionProfileSwitchOpenActivity(T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(), activeProfileSwitch.originalPercentage, duration.toInt()))
         } else {
             sendError(rh.gs(SyncStrings.no_active_profile))
             return
@@ -1360,21 +1362,22 @@ class DataHandlerMobile(
     /**
      * The profile in force for Loop Status, or null when none is set.
      *
-     * A temporary switch ends at its start plus its duration - not at the stored end, which the
-     * sync paths leave at zero - and the profile that returns is whichever switch is in force one
-     * millisecond after that, the same rule the phone's profile management uses. A switch the
-     * active scene made is marked, so the watch can show the scene's icon beside it.
+     * The name and values are the effective switch's, what the pump runs. It has no duration, so the
+     * end is the one of the profile switch in force now, and the profile that returns is whichever
+     * switch is in force one millisecond after that, the same rule the phone's profile management
+     * uses. A switch the active scene made is marked, so the watch can show the scene's icon beside it.
      *
      * internal so DataHandlerMobileProfileInfoTest can drive it without the whole status builder.
      */
     internal suspend fun profileInfo(now: Long, sceneRecords: ActiveSceneState.ScopedRecords?): ProfileInfo? {
         val switch = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return null
-        val end = if (switch.originalDuration > 0) switch.timestamp + switch.originalDuration else null
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now)
+        val end = requested?.takeIf { it.duration > 0 }?.end
         // The scene's profile switch id is a local id on both sides: the client resolves it by
         // Nightscout id. The link stored on the effective switch is not: a client gets the master's
         // id from Nightscout. So the mark compares against the profile switch in force now instead.
         val scenePsId = sceneRecords?.psId
-        val fromScene = scenePsId != null && persistenceLayer.getProfileSwitchActiveAt(now)?.id == scenePsId
+        val fromScene = scenePsId != null && requested?.id == scenePsId
         return ProfileInfo(
             name = switch.originalProfileName,
             percentage = switch.originalPercentage,

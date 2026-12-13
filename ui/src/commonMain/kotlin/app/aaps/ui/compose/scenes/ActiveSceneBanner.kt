@@ -37,6 +37,8 @@ fun ActiveSceneBanner(
     activeState: ActiveSceneState?,
     expired: Boolean = false,
     onEndClick: () -> Unit,
+    /** A tap on the banner of a running scene: opens the scenes sheet, where the scene can be changed */
+    onClick: () -> Unit = {},
     onDismiss: () -> Unit = {},
     formatDuration: (Long) -> String,
     endEnabled: Boolean = true,
@@ -53,6 +55,7 @@ fun ActiveSceneBanner(
                 state = state,
                 expired = expired,
                 onEndClick = onEndClick,
+                onClick = onClick,
                 onDismiss = onDismiss,
                 formatDuration = formatDuration,
                 endEnabled = endEnabled,
@@ -68,6 +71,7 @@ internal fun ActiveSceneBannerContent(
     state: ActiveSceneState,
     expired: Boolean = false,
     onEndClick: () -> Unit,
+    onClick: () -> Unit = {},
     onDismiss: () -> Unit = {},
     formatDuration: (Long) -> String = { ms -> "${(ms / 60000L).toInt()}m" },
     endEnabled: Boolean = true,
@@ -105,6 +109,8 @@ internal fun ActiveSceneBannerContent(
         // Progress bar (only if duration-based and not expired)
         progress = if (!expired && remainingMs != null && totalMs > 0) 1f - (remainingMs.toFloat() / totalMs.toFloat()) else null,
         modifier = modifier,
+        // An ended scene has nothing to change: only Close
+        onClick = onClick.takeIf { !expired },
         trailing = {
             if (expired) {
                 FilledTonalButton(onClick = onDismiss) {

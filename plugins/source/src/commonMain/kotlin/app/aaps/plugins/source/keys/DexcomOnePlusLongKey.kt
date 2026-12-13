@@ -17,4 +17,18 @@ enum class DexcomOnePlusLongKey(
      * database.
      */
     OwnSensorChangeAt("dexcom_oneplus_own_sensor_change_at", 0L, exportable = false),
+
+    // The alerts of the sensor (`DexcomOnePlusAlertRaiser`). Not exported: they are about this phone's sensor.
+
+    /** When the failure the sensor has now was first seen, 0 when it has none. */
+    SensorFailedSince("dexcom_oneplus_sensor_failed_since", 0L, exportable = false),
+
+    /** Since when the sensor sends no usable value, 0 when it does. */
+    SensorIssueSince("dexcom_oneplus_sensor_issue_since", 0L, exportable = false),
+
+    /** The end of the sensor whose "ending soon" the user has answered. */
+    EndingSoonAnsweredFor("dexcom_oneplus_ending_soon_answered_for", 0L, exportable = false),
+
+    /** The start of the pre-soak sensor whose "ready" the user has answered. */
+    PreSoakReadyAnsweredFor("dexcom_oneplus_pre_soak_ready_answered_for", 0L, exportable = false),
 }

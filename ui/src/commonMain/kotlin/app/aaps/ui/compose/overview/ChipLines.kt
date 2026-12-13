@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -15,47 +16,48 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.core.ui.compose.stringResource
-import app.aaps.ui.compose.overview.chips.ISF_ARROW_SIZE
+import app.aaps.ui.UiStrings
+import app.aaps.ui.compose.overview.chips.INSULIN_NOW_SMB_GAP
+import app.aaps.ui.compose.overview.chips.INSULIN_NOW_SMB_WEIGHT
+import app.aaps.ui.compose.overview.chips.InsulinNowUiState
+import app.aaps.ui.compose.overview.chips.SENSITIVITY_CHIP_PADDING
+import app.aaps.ui.compose.overview.chips.SensitivityUiState
+import app.aaps.ui.compose.overview.chips.sensitivityText
 
 /**
- * The temp target ([first]), the temp basal ([second]) and the sensitivity ([third]) beside BG, in two
- * lines that stay two lines: the header must not grow or shrink while it is looked at. Each line is
- * centred and at least as high as a chip, so a missing chip does not change the height either. Where the
- * chips go is [chipLinesArrangement]. [first] may be missing and [third] may draw nothing.
+ * What the loop does with insulin ([insulinNow]), the temp target ([tempTarget]) and the sensitivity
+ * ([sensitivity]) beside BG, in two lines that stay two lines and keep their order: the header must not grow,
+ * shrink or move while it is looked at. Insulin now has the first line alone, as it matters most and can grow
+ * ("+0.4 U") without moving anything; the temp target and the sensitivity share the second. Each line is
+ * centred and at least as high as a chip, so a missing chip does not change the height either.
+ *
+ * Every chip is as wide as its text: nothing is shortened. The header puts the chips here only when they fit
+ * (see [chipLinesWidth]), else in a row under BG. [tempTarget] may be missing.
  */
 @Composable
 internal fun ChipLines(
     gap: Dp,
-    second: @Composable () -> Unit,
-    third: @Composable () -> Unit,
+    insulinNow: @Composable () -> Unit,
+    sensitivity: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    first: (@Composable () -> Unit)? = null
+    tempTarget: (@Composable () -> Unit)? = null
 ) {
     val lineHeight = AapsSpacing.chipHeight * LocalAapsScale.current
-    Layout(contents = listOf(first ?: {}, second, third), modifier = modifier) { (firstParts, secondParts, thirdParts), constraints ->
-        val a = firstParts.firstOrNull()
-        val b = secondParts.first()
-        val c = thirdParts.firstOrNull()
+    Layout(
+        contents = listOf(insulinNow, tempTarget ?: {}, sensitivity),
+        modifier = modifier
+    ) { (nowParts, tempTargetParts, sensitivityParts), constraints ->
         val space = gap.roundToPx()
-        val firstWidth = a?.maxIntrinsicWidth(Constraints.Infinity)
-        val secondWidth = b.maxIntrinsicWidth(Constraints.Infinity)
-        val thirdWidth = c?.maxIntrinsicWidth(Constraints.Infinity)
+        // Each chip measured once, as wide as it likes: no width is given that could shorten its text
+        val free = Constraints()
+        val nowChip = nowParts.first().measure(free)
+        val top = listOf(nowChip)
+        val bottom = listOfNotNull(tempTargetParts.firstOrNull()?.measure(free), sensitivityParts.firstOrNull()?.measure(free))
         val width =
             if (constraints.hasBoundedWidth) constraints.maxWidth
-            else maxOf((firstWidth ?: 0) + space + secondWidth, thirdWidth ?: 0)
-        val arrangement = chipLinesArrangement(width, space, firstWidth, secondWidth, thirdWidth)
-        val loose = Constraints(maxWidth = width)
-        val secondChip = b.measure(loose)
-        val firstChip = a?.measure(
-            if (arrangement == ChipLinesArrangement.FIRST_SHORTENED) Constraints(maxWidth = (width - space - secondChip.width).coerceAtLeast(0))
-            else loose
-        )
-        val thirdChip = c?.measure(loose)
-        val (top, bottom) =
-            if (arrangement == ChipLinesArrangement.SECOND_DOWN) listOfNotNull(firstChip) to listOfNotNull(secondChip, thirdChip)
-            else listOfNotNull(firstChip, secondChip) to listOfNotNull(thirdChip)
+            else maxOf(nowChip.width, bottom.sumOf { it.width } + space * (bottom.size - 1).coerceAtLeast(0))
         val least = lineHeight.roundToPx()
-        val topHeight = maxOf(least, top.maxOfOrNull { it.height } ?: 0)
+        val topHeight = maxOf(least, nowChip.height)
         val bottomHeight = maxOf(least, bottom.maxOfOrNull { it.height } ?: 0)
         layout(width, topHeight + space + bottomHeight) {
             // Placed in reading order, which a screen reader follows
@@ -72,66 +74,58 @@ internal fun ChipLines(
     }
 }
 
-/** Where the chips of [ChipLines] go. */
-internal enum class ChipLinesArrangement {
-
-    /** The temp target and the temp basal in the first line, the sensitivity in the second: the usual case */
-    TOGETHER,
-
-    /** A long temp target alone in the first line, the temp basal beside the sensitivity in the second */
-    SECOND_DOWN,
-
-    /** Both in the first line and the temp target shortened with "…", when the second line has no room either */
-    FIRST_SHORTENED
-}
-
 /**
- * Where the chips of [ChipLines] go in a line of [width], with [space] between them; the widths are what
- * the chips would like, [first] and [third] null when missing. All in pixels.
- */
-internal fun chipLinesArrangement(width: Int, space: Int, first: Int?, second: Int, third: Int?): ChipLinesArrangement = when {
-    first == null || first + space + second <= width     -> ChipLinesArrangement.TOGETHER
-    second + (third?.let { space + it } ?: 0) <= width -> ChipLinesArrangement.SECOND_DOWN
-    else                                                -> ChipLinesArrangement.FIRST_SHORTENED
-}
-
-/**
- * The width [ChipLines] needs at this font for usual texts: a temp target with its time left ("10.0 (30')")
- * beside a temp basal of three digits ("200%"), and the sensitivity with its percent and the ISF going from
- * one value to another. Only the font decides, never the live chips, so the header does not change while it
- * is looked at; a longer live text moves a chip, see [chipLinesArrangement]. Measured as the chips are built:
+ * The width [ChipLines] needs at this font for the chips shown now, but never less than for usual texts:
+ * insulin now with a temp basal of three digits and an SMB ("200% +0.4 U"), a temp target as for sport
+ * ("10.0"), and a sensitivity of two digits ("Resistant +33%"), the wider of resistant and sensitive.
+ *
+ * So the width changes only with a text longer than these, like a target range ("100 - 120") or a temp
+ * target with its time left. The sensitivity always counts with two digits, as autosens moves between +9 %
+ * and +10 % from one loop run to the next and the header would change each time. When the width does not fit
+ * beside BG, the header puts the chips in a row under BG, see [headerLayout]. Measured as the chips are built:
  * ChipLinesTest checks that this stays in step with them.
+ *
+ * @param tempTargetText the temp target chip's text, with its time left; empty when there is no chip
  */
 @Composable
-internal fun chipLinesWidth(): Dp {
+internal fun chipLinesWidth(insulinNow: InsulinNowUiState, tempTargetText: String, sensitivity: SensitivityUiState): Dp {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyMedium
+    val smbStyle = style.copy(fontWeight = INSULIN_NOW_SMB_WEIGHT)
     val density = LocalDensity.current
-    val tempTarget = stringResource(InterfacesStrings.value_with_detail, EXAMPLE_TARGET, stringResource(InterfacesStrings.time_frame_minutes, EXAMPLE_TARGET_MINUTES))
-    val tempBasal = stringResource(CoreUiStrings.formatPercent, EXAMPLE_TBR_PERCENT)
-    val autosens = stringResource(CoreUiStrings.formatPercent, EXAMPLE_AUTOSENS_PERCENT)
-    return remember(measurer, style, density, tempTarget, tempBasal, autosens) {
+    val exampleTempBasal = stringResource(CoreUiStrings.formatPercent, EXAMPLE_TBR_PERCENT)
+    val exampleSmb = stringResource(UiStrings.insulin_now_smb_given, stringResource(InterfacesStrings.format_insulin_units, EXAMPLE_SMB))
+    // As the chip shows it: nothing without an SMB
+    val smb = if (insulinNow.smbText.isEmpty()) "" else stringResource(UiStrings.insulin_now_smb_given, insulinNow.smbText)
+    val sensitivityTexts = listOf(
+        sensitivityText(EXAMPLE_RESISTANT_RATIO, isEnabled = true, hasData = true),
+        sensitivityText(EXAMPLE_SENSITIVE_RATIO, isEnabled = true, hasData = true),
+        sensitivityText(sensitivity.ratio, isEnabled = sensitivity.isEnabled, hasData = sensitivity.hasData)
+    )
+    return remember(measurer, style, smbStyle, density, exampleTempBasal, exampleSmb, insulinNow.rateText, smb, tempTargetText, sensitivityTexts) {
         with(density) {
-            fun text(value: String) = measurer.measure(value, style, softWrap = false, maxLines = 1, density = density).size.width
+            fun text(value: String, textStyle: TextStyle = style) =
+                if (value.isEmpty()) 0 else measurer.measure(value, textStyle, softWrap = false, maxLines = 1, density = density).size.width
             val icon = AapsSpacing.chipIconSize.roundToPx()
             val small = AapsSpacing.small.roundToPx()
             val medium = AapsSpacing.medium.roundToPx()
+            // As InsulinNowChip: padding, icon, gap, percent, gap, SMB, padding
+            fun insulinNowChip(tempBasal: String, smbGiven: String) =
+                medium + icon + small + text(tempBasal) + (if (smbGiven.isEmpty()) 0 else INSULIN_NOW_SMB_GAP.roundToPx() + text(smbGiven, smbStyle)) + medium
+            val nowChip = maxOf(insulinNowChip(exampleTempBasal, exampleSmb), insulinNowChip(insulinNow.rateText, smb))
             // As TempTargetChip: padding, icon, gap, text, padding
-            val tempTargetChip = medium + icon + medium + text(tempTarget) + medium
-            // As TbrChip
-            val tempBasalChip = medium + icon + small + text(tempBasal) + medium
-            // As SensitivityChip with both its texts
-            val sensitivityChip = medium + icon + medium + text(autosens) + medium + text(EXAMPLE_ISF_FROM) + ISF_ARROW_SIZE.roundToPx() + text(EXAMPLE_ISF_TO) + medium
+            val tempTargetChip = medium + icon + medium + maxOf(text(EXAMPLE_TARGET), text(tempTargetText)) + medium
+            // As SensitivityChip
+            val sensitivityChip = SENSITIVITY_CHIP_PADDING.roundToPx() * 2 + icon + medium + sensitivityTexts.maxOf { text(it) }
             // One pixel more than measured, as the place is rounded to whole pixels
-            (maxOf(tempTargetChip + small + tempBasalChip, sensitivityChip) + 1).toDp()
+            (maxOf(nowChip, tempTargetChip + small + sensitivityChip) + 1).toDp()
         }
     }
 }
 
-/** Usual chip texts, only measured: a temp target as for sport with half an hour left, a high temp basal, ISF values. */
-private const val EXAMPLE_TARGET = "10.0"
-private const val EXAMPLE_TARGET_MINUTES = 30
+/** Usual chip texts, only measured: a high temp basal with a small SMB, a temp target as for sport, autosens 33 % up or down. */
 private const val EXAMPLE_TBR_PERCENT = 200.0
-private const val EXAMPLE_AUTOSENS_PERCENT = 100.0
-private const val EXAMPLE_ISF_FROM = "10.5"
-private const val EXAMPLE_ISF_TO = "12.6"
+private const val EXAMPLE_SMB = 0.4
+private const val EXAMPLE_TARGET = "10.0"
+private const val EXAMPLE_RESISTANT_RATIO = 1.33
+private const val EXAMPLE_SENSITIVE_RATIO = 0.67

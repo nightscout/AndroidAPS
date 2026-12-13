@@ -42,6 +42,9 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
     // Filled for its own pump type, so a test reads the values of a pump that exists.
     override var pumpDescription = PumpDescription().fillFor(PumpType.GENERIC_AAPS)
 
+    /** Whether the pump is set up (paired). An unpair makes it false. */
+    var configured = true
+    override fun isConfigured(): Boolean = configured
     override fun isInitialized(): Boolean = true
     override fun isSuspended(): Boolean = pumpSuspended
     override fun isBusy(): Boolean = false
@@ -51,12 +54,19 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
     /** How long the queue keeps the link after its last command, see [waitForDisconnectionInSeconds]. */
     var lingerSeconds = 0
 
+    /** The pump cannot be reached, as when it is out of range: [connect] is counted but does not connect. */
+    var refusesConnect = false
+
     override fun connect(reason: String) {
         connectCalls++
-        connected = true
+        if (!refusesConnect) connected = true
     }
 
+    /** How often the queue asked to disconnect. */
+    var disconnectCalls = 0
+
     override fun disconnect(reason: String) {
+        disconnectCalls++
         connected = false
     }
 

@@ -160,9 +160,11 @@ open class MsgHistoryAll(
 
                 17.toByte()                       -> failed = true
             }
-            danaHistoryRecordDao.createOrUpdate(danaHistoryRecord)
-            if (recordCode == RecordTypes.RECORD_TYPE_DAILY)
-                runBlocking { pumpSync.createOrUpdateTotalDailyDose(date, dailyBolus, dailyBasal, dailyBolus + dailyBasal, date, activePlugin.activePump.model(), danaPump.serialNumber) }
+            runBlocking {
+                danaHistoryRecordDao.createOrUpdate(danaHistoryRecord)
+                if (recordCode == RecordTypes.RECORD_TYPE_DAILY)
+                    pumpSync.createOrUpdateTotalDailyDose(date, dailyBolus, dailyBasal, dailyBolus + dailyBasal, date, activePlugin.activePump.model(), danaPump.serialNumber)
+            }
             rxBus.send(EventDanaRSyncStatus(dateUtil.dateAndTimeString(danaHistoryRecord.timestamp) + " " + messageType))
         } catch (e: Exception) {
             // DanaR id sometimes producing invalid date in history

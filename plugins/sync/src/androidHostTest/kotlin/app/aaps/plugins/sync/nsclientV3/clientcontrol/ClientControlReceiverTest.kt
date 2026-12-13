@@ -1,5 +1,9 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol
 
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.interfaces.alerts.CoreAlert
+import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -13,8 +17,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.protection.SecureEncrypt
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -22,7 +24,9 @@ import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
+import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -97,7 +101,7 @@ internal class ClientControlReceiverTest {
     @Mock private lateinit var runningConfigurationPublisher: RunningConfigurationPublisher
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var masterActionExecutor: MasterActionExecutor
-    @Mock private lateinit var notificationManager: NotificationManager
+    @Mock private lateinit var alerts: Alerts
     @Mock private lateinit var config: Config
     @Mock private lateinit var bolusProgressData: BolusProgressData
     @Mock private lateinit var commandQueue: CommandQueue
@@ -149,9 +153,10 @@ internal class ClientControlReceiverTest {
         storage.clear()
         storage[StringNonKey.SceneDefinitions.key] = "[]"
         whenever(preferences.get(StringNonKey.NsClientControlAuthorizedClients)).thenAnswer { stored }
-        // Client control ON by default — the receiver gates on hardened mode (on the master it is the switch) and
-        // rejects commands when it is off; see the controlOff tests.
-        whenever(preferences.hardenedMode).thenReturn(true)
+        // Client control ON in these tests — the receiver gates on the switch and rejects commands when it is off;
+        // see the controlOff tests.
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
+        whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenAnswer { storage[StringNonKey.AlertSharedSilences.key] ?: "[]" }
         whenever(preferences.get(StringNonKey.SceneDefinitions)).thenAnswer {
             storage[StringNonKey.SceneDefinitions.key] ?: "[]"
         }
@@ -160,7 +165,8 @@ internal class ClientControlReceiverTest {
             val value = invocation.arguments[1] as String
             when (key) {
                 StringNonKey.SceneDefinitions,
-                StringNonKey.InsulinConfiguration -> storage[key.key] = value
+                StringNonKey.InsulinConfiguration,
+                StringNonKey.AlertSharedSilences  -> storage[key.key] = value
 
                 else                              -> stored = value
             }
@@ -183,7 +189,7 @@ internal class ClientControlReceiverTest {
             runningConfigurationPublisher,
             persistenceLayer,
             masterActionExecutor,
-            notificationManager,
+            { alerts },
             config,
             bolusProgressData,
             commandQueue,
@@ -421,29 +427,6 @@ internal class ClientControlReceiverTest {
     }
 
     @Test
-    fun pairingStoresTheClientControlSwitchWhenItIsNotStored() = runTest {
-        // Unset, the switch is on only in simple mode. Storing the value in use at pairing keeps client
-        // control on when the user leaves simple mode later.
-        val (clientId, secret) = pair()
-        whenever(preferences.getIfExists(BooleanKey.HardenedMode)).thenReturn(null)
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(true)
-
-        sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, wrap(envelope(clientId, secret, counter = 1L)))
-
-        verify(preferences).put(BooleanKey.HardenedMode, true)
-    }
-
-    @Test
-    fun pairingKeepsAStoredClientControlSwitch() = runTest {
-        val (clientId, secret) = pair()
-        whenever(preferences.getIfExists(BooleanKey.HardenedMode)).thenReturn(false)
-
-        sut.onSettingsDocChanged(ClientControlPublisher.IDENTIFIER_HELLO_PREFIX + clientId, wrap(envelope(clientId, secret, counter = 1L)))
-
-        verify(preferences, never()).put(eq(BooleanKey.HardenedMode), any<Boolean>())
-    }
-
-    @Test
     fun helloFromAlreadyActiveClientDoesNotDeleteOfferAgain() = runTest {
         val (clientId, secret) = pair()
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
@@ -644,6 +627,46 @@ internal class ClientControlReceiverTest {
         verify(sceneAutomationApi).commitScene(eq(77L), any(), anyOrNull())
     }
 
+    /** A change of the running scene, from a client: prepared for that client only, and nothing changes yet */
+    @Test
+    fun sceneChangePrepareParksTheChangeForTheClient() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}scene_change_prepare_$clientId"
+        val change = SceneChange(endsAt = now + 3_600_000L, targetMgdl = 150.0, smb = false)
+        whenever(sceneAutomationApi.prepareSceneChange(any(), anyOrNull()))
+            .thenReturn(MasterActionExecutor.PrepareResult.Preview(0.0, 0, 88L, emptyList(), false, emptyList()))
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.SceneChangePrepare(change.endsAt, null, 150.0, false), counter = 5L)))
+
+        verify(sceneAutomationApi).prepareSceneChange(eq(change), eq(clientId))
+        verify(sceneAutomationApi, never()).commitSceneChange(any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun sceneChangeCommitAppliesTheParkedChange() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}scene_change_commit_$clientId"
+        whenever(sceneAutomationApi.commitSceneChange(eq(88L), any(), anyOrNull())).thenReturn(MasterActionExecutor.ConfirmResult.Delivered)
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.SceneChangeCommit(bolusId = 88L), counter = 5L)))
+
+        verify(sceneAutomationApi).commitSceneChange(eq(88L), any(), eq(clientId))
+    }
+
+    /** Changing a scene needs the same role as starting one */
+    @Test
+    fun aMealAssistantCannotChangeTheScene() = runTest {
+        val (clientId, secret) = pair(role = ClientRole.MealAssistant)
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}scene_change_prepare_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.SceneChangePrepare(smb = false), counter = 5L)))
+
+        verify(sceneAutomationApi, never()).prepareSceneChange(any(), anyOrNull())
+    }
+
     @Test
     fun sceneStopWithoutChainDispatchesToStopActiveScene() = runTest {
         val (clientId, secret) = pair()
@@ -720,8 +743,50 @@ internal class ClientControlReceiverTest {
         // Fire-and-forget (wantsAck = false): the client cleared the relayed alarm → master clears its own copy, no ack.
         sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.DismissAlarm, counter = 5L)))
 
-        verify(notificationManager).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
         assertThat(acks).isEmpty()
+    }
+
+    // -- alert_silence: "Silence everywhere" of a BG alarm on a client (ALARMS.md, step 2f) -----------------
+
+    private fun silence(until: Long = now + 30 * 60_000L, sentAt: Long = now, source: String = BgAlert.SOURCE) =
+        ClientControlMessage.AlertSilence(source = source, key = "low", raisedAt = now - 10 * 60_000L, until = until, sentAt = sentAt)
+
+    private fun sharedSilences() = SharedSilence.parse(storage[StringNonKey.AlertSharedSilences.key] ?: "[]")
+
+    @Test
+    fun alertSilenceIsKeptForEveryPhoneAndWritesNoAck() = runTest {
+        val (clientId, secret) = pair(role = ClientRole.MealAssistant)
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val acks = captureAcks(clientId)
+
+        sut.onSettingsDocChanged("${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId", wrap(envelope(clientId, secret, message = silence(), counter = 5L)))
+
+        assertThat(sharedSilences().single().until).isEqualTo(now + 30 * 60_000L)
+        assertThat(acks).isEmpty()
+    }
+
+    /** It quiets the master's phone too: a client that may only look cannot. */
+    @Test
+    fun alertSilenceFromReadOnlyClientIsRefused() = runTest {
+        val (clientId, secret) = pair(role = ClientRole.ReadOnly)
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+
+        sut.onSettingsDocChanged("${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId", wrap(envelope(clientId, secret, message = silence(), counter = 5L)))
+
+        assertThat(sharedSilences()).isEmpty()
+    }
+
+    @Test
+    fun alertSilenceFromClockFarAheadOrNotOfBgIsRefused() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(sentAt = now + 10 * 60_000L), counter = 5L)))
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(source = "pump"), counter = 6L)))
+
+        assertThat(sharedSilences()).isEmpty()
     }
 
     @Test
@@ -939,7 +1004,7 @@ internal class ClientControlReceiverTest {
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
         // Master turned client control OFF → reject cleanly with a signed ACK (NOT a silent drop, which would
         // time the client out into a false "master offline" alarm) and do NOT execute the command.
-        whenever(preferences.hardenedMode).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         val acks = captureAcks(clientId)
         val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}bolus_commit_$clientId"
 
@@ -955,7 +1020,7 @@ internal class ClientControlReceiverTest {
     fun controlOffStillAnswersLiveness() = runTest {
         val (clientId, secret) = pair()
         authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
-        whenever(preferences.hardenedMode).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         val acks = captureAcks(clientId)
         val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}ping_$clientId"
 
@@ -1250,7 +1315,7 @@ internal class ClientControlReceiverTest {
         sendWith(clientId, secret, ClientControlMessage.DismissAlarm, subject = "mujtelefon", counter = 3L)
 
         assertThat(acks.last().reason).isEqualTo(FailureReason.OtherToken.name)
-        verify(notificationManager, never()).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts, never()).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
     }
 
     @Test
@@ -1261,7 +1326,7 @@ internal class ClientControlReceiverTest {
 
         sendWith(clientId, secret, ClientControlMessage.DismissAlarm, subject = "aaps-phone", counter = 3L)
 
-        verify(notificationManager).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
     }
 
     /** The ping still passes with another token: the phone stays online and can show why its commands are refused. */
@@ -1287,7 +1352,7 @@ internal class ClientControlReceiverTest {
 
         sendWith(clientId, secret, ClientControlMessage.DismissAlarm, subject = "mujtelefon", counter = 2L)
 
-        verify(notificationManager).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
         assertThat(authorizedRepository.current(now).single().ownToken).isNull()
     }
 
@@ -1345,7 +1410,7 @@ internal class ClientControlReceiverTest {
         )
 
         verify(commandQueue, never()).cancelAllBoluses(anyOrNull())
-        verify(notificationManager, never()).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts, never()).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
     }
 
     @Test

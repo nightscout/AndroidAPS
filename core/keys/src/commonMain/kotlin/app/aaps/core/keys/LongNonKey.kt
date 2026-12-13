@@ -8,6 +8,8 @@ enum class LongNonKey(
     override val exportable: Boolean = true
 ) : LongNonPreferenceKey {
 
+    EversenseLastCalibrationSubmittedAt("eversense_last_calibration_submitted_at", 0L, exportable = false),
+
     LocalProfileLastChange("local_profile_last_change", 0L),
 
     BtWatchdogLastBark("bt_watchdog_last", 0L),
@@ -43,6 +45,9 @@ enum class LongNonKey(
     // Client: the "signed at" of the last cold and hot doc it took. An older one is a replay and is refused.
     NsClientControlColdSignedAt("nsclient_control_cold_signed_at", 0L, exportable = false),
     NsClientControlHotSignedAt("nsclient_control_hot_signed_at", 0L, exportable = false),
+    // Client: when it last warned that its AAPS version differs from the master's; 0 while they match.
+    // The warning comes at most once a day. Not exported: it is about this phone's notice only.
+    NsClientVersionWarnedAt("nsclient_version_warned_at", 0L, exportable = false),
     LastVacuumRun("last_vacuum_run", 0L),
 }
 

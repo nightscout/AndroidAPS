@@ -196,6 +196,7 @@
     <string name="notconfigured">No configurat</string>
     <string name="loop_suspended_by_dst">Llaç suspès pel canvi d\'horari d\'estiu/hivern</string>
     <string name="required">req</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Calen %1$s</string>
     <string name="a11y_arrow_triple_down">baixant molt ràpidament</string>
     <string name="a11y_arrow_double_down">baixant ràpidament</string>
     <string name="a11y_arrow_single_down">baixant</string>
@@ -591,6 +592,7 @@
     <string name="absolute">Absolut</string>
     <string name="waitingforpumpresult">Esperant resultat</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB no permès ara</string>
     <!--    CarbsReq-->
     <string name="carbsreq">Calen %1$d g de carbohidrats addicionals en %2$d minuts</string>
     <string name="basalrate">Basal</string>

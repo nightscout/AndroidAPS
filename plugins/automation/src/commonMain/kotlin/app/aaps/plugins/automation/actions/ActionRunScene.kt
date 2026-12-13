@@ -36,7 +36,9 @@ class ActionRunScene(
 
     // Skip activation if a scene is already running — don't overwrite a manually
     // activated scene the user may be relying on.
-    override var precondition: Trigger? = TriggerSceneActive(triggerDeps, sceneApi, ComparatorExists.Compare.NOT_EXISTS)
+    /** No scene may run, unless an earlier action of the rule stops it */
+    override fun precondition(preceding: List<Action>): Trigger? =
+        if (sceneEndedBefore(preceding)) null else TriggerSceneActive(triggerDeps, sceneApi, ComparatorExists.Compare.NOT_EXISTS)
 
     override fun friendlyName(): TextRef = AutomationStrings.action_run_scene
     override fun shortDescription(): String =

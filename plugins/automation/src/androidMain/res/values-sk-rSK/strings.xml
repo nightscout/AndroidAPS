@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scény</string>
     <string name="action_run_scene">Spustiť scénu</string>
     <string name="action_run_scene_short">Spustiť scénu: %1$s</string>
+    <string name="action_stop_scene">Zastaviť scénu</string>
+    <string name="action_stop_scene_short">Zastaviť scénu: %1$s</string>
+    <string name="action_scene_not_running">Scéna nie je spustená</string>
+    <string name="precondition_scene_running_name">Scéna je spustená</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scéna %1$s je spustená</string>
     <string name="action_enable_scene">Povoliť scénu</string>
     <string name="action_enable_scene_short">Povoliť scénu: %1$s</string>
     <string name="action_disable_scene">Zakázať scénu</string>

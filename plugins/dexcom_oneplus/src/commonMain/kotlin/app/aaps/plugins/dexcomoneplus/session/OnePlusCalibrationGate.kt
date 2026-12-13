@@ -50,6 +50,11 @@ object OnePlusCalibrationGate {
     ): Refusal? {
         if (glucoseMgdl < OnePlusCalibrateTx.MIN_GLUCOSE_MGDL || glucoseMgdl > OnePlusCalibrateTx.MAX_GLUCOSE_MGDL) return Refusal.OUT_OF_RANGE
         if (bloodAtMs > nowMs || OnePlusCalibrationQueue.isTooOld(bloodAtMs, nowMs)) return Refusal.TOO_OLD
+        return checkSensor(nowMs, phase, lastReading)
+    }
+
+    /** The part of [check] that is about the sensor alone, for when there is no fingerstick yet. */
+    fun checkSensor(nowMs: Long, phase: OnePlusWarmupState.Phase, lastReading: OnePlusGlucoseSample?): Refusal? {
         // CONNECTING and RECONNECTING are the normal gap between two radio windows, not a reason to refuse.
         if (phase == OnePlusWarmupState.Phase.WARMING || phase == OnePlusWarmupState.Phase.FAILED) return Refusal.NOT_READY
         if (lastReading == null || nowMs - lastReading.timestampMs > RECENT_READING_MS) return Refusal.NO_RECENT_READING

@@ -138,9 +138,10 @@ val generateBuildInfo = tasks.register<GenerateBuildInfoTask>("generateDesktopBu
  * The list is `StringOwnerModules.ALL`, shared with `:app` and `:ios:shell`, so a module added to
  * the build cannot be missing from one platform and present on another. That is not theoretical:
  * this shell had five of sixteen and rendered plugin names as string names until it was run.
+ * Only the pump drivers (`pumpDriver = true`) are left out: this shell does not link them.
  */
 val generateStringOwners = tasks.register<GenerateStringOwnerRegistryTask>("generateDesktopStringOwners") {
-    owners.set(StringOwnerModules.ALL)
+    owners.set(StringOwnerModules.ALL.filterNot { it.pumpDriver })
     packageName.set("app.aaps.desktop.shell.di")
     objectName.set("GeneratedStringOwners")
     // Text, not resource ids: a desktop JVM has no AAPT table to resolve an id against.
@@ -162,9 +163,6 @@ java {
 }
 
 dependencies {
-    implementation(compose.desktop.currentOs)
-    implementation(libs.jetbrains.compose.material3)
-
     // The shared app: :appshell exposes every client module as `api`, so this one line brings the
     // whole graph the desktop build needs.
     implementation(project(":appshell"))

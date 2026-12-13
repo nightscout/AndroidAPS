@@ -1,5 +1,7 @@
 package app.aaps.ui.compose.overview
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -15,12 +17,14 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,34 +35,39 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.ui.compose.overview.chips.CHIP_PROBLEM_FILL_ALPHA
 import app.aaps.ui.compose.overview.chips.ProfileChip
+import app.aaps.ui.compose.overview.chips.SceneBadge
 import app.aaps.ui.compose.overview.chips.isNormal
 import app.aaps.ui.compose.overview.chips.isProblem
 import app.aaps.ui.compose.overview.chips.toColor
 
 /**
- * The top line of the overview header: one pill with the profile, and before it the running mode in
- * words when the mode is not the normal closed loop. The normal mode is only the arrow at BG, see
- * [RunningModeRing]. A suspended or disconnected pump gets its name on a fill in the mode's colour.
+ * The top line of the overview header: one pill with the profile, and before it the running mode as a tap
+ * target of its own that opens the running mode.
+ * - The normal closed loop: nothing, as the BG circle already is the loop (see [RunningModeRing], which also
+ *   shows SMB). Nothing extra in the pill means all is well. Only when a scene set the mode, its badge.
+ * - Any other mode: its name in words, then its time left and the scene badge when a scene set it. A
+ *   suspended or disconnected pump gets its name on a fill in the mode's colour.
  *
  * @param runningModeText the mode's name; an unknown mode shows "?" and is read as this text
+ * @param runningModeRemaining the time left of a temporary mode, e.g. "25 min", or empty
  * @param profileMaxLines 2 where the pill has the whole width under BG, so a long name keeps its end
  */
 @Composable
 internal fun OverviewPill(
     runningMode: RM.Mode?,
     runningModeText: String,
+    runningModeRemaining: String,
+    runningModeSceneManaged: Boolean,
     runningModeEnabled: Boolean,
     onRunningModeClick: () -> Unit,
     profileName: String,
     isProfileModified: Boolean,
     profileProgress: Float,
-    profileSceneManaged: Boolean,
     isNoProfile: Boolean,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
     profileMaxLines: Int = 1
 ) {
-    val showMode = runningMode == null || !runningMode.isNormal()
     // As high as the other chips: the clickable mode part would otherwise ask for Material's 48 dp
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Surface(
@@ -75,10 +84,21 @@ internal fun OverviewPill(
                         .heightIn(min = AapsSpacing.chipHeight * LocalAapsScale.current)
                         .height(IntrinsicSize.Min)
                 ) {
-                    if (showMode) {
+                    if (runningMode != null && runningMode.isNormal()) {
+                        if (runningModeSceneManaged) {
+                            SceneBadgePart(
+                                text = runningModeText,
+                                enabled = runningModeEnabled,
+                                onClick = onRunningModeClick,
+                                modifier = Modifier.fillMaxHeight()
+                            )
+                        }
+                    } else {
                         ModePart(
                             mode = runningMode,
                             text = runningModeText,
+                            remaining = runningModeRemaining,
+                            sceneManaged = runningModeSceneManaged,
                             enabled = runningModeEnabled,
                             onClick = onRunningModeClick,
                             modifier = Modifier
@@ -91,7 +111,6 @@ internal fun OverviewPill(
                         isModified = isProfileModified,
                         progress = profileProgress,
                         onClick = onProfileClick,
-                        sceneManaged = profileSceneManaged,
                         isNoProfile = isNoProfile,
                         maxLines = profileMaxLines,
                         inPill = true,
@@ -106,11 +125,45 @@ internal fun OverviewPill(
     }
 }
 
-/** The running mode's name, a tap target of its own that opens the running mode. */
+/**
+ * The normal closed loop set by a scene: only the scene badge, a tap target that opens the running mode. No
+ * fill: the normal state stays calm. Read as the mode, e.g. "Closed Loop", then the badge.
+ */
+@Composable
+private fun SceneBadgePart(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                interactionSource = null,
+                indication = ripple(bounded = false),
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
+            )
+            .semantics { contentDescription = text }
+            .padding(start = AapsSpacing.large, end = AapsSpacing.medium)
+    ) {
+        SceneBadge()
+    }
+}
+
+/**
+ * Any mode but the normal closed loop: its name, then its time left and the scene badge. A tap target of its
+ * own that opens the running mode.
+ */
 @Composable
 private fun ModePart(
     mode: RM.Mode?,
     text: String,
+    remaining: String,
+    sceneManaged: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier
@@ -125,7 +178,11 @@ private fun ModePart(
         color = fill,
         modifier = modifier
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = AapsSpacing.extraLarge)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small),
+            modifier = Modifier.padding(horizontal = AapsSpacing.extraLarge)
+        ) {
             Text(
                 text = if (mode == null) UNKNOWN_MODE else text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -133,8 +190,13 @@ private fun ModePart(
                 color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (mode == null) Modifier.semantics { contentDescription = text } else Modifier
+                // A long name gives way, the time left stays whole
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .then(if (mode == null) Modifier.semantics { contentDescription = text } else Modifier)
             )
+            if (remaining.isNotEmpty()) Text(text = remaining, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1)
+            if (sceneManaged) SceneBadge()
         }
     }
 }

@@ -71,6 +71,8 @@ import app.aaps.ui.compose.maintenance.MaintenanceDialogs
 import app.aaps.ui.compose.maintenance.MaintenanceViewModel
 import app.aaps.ui.compose.manageSheet.ManageSheetState
 import app.aaps.ui.compose.manageSheet.ManageViewModel
+import app.aaps.ui.compose.overview.CompactTopBar
+import app.aaps.ui.compose.overview.EversenseCalibrationProgress
 import app.aaps.ui.compose.overview.EatReminderBanner
 import app.aaps.ui.compose.overview.OverviewScreen
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
@@ -133,6 +135,12 @@ fun MainScreen(
     onNotificationActionClick: (AapsNotification) -> Unit,
     autoShowNotificationSheet: Boolean,
     onAutoShowConsumed: () -> Unit,
+    // Alert kinds silent or off on this phone, and a pause of the BG alarms, for the lines in the notification sheet
+    // (none on the desktop)
+    silentAlertKinds: Int = 0,
+    bgAlarmsPausedUntil: Long? = null,
+    onResumeBgAlarms: (() -> Unit)? = null,
+    onOpenAlertKinds: (() -> Unit)? = null,
     // Pump setup
     pumpSetupPlugin: PluginBase? = null,
     // BG source shortcut
@@ -335,21 +343,17 @@ fun MainScreen(
                     // Main content
                     OverviewScreen(
                         profileName = uiState.profileName,
-                        profilePsId = uiState.profilePsId,
                         isProfileModified = uiState.isProfileModified,
                         profileProgress = uiState.profileProgress,
                         tempTargetText = uiState.tempTargetText,
                         tempTargetState = uiState.tempTargetState,
                         tempTargetProgress = uiState.tempTargetProgress,
                         tempTargetReason = uiState.tempTargetReason,
-                        tempTargetRecordId = uiState.tempTargetRecordId,
                         runningMode = uiState.runningMode,
                         runningModeText = uiState.runningModeText,
                         runningModeRemaining = uiState.runningModeRemaining,
                         runningModeRecordId = uiState.runningModeRecordId,
-                        tbrState = uiState.tbrState,
-                        tbrText = uiState.tbrText,
-                        tbrProgress = uiState.tbrProgress,
+                        insulinNow = uiState.insulinNow,
                         smbState = uiState.smbState,
                         isSimpleMode = uiState.isSimpleMode,
                         calcProgress = calcProgress,
@@ -366,15 +370,24 @@ fun MainScreen(
                         onNotificationActionClick = onNotificationActionClick,
                         autoShowNotificationSheet = autoShowNotificationSheet,
                         onAutoShowConsumed = onAutoShowConsumed,
+                        silentAlertKinds = silentAlertKinds,
+                        bgAlarmsPausedUntil = bgAlarmsPausedUntil,
+                        onResumeBgAlarms = onResumeBgAlarms,
+                        onOpenAlertKinds = onOpenAlertKinds,
                         activeSceneState = activeSceneState,
                         sceneExpired = sceneExpired,
                         activeSceneChainTargetName = activeSceneChainTargetName,
                         onEndScene = { mainViewModel.requestSceneDeactivation() },
+                        onOpenScenes = {
+                            scenesViewModel.refreshState()
+                            showAutomationSheet = true
+                        },
                         onDismissScene = { mainViewModel.dismissExpiredScene() },
                         endSceneEnabled = masterReachable,
                         commandsAllowed = masterOrPairedClient,
                         formatDuration = mainViewModel::formatDuration,
                         eatReminderBanner = {
+                            EversenseCalibrationProgress()
                             EatReminderBanner(
                                 state = eatReminderState,
                                 onStop = mainViewModel::stopEatReminder,
@@ -395,19 +408,23 @@ fun MainScreen(
                         isPumpCommunicating = isPumpCommunicating,
                         onStopBolus = onStopBolus,
                         onStackedLayout = { overviewStacked = it },
-                        // While the full bar is hidden the menu button stays, left of the profile pill.
-                        // A tap opens the menu and shows the bar again behind it (in preview mode all the bars):
-                        // when the menu closes, search and settings are there, which reminds where they live.
+                        // While the full bar is hidden the menu button stays left of the profile pill, and the
+                        // settings button right of it: the bar's gear is the only way to the settings.
+                        // A tap on the menu opens the menu and shows the bar again behind it (in preview mode all the
+                        // bars): when the menu closes, search and settings are there, which reminds where they live.
                         // The menu still takes one tap. The bar comes after the menu is open: shown at the tap,
                         // it stopped the menu opening.
-                        onCompactMenuClick = if (!topBarShown) {
-                            {
-                                scope.launch {
-                                    drawerState.open()
-                                    if (inPreviewMode) chromeVisible = true else topBarHidden = false
-                                    onMenuClick()
-                                }
-                            }
+                        compactTopBar = if (!topBarShown) {
+                            CompactTopBar(
+                                onMenuClick = {
+                                    scope.launch {
+                                        drawerState.open()
+                                        if (inPreviewMode) chromeVisible = true else topBarHidden = false
+                                        onMenuClick()
+                                    }
+                                },
+                                onSettingsClick = { onNavigate(NavigationRequest.Element(ElementType.SETTINGS)) }
+                            )
                         } else null
                     )
 
@@ -510,7 +527,6 @@ fun MainScreen(
                             onSearchQueryChange = onSearchQueryChange,
                             onSearchClear = onSearchClear,
                             onSearchActiveChange = onSearchActiveChange,
-                            isSimpleMode = uiState.isSimpleMode,
                             // Guard against transient 0 heights during AnimatedVisibility exit:
                             // the resulting contentPadding invalidation can schedule a remeasure
                             // on a node that's losing its owner — crashes in dispatchDraw.
@@ -543,7 +559,8 @@ fun MainScreen(
                             },
                             // Total drives nav-button visibility (button stays visible whenever
                             // scenes/automation exist, even if currently un-activatable).
-                            automationTotal = automationState.items.size + automationState.sceneItems.size,
+                            // The scene card counts too: with no scene in the list, the sheet still starts the Ongoing one
+                            automationTotal = automationState.items.size + automationState.sceneItems.size + (if (automationState.sceneCard != null) 1 else 0),
                             pumpSetupPlugin = pumpSetupPlugin,
                             bgSetupPlugin = bgSetupPlugin,
                             bgQualityBadgeIcon = bgQualityBadgeIcon,
@@ -596,7 +613,7 @@ fun MainScreen(
             showInsulin = treatmentState.showInsulin,
             showCarbs = treatmentState.showCarbs,
             showCalculator = treatmentState.showCalculator,
-            isDexcomSource = treatmentState.isDexcomSource,
+            cgmIcon = treatmentState.cgmIcon,
             showSettingsIcon = treatmentState.showSettingsIcon,
             quickWizardItems = treatmentState.quickWizardItems,
             onNavigate = onNavigate,
@@ -612,7 +629,13 @@ fun MainScreen(
             onItemClick = { item -> mainViewModel.requestAutomationConfirmation(item.eventId) },
             sceneItems = automationState.sceneItems,
             onSceneClick = { sceneId -> mainViewModel.requestSceneConfirmation(sceneId) },
-            onEditScenesClick = { onNavigate(NavigationRequest.Element(ElementType.SCENE_MANAGEMENT)) }
+            onEditScenesClick = { onNavigate(NavigationRequest.Element(ElementType.SCENE_MANAGEMENT)) },
+            sceneCard = automationState.sceneCard,
+            formatTarget = scenesViewModel::formatTarget,
+            formatTime = scenesViewModel::formatTime,
+            now = scenesViewModel::now,
+            onApplySceneChange = mainViewModel::requestSceneChange,
+            onEndScene = mainViewModel::requestSceneDeactivation
         )
     }
 

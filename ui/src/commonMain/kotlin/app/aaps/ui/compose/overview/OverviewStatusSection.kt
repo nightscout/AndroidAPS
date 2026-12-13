@@ -131,7 +131,7 @@ fun OverviewStatusSection(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = stringResource(CoreUiStrings.settings),
+                            contentDescription = stringResource(UiStrings.status_lights_settings),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )

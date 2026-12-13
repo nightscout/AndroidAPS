@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">אסימון ה-Nightscout של טלפון זה אינו אסימון מנהל (admin), ולכן הוא לא יכול ליצור אסימון למכשיר הלקוח. יש להשתמש כאן באסימון מנהל, או להוסיף את מכשיר הלקוח עם PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">ב-Nightscout יש אסימון בשם הזה עם הרשאות אחרות. יש לבחור שם אחר.</string>
     <string name="authorized_clients_token_problem_name_in_use">מכשיר לקוח בשם הזה כבר נמצא ברשימה. יש לבחור שם אחר, או להסיר קודם את מכשיר הלקוח ההוא.</string>
+    <string name="authorized_clients_secret_not_stored">טלפון זה לא הצליח לשמור את הסוד לצימוד, ולכן מכשיר הלקוח לא נוסף. קוד PIN או קוד QR עבורו לא יעבדו. הפרטים נמצאים ביומן של AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout לא הציג את האסימון החדש ברשימה, ולכן הוא הוסר שוב. לא נשאר דבר. יש לנסות שוב.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout לא הציג את האסימון החדש ברשימה, ולא ניתן היה להסיר אותו שוב. יש למחוק את האסימון %1$s ב-Nightscout ולאחר מכן לנסות שוב.</string>
     <string name="authorized_clients_tokens_header">קריאת Nightscout בלבד</string>

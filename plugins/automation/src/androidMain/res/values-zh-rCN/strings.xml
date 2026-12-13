@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">情景</string>
     <string name="action_run_scene">运行情景</string>
     <string name="action_run_scene_short">运行情景：%1$s</string>
+    <string name="action_stop_scene">停止情景</string>
+    <string name="action_stop_scene_short">停止情景：%1$s</string>
+    <string name="action_scene_not_running">情景未在运行</string>
+    <string name="precondition_scene_running_name">情景运行中</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">情景 %1$s 正在运行</string>
     <string name="action_enable_scene">开启情景</string>
     <string name="action_enable_scene_short">开启情景：%1$s</string>
     <string name="action_disable_scene">禁用情景</string>

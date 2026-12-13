@@ -13,12 +13,9 @@ import app.aaps.core.interfaces.pump.rfcomm.RfcommDevice
 import app.aaps.core.interfaces.pump.rfcomm.RfcommSocket
 import app.aaps.core.interfaces.pump.rfcomm.RfcommTransport
 import app.aaps.pump.utils.CRC
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.io.InputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
 import java.io.OutputStream
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -144,7 +141,7 @@ class EmulatorRfcommTransport(
 
     /** The pump, for a test that kills the app: [restore] reads it back. */
     override fun saveState(): ByteArray = synchronized(emulator.state) {
-        ByteArrayOutputStream().also { bytes -> ObjectOutputStream(bytes).use { it.writeObject(emulator.state) } }.toByteArray()
+        Json.encodeToString(DanaRPumpState.serializer(), emulator.state).encodeToByteArray()
     }
 
     /** The command a test can name for [code], or null. */
@@ -404,6 +401,6 @@ class EmulatorRfcommTransport(
 
         /** A pump saved by [saveState], for the emulator of a new process. */
         fun restore(saved: ByteArray): DanaRPumpState =
-            ObjectInputStream(ByteArrayInputStream(saved)).use { it.readObject() as DanaRPumpState }
+            Json.decodeFromString(DanaRPumpState.serializer(), saved.decodeToString())
     }
 }

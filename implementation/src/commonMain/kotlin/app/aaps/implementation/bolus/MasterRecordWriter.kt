@@ -22,6 +22,8 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.calibration.AddEntryResult
+import app.aaps.core.interfaces.calibration.calibrationRange
+import app.aaps.core.interfaces.calibration.isCalibrationPluginActive
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -30,9 +32,8 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.source.SensorCalibrationResult
-import app.aaps.core.interfaces.source.XDripSource
-import app.aaps.core.interfaces.sync.XDripBroadcast
+import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Translator
@@ -43,8 +44,6 @@ import app.aaps.core.ui.extensions.toStringFull
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -66,8 +65,6 @@ class MasterRecordWriter(
     private val translator: Translator,
     private val activePlugin: ActivePlugin,
     private val uel: UserEntryLogger,
-    private val xDripSource: XDripSource,
-    private val xDripBroadcast: XDripBroadcast,
     private val aapsLogger: AAPSLogger
 ) {
 
@@ -362,103 +359,99 @@ class MasterRecordWriter(
     // ----- Calibration -----
 
     /**
-     * Why the master cannot take a calibration now, or null when it can. Checked on the master's own data: by
-     * the sensor itself when the BG source calibrates in the sensor, by the calibration plugin otherwise.
+     * Why the master cannot take a calibration now, or null when it can. Checked on the master's own data, by the
+     * BG source's calibration mode: a source that takes calibrations decides itself, a sensor calibrated in its own
+     * app or on the pump takes none from AAPS, and otherwise the calibration plugin decides - when there is one.
      */
     suspend fun calibrationRefusal(calibration: BatchAction.Calibration): String? {
-        val bgSource = activePlugin.activeBgSource
-        if (bgSource.calibratesInSensor()) return bgSource.sensorCalibrationRefusal(calibration.glucoseMgdl.roundToInt(), dateUtil.now())
-        return (activePlugin.activeCalibration.checkPreconditions() as? AddEntryResult.Rejected)?.let { rejectionMessage(it) }
+        rangeRefusal(calibration.glucoseMgdl)?.let { return it }
+        val bgSource = activePlugin.activeBgSourceOrNull()
+        return when (bgSource?.calibrationMode) {
+            CalibrationMode.SOURCE  -> bgSource.calibrationRefusal()
+            CalibrationMode.OWN_APP -> rh.gs(CoreUiStrings.cal_reject_in_cgm_app)
+            CalibrationMode.PUMP    -> rh.gs(CoreUiStrings.cal_reject_on_pump)
+            CalibrationMode.AAPS,
+            null                    ->
+                if (!activePlugin.isCalibrationPluginActive()) rh.gs(CoreUiStrings.cal_reject_no_plugin)
+                else (activePlugin.activeCalibration.checkPreconditions() as? AddEntryResult.Rejected)?.let { rejectionMessage(it) }
+        }
     }
 
-    /**
-     * The confirmation lines for a calibration. A value that goes to the sensor gets a warning: the sensor keeps
-     * it for good, unlike a calibration entry stored in the app.
-     */
+    /** The confirmation lines for a calibration: the value, and the BG source's note when it takes the calibration itself. */
     fun calibrationLines(calibration: BatchAction.Calibration): List<ConfirmationLine> {
-        val value = ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.calibration, profileUtil.fromMgdlToStringWithUnits(calibration.glucoseMgdl)))
-        return if (activePlugin.activeBgSource.calibratesInSensor()) listOf(value, ConfirmationLine(ConfirmationRole.WARNING, rh.gs(CoreUiStrings.calibration_to_sensor_warning)))
-        else listOf(value)
+        val bgSource = activePlugin.activeBgSourceOrNull()
+        val note = bgSource?.takeIf { it.calibrationMode == CalibrationMode.SOURCE }?.calibrationNote()
+        return listOfNotNull(
+            ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.calibration, profileUtil.fromMgdlToStringWithUnits(calibration.glucoseMgdl))),
+            note?.let { ConfirmationLine(ConfirmationRole.INFO, it) }
+        )
     }
 
     /**
-     * Store a calibration on the master, paired with its own latest sensor reading, or hand it to the sensor when the
-     * BG source calibrates in the sensor. Never both: a sensor that holds a calibration re-bases its own readings,
-     * and a line fitted in the app on top would correct them twice. The conditions are checked again here (time has
-     * passed since the prepare); a refusal goes to [onError] so the user is told.
-     *
-     * A value that is on its way to the sensor is also kept as a BG check, see [storeBgCheck].
+     * Store a calibration on the master, paired with its own latest sensor reading. The conditions are checked
+     * again here (time has passed since the prepare); a refusal goes to [onError] so the user is told.
      */
     suspend fun addCalibration(calibration: BatchAction.Calibration, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
         val value = ValueWithUnit.fromGlucoseUnit(profileUtil.fromMgdlToUnits(calibration.glucoseMgdl), profileUtil.units)
-        val bgSource = activePlugin.activeBgSource
-        if (bgSource.calibratesInSensor()) {
-            val bloodAtMs = dateUtil.now()
-            when (val sent = bgSource.calibrateSensor(calibration.glucoseMgdl.roundToInt(), bloodAtMs)) {
-                SensorCalibrationResult.Queued       -> {
-                    uel.log(action = Action.CALIBRATION, source = source, note = rh.gs(CoreUiStrings.calibration_sent_to_sensor), value = value)
-                    storeBgCheck(calibration.glucoseMgdl, bloodAtMs, source)
-                    return
-                }
+        rangeRefusal(calibration.glucoseMgdl)?.let { return refuseCalibration(it, value, source, onError) }
+        val bgSource = activePlugin.activeBgSourceOrNull()
+        when (bgSource?.calibrationMode) {
+            // The source passes it on (a CGM driver to the sensor, xDrip by broadcast); the calibration plugin is off
+            CalibrationMode.SOURCE  -> {
+                val refusal = bgSource.calibrate(calibration.glucoseMgdl)
+                if (refusal == null) uel.log(action = Action.CALIBRATION, source = source, value = value)
+                else refuseCalibration(refusal, value, source, onError)
+                return
+            }
 
-                is SensorCalibrationResult.Refused   -> {
-                    uel.log(action = Action.CALIBRATION, source = source, note = "rejected: ${sent.reason}", value = value)
-                    onError(MasterActionExecutor.Failure(sent.reason))
-                    return
-                }
-                // The source changed its mind between the two calls: store it in the app as before.
-                SensorCalibrationResult.NotSupported -> Unit
+            // Reached only from a client: the button on this phone opens the vendor app instead
+            CalibrationMode.OWN_APP -> {
+                refuseCalibration(rh.gs(CoreUiStrings.cal_reject_in_cgm_app), value, source, onError)
+                return
+            }
+
+            // Reached only from a client: this phone shows no button, there is nothing AAPS can reach
+            CalibrationMode.PUMP    -> {
+                refuseCalibration(rh.gs(CoreUiStrings.cal_reject_on_pump), value, source, onError)
+                return
+            }
+
+            // The default plugin would take it and store nothing: the calibration would look done and be lost. Reached
+            // by SMS, or from a client whose synced calibration plugin is out of date.
+            CalibrationMode.AAPS,
+            null                    -> if (!activePlugin.isCalibrationPluginActive()) {
+                refuseCalibration(rh.gs(CoreUiStrings.cal_reject_no_plugin), value, source, onError)
+                return
             }
         }
         when (val result = activePlugin.activeCalibration.addEntry(calibration.glucoseMgdl, dateUtil.now())) {
-            AddEntryResult.Accepted    -> {
-                uel.log(action = Action.CALIBRATION, source = source, value = value)
-                // xDrip, when it is the BG source here, calibrates its own readings too.
-                if (xDripSource.isEnabled()) xDripBroadcast.sendCalibration(profileUtil.fromMgdlToUnits(calibration.glucoseMgdl))
-            }
+            AddEntryResult.Accepted    -> uel.log(action = Action.CALIBRATION, source = source, value = value)
 
-            is AddEntryResult.Rejected -> {
-                val message = rejectionMessage(result)
-                uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)
-                onError(MasterActionExecutor.Failure(message))
-            }
+            is AddEntryResult.Rejected -> refuseCalibration(rejectionMessage(result), value, source, onError)
         }
     }
 
     /**
-     * Keeps a value that goes to the sensor as a BG check too, so it is on the graph and in the treatments.
-     *
-     * The value was measured in blood, so the record is true whatever the sensor does with it later: it stays
-     * when the sensor refuses the value and when the value never reaches the sensor. The note says where the
-     * value came from. A failure here is only logged: the value is already on its way to the sensor, and an
-     * error message would make the user send it again.
+     * A value outside what the calibration dialog offers ([calibrationRange], in the master's units, narrowed to what a
+     * self-calibrating source takes). The dialog cannot give one; an SMS can ("CAL 100" with mmol/L is 1800 mg/dL), and
+     * so can a client with other units.
      */
-    private suspend fun storeBgCheck(glucoseMgdl: Double, timestamp: Long, source: Sources) {
-        val note = rh.gs(CoreUiStrings.calibration_bg_check_note)
-        val event = TE(timestamp = timestamp, type = TE.Type.FINGER_STICK_BG_VALUE, glucoseUnit = GlucoseUnit.MGDL).apply {
-            glucose = glucoseMgdl
-            glucoseType = TE.MeterType.FINGER
-            this.note = note
-            enteredBy = "AAPS"
-        }
-        try {
-            persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
-                therapyEvent = event,
-                action = Action.CAREPORTAL,
-                source = source,
-                note = note,
-                listValues = listOf(
-                    ValueWithUnit.Timestamp(timestamp),
-                    ValueWithUnit.TEType(event.type),
-                    ValueWithUnit.fromGlucoseUnit(glucoseMgdl, GlucoseUnit.MGDL),
-                    ValueWithUnit.TEMeterType(TE.MeterType.FINGER)
-                )
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            aapsLogger.error(LTag.DATABASE, "The BG check of a sensor calibration was not stored", e)
-        }
+    private fun rangeRefusal(mgdl: Double): String? {
+        val units = profileUtil.units
+        val range = calibrationRange(units, activePlugin.activeBgSource)
+        // A small margin: the value made the trip units -> mg/dL -> units, and 2.0 must not come back as 1.9999
+        if (profileUtil.fromMgdlToUnits(mgdl) in (range.start - RANGE_MARGIN)..(range.endInclusive + RANGE_MARGIN)) return null
+        return rh.gs(
+            CoreUiStrings.cal_reject_out_of_range,
+            profileUtil.fromMgdlToStringWithUnits(mgdl),
+            profileUtil.fromMgdlToStringWithUnits(profileUtil.convertToMgdl(range.start, units)),
+            profileUtil.fromMgdlToStringWithUnits(profileUtil.convertToMgdl(range.endInclusive, units))
+        )
+    }
+
+    private fun refuseCalibration(message: String, value: ValueWithUnit, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
+        uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)
+        onError(MasterActionExecutor.Failure(message))
     }
 
     private fun rejectionMessage(rejected: AddEntryResult.Rejected): String = when (rejected) {
@@ -484,5 +477,8 @@ class MasterRecordWriter(
 
         /** Up to this many records are listed one by one in the confirmation; more are shown as a count. */
         const val MAX_LISTED = 5
+
+        /** In the user's units: far below one step of the dialog (0.1 mmol/L, 1 mg/dL). */
+        const val RANGE_MARGIN = 0.01
     }
 }

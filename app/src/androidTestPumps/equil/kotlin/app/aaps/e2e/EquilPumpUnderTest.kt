@@ -3,6 +3,7 @@ package app.aaps.e2e
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
@@ -14,7 +15,7 @@ import app.aaps.pump.equil.compose.EquilWizardStep
 import app.aaps.pump.equil.compose.EquilWizardViewModel
 import app.aaps.pump.equil.compose.EquilWorkflow
 import app.aaps.pump.equil.di.EquilAccessors
-import app.aaps.pump.equil.emulator.EquilEmulatorBleTransport
+import app.aaps.pump.equil.emulator.EquilEmulatorPeripheral
 import app.aaps.pump.equil.emulator.EquilPumpEmulator
 import app.aaps.pump.equil.keys.EquilIntPreferenceKey
 
@@ -41,7 +42,7 @@ class EquilPumpUnderTest : PumpUnderTest {
     private val accessors get() = testGraphs.rootGraph as EquilAccessors
 
     override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.equilBleTransport as? EquilEmulatorBleTransport) { "The Equil emulator is not active" }
+        checkNotNull((accessors.equilCentral as? EmulatedBleCentral)?.devices?.singleOrNull() as? EquilEmulatorPeripheral) { "The Equil emulator is not active" }
 
     /** The plugin's start reads the pod state, and the manager has none before it. */
     override fun awaitStarted(scenario: PumpScenario) {
@@ -60,7 +61,6 @@ class EquilPumpUnderTest : PumpUnderTest {
             scenario.onMain { wizard.moveToNextStep(EquilWizardStep.ASSEMBLE) }
             awaitStep(EquilWizardStep.BLE_SCAN)
             scenario.onMain {
-                wizard.prepareBLEScan()
                 wizard.startDeviceScan()
             }
             scenario.awaitTrue("the emulated pod is found") { wizard.scannedDevices.value.isNotEmpty() }

@@ -131,20 +131,6 @@ class WatchDirectReadingsTest {
     }
 
     @Test
-    fun `the phone's signal loss is reworded only while the watch has a fresh reading of its own`() {
-        val id = WatchDirectReadings.SIGNAL_LOSS_ALARM_ID
-        val own = phone(now - 2 * 60_000L).copy(fromSensor = true)
-        assertThat(WatchDirectReadings.phoneLostSignalWhileWatchReads(id, own, now)).isTrue()
-        // Without direct to watch the value on the face is the phone's.
-        assertThat(WatchDirectReadings.phoneLostSignalWhileWatchReads(id, phone(now - 2 * 60_000L), now)).isFalse()
-        // The watch lost the sensor too: a real signal loss.
-        val oldOwn = own.copy(timeStamp = now - WatchDirectReadings.OWN_READING_FRESH_MS - 1)
-        assertThat(WatchDirectReadings.phoneLostSignalWhileWatchReads(id, oldOwn, now)).isFalse()
-        // Every other alarm stays as the phone sent it.
-        assertThat(WatchDirectReadings.phoneLostSignalWhileWatchReads("low", own, now)).isFalse()
-    }
-
-    @Test
     fun `a reading the watch already has adds nothing and a new one does`() {
         // The sensor sends its last hours again at every connection.
         val shown = watch(now)

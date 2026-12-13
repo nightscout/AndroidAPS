@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Tilanteet</string>
     <string name="action_run_scene">Suorita tilanne</string>
     <string name="action_run_scene_short">Suorita tilanne: %1$s</string>
+    <string name="action_stop_scene">Lopeta tilanne</string>
+    <string name="action_stop_scene_short">Lopeta tilanne: %1$s</string>
+    <string name="action_scene_not_running">Tilanne ei ole käynnissä</string>
+    <string name="precondition_scene_running_name">Tilanne käynnissä</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Tilanne %1$s on käynnissä</string>
     <string name="action_enable_scene">Ota tilanne käyttöön</string>
     <string name="action_enable_scene_short">Ota tilanne käyttöön: %1$s</string>
     <string name="action_disable_scene">Poista tilanne käytöstä</string>

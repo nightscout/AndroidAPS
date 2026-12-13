@@ -31,6 +31,7 @@ import app.aaps.core.ui.extensions.directionToDescription
 import app.aaps.core.ui.extensions.directionToIcon
 import app.aaps.ui.compose.overview.chips.CobUiState
 import app.aaps.ui.compose.overview.chips.IobUiState
+import app.aaps.ui.compose.overview.chips.textWithFutureCarbs
 import app.aaps.ui.compose.overview.graphs.BgInfoUiState
 
 /**
@@ -141,7 +142,7 @@ fun DialogStatusBar(
                     maxLines = 1
                 )
                 Text(
-                    text = cob.text,
+                    text = cob.textWithFutureCarbs(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = ElementType.CARBS.color(),
                     maxLines = 1,

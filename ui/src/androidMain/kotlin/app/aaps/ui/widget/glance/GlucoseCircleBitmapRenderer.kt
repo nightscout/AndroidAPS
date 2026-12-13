@@ -3,16 +3,20 @@ package app.aaps.ui.widget.glance
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.annotation.ColorInt
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.ColorUtils
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.ui.compose.overview.drawTrendMark
 import app.aaps.ui.compose.overview.toArcIndicator
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 
 /** Input for [GlucoseCircleBitmapRenderer]. Texts are formatted in the user's units. */
 data class GlucoseCircleInput(
@@ -35,7 +39,7 @@ class GlucoseCircleBitmapRenderer {
         val size = sizePx.coerceIn(MIN_PX, MAX_PX)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        // One overview dp. The margin fits the arrow heads outside the ring.
+        // One overview dp. The margin fits the trend's point outside the ring.
         val unit = size / (CIRCLE_DP + 2 * MARGIN_DP)
         val centre = size / 2f
 
@@ -56,32 +60,11 @@ class GlucoseCircleBitmapRenderer {
         }
         canvas.drawArc(oval, 0f, 360f, false, ring)
 
+        // The trend as the overview draws it, see drawTrendMark: the same code, on this bitmap
         val indicator = input.trendArrow?.toArcIndicator() ?: return
-        ring.color = input.bgColor
-        canvas.drawArc(oval, indicator.centerAngle - indicator.sweepAngle / 2, indicator.sweepAngle, false, ring)
-
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = input.bgColor
-        }
-        val triHeight = stroke * 1.2f
-        val triHalfBase = stroke * 1.6f
-        val baseDist = radius + stroke * 0.2f
-        val spacing = (triHalfBase * 1.6 / radius * 180.0 / PI).toFloat()
-        val n = indicator.triangleCount
-        for (i in 0 until n) {
-            val angle = (indicator.centerAngle + (i - (n - 1) / 2f) * spacing) / 180.0 * PI
-            val dirX = cos(angle).toFloat()
-            val dirY = sin(angle).toFloat()
-            val baseX = centre + baseDist * dirX
-            val baseY = centre + baseDist * dirY
-            val path = Path().apply {
-                moveTo(baseX + triHeight * dirX, baseY + triHeight * dirY)
-                lineTo(baseX - triHalfBase * dirY, baseY + triHalfBase * dirX)
-                lineTo(baseX + triHalfBase * dirY, baseY - triHalfBase * dirX)
-                close()
-            }
-            canvas.drawPath(path, fill)
+        val side = canvas.width.toFloat()
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(side, side)) {
+            drawTrendMark(indicator, Color(input.bgColor), Offset(centre, centre), radius, stroke)
         }
     }
 

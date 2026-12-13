@@ -34,6 +34,9 @@ wear/watchfacepush/*Wfs/*
 wear/watchfacepush/*Cwf/*
 .kotlin/*
 /*.log
+# Crash files a JVM writes into its working folder, a module folder in a test run
+hs_err_pid*.log
+replay_pid*.log
 *.preferences_pb
 /buildSrc/.kotlin
 .claude/settings.local.json
@@ -48,3 +51,4 @@ ios/app/Version.xcconfig
 # Office owner/lock files (~$foo.xlsx). They are transient, machine-local and must never
 # reach history - one was staged for commit alongside _docs/import.xlsx.
 ~$*
+*.pyc

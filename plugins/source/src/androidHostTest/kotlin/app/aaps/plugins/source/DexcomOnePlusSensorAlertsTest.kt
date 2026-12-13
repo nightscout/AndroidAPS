@@ -1,16 +1,11 @@
 package app.aaps.plugins.source
 
-import app.aaps.core.interfaces.source.CgmSensorAlertState
-import app.aaps.core.interfaces.source.CgmSensorFailure
 import app.aaps.core.interfaces.source.StagingState
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * How the ONE+ / G7 driver events map to the generic sensor alarm state. In `androidAppleTest`, so
- * it runs on the JVM and on the iOS simulator.
- */
+/** How the ONE+ / G7 driver events map to the state of the sensor, for its alerts. */
 class DexcomOnePlusSensorAlertsTest {
 
     private val now = 1_000_000_000L
@@ -261,9 +256,24 @@ class DexcomOnePlusSensorAlertsTest {
         alerts.onReading(now)
         alerts.onStaging(StagingState.READY, now + 1_000L)
         alerts.onStaging(StagingState.READY, now + 2_000L)
-        assertEquals(CgmSensorAlertState.SecondSensorReady(now + 1_000L), alerts.at(now + 3_000L))
+        assertEquals(now + 1_000L, alerts.secondSensorReadyAtMs)
         alerts.onStaging(StagingState.ABSENT, now + 4_000L)
-        assertEquals(CgmSensorAlertState.Ok, alerts.at(now + 5_000L))
+        assertEquals(null, alerts.secondSensorReadyAtMs)
+    }
+
+    /** Right after a start "nothing to report" must not pass for "the sensor is fine". */
+    @Test
+    fun theSensorHasAnsweredOnceItSaidSomethingOfItsOwn() {
+        val alerts = DexcomOnePlusSensorAlerts()
+        alerts.onStart(now)
+        alerts.onWarmup(warmup(OnePlusWarmupState.Phase.CONNECTING), now)
+        assertEquals(false, alerts.sensorAnswered)
+        alerts.onWarmup(OnePlusWarmupState(OnePlusWarmupState.Phase.RECONNECTING, sensorStateCode = 0x19), now)
+        assertEquals(true, alerts.sensorAnswered)
+        alerts.onStart(now)
+        assertEquals(false, alerts.sensorAnswered)
+        alerts.onReading(now)
+        assertEquals(true, alerts.sensorAnswered)
     }
 
     @Test

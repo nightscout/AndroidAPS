@@ -2,8 +2,7 @@ package app.aaps.plugins.source
 
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.keys.BooleanNonKey
-import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -18,11 +17,10 @@ class NSClientSourcePluginTest : TestBase() {
 
     @Mock lateinit var rh: ResourceHelper
     @Mock lateinit var config: Config
-    @Mock lateinit var preferences: Preferences
 
     @BeforeEach
     fun setup() {
-        nsClientSourcePlugin = NSClientSourcePlugin(rh, aapsLogger, config, mock(), preferences)
+        nsClientSourcePlugin = NSClientSourcePlugin(rh, aapsLogger, config, mock())
     }
 
     @Test
@@ -30,35 +28,38 @@ class NSClientSourcePluginTest : TestBase() {
         assertThat(nsClientSourcePlugin).isNotNull()
     }
 
-    // ---- A client has no sensor of its own: it gives the answer of the master ----
-
-    @Test
-    fun `on a client a fingerstick goes to the sensor when the master says so`() {
-        whenever(config.AAPSCLIENT).thenReturn(true)
-        whenever(preferences.get(BooleanNonKey.SensorCalibrationOnMainPhone)).thenReturn(true)
-
-        assertThat(nsClientSourcePlugin.calibratesInSensor()).isTrue()
+    /** The default is decided when the plugin is built, so the config has to be set up first. */
+    private fun pluginFor(client: Boolean, platform: AppPlatform): NSClientSourcePlugin {
+        whenever(config.AAPSCLIENT).thenReturn(client)
+        whenever(config.platform).thenReturn(platform)
+        return NSClientSourcePlugin(rh, aapsLogger, config, mock())
     }
 
+    /** A client has no other glucose source, on any platform. */
     @Test
-    fun `on a client a fingerstick does not go to the sensor when the master does not say so`() {
-        whenever(config.AAPSCLIENT).thenReturn(true)
-        whenever(preferences.get(BooleanNonKey.SensorCalibrationOnMainPhone)).thenReturn(false)
-
-        assertThat(nsClientSourcePlugin.calibratesInSensor()).isFalse()
+    fun `nightscout is the default glucose source of a client`() {
+        assertThat(pluginFor(client = true, platform = AppPlatform.Android).isDefault()).isTrue()
+        assertThat(pluginFor(client = true, platform = AppPlatform.Ios).isDefault()).isTrue()
     }
 
+    /** On Android the full app defaults to the Dexcom source, so Nightscout must not claim it as well. */
     @Test
-    fun `a master that reads its BG from Nightscout has no sensor behind this source`() {
-        whenever(config.AAPSCLIENT).thenReturn(false)
-        // A value left from a time this phone was a client must not count.
-        whenever(preferences.get(BooleanNonKey.SensorCalibrationOnMainPhone)).thenReturn(true)
-
-        assertThat(nsClientSourcePlugin.calibratesInSensor()).isFalse()
+    fun `nightscout is not the default of the full app on android`() {
+        assertThat(pluginFor(client = false, platform = AppPlatform.Android).isDefault()).isFalse()
     }
 
+    /**
+     * Temporary, and pinned so that removing it is a decision: without it the iOS full app has no
+     * default glucose source and does not start. See the comment on `setDefault` in the plugin.
+     */
     @Test
-    fun `this source has no key of its own that changes the answer`() {
-        assertThat(nsClientSourcePlugin.calibratesInSensorKeys()).isEmpty()
+    fun `nightscout is the default of the full app on ios for now`() {
+        assertThat(pluginFor(client = false, platform = AppPlatform.Ios).isDefault()).isTrue()
+    }
+
+    /** Only iOS, so the temporary rule cannot quietly reach another platform. */
+    @Test
+    fun `the temporary rule does not reach a full desktop build`() {
+        assertThat(pluginFor(client = false, platform = AppPlatform.Desktop).isDefault()).isFalse()
     }
 }

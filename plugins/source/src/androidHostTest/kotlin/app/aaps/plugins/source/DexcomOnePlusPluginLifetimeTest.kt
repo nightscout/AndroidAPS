@@ -71,7 +71,7 @@ class DexcomOnePlusPluginLifetimeTest : TestBase() {
 
     private fun pluginWith(fakeHost: FakeHost) = DexcomOnePlusPlugin(
         rh, AAPSLoggerTest(), preferences, config, notificationManager, fakeHost, persistenceLayer,
-        warmupBasalGuard, activePlugin, rxBus,
+        warmupBasalGuard, activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>(),
     )
 
     @Test

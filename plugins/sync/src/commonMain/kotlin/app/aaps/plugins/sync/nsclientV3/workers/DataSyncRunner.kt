@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.objects.workflow.WorkOutcome
 
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import dev.zacsweers.metro.Inject
 
@@ -23,13 +24,15 @@ class DataSyncRunner(
     private val dataSyncSelectorV3: DataSyncSelectorV3,
     private val activePlugin: ActivePlugin,
     private val nsClientV3Plugin: NSClientV3Plugin,
-    private val nsClientRepository: NSClientRepository
+    private val nsClientRepository: NSClientRepository,
+    private val fullSyncSources: FullSyncSources
 ) {
 
     suspend fun run(): WorkOutcome {
         if (nsClientV3Plugin.doingFullSync) {
             nsClientRepository.addLog("● RUN", "Full sync finished")
             nsClientV3Plugin.endFullSync()
+            fullSyncSources.clear()
         }
         if (nsClientV3Plugin.hasWritePermission || nsClientV3Plugin.wsConnectedFlow.value) {
             nsClientRepository.addLog("► UPL", "Start")

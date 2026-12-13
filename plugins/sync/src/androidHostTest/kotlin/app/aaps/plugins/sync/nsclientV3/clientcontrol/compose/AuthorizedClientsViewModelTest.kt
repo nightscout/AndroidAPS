@@ -55,10 +55,9 @@ internal class AuthorizedClientsViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher())
         // Field-initializers build StateFlows over these collaborators at construction.
         whenever(repository.observe()).thenReturn(emptyFlow())
-        whenever(preferences.observe(BooleanKey.HardenedMode)).thenReturn(MutableStateFlow(false))
-        whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(false))
+        whenever(preferences.observe(BooleanKey.AllowClientControl)).thenReturn(MutableStateFlow(false))
         whenever(preferences.observe(StringNonKey.NsClientControlClientId)).thenReturn(MutableStateFlow(""))
-        whenever(preferences.get(BooleanKey.HardenedMode)).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(false)
         sut = AuthorizedClientsViewModel(repository, offerPublisher, clientTokens, dateUtil, rh, preferences, masterSigningKey)
     }
 
@@ -101,7 +100,7 @@ internal class AuthorizedClientsViewModelTest {
     fun `setClientControlEnabled writes the allow-client-control preference`() {
         sut.setClientControlEnabled(true)
 
-        verify(preferences).put(BooleanKey.HardenedMode, true)
+        verify(preferences).put(BooleanKey.AllowClientControl, true)
     }
 
     @Test

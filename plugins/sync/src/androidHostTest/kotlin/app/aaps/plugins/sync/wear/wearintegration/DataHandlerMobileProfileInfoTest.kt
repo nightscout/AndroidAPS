@@ -68,16 +68,17 @@ class DataHandlerMobileProfileInfoTest : TestBaseWithProfile() {
     }
 
     /** An effective switch as the database hands it out; the blocks do not matter here, so a mock stands in */
-    private fun effectiveSwitch(name: String, percentage: Int = 100, timeshiftHours: Int = 0, durationMs: Long = 0L): EPS =
+    private fun effectiveSwitch(name: String, percentage: Int = 100, timeshiftHours: Int = 0): EPS =
         mock<EPS>().also {
             whenever(it.timestamp).thenReturn(now - T.mins(10).msecs())
             whenever(it.originalProfileName).thenReturn(name)
             whenever(it.originalPercentage).thenReturn(percentage)
             whenever(it.originalTimeshift).thenReturn(T.hours(timeshiftHours.toLong()).msecs())
-            whenever(it.originalDuration).thenReturn(durationMs)
-            // Left at zero by the sync paths, which is why the builder must not read it
-            whenever(it.originalEnd).thenReturn(0L)
         }
+
+    /** The requested switch in force: it holds the duration, the effective switch has none */
+    private fun requestedSwitch(id: Long, start: Long, durationMs: Long): PS =
+        profileSwitch.copy(id = id, timestamp = start, duration = durationMs)
 
     @Test
     fun `no profile in force gives nothing`() = runTest {
@@ -100,8 +101,11 @@ class DataHandlerMobileProfileInfoTest : TestBaseWithProfile() {
     fun `a temporary switch ends at start plus duration and names the profile that returns`() = runTest {
         val start = now - T.mins(10).msecs()
         val duration = T.hours(1).msecs()
-        val switch = effectiveSwitch("Night", percentage = 120, timeshiftHours = -2, durationMs = duration)
+        val switch = effectiveSwitch("Night", percentage = 120, timeshiftHours = -2)
         whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(now)).thenReturn(switch)
+        // The end is the requested switch's: the effective one has none
+        val requested = requestedSwitch(id = 5, start = start, durationMs = duration)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(now)).thenReturn(requested)
         val underlying = mock<PS>().also { whenever(it.profileName).thenReturn("Default") }
         // The one in force one millisecond after the temporary switch ends
         whenever(persistenceLayer.getProfileSwitchActiveAt(start + duration + 1)).thenReturn(underlying)
@@ -117,9 +121,9 @@ class DataHandlerMobileProfileInfoTest : TestBaseWithProfile() {
      */
     @Test
     fun `a switch the active scene made is marked`() = runTest {
-        val switch = effectiveSwitch("Sport", durationMs = T.hours(1).msecs())
+        val switch = effectiveSwitch("Sport")
         whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(now)).thenReturn(switch)
-        val inForce = mock<PS>().also { whenever(it.id).thenReturn(42L) }
+        val inForce = requestedSwitch(id = 42L, start = now - T.mins(10).msecs(), durationMs = T.hours(1).msecs())
         whenever(persistenceLayer.getProfileSwitchActiveAt(now)).thenReturn(inForce)
 
         val marked = sut.profileInfo(now, ActiveSceneState.ScopedRecords(psId = 42L))

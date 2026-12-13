@@ -10,8 +10,7 @@ import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.NSClientSource
-import app.aaps.core.keys.BooleanNonKey
-import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.ui.compose.icons.IcPluginNsClientBg
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import dev.zacsweers.metro.AppScope
@@ -30,9 +29,8 @@ import dev.zacsweers.metro.binding
 class NSClientSourcePlugin(
     override val rh: TextResolver,
     aapsLogger: AAPSLogger,
-    private val config: Config,
-    notificationManager: NotificationManager,
-    private val preferences: Preferences
+    config: Config,
+    notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -47,18 +45,12 @@ class NSClientSourcePlugin(
         // Forced on for a client, which has no other BG source. On a master it stays the user's choice, so
         // this is one-sided on purpose - no forced-off half.
         .enforce(EnforcedState.Enabled) { config.AAPSCLIENT }
-        .setDefault(config.AAPSCLIENT),
+        // TEMPORARY: also the default for the full app on iOS. Nightscout is the only glucose source iOS
+        // has today. On Android the full app's default source is `DexcomPlugin`, which exists only on
+        // Android, so without this the iOS full app has no default source at all and its start stops with
+        // "Default plugin not found". Drop the iOS half once iOS has a glucose source of its own -
+        // `_docs/ios_todo.md` tracks it. Matched on iOS exactly, not on "not Android", so this cannot
+        // quietly reach another platform.
+        .setDefault(config.AAPSCLIENT || config.platform == AppPlatform.Ios),
     aapsLogger, rh, notificationManager
-), BgSource, NSClientSource {
-
-    /**
-     * A client has no sensor of its own: its fingerstick goes to the master. So the answer of a client is the
-     * answer of the master, which the master sends in its configuration doc. With it the client shows the same
-     * Calibration button and dialog as the master, and does not fit its own line on readings the sensor of the
-     * master has corrected already.
-     *
-     * Always false on a master that reads its BG from Nightscout: no sensor is behind this source there.
-     */
-    override fun calibratesInSensor(): Boolean =
-        config.AAPSCLIENT && preferences.get(BooleanNonKey.SensorCalibrationOnMainPhone)
-}
+), BgSource, NSClientSource

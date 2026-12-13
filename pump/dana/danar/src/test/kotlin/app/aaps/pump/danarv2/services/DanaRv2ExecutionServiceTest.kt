@@ -5,8 +5,8 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.danarv2.DanaRv2Plugin
 import app.aaps.pump.danarv2.comm.MessageHashTableRv2
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -27,7 +27,7 @@ class DanaRv2ExecutionServiceTest : TestBaseWithProfile() {
     @Mock lateinit var profile: Profile
     @Mock lateinit var danaPump: DanaPump
     @Mock lateinit var pumpSync: PumpSync
-    @Mock lateinit var uiInteraction: UiInteraction
+    @Mock lateinit var danaAlerts: DanaAlerts
 
     private lateinit var danaRv2ExecutionService: DanaRv2ExecutionService
 
@@ -43,7 +43,7 @@ class DanaRv2ExecutionServiceTest : TestBaseWithProfile() {
         danaRv2ExecutionService.dateUtil = dateUtil
         danaRv2ExecutionService.pumpSync = pumpSync
         danaRv2ExecutionService.activePlugin = activePlugin
-        danaRv2ExecutionService.uiInteraction = uiInteraction
+        danaRv2ExecutionService.danaAlerts = danaAlerts
         danaRv2ExecutionService.pumpEnactResultProvider = pumpEnactResultProvider
         danaRv2ExecutionService.danaRv2Plugin = danaRv2Plugin
         danaRv2ExecutionService.commandQueue = commandQueue

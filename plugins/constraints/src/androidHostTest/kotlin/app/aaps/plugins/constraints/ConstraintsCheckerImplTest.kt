@@ -124,7 +124,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
         // objectives only read it for display.
         val durationText = PlainDurationText()
         val objectives = listOf(
-            Objective0(preferences, text, durationText, dateUtil, activePlugin, virtualPumpPlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
+            Objective0(preferences, text, durationText, dateUtil, activePlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
             Objective1(preferences, text, durationText, dateUtil),
             Objective2(preferences, text, durationText, dateUtil),
             Objective3(preferences, text, durationText, dateUtil),
@@ -142,7 +142,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
                 aapsLogger, rxBus, constraintChecker, text, profileFunction, profileUtil, config, activePlugin, iobCobCalculator,
                 hardLimits, preferences, dateUtil, processedTbrEbData, persistenceLayer, smbGlucoseStatusProvider, tddCalculator, bgQualityCheck,
                 notificationManager, determineBasalSMB, profiler, GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch,
-                fabricPrivacy
+                fabricPrivacy, smbSwitch
             )
         openAPSAMAPlugin =
             OpenAPSAMAPlugin(

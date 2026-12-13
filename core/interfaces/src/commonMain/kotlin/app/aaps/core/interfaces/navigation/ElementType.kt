@@ -1,7 +1,6 @@
 package app.aaps.core.interfaces.navigation
 
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.ElementVisibility
 import app.aaps.core.keys.interfaces.VisibilityContext
@@ -35,11 +34,14 @@ enum class ElementType(
     QUICK_WIZARD(protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.MealAssistant),
     TREATMENT(category = ElementCategory.TREATMENT, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.MealAssistant),
 
-    // CGM
-    CGM_XDRIP(category = ElementCategory.CGM, searchable = true),
-    CGM_DEX(category = ElementCategory.CGM),
+    // CGM: what the active BG source has. A CGM driver (CgmDriver) opens its own screen; a source that reads a vendor
+    // app opens that app (BgSource.appPackages). Unavailable when it has neither, and on a client: both are on the
+    // master's phone.
+    CGM(category = ElementCategory.CGM, searchable = true),
 
-    // On a client a calibration goes to the master as BatchAction.Calibration, which hands it to its CGM plugin.
+    // Follows BgSource.calibrationMode: the AAPS calibration dialog (SOURCE, or AAPS with the calibration plugin on),
+    // or the vendor app (OWN_APP); none for PUMP. A client offers it only with the calibration plugin it syncs from
+    // the master, and the calibration goes to the master as BatchAction.Calibration.
     CALIBRATION(category = ElementCategory.CGM, searchable = true, role = ClientRole.Caregiver),
 
     // Profile & Targets — minimum level is BOLUS; screen mode (PLAY/EDIT) determined by granted auth level.
@@ -107,11 +109,11 @@ enum class ElementType(
     SCENE_MANAGEMENT(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
 
     // NSCv3 client control — paired devices that can issue signed commands
-    // Master only AND NSCv3-WS enabled — keeps search in lock-step with the Manage-sheet button (ManageViewModel).
-    AUTHORIZED_CLIENTS(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES, visibility = ElementVisibility { !it.isClient && it.preferences.get(BooleanKey.NsClient3UseWs) }),
+    // Master only — keeps search in lock-step with the Manage-sheet button (ManageViewModel).
+    AUTHORIZED_CLIENTS(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES, visibility = ElementVisibility { !it.isClient }),
 
-    // Client only AND NSCv3-WS enabled (the transport client control rides) — in lock-step with its Manage-sheet button.
-    PAIR_WITH_MASTER(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES, visibility = ElementVisibility { it.isClient && it.preferences.get(BooleanKey.NsClient3UseWs) }),
+    // Client only — in lock-step with its Manage-sheet button.
+    PAIR_WITH_MASTER(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.PREFERENCES, visibility = ElementVisibility { it.isClient }),
 
     // Running mode / loop (used by UserEntry) — mode changes ride Client-Control → CLIENT_PAIRED.
     RUNNING_MODE(category = ElementCategory.MANAGEMENT, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),

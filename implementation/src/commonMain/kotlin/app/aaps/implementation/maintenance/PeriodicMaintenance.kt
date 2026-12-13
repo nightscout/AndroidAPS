@@ -6,9 +6,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.maintenance.Maintenance
-import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.collectResilient
-import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -18,7 +15,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -34,23 +30,24 @@ import kotlin.time.Duration.Companion.minutes
  * desktop and was entered on neither. Shared code with a single platform-specific caller looks
  * finished and is not; that is the shape this class exists to remove.
  *
- * What it cost, concretely: [BooleanKey.AlertMissedBgReading] is drawn and searchable on every
- * platform, and off Android it did nothing, so a follower whose CGM stopped was never told. The
+ * What it cost, concretely: the old missed BG readings switch (`AlertMissedBgReading`) was drawn and
+ * searchable on every platform, and off Android it did nothing, so a follower whose CGM stopped was never told. The
  * local database also grew without bound, because nothing trimmed it.
  *
  * ## What is here and what is not
  *
- * Only the platform-neutral work. `KeepAliveWorker` keeps the rest, and it belongs there: the
- * WorkManager self-rescheduling, the worker-database telemetry, and the pump and APS checks, which
- * are gated on `config.APS` and so are no-ops on the two shells that hardcode it false.
+ * Only the housekeeping. The pump and APS checks are in [KeepAliveRunner], which runs this class as
+ * part of its pass. The WorkManager schedule and the worker-database telemetry stay in
+ * `KeepAliveWorker`.
  *
  * ## Who drives it
  *
  * The trigger stays per platform, because that part genuinely differs: Android has WorkManager and a
- * wake lock, and the other two do not. Android calls [runOnce] from `KeepAliveWorker` on its existing
- * schedule, and [startGlucoseAlarmTrigger] from the app start; iOS and desktop call [start] and get
- * a coroutine ticker plus the same trigger. What must NOT differ again is the work itself, which is
- * why it is one method rather than three call sites.
+ * wake lock, and the other two do not. Android runs [KeepAliveRunner] from `KeepAliveWorker` on its
+ * existing schedule; iOS and desktop, both followers today, call [start] and get a coroutine ticker.
+ * A shell that runs [KeepAliveRunner] must not also call [start], or the housekeeping runs twice.
+ * What must NOT differ again is the work itself, which is why it is one method rather than three
+ * call sites.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -60,8 +57,7 @@ class PeriodicMaintenance(
     private val persistenceLayer: PersistenceLayer,
     private val maintenance: Maintenance,
     private val preferences: Preferences,
-    private val dateUtil: DateUtil,
-    private val rxBus: RxBus
+    private val dateUtil: DateUtil
 ) {
 
     /**
@@ -70,29 +66,9 @@ class PeriodicMaintenance(
      */
     suspend fun runOnce() {
         localAlertUtils.shortenSnoozeInterval()
-        localAlertUtils.checkStaleBGAlert()
-        localAlertUtils.checkGlucoseAlerts()
+        // The missed readings check is not polled any more: it is a booked BG alert (BgAlarms, step 2b)
         maintenance.deleteLogs(KEEP_LOG_FILES)
         cleanupDatabase()
-    }
-
-    /**
-     * Checks the CGM alarms each time a new reading has been processed. Every platform runs this:
-     * iOS and desktop through [start], Android from the app start, next to its `KeepAliveWorker`
-     * schedule (which already runs [runOnce], so Android must not call [start] and get a second ticker).
-     *
-     * Without it a low could wait up to five minutes for the next periodic pass, and on iOS longer:
-     * there the ticker does not run while the app is in the background, but a CGM reading still wakes
-     * the app up. Checking twice is harmless: each alarm keeps its own state, so a second check in the
-     * same minute does not post again.
-     *
-     * Call it once per process.
-     */
-    fun startGlucoseAlarmTrigger(scope: CoroutineScope) {
-        // UNDISPATCHED because RxBus has no replay: a reading processed before the collector starts
-        // would be missed.
-        rxBus.toFlow(EventBucketedDataCreated::class)
-            .collectResilient(scope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { localAlertUtils.checkGlucoseAlerts() }
     }
 
     /**
@@ -101,11 +77,8 @@ class PeriodicMaintenance(
      * Deliberately not idempotent-guarded here: the callers are shell startup paths that run once.
      * A failure is logged and the loop continues - one bad pass must not stop the missed-reading
      * alarm for the rest of the session.
-     *
-     * It also starts [startGlucoseAlarmTrigger], so the CGM alarms are checked on each new reading.
      */
     fun start(scope: CoroutineScope) {
-        startGlucoseAlarmTrigger(scope)
         scope.launch {
             while (isActive) {
                 try {

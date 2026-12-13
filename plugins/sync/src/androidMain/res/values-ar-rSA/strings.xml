@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">الرمز المميز لـ Nightscout على هذا الهاتف ليس رمز مسؤول (admin)، لذلك لا يمكنه إنشاء رمز مميز للعميل. استخدم رمزا مميزا للمسؤول هنا، أو أضف العميل باستخدام رمز PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">يوجد في Nightscout رمز مميز بهذا الاسم وبصلاحيات أخرى. اختر اسما آخر.</string>
     <string name="authorized_clients_token_problem_name_in_use">يوجد عميل بهذا الاسم في القائمة بالفعل. اختر اسما آخر، أو قم بإزالة هذا العميل أولا.</string>
+    <string name="authorized_clients_secret_not_stored">تعذر على هذا الهاتف تخزين سر الاقتران، لذلك لم تتم إضافة العميل. لن يعمل رمز PIN أو رمز QR الخاص به. التفاصيل موجودة في سجل AAPS.</string>
     <string name="authorized_clients_token_problem_failed">لم يدرج Nightscout الرمز الجديد، لذلك تمت إزالته مرة أخرى. لم يتم ترك أي شيء خلفه. حاول مرة أخرى.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">لم يدرج Nightscout الرمز الجديد وتعذرت إزالته مرة أخرى. احذف الرمز %1$s في Nightscout، ثم حاول مرة أخرى.</string>
     <string name="authorized_clients_tokens_header">قراءة Nightscout فقط</string>

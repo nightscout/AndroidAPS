@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">المشاهد</string>
     <string name="action_run_scene">تشغيل المشهد</string>
     <string name="action_run_scene_short">تشغيل المشهد: %1$s</string>
+    <string name="action_stop_scene">إيقاف المشهد</string>
+    <string name="action_stop_scene_short">إيقاف المشهد: %1$s</string>
+    <string name="action_scene_not_running">المشهد ليس قيد التشغيل</string>
+    <string name="precondition_scene_running_name">المشهد قيد التشغيل</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">المشهد %1$s قيد التشغيل</string>
     <string name="action_enable_scene">تفعيل المشهد</string>
     <string name="action_enable_scene_short">تفعيل المشهد: %1$s</string>
     <string name="action_disable_scene">تعطيل المشهد</string>

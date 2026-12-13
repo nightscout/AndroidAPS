@@ -5,6 +5,8 @@ import app.aaps.core.interfaces.notifications.IosNotificationDelegate.install
 import app.aaps.core.interfaces.notifications.IosNotificationDelegate.register
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationCategory
+import platform.UserNotifications.UNNotificationInterruptionLevel
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
@@ -127,6 +129,14 @@ object IosNotificationDelegate {
             UNNotificationPresentationOptionList or
             UNNotificationPresentationOptionSound
 
+    /**
+     * [PRESENTATION_OPTIONS], except for a passive notification, which is only listed. iOS shows no banner for a
+     * passive notification while the app is in the background, so the app in front must not show one either.
+     * `IosSystemNotificationPlatform` posts the card of a quiet alert this way.
+     */
+    internal fun presentationOptionsFor(level: UNNotificationInterruptionLevel): UNNotificationPresentationOptions =
+        if (level == UNNotificationInterruptionLevelPassive) UNNotificationPresentationOptionList else PRESENTATION_OPTIONS
+
     private class RoutingDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
 
         override fun userNotificationCenter(
@@ -142,13 +152,13 @@ object IosNotificationDelegate {
             withCompletionHandler()
         }
 
-        /** See [PRESENTATION_OPTIONS]. Nothing is shown at all if this is not answered. */
+        /** See [presentationOptionsFor]. Nothing is shown at all if this is not answered. */
         override fun userNotificationCenter(
             center: UNUserNotificationCenter,
             willPresentNotification: UNNotification,
             withCompletionHandler: (UNNotificationPresentationOptions) -> Unit
         ) {
-            withCompletionHandler(PRESENTATION_OPTIONS)
+            withCompletionHandler(presentationOptionsFor(willPresentNotification.request.content.interruptionLevel))
         }
     }
 }

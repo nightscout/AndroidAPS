@@ -27,13 +27,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
-import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.ui.compose.main.TempTargetChipState
+import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.aapsClient.AapsClientStatusCard
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
@@ -55,19 +55,16 @@ fun OverviewScreenTablet(
     profileName: String,
     isProfileModified: Boolean,
     profileProgress: Float,
-    profileSceneManaged: Boolean = false,
+    sceneRunning: Boolean = false,
     tempTargetText: String,
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
-    tempTargetSceneManaged: Boolean = false,
     runningMode: RM.Mode?,
     runningModeText: String,
     runningModeRemaining: String,
     runningModeSceneManaged: Boolean = false,
-    tbrState: TbrState,
-    tbrText: String = "",
-    tbrProgress: Float = 0f,
+    insulinNow: InsulinNowUiState = InsulinNowUiState(),
     smbState: SmbState,
     isSimpleMode: Boolean,
     graphViewModel: GraphViewModel,
@@ -83,6 +80,7 @@ fun OverviewScreenTablet(
     sceneExpired: Boolean = false,
     activeSceneChainTargetName: String? = null,
     onEndScene: () -> Unit = {},
+    onOpenScenes: () -> Unit = {},
     onDismissScene: () -> Unit = {},
     endSceneEnabled: Boolean = true,
     commandsAllowed: Boolean = true,
@@ -93,8 +91,8 @@ fun OverviewScreenTablet(
     overlaidBarsHeight: Dp = 0.dp,
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring, as in the other layouts. */
     calcProgress: Int = 100,
-    /** Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null while the bar shows. */
-    onCompactMenuClick: (() -> Unit)? = null,
+    /** The menu and the settings buttons while the top bar is hidden: left and right of the profile pill. Null while the bar shows. */
+    compactTopBar: CompactTopBar? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -116,6 +114,7 @@ fun OverviewScreenTablet(
             expired = sceneExpired,
             chainTargetName = activeSceneChainTargetName,
             onEndClick = onEndScene,
+            onClick = onOpenScenes,
             onDismiss = onDismissScene,
             endEnabled = endSceneEnabled,
             formatDuration = formatDuration
@@ -157,15 +156,13 @@ fun OverviewScreenTablet(
                         profileName = profileName,
                         isProfileModified = isProfileModified,
                         profileProgress = profileProgress,
-                        profileSceneManaged = profileSceneManaged,
+                        sceneRunning = sceneRunning,
                         tempTargetText = tempTargetText,
                         tempTargetState = tempTargetState,
                         tempTargetProgress = tempTargetProgress,
                         tempTargetReason = tempTargetReason,
-                        tempTargetSceneManaged = tempTargetSceneManaged,
-                        tbrState = tbrState,
-                        tbrText = tbrText,
-                        tbrProgress = tbrProgress,
+                        onOpenScenes = onOpenScenes,
+                        insulinNow = insulinNow,
                         iobUiState = iobUiState,
                         cobUiState = cobUiState,
                         sensitivityUiState = sensitivityUiState,
@@ -173,9 +170,10 @@ fun OverviewScreenTablet(
                         onTbrChipClick = onTbrChipClick,
                         onIobChipClick = onIobChipClick,
                         commandsAllowed = commandsAllowed,
+                        updateProgress = updateProgressOf(calcProgress),
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = AapsSpacing.small,
-                        onMenuClick = onCompactMenuClick,
+                        compactTopBar = compactTopBar,
                         clock = {
                             LargeClock(
                                 bgTimestamp = bgInfoState.bgInfo?.timestamp,
@@ -188,7 +186,8 @@ fun OverviewScreenTablet(
                                 bgInfo = bgInfoState.bgInfo,
                                 timeAgoText = bgInfoState.timeAgoText,
                                 showTimeAgo = false,
-                                updateProgress = if (calcProgress in 1..99) calcProgress / 100f else 0f
+                                updateProgress = updateProgressOf(calcProgress),
+                                ringArc = bgRingArc(runningMode)
                             )
                         }
                     )

@@ -198,12 +198,12 @@ val DarkGeneralColors = GeneralColors(
     uamPrediction = Color(0xFFE6D39A),       // lighter yellow for UAM predictions (dark mode)
     ztPrediction = Color(0xFF4DD4D4),        // lighter cyan for zero-temp predictions (dark mode)
     graphGrid = Color(0x66938F99),           // Material outline at 40%, about as strong as a Material divider on the dark surface: at 25% the grid almost disappeared
-    // Loop mode colors (same in both modes)
+    // Loop mode colors (same in both modes, except LGS)
     loopClosed = Color(0xFF00C03E),          // green for closed loop
     loopOpened = Color(0xFF4983D7),          // blue for open loop
     loopDisabled = Color(0xFFFF1313),        // red for disabled/paused loop
     loopDisconnected = Color(0xFF939393),    // gray for disconnected pump
-    loopLgs = Color(0xFF800080),             // purple for LGS mode
+    loopLgs = Color(0xFFE59AE8),             // light purple for LGS mode: the light theme's #800080 is about 1.7:1 on a dark surface, this about 5:1
     loopSuperBolus = Color(0xFFFB8C00),      // orange for super bolus
     flavorClient1Tint = Color(0x30E8C50C),   // yellow tint (AAPSClient)
     flavorClient2Tint = Color(0x300FBBE0),   // blue tint (AAPSClient2)

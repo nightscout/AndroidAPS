@@ -126,7 +126,7 @@ class AutomationDownlinkIntegrationTest : TestBaseWithProfile() {
         )
         runningConfig = RunningConfigurationImpl(
             activePlugin, activeSceneSync, preferences, aapsLogger, config,
-            pumpSync, notificationManager, nsClientRepository, constraintsChecker, mock()
+            pumpSync, notificationManager, nsClientRepository, constraintsChecker, mock(), dateUtil
         )
     }
 

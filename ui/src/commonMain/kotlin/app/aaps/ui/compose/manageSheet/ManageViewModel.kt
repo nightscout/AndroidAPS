@@ -27,10 +27,9 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventCustomActionsChanged
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.failText
@@ -72,7 +71,6 @@ class ManageViewModel(
     private val persistenceLayer: PersistenceLayer,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
-    private val preferences: Preferences,
     private val batchExecutor: BatchExecutor,
     private val nsClient: NsClient,
     private val visibilityContext: VisibilityContext,
@@ -191,8 +189,8 @@ class ManageViewModel(
                     showHistoryBrowser = profile != null,
                     showBatteryChange = pumpDescription.isBatteryReplaceable || pump.isBatteryChangeLoggingEnabled(),
                     showFill = pumpDescription.isRefillingCapable && isInitialized,
-                    showAuthorizedClients = preferences.get(BooleanKey.NsClient3UseWs) && !config.AAPSCLIENT,
-                    showPairWithMaster = config.AAPSCLIENT && preferences.get(BooleanKey.NsClient3UseWs),
+                    showAuthorizedClients = !config.AAPSCLIENT,
+                    showPairWithMaster = config.AAPSCLIENT,
                     showMutatingActions = !config.AAPSCLIENT || nsClient.masterOrPairedClientFlow.value,
                     // General gate: PUMP declares its own visibility (!isClient → full + pumpcontrol, not aapsclient).
                     showPump = ElementType.PUMP.isAvailable(visibilityContext),
@@ -200,7 +198,10 @@ class ManageViewModel(
                     cancelExtendedBolusText = cancelExtendedBolusText,
                     isPatchPump = pumpDescription.isPatchPump,
                     pumpPlugin = activePlugin.activePumpInternal as PluginBase,
-                    customActions = customActions
+                    customActions = customActions,
+                    // Only while the BG source is a CgmDriver, and never on a client: the driver runs on the master's phone
+                    cgmPlugin = (activePlugin.activeBgSource as? CgmDriver as? PluginBase)
+                        ?.takeIf { !config.AAPSCLIENT }
                 )
             }
         }

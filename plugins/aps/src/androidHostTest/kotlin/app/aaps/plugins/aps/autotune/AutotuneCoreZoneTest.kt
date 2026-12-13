@@ -85,8 +85,6 @@ class AutotuneCoreZoneTest : TestBaseWithProfile() {
                 originalCustomizedName = "Test",
                 originalTimeshift = 0,
                 originalPercentage = 100,
-                originalDuration = 0,
-                originalEnd = 0,
                 iCfg = iCfg
             ),
             activePlugin

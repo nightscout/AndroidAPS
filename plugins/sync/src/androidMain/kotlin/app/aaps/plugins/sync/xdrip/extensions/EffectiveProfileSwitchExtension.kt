@@ -17,8 +17,9 @@ fun EPS.toJson(isAdd: Boolean, dateUtil: DateUtil): JSONObject =
         .put("originalCustomizedName", originalCustomizedName)
         .put("originalTimeshift", originalTimeshift)
         .put("originalPercentage", originalPercentage)
-        .put("originalDuration", originalDuration)
-        .put("originalEnd", originalEnd)
+        // An EPS has no duration, see EPS. Kept with the same values as for Nightscout, so a reader that needs them still gets them
+        .put("originalDuration", 0L)
+        .put("originalEnd", timestamp)
         .also { if (originalPsId != null) it.put("originalPsId", originalPsId) }
         .put("notes", originalCustomizedName)
         .also {

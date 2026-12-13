@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Nightscout-tokenen på den här telefonen är inte en administratörstoken, så den kan inte skapa en token åt klienten. Använd en administratörstoken här, eller lägg till klienten med hjälp av PIN-koden.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout har en token med detta namn och andra rättigheter. Välj ett annat namn.</string>
     <string name="authorized_clients_token_problem_name_in_use">En klient med detta namn finns redan i listan. Välj ett annat namn, eller ta bort den andra klienten först.</string>
+    <string name="authorized_clients_secret_not_stored">Denna telefon kunde inte lagra ihopparningshemligheten, så klienten lades inte till. En PIN-kod eller QR-kod hade inte fungerat i det här fallet. Detaljerna finns i AAPS-loggen.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout listade inte den nya token, så den togs bort igen. Inget finns kvar. Försök igen.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout listade inte den nya token och den kunde inte tas bort igen. Radera token %1$s i Nightscout och försök sedan igen.</string>
     <string name="authorized_clients_tokens_header">Enbart läsning av Nightscout</string>

@@ -34,14 +34,13 @@ class DexcomOnePlusPluginVisibilityTest : TestBase() {
     @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var activePlugin: ActivePlugin
 
-
     private lateinit var plugin: DexcomOnePlusPlugin
 
     @BeforeEach
     fun setup() {
         plugin = DexcomOnePlusPlugin(
             rh, aapsLogger, preferences, config, notificationManager, DexcomOnePlusAndroidHost(context) { error("the log is not read here") }, persistenceLayer,
-            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus
+            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>()
         )
     }
 
@@ -59,7 +58,7 @@ class DexcomOnePlusPluginVisibilityTest : TestBase() {
 
     @Test
     fun `15 - a sibling BG source plugin behaves the same way`() {
-        val aidex = AidexPlugin(rh, aapsLogger, preferences, config, notificationManager)
+        val aidex = AidexPlugin(rh, aapsLogger, preferences, config, notificationManager, mock())
 
         assertThat(plugin.showInList()).isTrue()
         assertThat(aidex.showInList()).isTrue()

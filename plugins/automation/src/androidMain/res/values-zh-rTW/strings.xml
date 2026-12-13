@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">情境</string>
     <string name="action_run_scene">執行情境</string>
     <string name="action_run_scene_short">執行情境: %1$s</string>
+    <string name="action_stop_scene">停止場景</string>
+    <string name="action_stop_scene_short">停止場景：%1$s</string>
+    <string name="action_scene_not_running">場景未執行</string>
+    <string name="precondition_scene_running_name">場景執行中</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">場景 %1$s 正在執行</string>
     <string name="action_enable_scene">啟用情境</string>
     <string name="action_enable_scene_short">啟用情境: %1$s</string>
     <string name="action_disable_scene">停用情境</string>

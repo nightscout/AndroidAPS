@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scenarijai</string>
     <string name="action_run_scene">Paleisti scenarijų</string>
     <string name="action_run_scene_short">Paleisti scenarijų: %1$s</string>
+    <string name="action_stop_scene">Sustabdyti scenarijų</string>
+    <string name="action_stop_scene_short">Sustabdyti scenarijų: %1$s</string>
+    <string name="action_scene_not_running">Scenarijus neveikia</string>
+    <string name="precondition_scene_running_name">Scenarijus veikia</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scenarijus %1$s veikia</string>
     <string name="action_enable_scene">Įjungti scenarijų</string>
     <string name="action_enable_scene_short">Įjungti scenarijų: %1$s</string>
     <string name="action_disable_scene">Išjungti scenarijų</string>

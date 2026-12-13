@@ -1,5 +1,6 @@
 plugins {
     id("kmp-android-library")
+    id("kotlinx-serialization")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
@@ -47,6 +48,7 @@ kotlin {
                 // the ONE+ code that does not need the driver.
                 implementation(project(":plugins:dexcom_oneplus"))
 
+                implementation(libs.androidx.appcompat)
                 implementation(libs.jetbrains.compose.material3)
                 implementation(libs.jetbrains.compose.runtime)
                 implementation(libs.androidx.lifecycle.runtime.compose)

@@ -6,6 +6,7 @@ import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.SettingsIdentifiers
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientKeyExchange
@@ -14,6 +15,8 @@ import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
 import app.aaps.shared.tests.TestBaseWithProfile
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -50,6 +54,7 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
     @Mock lateinit var clientKeyExchange: ClientKeyExchange
     @Mock lateinit var masterDocVerifier: MasterDocVerifier
 
+    private val nsWorkCounter = NsWorkCounter()
     private lateinit var sut: NsFrameHandler
 
     @BeforeEach
@@ -59,7 +64,6 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
         whenever(masterDocVerifier.open(any(), any())).thenReturn(MasterDocVerifier.Opened(NSRunningConfiguration(version = "1.0"), null))
         sut = NsFrameHandler(
             aapsLogger = aapsLogger,
-            preferences = preferences,
             config = config,
             nsClientV3Plugin = { nsClientV3Plugin },
             nsIncomingDataProcessor = { nsIncomingDataProcessor },
@@ -68,11 +72,10 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
             clientKeyExchange = { clientKeyExchange },
             masterDocVerifier = { masterDocVerifier },
             storeDataForDb = storeDataForDb,
-            notificationManager = notificationManager,
             nsClientRepository = NSClientRepositoryImpl(rxBus, aapsLogger),
             nsDeviceStatusHandler = nsDeviceStatusHandler,
-            dateUtil = dateUtil,
-            appScope = CoroutineScope(Dispatchers.Unconfined)
+            appScope = CoroutineScope(Dispatchers.Unconfined),
+            nsWorkCounter = nsWorkCounter
         )
     }
 
@@ -129,6 +132,24 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("settings", """{"identifier":"$identifier","srvModified":1000}"""))
 
         verify(nsClientV3Plugin).handleClientControlSettingsEvent(eq(identifier), any())
+    }
+
+    /**
+     * A command from a client can be a bolus. On Android the CPU must stay awake until the master has done
+     * the command and sent its ACK, not only while the socket listener runs.
+     */
+    @Test
+    fun `a command counts as work until the command is done`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        val identifier = ClientControlPublisher.IDENTIFIER_PREFIX + "cmd1"
+        val done = CompletableDeferred<Unit>()
+        whenever(nsClientV3Plugin.handleClientControlSettingsEvent(any(), any())).doSuspendableAnswer { done.await() }
+
+        sut.onDataCreateUpdate(envelope("settings", """{"identifier":"$identifier","srvModified":1000}"""))
+        assertThat(nsWorkCounter.count).isEqualTo(1)
+
+        done.complete(Unit)
+        assertThat(nsWorkCounter.count).isEqualTo(0)
     }
 
     /**

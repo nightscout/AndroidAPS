@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Nightscout token ovog telefona nije administratorski token, pa ne može napraviti token za klijenta. Ovdje koristite administratorski token ili dodajte klijenta pomoću PIN-a.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout već ima token s ovim nazivom i drugim pravima. Odaberite drugi naziv.</string>
     <string name="authorized_clients_token_problem_name_in_use">Klijent s ovim nazivom već je na popisu. Odaberite drugi naziv ili najprije uklonite tog klijenta.</string>
+    <string name="authorized_clients_secret_not_stored">Ovaj telefon nije mogao spremiti tajni ključ za uparivanje, pa klijent nije dodan. PIN ili QR kod za njega ne bi radio. Pojedinosti potražite u dnevniku AAPS-a.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout nije prikazao novi token, pa je on ponovno uklonjen. Ništa nije ostalo. Pokušajte ponovno.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout nije prikazao novi token i nije ga bilo moguće ponovno ukloniti. Izbrišite token %1$s u Nightscoutu, a zatim pokušajte ponovno.</string>
     <string name="authorized_clients_tokens_header">Samo čitanje Nightscouta</string>

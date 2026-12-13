@@ -196,6 +196,7 @@
     <string name="notconfigured">لم يتم الإعداد</string>
     <string name="loop_suspended_by_dst">تم تعليق الحلقة بسبب التوقيت الصيفي (DST)</string>
     <string name="required">مطلوب</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">مطلوب %1$s</string>
     <string name="a11y_arrow_triple_down">ينخفض بسرعة كبيرة</string>
     <string name="a11y_arrow_double_down">ينخفض بسرعة</string>
     <string name="a11y_arrow_single_down">ينخفض</string>
@@ -591,6 +592,7 @@
     <string name="absolute">مطلق</string>
     <string name="waitingforpumpresult">في انتظار النتيجة</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">غير مسموح بالجرعات التصحيحية الصغيرة SMB الآن</string>
     <!--    CarbsReq-->
     <string name="carbsreq">يتطلب %1$d غرام كربوهيدرات إضافية خلال %2$d دقيقة</string>
     <string name="basalrate">الأنسولين القاعدي</string>

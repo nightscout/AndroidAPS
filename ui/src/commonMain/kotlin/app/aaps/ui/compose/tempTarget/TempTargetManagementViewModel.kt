@@ -58,7 +58,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -89,16 +88,6 @@ class TempTargetManagementViewModel(
 
     val units: GlucoseUnit
         get() = profileFunction.getUnits()
-
-    /**
-     * Round value for user display - 0.1 for mmol/L, 1.0 for mg/dL
-     */
-    private fun roundForDisplay(value: Double, units: GlucoseUnit): Double {
-        return when (units) {
-            GlucoseUnit.MMOL -> (value * 10).roundToInt() / 10.0
-            GlucoseUnit.MGDL -> value.roundToInt().toDouble()
-        }
-    }
 
     private val _uiState = MutableStateFlow(TempTargetManagementUiState())
     val uiState: StateFlow<TempTargetManagementUiState> = _uiState.asStateFlow()
@@ -182,7 +171,7 @@ class TempTargetManagementViewModel(
                 val initialDurationMs = activeTT?.takeIf { it.hasEnd }?.duration ?: initialPreset?.duration ?: (60L * 60L * 1000L)
 
                 // Convert target from mg/dL (storage) to user units (display) with proper rounding
-                val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(initialTargetMgdl, units), units)
+                val targetInUserUnits = profileUtil.targetInUnitsForDisplay(initialTargetMgdl, units)
 
                 _uiState.update {
                     it.copy(
@@ -435,7 +424,7 @@ class TempTargetManagementViewModel(
         val isActive = activeTT != null && index == uiState.value.activePresetIndex
         val targetMgdl = if (isActive) activeTT.lowTarget else preset?.targetValue ?: 100.0
         val durationMs = activeTT?.takeIf { isActive && it.hasEnd }?.duration ?: preset?.duration ?: (60L * 60L * 1000L)
-        val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(targetMgdl, units), units)
+        val targetInUserUnits = profileUtil.targetInUnitsForDisplay(targetMgdl, units)
 
         _uiState.update {
             it.copy(
@@ -458,7 +447,7 @@ class TempTargetManagementViewModel(
     fun selectActiveTT() {
         val tt = uiState.value.activeTT ?: return
         if (uiState.value.selectedPreset == null) return // already on active card
-        val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(tt.lowTarget, units), units)
+        val targetInUserUnits = profileUtil.targetInUnitsForDisplay(tt.lowTarget, units)
         _uiState.update {
             it.copy(
                 selectedPreset = null,
@@ -614,7 +603,7 @@ class TempTargetManagementViewModel(
      * stored value the same way instead, and compare in display units.
      */
     private fun editorTargetDiffers(storedMgdl: Double, editorTarget: Double): Boolean {
-        val storedForDisplay = roundForDisplay(profileUtil.fromMgdlToUnits(storedMgdl, units), units)
+        val storedForDisplay = profileUtil.targetInUnitsForDisplay(storedMgdl, units)
         return abs(editorTarget - storedForDisplay) > DISPLAY_TARGET_EPSILON
     }
 
@@ -668,7 +657,7 @@ class TempTargetManagementViewModel(
 
                 // Update presets list, selected preset, and editor fields with default values
                 val reselectedPreset = updatedPresets.find { it.id == selectedPreset.id }
-                val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(defaultTargetMgdl, units), units)
+                val targetInUserUnits = profileUtil.targetInUnitsForDisplay(defaultTargetMgdl, units)
 
                 _uiState.update {
                     it.copy(

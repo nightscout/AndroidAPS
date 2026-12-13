@@ -230,6 +230,7 @@
     <string name="key_phone_alarm_text" translatable="false">phone_alarm_text</string>
     <string name="key_phone_alarm_since" translatable="false">phone_alarm_since</string>
     <string name="key_phone_alarm_can_mute" translatable="false">phone_alarm_can_mute</string>
+    <string name="key_phone_alarm_vibrate_only" translatable="false">phone_alarm_vibrate_only</string>
     <string name="key_show_graph_basal" translatable="false">show_graph_basal</string>
     <string name="key_show_graph_temp_basal" translatable="false">show_graph_temp_basal</string>
     <string name="key_show_graph_carbs" translatable="false">show_graph_carbs</string>
@@ -387,8 +388,6 @@
     <string name="eat_reminder_channel_silent">Time to eat during Do Not Disturb</string>
     <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d min</string>
     <string name="phone_alarm_channel">Alarms from the phone</string>
-    <string name="cgm_alarm_channel">CGM alarms from the phone</string>
-    <string name="cgm_alarm_acknowledge" comment="Short button label on a CGM alarm: the user has seen the alarm, it stops and comes back later if the cause is still there">Acknowledge</string>
     <string name="phone_alarm_channel_silent">Alarms from the phone during Do Not Disturb</string>
     <string name="phone_alarm_silence">Silence</string>
     <string name="phone_alarm_mute" comment="Button on the phone alarm's notification: silence now, the alarm rings again after the minutes. %1$d=minutes. Example: Mute 5 min">Mute %1$d min</string>
@@ -482,8 +481,7 @@
     <string name="watch_direct_notification_refused">The sensor refused the watch. Check the sensor on the phone.</string>
     <string name="watch_direct_allow">Allow</string>
     <string name="watch_direct_allow_battery">Allow unrestricted battery use</string>
-    <string name="watch_direct_phone_signal_lost_title">Phone has no sensor signal</string>
-    <string name="watch_direct_phone_signal_lost" comment="Shown on the watch when the phone lost the sensor but the watch still reads it. %1$s=the alarm text from the phone, a full sentence with its full stop. Example: On the phone: No signal from the CGM sensor since 12:25. The loop is not running. The watch still reads the sensor.">On the phone: %1$s The loop is not running. The watch still reads the sensor.</string>
+    <string name="watch_direct_low_channel" comment="Name of the notification channel for the low glucose alarm that the watch raises by itself while the phone is away">Low glucose, direct to watch</string>
     <string name="watch_direct_low">Low glucose</string>
     <string name="watch_direct_urgent_low">Urgent low glucose</string>
     <string name="watch_direct_low_message" comment="%1$s=glucose value with its number format, %2$s=trend arrow. Example: 62 ↘ - no reading from the phone for 15 minutes">%1$s %2$s - no reading from the phone for 15 minutes</string>

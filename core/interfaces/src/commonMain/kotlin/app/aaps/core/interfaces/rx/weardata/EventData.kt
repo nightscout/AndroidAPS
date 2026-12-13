@@ -635,7 +635,7 @@ sealed class EventData : Event() {
 
     /**
      * Wear -> Mobile: Silence on the watch's notification of the phone's alarm ([AlarmRinging]), or its swipe. The
-     * alarm is silenced and its screen on the phone closes, as "Silence and close" on that screen does.
+     * alarm is silenced and its screen on the phone closes, as Silence on that screen does.
      */
     @Serializable
     data class DismissAlert(val timeStamp: Long) : EventData()
@@ -653,9 +653,10 @@ sealed class EventData : Event() {
      * screen ([app.aaps.core.interfaces.ui.UiInteraction.runAlarm], can be muted) and for an urgent notification
      * with a sound, as "Pump unreachable" (cannot: the phone has only Dismiss for those, and such an alarm comes
      * back by itself while its cause lasts). Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     * [vibrateOnly]: the user chose Vibrate for it on the phone, so the watch vibrates and makes no sound either.
      */
     @Serializable
-    data class AlarmRinging(val timeStamp: Long, val title: String, val status: String, val canMute: Boolean) : EventData()
+    data class AlarmRinging(val timeStamp: Long, val title: String, val status: String, val canMute: Boolean, val vibrateOnly: Boolean = false) : EventData()
 
     /** Mobile -> Wear: the alarm shown on the phone was stopped, on the phone or from the watch, or replaced. */
     @Serializable
@@ -677,30 +678,7 @@ sealed class EventData : Event() {
         val title: String = ""
     ) : EventData()
 
-    // CGM alarms. Appended at the END of the class on purpose, so nothing above them moves.
-
-    /**
-     * Mobile -> Wear: a CGM alarm is going off on the phone (sent again for each reminder). The watch
-     * shows it with an Acknowledge button and vibrates through its silent mode, for [vibrationSeconds]
-     * (0 = no vibration), stronger when [urgent]. [id] is the `CgmAlarmType.id`, so a later
-     * [CgmAlarmCancel] or [CgmAlarmAcknowledge] can name it.
-     */
-    @Serializable
-    data class CgmAlarm(
-        val id: String,
-        val title: String,
-        val message: String,
-        val vibrationSeconds: Int,
-        val urgent: Boolean
-    ) : EventData()
-
-    /** Mobile -> Wear: the CGM alarm [id] is over (acknowledged somewhere, or its cause is gone). Stop and remove it. */
-    @Serializable
-    data class CgmAlarmCancel(val id: String) : EventData()
-
-    /** Wear -> Mobile: the wearer acknowledged the CGM alarm [id] on the watch. */
-    @Serializable
-    data class CgmAlarmAcknowledge(val id: String) : EventData()
+    // Direct-to-watch. Appended at the END of the class on purpose, so nothing above moves.
 
     /**
      * Mobile -> Wear: direct-to-watch for the Dexcom ONE+ / G7 the phone reads. With [active] the watch

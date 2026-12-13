@@ -4,8 +4,9 @@ package app.aaps.core.data.model
  * Runtime state of the currently active scene.
  *
  * Two distinct flavors of state, kept apart now that the field used to mash them together:
- * - [priorSmb]: pre-activation SMB flag, captured explicitly because SMB has no duration
- *   model and revert needs the previous value. The only "truly prior" field.
+ * - [priorSmb]: only for a scene started by a version that still wrote the "Enable SMB" checkbox,
+ *   so its value from before can be put back once. A scene does not write it any more: while it
+ *   runs, its SMB setting is the switch in force (`SmbSwitch`).
  * - [scopedRecords]: records this scene **created**. Used for chip detection
  *   ("is this TT scene-managed?") and revert detection of manual overrides. TT/PS/RM
  *   revert itself works by shortening the scene-created record so the resolver naturally
@@ -26,7 +27,7 @@ data class ActiveSceneState(
      * confidently render the "Close" affordance.
      */
     val lifecycle: SceneLifecycle = SceneLifecycle.ACTIVE,
-    /** SMB enabled state before activation (null if scene didn't change SMB) */
+    /** The checkbox before a scene of an older version wrote it, or null; see the class comment */
     val priorSmb: Boolean? = null,
     /** Records created by this scene at activation */
     val scopedRecords: ScopedRecords = ScopedRecords(),
@@ -44,6 +45,12 @@ data class ActiveSceneState(
 
     /** Whether the scene has expired based on current time */
     fun isExpired(now: Long): Boolean = endsAt?.let { now >= it } ?: false
+
+    /**
+     * Whether the scene still runs at [now]: not ended, and its time not over. The master marks the end a moment
+     * after the time is over, and in that moment the scene must not decide anything any more.
+     */
+    fun isRunning(now: Long): Boolean = lifecycle == SceneLifecycle.ACTIVE && !isExpired(now)
 
     /** Remaining time in milliseconds (null if indefinite, 0 if expired) */
     fun remainingMs(now: Long): Long? = endsAt?.let { maxOf(0L, it - now) }

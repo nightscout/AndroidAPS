@@ -33,24 +33,20 @@ enum class UnitDoubleKey(
         dependency = BooleanKey.ApsUseDynamicSensitivity,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
-    AlertHypoThreshold(
-        key = "alert_hypo_threshold",
-        defaultValue = 70.0,
-        minMgdl = 50,
-        maxMgdl = 100,
-        title = KeysStrings.pref_title_alert_hypo_threshold,
-        dependency = BooleanKey.AlertHypo
-    ),
-    AlertHyperThreshold(
-        key = "alert_hyper_threshold",
-        defaultValue = 250.0,
-        minMgdl = 140,
-        maxMgdl = 400,
-        title = KeysStrings.pref_title_alert_hyper_threshold,
-        dependency = BooleanKey.AlertHyper
+
+    // The urgent low BG alarm (`_docs/ALARMS.md`, step 2): always on and protected, the user sets only its threshold. Not
+    // used while the readings come from another app: there is no urgent low then (decision 20).
+    // One value for every phone, so a silence given everywhere is for the same alarm (step 2f): the master's, which an
+    // Admin client may change too (Bidirectional); each phone decides only how it rings.
+    AlertUrgentLow(
+        key = "bg_alarm_urgent_low",
+        defaultValue = 54.0,
+        minMgdl = 40,
+        maxMgdl = 80,
+        title = KeysStrings.pref_title_bg_alarm_urgent_low,
+        summary = KeysStrings.pref_summary_bg_alarm_urgent_low,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     )
-    // The rapid-fall drop size is a glucose difference, so it is the IntKey `AlertRapidFallDrop` in
-    // mg/dL: this type guesses the unit from the number and gets small differences wrong.
     ;
 
 }

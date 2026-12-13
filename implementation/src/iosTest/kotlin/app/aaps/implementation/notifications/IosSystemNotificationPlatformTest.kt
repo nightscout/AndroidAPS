@@ -3,14 +3,16 @@ package app.aaps.implementation.notifications
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AapsNotification
-import app.aaps.core.interfaces.notifications.AlarmAction
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
 import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.implementation.alerts.IosReminderScheduler
+import app.aaps.implementation.alerts.IosAlertPlatform
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelTimeSensitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,8 +58,12 @@ class IosSystemNotificationPlatformTest {
 
         val calls = mutableListOf<String>()
 
-        override fun play(sound: AlarmSound, ownerTag: String, postedAtElapsedRealtime: Long) {
+        override fun play(sound: AlarmSound, ownerTag: String, breakThroughDnd: Boolean, ringtoneUri: String?) {
             calls.add("play:${sound.name}")
+        }
+
+        override fun vibrate(sound: AlarmSound, ownerTag: String) {
+            calls.add("vibrate:${sound.name}")
         }
 
         override fun stop(ownerTag: String) {
@@ -101,7 +107,7 @@ class IosSystemNotificationPlatformTest {
     // ---------------------------------------------------------------------------------------------
 
     private fun notification(instanceKey: Int, withActions: Boolean) = AapsNotification(
-        id = NotificationId.NS_ALARM,
+        id = NotificationId.PUMP_ERROR,
         instanceKey = instanceKey,
         text = "test",
         level = NotificationLevel.URGENT,
@@ -198,17 +204,16 @@ class IosSystemNotificationPlatformTest {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * The reminder prefix is read from the scheduler itself rather than written out here, so renaming
+     * The booking prefix is read from the alert platform itself rather than written out here, so renaming
      * it cannot quietly re-open the hole this test exists for.
      */
     @Test
-    fun `mute all leaves a scheduled automation reminder alone`() {
-        val reminder = "${IosReminderScheduler.IDENTIFIER_PREFIX}3"
+    fun `mute all leaves a booked automation reminder alone`() {
+        val reminder = "${IosAlertPlatform.BOOKING_PREFIX}aaps/automation-timer"
 
-        // The trap: the reminder id starts with this class's own "aaps-" prefix, so anything cruder
-        // than the key parse - a prefix match, or the removeAll* pair this used to call - deletes a
-        // reminder the user is still waiting on, and it never rings.
-        assertEquals(listOf("aaps-42"), platform.ownIdentifiers(listOf("aaps-42", reminder)))
+        // The trap: a reminder still to come that "mute all" deletes never rings. The old reminder id
+        // started with this class's own "aaps-" prefix; anything cruder than the key parse would hit it.
+        assertEquals(listOf("aaps-42"), platform.ownIdentifiers(listOf("aaps-42", reminder, "aaps-reminder-3")))
     }
 
     /** `IosLoopNotifier.NOTIFICATION_ID`, spelled out because it lives in another module. */
@@ -227,6 +232,16 @@ class IosSystemNotificationPlatformTest {
     @Test
     fun `mute all leaves another app's notification alone`() {
         assertEquals(emptyList<String>(), platform.ownIdentifiers(listOf("other-app-42", "42")))
+    }
+
+    /** After a restart a card left from before goes; this run's own cards, a chime and a booking stay. */
+    @Test
+    fun `only the cards left from before are cleared at start`() {
+        val delivered = listOf(platform.identifier(10_000), platform.identifier(10_001), "pump-alert-chime-bg/low", "alert-booking-bg/low", "aaps-loop")
+
+        val cleared = platform.leftoverIdentifiers(delivered) { key -> key == 10_001 }
+
+        assertEquals(listOf(platform.identifier(10_000)), cleared)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -271,49 +286,138 @@ class IosSystemNotificationPlatformTest {
         assertEquals(listOf("play:ERROR", "stop"), alarmPlayer.calls)
     }
 
-    // "Hypo treated" and "Acknowledge" on the lock screen: the CGM alarms get a category with the button.
+    // ---------------------------------------------------------------------------------------------
+    // An alarm that arrives while the app is away
+    // ---------------------------------------------------------------------------------------------
 
-    private val pressed = mutableListOf<AlarmAction>()
-    private val platformWithActions = IosSystemNotificationPlatform(
-        SilentLogger,
-        alarmPlayer,
-        alarmActionLabel = { it.name },
-        onAlarmAction = { pressed += it }
-    ) { overrideDnd }
-
+    /**
+     * The gap these tests exist for.
+     *
+     * Every notification used to be posted silently, with the audio left to [AlarmSoundPlayer]. That
+     * player needs the process to be running - `AVAudioSession` cannot start from a suspended app,
+     * and AAPS has no `audio` background mode - so a CRITICAL alarm reaching a phone in a pocket
+     * made no sound at all, which is the one case an alarm is for.
+     */
     @Test
-    fun `the low glucose alarm is posted with the hypo treated button`() {
-        val hypo = platformWithActions.categoryFor(NotificationId.BG_HYPO)
-        val plain = platformWithActions.categoryFor(NotificationId.PUMP_UNREACHABLE)
+    fun `an alarm posted while the app is away carries its own sound`() {
+        platform.onAppForeground(false)
 
-        assertTrue(hypo != plain)
-        // The other CGM alarms get the Acknowledge button, a category of its own.
-        val acknowledge = platformWithActions.categoryFor(NotificationId.BG_HYPER)
-        assertTrue(acknowledge != plain)
-        assertTrue(acknowledge != hypo)
-        assertEquals(acknowledge, platformWithActions.categoryFor(NotificationId.CGM_URGENT_LOW))
+        assertTrue(platform.audibleInBackground(notification(7, withActions = false)))
     }
 
-    /** A button that does nothing would make the user think the alarm was handled, so none is shown. */
+    /** In front, the ramping player owns it, and two sounds for one alarm would be worse than one. */
     @Test
-    fun `without a handler the alarms get no button`() {
-        assertEquals(platform.categoryFor(NotificationId.PUMP_UNREACHABLE), platform.categoryFor(NotificationId.BG_HYPO))
-        assertEquals(platform.categoryFor(NotificationId.PUMP_UNREACHABLE), platform.categoryFor(NotificationId.CGM_URGENT_LOW))
+    fun `an alarm posted with a screen in front stays silent`() {
+        platform.onAppForeground(true)
+
+        assertFalse(platform.audibleInBackground(notification(7, withActions = false)))
     }
 
+    /** Only an alarm. An ordinary notification is not promoted into one by the app being away. */
     @Test
-    fun `pressing a button reaches the handler`() {
-        assertTrue(platformWithActions.handleAlarmAction(platformWithActions.alarmActionId(AlarmAction.HYPO_TREATED)))
-        assertTrue(platformWithActions.handleAlarmAction(platformWithActions.alarmActionId(AlarmAction.CGM_ACKNOWLEDGE)))
+    fun `an ordinary notification stays silent in the background`() {
+        platform.onAppForeground(false)
+        val plain = AapsNotification(
+            id = NotificationId.PUMP_ERROR,
+            instanceKey = 7,
+            text = "test",
+            level = NotificationLevel.NORMAL,
+            sound = null
+        )
 
-        assertEquals(listOf(AlarmAction.HYPO_TREATED, AlarmAction.CGM_ACKNOWLEDGE), pressed)
+        assertFalse(platform.audibleInBackground(plain))
     }
 
+    /**
+     * The other half of the same gap.
+     *
+     * `CommonNotificationManager.refreshAlarmSound` calls [IosSystemNotificationPlatform.setAudibleAlarm]
+     * only when the top alarm changes, so an alarm whose audio was refused in the background was never
+     * offered again. The user opened AAPS to a ringing alarm on screen and silence from the phone.
+     */
     @Test
-    fun `another action is not taken as an alarm button`() {
-        assertFalse(platformWithActions.handleAlarmAction("aaps-ignore-15"))
-        assertFalse(platform.handleAlarmAction(platform.alarmActionId(AlarmAction.HYPO_TREATED)))
+    fun `an alarm still ringing starts its audio when the app comes to the front`() {
+        platform.onAppForeground(false)
+        platform.setAudibleAlarm(7, AlarmSound.ALARM)
+        alarmPlayer.calls.clear()
 
-        assertTrue(pressed.isEmpty())
+        platform.onAppForeground(true)
+
+        assertEquals(listOf("play:ALARM"), alarmPlayer.calls)
+    }
+
+    /** Coming to the front with nothing ringing must not start a sound out of nowhere. */
+    @Test
+    fun `coming to the front with no alarm starts nothing`() {
+        platform.onAppForeground(false)
+
+        platform.onAppForeground(true)
+
+        assertEquals(emptyList<String>(), alarmPlayer.calls)
+    }
+
+    /** An alarm that was silenced is not resurrected by the user opening the app. */
+    @Test
+    fun `an alarm that was silenced does not come back on the way in`() {
+        platform.onAppForeground(false)
+        platform.setAudibleAlarm(7, AlarmSound.ALARM)
+        platform.setAudibleAlarm(null, null)
+        alarmPlayer.calls.clear()
+
+        platform.onAppForeground(true)
+
+        assertEquals(emptyList<String>(), alarmPlayer.calls)
+    }
+
+    /**
+     * `didBecomeActive` fires for far more than a real return - a system sheet closing, the control
+     * centre - so only the transition starts the audio. Otherwise the ramp would go back to its quiet start
+     * every time the user pulled the shade down, making a long alarm quieter the more they touched
+     * the phone.
+     */
+    @Test
+    fun `being told again that the app is in front does not restart the sound`() {
+        platform.onAppForeground(true)
+        platform.setAudibleAlarm(7, AlarmSound.ALARM)
+        alarmPlayer.calls.clear()
+
+        platform.onAppForeground(true)
+
+        assertEquals(emptyList<String>(), alarmPlayer.calls)
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // A quiet alert card makes no banner
+    // ---------------------------------------------------------------------------------------------
+
+    private fun alertCard(sound: AlarmSound?) = AapsNotification(
+        id = NotificationId.ALERT,
+        instanceKey = 10_001,
+        text = "Low",
+        level = NotificationLevel.URGENT,
+        sound = sound
+    )
+
+    /**
+     * The card of a paused or silenced alert, of a WARNING (its chime is a notification of its own) and of a kind set
+     * to Silent. It was posted again with every reading, and each time iOS showed a banner and lit the screen.
+     */
+    @Test
+    fun `the card of an alert with no sound is passive`() {
+        assertEquals(UNNotificationInterruptionLevelPassive, platform.interruptionLevelOf(alertCard(sound = null)))
+    }
+
+    /** In the background the sound of this card is the alarm, so it must still come through Focus. */
+    @Test
+    fun `the card of an alert that rings is not passive`() {
+        assertEquals(UNNotificationInterruptionLevelTimeSensitive, platform.interruptionLevelOf(alertCard(sound = AlarmSound.ALARM)))
+    }
+
+    /** Only the alert cards are copies. Any other notification without a sound is shown as before. */
+    @Test
+    fun `an ordinary notification without a sound keeps its banner`() {
+        val plain = AapsNotification(id = NotificationId.PUMP_ERROR, instanceKey = 3, text = "test", level = NotificationLevel.NORMAL)
+
+        assertEquals(UNNotificationInterruptionLevelActive, platform.interruptionLevelOf(plain))
     }
 }

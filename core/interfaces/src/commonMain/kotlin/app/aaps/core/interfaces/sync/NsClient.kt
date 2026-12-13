@@ -1,6 +1,5 @@
 package app.aaps.core.interfaces.sync
 
-import app.aaps.core.interfaces.nsclient.NSAlarm
 import app.aaps.core.keys.interfaces.ClientRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,7 +70,7 @@ interface NsClient : Sync {
 
     /**
      * Whether the master currently ALLOWS remote (client-control) commands — its "stop/allow communication"
-     * switch (`BooleanKey.HardenedMode`), synced master→client. Always `true` on a master. On a client: `true`
+     * switch (`BooleanKey.AllowClientControl`), synced master→client. Always `true` on a master. On a client: `true`
      * unless it is paired AND the master has the switch off (so an unpaired client shows the generic
      * unreachable message, not this one). Folded into [masterReachable] so a disabled switch blocks commands
      * fast instead of letting them silently time out, and surfaced to the UI so the offline banner can show a
@@ -167,13 +166,6 @@ interface NsClient : Sync {
      */
     fun updateLatestTreatmentReceivedIfNewer(latestReceived: Long)
 
-    /**
-     * Send alarm confirmation to NS
-     *
-     * @param originalAlarm alarm to be cleared
-     * @param silenceTimeInMilliseconds silence alarm for specified duration
-     */
-    fun handleClearAlarm(originalAlarm: NSAlarm, silenceTimeInMilliseconds: Long)
 
     /**
      * Clear synchronization status

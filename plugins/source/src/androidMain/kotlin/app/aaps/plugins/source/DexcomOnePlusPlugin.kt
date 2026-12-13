@@ -1,5 +1,6 @@
 package app.aaps.plugins.source
 
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
@@ -11,16 +12,15 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
-import app.aaps.core.interfaces.source.BgSource
-import app.aaps.core.interfaces.source.CgmSensorAlertProvider
-import app.aaps.core.interfaces.source.CgmSensorAlertState
+import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmAttention
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmStagingEvidence
@@ -28,11 +28,10 @@ import app.aaps.core.interfaces.source.CgmWarmupProvider
 import app.aaps.core.interfaces.source.CgmWarmupStatus
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.source.SensorCalibrationResult
 import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
-import app.aaps.core.keys.interfaces.NonPreferenceKey
+import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
@@ -44,6 +43,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseWatcher
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
+import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrateTx
 import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
 import app.aaps.plugins.dexcomoneplus.session.OnePlusCalibrationGate
@@ -76,6 +76,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
@@ -107,6 +108,7 @@ class DexcomOnePlusPlugin @Inject constructor(
     private val warmupBasalGuard: DexcomOnePlusWarmupBasalGuard,
     private val activePlugin: ActivePlugin,
     private val rxBus: RxBus,
+    private val alertRaiser: DexcomOnePlusAlertRaiser,
 ) : AbstractBgSourcePlugin(
     pluginDescription = PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -128,7 +130,7 @@ class DexcomOnePlusPlugin @Inject constructor(
     preferences,
     config,
     notificationManager,
-), BgSource, OnePlusGlucoseWatcher, CgmSensorStatusProvider, CgmSensorAlertProvider {
+), CgmDriver, OnePlusGlucoseWatcher, CgmSensorStatusProvider {
 
     private val resources: TextResolver = rh
 
@@ -224,11 +226,11 @@ class DexcomOnePlusPlugin @Inject constructor(
     @Volatile
     private var warmupPhase: OnePlusWarmupState.Phase = OnePlusWarmupState.Phase.IDLE
 
-    /** What the driver said, for the CGM sensor alarms. Guarded by [sensorAlertsLock]. */
+    /** What the driver said, for the alerts of the sensor. Guarded by [sensorAlertsLock], as [alertRaiser]. */
     private val sensorAlerts = DexcomOnePlusSensorAlerts()
     private val sensorAlertsLock = AapsLock()
 
-    /** The plugin runs (between [onStart] and [onStop]); a stopped plugin raises no sensor alarm. */
+    /** The plugin runs (between [onStart] and [onStop]); a stopped plugin raises no alert. Set under [sensorAlertsLock]. */
     @Volatile
     private var sensorAlertsRunning = false
 
@@ -295,7 +297,7 @@ class DexcomOnePlusPlugin @Inject constructor(
     /**
      * Updates [feed] and the watch-only notice: silent, shown again at screen on at most every
      * [DexcomOnePlusFeed.WATCH_ONLY_REMIND_MS], gone when the phone hears the sensor again or when the
-     * watch stops too (then the usual signal loss alarm takes over, with its sound).
+     * watch stops too (then the missed-readings alarm of AAPS takes over).
      */
     private fun refreshFeed() {
         val now = nowMs()
@@ -305,6 +307,48 @@ class DexcomOnePlusPlugin @Inject constructor(
         if (state.feed != previous.feed) aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_FEED: ${previous.feed} -> ${state.feed} since=${state.watchOnlySinceMs}")
         val since = state.watchOnlySinceMs.takeIf { state.feed == DexcomOnePlusFeed.WATCH_ONLY }
         host.showWatchOnly(since)
+        refreshAlerts()
+    }
+
+    private val _attention = MutableStateFlow<CgmAttention?>(null)
+
+    /** Only a missing sensor: everything else the driver does by itself, or an alert says it. */
+    override val attention: StateFlow<CgmAttention?> = _attention.asStateFlow()
+
+    /**
+     * Raises and ends the alerts of the sensor, see [DexcomOnePlusAlertRaiser]. It only reads what the
+     * driver said; it changes nothing in the driver and nothing in the readings the loop receives.
+     */
+    private fun refreshAlerts() {
+        sensorAlertsLock.withLock {
+            if (!sensorAlertsRunning) return
+            val now = nowMs()
+            val sessionStart = runCatching { sensorStore.loadSessionStart() }.getOrDefault(0L)
+            if (sessionStart != sensorAlertsSessionStart) {
+                if (sensorAlertsSessionStart != 0L) {
+                    sensorAlerts.onNewSensor()
+                    alertRaiser.newSensor()
+                }
+                sensorAlertsSessionStart = sessionStart
+            }
+            val sensorStored = runCatching { sensorStore.load() != null }.getOrDefault(false)
+            _attention.value = if (sensorStored) null else CgmAttention.NOT_PAIRED
+            sensorAlerts.onStaging(_stagingState.value, now)
+            val state = sensorAlerts.state(
+                running = true,
+                sensorStored = sensorStored,
+                expiresAtMs = DexcomOnePlusStaging.expiresAtMs(sessionStart, sensorSessionLengthMs(sensorStore)),
+                nowMs = now,
+                expiringLeadMs = DexcomOnePlusAlertRaiser.ENDING_SOON_LEAD_MS,
+            )
+            alertRaiser.update(
+                state = state,
+                sensorAnswered = sensorAlerts.sensorAnswered || !sensorStored,
+                preSoakReadyAtMs = sensorAlerts.secondSensorReadyAtMs,
+                preSoakStartedAtMs = if (stagingPresent) stagingStore.loadSessionStart() else 0L,
+                nowMs = now,
+            )
+        }
     }
 
     /** True while the [DexcomOnePlusWarmupBasalGuard] collector runs. For tests. */
@@ -432,42 +476,53 @@ class DexcomOnePlusPlugin @Inject constructor(
         }
     }
 
-
     /**
      * A fingerstick goes to the sensor while [DexcomOnePlusBooleanKey.SendCalibrationToSensor] is on,
-     * which is the default.
-     *
-     * When it is true the app must not also fit a software line on the same readings. The graph
-     * worker already does this: its `PrepareGraphDataRunner.smoothData` skips the software
-     * calibration while this returns true, and the master's calibration path sends the value here
-     * instead of storing a calibration entry.
+     * which is the default. AAPS's calibration plugin is then turned off: it must not fit a line on
+     * readings the sensor has already corrected. With the switch off that plugin may correct them.
      */
-    override fun calibratesInSensor(): Boolean =
-        preferences.get(DexcomOnePlusBooleanKey.SendCalibrationToSensor)
+    override val calibrationMode: CalibrationMode
+        get() = if (preferences.get(DexcomOnePlusBooleanKey.SendCalibrationToSensor)) CalibrationMode.SOURCE else CalibrationMode.AAPS
 
-    /** The switch above is the only thing that changes the answer, so the master tells its clients when it is flipped. */
-    override fun calibratesInSensorKeys(): List<NonPreferenceKey> =
-        listOf(DexcomOnePlusBooleanKey.SendCalibrationToSensor)
+    override val calibrationRangeMgdl: ClosedFloatingPointRange<Double> =
+        OnePlusCalibrateTx.MIN_GLUCOSE_MGDL.toDouble()..OnePlusCalibrateTx.MAX_GLUCOSE_MGDL.toDouble()
 
-    /** Why the sensor must not get [glucoseMgdl] now, already readable by the user, or null. */
-    override fun sensorCalibrationRefusal(glucoseMgdl: Int, bloodAtMs: Long): String? {
-        if (!calibratesInSensor()) return null
-        val refusal = OnePlusCalibrationGate.check(glucoseMgdl, bloodAtMs, nowMs(), warmupPhase, lastProductionReading)
-            ?: return null
+    override suspend fun calibrationRefusal(): String? =
+        refusalText(OnePlusCalibrationGate.checkSensor(nowMs(), warmupPhase, lastProductionReading))
+
+    /** A calibration the sensor took stays in it for the rest of its life, so the confirmation says so. */
+    override fun calibrationNote(): String = resources.gs(SourceStrings.dexcom_oneplus_calibration_note)
+
+    /**
+     * Gives the value to the driver, which sends it the next time the sensor is heard. What the sensor
+     * answers is on the status screen. Only to the sensor in use: a pre-soak sensor does not feed the
+     * loop, and a calibration it accepted would stay in it for the whole of its own life.
+     */
+    override suspend fun calibrate(bgMgdl: Double): String? {
+        // The sensor cannot forget a value, so the switch is checked here too
+        if (calibrationMode != CalibrationMode.SOURCE) return resources.gs(SourceStrings.dexcom_oneplus_calibration_not_sent)
+        val now = nowMs()
+        // Rounded, not cut: 2.2 mmol/L is 39.6 mg/dL and must not become 39
+        val value = bgMgdl.roundToInt()
+        // Checked again: time has passed since the user saw the confirmation
+        refusalText(OnePlusCalibrationGate.check(value, now, now, warmupPhase, lastProductionReading))?.let { return it }
+        if (!driver.offerCalibration(value, now)) return resources.gs(SourceStrings.dexcom_oneplus_calibration_not_sent)
+        // A BG check, as every source that takes calibrations stores one: it shows on the graph and in the treatments
+        persistenceLayer.insertCgmSourceData(
+            Sources.DexcomOnePlus, emptyList(), listOf(PersistenceLayer.Calibration(now, value.toDouble(), GlucoseUnit.MGDL)), null
+        )
+        return null
+    }
+
+    private fun refusalText(refusal: OnePlusCalibrationGate.Refusal?): String? {
+        if (refusal == null) return null
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_CALIBRATION: refused $refusal")
         return resources.gs(DexcomOnePlusCalibrationText.refusal(refusal))
     }
 
-    override fun calibrateSensor(glucoseMgdl: Int, bloodAtMs: Long): SensorCalibrationResult {
-        if (!calibratesInSensor()) return SensorCalibrationResult.NotSupported
-        // Checked again here: time has passed since the user saw the confirmation.
-        sensorCalibrationRefusal(glucoseMgdl, bloodAtMs)?.let { return SensorCalibrationResult.Refused(it) }
-        // Only the production driver: a pre-soak sensor is not the one feeding the loop, and a
-        // calibration it accepted would stay in it for the whole of its own life.
-        val queued = driver.offerCalibration(glucoseMgdl, bloodAtMs)
-        return if (queued) SensorCalibrationResult.Queued
-        else SensorCalibrationResult.Refused(resources.gs(SourceStrings.dexcom_oneplus_calibration_not_sent))
-    }
+    /** The whole session in hours, grace period included, or 0 while the sensor has not said it. */
+    override val sensorLifetimeHours: Int
+        get() = ((sensorSessionLengthMs(sensorStore) ?: 0L) / HOUR_MS).toInt()
 
     /** The Wear plugin is on. Without it nothing reaches a watch, so direct-to-watch is not offered. */
     private fun wearPluginEnabled(): Boolean =
@@ -494,31 +549,12 @@ class DexcomOnePlusPlugin @Inject constructor(
         icon = pluginDescription.icon,
     )
 
-    /**
-     * The sensor state for the CGM sensor alarms, see [DexcomOnePlusSensorAlerts]. Read by the central
-     * check on every pass. It only reads what the driver said; it changes nothing in the driver and
-     * nothing in the readings the loop receives.
-     */
-    override fun sensorAlertState(nowMs: Long, expiringLeadMs: Long): CgmSensorAlertState = sensorAlertsLock.withLock {
-        val sessionStart = runCatching { sensorStore.loadSessionStart() }.getOrDefault(0L)
-        if (sessionStart != sensorAlertsSessionStart) {
-            if (sensorAlertsSessionStart != 0L) sensorAlerts.onNewSensor()
-            sensorAlertsSessionStart = sessionStart
-        }
-        sensorAlerts.onStaging(_stagingState.value, nowMs)
-        sensorAlerts.state(
-            running = sensorAlertsRunning,
-            sensorStored = runCatching { sensorStore.load() != null }.getOrDefault(false),
-            expiresAtMs = DexcomOnePlusStaging.expiresAtMs(sessionStart, sensorSessionLengthMs(sensorStore)),
-            nowMs = nowMs,
-            expiringLeadMs = expiringLeadMs,
-        )
-    }
-
     override suspend fun onStart() {
         super.onStart()
-        sensorAlertsRunning = true
-        sensorAlertsLock.withLock { sensorAlerts.onStart(nowMs()) }
+        sensorAlertsLock.withLock {
+            sensorAlertsRunning = true
+            sensorAlerts.onStart(nowMs())
+        }
         workScopeLock.withLock { stopped = false }
         ioScope()
         syncDriverFromPrefs()
@@ -597,7 +633,10 @@ class DexcomOnePlusPlugin @Inject constructor(
     }
 
     override suspend fun onStop() {
-        sensorAlertsRunning = false
+        sensorAlertsLock.withLock {
+            sensorAlertsRunning = false
+            stopStep("alerts") { alertRaiser.stop() }
+        }
         // First: from here on no new work may start, also not from a callback that arrives while
         // the drivers below are shutting down.
         workScopeLock.withLock { stopped = true }
@@ -672,6 +711,7 @@ class DexcomOnePlusPlugin @Inject constructor(
             sensorReportsStart = true
             adoptSensorReportedStart(it)
         }
+        refreshAlerts()
     }
 
     /** One sensor start check at a time: a reading arrives every 5 minutes, two must not both write. */
@@ -1364,6 +1404,7 @@ class DexcomOnePlusPlugin @Inject constructor(
         // Cancelling the only pre-soak on a phone with no production sensor must give the privilege
         // back, otherwise the notification would stay for ever.
         refreshSessionService()
+        refreshAlerts()
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_STAGING: cancelled")
     }
 
@@ -1714,10 +1755,7 @@ class DexcomOnePlusPlugin @Inject constructor(
                     lastAutoPromoteTryMs = nowMs()
                 } else {
                     // Any other result means the swap happened, also when a follow-up step failed.
-                    notificationManager.post(
-                        NotificationId.CGM_STAGING_AUTO_PROMOTED,
-                        resources.gs(SourceStrings.staging_auto_promote_done, resources.gs(CoreUiStrings.units_format_hours, delayHours)),
-                    )
+                    sensorAlertsLock.withLock { if (sensorAlertsRunning) alertRaiser.switchedByItself(delayHours, nowMs()) }
                 }
             } finally {
                 autoPromoteLock.withLock { autoPromoteInFlight = false }
@@ -1746,6 +1784,9 @@ class DexcomOnePlusPlugin @Inject constructor(
         val startMs = sensorStore.loadSessionStart()
         _lifecycle.value =
             DexcomOnePlusStaging.computeLifecycle(startMs, nowMs(), sensorSessionLengthMs(sensorStore))
+        // The sensor age limits follow it on every phone. Written only when it changes: it syncs out.
+        val lifetimeHours = sensorLifetimeHours
+        if (lifetimeHours > 0 && preferences.get(IntNonKey.SensorLifetimeHours) != lifetimeHours) preferences.put(IntNonKey.SensorLifetimeHours, lifetimeHours)
         if (startMs > 0L) ioScope()?.launch { healMissingSensorChange(startMs) }
     }
 
@@ -1835,7 +1876,9 @@ class DexcomOnePlusPlugin @Inject constructor(
 
     companion object {
 
-        /** How often [feed] is checked while the plugin runs. */
+        private const val HOUR_MS = 60L * 60L * 1000L
+
+        /** How often [feed] is checked while the plugin runs, and the alerts with it. */
         private const val FEED_CHECK_MS = 60_000L
 
         /**

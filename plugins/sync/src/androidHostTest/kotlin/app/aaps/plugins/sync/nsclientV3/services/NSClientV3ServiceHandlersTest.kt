@@ -1,14 +1,12 @@
 package app.aaps.plugins.sync.nsclientV3.services
 
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
-import app.aaps.core.keys.BooleanKey
-import app.aaps.core.keys.LongComposedKey
 import app.aaps.core.nssdk.interfaces.RunningConfiguration
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.SettingsIdentifiers
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.MasterDocVerifier
@@ -81,7 +79,6 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
             // against the one implementation that replaced it.
             it.nsFrameHandler = NsFrameHandler(
                 aapsLogger = aapsLogger,
-                preferences = preferences,
                 config = config,
                 nsClientV3Plugin = { nsClientV3Plugin },
                 nsIncomingDataProcessor = { nsIncomingDataProcessor },
@@ -90,11 +87,10 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
                 clientKeyExchange = { mock() },
                 masterDocVerifier = { masterDocVerifier },
                 storeDataForDb = storeDataForDb,
-                notificationManager = notificationManager,
                 nsClientRepository = NSClientRepositoryImpl(rxBus, aapsLogger),
                 nsDeviceStatusHandler = nsDeviceStatusHandler,
-                dateUtil = dateUtil,
-                appScope = CoroutineScope(Dispatchers.Unconfined)
+                appScope = CoroutineScope(Dispatchers.Unconfined),
+                nsWorkCounter = NsWorkCounter()
             )
         }
     }
@@ -113,7 +109,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("entries", sgvDoc()))
 
         verify(nsIncomingDataProcessor).processSgvs(any(), eq(false), eq(false))
-        verify(storeDataForDb).requestStoreGlucoseValues()
+        verify(storeDataForDb).storeGlucoseValuesToDb()
     }
 
     @Test
@@ -122,7 +118,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("treatments", doc))
 
-        verify(storeDataForDb).requestStoreTreatments(fullSync = false)
+        verify(storeDataForDb).storeTreatmentsToDb(fullSync = false)
     }
 
     @Test
@@ -163,7 +159,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
     fun `a treatment that cannot be decoded is dropped, not thrown`() = runTest {
         sut.onDataCreateUpdate(envelope("treatments", """{"identifier":"t1","srvModified":1000,"date":{"x":1},"eventType":"Note"}"""))
 
-        verify(storeDataForDb, never()).requestStoreTreatments(any())
+        verify(storeDataForDb, never()).storeTreatmentsToDb(any())
     }
 
     /**
@@ -295,7 +291,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"treatments","identifier":"t1"}""")
 
         verify(storeDataForDb).addToDeleteTreatment("t1")
-        verify(storeDataForDb).requestUpdateDeletedTreatments()
+        verify(storeDataForDb).updateDeletedTreatmentsInDb()
     }
 
     @Test
@@ -306,7 +302,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"entries","identifier":"e1"}""")
 
         verify(storeDataForDb).addToDeleteGlucoseValue("e1")
-        verify(storeDataForDb).requestUpdateDeletedGlucoseValues()
+        verify(storeDataForDb).updateDeletedGlucoseValuesInDb()
     }
 
     /** A document with no collection name matches no branch. It must not delete anything. */
@@ -317,52 +313,5 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         assertThat(mockingDetails(storeDataForDb).invocations).isEmpty()
     }
 
-    // ------------------------------------------------------------------------- alarms
 
-    @Test
-    fun `alarm is ignored when alarm notifications are switched off`() = runTest {
-        whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(false)
-
-        sut.onAlarm("""{"level":1,"title":"Warning HIGH","message":"m"}""")
-
-        assertThat(mockingDetails(notificationManager).invocations).isEmpty()
-    }
-
-    @Test
-    fun `alarm is shown when notifications are on and it is not snoozed`() = runTest {
-        whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(true)
-        whenever(preferences.get(eq(LongComposedKey.NotificationSnoozedTo), any())).thenReturn(0L)
-
-        sut.onAlarm("""{"level":1,"title":"Warning HIGH","message":"m"}""")
-
-        assertThat(mockingDetails(notificationManager).invocations).isNotEmpty()
-    }
-
-    @Test
-    fun `alarm is suppressed while its snooze is still running`() = runTest {
-        whenever(preferences.get(BooleanKey.NsClientNotificationsFromAlarms)).thenReturn(true)
-        whenever(preferences.get(eq(LongComposedKey.NotificationSnoozedTo), any()))
-            .thenReturn(System.currentTimeMillis() + 60_000L)
-
-        sut.onAlarm("""{"level":1,"title":"Warning HIGH","message":"m"}""")
-
-        assertThat(mockingDetails(notificationManager).invocations).isEmpty()
-    }
-
-    @Test
-    fun `announcement is ignored when announcement notifications are switched off`() = runTest {
-        whenever(preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements)).thenReturn(false)
-
-        sut.onAnnouncement("""{"level":0,"title":"Announcement","message":"m"}""")
-
-        assertThat(mockingDetails(notificationManager).invocations).isEmpty()
-    }
-
-    @Test
-    fun `clear alarm dismisses both the alarm and the urgent alarm`() = runTest {
-        sut.onClearAlarm("""{"clear":true,"title":"All Clear","message":"m"}""")
-
-        verify(notificationManager).dismiss(NotificationId.NS_ALARM)
-        verify(notificationManager).dismiss(NotificationId.NS_URGENT_ALARM)
-    }
 }

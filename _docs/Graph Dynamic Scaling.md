@@ -229,11 +229,12 @@ The BG graph shows what AAPS 3 showed under the curve, so no graph below BG is n
 - **SMBs** are small triangles standing on the bottom edge, as on the zero line of the old IOB
   graph, sized against the largest SMB, with no label. On the curve, one every few minutes hid the
   readings.
-- **COB failover** is a row of small dots in the carbs colour along the bottom of the treatment
-  belt, one row per stretch (`cobFailoverStretches`). On the bottom edge of BG it covered the SMBs.
-  The dots keep the same space on the screen at every zoom (`cobFailoverDotXs`): one dot per
-  failover point ran together into a line when zoomed out. A solid bar was not clear at first sight,
-  dots are what the COB graph used for years.
+- **COB failover** is not on BG or the belt. It is dots on the COB line of the COB graph, as for
+  years: one dot per calculation step in which carbs absorption fell back to the minimum rate. On
+  the bottom edge of BG it covered the SMBs, and on the belt it said something about the COB value,
+  not about a treatment. The COB graph is optional, so the COB value in the overview header says
+  "slow absorption" under the number when absorption was slow for more than a quarter of the last
+  hour, the same rule as the warning of the bolus wizard.
 
 The default BG height is 200 dp (`DEFAULT_BG_GRAPH_HEIGHT_DP`), because the axis from 0 needs the
 room. The stored graph config has a version: version 2 moved a BG height still at the old default

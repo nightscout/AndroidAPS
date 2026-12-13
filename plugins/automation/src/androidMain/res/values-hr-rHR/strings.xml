@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scene</string>
     <string name="action_run_scene">Pokreni scenu</string>
     <string name="action_run_scene_short">Pokreni scenu: %1$s</string>
+    <string name="action_stop_scene">Zaustavi scenu</string>
+    <string name="action_stop_scene_short">Zaustavi scenu: %1$s</string>
+    <string name="action_scene_not_running">Scena nije aktivna</string>
+    <string name="precondition_scene_running_name">Scena je aktivna</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scena %1$s je aktivna</string>
     <string name="action_enable_scene">Omogući scenu</string>
     <string name="action_enable_scene_short">Omogući scenu: %1$s</string>
     <string name="action_disable_scene">Onemogući scenu</string>

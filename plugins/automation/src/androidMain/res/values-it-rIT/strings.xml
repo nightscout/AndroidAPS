@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scene</string>
     <string name="action_run_scene">Esegui scena</string>
     <string name="action_run_scene_short">Esegui scena: %1$s</string>
+    <string name="action_stop_scene">Ferma scena</string>
+    <string name="action_stop_scene_short">Ferma scena: %1$s</string>
+    <string name="action_scene_not_running">La scena non è in esecuzione</string>
+    <string name="precondition_scene_running_name">Scena in esecuzione</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">La scena %1$s è in esecuzione</string>
     <string name="action_enable_scene">Abilita scena</string>
     <string name="action_enable_scene_short">Abilita scena: %1$s</string>
     <string name="action_disable_scene">Disabilita scena</string>

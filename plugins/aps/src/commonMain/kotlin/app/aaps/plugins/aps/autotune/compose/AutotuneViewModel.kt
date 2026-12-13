@@ -3,6 +3,7 @@ package app.aaps.plugins.aps.autotune.compose
 import androidx.compose.runtime.Immutable
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.format.NumberFormat
+import app.aaps.core.data.format.roundHalfUpAsText
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.time.SystemTimeZone
@@ -318,6 +319,11 @@ class AutotuneViewModel(
                 uel.log(action = Action.STORE_PROFILE, source = Sources.Autotune, value = ValueWithUnit.SimpleString(tunedP.profileName))
                 val now = dateUtil.now()
                 scope.launch {
+                    // A running scene owns the profile until it ends: the tuned profile is stored, not switched to
+                    autotunePlugin.sceneRefusal()?.let { reason ->
+                        rxBus.send(EventShowDialog.Ok(title = rh.gs(CoreUiStrings.autotune), message = reason))
+                        return@launch
+                    }
                     // Autotune tunes basal/IC/ISF, never the insulin, so the switch keeps whatever is in force.
                     // With nothing in force there is nothing to keep — tell the user instead of substituting.
                     val iCfg = profileFunction.getRunningOrRequestedICfg() ?: run {

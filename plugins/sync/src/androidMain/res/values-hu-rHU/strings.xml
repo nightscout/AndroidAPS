@@ -51,6 +51,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Ennek a telefonnak a Nightscout-tokenje nem admin token, ezért nem tud tokent készíteni a kliensnek. Használjon itt admin tokent, vagy adja hozzá a klienst PIN-nel.</string>
     <string name="authorized_clients_token_problem_name_taken">A Nightscoutban már van ilyen nevű token más jogokkal. Válasszon másik nevet.</string>
     <string name="authorized_clients_token_problem_name_in_use">Már van ilyen nevű kliens a listában. Válasszon másik nevet, vagy előbb távolítsa el azt a klienst.</string>
+    <string name="authorized_clients_secret_not_stored">Ez a telefon nem tudta tárolni a párosítási titkos kulcsot, ezért a kliens nem lett hozzáadva. A hozzá tartozó PIN vagy QR-kód nem működne. A részletek az AAPS-naplóban találhatók.</string>
     <string name="authorized_clients_token_problem_failed">A Nightscout nem listázta az új tokent, ezért el lett távolítva. Semmi sem maradt vissza. Próbálja újra.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">A Nightscout nem listázta az új tokent, és nem sikerült eltávolítani. Törölje ezt a tokent a Nightscoutban: %1$s, majd próbálja újra.</string>
     <string name="authorized_clients_tokens_header">Csak Nightscout olvasása</string>

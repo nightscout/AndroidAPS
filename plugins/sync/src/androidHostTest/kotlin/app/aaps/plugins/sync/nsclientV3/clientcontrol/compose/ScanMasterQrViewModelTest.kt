@@ -4,7 +4,6 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientSetupCode
@@ -118,7 +117,6 @@ internal class ScanMasterQrViewModelTest {
 
         verify(preferences).put(StringKey.NsClientUrl, "https://ns.example")
         verify(preferences).put(StringKey.NsClientAccessToken, "aapstablet-0123456789abcdef")
-        verify(preferences).put(BooleanKey.NsClient3UseWs, true)
         verify(pairingRepository, never()).pair(any(), any())
         assertThat(sut.state.value).isEqualTo(ScanMasterQrViewModel.UiState.Done(paired = false))
     }
@@ -205,7 +203,6 @@ internal class ScanMasterQrViewModelTest {
         val order = inOrder(preferences, configBuilder)
         order.verify(preferences).put(StringKey.NsClientUrl, "https://ns.example")
         order.verify(preferences).put(StringKey.NsClientAccessToken, "aapstablet-0123456789abcdef")
-        order.verify(preferences).put(BooleanKey.NsClient3UseWs, true)
         order.verify(configBuilder).performPluginSwitch(nsClientV3Plugin, true, PluginType.SYNC)
     }
 }

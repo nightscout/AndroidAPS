@@ -9,8 +9,11 @@ import app.aaps.core.ui.CoreUiStrings
  * One line per change that ending this scene will undo, for the "End scene" confirmation.
  * Used by both places that can end a scene (the overview banner and the Scenes screen), so they
  * tell the user the same thing. CarePortal entries are not undone; that gets one closing line.
+ *
+ * After the scene, SMB follows the "Enable SMB" checkbox again, [smbInSettings]. A line only when
+ * that differs from what the scene set.
  */
-internal fun ActiveSceneState.revertSummaries(rh: TextResolver): List<String> {
+internal fun ActiveSceneState.revertSummaries(rh: TextResolver, smbInSettings: Boolean): List<String> {
     val summaries = mutableListOf<String>()
     var hasCarePortal = false
 
@@ -20,11 +23,10 @@ internal fun ActiveSceneState.revertSummaries(rh: TextResolver): List<String> {
             is SceneAction.ProfileSwitch   -> summaries.add(rh.gs(CoreUiStrings.scene_revert_profile))
 
             is SceneAction.SmbToggle       -> {
-                val wasEnabled = priorSmb ?: true
-                summaries.add(
-                    if (wasEnabled) rh.gs(CoreUiStrings.scene_revert_smb_on)
-                    else rh.gs(CoreUiStrings.scene_revert_smb_off)
-                )
+                // A scene of an older version wrote the checkbox and puts its value from before back
+                val after = priorSmb ?: smbInSettings
+                if (after != action.enabled)
+                    summaries.add(if (after) rh.gs(CoreUiStrings.scene_revert_smb_on) else rh.gs(CoreUiStrings.scene_revert_smb_off))
             }
 
             is SceneAction.LoopModeChange  -> summaries.add(rh.gs(CoreUiStrings.scene_revert_loop_mode))

@@ -5,7 +5,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.model.GlucoseUnit
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.automation.Automation
@@ -636,24 +635,36 @@ class AutomationRuntime(
             val actions = event.actions
             for (action in actions) {
                 action.title = event.title
+                // The rule may have started because an earlier action ends what this one needs ended, see
+                // getPreconditions(). Whether it did is the state now: if that action failed, stop here.
+                val notTrue = action.precondition(emptyList())?.takeIf { !it.shouldRun() }
+                if (notTrue != null) {
+                    log(event, action, success = false, rh.gs(AutomationStrings.precondition_not_true_now, notTrue.friendlyDescription()), "Stopped")
+                    break
+                }
                 val result = action.doAction()
-                val entry = rh.styledString(
-                    AutomationStrings.automation_log_entry,
-                    StyledArg(dateUtil.timeString(dateUtil.now())),
-                    StyledArg(if (result.success) "☺" else "▼"),
-                    StyledArg(event.title, SpanStyle(fontWeight = FontWeight.Bold)),
-                    StyledArg(action.shortDescription()),
-                    StyledArg(result.comment)
-                )
-                executionLog.add(entry)
-                aapsLogger.debug(LTag.AUTOMATION, "Executed: ${entry.text}")
-                rxBus.send(EventAutomationUpdateGui())
+                log(event, action, result.success, result.comment, "Executed")
             }
             event.lastRun = dateUtil.now()
             if (event.autoRemove) remove(event)
             return true
         }
         return false
+    }
+
+    /** One line in the automation log for [action] of [event]. [what] goes to the debug log only. */
+    private fun log(event: AutomationEventObject, action: Action, success: Boolean, comment: String, what: String) {
+        val entry = rh.styledString(
+            AutomationStrings.automation_log_entry,
+            StyledArg(dateUtil.timeString(dateUtil.now())),
+            StyledArg(if (success) "☺" else "▼"),
+            StyledArg(event.title, SpanStyle(fontWeight = FontWeight.Bold)),
+            StyledArg(action.shortDescription()),
+            StyledArg(comment)
+        )
+        executionLog.add(entry)
+        aapsLogger.debug(LTag.AUTOMATION, "$what: ${entry.text}")
+        rxBus.send(EventAutomationUpdateGui())
     }
 
     fun add(event: AutomationEventObject) {
@@ -778,8 +789,7 @@ class AutomationRuntime(
         if (pump.pumpDescription.isBatteryReplaceable || pump.isBatteryChangeLoggingEnabled()) {
             triggers.add(TriggerPumpBatteryAge(triggerDeps))
         }
-        val erosBatteryLinkAvailable = pump.model() == PumpType.OMNIPOD_EROS && pump.isUseRileyLinkBatteryLevel()
-        if (pump.model().supportBatteryLevel || erosBatteryLinkAvailable) {
+        if (pump.reportsBatteryLevel()) {
             triggers.add(TriggerPumpBatteryLevel(triggerDeps))
         }
 

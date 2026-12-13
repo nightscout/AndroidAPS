@@ -79,7 +79,7 @@ class DexcomOnePlusSensorAgeRepairTest : TestBase() {
         whenever(persistenceLayer.getTherapyEventDataFromToTime(any(), any())).thenReturn(emptyList())
         plugin = DexcomOnePlusPlugin(
             rh, aapsLogger, preferences, config, notificationManager, DexcomOnePlusAndroidHost(context) { error("the log is not read here") }, persistenceLayer,
-            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus,
+            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>(),
         )
         DexcomOnePlusIngest.reset()
     }

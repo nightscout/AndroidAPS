@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
@@ -44,14 +45,24 @@ class ActionStartTempTarget(
     private val dateUtil: DateUtil,
     private val profileUtil: ProfileUtil,
     // Only to build the Trigger precondition below.
-    private val triggerDeps: TriggerDeps
+    private val triggerDeps: TriggerDeps,
+    private val sceneApi: SceneAutomationApi
 ) : Action(aapsLogger, rh, pumpEnactResultProvider) {
 
 
     var value = InputTempTarget(profileFunction)
     var duration = InputDuration(30, InputDuration.TimeUnit.MINUTES)
 
-    override var precondition: Trigger? = TriggerTempTarget(triggerDeps, ComparatorExists.Compare.NOT_EXISTS)
+    /**
+     * No temp target may run, unless an earlier action of the rule stops it. And no scene: a running scene owns the
+     * temp target until it ends.
+     */
+    override fun precondition(preceding: List<Action>): Trigger? =
+        allOf(
+            triggerDeps,
+            if (tempTargetEndedBefore(preceding)) null else TriggerTempTarget(triggerDeps, ComparatorExists.Compare.NOT_EXISTS),
+            noSceneRunning(preceding, triggerDeps, sceneApi)
+        )
 
     override fun friendlyName(): TextRef = AutomationStrings.starttemptarget
     override fun shortDescription(): String =

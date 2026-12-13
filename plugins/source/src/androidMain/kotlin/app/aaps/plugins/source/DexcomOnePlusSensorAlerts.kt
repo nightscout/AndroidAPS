@@ -1,15 +1,12 @@
 package app.aaps.plugins.source
 
-import app.aaps.core.interfaces.source.CgmSensorAlertRules
-import app.aaps.core.interfaces.source.CgmSensorAlertState
-import app.aaps.core.interfaces.source.CgmSensorFailure
 import app.aaps.core.interfaces.source.StagingState
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationState
 
 /**
- * What the ONE+ / G7 driver says, turned into the generic sensor alarm state
- * ([app.aaps.core.interfaces.source.CgmSensorAlertProvider]).
+ * What the ONE+ / G7 driver says, turned into the state of the sensor for its alerts
+ * ([CgmSensorAlertState], raised by [DexcomOnePlusAlertRaiser]).
  *
  * The plugin hands every driver event to it ([onWarmup], [onReading], [onStaging]); the times of the
  * changes are kept here, so the state names its episode with a time that does not move (the start of
@@ -43,7 +40,14 @@ internal class DexcomOnePlusSensorAlerts {
     private var sensorExplainsSilence = false
     private var warmupDoneAtMs: Long? = null
     private var lastReadingAtMs: Long? = null
-    private var secondSensorReadyAtMs: Long? = null
+
+    /** The pre-soak sensor is ready since then, null when there is none or it is not ready. */
+    var secondSensorReadyAtMs: Long? = null
+        private set
+
+    /** The sensor in use has said something since [onStart]: a state of its own, or a reading. */
+    var sensorAnswered = false
+        private set
     private var lastWatchReadingAtMs: Long? = null
     private var watchOnlySinceMs: Long? = null
 
@@ -53,6 +57,7 @@ internal class DexcomOnePlusSensorAlerts {
     /** The plugin started: until the first reading, [feed] says so instead of "no recent glucose". */
     fun onStart(nowMs: Long) {
         startedAtMs = nowMs
+        sensorAnswered = false
     }
 
     /** The last WARMING was a sensor issue, not a warm-up, so READY after it is no "warm-up done". */
@@ -69,6 +74,7 @@ internal class DexcomOnePlusSensorAlerts {
         val kept = if (named == null) state.sensorStateCode?.let { OnePlusCalibrationState.parse(it) } else null
         val calibration = named ?: kept
         val linkPhase = state.phase in LINK_PHASES
+        if (calibration != null || state.phase in SENSOR_PHASES) sensorAnswered = true
         failure = null
         endedBySensor = false
         if (state.phase == OnePlusWarmupState.Phase.FAILED || linkPhase) {
@@ -93,6 +99,7 @@ internal class DexcomOnePlusSensorAlerts {
     /** A usable reading of the production sensor arrived, taken at [timestampMs]. */
     fun onReading(timestampMs: Long) {
         if (timestampMs > (lastReadingAtMs ?: Long.MIN_VALUE)) lastReadingAtMs = timestampMs
+        sensorAnswered = true
         issueSinceMs = null
         sensorExplainsSilence = false
     }
@@ -177,7 +184,6 @@ internal class DexcomOnePlusSensorAlerts {
             lastReadingAtMs = lastReading,
             readingExpected = phase !in SILENCE_EXPECTED && !sensorExplainsSilence,
             issueSinceMs = issueSinceMs,
-            secondSensorReadyAtMs = secondSensorReadyAtMs,
             warmupDoneAtMs = warmupDoneAtMs,
             expiringLeadMs = expiringLeadMs,
             nowMs = nowMs,
@@ -188,6 +194,9 @@ internal class DexcomOnePlusSensorAlerts {
 
         /** Phases in which no reading comes on purpose, so silence is not a lost signal. */
         private val SILENCE_EXPECTED = setOf(OnePlusWarmupState.Phase.WARMING, OnePlusWarmupState.Phase.PAIRING)
+
+        /** Phases that end what was known before: the sensor answered, or the driver gave up. */
+        private val SENSOR_PHASES = setOf(OnePlusWarmupState.Phase.WARMING, OnePlusWarmupState.Phase.READY, OnePlusWarmupState.Phase.FAILED)
 
         /** Phases in which the phone works on the link, and the sensor says nothing new. */
         private val LINK_PHASES = setOf(

@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">תרחישים</string>
     <string name="action_run_scene">הרצת תרחיש</string>
     <string name="action_run_scene_short">הרצת תרחיש: %1$s</string>
+    <string name="action_stop_scene">עצירת תרחיש</string>
+    <string name="action_stop_scene_short">עצירת תרחיש: %1$s</string>
+    <string name="action_scene_not_running">התרחיש אינו פועל</string>
+    <string name="precondition_scene_running_name">תרחיש פועל</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">התרחיש %1$s פועל</string>
     <string name="action_enable_scene">הפעלת תרחיש</string>
     <string name="action_enable_scene_short">הפעלת תרחיש: %1$s</string>
     <string name="action_disable_scene">השבתת תרחיש</string>

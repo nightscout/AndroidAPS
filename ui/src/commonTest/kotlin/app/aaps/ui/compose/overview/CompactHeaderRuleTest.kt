@@ -22,19 +22,19 @@ class CompactHeaderRuleTest {
     private val insets = runningModeRingVisibleStart(126.dp) + runningModeRingVisibleEnd(126.dp)
 
     @Test
-    fun bgIs153DpWideOf141AreSeen() {
-        // 19 dp for the arrow on the left, 8 dp for the trend arrow on the right
-        assertEquals(153f, bg.value, 0.01f)
-        // The arrow starts 4 dp in, the circle ends 8 dp before the right
-        assertEquals(4f, runningModeRingVisibleStart(126.dp).value, 0.01f)
+    fun bgIs142DpWideOf126AreSeen() {
+        // 8 dp on each side for the trend's point: the running-mode arrow is in the BG ring, SMB inside the square
+        assertEquals(142f, bg.value, 0.01f)
+        // The circle starts 8 dp in and ends 8 dp before the right
+        assertEquals(8f, runningModeRingVisibleStart(126.dp).value, 0.01f)
         assertEquals(8f, runningModeRingVisibleEnd(126.dp).value, 0.01f)
     }
 
     @Test
     fun theValuesGetWhatIsLeftAfterBgAndTheGaps() {
-        // 360 - 153 + 12 - (4 + 8 + 8) = 199 dp for the values
-        assertFalse(isCompactHeader(360.dp, bg, insets, valuesWidth = 199.dp))
-        assertTrue(isCompactHeader(360.dp, bg, insets, valuesWidth = 200.dp))
+        // 360 - 142 + 16 - (4 + 8 + 8) = 214 dp for the values
+        assertFalse(isCompactHeader(360.dp, bg, insets, valuesWidth = 214.dp))
+        assertTrue(isCompactHeader(360.dp, bg, insets, valuesWidth = 215.dp))
     }
 
     @Test

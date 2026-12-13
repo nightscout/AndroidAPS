@@ -3,7 +3,6 @@ package app.aaps.wear.watchdirect
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.interfaces.alerts.CgmAlarmType
 import app.aaps.core.interfaces.rx.weardata.EventData
 import java.util.Locale
 import kotlin.math.abs
@@ -166,20 +165,6 @@ object WatchDirectReadings {
         val own = replaced.filter { it.fromSensor }
         return if (own.isEmpty()) fromPhone else mergeIntoGraph(fromPhone, own)
     }
-
-    /** The id the phone sends with its signal loss alarm. */
-    val SIGNAL_LOSS_ALARM_ID = CgmAlarmType.SIGNAL_LOSS.id
-
-    /** A reading of the watch's own is fresh for two reading intervals and a minute of margin. */
-    const val OWN_READING_FRESH_MS = 11 * 60_000L
-
-    /**
-     * True when the phone's signal loss alarm ([alarmId]) arrives while this watch reads the sensor
-     * itself: the value on the face ([shown]) is the watch's own and fresh. Only with direct to
-     * watch can the shown value be the watch's own, so nothing changes without it.
-     */
-    fun phoneLostSignalWhileWatchReads(alarmId: String, shown: EventData.SingleBg, now: Long): Boolean =
-        alarmId == SIGNAL_LOSS_ALARM_ID && shown.fromSensor && now - shown.timeStamp in 0..OWN_READING_FRESH_MS
 
     /**
      * The time the phone counts as last heard, after a reading from it with the time [readingAt].

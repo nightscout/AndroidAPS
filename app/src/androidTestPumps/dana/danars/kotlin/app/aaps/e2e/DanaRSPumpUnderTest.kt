@@ -14,7 +14,6 @@ import app.aaps.pump.danars.compose.DanaRSOverviewViewModel
 import app.aaps.pump.danars.compose.DanaRSPairWizardViewModel
 import app.aaps.pump.danars.compose.WizardStep
 import app.aaps.pump.danars.di.DanaRSAccessors
-import app.aaps.pump.danars.emulator.EmulatorBleTransport
 import app.aaps.pump.danars.emulator.PumpEmulator
 
 /**
@@ -32,8 +31,7 @@ class DanaRSPumpUnderTest : PumpUnderTest {
 
     private val accessors get() = testGraphs.rootGraph as DanaRSAccessors
 
-    override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.bleTransport as? EmulatorBleTransport) { "The Dana RS emulator is not active" }
+    override fun control(): PumpEmulatorControl = checkNotNull(accessors.emulatedDanaRs) { "The Dana RS emulator is not active" }
 
     /** The status read after the pairing needs the driver's service, which Android binds a moment after the plugin start. */
     override fun awaitStarted(scenario: PumpScenario) {
