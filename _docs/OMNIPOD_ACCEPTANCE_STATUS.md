@@ -653,11 +653,14 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   alerts of the pod, not this one. Seen: raised at 17:18 with a faulted Dash pod; after the last faulted pod was
   deactivated (18:29) the user switched to the virtual pump. The virtual pump always says its profile is set, so no
   write came, and the alarm rang again after each silence (18:34, 19:04, and its alarm screen three times at 19:05),
-  still with the text "Pod is in an incorrect state". At 19:06 the pump was switched to Omnipod 5 with no pod; the
-  alarm was silenced then, so whether it ends there is not seen yet. A user
+  still with the text "Pod is in an incorrect state". At 19:06 the pump was switched to Omnipod 5. A new pod
+  activated at 19:11 did not end it either: the driver sets the basal itself while it activates the pod, not through
+  the queue, so no profile write "worked". It ended only at 19:14, when the user made a profile switch to 100 % and
+  the queue wrote it ("Basal profile in pump updated"). A user
   who changes the pod and does not start a new one at once, or goes to another pump, keeps getting a CRITICAL alarm
   about a profile. Not changed yet. Two places a fix could go: the driver (answer yes in `isThisProfileSet` for a pod
-  that has a fault, so the alarm is not raised), and the core (end the alert when the active pump changes).
+  that has a fault, so the alarm is not raised), and the core (end the alert when the active pump changes or a new
+  pod is activated).
 - **Equil and Carelevo user entries show the source "Unknown"** (found 2026-12-11, while fixing the same fault for
   Dash and Omnipod 5 in olorinmaia/AndroidAPS#6). `PumpType.EQUIL` has `source = Source.EQuil` and
   `PumpType.CAREMEDI_CARELEVO` has `source = Source.Carelevo`, but `PumpType.Source.toUeSource()`
