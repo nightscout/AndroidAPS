@@ -119,6 +119,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     private lateinit var state: O5PodStateManager
     private lateinit var plugin: O5PumpPlugin
     private val alerts = RecordingAlerts()
+    private val bolusClock = TestO5BolusClock()
 
     @BeforeEach
     fun setup() {
@@ -156,7 +157,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     private fun newPlugin() = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, ble, state, history, sync,
             notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase,
-            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger)
+            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), bolusClock
         )
 
     private fun status(sequence: Int, delivery: DeliveryStatus, remaining: Int = 0, alerts: Int = 0): DefaultStatusResponse {
@@ -353,8 +354,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     private fun useBolusClock(): TestTimeSource = TestTimeSource().also { clock ->
-        plugin.bolusTimeSource = clock
-        plugin.bolusSleep = { clock += it.milliseconds }
+        bolusClock.timeSource = clock
+        bolusClock.onSleep = { clock += it.milliseconds }
     }
 
     private fun stubBolusDelivery(beforeSend: () -> Unit = {}, onStatus: () -> Unit = {}) {
@@ -390,7 +391,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         val start = clock.markNow()
         val frames = mutableListOf<Pair<Long, Double>>()
         var confirmationAt = 0L
-        plugin.bolusSleep = { clock += (it + 125L).milliseconds }
+        bolusClock.onSleep = { clock += (it + 125L).milliseconds }
         whenever(progress.updateProgress(any<PumpInsulin>())).thenAnswer {
             frames += start.elapsedNow().inWholeMilliseconds to it.getArgument<PumpInsulin>(0).cU
             clock += 75.milliseconds
@@ -465,7 +466,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     fun `cancellation stops the estimate and confirms the partial delivery`() = runBlocking<Unit> {
         val clock = useBolusClock()
         val start = clock.markNow()
-        plugin.bolusSleep = {
+        bolusClock.onSleep = {
             clock += it.milliseconds
             if (start.elapsedNow() >= 10.seconds) plugin.stopBolusDelivering()
         }
