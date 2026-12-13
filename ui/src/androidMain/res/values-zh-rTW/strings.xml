@@ -181,6 +181,9 @@ Check the active state.</string>
     <string name="a11y_add_new_insulin">新增胰島素</string>
     <string name="a11y_delete_current_insulin">刪除目前的胰島素</string>
     <string name="load_peak_from">載入峰值來源</string>
+    <string name="load_target_from">從以下項目載入目標</string>
+    <string name="status_lights_settings">狀態指示燈設定</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">無法刪除最後一個胰島素</string>
     <string name="cannot_delete_active_insulin">無法刪除目前使用中的胰島素</string>
     <string name="reuse_profile_pct_hours">重新使用 %1$d%% %2$d小時</string>
