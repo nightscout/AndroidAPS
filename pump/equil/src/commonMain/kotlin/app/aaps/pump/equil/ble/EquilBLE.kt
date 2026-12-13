@@ -350,7 +350,7 @@ class EquilBLE(
             aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== ${baseCmd?.isEnd}====")
             baseCmd?.let { baseCmd ->
                 equilResponse = baseCmd.getNextEquilResponse()
-                aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== $baseCmd===${equilResponse?.send?.joinToString { Utils.bytesToHex(it) }}")
+                aapsLogger.debug(LTag.PUMPBTCOMM, "nextCmd===== $baseCmd===${equilResponse?.send?.joinToString { forLog(it) }}")
                 if ((equilResponse?.send?.size ?: 0) == 0) {
                     aapsLogger.debug(LTag.PUMPBTCOMM, "equilResponse is null")
                     return
@@ -511,7 +511,7 @@ class EquilBLE(
                 if (diff < EquilConst.EQUIL_CMD_TIME_OUT) {
                     if (indexData < equilResponse.send.size) {
                         val data = equilResponse.send[indexData]
-                        aapsLogger.debug(LTag.PUMPBTCOMM, "write: ${Utils.bytesToHex(data)}")
+                        aapsLogger.debug(LTag.PUMPBTCOMM, "write: ${forLog(data)}")
                         send(data)
                         indexData++
                     } else { // no more data to send
@@ -521,11 +521,15 @@ class EquilBLE(
         }
     }
 
+    /** A packet as hex for the log, or only its size when the command carries the keys of the pump. */
+    private fun forLog(packet: ByteArray): String =
+        if (baseCmd?.carriesKeys == true) "${packet.size} bytes, not logged: they carry the keys of the pump"
+        else Utils.bytesToHex(packet)
+
     private var dataList: List<String> = ArrayList()
     fun decode(buffer: ByteArray) {
         cmdLock.withLock {
-            val str = Utils.bytesToHex(buffer)
-            aapsLogger.debug(LTag.PUMPBTCOMM, "decode=====$str")
+            aapsLogger.debug(LTag.PUMPBTCOMM, "decode=====${forLog(buffer)}")
             val response = baseCmd?.decodeEquilPacket(buffer)
             if (response != null) {
                 writeConf(response)

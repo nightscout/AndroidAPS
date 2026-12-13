@@ -126,5 +126,7 @@ class CmdUnPair(
         return null
     }
 
+    override val carriesKeys: Boolean get() = true
+
     override fun getEventType(): EquilHistoryRecord.EventType = EquilHistoryRecord.EventType.UNPAIR_EQUIL
 }

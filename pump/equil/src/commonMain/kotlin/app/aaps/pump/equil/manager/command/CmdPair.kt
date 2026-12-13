@@ -133,6 +133,8 @@ class CmdPair(
         return null
     }
 
+    override val carriesKeys: Boolean get() = true
+
     override fun getEventType(): EquilHistoryRecord.EventType = EquilHistoryRecord.EventType.INITIALIZE_EQUIL
 
     companion object {

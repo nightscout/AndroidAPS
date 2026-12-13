@@ -103,6 +103,13 @@ abstract class BaseCmd(
     fun getEquilPassWord(): String = preferences.get(EquilStringKey.Password)
     open fun isPairStep(): Boolean = false
 
+    /**
+     * True when the messages of this command carry the keys of the pump, as those of a pairing and an unpair do. They
+     * are encrypted with a key made from the serial number, which the pump shows in its Bluetooth name, so the link does
+     * not log their packets.
+     */
+    open val carriesKeys: Boolean get() = false
+
     fun responseCmd(equilCmdModel: EquilCmdModel, port: String?): EquilResponse {
         val result = EquilPacketCodec.buildPackets(equilCmdModel, port, reqIndex, createTime)
         reqIndex++

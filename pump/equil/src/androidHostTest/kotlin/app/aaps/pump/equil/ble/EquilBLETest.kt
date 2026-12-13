@@ -1,5 +1,6 @@
 package app.aaps.pump.equil.ble
 
+import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleResult
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -89,6 +91,9 @@ class EquilBLETest : TestBase() {
         val received: MutableList<ByteArray> = Collections.synchronizedList(mutableListOf())
         @Volatile var failOn: Byte? = null
         @Volatile var slowOn: Byte? = null
+        @Volatile var keys = false
+
+        override val carriesKeys: Boolean get() = keys
 
         override fun getEquilResponse(): EquilResponse = EquilResponse(createTime).apply { packets.forEach { add(it) } }
         override fun getNextEquilResponse(): EquilResponse = getEquilResponse()
@@ -205,6 +210,30 @@ class EquilBLETest : TestBase() {
 
         waitFor("the answer at the command") { cmd.received.isNotEmpty() }
         assertThat(cmd.received.single()).isEqualTo(packet(9))
+    }
+
+    /** The packets of a pairing and an unpair carry the keys of the pump: the log has only their size. */
+    @Test
+    fun thePacketsOfACommandWithTheKeysAreNotLogged() {
+        val logger = mock<AAPSLogger>()
+        equilBLE.disconnect()
+        equilBLE = EquilBLE(logger, central, rxBus).apply {
+            timers = this@EquilBLETest.timers
+            init(equilManager)
+        }
+        val pairing = TestCmd(packet(7)).apply { keys = true }
+        connectedWith(pairing)
+        waitFor("the packet") { pump.written.size == 1 }
+        pump.link!!.send(GattAttributes.UART, packet(8))
+        waitFor("the answer") { pairing.received.size == 1 }
+        equilBLE.writeCmd(TestCmd(packet(9)))
+        waitFor("the packet of the next command") { pump.written.size == 2 }
+
+        val logged = mockingDetails(logger).invocations.joinToString("\n") { it.arguments.joinToString() }
+        assertThat(logged).doesNotContain("07".repeat(16))
+        assertThat(logged).doesNotContain("08".repeat(16))
+        assertThat(logged).contains("16 bytes, not logged")
+        assertThat(logged).contains("09".repeat(16))
     }
 
     /** The link the queue opened: the command that comes next is the first one on it, and goes out at once. */

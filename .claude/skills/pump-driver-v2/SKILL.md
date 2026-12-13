@@ -78,6 +78,11 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   button press never did, because AAPS connected every 5 minutes: an alarm that the loop's links reset is no test.
 - Each packet becomes a T1 test with its date and firmware (`DanaRsRealPacketsTest`,
   `DanaRsRealHistoryPacketsTest`).
+- Make sure that each command logs its answer. A command that overrides the shared answer handling can skip the log
+  line: the Equil fill commands did, and their answers needed a second capture.
+- Do not log the packets of a pairing or an unpair when they carry keys. The Equil encrypts them with a key made from
+  the serial number, which the pump shows in its Bluetooth name. Such a command sets `carriesKeys`, and the link logs
+  only the size of its packets.
 
 ## Step 1: alarms
 
@@ -374,7 +379,7 @@ Remove a line when its driver has moved.
 - **Equil** (and Lumipod, the same driver): steps 1 to 6 done (December 2026); the wizard and the link run on the
   central, version 1 is deleted, and the code is in commonMain. The pump's state comes from the state block of its
   advertisement (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android
-  and iOS both. iOS registers it (`EquilIosRegistration`). Step 7 is next.
+  and iOS both. iOS registers it (`EquilIosRegistration`). Step 7: T1 is complete; the out-of-range half of R10 and R13 wait for a person at the pump.
   The wizard animations are PNG frames played in common code.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
