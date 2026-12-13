@@ -619,11 +619,15 @@ word. When they are agreed they go into the text of the PR.
   itself: each command it sent and how it ended. There is nothing to read again from the pod, so the screen has no
   Refresh. The screen tests open it and find the records of the activation.
 
-- **K1-K3, shared code** (olorinmaia and nl-ruud agree, 2026-12-13): both drivers are Android only. A move to shared
-  code changes the Bluetooth link, the crypto and the stored pod state, which is the code that was just tested on
-  real pods. A change that deep needs wider testing than a few pods and phones: more pod types, more phones and
-  more users, over a longer time. So K1-K3 stay open for 4.1, the move is a pull request of its own after 4.1, and
-  R1-R14 are run again on real pods after it.
+- **K1-K3, shared code: not an exception** (MilosKozak, 2026-12-13: "this must be done", and he offered to do the
+  move himself). What olorinmaia and nl-ruud had asked for the same day: K1-K3 stay open for 4.1, because a move to
+  shared code changes the Bluetooth link, the crypto and the stored pod state, which is the code that was just
+  tested on real pods, and a change that deep needs wide testing. What stays of that: the move is work of its own,
+  on top of this branch and not inside it, done in parts as for Dana, and the R tests are run again on real pods
+  after each part (nl-ruud has pods of both kinds, olorinmaia has Omnipod 5 pods). The order is not agreed yet.
+  In the way today: RxJava, JVM crypto (`javax.crypto`, `java.security`), Room, Gson for the stored pod state, and
+  for Omnipod 5 the Android Keystore and a WebView. Omnipod Eros uses `:pump:omnipod:common` too and must keep
+  working.
 
 R8 was in question 9 too. It is no exception any more: the time of the pod is updated after a time zone change, on
 real pods of both kinds (see R8).
