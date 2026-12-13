@@ -220,11 +220,11 @@ Known exceptions in drivers that are in the tree now:
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
-  one. On the iOS simulator, the iOS CI opens its history database (`DiaconnHistoryIosBindingsTest`) and runs its 34
-  shared test classes, 280 tests: the alert kinds, the log ranges, the amounts, the pump log helpers, the cloud client,
-  the parsers of every pump log record, and in the emulator its packets and its Bluetooth peripheral. The packet tests
-  use the Mockito test base with the test profile; they and the tests against a JVM reference (joda, Apache,
-  `java.time`, `java.nio`) run on the JVM only.
+  one. On the iOS simulator, the iOS CI opens its history database (`DiaconnHistoryIosBindingsTest`) and runs its 100
+  shared test classes, 640 tests: the alert kinds, the log ranges, the amounts, the pump log helpers, the cloud client,
+  the parsers of every pump log record, 66 packet tests, and in the emulator its packets and its Bluetooth peripheral.
+  The packet tests that need Mockito, the Rx bus or the JVM time zone, and the tests against a JVM reference (joda,
+  Apache, `java.time`, `java.nio`, `String.format`) run on the JVM only.
 - **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
   history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. iOS registers Dana RS

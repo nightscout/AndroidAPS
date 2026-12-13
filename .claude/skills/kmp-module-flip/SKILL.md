@@ -757,7 +757,11 @@ instead.
 
 JUnit 5, Mockito and RxJava have no Kotlin/Native artifacts. Anything built on them is Android by
 nature, not by accident, and no amount of work moves it. In `:shared:tests` almost everything stays
-in androidMain; only `AAPSLoggerTest` is in commonMain:
+in androidMain. In commonMain are `AAPSLoggerTest` and `CommonTestBase`, which gives a shared test the real
+`DateUtil` (its clock on a `now` the test can change) and `DecimalFormatter`, with no Mockito. A test that extends
+`TestBaseWithProfile` only for these moves to `commonTest` on `CommonTestBase`: 66 Diaconn packet tests did
+(2026-12-13). A test that needs `Preferences`, `PumpSync` or another big interface still needs Mockito and stays.
+
 
 | stays on Android | why |
 |---|---|
