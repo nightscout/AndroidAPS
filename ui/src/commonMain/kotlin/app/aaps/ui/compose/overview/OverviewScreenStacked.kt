@@ -167,7 +167,6 @@ fun OverviewScreenStacked(
                     .padding(top = 2.dp, bottom = 8.dp),
                 horizontalPadding = 8.dp,
                 compactTopBar = compactTopBar,
-                isSimpleMode = isSimpleMode,
                 bg = {
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,

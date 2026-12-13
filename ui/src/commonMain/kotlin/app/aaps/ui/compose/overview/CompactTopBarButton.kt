@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalAapsScale
-import app.aaps.core.ui.compose.icons.IcSettingsOff
 import app.aaps.core.ui.compose.stringResource
 
 /**
@@ -46,11 +45,11 @@ internal fun CompactMenuButton(onClick: () -> Unit, modifier: Modifier = Modifie
     )
 }
 
-/** The settings button of [CompactTopBar]. In simple mode the gear is crossed, as in the top bar. */
+/** The settings button of [CompactTopBar]. */
 @Composable
-internal fun CompactSettingsButton(onClick: () -> Unit, isSimpleMode: Boolean, modifier: Modifier = Modifier) {
+internal fun CompactSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     CompactTopBarButton(
-        icon = if (isSimpleMode) IcSettingsOff else Icons.Default.Settings,
+        icon = Icons.Default.Settings,
         contentDescription = stringResource(CoreUiStrings.settings),
         onClick = onClick,
         modifier = modifier
