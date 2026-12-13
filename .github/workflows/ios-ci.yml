@@ -180,12 +180,17 @@ jobs:
         # bug in the NSTimeZone actual would sail straight through. Pin a zone that has both a
         # non-zero offset and daylight saving, so the whole-minutes, range and whole-hour-DST
         # assertions actually mean something. Foundation honours TZ on macOS, as does the JVM.
+        #
+        # One worker: most of this step is the Kotlin/Native link of each test program, and the
+        # runner has only 3 CPUs. gradle.properties allows 12 workers, so the links ran at the same
+        # time and slowed each other down. On 2026-12-12 the same step took 57 min with one worker
+        # and 70 to 80 min with more, and runs often stopped at the 90 min limit.
         env:
           TZ: Europe/Prague
         run: |
           set -o pipefail
           echo "Running with TZ=$TZ"
-          ./gradlew --console=plain --no-daemon \
+          ./gradlew --console=plain --no-daemon --max-workers=1 \
             :core:data:iosSimulatorArm64Test :core:nssdk:iosSimulatorArm64Test :core:keys:iosSimulatorArm64Test \
             :core:interfaces:iosSimulatorArm64Test \
             :implementation:iosSimulatorArm64Test :ios:shell:iosSimulatorArm64Test \
