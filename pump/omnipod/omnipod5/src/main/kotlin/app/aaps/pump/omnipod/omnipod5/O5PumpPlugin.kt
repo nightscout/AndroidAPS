@@ -346,6 +346,8 @@ class O5PumpPlugin @Inject constructor(
         bleManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
+        // What the overview shows of the pod (the reservoir, the last bolus) goes with the pod.
+        syncPumpFlows()
         pluginScope.launch {
             try {
                 recordNoDelivery(pumpSync.expectedPumpState(), podSerial)
@@ -1303,8 +1305,12 @@ class O5PumpPlugin @Inject constructor(
         _lastDataTime.value = podStateManager.lastStatusResponseReceived ?: 0L
         _lastBolusTime.value = podStateManager.lastBolusStartTime
         _lastBolusAmount.value = podStateManager.lastBolusRequestedUnits?.let { PumpInsulin(it) }
+        // A pod reports its reservoir only below 50 U, so a pod that has not reported it counts as "over 50 U". With no
+        // pod at all there is no insulin: 0 U, as Dash reports, and not a full pod (nightscout/AndroidAPS#5566). No
+        // key means no pod, as in getPumpStatus.
         _reservoirLevel.value = PumpInsulin(
-            podStateManager.reservoirPulsesRemaining?.let { it * PodConstants.POD_PULSE_BOLUS_UNITS }
+            if (podStateManager.ltk == null) 0.0
+            else podStateManager.reservoirPulsesRemaining?.let { it * PodConstants.POD_PULSE_BOLUS_UNITS }
                 ?: RESERVOIR_OVER_50_UNITS_DEFAULT
         )
     }
@@ -1935,6 +1941,8 @@ class O5PumpPlugin @Inject constructor(
             podStateManager.reset()
             history.recordSuccess(OmnipodCommandType.DEACTIVATE_POD)
             omnipodAlerts.podRemoved()
+            // What the overview shows of the pod (the reservoir, the last bolus) goes with the pod.
+            syncPumpFlows()
             try {
                 runBlocking { recordNoDelivery(pumpSync.expectedPumpState(), podSerial) }
             } catch (e: CancellationException) {

@@ -273,6 +273,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun `deliverTreatment rejects a bolus larger than the reservoir without sending any command`() {
+        // A pod the phone has the key of, with 1 U left: the reservoir is what refuses the bolus, not a missing pod.
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(20)
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
         whenever(podStateManager.lastBolusStartTime).thenReturn(null)
@@ -291,6 +293,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun `deliverTreatment rejects when a bolus is already delivering without sending any command`() {
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
         whenever(podStateManager.lastBolusStartTime).thenReturn(null)
@@ -368,6 +371,59 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(bleManager).sendCommand(any(), any())
         verify(bleManager).removeBond()
         verify(podStateManager).reset()
+    }
+
+    // What the overview shows of a pod goes with the pod (nightscout/AndroidAPS#5566)
+
+    /** A status read of a pod with 4 U left and a last bolus, so the plugin shows both. */
+    private suspend fun aPodWithFourUnitsIsShown() {
+        stubStatusReadOfAPodWithATempBasal(startedMinutesAgo = 5)
+        // A reset leaves a pod state with nothing in it.
+        var podGone = false
+        doAnswer { podGone = true; null }.whenever(podStateManager).reset()
+        whenever(podStateManager.ltk).thenAnswer { if (podGone) null else ByteArray(16) }
+        whenever(podStateManager.reservoirPulsesRemaining).thenAnswer { if (podGone) null else 80.toShort() }
+        whenever(podStateManager.lastBolusStartTime).thenAnswer { if (podGone) null else 1_000L }
+        whenever(podStateManager.lastBolusRequestedUnits).thenAnswer { if (podGone) null else 2.0 }
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+        plugin.getPumpStatus("KeepAlive")
+        assertThat(plugin.reservoirLevel.value.cU).isWithin(0.001).of(4.0)
+        assertThat(plugin.lastBolusTime.value).isEqualTo(1_000L)
+    }
+
+    @Test
+    fun `a discarded pod is no longer shown`() = runBlocking<Unit> {
+        aPodWithFourUnitsIsShown()
+
+        plugin.removeDiscardedPod()
+
+        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.lastBolusTime.value).isNull()
+        assertThat(plugin.lastBolusAmount.value).isNull()
+    }
+
+    @Test
+    fun `a deactivated pod is no longer shown`() = runBlocking<Unit> {
+        aPodWithFourUnitsIsShown()
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result!!.success).isTrue()
+        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.lastBolusTime.value).isNull()
+    }
+
+    /** A pod that has not reported its reservoir has more than 50 U; only no pod at all is 0 U. */
+    @Test
+    fun `a pod that has not reported its reservoir is shown as over 50 U`() = runBlocking<Unit> {
+        stubStatusReadOfAPodWithATempBasal(startedMinutesAgo = 5)
+        // A mock answers 0 for a number, and a pod above 50 U reports none.
+        whenever(podStateManager.reservoirPulsesRemaining).thenReturn(null)
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+
+        plugin.getPumpStatus("KeepAlive")
+
+        assertThat(plugin.reservoirLevel.value.cU).isGreaterThan(50.0)
     }
 
     /** The bond needs the address of the pod, which the reset clears. */
@@ -979,6 +1035,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.totalPulsesDelivered).thenReturn(20)
         whenever(podStateManager.cumulativeBolusPulsesDelivered).thenReturn(20)
         whenever(podStateManager.basalExpected).thenReturn(0.05)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(1000)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.TEMP_BASAL_ACTIVE)
@@ -1841,6 +1898,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         }.whenever(podStateManager).pendingDoseCommand = anyOrNull()
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(0)
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
         whenever(podStateManager.lastBolusStartTime).thenReturn(null)
@@ -1890,6 +1948,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.deliveryStatus).thenAnswer { if (faulted) DeliveryStatus.SUSPENDED else DeliveryStatus.BASAL_ACTIVE }
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(0)
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
