@@ -20,8 +20,8 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// The Equil driver (also Lumipod). Its code is in commonMain; androidMain has the Room file and the Android
-// registration.
+// The Equil driver (also Lumipod). Its code is in commonMain; androidMain and iosMain have the Room file and the
+// registration of their platform.
 kotlin {
     android {
         namespace = "app.aaps.pump.equil"
@@ -57,6 +57,13 @@ kotlin {
                 // The pump picture of the overview screen and the frames of the wizard animations
                 // (src/commonMain/composeResources).
                 implementation(libs.jetbrains.compose.components.resources)
+            }
+        }
+        iosMain {
+            dependencies {
+                // The history database is opened with the bundled SQLite, as the AAPS database is
+                // (EquilHistoryIosBindings).
+                implementation(libs.androidx.sqlite.bundled)
             }
         }
         // Written by hand: test-module-dependencies applies com.android.library, so this module cannot use it.

@@ -209,7 +209,8 @@ jobs:
             :plugins:source:eversense:iosSimulatorArm64Test \
             :pump:carelevo:iosSimulatorArm64Test :pump:carelevo:protocol:iosSimulatorArm64Test \
             :pump:dana:common:iosSimulatorArm64Test :pump:dana:danars:iosSimulatorArm64Test \
-            :pump:diaconn:iosSimulatorArm64Test :pump:equil:protocol:iosSimulatorArm64Test \
+            :pump:diaconn:iosSimulatorArm64Test :pump:equil:iosSimulatorArm64Test \
+            :pump:equil:protocol:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
             | tee test.log
@@ -261,6 +262,7 @@ jobs:
           check ":pump:dana:common" pump/dana/common
           check ":pump:dana:danars" pump/dana/danars
           check ":pump:diaconn" pump/diaconn
+          check ":pump:equil" pump/equil
           check ":pump:equil:protocol" pump/equil/protocol
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
@@ -320,6 +322,7 @@ jobs:
             pump/dana/common/build/test-results/iosSimulatorArm64Test/**
             pump/dana/danars/build/test-results/iosSimulatorArm64Test/**
             pump/diaconn/build/test-results/iosSimulatorArm64Test/**
+            pump/equil/build/test-results/iosSimulatorArm64Test/**
             pump/equil/protocol/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**

@@ -206,8 +206,13 @@ Known exceptions in drivers that are in the tree now:
   they move next.
 - **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
   own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
-  next reworked.
+- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
+  it is next reworked.
+- **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
+  2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. On the
+  iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs the crypto golden
+  tests of its protocol (`EquilCryptoGoldenTest`). The driver's other tests use Mockito or Robolectric and run on the
+  JVM only.
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
