@@ -190,9 +190,10 @@ module's plugin. Only a new task name or source-set name needs a change there.
 **The iOS CI does not find modules by itself.** A module's first `commonTest` or `iosTest` file
 needs its `iosSimulatorArm64Test` in the run step of `.github/workflows/ios-ci.yml`, a `check()`
 line, and a path in the upload step. Without them, the job's guard fails the iOS CI. The module's
-folder must also match the `paths` filter at the top of that file, for `push` and for
-`pull_request`: `pump/**` was missing until 2026-12-04, so a push that changed only Dana RS files
-did not start the iOS CI at all.
+folder must also be in the `paths` lists at the top of that file, for `push` and for `pull_request`,
+in the same commit. A commit that changes only a folder that is not in the lists gets no iOS check.
+For a pump, add its own folder (`pump/<name>/**`), not `pump/**`: with `pump/**`, each commit to a
+pump that only Android builds starts a macOS run of 35-45 minutes.
 
 On Windows, `:module:compileTestKotlinIosSimulatorArm64` compiles the shared tests for iOS. It
 catches Native-only errors, such as a comma in a test name, before the Mac or CI runs them. A

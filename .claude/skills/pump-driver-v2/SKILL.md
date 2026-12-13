@@ -311,8 +311,8 @@ real pump:
    is no connection or the answer cannot be read; keep that. The real cloud is tested only with the real pump, because
    the emulator never reaches it (E5).
 
-Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path);
-changes under `pump/**` start the iOS CI already. The iOS parts (opening the database on iOS, the iOS registration)
+Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path),
+and its folder (`pump/<name>/**`, never `pump/**`) goes into both `paths` lists of that file. The iOS parts (opening the database on iOS, the iOS registration)
 are built and run on the Mac. Write in the acceptance exceptions that the driver has not run with a real pump on an
 iPhone yet.
 
