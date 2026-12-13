@@ -250,9 +250,66 @@ only. The two "temp basal out of sync" calls write an announcement, because the 
 
 | Req | Dash | Omnipod 5 | What was seen | Who |
 |---|---|---|---|---|
-| K1 | NOT MET | NOT MET | All Omnipod modules are Android libraries with `src/main` only. In the way: RxJava, `android.bluetooth`, JVM crypto (`javax.crypto`, `java.security`), Room, and for Omnipod 5 the Android Keystore and a WebView. | |
-| K2 | NOT MET | NOT MET | The plugins and their bindings are contributed to the app graph directly. There is no registration per platform. | |
-| K3 | NOT MET | NOT MET | Follows from K1. | |
+| K1 | NOT MET | NOT MET | All Omnipod modules are Android libraries with `src/main` only. `android.bluetooth` is gone since both drivers moved to Bluetooth version 2. In the way: see "For the move to shared code" below. | MilosKozak |
+| K2 | NOT MET | NOT MET | The plugins and their bindings are contributed to the app graph directly. There is no registration per platform. | MilosKozak |
+| K3 | NOT MET | NOT MET | Follows from K1. | MilosKozak |
+
+### For the move to shared code
+
+Agreed on 2026-12-13: K1-K3 are not an exception. MilosKozak does the move after this branch is merged into `o5`;
+olorinmaia and nl-ruud test each part on real pods. This note is what we know that the code does not say. The counts
+are of 2026-12-13 and are files, not lines.
+
+**The modules.** `:pump:omnipod:common` (182 files) holds the pod protocol, the Bluetooth link on `BleCentral`, the
+pod state of Dash, the alerts and the shared screens. `:pump:omnipod:dash` (21) and `:pump:omnipod:omnipod5` (49) are
+the two drivers. `:pump:omnipod:emulator` (6) depends on `:pump:omnipod:common` only, so a driver can depend on it
+without a cycle. **`:pump:omnipod:eros` depends on `:pump:omnipod:common` too**, and on `:pump:rileylink`; it stays
+Android only, is out of scope here, and nobody of us can test it.
+
+**What is in the way.**
+
+| What | common | Dash | Omnipod 5 | emulator | Note |
+|---|---|---|---|---|---|
+| `java.nio.ByteBuffer` | 41 | 0 | 2 | 2 | Most of the pod commands and answers are built and read with it. The largest part by files. |
+| RxJava | 6 | 6 | 6 | 0 | The managers are `Observable` chains (`OmnipodDashManagerImpl`, `SharedBleManager`). The plugins mix them with coroutines (`rxCompletable`, `blockingAwait`). |
+| JVM crypto | 5 | 0 | 6 | 1 | `javax.crypto`, `java.security`, Bouncy Castle. Shared: `EnDecrypt`, `KeyExchange`, `Milenage`, `SessionEstablisher`, `RandomByteGenerator`. Omnipod 5: `O5CertificateStore`, `O5KeyExchange`, `O5LTKExchanger`, `P256Codec`, `P256KeyGenerator`, `AndroidKeystoreAesCipher`. Emulator: `PodCrypto`. |
+| Room | 0 | 4 | 4 | 0 | The history of each driver. It is what "Pod History" shows; a pod has no history of its own. |
+| Gson | 3 | 1 | 3 | 0 | The stored pod state of both drivers, see below. |
+| `java.time` | 3 | 3 | 3 | 0 | The pod clock and the expiry times. |
+| Android Keystore, WebView | 0 | 0 | 1 each | 0 | Only Omnipod 5: the registration data is encrypted with a key of the Keystore (`AndroidKeystoreAesCipher`, used by `SecureO5RegistrationStorage`), and the credential import uses a WebView (`O5CredentialWebViewScreen`). |
+
+**The link waits on threads.** The code above the radio calls `BleConnection` and `BleCharacteristicIO` from threads of
+the driver and waits. The classes in `comm/central` fill these interfaces on `BleLink` with `runBlocking`
+(`CentralBleConnection`, `LinkIO`). They can become suspend when the code above them does. The protocol was not
+touched when the link moved, and it should not be touched in this move either.
+
+**An update must keep the pod.** A user updates the app with a pod on the body. So the stored pod state must still
+be read after the move, as it is:
+
+- Dash: `DashStringNonPreferenceKey.PodState`, one Gson text. Omnipod 5: `O5StringNonPreferenceKey.PodState`, the
+  same way (`PersistedO5PodStateManager`).
+- `BasalProgram` has an alternate JSON name for its segments (`mutableSegmentsOrNull`), for pod states written by
+  the Omnipod 5 beta builds. A new serializer must read both names.
+- The registration data of Omnipod 5 never leaves the phone (`exportable = false`), and the pod state is useless
+  without it.
+- Both pod states are in a settings export since 2026-12-13, and an import loads them into a running driver
+  (`reloadIfChangedOutside`). `PodStateReloadTest` and `O5PumpPluginTest` cover that.
+- The history databases must keep their rows.
+
+A test of an update is cheap: install the new build over the old one on a phone with a running pod, and read the
+status. We did it at each step of this branch, and a pod of water costs nothing.
+
+**What pins the behaviour.** `RealDashPodResponseTest` and the Omnipod 5 packet tests hold bytes of real pods (T1).
+The scenario classes `DashScenarioTest` and `O5ScenarioTest` run each driver against the pod emulator through the
+real queue; they take about 50 and 70 minutes on an emulator. The emulator has 14 marks `UNVERIFIED` (E2): what it
+does there is a guess.
+
+**Real pods.** Seen with this branch: Dash firmware 4.10.0 (RBV-SAW) and 11.7.0 (RBV-ATLAS), Omnipod 5 firmware
+7.5.1, 9.0.3 and 9.0.4. A pod runs 80 hours and cannot be paired again, so each new pairing costs a pod. The R rows
+say how each test was done, and the skill `pump-driver-v2` says which tests each kind of change needs.
+
+**Left for later** on purpose, so not to be fixed as part of the move: see "Found in the Dash driver" and "Found
+in the Omnipod 5 driver".
 
 ## E. Emulator (one emulator for both drivers)
 
