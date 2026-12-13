@@ -410,6 +410,21 @@ class PumpScenario(private val pump: PumpUnderTest) {
         return answer
     }
 
+    /**
+     * A prime as the Fill dialog gives it, to its end: through `MasterActionExecutor`, which stores it as priming. True
+     * when it went through.
+     */
+    fun prime(units: Double): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        scope.launch {
+            testGraphs.rootGraph.masterActionExecutor.deliverFillBolus(
+                amount = units, notes = null, source = Sources.FillDialog,
+                onError = { answer.complete(false) }, onSuccess = { answer.complete(true) }
+            )
+        }
+        return await(answer)
+    }
+
     private fun followBolus() {
         bolusReservoirBefore = checkNotNull(control.state().reservoir) { "A bolus the test follows needs a pump that reports its reservoir" }
     }
@@ -478,6 +493,9 @@ class PumpScenario(private val pump: PumpUnderTest) {
     /** The pump can give an extended bolus, see [extendedBolus]. */
     val canGiveExtendedBolus: Boolean get() = pumpDescription.isExtendedBolusCapable
 
+    /** AAPS offers Prime/Fill for the pump, see [prime]. */
+    val canPrime: Boolean get() = pumpDescription.isRefillingCapable
+
     /** The pump keeps daily totals that AAPS reads, see [readTdds]. */
     val canReadTdds: Boolean get() = pumpDescription.supportsTDDs
 
@@ -521,11 +539,23 @@ class PumpScenario(private val pump: PumpUnderTest) {
     }
 
     /** One record for each bolus the pump gave, in order, each at least what it gave and at most [PumpUnderTest.bolusOvercount] more. */
-    private fun recordsMatch(): Boolean {
-        val stored = storedBoluses()
-        val given = givenBoluses()
+    private fun recordsMatch(): Boolean = matches(storedBoluses(), givenBoluses())
+
+    private fun matches(stored: List<Long>, given: List<Long>): Boolean {
         val over = centi(pump.bolusOvercount)
         return stored.size == given.size && stored.zip(given).all { (record, gave) -> record >= gave && record - gave <= over }
+    }
+
+    /**
+     * AAPS stored each prime the pump gave as one priming record, with the amount it gave, and as no bolus: a priming
+     * record adds no IOB. Only for a test that gave nothing but primes.
+     */
+    fun checkPrimeRecords() {
+        awaitValue(RECORD_TIMEOUT) { matches(storedPrimes(), givenBoluses()).takeIf { it } }
+        assertWithMessage("bolus records after primes only").that(storedBoluses()).isEmpty()
+        if (matches(storedPrimes(), givenBoluses())) return
+        assertWithMessage("priming records in AAPS against the primes the pump gave, AAPS may count up to ${pump.bolusOvercount} U more")
+            .that(storedPrimes()).isEqualTo(givenBoluses())
     }
 
     /** AAPS does not show the card [id]. */
@@ -722,6 +752,12 @@ class PumpScenario(private val pump: PumpUnderTest) {
             .filter { it.type != BS.Type.PRIMING }
             // A driver that learns a bolus was never given can only set its record to 0 U: no insulin, as no record.
             .filter { it.amount > 0.0 }
+            .sortedBy { it.timestamp }
+            .map { centi(it.amount) }
+
+    private fun storedPrimes(): List<Long> =
+        runBlocking { testGraphs.persistenceLayer.getBolusesFromTime(startedAt, ascending = true) }
+            .filter { it.type == BS.Type.PRIMING && it.amount > 0.0 }
             .sortedBy { it.timestamp }
             .map { centi(it.amount) }
 
