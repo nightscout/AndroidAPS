@@ -209,7 +209,8 @@ Known exceptions in drivers that are in the tree now:
 - **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
-  2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. On the
+  2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. Its
+  pairing wizard ran on a real iPhone without a pump (2026-12-13): the screens and their animations show. On the
   iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs the crypto golden
   tests of its protocol (`EquilCryptoGoldenTest`). The driver's other tests use Mockito or Robolectric and run on the
   JVM only.
@@ -246,7 +247,10 @@ Known exceptions in drivers that are in the tree now:
 - **Equil, R7, R9 and R13:** the Equil has no buttons, so everything is done from the phone. No bolus can be given on
   the pump: R7 is the history read only. The insulin is stopped and started only from AAPS: R9 is the suspend and the
   resume on the driver's screen, and AAPS records both from the pump log. The pump cannot be switched off: R13 runs
-  with the pump out of range.
+  with the pump out of range. On a real Equil (2026-12-13, firmware 5.4) the detach and the unpair both failed. AAPS
+  said that the unpair failed, removed the pump anyway and ended its temp basal. From the detach on, AAPS counts the
+  pump as stopped, because the user takes it off the base plate, also when the pump did not get the detach. The pump
+  kept its old pairing and took a new one through the wizard.
 - **Equil, R3:** the pump log has no amount. A bolus is a start entry with its speed and an end entry, both in whole
   seconds of the pump clock, and the insulin left is in whole units. AAPS counts a stopped bolus from the phone's times
   of the start and the stop, rounded up to 0.05 U, so it can count up to about 0.05 U more than was given, never less.

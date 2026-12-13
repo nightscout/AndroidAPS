@@ -15,8 +15,8 @@ of that file still has to meet:
 - **T1** with the date and the firmware of each real packet, and **R14**.
 - The R tests that each change touches, on a real pump.
 
-Two drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
-`e65ec50654`) and Dana RS / Dana-i (December 2026). This skill is written from both. Each step names the Dana commits:
+Four drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
+`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026). This skill is written from them. Each step names the Dana commits:
 read them when a step is not clear. How to flip a module to KMP is in the `kmp-module-flip` skill, how to build an
 emulator and its scenarios is in the `pump-emulator-scenarios` skill. This skill does not repeat them.
 
@@ -179,6 +179,10 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - **The emulator gives a new pump its serial the first time it advertises**, and keeps it. Each pairing of the tests
   then has a pump of its own, and the driver finds no records of an earlier one under its serial. The version 1
   scanner of the Equil emulator gave a new serial at every wizard scan; an emulated peripheral cannot see a scan start.
+- **A wizard step that fails and goes on must show its error after the move.** The move to the next step clears the
+  error. The Equil detach set its "Connection error" first and then moved, so the user never saw that the pump was not
+  reached (`EquilWizardViewModel.startUnpairDetach`, 2026-12-13). Test each failure path for the error on the next
+  step.
 
 ## Step 4: the driver's link
 
@@ -334,6 +338,10 @@ R7 and R9 test the history parsing. A move that does not change it needs them on
 (a bolus given on the pump), R9 (insulin stopped on the pump), R13 (pump switched off) and any alarm that needs a
 button on the pump. A pump with no buttons (the Equil) cannot do these on the pump: R7 is then the history read only,
 R9 the stop and start from the driver's screen, R13 the pump out of range; write each in the acceptance exceptions.
+For "out of range" (R10, R13) the person puts the pump in a closed metal tin. Each command that cannot connect then
+takes up to 4 minutes: the queue tries for 120 s, and the Bluetooth watchdog (a user setting, at most once in a while)
+switches the phone's Bluetooth off and on and tries 120 s more. Check in the log that the driver ends its link after
+each one. Then R13 pairs the same pump again: the pump did not get the unpair and keeps its old pairing.
 The rest can run from the phone over adb:
 
 - Phone clock for R8: turn off the automatic time (`cmd time_detector set_auto_detection_enabled false`, and
@@ -376,11 +384,6 @@ The rest can run from the phone over adb:
 
 Remove a line when its driver has moved.
 
-- **Equil** (and Lumipod, the same driver): steps 1 to 6 done (December 2026); the wizard and the link run on the
-  central, version 1 is deleted, and the code is in commonMain. The pump's state comes from the state block of its
-  advertisement (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android
-  and iOS both. iOS registers it (`EquilIosRegistration`). Step 7: T1 is complete; the out-of-range half of R10 and R13 wait for a person at the pump.
-  The wizard animations are PNG frames played in common code.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write
