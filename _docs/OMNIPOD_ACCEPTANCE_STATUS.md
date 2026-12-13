@@ -659,9 +659,16 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   the queue, so no profile write "worked". It ended only at 19:14, when the user made a profile switch to 100 % and
   the queue wrote it ("Basal profile in pump updated"). A user
   who changes the pod and does not start a new one at once, or goes to another pump, keeps getting a CRITICAL alarm
-  about a profile. Not changed yet. Two places a fix could go: the driver (answer yes in `isThisProfileSet` for a pod
-  that has a fault, so the alarm is not raised), and the core (end the alert when the active pump changes or a new
-  pod is activated).
+  about a profile. Two parts to the fix:
+    - **In the drivers:** `isThisProfileSet` answers yes for a pod with a fault, so the alarm is not raised for it.
+      This is done for Dash and Omnipod 5: see "Found in the Dash driver".
+    - **In the core, left for a PR to `dev41`:** the alert is about a state ("the profile is not set in the pump"),
+      so it should end when that state is over, however that came. `KeepAliveRunner` already asks the active pump
+      `isThisProfileSet` every 5 minutes. When the pump says yes and the profile is the one in force, it should end
+      `CoreAlert.PROFILE_UPDATE_FAILED`. That covers the cases the drivers cannot: a switch to another pump, a new
+      pod that got its basal while it was activated, and a pump that set the profile some other way. It is the same
+      for every pump, and needs a test in `KeepAliveRunnerTest`. Ending the alert in `connectNewPump` is not needed
+      then, and would ask the same of every driver.
 - **Equil and Carelevo user entries show the source "Unknown"** (found 2026-12-11, while fixing the same fault for
   Dash and Omnipod 5 in olorinmaia/AndroidAPS#6). `PumpType.EQUIL` has `source = Source.EQuil` and
   `PumpType.CAREMEDI_CARELEVO` has `source = Source.Carelevo`, but `PumpType.Source.toUeSource()`
