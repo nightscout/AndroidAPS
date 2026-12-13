@@ -1,11 +1,11 @@
 package app.aaps.ui.compose.overview.chips
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -13,23 +13,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +33,6 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalAapsScale
-import app.aaps.core.ui.compose.icons.IcBolus
-import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
@@ -82,12 +72,20 @@ internal fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrSt
 /**
  * What the loop does with insulin now: an icon, the temp basal running and the SMB the last loop run gave.
  *
- * The icon comes from the last loop run's insulin required, not from the temp basal: a syringe with a small
- * arrow up when the loop wants more insulin, down when it wants less, and a faint syringe with no arrow when it
- * wants no change. So the common SMB with a temp basal of 0 % reads "0% +0.4 U" after a syringe with the arrow
- * up: the loop adds insulin, by SMB and not by the basal. The arrow sits on the syringe, so it reads as more or
- * less insulin and not as the BG trend or the sensitivity, which use arrows too. Plus and minus in a circle,
- * used before, said adding and removing but not of what.
+ * The icon is a small IOB area with an arrow next to it. The direction comes from the insulin required of the last
+ * loop run, not from the temp basal (see [insulinDirection]). AAPS counts IOB against the profile basal, so the
+ * icon shows the direction in which the loop moves IOB:
+ * - The loop adds insulin: the area rises and the arrow points up.
+ * - The loop removes insulin: the area falls and the arrow points down.
+ * - No change: the area is flat, an equals sign replaces the arrow, and the icon is faint.
+ *
+ * Thus the usual SMB with a temp basal of 0 % shows "0% +0.4 U" after the up arrow. The loop adds insulin by SMB,
+ * not by the basal. The filled area makes the arrow different from the BG trend arrow.
+ *
+ * Earlier versions: a syringe with a small arrow badge, which was too small to see on a phone. Before that, a plus
+ * or a minus in a circle, which showed the direction but not of what.
+ *
+ * The icon and the SMB use the colour of the IOB graph, so the full chip has one colour.
  *
  * No fill and no time shade (see chipShade): the loop sets a new temp basal every few minutes, so its time
  * left says little, and it is in the dialog the chip opens. A value the loop reports, like the sensitivity, not
@@ -108,7 +106,7 @@ internal fun InsulinNowChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val color = AapsTheme.elementColors.tempBasal
+    val color = AapsTheme.generalColors.iobPrediction
     val haptic = LocalHapticFeedback.current
     val directionText = stringResource(direction.toDescription())
     val tempBasal = stringResourceOrNull(ElementType.TEMP_BASAL.label())
@@ -127,12 +125,11 @@ internal fun InsulinNowChip(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = AapsSpacing.medium)
             ) {
-                InsulinIcon(
-                    direction = direction,
-                    color = color,
-                    modifier = Modifier
-                        .size(AapsSpacing.chipIconSize)
-                        .then(if (tempBasal != null) Modifier.semantics { contentDescription = tempBasal } else Modifier)
+                Icon(
+                    imageVector = direction.icon(),
+                    contentDescription = tempBasal,
+                    tint = if (direction == InsulinDirection.NONE) color.copy(alpha = QUIET_ALPHA) else color,
+                    modifier = Modifier.size(AapsSpacing.chipIconSize)
                 )
                 Text(
                     text = rateText,
@@ -146,53 +143,13 @@ internal fun InsulinNowChip(
                         text = stringResource(UiStrings.insulin_now_smb_given, smbText),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = INSULIN_NOW_SMB_WEIGHT,
-                        color = ElementType.INSULIN.color(),
+                        color = color,
                         maxLines = 1,
                         modifier = Modifier.padding(start = INSULIN_NOW_SMB_GAP)
                     )
                 }
             }
         }
-    }
-}
-
-/**
- * The syringe in the temp basal colour, with a small arrow in a round badge at its free top right corner: up when
- * the loop adds insulin, down when it removes it. With no change the syringe is faint and has no badge. Drawn in
- * 24 units, the size of a chip icon.
- */
-@Composable
-private fun InsulinIcon(direction: InsulinDirection, color: Color, modifier: Modifier) {
-    val syringe = rememberVectorPainter(IcBolus)
-    val arrow = remember(direction) { if (direction == InsulinDirection.NONE) null else badgeArrow(down = direction == InsulinDirection.LESS) }
-    // The arrow dark on a light badge, light on a dark one
-    val arrowColor = if (color.luminance() > 0.5f) Color.Black else Color.White
-    // Offscreen, so the gap around the badge can clear the syringe under it, whatever the background is
-    Canvas(modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        with(syringe) { draw(size, alpha = if (arrow == null) QUIET_ALPHA else 1f, colorFilter = ColorFilter.tint(color)) }
-        if (arrow == null) return@Canvas
-        val unit = size.minDimension / ICON_UNITS
-        val badge = Offset(BADGE_X * unit, BADGE_Y * unit)
-        drawCircle(color = Color.Black, radius = (BADGE_RADIUS + BADGE_GAP) * unit, center = badge, blendMode = BlendMode.Clear)
-        drawCircle(color = color, radius = BADGE_RADIUS * unit, center = badge)
-        translate(badge.x, badge.y) {
-            scale(unit, pivot = Offset.Zero) { drawPath(arrow, arrowColor) }
-        }
-    }
-}
-
-/** The badge's arrow around the badge centre, in 24 units: 6 high, the head 5.2 wide, the shaft 1.8 wide. */
-private fun badgeArrow(down: Boolean): Path {
-    val y = if (down) -1f else 1f
-    return Path().apply {
-        moveTo(0f, -3f * y)
-        lineTo(-2.6f, -0.2f * y)
-        lineTo(-0.9f, -0.2f * y)
-        lineTo(-0.9f, 3f * y)
-        lineTo(0.9f, 3f * y)
-        lineTo(0.9f, -0.2f * y)
-        lineTo(2.6f, -0.2f * y)
-        close()
     }
 }
 
@@ -203,20 +160,90 @@ private fun InsulinDirection.toDescription(): TextRef = when (this) {
     InsulinDirection.NONE -> UiStrings.insulin_now_no_change
 }
 
+private fun InsulinDirection.icon(): ImageVector = when (this) {
+    InsulinDirection.MORE -> IobUp
+    InsulinDirection.LESS -> IobDown
+    InsulinDirection.NONE -> IobSteady
+}
+
+/**
+ * Builds one icon in 24 units: a small IOB area on the left and the arrow on the right, both on the same base line.
+ * The shapes have a fill, and the chip sets its colour.
+ */
+private fun iobIcon(name: String, shapes: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .path(fill = SolidColor(Color.Black), pathBuilder = shapes)
+        .build()
+
+/** The area rises to the right and the arrow points up. */
+private val IobUp: ImageVector by lazy {
+    iobIcon("IobUp") {
+        moveTo(2f, 21f)
+        lineTo(2f, 17f)
+        curveTo(4.5f, 17f, 6.5f, 15f, 8.5f, 13.5f)
+        curveTo(10f, 12.4f, 11.5f, 12f, 13f, 12f)
+        lineTo(13f, 21f)
+        close()
+        moveTo(18.5f, 3f)
+        lineTo(23f, 9f)
+        lineTo(20f, 9f)
+        lineTo(20f, 21f)
+        lineTo(17f, 21f)
+        lineTo(17f, 9f)
+        lineTo(14f, 9f)
+        close()
+    }
+}
+
+/** The area falls to the right and the arrow points down. */
+private val IobDown: ImageVector by lazy {
+    iobIcon("IobDown") {
+        moveTo(2f, 21f)
+        lineTo(2f, 12f)
+        curveTo(3.5f, 12f, 5f, 12.4f, 6.5f, 13.5f)
+        curveTo(8.5f, 15f, 10.5f, 17f, 13f, 17f)
+        lineTo(13f, 21f)
+        close()
+        moveTo(18.5f, 21f)
+        lineTo(23f, 15f)
+        lineTo(20f, 15f)
+        lineTo(20f, 3f)
+        lineTo(17f, 3f)
+        lineTo(17f, 15f)
+        lineTo(14f, 15f)
+        close()
+    }
+}
+
+/** The area is flat and an equals sign replaces the arrow. */
+private val IobSteady: ImageVector by lazy {
+    iobIcon("IobSteady") {
+        moveTo(2f, 21f)
+        lineTo(2f, 15f)
+        lineTo(13f, 15f)
+        lineTo(13f, 21f)
+        close()
+        equalsBar(top = 11f)
+        equalsBar(top = 16f)
+    }
+}
+
+/** One bar of the equals sign: 8 units long, 2.6 units high, with round ends. */
+private fun PathBuilder.equalsBar(top: Float) {
+    val radius = 1.3f
+    moveTo(15f + radius, top)
+    lineTo(23f - radius, top)
+    arcTo(radius, radius, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 23f - radius, y1 = top + 2 * radius)
+    lineTo(15f + radius, top + 2 * radius)
+    arcTo(radius, radius, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 15f + radius, y1 = top)
+    close()
+}
+
 /** The space between the temp basal and the SMB, a little less than after the icon. Also measured by `chipLinesWidth`. */
 internal val INSULIN_NOW_SMB_GAP = 6.dp
 
 /** The SMB a little bolder than the temp basal: it is insulin that went in. Also measured by `chipLinesWidth`. */
 internal val INSULIN_NOW_SMB_WEIGHT = FontWeight.SemiBold
 
-/** The icon's drawing: 24 units across, as the syringe, and the badge in the corner the syringe leaves free. */
-private const val ICON_UNITS = 24f
-private const val BADGE_X = 18.8f
-private const val BADGE_Y = 5.2f
-private const val BADGE_RADIUS = 5f
-
-/** The empty ring between the badge and the syringe, so the two do not run into each other. */
-private const val BADGE_GAP = 1.1f
-
-/** The syringe faint with no change, which is nothing to look at. */
+/** The alpha of the icon when there is no change. A faint icon shows that there is nothing to look at. */
 private const val QUIET_ALPHA = 0.55f

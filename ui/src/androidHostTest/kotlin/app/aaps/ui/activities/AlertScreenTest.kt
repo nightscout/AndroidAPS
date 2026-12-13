@@ -31,6 +31,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -121,6 +122,24 @@ class AlertScreenTest {
         show(alert(BgAlert.LOW), everywhere = false)
 
         compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).assertDoesNotExist()
+    }
+
+    /**
+     * The pause is first. If the silence is first, the core opens the alarm screen of the next BG alarm, and the pause
+     * then makes that alarm quiet (#5703).
+     */
+    @Test
+    fun `Pause all BG alarms with On every phone ticked pauses before it silences`() {
+        show(alert(BgAlert.LOW), everywhere = true)
+
+        compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).performClick()
+        compose.onNodeWithText(pauseAll).performClick()
+
+        inOrder(alerts) {
+            verify(alerts).pause(eq(BgAlert.PAUSABLE), any())
+            verify(alerts).silenceEverywhere(BgAlert.SOURCE, KEY, Alerts.PAUSE_ALL_MINUTES)
+        }
+        assertThat(closed).isEqualTo(1)
     }
 
     @Test

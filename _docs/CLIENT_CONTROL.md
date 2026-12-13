@@ -351,7 +351,7 @@ The master publishes its running configuration across **two** `settings` docs, s
 | | COLD (`SettingsIdentifiers.COLD`) | HOT (`SettingsIdentifiers.STATE`) |
 |---|---|---|
 | Debounce | 5 s (`COLD_DEBOUNCE_MS`) | 1 s (`HOT_DEBOUNCE_MS`) |
-| Carries | `syncedPrefs` (flat `Map<String,String>`), pump type, `isFakingTempsByExtendedBoluses`, `usedAutosensOnMainPhone`, version, plugin selection (`ActivePlugin*` keys), scene/quickwizard/automation/insulin defs, `authorizedClients` roster | active scene snapshot (or null) only |
+| Carries | `syncedPrefs` (flat `Map<String,String>`), pump type, `isFakingTempsByExtendedBoluses`, `usedAutosensOnMainPhone`, `readsSensorItself`, version, plugin selection (`ActivePlugin*` keys), scene/quickwizard/automation/insulin defs, `authorizedClients` roster | active scene snapshot (or null) only |
 | Triggers | WS-connect rising edge, any synced-key change, `EventConfigBuilderChange`, roster changes, `forceColdRepublish` | WS-connect rising edge, scene lifecycle (`hotKeys()`) |
 
 Kept separate so a cold-doc apply (which has no `activeScene` block) **never clears a running scene**.
@@ -359,7 +359,7 @@ Kept separate so a cold-doc apply (which has no `activeScene` block) **never cle
 **A value goes in the doc whose triggers fire when it changes.** The master sends a doc when a key it watches changes, not when the content changes. `usedAutosensOnMainPhone` is computed from cold settings (`ApsUseAutosens`, the dynamic ISF switches, the APS plugin), so it is in the cold doc. In the hot doc, switching autosens off on the master did not reach the client until the next scene change. One input is master-only state and sends no doc: starting the autosens objective. The next cold publish carries it.
 
 **Client apply (read-only mirror):**
-- **Cold** → adopt version (notify on mismatch), switch `VirtualPump` to the master's pump type, apply each synced pref via `putRemote` (does **not** echo, §5.2), mirror `isFakingTempsByExtendedBoluses` verbatim to `VirtualPump.fakeDataDetected` (null = older master → leave unchanged), and put `usedAutosensOnMainPhone`. This is a **read-only mirror** — the client must not derive these itself.
+- **Cold** → adopt version (notify on mismatch), switch `VirtualPump` to the master's pump type, apply each synced pref via `putRemote` (does **not** echo, §5.2), mirror `isFakingTempsByExtendedBoluses` verbatim to `VirtualPump.fakeDataDetected` (null = older master → leave unchanged), put `usedAutosensOnMainPhone`, and put `readsSensorItself` (the master's BG source is a `CgmDriver`; null = older master → false). This is a **read-only mirror** — the client must not derive these itself.
 - **Hot** → pass the active-scene snapshot (or null) to `ActiveSceneSync.applyActiveScene()`.
 
 Notable invariants:

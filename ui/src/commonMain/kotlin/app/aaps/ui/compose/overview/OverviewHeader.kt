@@ -195,7 +195,7 @@ private class VisibleGaps(private val bgStart: Dp, private val bgEnd: Dp) : Arra
  *   a light runs along the running-mode arrow, see [RunningModeRing]
  * @param clock the large clock of a tablet: beside BG over IOB and COB, which then stand side by side, or
  *   above the pill under BG. A tablet uses only [HeaderLayout.VALUES_BESIDE_BG] and [HeaderLayout.UNDER_BG].
- * @param onMenuClick opens the menu while the top bar is hidden: then the menu button is left of the pill
+ * @param compactTopBar while the top bar is hidden: the menu button left of the pill, the settings button right of it
  * @param commandsAllowed false on an unpaired client: the running mode and the temp target do not open
  */
 @Composable
@@ -229,7 +229,7 @@ internal fun OverviewHeader(
     updateProgress: Float = 0f,
     horizontalPadding: Dp = 0.dp,
     clock: (@Composable () -> Unit)? = null,
-    onMenuClick: (() -> Unit)? = null
+    compactTopBar: CompactTopBar? = null
 ) {
     val role = LocalClientRole.current
     val runningModeEnabled = commandsAllowed && role.allows(ElementType.RUNNING_MODE.role)
@@ -280,7 +280,7 @@ internal fun OverviewHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = horizontalPadding)
             ) {
-                if (onMenuClick != null) CompactMenuButton(onClick = onMenuClick, modifier = Modifier.padding(end = AapsSpacing.small))
+                if (compactTopBar != null) CompactMenuButton(onClick = compactTopBar.onMenuClick, modifier = Modifier.padding(end = AapsSpacing.small))
                 OverviewPill(
                     runningMode = runningMode,
                     runningModeText = runningModeText,
@@ -297,6 +297,12 @@ internal fun OverviewHeader(
                     profileMaxLines = if (compact) 2 else 1,
                     modifier = Modifier.weight(1f)
                 )
+                if (compactTopBar != null) {
+                    CompactSettingsButton(
+                        onClick = compactTopBar.onSettingsClick,
+                        modifier = Modifier.padding(start = AapsSpacing.small)
+                    )
+                }
             }
             val ring: @Composable () -> Unit = {
                 RunningModeRing(

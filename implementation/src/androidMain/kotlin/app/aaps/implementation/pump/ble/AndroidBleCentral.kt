@@ -41,6 +41,7 @@ import app.aaps.core.interfaces.pump.ble.ConnectOptions
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.GattServices
 import app.aaps.core.interfaces.pump.ble.LinkPriority
+import app.aaps.core.interfaces.pump.ble.ManufacturerBlock
 import app.aaps.core.interfaces.pump.ble.QueuedBleLink
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.Subscription
@@ -259,13 +260,16 @@ class AndroidBleCentral(
     private fun advertisementOf(result: ScanResult): Advertisement {
         val record = result.scanRecord
         val manufacturer = record?.manufacturerSpecificData
+        val manufacturerData = buildMap { if (manufacturer != null) for (i in 0 until manufacturer.size()) put(manufacturer.keyAt(i), manufacturer.valueAt(i)) }
         return Advertisement(
             device = DeviceId(result.device.address),
             name = record?.deviceName ?: nameOf(result.device),
             rssi = result.rssi,
             serviceUuids = record?.serviceUuids.orEmpty().map { BleUuid.of(it.uuid.toString()) },
-            manufacturerData = buildMap { if (manufacturer != null) for (i in 0 until manufacturer.size()) put(manufacturer.keyAt(i), manufacturer.valueAt(i)) },
-            serviceData = record?.serviceData.orEmpty().entries.associate { BleUuid.of(it.key.uuid.toString()) to it.value }
+            manufacturerData = manufacturerData,
+            serviceData = record?.serviceData.orEmpty().entries.associate { BleUuid.of(it.key.uuid.toString()) to it.value },
+            manufacturerBlocks = record?.bytes?.let { manufacturerBlocksOf(it) }.orEmpty()
+                .ifEmpty { manufacturerData.map { (companyId, data) -> ManufacturerBlock(companyId, data) } }
         )
     }
 
@@ -701,3 +705,31 @@ class AndroidBleCentral(
         const val ATT_HEADER = 3
     }
 }
+
+/**
+ * The manufacturer data blocks of a raw advertisement (`ScanRecord.getBytes`), in the order they came. Android's own
+ * map keeps one block per company id, the last one: a real Equil's state block was lost under its device info that way.
+ *
+ * Each part is a length byte, then a type byte and the data. Type 0xFF is manufacturer data, with the company id first
+ * (low byte first). The record ends at a length of 0 (Android fills it up with zeros), or where a part would run past it.
+ */
+internal fun manufacturerBlocksOf(raw: ByteArray): List<ManufacturerBlock> {
+    val blocks = mutableListOf<ManufacturerBlock>()
+    var start = 0
+    while (start < raw.size) {
+        val length = raw[start].toInt() and 0xFF
+        if (length == 0 || start + length >= raw.size) break
+        if ((raw[start + 1].toInt() and 0xFF) == MANUFACTURER_DATA && length >= MANUFACTURER_HEADER) {
+            val companyId = (raw[start + 2].toInt() and 0xFF) or ((raw[start + 3].toInt() and 0xFF) shl 8)
+            blocks += ManufacturerBlock(companyId, raw.copyOfRange(start + 4, start + length + 1))
+        }
+        start += length + 1
+    }
+    return blocks
+}
+
+/** The type of a manufacturer data part. */
+private const val MANUFACTURER_DATA = 0xFF
+
+/** The type byte and the two bytes of the company id. */
+private const val MANUFACTURER_HEADER = 3

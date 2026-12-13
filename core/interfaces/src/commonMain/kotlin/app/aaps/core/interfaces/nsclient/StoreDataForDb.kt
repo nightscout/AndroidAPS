@@ -57,16 +57,4 @@ interface StoreDataForDb {
     suspend fun storeFoodsToDb()
     fun scheduleNsIdUpdate()
     suspend fun updateNsIds()
-
-    /**
-     * Fire-and-forget request methods. Multiple rapid calls coalesce into a single
-     * collector run via a CONFLATED Channel — designed for WS callbacks where N
-     * arrivals only need 1 store cycle to drain the buffer.
-     */
-    fun requestStoreGlucoseValues()
-    fun requestStoreCalibrationEntries()
-    fun requestStoreTreatments(fullSync: Boolean)
-    fun requestStoreFoods()
-    fun requestUpdateDeletedTreatments()
-    fun requestUpdateDeletedGlucoseValues()
 }

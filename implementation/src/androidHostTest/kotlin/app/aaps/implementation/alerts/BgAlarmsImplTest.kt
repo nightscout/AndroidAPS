@@ -4,6 +4,7 @@ import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.SharedSilence
@@ -25,11 +26,15 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -41,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
@@ -114,6 +120,9 @@ class BgAlarmsImplTest : TestBase() {
     private val processedDeviceStatusData: ProcessedDeviceStatusData = mock()
     private val iobCobCalculator: IobCobCalculator = mock()
     private val autosensDataStore: AutosensDataStore = mock()
+    private val activePlugin: ActivePlugin = mock()
+    private val ownSensor: CgmDriver = mock()
+    private val otherApp: BgSource = mock()
     private val alerts = RecordingAlerts()
     private val ruleList = MutableStateFlow<List<BgAlarmRule>>(emptyList())
     private val rules = object : BgAlarmRules {
@@ -135,9 +144,11 @@ class BgAlarmsImplTest : TestBase() {
         whenever(profileUtil.fromMgdlToStringWithUnits(anyOrNull())).thenReturn("50 mg/dl")
         runBlocking { whenever(persistenceLayer.getBgReadingsDataFromTime(any(), eq(false))).thenAnswer { readings } }
         whenever(iobCobCalculator.ads).thenReturn(autosensDataStore)
+        // AAPS reads the sensor itself: only then there is an urgent low
+        whenever(activePlugin.activeBgSource).thenReturn(ownSensor)
         sut = BgAlarmsImpl(
-            persistenceLayer, preferences, rules, alerts, profileUtil, mock<DecimalFormatter>(), notificationManager, rh, dateUtil, config, loop, processedDeviceStatusData,
-            iobCobCalculator, mock<RxBus>(), aapsLogger, mock<CoroutineScope>()
+            persistenceLayer, preferences, rules, UrgentLowAvailability(activePlugin, preferences, config, mock<RxBus>()), alerts, profileUtil, mock<DecimalFormatter>(),
+            notificationManager, rh, dateUtil, config, loop, processedDeviceStatusData, iobCobCalculator, mock<RxBus>(), aapsLogger, mock<CoroutineScope>()
         )
     }
 
@@ -321,6 +332,116 @@ class BgAlarmsImplTest : TestBase() {
 
         assertThat(alerts.raised.last().kind).isEqualTo(BgAlert.LOW)
         assertThat(alerts.raised.last().raisedAt).isEqualTo(urgentAt)
+    }
+
+    // ---- urgent low exists only while AAPS reads the sensor itself ------------------------------------
+
+    private fun readingsFromAnotherApp() {
+        whenever(activePlugin.activeBgSource).thenReturn(otherApp)
+    }
+
+    /** The other app can ring for the same low, and the user had to stop two alarms. */
+    @Test
+    fun `there is no urgent low with the readings of another app`() {
+        readingsFromAnotherApp()
+        readings(70.0, 60.0, 50.0)
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
+    }
+
+    /** Urgent low replaces the user's low rule. Without urgent low the rule must ring also below that threshold. */
+    @Test
+    fun `the user's low rule rings also below the urgent low threshold with the readings of another app`() {
+        readingsFromAnotherApp()
+        ruleList.value = listOf(low(70.0))
+        readings(80.0, 50.0)
+
+        evaluate()
+
+        assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.LOW)
+        assertThat(alerts.raised.single().breakThroughDnd).isFalse()
+    }
+
+    @Test
+    fun `a change to another app ends urgent low`() {
+        readings(50.0)
+        evaluate()
+
+        readingsFromAnotherApp()
+        evaluate()
+
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_LOW)
+        assertThat(alerts.active.value).isEmpty()
+    }
+
+    /** Old readings end no alarm. Urgent low would ring on until the first reading of the new source. */
+    @Test
+    fun `a change to another app ends urgent low also when the readings are old`() {
+        readings(50.0)
+        evaluate()
+
+        readingsFromAnotherApp()
+        readings(50.0, newestAt = now - 20 * minute)
+        evaluate()
+
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_LOW)
+    }
+
+    @Test
+    fun `old readings do not end urgent low while AAPS reads the sensor itself`() {
+        readings(50.0)
+        evaluate()
+
+        readings(50.0, newestAt = now - 20 * minute)
+        evaluate()
+
+        assertThat(alerts.resolved).isEmpty()
+        assertThat(alerts.active.value.single().kind).isEqualTo(BgAlert.URGENT_LOW)
+    }
+
+    /** Old readings with a change of the source end only urgent low: a low of the user's own rule stays, as before. */
+    @Test
+    fun `a change to another app does not end the user's low when the readings are old`() {
+        ruleList.value = listOf(low(70.0))
+        readings(65.0)
+        evaluate()
+
+        readingsFromAnotherApp()
+        readings(65.0, newestAt = now - 20 * minute)
+        evaluate()
+
+        assertThat(alerts.resolved).isEmpty()
+    }
+
+    /** The source of a client is always Nightscout, so the client does what its master does. */
+    @Test
+    fun `a client has urgent low when its master reads the sensor itself`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        readingsFromAnotherApp()
+        readings(50.0)
+        evaluate()
+        assertThat(alerts.raised).isEmpty()
+
+        whenever(preferences.get(BooleanNonKey.MasterReadsSensor)).thenReturn(true)
+        evaluate()
+        assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.URGENT_LOW)
+    }
+
+    /** The card after the update must not tell about an alarm that is not there. */
+    @Test
+    fun `the intro card tells about urgent low only when AAPS reads the sensor itself`() {
+        whenever(rh.gs(InterfacesStrings.bg_alarms_intro)).thenReturn("intro")
+        whenever(rh.gs(InterfacesStrings.bg_alarms_intro_own_sensor)).thenReturn("intro with urgent low")
+
+        sut.showIntroOnce()
+        readingsFromAnotherApp()
+        sut.showIntroOnce()
+
+        // The text is the second argument of each card
+        val texts = mockingDetails(notificationManager).invocations.map { it.arguments[1] }
+        assertThat(texts).containsExactly("intro with urgent low", "intro").inOrder()
     }
 
     /** An edited threshold applies at once: the alert of the rule as it was must not stay (found on the Pixel). */

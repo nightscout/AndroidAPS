@@ -30,29 +30,49 @@ on:
       - master
       # The 4.1 integration branch (dev, ios, Carelevo and Eversense).
       - dev41
+    # The top folders of every module that the iOS app builds, see `migratedModules` in
+    # ios/shell/build.gradle.kts. A commit that changes only a folder that is not here gets no iOS
+    # check. Until 2026-12-13 workflow, appshell and pump/virtual were not here.
+    # A pump is listed by its own folder, not as 'pump/**': then a commit to a pump that only Android
+    # builds (DanaR, Medtrum, Omnipod, ...) would start a macOS run of 35-45 minutes. When a pump
+    # module goes to KMP, add its folder to both lists in the same commit.
     paths:
       - 'core/**'
       - 'database/**'
       - 'ios/**'
       - 'shared/**'
       - 'plugins/**'
-      # The pump drivers in shared code (Dana RS, Carelevo) have tests that run on iOS
-      - 'pump/**'
+      - 'pump/carelevo/**'
+      - 'pump/dana/common/**'
+      - 'pump/dana/danars/**'
+      - 'pump/diaconn/**'
+      - 'pump/equil/**'
       - 'implementation/**'
       - 'ui/**'
+      - 'workflow/**'
+      - 'appshell/**'
+      - 'pump/virtual/**'
       - 'gradle/libs.versions.toml'
       - 'buildSrc/**'
       - '.github/workflows/ios-ci.yml'
   pull_request:
+    # The same folders as for push above
     paths:
       - 'core/**'
       - 'database/**'
       - 'ios/**'
       - 'shared/**'
       - 'plugins/**'
-      - 'pump/**'
+      - 'pump/carelevo/**'
+      - 'pump/dana/common/**'
+      - 'pump/dana/danars/**'
+      - 'pump/diaconn/**'
+      - 'pump/equil/**'
       - 'implementation/**'
       - 'ui/**'
+      - 'workflow/**'
+      - 'appshell/**'
+      - 'pump/virtual/**'
       - 'gradle/libs.versions.toml'
       - 'buildSrc/**'
 
@@ -185,6 +205,11 @@ jobs:
         # bug in the NSTimeZone actual would sail straight through. Pin a zone that has both a
         # non-zero offset and daylight saving, so the whole-minutes, range and whole-hour-DST
         # assertions actually mean something. Foundation honours TZ on macOS, as does the JVM.
+        #
+        # One worker: most of this step is the Kotlin/Native link of each test program, and the
+        # runner has only 3 CPUs. gradle.properties allows 12 workers, so the links ran at the same
+        # time and slowed each other down. On 2026-12-12 the same step took 57 min with one worker
+        # and 70 to 80 min with more, and runs often stopped at the 90 min limit.
         env:
           TZ: Europe/Prague
         run: |
@@ -193,7 +218,7 @@ jobs:
           # Every module with a populated `commonTest` or `iosTest` belongs here. `:core:keys` is
           # deliberately NOT in the list: its only tests are `androidHostTest`, so its iOS task is
           # SKIPPED. It used to be listed, which read as Apple coverage it never had.
-          ./gradlew --console=plain --no-daemon \
+          ./gradlew --console=plain --no-daemon --max-workers=1 \
             :core:data:iosSimulatorArm64Test :core:nssdk:iosSimulatorArm64Test \
             :core:interfaces:iosSimulatorArm64Test :core:objects:iosSimulatorArm64Test \
             :core:ui:iosSimulatorArm64Test :core:utils:iosSimulatorArm64Test \
@@ -203,8 +228,12 @@ jobs:
             :plugins:automation:iosSimulatorArm64Test :plugins:constraints:iosSimulatorArm64Test \
             :plugins:source:eversense:iosSimulatorArm64Test \
             :pump:carelevo:iosSimulatorArm64Test :pump:carelevo:protocol:iosSimulatorArm64Test \
+            :pump:carelevo:emulator:iosSimulatorArm64Test \
             :pump:dana:common:iosSimulatorArm64Test :pump:dana:danars:iosSimulatorArm64Test \
-            :pump:diaconn:iosSimulatorArm64Test \
+            :pump:dana:danars:emulator:iosSimulatorArm64Test \
+            :pump:diaconn:iosSimulatorArm64Test :pump:diaconn:emulator:iosSimulatorArm64Test \
+            :pump:equil:iosSimulatorArm64Test :pump:equil:protocol:iosSimulatorArm64Test \
+            :pump:equil:emulator:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
             | tee test.log
@@ -253,9 +282,15 @@ jobs:
           check ":plugins:source:eversense" plugins/source/eversense
           check ":pump:carelevo" pump/carelevo
           check ":pump:carelevo:protocol" pump/carelevo/protocol
+          check ":pump:carelevo:emulator" pump/carelevo/emulator
           check ":pump:dana:common" pump/dana/common
           check ":pump:dana:danars" pump/dana/danars
+          check ":pump:dana:danars:emulator" pump/dana/danars/emulator
           check ":pump:diaconn" pump/diaconn
+          check ":pump:diaconn:emulator" pump/diaconn/emulator
+          check ":pump:equil" pump/equil
+          check ":pump:equil:protocol" pump/equil/protocol
+          check ":pump:equil:emulator" pump/equil/emulator
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
           check ":ui" ui
@@ -275,11 +310,11 @@ jobs:
       - name: Assert no module whose tests should run on Apple was left out
         run: |
           fail=0
-          # -maxdepth 5, not 4: a nested module such as pump/carelevo/protocol puts its source set at
-          # pump/carelevo/protocol/src/commonTest, which is one level deeper than every other module in the
-          # repo. At 4 this guard could not see it, which is how :pump:carelevo:protocol kept a commonTest
+          # -maxdepth 6, not 4: a nested module such as pump/carelevo/protocol puts its source set at
+          # pump/carelevo/protocol/src/commonTest, and pump/dana/danars/emulator one level deeper still.
+          # At 4 this guard could not see them, which is how :pump:carelevo:protocol kept a commonTest
           # that no Apple run executed while this very step was meant to make that impossible.
-          for src in $(find . -maxdepth 5 -type d \( -name iosTest -o -name commonTest \) -not -path "*/build/*" | sed 's|^\./||'); do
+          for src in $(find . -maxdepth 6 -type d \( -name iosTest -o -name commonTest \) -not -path "*/build/*" | sed 's|^\./||'); do
             dir="${src%/src/*}"
             # An empty source-set directory still exists for some modules - only populated ones count.
             if [ -z "$(find "$src" -name '*.kt' 2>/dev/null | head -1)" ]; then continue; fi
@@ -311,9 +346,15 @@ jobs:
             plugins/source/eversense/build/test-results/iosSimulatorArm64Test/**
             pump/carelevo/build/test-results/iosSimulatorArm64Test/**
             pump/carelevo/protocol/build/test-results/iosSimulatorArm64Test/**
+            pump/carelevo/emulator/build/test-results/iosSimulatorArm64Test/**
             pump/dana/common/build/test-results/iosSimulatorArm64Test/**
             pump/dana/danars/build/test-results/iosSimulatorArm64Test/**
+            pump/dana/danars/emulator/build/test-results/iosSimulatorArm64Test/**
             pump/diaconn/build/test-results/iosSimulatorArm64Test/**
+            pump/diaconn/emulator/build/test-results/iosSimulatorArm64Test/**
+            pump/equil/build/test-results/iosSimulatorArm64Test/**
+            pump/equil/protocol/build/test-results/iosSimulatorArm64Test/**
+            pump/equil/emulator/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**
             workflow/build/test-results/iosSimulatorArm64Test/**

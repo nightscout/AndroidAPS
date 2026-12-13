@@ -497,7 +497,7 @@ class PreferencesImpl(
     }
 
     // The calculations below match on the key name, not on the key object. A screen can show a key through a wrapper
-    // (`withNote`, `withChange Guard`) that hands on calculatedDefaultValue = true, and a match on the object would not
+    // (`withNote`, `withChangeGuard`) that hands on calculatedDefaultValue = true, and a match on the object would not
     // find the wrapper: the NSClient alarms screen crashed this way.
     private fun calculatedDefaultValue(key: IntPreferenceKey): Int =
         if (key.calculatedDefaultValue)

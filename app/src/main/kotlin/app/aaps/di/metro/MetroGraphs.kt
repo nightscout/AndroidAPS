@@ -47,6 +47,7 @@ import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.ui.UiRestart
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.interfaces.versionChecker.VersionCheckerUtils
 import app.aaps.core.interfaces.widget.WidgetUpdater
@@ -292,6 +293,9 @@ class MetroGraphs(
     /** The instrumented tests' `StaticInjector` reads these two; nothing in the app does. */
     val resourceHelper: ResourceHelper get() = root.resourceHelper
     val profileUtil: ProfileUtil get() = root.profileUtil
+
+    /** The instrumented tests load their profile with it (`loadTestProfileStore`); nothing in the app does. */
+    val hardLimits: HardLimits get() = root.hardLimits
     val configBuilder: ConfigBuilder get() = root.configBuilder
     val scenes: Scenes get() = root.scenes
 

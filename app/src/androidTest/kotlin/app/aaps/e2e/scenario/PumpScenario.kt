@@ -253,7 +253,14 @@ class PumpScenario(private val pump: PumpUnderTest) {
             aapsRunsBasal(BASAL_RATE) && pumpGivesBasal(BASAL_RATE)
         }
         awaitQueueIdle()
-        // No wait here: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
+        // A pump that is not paired yet can report that it is stopped (Equil does), and the loop then stores
+        // SUSPENDED_BY_PUMP. It ends that mode about 1 s after the last command of the pairing, and until then the queue
+        // refuses a bolus. A user is never that quick after a pairing, a test is: wait for it.
+        awaitTrue("AAPS knows that the pump runs") {
+            testGraphs.activePlugin.activePumpInternal.isSuspended() ||
+                runBlocking { testGraphs.persistenceLayer.getRunningModeActiveAt(testGraphs.dateUtil.now()) }.mode != RM.Mode.SUSPENDED_BY_PUMP
+        }
+        // No other wait: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
         // record of the first command can have a time just before the first profile. AAPS must keep it.
     }
 
@@ -286,6 +293,13 @@ class PumpScenario(private val pump: PumpUnderTest) {
      *
      * @return true when AAPS took the write as done and runs the switch, false when it reported a failed write. AAPS runs
      * the switch with the basal the pump reports, so after a write taken as done by mistake it runs the old basal.
+     * False means that the FAILED_UPDATE_PROFILE alarm was shown when the write ended: the wait ends only on the switch
+     * in force or on that alarm, and fails the test on a timeout. Check the alarm with this result, not later.
+     *
+     * AAPS may still write the switch a second time. A profile request from the pairing can wait in the queue until
+     * after the switch is stored, and the switch asks for its own write too (CircleCI 42983). The second write is a
+     * new try, the fault of the test is used up, so it goes through: AAPS then runs the switch, and PROFILE_SET_OK
+     * takes the place of the alarm.
      */
     fun profileWrittenOnce(percentage: Int): Boolean {
         storeProfileSwitch(percentage)
@@ -396,6 +410,21 @@ class PumpScenario(private val pump: PumpUnderTest) {
         return answer
     }
 
+    /**
+     * A prime as the Fill dialog gives it, to its end: through `MasterActionExecutor`, which stores it as priming. True
+     * when it went through.
+     */
+    fun prime(units: Double): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        scope.launch {
+            testGraphs.rootGraph.masterActionExecutor.deliverFillBolus(
+                amount = units, notes = null, source = Sources.FillDialog,
+                onError = { answer.complete(false) }, onSuccess = { answer.complete(true) }
+            )
+        }
+        return await(answer)
+    }
+
     private fun followBolus() {
         bolusReservoirBefore = checkNotNull(control.state().reservoir) { "A bolus the test follows needs a pump that reports its reservoir" }
     }
@@ -464,6 +493,9 @@ class PumpScenario(private val pump: PumpUnderTest) {
     /** The pump can give an extended bolus, see [extendedBolus]. */
     val canGiveExtendedBolus: Boolean get() = pumpDescription.isExtendedBolusCapable
 
+    /** AAPS offers Prime/Fill for the pump, see [prime]. */
+    val canPrime: Boolean get() = pumpDescription.isRefillingCapable
+
     /** The pump keeps daily totals that AAPS reads, see [readTdds]. */
     val canReadTdds: Boolean get() = pumpDescription.supportsTDDs
 
@@ -507,11 +539,23 @@ class PumpScenario(private val pump: PumpUnderTest) {
     }
 
     /** One record for each bolus the pump gave, in order, each at least what it gave and at most [PumpUnderTest.bolusOvercount] more. */
-    private fun recordsMatch(): Boolean {
-        val stored = storedBoluses()
-        val given = givenBoluses()
+    private fun recordsMatch(): Boolean = matches(storedBoluses(), givenBoluses())
+
+    private fun matches(stored: List<Long>, given: List<Long>): Boolean {
         val over = centi(pump.bolusOvercount)
         return stored.size == given.size && stored.zip(given).all { (record, gave) -> record >= gave && record - gave <= over }
+    }
+
+    /**
+     * AAPS stored each prime the pump gave as one priming record, with the amount it gave, and as no bolus: a priming
+     * record adds no IOB. Only for a test that gave nothing but primes.
+     */
+    fun checkPrimeRecords() {
+        awaitValue(RECORD_TIMEOUT) { matches(storedPrimes(), givenBoluses()).takeIf { it } }
+        assertWithMessage("bolus records after primes only").that(storedBoluses()).isEmpty()
+        if (matches(storedPrimes(), givenBoluses())) return
+        assertWithMessage("priming records in AAPS against the primes the pump gave, AAPS may count up to ${pump.bolusOvercount} U more")
+            .that(storedPrimes()).isEqualTo(givenBoluses())
     }
 
     /** AAPS does not show the card [id]. */
@@ -708,6 +752,12 @@ class PumpScenario(private val pump: PumpUnderTest) {
             .filter { it.type != BS.Type.PRIMING }
             // A driver that learns a bolus was never given can only set its record to 0 U: no insulin, as no record.
             .filter { it.amount > 0.0 }
+            .sortedBy { it.timestamp }
+            .map { centi(it.amount) }
+
+    private fun storedPrimes(): List<Long> =
+        runBlocking { testGraphs.persistenceLayer.getBolusesFromTime(startedAt, ascending = true) }
+            .filter { it.type == BS.Type.PRIMING && it.amount > 0.0 }
             .sortedBy { it.timestamp }
             .map { centi(it.amount) }
 

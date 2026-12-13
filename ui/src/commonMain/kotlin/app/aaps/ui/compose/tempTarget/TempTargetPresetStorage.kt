@@ -1,9 +1,12 @@
 package app.aaps.ui.compose.tempTarget
 
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.ui.CoreUiStrings
+import kotlin.math.roundToInt
 import app.aaps.core.interfaces.tempTargets.toTTPresets as coreTTPresets
 
 /**
@@ -21,6 +24,18 @@ private fun displayNameFromReason(reason: TT.Reason, isDeletable: Boolean, rh: T
         TT.Reason.ACTIVITY     -> rh.gs(CoreUiStrings.activity)
         TT.Reason.HYPOGLYCEMIA -> rh.gs(CoreUiStrings.hypo)
         else                   -> null
+    }
+}
+
+/**
+ * A target in mg/dL as the editors show it: in [units], rounded to 0.1 mmol/L or 1 mg/dL. The temp target editor and
+ * the scene editor so show the same number for the same target.
+ */
+internal fun ProfileUtil.targetInUnitsForDisplay(mgdl: Double, units: GlucoseUnit): Double {
+    val value = fromMgdlToUnits(mgdl, units)
+    return when (units) {
+        GlucoseUnit.MMOL -> (value * 10).roundToInt() / 10.0
+        GlucoseUnit.MGDL -> value.roundToInt().toDouble()
     }
 }
 

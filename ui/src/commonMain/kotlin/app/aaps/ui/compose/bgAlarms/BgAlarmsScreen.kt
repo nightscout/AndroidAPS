@@ -84,7 +84,8 @@ class BgUnits(
  * The BG alarms, all on one screen (decided 2026-11-26): one card for each alarm, with when it rings and how this phone
  * rings it side by side.
  *
- * - **Urgent low**: its threshold ([urgentLowMgdl]), the same on every phone; it always rings.
+ * - **Urgent low**: its threshold ([urgentLowMgdl]), the same on every phone; it always rings. Only while AAPS reads the
+ *   sensor itself: with any other BG source [section] has no row for it.
  * - **Lows** and **Highs**: the user's own rules of the group (`_docs/ALARMS.md`, steps 2a and 2c), with add, edit,
  *   delete and on or off, the same on every phone; then how this phone rings them.
  * - **Missed BG readings**: after how long without a reading ([staleMinutes], this phone's own), and how it rings. Off
@@ -201,6 +202,7 @@ fun BgAlarmsScreen(
     )
 
     if (pausing) PauseDialog(
+        hasUrgentLow = section.rows.any { it.setting == BgAlert.URGENT_LOW },
         onPick = { minutes ->
             pausing = false
             onPause(BgAlert.PAUSABLE, minutes)
@@ -647,16 +649,17 @@ private fun Paused(until: String) {
 /**
  * "Pause all BG alarms", planned ahead, as before sport: the lows, the highs and missed readings for a while, never urgent
  * low. How a pause works is said here, where it is chosen, and one tap on a length pauses, as on the alarm screen
- * (decided 2026-11-27). Snoozing one alarm is done on the alarm itself.
+ * (decided 2026-11-27). Snoozing one alarm is done on the alarm itself. [hasUrgentLow]: say that it is never paused.
  */
 @Composable
-private fun PauseDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun PauseDialog(hasUrgentLow: Boolean, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(UiStrings.bg_alarms_pause_all)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
                 Text(stringResource(UiStrings.bg_alarm_pause_hint), style = MaterialTheme.typography.bodyMedium)
+                if (hasUrgentLow) Text(stringResource(UiStrings.bg_alarm_pause_not_urgent_low), style = MaterialTheme.typography.bodyMedium)
                 // Two in a row: four do not fit with a large font
                 pauseLengths.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {

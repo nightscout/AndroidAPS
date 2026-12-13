@@ -15,7 +15,11 @@ enum class BgAlert(
     override val defaultChoice: AlertChoice = AlertChoice.RING
 ) : AlertKind {
 
-    /** Always on, always rings, and also in Do Not Disturb. The user sets only its threshold. */
+    /**
+     * It exists only while AAPS reads the sensor itself ([app.aaps.core.interfaces.source.CgmDriver]), on a client while its
+     * master does. Then it is always on and always rings, also in Do Not Disturb, and the user sets only its threshold.
+     * With any other BG source there is no urgent low: the other app can ring for the same low.
+     */
     URGENT_LOW("urgent_low", InterfacesStrings.alert_kind_bg_urgent_low, isProtected = true),
 
     /** The user's own low rules ([BgAlarmRule], [BgDirection.LOW]). */

@@ -13,7 +13,7 @@ internal val previewState = SceneWizardViewModel.WizardState(
     smbEnabled = false,
     runningModeEnabled = false,
     carePortalEnabled = true,
-    ttAction = SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0),
+    ttAction = SceneAction.TempTarget(targetMgdl = 140.0),
     carePortalAction = SceneAction.CarePortalEvent(type = TE.Type.EXERCISE),
     durationMinutes = 60,
     name = "Exercise",

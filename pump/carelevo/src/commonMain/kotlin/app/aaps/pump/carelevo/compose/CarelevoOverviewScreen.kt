@@ -1,9 +1,6 @@
 package app.aaps.pump.carelevo.compose
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -16,10 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ScreenAction
@@ -28,6 +22,7 @@ import app.aaps.core.ui.compose.icons.IcLoopPaused
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
+import app.aaps.core.ui.compose.pump.PumpPicture
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.carelevo.CarelevoStrings
@@ -153,14 +148,7 @@ internal fun CarelevoOverviewScreen(
         PumpOverviewScreen(
             state = baseState,
             customContent = {
-                Image(
-                    painter = painterResource(Res.drawable.ic_carelevo_128),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(128.dp),
-                    contentScale = ContentScale.Fit
-                )
+                PumpPicture(painterResource(Res.drawable.ic_carelevo_128))
             }
         )
 
@@ -237,14 +225,7 @@ private fun CarelevoOverviewScreenConnectedPreview() {
                 )
             ),
             customContent = {
-                Image(
-                    painter = painterResource(Res.drawable.ic_carelevo_128),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(128.dp),
-                    contentScale = ContentScale.Fit
-                )
+                PumpPicture(painterResource(Res.drawable.ic_carelevo_128))
             }
         )
     }
@@ -276,14 +257,7 @@ private fun CarelevoOverviewScreenDisconnectedPreview() {
                 )
             ),
             customContent = {
-                Image(
-                    painter = painterResource(Res.drawable.ic_carelevo_128),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(128.dp),
-                    contentScale = ContentScale.Fit
-                )
+                PumpPicture(painterResource(Res.drawable.ic_carelevo_128))
             }
         )
     }
