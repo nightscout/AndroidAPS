@@ -433,13 +433,15 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
   (`CentralBleDeviceManager`, `BOND_TIMEOUT`), and then connects anyway. Android shows its pairing dialog and keeps
   the request open. At the first activation nobody looked at the dialog in time: the driver logged a timeout after 10
   seconds and went on with the pairing. When the user accepts after 10 seconds, the bond still comes, but the driver
-  does not wait for it.
+  does not wait for it. The same in `master`: the old code asked for the bond and slept 10 seconds
+  (`LegacyBleDeviceManager`). Bonding is off unless the user turns it on. **Left for later.**
 - **A failed bond took the link down during priming** (seen 2026-12-13, same pod). The bond request that the driver
   had stopped waiting for was still open in Android. 30 seconds after it started, Android gave up
   (`SMP_RSP_TIMEOUT`) and ended the whole link, in the middle of the priming. The driver connected again and the
   priming ended well. The same can happen during any command that runs at that moment, also a bolus. It happens
   only when bonding is on and the phone has no bond with the pod. The pod also refused the first bond that the user
-  accepted (`SMP_ENC_FAIL`), and accepted the next one, a few seconds later.
+  accepted (`SMP_ENC_FAIL`), and accepted the next one, a few seconds later. The same in `master`: the old code
+  did not end the bond request either. **Left for later.**
 - **The 0 U/h record of "Discard Pod" after an import** (seen 2026-12-13, same pod, loop open). "Discard Pod" writes a
   0 U/h record for the time of a whole pod. The pod was brought back with a settings import. At the first status
   read after it (5 minutes after the discard) the driver ended that record by itself (`verifyPumpState`: AAPS had a
