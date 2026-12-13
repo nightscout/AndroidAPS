@@ -20,8 +20,8 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// The Equil driver (also Lumipod). Its code is in commonMain; androidMain has the Room file, the GIF player and the
-// Android registration.
+// The Equil driver (also Lumipod). Its code is in commonMain; androidMain has the Room file and the Android
+// registration.
 kotlin {
     android {
         namespace = "app.aaps.pump.equil"
@@ -54,14 +54,9 @@ kotlin {
                 // The multiplatform lifecycle: ViewModel, viewModelScope and collectAsStateWithLifecycle.
                 implementation(libs.jetbrains.lifecycle.viewmodel.compose)
                 implementation(libs.jetbrains.lifecycle.runtime.compose)
-                // The pump picture of the overview screen (src/commonMain/composeResources).
+                // The pump picture of the overview screen and the frames of the wizard animations
+                // (src/commonMain/composeResources).
                 implementation(libs.jetbrains.compose.components.resources)
-            }
-        }
-        androidMain {
-            dependencies {
-                // The animations of the pair wizard (GIF).
-                implementation(libs.com.github.bumptech.glide.compose)
             }
         }
         // Written by hand: test-module-dependencies applies com.android.library, so this module cannot use it.

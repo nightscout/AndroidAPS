@@ -66,7 +66,7 @@ internal fun UnpairDetachStepContent(
             animation = animation,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = EquilUiConstants.GIF_MAX_HEIGHT)
+                .heightIn(max = EquilUiConstants.ANIMATION_MAX_HEIGHT)
         )
         Text(
             text = stringResource(EquilStrings.equil_hint_dressing),

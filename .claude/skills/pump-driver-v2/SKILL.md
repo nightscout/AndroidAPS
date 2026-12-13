@@ -374,7 +374,8 @@ Remove a line when its driver has moved.
 - **Equil** (and Lumipod, the same driver): steps 1 to 5 done (December 2026); the wizard and the link run on the
   central, version 1 is deleted, and the code is in commonMain. The pump's state comes from the state block of its
   advertisement (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android
-  and iOS both. The iOS registration (step 6, with a player for the wizard's GIF files) and step 7 are next.
+  and iOS both. The iOS registration (step 6) and step 7 are next.
+  The wizard animations are PNG frames played in common code.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write

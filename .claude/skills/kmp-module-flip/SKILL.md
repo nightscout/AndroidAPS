@@ -690,10 +690,14 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **Images:** `painterResource(R.drawable.x)` cannot be common. Move the files to `src/commonMain/composeResources/drawable`
   and add `libs.jetbrains.compose.components.resources` with a `compose.resources { packageOfResClass = ... }` block;
   each accessor (`Res.drawable.x`) needs its own import. Android vector XML with `aapt:attr` gradients renders.
-- **Animations (GIF):** Compose resources do not play a GIF. Put the picture behind an
-  `expect @Composable` that takes an enum, with the Android `actual` on Glide and `R.drawable` (Equil's
-  `EquilAnimationImage`). The step text must say what to do also without the picture, because iOS and the JVM show
-  nothing until a platform player is chosen.
+- **Animations (GIF):** Compose resources do not play a GIF. Cut the GIF into full PNG frames: apply the offset and
+  the disposal of each frame, keep the frame order and delays, and write PNG with a palette when a frame has 256
+  colours or fewer. Java's ImageIO GIF reader can do this, and no other tool is needed. Play the frames in common
+  code (Equil's `EquilAnimationImage`).
+- **Large pictures: not with `painterResource`.** Its cache keeps each decoded bitmap until the app ends (no eviction).
+  A 1208x1080 frame is about 5 MB. Read the bytes with `getDrawableResourceBytes(rememberResourceEnvironment(), res)`
+  and decode them with `decodeToImageBitmap()` off the main thread. Then the bitmap is free when the screen goes away.
+  A drawable with no density folder counts as mdpi, and Compose resources only scales an image down, never up.
 - **The module also builds for `jvm()`**, so every `expect` needs a `jvmMain` actual, even though desktop links no pump.
 
 ### Lift the platform call out, keep the rule

@@ -67,7 +67,7 @@ internal fun AssembleStepContent(
             animation = animation,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = EquilUiConstants.GIF_MAX_HEIGHT)
+                .heightIn(max = EquilUiConstants.ANIMATION_MAX_HEIGHT)
         )
     }
 }
