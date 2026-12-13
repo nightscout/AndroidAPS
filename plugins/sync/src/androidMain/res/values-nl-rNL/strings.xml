@@ -118,6 +118,7 @@
     <string name="full_sync">Volledige synchronisatie</string>
     <string name="full_sync_comment">Volledige synchronisatie uitvoeren? Dit kan een aantal uren duren. Totdat de synchronisatie is voltooid, zijn er geen nieuwe gegevens zichtbaar in NS.</string>
     <string name="ns_alarm_options">Alarmopties</string>
+    <string name="ns_alarms_need_websocket">Werkt alleen als bediening op afstand is ingeschakeld of als Nightscout de bron is voor bloedglucosegegevens. Alleen dan houdt de telefoon een WebSocket-verbinding met Nightscout open.</string>
     <string name="ns_remote_control_options">Afstandsbediening</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Indien ingeschakeld, worden uploads naar testservers verzonden in plaats van naar de reguliere servers</string>
