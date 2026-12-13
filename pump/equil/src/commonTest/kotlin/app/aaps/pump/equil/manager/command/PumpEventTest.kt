@@ -1,9 +1,9 @@
 package app.aaps.pump.equil.manager.command
 
 import app.aaps.pump.equil.EquilStrings
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class PumpEventTest {
 

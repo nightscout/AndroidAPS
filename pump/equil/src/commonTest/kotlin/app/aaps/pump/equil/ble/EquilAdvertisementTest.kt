@@ -4,11 +4,12 @@ import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.ManufacturerBlock
 import app.aaps.pump.equil.manager.Utils
-import com.google.common.truth.Truth.assertThat
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
-import org.junit.jupiter.api.Test
 
 /** The pump's state from an Equil advertisement, in each form a real phone gave it. */
 class EquilAdvertisementTest {
@@ -24,8 +25,8 @@ class EquilAdvertisementTest {
     fun androidGivesTheStateAsABlockOfItsOwn() {
         val status = EquilAdvertisement.statusOf(advertisement("1A0C0B17200050C3000000005F86040000000020", DEVICE_INFO))!!
 
-        assertThat(Utils.bytesToHex(status)).isEqualTo("1A0C0B17200050C3000000005F86040000000020")
-        assertThat(EquilAdvertisement.historyIndex(status)).isEqualTo(1631)
+        assertEquals("1A0C0B17200050C3000000005F86040000000020", Utils.bytesToHex(status))
+        assertEquals(1631, EquilAdvertisement.historyIndex(status))
     }
 
     /** An iPhone, 2026-12-12: one block of 0x000D, the state followed by the device info. */
@@ -33,8 +34,8 @@ class EquilAdvertisementTest {
     fun iosGivesTheStateAndTheDeviceInfoAsOneBlock() {
         val status = EquilAdvertisement.statusOf(advertisement("1A0C0C091E004AB600000000598704000000000C$DEVICE_INFO"))!!
 
-        assertThat(Utils.bytesToHex(status)).isEqualTo("1A0C0C091E004AB600000000598704000000000C")
-        assertThat(EquilAdvertisement.historyIndex(status)).isEqualTo(1881)
+        assertEquals("1A0C0C091E004AB600000000598704000000000C", Utils.bytesToHex(status))
+        assertEquals(1881, EquilAdvertisement.historyIndex(status))
     }
 
     /** The first report of an iPhone scan, before the scan response: the state only. */
@@ -42,13 +43,13 @@ class EquilAdvertisementTest {
     fun iosGivesTheStateOnlyBeforeTheScanResponse() {
         val status = EquilAdvertisement.statusOf(advertisement("1A0C0C091D324AB60000000059870400000000C2"))!!
 
-        assertThat(Utils.bytesToHex(status)).isEqualTo("1A0C0C091D324AB60000000059870400000000C2")
+        assertEquals("1A0C0C091D324AB60000000059870400000000C2", Utils.bytesToHex(status))
     }
 
     /** The scan response alone, as Android's map of blocks holds it: no state. */
     @Test
     fun theDeviceInfoAloneHasNoState() {
-        assertThat(EquilAdvertisement.statusOf(advertisement(DEVICE_INFO))).isNull()
+        assertNull(EquilAdvertisement.statusOf(advertisement(DEVICE_INFO)))
     }
 
     /** A Pixel, 2026-12-12 14:45:10 by the phone: the pump clock says 14:45:00. */
@@ -57,13 +58,13 @@ class EquilAdvertisementTest {
         val zone = TimeZone.of("Europe/Prague")
         val status = Utils.hexStringToBytes("1A0C0C0E2D0045A8F8000000108004000000000A")
 
-        assertThat(EquilAdvertisement.clockOf(status, zone)).isEqualTo(LocalDateTime(2026, 12, 12, 14, 45, 0).toInstant(zone).toEpochMilliseconds())
+        assertEquals(LocalDateTime(2026, 12, 12, 14, 45, 0).toInstant(zone).toEpochMilliseconds(), EquilAdvertisement.clockOf(status, zone))
     }
 
     /** No date, as an emulator that sends zeros: no clock. */
     @Test
     fun aStateWithoutADateHasNoClock() {
-        assertThat(EquilAdvertisement.clockOf(ByteArray(EquilAdvertisement.STATUS_SIZE), TimeZone.UTC)).isNull()
+        assertNull(EquilAdvertisement.clockOf(ByteArray(EquilAdvertisement.STATUS_SIZE), TimeZone.UTC))
     }
 
     private companion object {

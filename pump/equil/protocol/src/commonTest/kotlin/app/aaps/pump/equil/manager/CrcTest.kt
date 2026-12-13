@@ -1,12 +1,12 @@
 package app.aaps.pump.equil.manager
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
-class CrcTest : TestBase() {
+class CrcTest {
 
     @Test
     fun `crc8Maxim should calculate correct CRC for simple data`() {
@@ -96,7 +96,7 @@ class CrcTest : TestBase() {
         val data = byteArrayOf(0x12, 0x34, 0x56, 0x78)
         val crc1 = Crc.getCRC(data)
         val crc2 = Crc.getCRC(data)
-        assertArrayEquals(crc1, crc2)
+        assertContentEquals(crc1, crc2)
     }
 
     @Test
@@ -131,7 +131,7 @@ class CrcTest : TestBase() {
         val crc = Crc.getCRC(data)
         assertEquals(2, crc.size)
         // Should be consistent
-        assertArrayEquals(crc, Crc.getCRC(data))
+        assertContentEquals(crc, Crc.getCRC(data))
     }
 
     @Test
@@ -139,7 +139,7 @@ class CrcTest : TestBase() {
         val data = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte())
         val crc = Crc.getCRC(data)
         assertEquals(2, crc.size)
-        assertArrayEquals(crc, Crc.getCRC(data))
+        assertContentEquals(crc, Crc.getCRC(data))
     }
 
     @Test
@@ -156,7 +156,7 @@ class CrcTest : TestBase() {
         val data = ByteArray(1000) { it.toByte() }
         val crc = Crc.getCRC(data)
         assertEquals(2, crc.size)
-        assertArrayEquals(crc, Crc.getCRC(data))
+        assertContentEquals(crc, Crc.getCRC(data))
     }
 
     @Test

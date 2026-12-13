@@ -1,20 +1,20 @@
 package app.aaps.pump.equil.driver.definition
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class ActivationProgressTest : TestBase() {
+class ActivationProgressTest {
 
     @Test
     fun `all enum values should be accessible`() {
         val allStates = ActivationProgress.entries
         assertEquals(5, allStates.size)
-        assert(allStates.contains(ActivationProgress.NONE))
-        assert(allStates.contains(ActivationProgress.PRIMING))
-        assert(allStates.contains(ActivationProgress.CANNULA_CHANGE))
-        assert(allStates.contains(ActivationProgress.CANNULA_INSERTED))
-        assert(allStates.contains(ActivationProgress.COMPLETED))
+        assertTrue(allStates.contains(ActivationProgress.NONE))
+        assertTrue(allStates.contains(ActivationProgress.PRIMING))
+        assertTrue(allStates.contains(ActivationProgress.CANNULA_CHANGE))
+        assertTrue(allStates.contains(ActivationProgress.CANNULA_INSERTED))
+        assertTrue(allStates.contains(ActivationProgress.COMPLETED))
     }
 
     @Test

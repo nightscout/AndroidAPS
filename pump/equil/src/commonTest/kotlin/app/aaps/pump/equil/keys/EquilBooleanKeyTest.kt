@@ -1,12 +1,11 @@
 package app.aaps.pump.equil.keys
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-class EquilBooleanKeyTest : TestBase() {
+class EquilBooleanKeyTest {
 
     /** The alarm level flags are gone: `EquilAlerts` keeps when each level was reached. */
     @Test

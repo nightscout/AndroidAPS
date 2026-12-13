@@ -1,10 +1,10 @@
 package app.aaps.pump.equil.data
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class AlarmModeTest : TestBase() {
+class AlarmModeTest {
 
     @Test
     fun `all modes should have correct command values`() {
@@ -27,18 +27,18 @@ class AlarmModeTest : TestBase() {
         assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(-1))
         assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(4))
         assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(100))
-        assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(Integer.MAX_VALUE))
-        assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(Integer.MIN_VALUE))
+        assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(Int.MAX_VALUE))
+        assertEquals(AlarmMode.TONE_AND_SHAKE, AlarmMode.fromInt(Int.MIN_VALUE))
     }
 
     @Test
     fun `all enum values should be accessible`() {
         val allModes = AlarmMode.entries
         assertEquals(4, allModes.size)
-        assert(allModes.contains(AlarmMode.MUTE))
-        assert(allModes.contains(AlarmMode.TONE))
-        assert(allModes.contains(AlarmMode.SHAKE))
-        assert(allModes.contains(AlarmMode.TONE_AND_SHAKE))
+        assertTrue(allModes.contains(AlarmMode.MUTE))
+        assertTrue(allModes.contains(AlarmMode.TONE))
+        assertTrue(allModes.contains(AlarmMode.SHAKE))
+        assertTrue(allModes.contains(AlarmMode.TONE_AND_SHAKE))
     }
 
     @Test

@@ -1,10 +1,10 @@
 package app.aaps.pump.equil.data
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class RunModeTest : TestBase() {
+class RunModeTest {
 
     @Test
     fun `all modes should have correct command values`() {
@@ -18,10 +18,10 @@ class RunModeTest : TestBase() {
     fun `all enum values should be accessible`() {
         val allModes = RunMode.entries
         assertEquals(4, allModes.size)
-        assert(allModes.contains(RunMode.RUN))
-        assert(allModes.contains(RunMode.STOP))
-        assert(allModes.contains(RunMode.SUSPEND))
-        assert(allModes.contains(RunMode.NONE))
+        assertTrue(allModes.contains(RunMode.RUN))
+        assertTrue(allModes.contains(RunMode.STOP))
+        assertTrue(allModes.contains(RunMode.SUSPEND))
+        assertTrue(allModes.contains(RunMode.NONE))
     }
 
     @Test
@@ -44,10 +44,10 @@ class RunModeTest : TestBase() {
     fun `command values should be unique except for expected overlaps`() {
         val commands = RunMode.entries.map { it.command }
         // All command values should be present
-        assert(commands.contains(1))
-        assert(commands.contains(2))
-        assert(commands.contains(0))
-        assert(commands.contains(-1))
+        assertTrue(commands.contains(1))
+        assertTrue(commands.contains(2))
+        assertTrue(commands.contains(0))
+        assertTrue(commands.contains(-1))
     }
 
     @Test

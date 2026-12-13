@@ -59,6 +59,12 @@ kotlin {
                 implementation(libs.jetbrains.compose.components.resources)
             }
         }
+        // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         iosMain {
             dependencies {
                 // The history database is opened with the bundled SQLite, as the AAPS database is

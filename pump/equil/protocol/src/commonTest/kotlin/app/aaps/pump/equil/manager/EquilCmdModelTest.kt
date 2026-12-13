@@ -1,16 +1,16 @@
 package app.aaps.pump.equil.manager
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-class EquilCmdModelTest : TestBase() {
+class EquilCmdModelTest {
 
     private lateinit var model: EquilCmdModel
 
-    @BeforeEach
+    @BeforeTest
     fun setUp() {
         model = EquilCmdModel()
     }
@@ -98,16 +98,16 @@ class EquilCmdModelTest : TestBase() {
         model.ciphertext = "GHI"
 
         val str = model.toString()
-        assert(str.contains("0404"))
-        assert(str.contains("ABC"))
-        assert(str.contains("DEF"))
-        assert(str.contains("GHI"))
+        assertTrue(str.contains("0404"))
+        assertTrue(str.contains("ABC"))
+        assertTrue(str.contains("DEF"))
+        assertTrue(str.contains("GHI"))
     }
 
     @Test
     fun `toString should handle null values`() {
         val str = model.toString()
-        assert(str.contains("null") || str.contains("EquilCmdModel"))
+        assertTrue(str.contains("null") || str.contains("EquilCmdModel"))
     }
 
     @Test
@@ -193,7 +193,7 @@ class EquilCmdModelTest : TestBase() {
         // tag and ciphertext remain null
 
         val str = model.toString()
-        assert(str.contains("0404"))
-        assert(str.contains("ABC123"))
+        assertTrue(str.contains("0404"))
+        assertTrue(str.contains("ABC123"))
     }
 }

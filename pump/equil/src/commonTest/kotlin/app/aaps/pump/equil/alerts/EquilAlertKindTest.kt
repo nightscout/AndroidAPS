@@ -5,11 +5,11 @@ import app.aaps.core.interfaces.alerts.AlertOrigin
 import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.equil.EquilStrings
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Acceptance T4 for the Equil kinds: protected exactly when an effect affects dosing, in the pump group of those
@@ -92,7 +92,7 @@ class EquilAlertKindTest {
     }
 
     @Test
-    fun `the text under the title says more than the title, or there is none`() {
+    fun `the text under the title says more than the title or there is none`() {
         assertNull(EquilAlertKind.alarmOf(4, 2, 2)?.text)
         assertNull(EquilAlertKind.alarmOf(4, 6, 2)?.text)
         assertEquals(EquilStrings.equil_history_item2, EquilAlertKind.alarmOf(4, 1, 2)?.text)

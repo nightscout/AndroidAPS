@@ -1,18 +1,18 @@
 package app.aaps.pump.equil.driver.definition
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-class BluetoothConnectionStateTest : TestBase() {
+class BluetoothConnectionStateTest {
 
     @Test
     fun `all enum values should be accessible`() {
         val allStates = BluetoothConnectionState.entries
         assertEquals(3, allStates.size)
-        assert(allStates.contains(BluetoothConnectionState.CONNECTING))
-        assert(allStates.contains(BluetoothConnectionState.CONNECTED))
-        assert(allStates.contains(BluetoothConnectionState.DISCONNECTED))
+        assertTrue(allStates.contains(BluetoothConnectionState.CONNECTING))
+        assertTrue(allStates.contains(BluetoothConnectionState.CONNECTED))
+        assertTrue(allStates.contains(BluetoothConnectionState.DISCONNECTED))
     }
 
     @Test

@@ -1,17 +1,17 @@
 package app.aaps.pump.equil.data
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Clock
 
-class BolusProfileTest : TestBase() {
+class BolusProfileTest {
 
     private lateinit var bolusProfile: BolusProfile
 
-    @BeforeEach
+    @BeforeTest
     fun setUp() {
         bolusProfile = BolusProfile()
     }
@@ -25,7 +25,7 @@ class BolusProfileTest : TestBase() {
 
     @Test
     fun `timestamp should be settable`() {
-        val timestamp = System.currentTimeMillis()
+        val timestamp = Clock.System.now().toEpochMilliseconds()
         bolusProfile.timestamp = timestamp
         assertEquals(timestamp, bolusProfile.timestamp)
     }

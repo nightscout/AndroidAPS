@@ -212,6 +212,17 @@ Truth's `isEmpty()`, `hasSize()` and `isEqualTo()` accept maps and arrays; `asse
 on Native `actual.equals(expected)`. So a hand-written collection fake without `equals` passes on the
 JVM and fails only on iOS (`Expected <{}>, actual <{}>`). Give such a fake `equals` and `hashCode`.
 
+The JVM test run hides more. Compile `compileTestKotlinIosSimulatorArm64` after a move; the Equil tests
+(2026-12-13) needed these changes:
+
+- A plain `assert(x)` needs an opt-in on Native. Write `assertTrue(x)`, which also checks when the JVM
+  runs without `-ea`.
+- `String.toByteArray()` is `encodeToByteArray()` (both UTF-8), `Integer.MAX_VALUE` is `Int.MAX_VALUE`, and
+  `MutableList.addFirst`/`addLast` (Java 21) are `add(0, x)`/`add(x)`.
+- Truth's `containsExactly(...)` without `inOrder()` does not check the order: compare sorted lists, not
+  `listOf(...)` as it is.
+- A test that extends `TestBase` and uses nothing from it can drop the base and move.
+
 ## The Metro construction trap
 
 This is the worst one, and it has happened four times. A class that nothing contributes is **never**

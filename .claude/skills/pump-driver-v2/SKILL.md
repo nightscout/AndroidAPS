@@ -312,7 +312,10 @@ real pump:
    the emulator never reaches it (E5).
 
 Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path),
-and its folder (`pump/<name>/**`, never `pump/**`) goes into both `paths` lists of that file. The iOS parts (opening the database on iOS, the iOS registration)
+and its folder (`pump/<name>/**`, never `pump/**`) goes into both `paths` lists of that file. Move each test that
+needs no Mockito, no Robolectric and no JVM reference to `commonTest`, so it runs on the iOS simulator too: Diaconn
+(`2774b43bc4`) has 31 shared tests, Equil 227. A test that checks against the old code or against Gson stays on the
+JVM. The iOS parts (opening the database on iOS, the iOS registration)
 are built and run on the Mac. Write in the acceptance exceptions that the driver has not run with a real pump on an
 iPhone yet.
 

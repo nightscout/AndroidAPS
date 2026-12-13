@@ -1,8 +1,8 @@
 package app.aaps.pump.equil.manager
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** The start entry is as a real pump wrote it on 2026-11-10: status (4,0,0) with largeRate 160 for 0.5 U in 30 min. */
 class UncertainExtendedTest {

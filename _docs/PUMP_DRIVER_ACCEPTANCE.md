@@ -211,9 +211,11 @@ Known exceptions in drivers that are in the tree now:
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
   2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. Its
   pairing wizard ran on a real iPhone without a pump (2026-12-13): the screens and their animations show. On the
-  iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs the crypto golden
-  tests of its protocol (`EquilCryptoGoldenTest`). The driver's other tests use Mockito or Robolectric and run on the
-  JVM only.
+  iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs its 23 shared test
+  classes, 227 tests: in the protocol the packet codec, the CRC, the AES and crypto golden tests, the answers and the
+  command model; in the driver the alert kinds, the advertisement, the pump events, the uncertain bolus and extended
+  bolus, the wizard flow, the bolus profile, the basal schedule, the state enums and the keys. The others use Mockito,
+  a JVM reference (Gson, `BigDecimal`, the old code in the parity tests) or the emulator, and run on the JVM only.
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from

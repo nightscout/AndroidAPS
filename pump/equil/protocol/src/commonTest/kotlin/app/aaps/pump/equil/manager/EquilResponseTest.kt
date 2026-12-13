@@ -1,19 +1,19 @@
 package app.aaps.pump.equil.manager
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
 
-class EquilResponseTest : TestBase() {
+class EquilResponseTest {
 
     private lateinit var equilResponse: EquilResponse
-    private val createTime = System.currentTimeMillis()
+    private val createTime = Clock.System.now().toEpochMilliseconds()
 
-    @BeforeEach
+    @BeforeTest
     fun setUp() {
         equilResponse = EquilResponse(createTime)
     }
@@ -149,8 +149,8 @@ class EquilResponseTest : TestBase() {
         val buffer1 = ByteArray(16)
         val buffer2 = ByteArray(32)
 
-        equilResponse.send.addFirst(buffer1)
-        equilResponse.send.addLast(buffer2)
+        equilResponse.send.add(0, buffer1)
+        equilResponse.send.add(buffer2)
 
         assertEquals(2, equilResponse.send.size)
         assertEquals(buffer1, equilResponse.send.first())

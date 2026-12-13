@@ -1,14 +1,13 @@
 package app.aaps.pump.equil.manager
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 
-class AESUtilTest : TestBase() {
+class AESUtilTest {
 
     @Test
     fun `getEquilPassWord should return 32 byte key`() {
@@ -22,7 +21,7 @@ class AESUtilTest : TestBase() {
         val password = "mypassword123"
         val result1 = AESUtil.getEquilPassWord(password)
         val result2 = AESUtil.getEquilPassWord(password)
-        assertArrayEquals(result1, result2)
+        assertContentEquals(result1, result2)
     }
 
     @Test
@@ -52,7 +51,7 @@ class AESUtilTest : TestBase() {
     @Test
     fun `aesEncrypt should encrypt data successfully`() {
         val password = AESUtil.getEquilPassWord("testpassword")
-        val data = "Hello World".toByteArray()
+        val data = "Hello World".encodeToByteArray()
         val result = AESUtil.aesEncrypt(password, data)
 
         assertNotNull(result.iv)
@@ -66,7 +65,7 @@ class AESUtilTest : TestBase() {
     fun `aesEncrypt should produce different ciphertext for same data with different passwords`() {
         val password1 = AESUtil.getEquilPassWord("password1")
         val password2 = AESUtil.getEquilPassWord("password2")
-        val data = "Test Data".toByteArray()
+        val data = "Test Data".encodeToByteArray()
 
         val result1 = AESUtil.aesEncrypt(password1, data)
         val result2 = AESUtil.aesEncrypt(password2, data)
@@ -77,7 +76,7 @@ class AESUtilTest : TestBase() {
     @Test
     fun `aesEncrypt should produce different ciphertext for same data due to random IV`() {
         val password = AESUtil.getEquilPassWord("password")
-        val data = "Test Data".toByteArray()
+        val data = "Test Data".encodeToByteArray()
 
         val result1 = AESUtil.aesEncrypt(password, data)
         val result2 = AESUtil.aesEncrypt(password, data)
@@ -91,7 +90,7 @@ class AESUtilTest : TestBase() {
     @Test
     fun `decrypt should decrypt data encrypted with aesEncrypt`() {
         val password = AESUtil.getEquilPassWord("testpassword")
-        val originalData = "Hello World".toByteArray()
+        val originalData = "Hello World".encodeToByteArray()
         val originalHex = Utils.bytesToHex(originalData)
 
         // Encrypt
@@ -116,7 +115,7 @@ class AESUtilTest : TestBase() {
         )
 
         testCases.forEach { testData ->
-            val originalData = testData.toByteArray()
+            val originalData = testData.encodeToByteArray()
             val originalHex = Utils.bytesToHex(originalData)
 
             val encrypted = AESUtil.aesEncrypt(password, originalData)
@@ -142,12 +141,12 @@ class AESUtilTest : TestBase() {
     fun `decrypt should fail with wrong password`() {
         val password1 = AESUtil.getEquilPassWord("password1")
         val password2 = AESUtil.getEquilPassWord("password2")
-        val originalData = "Secret Data".toByteArray()
+        val originalData = "Secret Data".encodeToByteArray()
 
         val encrypted = AESUtil.aesEncrypt(password1, originalData)
 
         // Attempting to decrypt with wrong password should throw exception
-        assertThrows<Exception> {
+        assertFailsWith<Exception> {
             AESUtil.decrypt(encrypted, password2)
         }
     }
@@ -160,7 +159,7 @@ class AESUtilTest : TestBase() {
         model.ciphertext = "0123456789ABCDEF"
         model.tag = "FEDCBA9876543210"
 
-        assertThrows<IllegalStateException> {
+        assertFailsWith<IllegalStateException> {
             AESUtil.decrypt(model, password)
         }
     }
@@ -173,7 +172,7 @@ class AESUtilTest : TestBase() {
         model.ciphertext = null
         model.tag = "FEDCBA9876543210"
 
-        assertThrows<IllegalStateException> {
+        assertFailsWith<IllegalStateException> {
             AESUtil.decrypt(model, password)
         }
     }
@@ -186,7 +185,7 @@ class AESUtilTest : TestBase() {
         model.ciphertext = "0123456789ABCDEF"
         model.tag = null
 
-        assertThrows<IllegalStateException> {
+        assertFailsWith<IllegalStateException> {
             AESUtil.decrypt(model, password)
         }
     }
@@ -206,7 +205,7 @@ class AESUtilTest : TestBase() {
     @Test
     fun `encryption roundtrip should work with special characters`() {
         val password = AESUtil.getEquilPassWord("password")
-        val originalData = "Special chars: !@#\$%^&*()_+-=[]{}|;':\",./<>?`~".toByteArray()
+        val originalData = "Special chars: !@#\$%^&*()_+-=[]{}|;':\",./<>?`~".encodeToByteArray()
         val originalHex = Utils.bytesToHex(originalData)
 
         val encrypted = AESUtil.aesEncrypt(password, originalData)
@@ -218,7 +217,7 @@ class AESUtilTest : TestBase() {
     @Test
     fun `encryption roundtrip should work with unicode characters`() {
         val password = AESUtil.getEquilPassWord("password")
-        val originalData = "Unicode: 你好世界 🚀 α β γ".toByteArray()
+        val originalData = "Unicode: 你好世界 🚀 α β γ".encodeToByteArray()
         val originalHex = Utils.bytesToHex(originalData)
 
         val encrypted = AESUtil.aesEncrypt(password, originalData)
@@ -229,9 +228,9 @@ class AESUtilTest : TestBase() {
 
     @Test
     fun `aesEncrypt should handle null password gracefully`() {
-        val data = "Test Data".toByteArray()
+        val data = "Test Data".encodeToByteArray()
 
-        assertThrows<Exception> {
+        assertFailsWith<Exception> {
             AESUtil.aesEncrypt(null, data)
         }
     }
@@ -240,7 +239,7 @@ class AESUtilTest : TestBase() {
     fun `aesEncrypt should handle null data gracefully`() {
         val password = AESUtil.getEquilPassWord("password")
 
-        assertThrows<Exception> {
+        assertFailsWith<Exception> {
             AESUtil.aesEncrypt(password, null)
         }
     }

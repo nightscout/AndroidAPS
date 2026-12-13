@@ -1,15 +1,15 @@
 package app.aaps.pump.equil.driver.definition
 
-import app.aaps.shared.tests.TestBase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Test
 
-class BasalScheduleEntryTest : TestBase() {
+class BasalScheduleEntryTest {
 
     @Test
     fun `constructor should set rate and startTime`() {
@@ -120,8 +120,8 @@ class BasalScheduleEntryTest : TestBase() {
     fun `toString should include both properties`() {
         val entry = BasalScheduleEntry(1.5, 6.hours)
         val str = entry.toString()
-        assert(str.contains("1.5") || str.contains("rate"))
-        assert(str.contains("PT6H") || str.contains("startTime") || str.contains("21600000"))
+        assertTrue(str.contains("1.5") || str.contains("rate"))
+        assertTrue(str.contains("PT6H") || str.contains("startTime") || str.contains("21600000"))
     }
 
     @Test

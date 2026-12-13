@@ -1,10 +1,11 @@
 package app.aaps.pump.equil.manager
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 class EquilPacketCodecTest {
 
@@ -143,7 +144,7 @@ class EquilPacketCodecTest {
         model.ciphertext = "AABBCCDD"                    // 4 bytes
         val port = "0F0F0000"
 
-        val response = EquilPacketCodec.buildPackets(model, port, 0, System.currentTimeMillis())
+        val response = EquilPacketCodec.buildPackets(model, port, 0, Clock.System.now().toEpochMilliseconds())
 
         assertNotNull(response)
         assertTrue(response.send.isNotEmpty())
@@ -174,7 +175,7 @@ class EquilPacketCodecTest {
         original.ciphertext = "AABBCCDD"                     // 4 bytes
         val port = "0F0F0000"
 
-        val response = EquilPacketCodec.buildPackets(original, port, 0, System.currentTimeMillis())
+        val response = EquilPacketCodec.buildPackets(original, port, 0, Clock.System.now().toEpochMilliseconds())
         val parsed = EquilPacketCodec.parseModel(response)
 
         assertEquals(original.tag?.lowercase(), parsed.tag)
@@ -191,7 +192,7 @@ class EquilPacketCodecTest {
         model.ciphertext = "AA".repeat(40)
         val port = "0F0F0000"
 
-        val response = EquilPacketCodec.buildPackets(model, port, 5, System.currentTimeMillis())
+        val response = EquilPacketCodec.buildPackets(model, port, 5, Clock.System.now().toEpochMilliseconds())
 
         assertTrue(response.send.size > 1, "Large payload should produce multiple packets")
 
@@ -217,7 +218,7 @@ class EquilPacketCodecTest {
         model.ciphertext = ""
         val port = "0F0F0000"
 
-        val response = EquilPacketCodec.buildPackets(model, port, 0, System.currentTimeMillis())
+        val response = EquilPacketCodec.buildPackets(model, port, 0, Clock.System.now().toEpochMilliseconds())
         assertNotNull(response)
         assertTrue(response.send.isNotEmpty())
     }

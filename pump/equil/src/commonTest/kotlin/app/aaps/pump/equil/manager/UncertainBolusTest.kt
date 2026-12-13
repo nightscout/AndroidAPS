@@ -1,11 +1,11 @@
 package app.aaps.pump.equil.manager
 
 import app.aaps.core.data.model.BS
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The log entries are as a real pump wrote them on 2026-11-08: a bolus starts with its speed and ends with speed 0. */
 class UncertainBolusTest {

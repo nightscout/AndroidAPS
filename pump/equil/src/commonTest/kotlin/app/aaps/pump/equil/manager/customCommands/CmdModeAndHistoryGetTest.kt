@@ -1,10 +1,9 @@
 package app.aaps.pump.equil.manager.customCommands
 
-import app.aaps.shared.tests.TestBase
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
-class CmdModeAndHistoryGetTest : TestBase() {
+class CmdModeAndHistoryGetTest {
 
     @Test
     fun `statusDescription should return correct value`() {
