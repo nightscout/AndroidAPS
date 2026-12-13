@@ -513,7 +513,8 @@ its unpair. This branch has them since `dev41` was merged into it on 2026-12-12 
 open link when Bluetooth is switched off (`6b9f799e7c`), the queue disconnects a pump that is unpaired while the queue
 keeps its link (`4d1a86749a`), and the button of an alert shows that its action runs (#5736). The real-pod tests
 before the merge ran without them. The list says the other drivers "are checked against them when they move next",
-and both pod drivers moved now. Not checked yet for either pod driver, except R10:
+and both pod drivers moved now. Not checked yet for either pod driver, except R10, and D10 for Dash (checked on a
+real pod on 2026-12-13, passed):
 
 - **D1 and D2, the link:** `onStop` closes the link, and only the queue opens and closes it. To check for Dash: the
   driver ignores the queue's `disconnect` between the two parts of an activation ("disconnect ignored, pod
@@ -580,7 +581,8 @@ word. When they are agreed they go into the text of the PR.
   The scenario `aSuspendOnThePumpIsRecorded` is `@Ignore`d with the reason in both scenario classes.
 - **R15 of the list, the same pump unpaired and paired again:** the unpair of a pod is its deactivation, which stops
   the pod for good, and a pod can be activated only once. After "Discard Pod" AAPS has dropped the keys of the pod and
-  cannot talk to it again. A pod has no extended bolus. What is left of D9 and D10 for a pod is the removal itself:
+  cannot talk to it again, unless the pod state is restored from a settings export (seen on real pods on 2026-12-13:
+  Dash, see D10, and Omnipod 5 with olorinmaia/AndroidAPS#8). A pod has no extended bolus. What is left of D9 and D10 for a pod is the removal itself:
   AAPS counts no insulin of a removed pod (R13 on real pods, the scenario `aDeadPumpCanBeRemoved`). A switch to
   another pump driver and back is not an unpair; it kept the pairing on real pods of both kinds (2026-12-12 and
   2026-12-13). The scenario `aPumpPairedAgainKeepsWhatItRuns` is `@Ignore`d with the reason in both scenario classes.
