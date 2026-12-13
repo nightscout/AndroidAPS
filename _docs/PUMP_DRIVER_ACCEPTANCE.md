@@ -258,6 +258,10 @@ Known exceptions in drivers that are in the tree now:
   temp basal at the detach, and after the new pairing neither has one (`EquilScenarioTest`,
   `aTempBasalEndsWithTheUnpairOnThePumpAndInAaps`). Not known whether the detach or the pairing ends it, and not checked
   with an extended bolus.
+- **Equil, T1 for the pairing and the unpair:** their messages carry the keys of the pump, so the driver does not log
+  their content and they have no test with real bytes. `CmdPairTest` and `CmdUnPairTest` use keys made for the test,
+  and `EquilCryptoGoldenTest` checks the encryption against values made with Node's crypto. Every other message of a
+  real Equil (firmware 5.4, 2026-12-11 to 2026-12-13) is in `EquilRealPacketsTest`.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real

@@ -38,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -272,11 +273,34 @@ class EquilRealPacketsTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a fill step of 160 steps and the resistance read after it`() {
-        // 2026-12-13 08:46:54 and 08:46:55. The log kept only the values of the answers (resistance 0, then 472 to
-        // 473 below the threshold 500), not their bytes, so only the commands are checked.
-        assertEquals("0107A0000000", CmdStepSet(false, 160, aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
-        assertEquals("0202", CmdResistanceGet(aapsLogger, preferences, equilManager).getFirstData().afterRequestNumber())
+    fun `a fill step of 160 steps and an air purge of 120 steps`() {
+        // 2026-12-13 10:00:38 and 10:02:28, during a pairing
+        val fill = CmdStepSet(false, 160, aapsLogger, preferences, equilManager)
+        assertEquals("0107A0000000", fill.getFirstData().afterRequestNumber())
+        fill.decodeConfirmData(Utils.hexStringToBytes("8E77FF5F060701"))
+        assertTrue(fill.cmdSuccess)
+        val purge = CmdStepSet(false, 120, aapsLogger, preferences, equilManager)
+        assertEquals("010778000000", purge.getFirstData().afterRequestNumber())
+        purge.decodeConfirmData(Utils.hexStringToBytes("8D25900C060701"))
+        assertTrue(purge.cmdSuccess)
+    }
+
+    /** The pin has reached the piston when the resistance is at least 500, the threshold of serial A with 5.4. */
+    @Test
+    fun `the resistance read after each fill step`() {
+        equilManager.setFirmwareVersion("5.4")
+        fun reached(answer: String) = CmdResistanceGet(aapsLogger, preferences, equilManager).run {
+            assertEquals("0202", getFirstData().afterRequestNumber())
+            decodeConfirmData(Utils.hexStringToBytes(answer))
+            assertTrue(cmdSuccess)
+            enacted
+        }
+        // 2026-12-13 10:00:39: 0 after the first step
+        assertFalse(reached("8F77FF5F050200000000"))
+        // 2026-12-13 10:00:40: 0x01D9 = 473, below the threshold
+        assertFalse(reached("9177FF5F0502D9010000"))
+        // 2026-12-13 10:01:43: 0x03E8 = 1000, at the piston
+        assertTrue(reached("1178FF5F0502E8030000"))
     }
 
     @Test

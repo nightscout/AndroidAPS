@@ -62,6 +62,7 @@ class CmdResistanceGet(
         val equilCmdModel = decodeModel()
         runCode = equilCmdModel.code
         val content = AESUtil.decrypt(equilCmdModel, Utils.hexStringToBytes(runPwd!!))
+        aapsLogger.debug(LTag.PUMPBTCOMM, "${this::class.simpleName} answer: $content")
         decodeConfirmData(Utils.hexStringToBytes(content))
         //val data: ByteArray? = getNextData()
         //val equilCmdModel2 = AESUtil.aesEncrypt(Utils.hexStringToBytes(runPwd), data)
