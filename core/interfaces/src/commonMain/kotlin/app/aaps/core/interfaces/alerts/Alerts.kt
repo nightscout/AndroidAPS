@@ -318,10 +318,12 @@ interface Alerts {
      * The alert whose card is ringing now, or null.
      *
      * For the surfaces where the user cannot pick one - the watch's Silence and Mute, the Mute action on the
-     * notification - which have to act on whatever is making the noise. It is the newest active alert that is
-     * CRITICAL, has a card and is not silenced, which is how the notification list picks the card that owns the
-     * sound. A sounding card that is not an alert, which a driver still posting its own alarm can leave, is not seen
-     * here; `UiInteraction.stopAlarm` falls back to silencing everything in that case.
+     * notification - which have to act on whatever is making the noise. It is the alert of the card that has the sound in
+     * the notification list. That list selects urgent low first, then a card with a sound, then a card that only
+     * vibrates. Of equal cards it selects the newest.
+     *
+     * It is null when the card with the sound is not an alert. A driver that still posts its own alarm has such a card.
+     * `UiInteraction.muteAlarm` silences everything in that case.
      */
     val sounding: Alert?
 

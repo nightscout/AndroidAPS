@@ -190,9 +190,10 @@ module's plugin. Only a new task name or source-set name needs a change there.
 **The iOS CI does not find modules by itself.** A module's first `commonTest` or `iosTest` file
 needs its `iosSimulatorArm64Test` in the run step of `.github/workflows/ios-ci.yml`, a `check()`
 line, and a path in the upload step. Without them, the job's guard fails the iOS CI. The module's
-folder must also match the `paths` filter at the top of that file, for `push` and for
-`pull_request`: `pump/**` was missing until 2026-12-04, so a push that changed only Dana RS files
-did not start the iOS CI at all.
+folder must also be in the `paths` lists at the top of that file, for `push` and for `pull_request`,
+in the same commit. A commit that changes only a folder that is not in the lists gets no iOS check.
+For a pump, add its own folder (`pump/<name>/**`), not `pump/**`: with `pump/**`, each commit to a
+pump that only Android builds starts a macOS run of 35-45 minutes.
 
 On Windows, `:module:compileTestKotlinIosSimulatorArm64` compiles the shared tests for iOS. It
 catches Native-only errors, such as a comma in a test name, before the Mac or CI runs them. A
@@ -210,6 +211,30 @@ Truth's `isEmpty()`, `hasSize()` and `isEqualTo()` accept maps and arrays; `asse
 `assertEquals` compares in a different direction per platform: on the JVM `expected.equals(actual)`,
 on Native `actual.equals(expected)`. So a hand-written collection fake without `equals` passes on the
 JVM and fails only on iOS (`Expected <{}>, actual <{}>`). Give such a fake `equals` and `hashCode`.
+
+The JVM test run hides more. Compile `compileTestKotlinIosSimulatorArm64` after a move; the Equil tests
+(2026-12-13) needed these changes:
+
+- A plain `assert(x)` needs an opt-in on Native. Write `assertTrue(x)`, which also checks when the JVM
+  runs without `-ea`.
+- `String.toByteArray()` is `encodeToByteArray()` (both UTF-8), `Integer.MAX_VALUE` is `Int.MAX_VALUE`, and
+  `MutableList.addFirst`/`addLast` (Java 21) are `add(0, x)`/`add(x)`.
+- Truth's `containsExactly(...)` without `inOrder()` does not check the order: compare sorted lists, not
+  `listOf(...)` as it is.
+- A test that extends `TestBase` and uses nothing from it can drop the base and move.
+
+The Carelevo and Dana tests (2026-12-13) needed these changes too:
+
+- Truth's `isTrue()` takes a `Boolean?`. `assertTrue(x)` does not: write `assertEquals(true, x)`.
+- Truth's `isEqualTo` compares arrays by content. `assertEquals` compares them by reference and fails, and
+  `assertNotEquals` on two arrays always passes. Use `assertContentEquals`.
+- `assertNotEquals(a, b)` with two different types needs `assertNotEquals<Any?>(a, b)`. `assertIs` of a generic
+  class needs a star: `assertIs<BleResponse.RspResponse<*>>(x)`.
+- `Assertions.assertTrue(...)` written with the class name stays unresolved: drop `Assertions.`.
+- JUnit's `@ParameterizedTest` with `@CsvSource` becomes one `@Test` with a list of pairs and a loop. Give each
+  check the case as its message: `assertEquals(kind, f(code), "code $code")`.
+- A fake that only a moved test uses moves with it. A JVM test can still use it, because `androidHostTest` and
+  `jvmTest` include `commonTest`.
 
 ## The Metro construction trap
 
@@ -318,10 +343,10 @@ overload in the interface, as `PumpEnactResult.comment(TextRef)` and
 `HardLimits.verifyHardLimits(..., valueName: TextRef, ...)` have now. Until such an overload exists,
 the caller cannot move.
 
-### Kotlin/Native rejects a comma in a backticked test name
+### Kotlin/Native rejects a comma or a bracket in a backticked test name
 
 `fun \`the tag is appended, making it longer\`()` compiles on JVM and fails Native with
-`Name contains illegal characters: ","`. It only shows up once a test reaches commonTest, so a
+`Name contains illegal characters: ","`. Brackets fail the same way (`"()"`). It only shows up once a test reaches commonTest, so a
 JVM-only test can carry one for years. Rewrite the name; do not rename the test's meaning.
 
 ### Moving crypto: the provider is stricter than javax was
@@ -423,7 +448,11 @@ just `Clock.System.now().toEpochMilliseconds()`.
 
 Smaller ones: `Throwable.localizedMessage` is JVM only (use `message`); `@Synchronized` becomes
 `AapsLock` + `withLock` from `:core:interfaces`; `@Volatile` needs `kotlin.concurrent.Volatile`;
-`Dispatchers.IO` needs `import kotlinx.coroutines.IO`.
+`Dispatchers.IO` needs `import kotlinx.coroutines.IO`; `javaClass.simpleName` becomes `this::class.simpleName`; Apache
+`StringUtils` is JVM only (`isEmpty()` and the other `String` functions of Kotlin do the same).
+
+Do not remove imports by a script that keeps only the names it finds in the code. It removes
+`androidx.compose.runtime.getValue` and `setValue`: a `by` delegate calls them, but their names are not in the code.
 
 `java.io.Serializable` with `ObjectOutputStream` becomes `@Serializable` with `Json` (the `kotlinx-serialization`
 plugin in the module). A plain class with `var`s in its body serializes as it is: properties with a backing field are
@@ -438,9 +467,22 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
   `SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { /* log */ }`, with `delay` and `ensureActive()`.
   Keep the handler: an uncaught exception there fails the next `runTest` of the module, not the test that caused it.
   A test's "wait for the threads" becomes `runBlocking { withTimeoutOrNull(ms) { job.children.toList().joinAll() } }`.
+- A `ScheduledExecutorService` timer becomes a job, `launch { delay(ms); ... }`, kept in a variable and cancelled with
+  `cancel()`. Put it on a scope of its own, not in the job that the tests wait for: else each wait lasts until the
+  timer ends (`EquilPumpSide.armIdleClose`, 9.5 s).
 - `Object.wait`/`notifyAll` on a counter becomes a `MutableStateFlow` and, in a suspend function,
   `withTimeoutOrNull(ms) { flow.first { it == 0 } }`. A callback that waited this way becomes a `suspend` function type;
   a lambda given to it needs no change.
+- A command that sets its answer and calls `notify` in one `synchronized(this)` block gets a `wake()` where `notify` was,
+  and the waiter waits for a counter that `wake()` raises (`BaseCmd.awaitAnswer` in `:pump:equil`). The monitor made
+  all the fields of the block one step for the waiter. Without it, a waiter that comes late sees the done flag at once,
+  so set the done flag **last**. `CmdPair` set `cmdSuccess` before `enacted = false`, and a late waiter would have
+  taken a wrong password for a success.
+- A `Handler` with delayed messages becomes a small interface (`LinkTimers` in `:pump:equil`) with a coroutine version
+  that keeps what the handler did: several messages of one kind can wait, a remove cancels all of that kind, and they
+  run one at a time (`limitedParallelism(1)`). A test that mocked the handler gets a fake of the interface.
+- Each `@Synchronized` method of one class shares one `AapsLock`, because they all locked the same object. An import
+  helper that puts the new import after the last import puts it above `package` in a file with no imports.
 - Each `synchronized(x)` gets its own `AapsLock`, never one on an object that is also saved or replaced.
 - `AtomicInteger` becomes `kotlin.concurrent.atomics.AtomicInt` (`@OptIn(ExperimentalAtomicApi::class)`);
   `incrementAndFetch` is an extension function and needs its own import.
@@ -459,6 +501,12 @@ A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `
 - Every DAO function is `suspend` or returns a `Flow`: Room on iOS takes no blocking DAO function. A caller that is not
   suspend wraps the call in `runBlocking`, as the Dana history packets do, when it already runs off the main thread.
   The tests then stub with `stub { onBlocking { f(any()) } doAnswer { ... } }` and check with `verifyBlocking`.
+  A mock answers null for a suspend function, also for one that returns `Long`. A caller that keeps the id of an
+  insert then fails with a `NullPointerException`: stub the inserts of every test that reaches them
+  (`stubHistoryDaos` in the Equil tests).
+- A Gson `@TypeConverter` becomes kotlinx JSON that writes the same text, so the old rows stay readable. Build it
+  with `buildJsonArray` and read it with `parseToJsonElement`, in Gson's field order, and keep Gson in a host test
+  as the reference, with a row copied from a real phone (`ConvertersTest` in `:pump:equil`).
 
 Opening the file (`Room.databaseBuilder`) stays per platform. The entities and the schema do not change, so the
 Android file and its data are kept.
@@ -528,7 +576,19 @@ accepted unseen). What those tests found is worth knowing before the next move:
   (`CarelevoStoredJsonGoldenTest`). Two reads differ, and both are better: a missing field takes the
   Kotlin default (Gson gave 0 or null, also in a non-null field), and an enum name the build does not
   know throws, where Gson gave null - give such an enum a serializer that falls back to an "unknown"
-  entry, or one bad entry makes the whole stored list unreadable.
+  entry, or one bad entry makes the whole stored list unreadable. For an enum field that has a default,
+  `coerceInputValues = true` gives the default for an unknown name.
+- **On Android, Gson writes the fields in alphabetical order.** ART gives the declared fields sorted by
+  name. kotlinx writes them in the order of declaration. The keys and the values are the same, so the
+  golden test compares the parsed JSON, not the text (`EquilStateJsonTest` in `:pump:equil`). Take the
+  samples from a phone log, not from a JVM test: on the JVM, Gson writes the order of declaration.
+- **Gson writes a joda type that has no adapter as its private fields.** A joda `Duration` is
+  `{"iMillis":3600000}`. Read and write it with a serializer of a private class with that one field
+  (`JodaDurationSerializer` in `:pump:equil`), so an update reads the state the old build saved.
+- **One unreadable part makes the whole saved state unreadable**, in Gson and in kotlinx. For a pump
+  state that means "not paired" after an update. Give each nested record a serializer that reads it as
+  null when it fails (`OrNullSerializer` in `:pump:equil`). A check in the class's `init` runs in kotlinx
+  (Gson skipped the constructor), so a stored value that breaks the check is read as null too.
 - **`java.time.LocalDateTime` maths is clock maths.** `plusDays`, `plusHours` and
   `ChronoUnit.MINUTES.between` ignore clock changes. In kotlinx-datetime keep that in the move by doing
   the sum on the date, or through `TimeZone.UTC`, not with a `TimeZone` that has summer time. Pin it
@@ -655,6 +715,14 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **Images:** `painterResource(R.drawable.x)` cannot be common. Move the files to `src/commonMain/composeResources/drawable`
   and add `libs.jetbrains.compose.components.resources` with a `compose.resources { packageOfResClass = ... }` block;
   each accessor (`Res.drawable.x`) needs its own import. Android vector XML with `aapt:attr` gradients renders.
+- **Animations (GIF):** Compose resources do not play a GIF. Cut the GIF into full PNG frames: apply the offset and
+  the disposal of each frame, keep the frame order and delays, and write PNG with a palette when a frame has 256
+  colours or fewer. Java's ImageIO GIF reader can do this, and no other tool is needed. Play the frames in common
+  code (Equil's `EquilAnimationImage`).
+- **Large pictures: not with `painterResource`.** Its cache keeps each decoded bitmap until the app ends (no eviction).
+  A 1208x1080 frame is about 5 MB. Read the bytes with `getDrawableResourceBytes(rememberResourceEnvironment(), res)`
+  and decode them with `decodeToImageBitmap()` off the main thread. Then the bitmap is free when the screen goes away.
+  A drawable with no density folder counts as mdpi, and Compose resources only scales an image down, never up.
 - **The module also builds for `jvm()`**, so every `expect` needs a `jvmMain` actual, even though desktop links no pump.
 
 ### Lift the platform call out, keep the rule
@@ -689,7 +757,11 @@ instead.
 
 JUnit 5, Mockito and RxJava have no Kotlin/Native artifacts. Anything built on them is Android by
 nature, not by accident, and no amount of work moves it. In `:shared:tests` almost everything stays
-in androidMain; only `AAPSLoggerTest` is in commonMain:
+in androidMain. In commonMain are `AAPSLoggerTest` and `CommonTestBase`, which gives a shared test the real
+`DateUtil` (its clock on a `now` the test can change) and `DecimalFormatter`, with no Mockito. A test that extends
+`TestBaseWithProfile` only for these moves to `commonTest` on `CommonTestBase`: 66 Diaconn packet tests did
+(2026-12-13). A test that needs `Preferences`, `PumpSync` or another big interface still needs Mockito and stays.
+
 
 | stays on Android | why |
 |---|---|

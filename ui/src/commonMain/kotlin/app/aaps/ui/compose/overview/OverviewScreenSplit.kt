@@ -172,7 +172,6 @@ fun OverviewScreenSplit(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = 4.dp,
                         compactTopBar = compactTopBar,
-                        isSimpleMode = isSimpleMode,
                         bg = {
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,

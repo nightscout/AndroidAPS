@@ -180,7 +180,6 @@ private val allowedKeys = """
     tidepool_only_while_charging
     tidepool_only_while_unmetered
     virtualpump
-    key_virtualpump_uploadstatus
     virtualpump_type
     wearplugin
     wearcontrol

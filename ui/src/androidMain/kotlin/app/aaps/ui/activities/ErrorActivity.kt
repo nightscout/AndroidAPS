@@ -126,7 +126,10 @@ class ErrorActivity : MetroAppCompatActivity() {
                                 source = source,
                                 key = key,
                                 uel = uel,
-                                onClose = { finish() },
+                                // Only when this screen still shows this alert. The next alarm may use the screen
+                                // already, and the end of this alert must not close it (#5703). iOS and desktop do
+                                // the same.
+                                onClose = { if (alertSource == source && alertKey == key) finish() },
                                 badge = badge
                             )
                         }

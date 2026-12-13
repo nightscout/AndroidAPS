@@ -289,6 +289,7 @@ lower_ISFrange_weight|DoubleKey|true
 maintenance_logs_amount|IntKey|true
 maintenance_logs_email|StringKey|true
 master_password|StringKey|true
+master_reads_sensor|BooleanNonKey|false
 medtronic_first_pump_use|MedtronicLongNonKey|true
 medtronic_lastGoodPumpCommunicationTime|MedtronicLongNonKey|true
 medtronic_last_sent_battery_change|MedtronicLongNonKey|true
@@ -506,7 +507,6 @@ vacuum_in_progress|BooleanNonKey|false
 virtual_pump_is_suspended|VirtualBooleanNonPreferenceKey|true
 virtual_pump_serial_number|VirtualStringNonPreferenceKey|true
 virtualpump_type|StringKey|true
-virtualpump_uploadstatus|BooleanKey|true
 wear_broadcast_data|BooleanKey|true
 wear_custom_watchface_autorization|BooleanKey|true
 wear_cwf_author_version|StringNonKey|true

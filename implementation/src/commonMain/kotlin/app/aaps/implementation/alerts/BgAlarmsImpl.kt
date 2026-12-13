@@ -67,7 +67,8 @@ import kotlin.time.Instant
  *
  * The rules:
  * - **Urgent low**: always on, protected, CRITICAL, all day, and it rings also in Do Not Disturb. Only its threshold
- *   is set ([UnitDoubleKey.AlertUrgentLow]).
+ *   is set ([UnitDoubleKey.AlertUrgentLow]). It exists only while AAPS reads the sensor itself
+ *   ([UrgentLowAvailability]). With any other BG source only the user's own rules ring, also below its threshold.
  * - **The user's own rules** ([BgAlarmRules]): any number of each type ([BgRuleType]), each with a threshold, a
  *   severity, a time-of-day window and its silence length:
  *   - **level**, low and high, with how long it must last;
@@ -101,6 +102,7 @@ class BgAlarmsImpl(
     private val persistenceLayer: PersistenceLayer,
     private val preferences: Preferences,
     private val rules: BgAlarmRules,
+    private val urgentLowAvailability: UrgentLowAvailability,
     private val alerts: Alerts,
     private val profileUtil: ProfileUtil,
     private val decimalFormatter: DecimalFormatter,
@@ -181,6 +183,8 @@ class BgAlarmsImpl(
                 // The values of a new reading are calibrated and smoothed (shownReadings)
                 rxBus.toFlow(EventBucketedDataCreated::class).map { },
                 preferences.observe(UnitDoubleKey.AlertUrgentLow).map { },
+                // Another BG source: urgent low ends or can ring now, not at the next reading
+                urgentLowAvailability.changes(),
                 rules.rules.map { },
                 preferences.observe(IntKey.AlertsStaleDataThreshold).map { },
                 // A new prediction: the loop ran on the master, a device status came on a client
@@ -210,8 +214,15 @@ class BgAlarmsImpl(
         // Before the check for fresh data: old data is exactly the stale data alarm's case. Any stored reading ends it.
         evaluateStale(stored.firstOrNull() ?: persistenceLayer.getLastGlucoseValue()?.takeIf { it.isValid && it.timestamp <= now + FUTURE_TOLERANCE_MS }, now)
         val readings = shownReadings(stored)
-        val last = readings.firstOrNull() ?: return
-        if (now - last.timestamp > FRESH_MS) return
+        val last = readings.firstOrNull()
+        if (last == null || now - last.timestamp > FRESH_MS) {
+            // Old data does not end an alarm, but an urgent low that does not exist any more must not ring on
+            if (!urgentLowAvailability.isAvailable() && alerts.active.value.any { it.kind == BgAlert.URGENT_LOW }) {
+                current.remove(Slot.LOW)
+                alerts.resolve(BgAlert.SOURCE, KEY_LOW)
+            }
+            return
+        }
         val minuteOfDay = Instant.fromEpochMilliseconds(now).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
         val data = Data(readings, if (usesPrediction()) prediction(now) else emptyList(), now)
         for (slot in Slot.entries) evaluate(slot, levels(slot, minuteOfDay), data)
@@ -323,7 +334,7 @@ class BgAlarmsImpl(
                     severity = it.severity, durationMinutes = it.durationMinutes, breakThroughDnd = false
                 )
             }
-        val all = if (slot == Slot.LOW) listOf(urgentLow()) + own else own
+        val all = if (slot == Slot.LOW && urgentLowAvailability.isAvailable()) listOf(urgentLow()) + own else own
         return all.sortedByDescending { strength(it) }
     }
 
@@ -500,11 +511,15 @@ class BgAlarmsImpl(
         return if (profileUtil.units == GlucoseUnit.MGDL) decimalFormatter.to1Decimal(value) else decimalFormatter.to2Decimal(value)
     }
 
-    /** One card after the update: AAPS has BG alarms of its own now, and urgent low is on. */
-    private fun showIntroOnce() {
+    /**
+     * One card after the update: AAPS has BG alarms of its own now. It tells about urgent low only where that one exists.
+     * Internal for the test.
+     */
+    internal fun showIntroOnce() {
         if (preferences.get(BooleanNonKey.BgAlarmsIntroShown)) return
         preferences.put(BooleanNonKey.BgAlarmsIntroShown, true)
-        notificationManager.post(NotificationId.BG_ALARMS_INTRO, rh.gs(InterfacesStrings.bg_alarms_intro))
+        val text = if (urgentLowAvailability.isAvailable()) InterfacesStrings.bg_alarms_intro_own_sensor else InterfacesStrings.bg_alarms_intro
+        notificationManager.post(NotificationId.BG_ALARMS_INTRO, rh.gs(text))
     }
 
     companion object {
@@ -611,12 +626,13 @@ class BgAlarmsImpl(
     }
 }
 
-/** The BG alarms in the alert settings, always shown. */
+/** The BG alarms in the alert settings, always shown. Urgent low is there only while it exists ([UrgentLowAvailability]). */
 @ContributesIntoSet(AppScope::class, binding = binding<AlertKindCatalogue>())
 @Inject
-class BgAlertCatalogue : AlertKindCatalogue {
+class BgAlertCatalogue(private val urgentLowAvailability: UrgentLowAvailability) : AlertKindCatalogue {
 
     override val title: TextRef = InterfacesStrings.alert_kinds_group_bg
     override val kinds: List<AlertKind> = BgAlert.entries
     override fun inUse(): Boolean = true
+    override fun kindsInUse(): List<AlertKind> = if (urgentLowAvailability.isAvailable()) kinds else kinds - BgAlert.URGENT_LOW
 }

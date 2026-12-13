@@ -29,6 +29,14 @@ internal interface APSResultDao : TraceableDao<APSResult> {
     @Query("SELECT * FROM $TABLE_APS_RESULTS WHERE timestamp >= :start AND timestamp <= :end ORDER BY timestamp ASC")
     suspend fun getApsResults(start: Long, end: Long): List<APSResult>
 
+    /** The time of the oldest result, null when there is none. */
+    @Query("SELECT MIN(timestamp) FROM $TABLE_APS_RESULTS")
+    suspend fun getOldestTimestamp(): Long?
+
+    /** The time of the newest result, null when there is none. */
+    @Query("SELECT MAX(timestamp) FROM $TABLE_APS_RESULTS")
+    suspend fun getNewestTimestamp(): Long?
+
     /**
      * Only the time and the variable sensitivity of each result, for the graph.
      *

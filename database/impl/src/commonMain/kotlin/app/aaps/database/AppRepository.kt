@@ -270,17 +270,24 @@ class AppRepository internal constructor(
      * May throw if the DB is busy/locked; callers must handle that and treat only a clean return
      * as success.
      *
-     * ## When it does not fit in memory
+     * ## The database must fit in memory
      *
      * The bundled SQLite is built with `SQLITE_TEMP_STORE=3`, so VACUUM always builds its copy of the
-     * database in memory, and `PRAGMA temp_store` cannot change that. A long-time user's database did
-     * not fit: 1.6 GB, nearly all of it APS results (about 20 kB a row, kept six months) and device
-     * statuses. So when VACUUM runs out of memory, APS results older than [VACUUM_TRIM_KEEP_DAYS] days
-     * and device statuses older than [DEVICE_STATUS_KEEP_DAYS] days are deleted, and it is tried once
-     * more. The last days of APS results stay because the loop reads the last 24 hours of them for the
-     * dynamic ISF average.
+     * database in memory, and `PRAGMA temp_store` cannot change that. Nearly all of a big database is
+     * APS results: about 20 kB a row, so six months of a 5 minute loop are about 1 GB. A 1.6 GB
+     * database ran out of memory. With a 1.2 GB one the whole process died. Nothing was thrown, so no
+     * code here could make room, and the next try a month later would have died the same way (#5697).
+     *
+     * So APS results older than [VACUUM_KEEP_DAYS] days are deleted before every VACUUM, not only after
+     * a failure. Only the history browser reads results that old.
+     *
+     * If VACUUM still runs out of memory, APS results older than [VACUUM_TRIM_KEEP_DAYS] days and device
+     * statuses older than [DEVICE_STATUS_KEEP_DAYS] days are deleted, and it is tried once more.
      */
-    suspend fun vacuumDatabase(): VacuumOutcome = vacuumOrTrim(vacuum = ::vacuum, trim = ::trimForVacuum)
+    suspend fun vacuumDatabase(): VacuumOutcome {
+        deleteOldApsResults(VACUUM_KEEP_DAYS)
+        return vacuumOrTrim(vacuum = ::vacuum, trim = ::trimForVacuum)
+    }
 
     private suspend fun vacuum() {
         database.useWriterConnection { connection ->
@@ -289,11 +296,31 @@ class AppRepository internal constructor(
         }
     }
 
-    /** What [vacuumDatabase] deletes to make the database fit: the old part of its two biggest tables. */
+    /** What [vacuumDatabase] deletes when VACUUM ran out of memory: the old part of the two biggest tables. */
     internal suspend fun trimForVacuum() {
-        val now = Clock.System.now().toEpochMilliseconds()
-        database.apsResultDao.deleteOlderThan(now - VACUUM_TRIM_KEEP_DAYS.days.inWholeMilliseconds)
-        database.deviceStatusDao.deleteOlderThan(now - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
+        deleteOldApsResults(VACUUM_TRIM_KEEP_DAYS)
+        database.deviceStatusDao.deleteOlderThan(Clock.System.now().toEpochMilliseconds() - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
+    }
+
+    /**
+     * Keeps the last [keepDays] days of APS results, counted back from the newest one.
+     *
+     * Not counted from the clock alone: with a phone clock that is ahead by more than [keepDays] days,
+     * that would delete every result, also the last 24 hours that the ISF for carbs is averaged from. The
+     * count never starts later than now, because a result from the future would move it in the same way.
+     *
+     * One day at a time, because a big delete needs a lot of memory too. Measured on a PC with a 1.1 GB
+     * database: five months in one delete took about 1 GB of memory, one day at a time about 30 MB, in
+     * about the same time. The next day starts at the oldest result that is left, so a gap costs nothing.
+     */
+    private suspend fun deleteOldApsResults(keepDays: Long) {
+        val newest = database.apsResultDao.getNewestTimestamp() ?: return
+        val cutoff = minOf(newest, Clock.System.now().toEpochMilliseconds()) - keepDays.days.inWholeMilliseconds
+        while (true) {
+            val oldest = database.apsResultDao.getOldestTimestamp() ?: return
+            if (oldest >= cutoff) return
+            database.apsResultDao.deleteOlderThan(minOf(oldest + 1.days.inWholeMilliseconds, cutoff))
+        }
     }
 
     /**
@@ -1034,7 +1061,15 @@ class AppRepository internal constructor(
         /** How many days of device statuses [cleanupDatabase] keeps, whatever cutoff it is given. */
         const val DEVICE_STATUS_KEEP_DAYS = 2L
 
-        /** How many days of APS results [vacuumDatabase] keeps when it has to make room. */
-        const val VACUUM_TRIM_KEEP_DAYS = 2L
+        /** How many days of APS results [vacuumDatabase] keeps. */
+        const val VACUUM_KEEP_DAYS = 31L
+
+        /**
+         * How many days of APS results [vacuumDatabase] keeps when VACUUM ran out of memory.
+         *
+         * After a start the COB calculation reads the results of about the last 58 hours: it loads 34 hours
+         * of BG readings, and the ISF for carbs of the oldest one needs the 24 hours before it.
+         */
+        const val VACUUM_TRIM_KEEP_DAYS = 3L
     }
 }

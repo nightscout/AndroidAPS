@@ -80,6 +80,9 @@ class IosAlarmSoundPlayer(
     private var rampJob: Job? = null
     private var currentSound: AlarmSound? = null
 
+    /** True when the alarm that plays now ignores the silent switch. */
+    private var currentOverride = false
+
     /** The session is mixed with other audio and turns it down, so it must be ended when the alarm stops. */
     private var mixed = false
 
@@ -103,15 +106,18 @@ class IosAlarmSoundPlayer(
 
     private fun doPlay(sound: AlarmSound, ownerTag: String, breakThroughDnd: Boolean) {
         // The app coming to the front starts the alarm again (`IosSystemNotificationPlatform.onAppForeground`), for an
-        // alarm whose start failed in the background. One that is ringing keeps ringing: a restart would drop a ramping
-        // alarm back to silence just when the user opens the app.
-        if (currentOwner == ownerTag && currentSound == sound && player?.playing == true) return
+        // alarm whose start failed in the background. An alarm that plays continues. A restart would take its volume
+        // back to the quiet start just when the user opens the app.
+        // The alarm starts again when only the use of the silent switch is different. Urgent low always ignores the
+        // switch. With the override off, the alarm before it obeys the switch, and the two can have the same sound.
+        val override = breakThroughDnd || preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
+        if (currentOwner == ownerTag && currentSound == sound && currentOverride == override && player?.playing == true) return
         doStop()
         val url = urlFor(sound) ?: run {
             aapsLogger.error(LTag.NOTIFICATION, "Alarm sound ${fileName(sound)} is not in the app bundle, cannot alarm")
             return
         }
-        activateSession(breakThroughDnd)
+        activateSession(override)
 
         val created = memScoped {
             val error = alloc<ObjCObjectVar<NSError?>>()
@@ -134,16 +140,17 @@ class IosAlarmSoundPlayer(
             return
         }
 
-        // Volume is set after the start, not before it: AVAudioPlayer will not begin at volume 0,
-        // where Android's MediaPlayer happily does. Starting silent and turning it up immediately is
-        // the same thing from the listener's side, and it is what lets the ramp begin from nothing.
-        created.volume = if (ramping) 0f else 1f
+        // Set the volume after the start, not before it. AVAudioPlayer did not start at volume 0, and the ramp started
+        // there before #5705. The ramp starts higher now, but only this order was tested on a phone.
+        val ramp = AlarmVolumeRamp()
+        created.volume = if (ramping) ramp.start() else 1f
 
         player = created
         currentOwner = ownerTag
         currentSound = sound
+        currentOverride = override
         aapsLogger.debug(LTag.NOTIFICATION, "Alarm ${sound.name} playing for $ownerTag, ramping=$ramping")
-        if (ramping) rampJob = scope.launch { runRamp(created) }
+        if (ramping) rampJob = scope.launch { runRamp(created, ramp) }
     }
 
     private fun doStop() {
@@ -166,10 +173,9 @@ class IosAlarmSoundPlayer(
         }
     }
 
-    private suspend fun runRamp(target: AVAudioPlayer) {
-        val ramp = AlarmVolumeRamp()
-        ramp.start()
-        delay(AlarmVolumeRamp.INITIAL_SILENT_TIME_MS)
+    /** Increases the volume of [target] along [ramp] until it is full. The caller started [ramp]. */
+    private suspend fun runRamp(target: AVAudioPlayer, ramp: AlarmVolumeRamp) {
+        delay(AlarmVolumeRamp.FIRST_STEP_MS)
         while (scope.isActive && ramp.hasMore() && player === target) {
             target.volume = ramp.next()
             delay(ramp.delayMillis())
@@ -182,7 +188,7 @@ class IosAlarmSoundPlayer(
      * Passing null for the error pointer here cost real time once: the player refused to start and
      * there was nothing to say why, because every failure had been thrown away at the call site.
      */
-    private fun activateSession(breakThroughDnd: Boolean) = memScoped {
+    private fun activateSession(override: Boolean) = memScoped {
         val session = AVAudioSession.sharedInstance()
         val error = alloc<ObjCObjectVar<NSError?>>()
         // The category is the only lever there is: iOS publishes no way to read the Ring/Silent
@@ -197,8 +203,6 @@ class IosAlarmSoundPlayer(
         // Worth knowing about the off case: SoloAmbient is also silenced when the screen locks, so
         // the alarm can stop there too. That has no counterpart on Android's notification stream. It
         // is the price of respecting the switch at all, and it only reaches a user who asked for it.
-        // Urgent low plays through the silent switch whatever the setting says
-        val override = breakThroughDnd || preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
         val category = if (override) AVAudioSessionCategoryPlayback else AVAudioSessionCategorySoloAmbient
         if (!session.setCategory(category, error = error.ptr)) {
             aapsLogger.error(LTag.NOTIFICATION, "Cannot set the audio category $category: ${describe(error.value)}")

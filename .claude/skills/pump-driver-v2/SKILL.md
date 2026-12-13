@@ -15,8 +15,8 @@ of that file still has to meet:
 - **T1** with the date and the firmware of each real packet, and **R14**.
 - The R tests that each change touches, on a real pump.
 
-Two drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
-`e65ec50654`) and Dana RS / Dana-i (December 2026). This skill is written from both. Each step names the Dana commits:
+Four drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
+`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026). This skill is written from them. Each step names the Dana commits:
 read them when a step is not clear. How to flip a module to KMP is in the `kmp-module-flip` skill, how to build an
 emulator and its scenarios is in the `pump-emulator-scenarios` skill. This skill does not repeat them.
 
@@ -43,7 +43,10 @@ driver has moved, remove it from "Drivers still on version 1" at the end.
 - **An update must keep the user's pairing.** Users update the app and do not pair again. Every step except the
   wizard's must work with the keys, the bond and the device id that the old build stored. Install over the old build
   and test before you pair again. Dana's keys were stored with Android's Base64, which ends them with a line break,
-  and the Kotlin decoder refuses that until it is trimmed (`BLEComm.decodeStoredKey`).
+  and the Kotlin decoder refuses that until it is trimmed (`BLEComm.decodeStoredKey`). Equil keeps its
+  pairing in a state that Gson saved, with joda fields in it. The move to kotlinx reads it
+  (`EquilStateJsonTest`, with states from a phone log). Then the real phone must show the pump as paired
+  after the update, and after one more app start, which reads the state that kotlinx saved.
 - No driver change is pushed before its real-pump test. The full gate runs before each push.
 
 ## Order of work
@@ -75,6 +78,11 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   button press never did, because AAPS connected every 5 minutes: an alarm that the loop's links reset is no test.
 - Each packet becomes a T1 test with its date and firmware (`DanaRsRealPacketsTest`,
   `DanaRsRealHistoryPacketsTest`).
+- Make sure that each command logs its answer. A command that overrides the shared answer handling can skip the log
+  line: the Equil fill commands did, and their answers needed a second capture.
+- Do not log the packets of a pairing or an unpair when they carry keys. The Equil encrypts them with a key made from
+  the serial number, which the pump shows in its Bluetooth name. Such a command sets `carriesKeys`, and the link logs
+  only the size of its packets.
 
 ## Step 1: alarms
 
@@ -171,6 +179,10 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - **The emulator gives a new pump its serial the first time it advertises**, and keeps it. Each pairing of the tests
   then has a pump of its own, and the driver finds no records of an earlier one under its serial. The version 1
   scanner of the Equil emulator gave a new serial at every wizard scan; an emulated peripheral cannot see a scan start.
+- **A wizard step that fails and goes on must show its error after the move.** The move to the next step clears the
+  error. The Equil detach set its "Connection error" first and then moved, so the user never saw that the pump was not
+  reached (`EquilWizardViewModel.startUnpairDetach`, 2026-12-13). Test each failure path for the error on the next
+  step.
 
 ## Step 4: the driver's link
 
@@ -287,7 +299,10 @@ real pump:
    pump that the old records are still there after the update. When the database is in the driver's own module, as
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its
    DAO cannot go to shared code without it. Diaconn's order was: database (`a4967605d2`), then a
-   `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move.
+   `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move. Equil's order was: the clock and
+   the basal steps without `java.util` (`8283f657d3`), the saved state with kotlinx in place of Gson (`3d7f2c3c26`), no
+   unused `Context` (`8e462558ac`), the history text in shared code (`2942d68d8a`), an `EquilRegistration` that only
+   Android includes (`a7d4991ecf`), then the move.
 7. A vendor cloud on Retrofit goes to Ktor in commonMain, with the platform's engine behind an `expect val` (OkHttp on
    Android and the JVM, Darwin on iOS), as Eversense's `DmsHttpClient`. First capture what the old client sends and how
    it takes each answer: a test that is not committed, with an OkHttp interceptor in front of the old Retrofit
@@ -296,8 +311,12 @@ real pump:
    is no connection or the answer cannot be read; keep that. The real cloud is tested only with the real pump, because
    the emulator never reaches it (E5).
 
-Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path);
-changes under `pump/**` start the iOS CI already. The iOS parts (opening the database on iOS, the iOS registration)
+Then the module's iOS tests go into `.github/workflows/ios-ci.yml` (the run step, a `check()` line, the upload path),
+and its folder (`pump/<name>/**`, never `pump/**`) goes into both `paths` lists of that file. Move each test that
+needs no Mockito, no Robolectric and no JVM reference to `commonTest`, so it runs on the iOS simulator too: Diaconn
+has 640 shared tests, Equil 236. A test that checks against the old code or against Gson stays on the JVM. A test that
+extends `TestBase` and uses nothing from it moves too. The emulator is shared code as well: move its tests, and add
+its module to the iOS CI. The iOS parts (opening the database on iOS, the iOS registration)
 are built and run on the Mac. Write in the acceptance exceptions that the driver has not run with a real pump on an
 iPhone yet.
 
@@ -323,6 +342,10 @@ R7 and R9 test the history parsing. A move that does not change it needs them on
 (a bolus given on the pump), R9 (insulin stopped on the pump), R13 (pump switched off) and any alarm that needs a
 button on the pump. A pump with no buttons (the Equil) cannot do these on the pump: R7 is then the history read only,
 R9 the stop and start from the driver's screen, R13 the pump out of range; write each in the acceptance exceptions.
+For "out of range" (R10, R13) the person puts the pump in a closed metal tin. Each command that cannot connect then
+takes up to 4 minutes: the queue tries for 120 s, and the Bluetooth watchdog (a user setting, at most once in a while)
+switches the phone's Bluetooth off and on and tries 120 s more. Check in the log that the driver ends its link after
+each one. Then R13 pairs the same pump again: the pump did not get the unpair and keeps its old pairing.
 The rest can run from the phone over adb:
 
 - Phone clock for R8: turn off the automatic time (`cmd time_detector set_auto_detection_enabled false`, and
@@ -331,6 +354,9 @@ The rest can run from the phone over adb:
   right time, turn the automatic time on again and compare `date +%s%3N` with the PC.
 - Tap by the element's bounds from `uiautomator dump`, never by a guessed point. Some Compose buttons miss a quick
   `input tap`: press for 150 ms with `input swipe x y x y 150`.
+- Before `adb install -r`, look in the log that the queue is idle. An install stops the app, also in the middle of
+  a bolus. The pump goes on, but the driver never gets the end of the bolus. An Equil SMB was cut this way at 57 %
+  (2026-12-12). The record was right only because Equil stores the whole amount at the start.
 - Read the screen again right before each tap, also in the middle of one test. The bolus dialog moves its Stop button
   when the pump connects: an Equil R3 tap at the place read 19 s earlier missed, and the whole bolus was given. The
   bottom bar moves too, when the loop mode changes.
@@ -362,10 +388,6 @@ The rest can run from the phone over adb:
 
 Remove a line when its driver has moved.
 
-- **Equil** (and Lumipod, the same driver): steps 1 to 4 done (December 2026); the wizard and the link run on the
-  central, and version 1 is deleted. The pump's state comes from the state block of its advertisement
-  (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android and iOS both.
-  Shared code (steps 5 to 7) is next.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write

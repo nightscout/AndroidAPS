@@ -6,6 +6,7 @@ import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.SettingsIdentifiers
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.MasterDocVerifier
@@ -88,7 +89,8 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
                 storeDataForDb = storeDataForDb,
                 nsClientRepository = NSClientRepositoryImpl(rxBus, aapsLogger),
                 nsDeviceStatusHandler = nsDeviceStatusHandler,
-                appScope = CoroutineScope(Dispatchers.Unconfined)
+                appScope = CoroutineScope(Dispatchers.Unconfined),
+                nsWorkCounter = NsWorkCounter()
             )
         }
     }
@@ -107,7 +109,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("entries", sgvDoc()))
 
         verify(nsIncomingDataProcessor).processSgvs(any(), eq(false), eq(false))
-        verify(storeDataForDb).requestStoreGlucoseValues()
+        verify(storeDataForDb).storeGlucoseValuesToDb()
     }
 
     @Test
@@ -116,7 +118,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("treatments", doc))
 
-        verify(storeDataForDb).requestStoreTreatments(fullSync = false)
+        verify(storeDataForDb).storeTreatmentsToDb(fullSync = false)
     }
 
     @Test
@@ -157,7 +159,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
     fun `a treatment that cannot be decoded is dropped, not thrown`() = runTest {
         sut.onDataCreateUpdate(envelope("treatments", """{"identifier":"t1","srvModified":1000,"date":{"x":1},"eventType":"Note"}"""))
 
-        verify(storeDataForDb, never()).requestStoreTreatments(any())
+        verify(storeDataForDb, never()).storeTreatmentsToDb(any())
     }
 
     /**
@@ -289,7 +291,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"treatments","identifier":"t1"}""")
 
         verify(storeDataForDb).addToDeleteTreatment("t1")
-        verify(storeDataForDb).requestUpdateDeletedTreatments()
+        verify(storeDataForDb).updateDeletedTreatmentsInDb()
     }
 
     @Test
@@ -300,7 +302,7 @@ class NSClientV3ServiceHandlersTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"entries","identifier":"e1"}""")
 
         verify(storeDataForDb).addToDeleteGlucoseValue("e1")
-        verify(storeDataForDb).requestUpdateDeletedGlucoseValues()
+        verify(storeDataForDb).updateDeletedGlucoseValuesInDb()
     }
 
     /** A document with no collection name matches no branch. It must not delete anything. */

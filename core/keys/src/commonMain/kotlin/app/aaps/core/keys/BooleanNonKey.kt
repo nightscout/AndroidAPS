@@ -21,6 +21,10 @@ enum class BooleanNonKey(
     ObjectivesTempTargetUsed("ObjectivesTempTargetUsed", false),
     AutosensUsedOnMainPhone("used_autosens_on_main_phone", false),
 
+    // Client: AAPS on the master reads the sensor itself, so no other app gives it the readings. The master sends it in
+    // its cold settings doc. Only a copy of the master's state, so it is not exported.
+    MasterReadsSensor("master_reads_sensor", false, exportable = false),
+
     // Wizard toggle states (persisted across restarts, not user-facing preferences)
     WizardIncludeCob("wizard_include_cob", false),
     WizardIncludeTrend("wizard_include_trend_bg", false),

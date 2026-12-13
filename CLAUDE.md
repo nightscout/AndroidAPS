@@ -104,7 +104,7 @@ On 2026-11-19 there were 21 populated test source sets in 17 modules:
 modules plus `core/data` and `core/nssdk`. The other 8 have only `commonTest`, and their tests run
 on Apple only when you run them on the Mac. Re-derive the list rather than trusting this one when
 it matters:
-`find . -maxdepth 5 -type d \( -name commonTest -o -name iosTest \) -not -path "*/build/*"` - and
+`find . -maxdepth 6 -type d \( -name commonTest -o -name iosTest \) -not -path "*/build/*"` - and
 check each for `.kt` files, because a source-set directory can exist with no tests in it.
 
 (This paragraph used to say only `:core:data` had a `commonTest` source set and that everything else
@@ -192,6 +192,9 @@ reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused w
   PR text, UI strings and chat, write plain, simple English. Many readers and contributors are
   non-native speakers. Prefer short common words and short sentences; avoid idioms, slang, rare
   vocabulary, and needlessly complex phrasing. Clear over clever.
+    - For commit messages, PR and issue text, code comments and KDoc, and agent prompts, use the
+      `asd-ste100` skill. Use its STE-flavored mode for text that people read. Use its strict mode
+      for agent prompts, skills and error messages.
 - **Think critically, don't just agree** — Before implementing, evaluate whether the agreed approach
   is actually the best solution. Challenge assumptions, point out potential issues, suggest better
   alternatives. The user may miss something too. Ask "Is this the best way?" before writing code.

@@ -106,8 +106,10 @@ fun AlertScreen(
         onPauseAll = if (lasts && alert.kind is BgAlert && !alert.kind.isProtected) {
             {
                 uel.log(Action.ERROR_DIALOG_OK, Sources.Unknown)
-                if (canEverywhere && everywhere) alerts.silenceEverywhere(source, key, Alerts.PAUSE_ALL_MINUTES)
+                // The pause is first. After a silence the core opens the screen of the next alarm that rings, and that
+                // can be a BG alarm that this pause makes quiet (#5703).
                 alerts.pause(BgAlert.PAUSABLE, Clock.System.now().toEpochMilliseconds() + Alerts.PAUSE_ALL_MINUTES * 60_000L)
+                if (canEverywhere && everywhere) alerts.silenceEverywhere(source, key, Alerts.PAUSE_ALL_MINUTES)
                 onClose()
             }
         } else null,
