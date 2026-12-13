@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Maak meldingen aan voor benodigde koolhydraten</string>
     <string name="pref_title_ns_slow_sync">Langzaam synchroniseren</string>
     <string name="pref_title_ns_allow_client_control">Sta bediening door clients toe</string>
+    <string name="pref_summary_ns_allow_client_control">Sta gekoppelde clients toe om ondertekende opdrachten via Nightscout te versturen. Schakel deze optie uit om dit te stoppen zonder de clients te ontkoppelen. Zolang deze optie is ingeschakeld, houdt deze telefoon een WebSocket-verbinding met Nightscout open. Dit gebruikt meer stroom.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Alleen wifi</string>
     <string name="pref_title_openhumans_charging_only">Alleen tijdens opladen</string>
