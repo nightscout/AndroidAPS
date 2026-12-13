@@ -22,7 +22,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
-import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
@@ -171,15 +170,15 @@ class OmnipodDashPumpPluginStateTest {
     }
 
     /**
-     * A pod with a fault is also suspended, but it takes no basal any more and its fault has its own alert. "Not
-     * set" here made the keep-alive try a write every 5 minutes, which the pod refuses, and "Profile not set in the
-     * pump" rang on top of the fault.
+     * A pod that has a fault, or is deactivated (also when the answer to the deactivation was lost), is suspended,
+     * but it takes no basal any more. "Not set" here made the keep-alive try a write every 5 minutes, which the pod
+     * refuses, and "Profile not set in the pump" rang on top of the fault. isPodKaput is ALARM or DEACTIVATED.
      */
     @Test
-    fun `a pod with a fault reports the profile as set so no write is tried`() {
+    fun `a pod that has a fault or is deactivated reports the profile as set so no write is tried`() {
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.isSuspended).thenReturn(true)
-        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
 
         assertThat(sut.isThisProfileSet(mock<PumpProfile>())).isTrue()
     }
