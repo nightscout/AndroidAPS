@@ -15,14 +15,14 @@ data class ConfigCategoryUiModel(
     val titleRes: TextRef,
     val plugins: List<ConfigPluginUiModel>,
     val isMultiSelect: Boolean,
-    /** The enabled plugins on the row under the category name. Built by [enabledPluginsRow]. */
+    /** The enabled plugins listed in the category. Built by [enabledPluginsRow]. */
     val enabledRow: EnabledPluginsRow,
     val categoryIcon: ImageVector?,
     /** True only on a client for a category whose selection syncs to the master — drives the sync badge. */
     val synced: Boolean = false
 )
 
-/** What a tap on an enabled plugin under a category name opens. */
+/** What a tap on an enabled plugin in a category opens. */
 enum class PluginShortcut {
 
     /** The plugin's own screen. Its top bar has the settings button. */
@@ -31,7 +31,7 @@ enum class PluginShortcut {
     /** The plugin's settings, for a plugin that has settings but no screen. */
     SETTINGS,
 
-    /** Nothing. The plugin has neither, so its name is plain text, not a chip. */
+    /** Nothing. The plugin has neither, so its line takes no tap. */
     NONE
 }
 
@@ -43,7 +43,7 @@ data class EnabledPluginItem(
 )
 
 /**
- * The enabled plugins as the row under a category name shows them.
+ * The enabled plugins as a category lists them, one line each.
  *
  * @property items at most [MAX_ROW_ITEMS] of the enabled plugins
  * @property moreCount how many more plugins are enabled. The category screen lists them all.
@@ -54,11 +54,11 @@ data class EnabledPluginsRow(
     val moreCount: Int
 )
 
-/** At most this many plugins on a row, so a row stays at most two lines. The rest are shown as "+N". */
+/** At most this many plugins in a category, so it stays short. The rest are one "+N" line. */
 private const val MAX_ROW_ITEMS = 3
 
 /**
- * Builds the row under a category name from the plugins of the category.
+ * Builds the list of enabled plugins of a category.
  *
  * Only enabled plugins are on it. What a plugin opens follows the same flags as the buttons on its
  * card in the category screen, so simple mode and the client rules stay as they are there: a plugin

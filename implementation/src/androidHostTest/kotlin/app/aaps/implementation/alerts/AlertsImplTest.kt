@@ -1,5 +1,6 @@
 package app.aaps.implementation.alerts
 
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Sources
@@ -25,6 +26,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
+import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.SystemNotificationPlatform
@@ -43,7 +45,9 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.implementation.notifications.CommonNotificationManager
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -79,7 +83,11 @@ class AlertsImplTest : TestBase() {
         override fun cancelAll() {}
         var breaksThrough = false
         var vibrates = false
+
+        /** How often the sound was stopped, because no card had one. */
+        var silences = 0
         override fun setAudibleAlarm(instanceKey: Int?, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean) {
+            if (instanceKey == null) silences++
             soundingKey = instanceKey
             breaksThrough = breakThroughDnd
             vibrates = vibrateOnly
@@ -202,6 +210,8 @@ class AlertsImplTest : TestBase() {
         whenever(config.APS).thenReturn(true)
         // Its default on the phone that runs the loop
         whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(true)
+        // No record of an occurrence yet; a restart test gives its own
+        runBlocking { whenever(persistenceLayer.getTherapyEventDataFromToTime(any(), any())).thenReturn(emptyList()) }
         notificationManager = CommonNotificationManager(aapsLogger, rh, systemPlatform, eventBus, scope)
         sut = newAlerts()
     }
@@ -305,7 +315,10 @@ class AlertsImplTest : TestBase() {
         verifyNoAppAnnouncement()
     }
 
-    /** "Create announcements from errors" off: the user wants no announcements in Nightscout, from any alert. */
+    /**
+     * "Create announcements from errors" off: the user wants no announcements in Nightscout, from any alert. A pump
+     * alert that is not CRITICAL and every alert of the app write nothing; a pump fault is written as a note, see below.
+     */
     @Test
     fun `no announcement when the user turned announcements from errors off`() {
         whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(false)
@@ -318,6 +331,54 @@ class AlertsImplTest : TestBase() {
         verifyNoAppAnnouncement()
         // The alert itself is not changed by it
         assertThat(sut.active.value.map { it.key }).containsExactly("occlusion", "bolus")
+    }
+
+    /**
+     * A pump fault always leaves a record. With announcements off it is a note: in the care portal
+     * and in Nightscout, but no follower rings for it.
+     */
+    @Test
+    fun `a pump fault is written as a note when announcements from errors are off`() {
+        whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(false)
+
+        sut.raise(alert())
+        scope.runCurrent()
+
+        val note = argumentCaptor<String>()
+        verifyBlocking(pumpSync) {
+            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.NOTE), note.capture(), anyOrNull(), eq(PumpType.GENERIC_AAPS), eq("serial"))
+        }
+        assertThat(note.firstValue).isNotEmpty()
+        verifyBlocking(pumpSync, never()) {
+            insertTherapyEventIfNewWithTimestamp(any(), eq(TE.Type.ANNOUNCEMENT), anyOrNull(), anyOrNull(), any(), any())
+        }
+        verifyNoAppAnnouncement()
+    }
+
+    /**
+     * A restart raises the same occurrence again, with the same time. If the setting changed in between, the record
+     * of the first raise has the other type, and the insert would not see it: no second record is written.
+     */
+    @Test
+    fun `a pump fault raised again after a restart is not written a second time`() {
+        sut.raise(alert())
+        scope.runCurrent()
+        val note = argumentCaptor<String>()
+        verifyBlocking(pumpSync) {
+            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.ANNOUNCEMENT), note.capture(), anyOrNull(), any(), any())
+        }
+        // The announcement of the first raise is in the database; the user turns the setting off and the app restarts
+        val written = TE(timestamp = 500L, type = TE.Type.ANNOUNCEMENT, note = note.firstValue, glucoseUnit = GlucoseUnit.MGDL)
+        runBlocking { whenever(persistenceLayer.getTherapyEventDataFromToTime(500L, 500L)).thenReturn(listOf(written)) }
+        whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(false)
+        val restarted = newAlerts()
+
+        restarted.raise(alert())
+        scope.runCurrent()
+
+        verifyBlocking(pumpSync, never()) {
+            insertTherapyEventIfNewWithTimestamp(any(), eq(TE.Type.NOTE), anyOrNull(), anyOrNull(), any(), any())
+        }
     }
 
     /** The loop writes the announcement of carbs required itself, under its own setting: the core writes none. */
@@ -1012,6 +1073,129 @@ class AlertsImplTest : TestBase() {
         assertThat(snackbars).hasSize(1)
         assertThat(snackbars.single().type).isEqualTo(EventShowSnackbar.Type.Error)
     }
+
+    /**
+     * A pump needs some seconds for the action: a pod connects first. Seen on a real Omnipod Dash pod (2026-12-11):
+     * two presses 0.7 seconds apart started the silence twice, the command queue refused the second one, and the
+     * user got "action failed" although the first press had worked.
+     */
+    @Test
+    fun `a second press while the action runs does not start it again`() {
+        var runs = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; answer.await() }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(1)
+        answer.complete(true)
+        scope.runCurrent()
+        verify(eventBus, never()).send(any<EventShowSnackbar>())
+    }
+
+    @Test
+    fun `after an action that failed the next press runs it again`() {
+        var runs = 0
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; false }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(2)
+    }
+
+    @Test
+    fun `after an action that threw the next press runs it again`() {
+        var runs = 0
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; error("no link") }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(2)
+    }
+
+    @Test
+    fun `an alert that ended during its action and came back can be acted on`() {
+        var runs = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { runs++; answer.await() }))
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+        // The pump dropped the alert before the action came back, and reports it again later.
+        sut.resolve("pump", "occlusion")
+        sut.raise(alert(raisedAt = 900L, action = AlertAction(TextRef.Literal("Clear")) { runs++; true }))
+
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        assertThat(runs).isEqualTo(2)
+        answer.complete(true)
+        scope.runCurrent()
+    }
+
+    /** With no sign that the action runs, its button was pressed a second time (the same real pod, 2026-12-11). */
+    @Test
+    fun `the button of the card is off while the action runs and on again when it failed`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { answer.await() }))
+        assertThat(card().actions.single().enabled).isTrue()
+
+        card().actions.single().action()
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isFalse()
+        assertThat(sut.acting.value).containsExactly("pump" to "occlusion")
+
+        answer.complete(false)
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isTrue()
+        assertThat(sut.acting.value).isEmpty()
+        // Still silenced: an action that failed does not make the alert ring again
+        assertThat(card().sound).isNull()
+    }
+
+    @Test
+    fun `an alert that ends during its action is not shown as acting`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { answer.await() }))
+        sut.act("pump", "occlusion")
+        scope.runCurrent()
+
+        sut.resolve("pump", "occlusion")
+
+        assertThat(sut.acting.value).isEmpty()
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(cards()).isEmpty()
+    }
+
+    /** Its card is not posted again for the action, and its action is quick: "+5 min" on the "time to eat" timer. */
+    @Test
+    fun `the card of an event alert keeps its button on while its action runs`() {
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT, action = AlertAction(TextRef.Literal("+5 min")) { answer.await() })
+        )
+
+        sut.act("aaps", "eat-reminder")
+        scope.runCurrent()
+
+        assertThat(card().actions.single().enabled).isTrue()
+        assertThat(sut.acting.value).containsExactly("aaps" to "eat-reminder")
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(cards()).isEmpty()
+    }
+
     // ---------------------------------------------------------------------------------------------
     // An EVENT alert: the user's answer is the end of it
     // ---------------------------------------------------------------------------------------------
@@ -1208,6 +1392,59 @@ class AlertsImplTest : TestBase() {
         assertThat(answers).isEqualTo(0)
     }
 
+    /**
+     * The button pressed in the notification list, as `NotificationBottomSheet` does it: the action, and then the card
+     * is taken away. The action waits, so the card goes while it runs, as with the real timer. Taken as the answer, the
+     * card going away ran onAnswered, so "+5 min" could stop the timer it had just moved (2026-12-12).
+     */
+    private fun pressInNotificationList() {
+        val card = card()
+        card.actions.single().action()
+        notificationManager.dismiss(NotificationHandle(card.instanceKey))
+    }
+
+    @Test
+    fun `an event action pressed in the notification list does not run its answer`() {
+        var answers = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(
+                key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT,
+                action = AlertAction(TextRef.Literal("+5 min")) { answer.await() }, onAnswered = { answers++ }
+            )
+        )
+
+        pressInNotificationList()
+        scope.runCurrent()
+        answer.complete(true)
+        scope.runCurrent()
+
+        assertThat(answers).isEqualTo(0)
+        assertThat(sut.active.value).isEmpty()
+    }
+
+    @Test
+    fun `an event action pressed in the notification list that fails brings its card back`() {
+        var answers = 0
+        val answer = CompletableDeferred<Boolean>()
+        sut.raise(
+            alert(
+                key = "eat-reminder", source = "aaps", lifetime = AlertLifetime.EVENT,
+                action = AlertAction(TextRef.Literal("+5 min")) { answer.await() }, onAnswered = { answers++ }
+            )
+        )
+
+        pressInNotificationList()
+        scope.runCurrent()
+        answer.complete(false)
+        scope.runCurrent()
+
+        assertThat(answers).isEqualTo(0)
+        assertThat(sut.active.value.map { it.key }).containsExactly("eat-reminder")
+        // Still ringing: the user still has to eat
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+    }
+
     /** A pump's alert is silenced while its step runs: the pump takes its time, and the driver resolves it. */
     @Test
     fun `a condition action silences the alert while it runs`() {
@@ -1233,6 +1470,40 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.sounding?.key).isEqualTo("second")
     }
 
+    /** Mute must act on the alarm that the user hears. That is urgent low, also when a newer alarm rings. */
+    @Test
+    fun `an alert that breaks through Do Not Disturb stays the sounding one when a newer one rings`() {
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), raisedAt = 500L, breakThroughDnd = true))
+        sut.raise(alert(key = "newer", raisedAt = 600L))
+
+        assertThat(sut.sounding?.key).isEqualTo("low")
+        assertThat(systemPlatform.breaksThrough).isTrue()
+    }
+
+    @Test
+    fun `an alert set to vibrate is not the sounding one while another plays a sound`() {
+        sut.setChoice(TestKind("pump", AlertOrigin.PUMP, "vibrates"), AlertChoice.VIBRATE)
+        sut.raise(alert(key = "loud", raisedAt = 500L))
+        sut.raise(alert(key = "vibrates", raisedAt = 600L))
+
+        assertThat(sut.sounding?.key).isEqualTo("loud")
+        assertThat(systemPlatform.vibrates).isFalse()
+    }
+
+    /**
+     * A BG alarm gets a new text with each reading, and its sound must continue. Before #5702 the sound stopped between
+     * the old card and the new card. It then started again at the quiet start of its volume ramp.
+     */
+    @Test
+    fun `a new text on a ringing alert does not stop its sound`() {
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), text = TextRef.Literal("BG 54"), raisedAt = 500L))
+
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), text = TextRef.Literal("BG 53"), raisedAt = 500L))
+
+        assertThat(systemPlatform.silences).isEqualTo(0)
+        assertThat(systemPlatform.soundingKey).isEqualTo(card().instanceKey)
+    }
+
     @Test
     fun `a silenced alert is not the sounding one`() {
         sut.raise(alert(key = "only"))
@@ -1244,6 +1515,148 @@ class AlertsImplTest : TestBase() {
     @Test
     fun `nothing ringing means no sounding alert`() {
         assertThat(sut.sounding).isNull()
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // The alarm screen of the alert that rings next (#5703)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Two alarms, the screen shows the second one. What happens to it then is up to the test. */
+    private fun twoAlarms(action: AlertAction? = null) {
+        sut.raise(alert(key = "first", raisedAt = 500L, source = "cgm"))
+        sut.raise(alert(key = "second", raisedAt = 600L, action = action))
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).containsExactly("first", "second").inOrder()
+        alertPlatform.screens.clear()
+    }
+
+    /** The screen of the second alarm replaced the screen of the first. The phone then rang with no screen to answer it. */
+    @Test
+    fun `silencing the alarm on the screen opens the screen of the one that still rings`() {
+        twoAlarms()
+
+        sut.silence("pump", "second")
+
+        assertThat(alertPlatform.screens).containsExactly("first")
+        assertThat(sut.sounding?.key).isEqualTo("first")
+    }
+
+    @Test
+    fun `every way an alarm goes quiet opens the screen of the one that still rings`() {
+        val second = TestKind("pump", AlertOrigin.PUMP, "second")
+        val ways = mapOf<String, () -> Unit>(
+            "mute" to { sut.snooze("pump", "second", 5) },
+            "resolve" to { sut.resolve("pump", "second") },
+            "resolve all of its source" to { sut.resolveAll("pump") },
+            "pause" to { sut.pause(listOf(second), now + 60 * 60_000L) },
+            "silent" to { sut.setChoice(second, AlertChoice.SILENT) },
+            "silenced on another phone" to {
+                sut.applySharedSilence(SharedSilence(source = "pump", key = "second", raisedAt = 600L, until = now + 30 * 60_000L, sentAt = now))
+            },
+            "swiped away" to {
+                notificationManager.dismiss(NotificationHandle(cards().single { it.text == "second" }.instanceKey))
+                scope.runCurrent()
+            }
+        )
+        ways.forEach { (name, goQuiet) ->
+            // Each way from the start: what the one before stored would quiet the alarm already
+            storedSilences = "[]"
+            storedChoices = "{}"
+            storedPauses = "{}"
+            setUp()
+            alertPlatform.screens.clear()
+            twoAlarms()
+
+            goQuiet()
+
+            assertThat(alertPlatform.screens.map { "$name: $it" }).containsExactly("$name: first")
+        }
+    }
+
+    /** The screen shows the second alarm: the user is dealing with that one. */
+    @Test
+    fun `silencing an alarm that is not on the screen opens nothing`() {
+        twoAlarms()
+
+        sut.silence("cgm", "first")
+
+        assertThat(alertPlatform.screens).isEmpty()
+    }
+
+    @Test
+    fun `when every alarm is muted at once no screen opens`() {
+        twoAlarms()
+
+        notificationManager.muteAllAlarms()
+        scope.runCurrent()
+
+        assertThat(alertPlatform.screens).isEmpty()
+    }
+
+    /** The order of the screens is the order of the sound: urgent low first, then the newest. */
+    @Test
+    fun `the next screen is the one of the alarm that is heard`() {
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), raisedAt = 500L, breakThroughDnd = true))
+        sut.raise(alert(key = "newer", raisedAt = 600L))
+        sut.raise(alert(key = "newest", raisedAt = 700L))
+        alertPlatform.screens.clear()
+
+        sut.silence("pump", "newest")
+        sut.silence("pump", "low")
+        sut.silence("pump", "newer")
+
+        assertThat(alertPlatform.screens).containsExactly("low", "newer").inOrder()
+    }
+
+    /** A plugin that failed has the sound, but no alarm screen. The alert that rings under it still needs its own. */
+    @Test
+    fun `a card that is not an alert does not hide the next alarm`() {
+        twoAlarms()
+        notificationManager.post(NotificationId.PLUGIN_WORK_FAILED, "failed", sound = AlarmSound.ALARM)
+
+        sut.silence("pump", "second")
+
+        assertThat(alertPlatform.screens).containsExactly("first")
+    }
+
+    @Test
+    fun `a warning and a silenced alarm get no screen when the alarm on the screen goes quiet`() {
+        sut.raise(alert(key = "warning", severity = AlertSeverity.WARNING))
+        sut.raise(alert(key = "silenced"))
+        sut.silence("pump", "silenced")
+        sut.raise(alert(key = "shown", raisedAt = 600L))
+        alertPlatform.screens.clear()
+
+        sut.silence("pump", "shown")
+
+        assertThat(alertPlatform.screens).isEmpty()
+    }
+
+    /** The screen shows the progress of the action, and then its result. No other alarm must replace it before that. */
+    @Test
+    fun `an action that runs keeps its screen, the next alarm opens after it`() {
+        val answer = CompletableDeferred<Boolean>()
+        twoAlarms(action = AlertAction(TextRef.Literal("Deactivate")) { answer.await() })
+
+        sut.act("pump", "second")
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).isEmpty()
+
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).containsExactly("first")
+    }
+
+    @Test
+    fun `an action that failed keeps its screen until the user closes it`() {
+        twoAlarms(action = AlertAction(TextRef.Literal("Deactivate")) { false })
+
+        sut.act("pump", "second")
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).isEmpty()
+
+        sut.silence("pump", "second")
+        assertThat(alertPlatform.screens).containsExactly("first")
     }
 
     /** A BG alarm takes its silence from its rule: a silence with no length picked uses it (_docs/ALARMS.md, step 2). */
@@ -1452,6 +1865,43 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.pauses.value).isEmpty()
     }
 
+    /** An alarm is silenced for 1 h and its kind is paused for 1 h. Before #5703 the alarm rang twice at the end. */
+    @Test
+    fun `a silence and a pause that end together ring once`() {
+        val alarm = alert(key = "alarm")
+        val warning = alert(key = "warning", severity = AlertSeverity.WARNING)
+        listOf(alarm, warning).forEach {
+            sut.raise(it)
+            sut.silence("pump", it.key, 60)
+        }
+        sut.pause(listOf(alarm.kind, warning.kind), now + 60 * 60_000L)
+        alertPlatform.screens.clear()
+        alertPlatform.chimes.clear()
+
+        now += 60 * 60_000L
+        sut.checkSilences()
+
+        assertThat(alertPlatform.screens).containsExactly("alarm")
+        assertThat(alertPlatform.chimes).containsExactly("warning")
+        assertThat(sut.silencedUntil("pump", "alarm")).isEqualTo(0L)
+        assertThat(sut.sounding?.key).isEqualTo("alarm")
+    }
+
+    /** The pause that ends is of another kind: the silence rings on its own. */
+    @Test
+    fun `a silence that ends together with the pause of another kind rings`() {
+        val silenced = alert(key = "silenced")
+        sut.raise(silenced)
+        sut.silence("pump", "silenced", 60)
+        sut.pause(listOf(TestKind("pump", AlertOrigin.PUMP, "other")), now + 60 * 60_000L)
+        alertPlatform.screens.clear()
+
+        now += 60 * 60_000L
+        sut.checkSilences()
+
+        assertThat(alertPlatform.screens).containsExactly("silenced")
+    }
+
     @Test
     fun `resume rings at once`() {
         val a = alert()
@@ -1629,6 +2079,16 @@ class AlertsImplTest : TestBase() {
     @Test
     fun `no test while an alarm is sounding`() {
         sut.raise(alert())
+
+        assertThat(sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)).isFalse()
+
+        verify(soundPlayer, never()).play(any(), any(), any(), anyOrNull())
+    }
+
+    /** A card that is not an alert uses the same player, for example the card of a plugin that failed (#5702). */
+    @Test
+    fun `no test while a card that is not an alert is sounding`() {
+        notificationManager.post(NotificationId.PLUGIN_WORK_FAILED, "failed", sound = AlarmSound.ALARM)
 
         assertThat(sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)).isFalse()
 

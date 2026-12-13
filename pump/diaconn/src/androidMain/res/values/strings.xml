@@ -1,5 +1,6 @@
 <resources>
     <string name="resetpairing">Reset pairing information?</string>
+    <string name="diaconn_forget_in_bluetooth_settings">Before you pair the pump again on this phone, forget it in the phone\'s Bluetooth settings.</string>
     <string name="diaconn_pairing">Diaconn Pump Pairing</string>
     <string name="diaconn_g8_history_alarm">Alarms</string>
     <string name="diaconn_g8_history_basalhours">Basal Hours</string>
@@ -135,5 +136,7 @@
     <string name="bolus_speed_8">8 U/min</string>
     <string name="diaconn_pairing_successful">Pairing successful!</string>
     <string name="diaconn_pairing_successful_message">Your pump is now connected and ready to use.</string>
+    <string name="diaconn_bonding">Pairing with the pump. When the phone asks for it, enter the Bluetooth pairing code of the pump.</string>
+    <string name="diaconn_bonding_failed">Bluetooth pairing with the pump failed or was cancelled. Scan again and enter the pairing code of the pump.</string>
     <string name="diaconn_g8_cloud_sync_progress" comment="Pump status while AAPS sends the pump log to the Diaconn cloud. %1$d=parts sent, %2$d=all parts. Example: Cloud sync: 3 / 10">Cloud sync: %1$d / %2$d</string>
 </resources>

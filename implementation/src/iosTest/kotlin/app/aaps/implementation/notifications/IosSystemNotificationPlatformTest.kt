@@ -371,7 +371,7 @@ class IosSystemNotificationPlatformTest {
 
     /**
      * `didBecomeActive` fires for far more than a real return - a system sheet closing, the control
-     * centre - so only the transition starts the audio. Otherwise the ramp would restart from nothing
+     * centre - so only the transition starts the audio. Otherwise the ramp would go back to its quiet start
      * every time the user pulled the shade down, making a long alarm quieter the more they touched
      * the phone.
      */

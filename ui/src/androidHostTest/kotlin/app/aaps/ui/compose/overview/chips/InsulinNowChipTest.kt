@@ -23,8 +23,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * What the loop does with insulin now, see [InsulinNowChip]: the sign, the temp basal and the SMB of the last
- * loop run, and the sign said in words.
+ * What the loop does with insulin now, see [InsulinNowChip]: the icon, the temp basal and the SMB of the last
+ * loop run, and the direction said in words.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

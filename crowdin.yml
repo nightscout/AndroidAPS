@@ -39,22 +39,22 @@ files:
     translation: /plugins/sync/src/androidMain/res/values-%android_code%/oh_strings.xml
   - source: /plugins/sync/src/androidMain/res/values/strings.xml
     translation: /plugins/sync/src/androidMain/res/values-%android_code%/strings.xml
-  - source: /pump/carelevo/src/main/res/values/strings.xml
-    translation: /pump/carelevo/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/carelevo/src/androidMain/res/values/strings.xml
+    translation: /pump/carelevo/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/combov2/src/main/res/values/strings.xml
     translation: /pump/combov2/src/main/res/values-%android_code%/strings.xml
-  - source: /pump/dana/common/src/main/res/values/strings.xml
-    translation: /pump/dana/common/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/dana/common/src/androidMain/res/values/strings.xml
+    translation: /pump/dana/common/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/dana/danar/src/main/res/values/strings.xml
     translation: /pump/dana/danar/src/main/res/values-%android_code%/strings.xml
-  - source: /pump/diaconn/src/main/res/values/strings.xml
-    translation: /pump/diaconn/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/diaconn/src/androidMain/res/values/strings.xml
+    translation: /pump/diaconn/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/eopatch/src/main/res/values/strings.xml
     translation: /pump/eopatch/src/main/res/values-%android_code%/strings.xml
   - source: /pump/eopatch/src/main/res/values/strings_alarm.xml
     translation: /pump/eopatch/src/main/res/values-%android_code%/strings_alarm.xml
-  - source: /pump/equil/src/main/res/values/strings.xml
-    translation: /pump/equil/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/equil/src/androidMain/res/values/strings.xml
+    translation: /pump/equil/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/insight/src/main/res/values/alert_codes.xml
     translation: /pump/insight/src/main/res/values-%android_code%/alert_codes.xml
   - source: /pump/insight/src/main/res/values/alert_descriptions.xml

@@ -51,7 +51,6 @@ fun OverviewScreen(
     isProfileModified: Boolean,
     profileProgress: Float,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -111,10 +110,10 @@ fun OverviewScreen(
      */
     onStackedLayout: (Boolean) -> Unit = {},
     /**
-     * Opens the menu while the top bar is hidden, in every layout: then the menu button is left of the
+     * The menu and the settings buttons while the top bar is hidden, in every layout: left and right of the
      * profile pill. Null while the bar shows.
      */
-    onCompactMenuClick: (() -> Unit)? = null,
+    compactTopBar: CompactTopBar? = null,
     modifier: Modifier = Modifier
 ) {
     var showNotificationSheet by remember { mutableStateOf(false) }
@@ -171,7 +170,6 @@ fun OverviewScreen(
                     profileProgress = profileProgress,
                     sceneRunning = sceneRunning,
                     tempTargetText = tempTargetText,
-                    tempTargetShortText = tempTargetShortText,
                     tempTargetState = tempTargetState,
                     tempTargetProgress = tempTargetProgress,
                     tempTargetReason = tempTargetReason,
@@ -203,7 +201,7 @@ fun OverviewScreen(
                     eatReminderBanner = eatReminderBanner,
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
-                    onCompactMenuClick = onCompactMenuClick
+                    compactTopBar = compactTopBar
                 )
             } else if (twoColumns) {
                 OverviewScreenSplit(
@@ -212,7 +210,6 @@ fun OverviewScreen(
                     profileProgress = profileProgress,
                     sceneRunning = sceneRunning,
                     tempTargetText = tempTargetText,
-                    tempTargetShortText = tempTargetShortText,
                     tempTargetState = tempTargetState,
                     tempTargetProgress = tempTargetProgress,
                     tempTargetReason = tempTargetReason,
@@ -244,7 +241,7 @@ fun OverviewScreen(
                     eatReminderBanner = eatReminderBanner,
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
-                    onCompactMenuClick = onCompactMenuClick
+                    compactTopBar = compactTopBar
                 )
             } else {
                 OverviewScreenStacked(
@@ -253,7 +250,6 @@ fun OverviewScreen(
                     profileProgress = profileProgress,
                     sceneRunning = sceneRunning,
                     tempTargetText = tempTargetText,
-                    tempTargetShortText = tempTargetShortText,
                     tempTargetState = tempTargetState,
                     tempTargetProgress = tempTargetProgress,
                     tempTargetReason = tempTargetReason,
@@ -285,7 +281,7 @@ fun OverviewScreen(
                     eatReminderBanner = eatReminderBanner,
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
-                    onCompactMenuClick = onCompactMenuClick
+                    compactTopBar = compactTopBar
                 )
             }
         }

@@ -49,12 +49,19 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`.
   first event and sent the rest and the "done" from its own thread; under CI load the "done" came first, the driver
   ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its pump side
   (`DanaRsPumpSide`) now holds back what the pump sends by itself until the answers are out.
+- A record gets the time when the pump does the thing, never a time ahead. A thing the real pump does a moment later
+  is a delayed action in the emulator (shorter at FAST speed), and the scenario waits for it. The Diaconn battery change
+  wrote its temp basal stop at once with a time 13 s ahead, as a real G8 stops it 13 s after the reset. AAPS then had a
+  temp basal that still ran for 13 s, and the scenario failed on the emulator, not on the driver.
 - A status that says how long something runs must count it from its start. The DanaR emulator said 0 s for every
   extended bolus, so each status read moved its start to "now", and 10 s later the driver took it for another one,
   warned "unsupported action in pump" and stored it again. The scenarios checked within 10 s and passed.
 - A scanner hands out only what the pump advertises now, as the real one does. A `SharedFlow` with `replay` kept an old
   advertisement for new listeners: Equil's wizard paired with a serial the pump no longer had, and the driver read an
   old log index. Advertise again and again while a scan runs instead, until `stopScan`.
+- A pump with a link up does not advertise, when the real one does not. A real Diaconn G8 left connected after its
+  unpair was not found by the wizard's scan; its emulator advertised all the time, so a link that the queue left open
+  was never seen (2026-12-11).
 
 ## Order of work for a new pump
 
@@ -233,7 +240,10 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   driver keeps its rows by pump id, and an emulated G8 draws its serial at random from 10000 to 19999: after some 160
   emulated pumps on one emulator, a new pump drew the serial of an old one, took that pump's log as read and never read
   its own new records (two missing boluses, 2026-12-07). Two pumps with one id cannot exist for real, so the adapter
-  clears the driver's database before it pairs (`DiaconnPumpUnderTest.forgetEarlierPumps`).
+  clears the driver's database before the first pairing of a test (`DiaconnPumpUnderTest.forgetEarlierPumps`), and
+  never before a second one. Cleared at every pairing, the history read after a second pairing read the start of a
+  running temp basal again, and AAPS got it back whole. The real app keeps its database: a real G8 paired again lost
+  its temp basal from the unpair to the new pairing, and the scenario passed (2026-12-11).
 - After a profile write AAPS stores the switch with the basal the pump reports (`deliveredBasal`), not the asked one. A
   write the driver took as done by mistake therefore does not show as the new basal: AAPS runs the switch with the old
   basal. Check whether AAPS stored the switch (`profileWrittenOnce`), not its basal. A report further than
@@ -241,6 +251,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   the driver's own result: keep the new basal close to the old one in such a test.
 - Both a stored profile switch and `EventProfileChangeRequested` make AAPS write the profile. `switchProfile` sends
   both and tries again until the pump has it; to see the result of one write, only store the switch.
+- `pair()` can return while a profile request of the pairing still waits in the queue's profile collector. A switch
+  stored right after it is then written twice: once for that request, once for its own. After a lost write the second
+  one goes through and PROFILE_SET_OK takes the place of the failure alarm. Check what a write did when it ends
+  (`profileWrittenOnce`), not after the queue is idle. A DanaR check of the alarm after `awaitQueueIdle` failed now
+  and then in CI (42918, 42920, 42983).
 - A temp basal at the base rate of the test profile (`PumpScenario.BASAL_RATE`) is no temp basal: a driver cancels
   instead and AAPS stores none. A pump-specific test that wants a temp basal asks a rate above it.
 - A driver may wait a fixed time after a write: the Diaconn G8 waits 30 s after a basal write. The pairing writes the
@@ -276,3 +291,7 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   also how a user comes to see "Resume Delivery".
 - A percent pump turns the loop's rate into a percent of the base rate. A trap needs a base on which the rate is a
   float error away from a step and still under the limits (1 U/h, 200 %): the amount scenario switches to 80 %.
+- The queue keeps a link 5 s after its last command, also after an unpair. A test that pairs again at once sends the
+  first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
+  answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
+  before the new pairing.

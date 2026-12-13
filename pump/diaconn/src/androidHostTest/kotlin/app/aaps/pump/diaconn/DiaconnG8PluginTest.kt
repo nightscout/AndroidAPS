@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -220,5 +221,45 @@ class DiaconnG8PluginTest : TestBaseWithProfile() {
         diaconnG8Plugin.onStop()
 
         verify(diaconnG8Service).stop()
+    }
+
+    /** After a switch to another pump the queue talks to that pump: only the stop closes the link to this one (D1). */
+    @Test
+    fun aStoppedDriverClosesItsLink() = runBlocking<Unit> {
+        diaconnG8Plugin.onStart()
+        whenever(diaconnG8Service.isConnected).thenReturn(true)
+
+        diaconnG8Plugin.onStop()
+
+        verify(diaconnG8Service).disconnect("Driver stopped")
+    }
+
+    @Test
+    fun aStoppedDriverEndsAConnectThatStillRuns() = runBlocking<Unit> {
+        diaconnG8Plugin.onStart()
+        whenever(diaconnG8Service.isConnecting).thenReturn(true)
+
+        diaconnG8Plugin.onStop()
+
+        verify(diaconnG8Service).disconnect("Driver stopped")
+    }
+
+    @Test
+    fun aStoppedDriverWithNoLinkClosesNone() = runBlocking<Unit> {
+        diaconnG8Plugin.onStart()
+
+        diaconnG8Plugin.onStop()
+
+        verify(diaconnG8Service, never()).disconnect(any())
+    }
+
+    /** Firmware 3.58 and later kept the link up: the queue's disconnect closes it now, as for every firmware (D2). */
+    @Test
+    fun theQueuesDisconnectClosesTheLink() = runBlocking<Unit> {
+        diaconnG8Plugin.onStart()
+
+        diaconnG8Plugin.disconnect("queue empty")
+
+        verify(diaconnG8Service).disconnect("queue empty")
     }
 }

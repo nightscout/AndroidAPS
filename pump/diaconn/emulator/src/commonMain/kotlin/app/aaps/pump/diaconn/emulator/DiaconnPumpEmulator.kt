@@ -535,16 +535,44 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     }
 
     /**
-     * The local wall clock of the phone. UNVERIFIED: the pump counts the new time from when the setting came, and takes it
-     * at the confirm.
+     * The local wall clock of the phone. Real G8 fw 2.50 (2026-12-09): refused with 7, busy, while a temp basal or an
+     * extended bolus ran, and then no OTP. When it set its clock to another day, it wrote its day basal, day and hour basal
+     * totals with the time of the old clock, one second apart (`2e 2d00 3b`, `2f 0000 2800 3b`, `2c 2d00 2d00 3b 1a2f`).
+     * Two settings within the same hour wrote no totals, only a record of kind 0x20 with the time sent, both as its time
+     * and in its fields (`a0 1a 0c 09 17 1b 12 3b`), and the clock answered 1 to 2 s behind after it.
+     * UNVERIFIED: the clock takes the time sent at the confirm; a new hour on the same day writes no totals; the day and the
+     * hour count from 0 after the totals; the 0x20 record comes after the totals when the day changes.
      */
     private fun timeSetting(request: ByteArray, now: Long): PendingSetting {
         val time = runCatching { LocalDateTime(2000 + request.u8(4), request.u8(5), request.u8(6), request.u8(7), request.u8(8), request.u8(9)) }.getOrNull()
         // A time that the clock skips in spring moves on by the skipped hour; one it runs twice in autumn is the first
-        val offset = time?.let { it.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() - now }
-        return pendingOf(null, { if (offset == null) PARAMETER_ERROR else OK }) {
-            state.clockOffsetMs = offset ?: state.clockOffsetMs
+        val sentAt = time?.toInstant(TimeZone.currentSystemDefault())?.toEpochMilliseconds()
+        val refusal = {
+            when {
+                sentAt == null                                         -> PARAMETER_ERROR
+                state.tempBasalRunning || state.extendedBolus != null -> BUSY
+                else                                                   -> OK
+            }
+        }
+        return pendingOf(null, refusal) { at ->
+            if (sentAt == null) return@pendingOf
+            if (state.clockNeverSet || pumpLocal(at).date != time.date) {
+                val seconds = logSeconds(at)
+                record(DiaconnLog.DAY_BASAL, seconds) { u16(hundredths(state.todayBasal)).u8(state.battery) }
+                record(DiaconnLog.DAY, seconds + 1) { u16(0).u16(hundredths(state.todayBolus)).u8(state.battery) }
+                record(DiaconnLog.HOUR_BASAL, seconds + 2) {
+                    u16(hundredths(state.hourBasalBefore)).u16(hundredths(state.hourBasalAfter)).u8(state.battery).u16(hundredths(state.reservoir))
+                }
+                state.todayBasal = 0.0
+                state.todayBolus = 0.0
+                state.hourBasalBefore = 0.0
+                state.hourBasalAfter = 0.0
+            }
+            state.clockOffsetMs = sentAt - at
             state.clockNeverSet = false
+            record(DiaconnLog.TIME_SET, logSeconds(at)) {
+                u8(time.year - 2000).u8(time.month.number).u8(time.day).u8(time.hour).u8(time.minute).u8(time.second).u8(state.battery)
+            }
         }
     }
 
@@ -917,10 +945,36 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         record(DiaconnLog.CHANGE_NEEDLE, logSeconds(now)) { u16(hundredths(primeUnits)).u16(hundredths(state.reservoir)).u8(state.battery) }
     }
 
-    /** A new battery: the pump resets with reason 3, which the driver takes as a battery change. UNVERIFIED: rcon1 and rcon2 are 0. */
+    /**
+     * A new battery. Real G8 fw 2.50 (2026-12-09), 30 s without its battery: it wrote its day basal and day totals with
+     * the last second of the day of its clock (`2e 4e00 3c`, `2f 1c00 1002 3c`), then reset with reason 3, rcon 3 and 13
+     * (`01 3c 03 0300 0d00`), and its clock answered 2117-11-11 20:28, so its records have times 2^32 s earlier (1981). A
+     * temp basal that ran stopped, with a stop record of reason 0 13 s after the reset; an extended bolus went on.
+     * UNVERIFIED: every pump goes to that time; the day starts from 0. FAST speed stops the temp basal after 1 s.
+     */
     fun replaceBattery(percent: Int = 100) = atNow { now ->
+        val endOfDay = LocalDateTime(pumpLocal(now).date, LocalTime(23, 59, 59)).toInstant(TimeZone.UTC).epochSeconds
+        record(DiaconnLog.DAY_BASAL, endOfDay) { u16(hundredths(state.todayBasal)).u8(state.battery) }
+        record(DiaconnLog.DAY, endOfDay) { u16(0).u16(hundredths(state.todayBolus)).u8(state.battery) }
+        state.todayBasal = 0.0
+        state.todayBolus = 0.0
         state.battery = percent
-        record(DiaconnLog.RESET_SYS, logSeconds(now)) { u8(percent).u8(RESET_BATTERY_REPLACED).u16(0).u16(0) }
+        state.clockOffsetMs = BATTERY_CHANGE_CLOCK.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() - now
+        state.clockNeverSet = false
+        val seconds = logSeconds(now)
+        record(DiaconnLog.RESET_SYS, seconds) { u8(percent).u8(RESET_BATTERY_REPLACED).u16(RESET_RCON1).u16(RESET_RCON2) }
+        if (state.tempBasalRunning) {
+            val delay = if (speed == EmulatorSpeed.FAST) FAST_TEMP_BASAL_STOP_AFTER_RESET_MS else REAL_TEMP_BASAL_STOP_AFTER_RESET_MS
+            delayed += DelayedSetting(now + delay, now + delay, holdsRequests = false) { at ->
+                if (state.tempBasalRunning) {
+                    state.tempBasalRunning = false
+                    record(DiaconnLog.TB_STOP, logSeconds(at)) {
+                        u16(state.tempBasalRateRatio).u8(REASON_COMPLETE).u32(state.tempBasalDttm.toLong() and 0xFFFFFFFFL)
+                    }
+                }
+            }
+            schedule(delay) { atNow {} }
+        }
     }
 
     /**
@@ -1126,6 +1180,8 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         private const val CRC_ERROR = 1
         internal const val PARAMETER_ERROR = 2
         internal const val PROTOCOL_ERROR = 3
+        /** "In the midst of other operations": real G8 fw 2.50 (2026-12-09), a clock setting while a temp basal or an extended bolus ran. */
+        internal const val BUSY = 7
         internal const val BOLUS_RUNNING = 8
         internal const val BASAL_PAUSED = 9
         internal const val OTP_MISMATCH = 10
@@ -1164,6 +1220,12 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         internal const val REASON_OCCLUSION = 1
         internal const val REASON_USER_STOP = 4
         private const val RESET_BATTERY_REPLACED = 3
+
+        // A battery change of a real G8 fw 2.50 (2026-12-09), see replaceBattery.
+        private const val RESET_RCON1 = 3
+        private const val RESET_RCON2 = 13
+        private const val REAL_TEMP_BASAL_STOP_AFTER_RESET_MS = 13_000L
+        internal const val FAST_TEMP_BASAL_STOP_AFTER_RESET_MS = 1_000L
         private const val BOLUS_KIND_SNACK = 2
         private const val BOLUS_KIND_SQUARE = 3
         private const val LOG_NUMBERS = 10_000
@@ -1230,5 +1292,8 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
         /** See [DiaconnPumpState.clockNeverSet]. */
         private val NEVER_SET_DATE: LocalDateTime = LocalDateTime(2025, 3, 19, 0, 0)
+
+        /** The clock of a real G8 right after a battery change (2026-12-09), from its reset record. See replaceBattery. */
+        private val BATTERY_CHANGE_CLOCK: LocalDateTime = LocalDateTime(2117, 11, 11, 20, 27, 47)
     }
 }

@@ -41,6 +41,7 @@ import app.aaps.core.interfaces.pump.ble.ConnectOptions
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.GattServices
 import app.aaps.core.interfaces.pump.ble.LinkPriority
+import app.aaps.core.interfaces.pump.ble.ManufacturerBlock
 import app.aaps.core.interfaces.pump.ble.QueuedBleLink
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.Subscription
@@ -149,7 +150,17 @@ class AndroidBleCentral(
 
     private val watchingLinkEnds = AtomicBoolean(false)
 
-    /** Registered at the first connect, so it sees the end of every link this app closes. */
+    /** The connections that are open or opening, so that Bluetooth switched off ends them (see [watchLinkEnds]). */
+    private val liveConnections: MutableSet<Connection> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Registered at the first connect, so it sees the end of every link this app closes, and Bluetooth switched off.
+     *
+     * Bluetooth switched off ends every link, but Android does not always say so for each one. On a Pixel 9a the
+     * Bluetooth process started again, no connection state came for the open link of a Diaconn G8, and the link stayed
+     * up for the app. Its next write, 13 minutes later, went into the dead link and failed (`DeadObjectException`,
+     * 2026-12-11). So the adapter's own broadcast ends them.
+     */
     private fun watchLinkEnds() {
         if (!watchingLinkEnds.compareAndSet(false, true)) return
         val receiver = object : BroadcastReceiver() {
@@ -158,6 +169,21 @@ class AndroidBleCentral(
             }
         }
         registerBluetoothReceiver(receiver, BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        val adapterReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> bluetoothSwitchedOff()
+                }
+            }
+        }
+        registerBluetoothReceiver(adapterReceiver, BluetoothAdapter.ACTION_STATE_CHANGED)
+    }
+
+    /** No link outlives the adapter: every open one ends, and no connect waits for an old one to go down. */
+    private fun bluetoothSwitchedOff() {
+        closedLinks.values.forEach { it.complete(Unit) }
+        closedLinks.clear()
+        liveConnections.toList().forEach { it.bluetoothSwitchedOff() }
     }
 
     /** See [closedLinks]. */
@@ -234,13 +260,16 @@ class AndroidBleCentral(
     private fun advertisementOf(result: ScanResult): Advertisement {
         val record = result.scanRecord
         val manufacturer = record?.manufacturerSpecificData
+        val manufacturerData = buildMap { if (manufacturer != null) for (i in 0 until manufacturer.size()) put(manufacturer.keyAt(i), manufacturer.valueAt(i)) }
         return Advertisement(
             device = DeviceId(result.device.address),
             name = record?.deviceName ?: nameOf(result.device),
             rssi = result.rssi,
             serviceUuids = record?.serviceUuids.orEmpty().map { BleUuid.of(it.uuid.toString()) },
-            manufacturerData = buildMap { if (manufacturer != null) for (i in 0 until manufacturer.size()) put(manufacturer.keyAt(i), manufacturer.valueAt(i)) },
-            serviceData = record?.serviceData.orEmpty().entries.associate { BleUuid.of(it.key.uuid.toString()) to it.value }
+            manufacturerData = manufacturerData,
+            serviceData = record?.serviceData.orEmpty().entries.associate { BleUuid.of(it.key.uuid.toString()) to it.value },
+            manufacturerBlocks = record?.bytes?.let { manufacturerBlocksOf(it) }.orEmpty()
+                .ifEmpty { manufacturerData.map { (companyId, data) -> ManufacturerBlock(companyId, data) } }
         )
     }
 
@@ -257,6 +286,7 @@ class AndroidBleCentral(
         watchLinkEnds()
         awaitLastLinkDown(remote)
         val connection = Connection(device)
+        liveConnections.add(connection)
         val result = try {
             withTimeoutOrNull(options.timeout) { connection.open(remote, options) }
                 ?: BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT, message = "$device did not connect in ${options.timeout}"))
@@ -360,18 +390,30 @@ class AndroidBleCentral(
                     connected.complete(null)
                 }
 
-                BluetoothProfile.STATE_DISCONNECTED -> {
-                    val link = synchronized(lock) {
-                        reportedDown = true
-                        if (link == null) lostBeforeTheLink = BleFailure(BleFailure.Kind.REFUSED, status, "disconnected while connecting")
-                        link
-                    }
-                    if (link != null) link.lost(BleFailure(BleFailure.Kind.NO_LINK, status, "disconnected"))
-                    else {
-                        connected.complete(lostBeforeTheLink)
-                        discovered.complete(lostBeforeTheLink)
-                    }
-                }
+                BluetoothProfile.STATE_DISCONNECTED ->
+                    down(BleFailure(BleFailure.Kind.NO_LINK, status, "disconnected"), BleFailure(BleFailure.Kind.REFUSED, status, "disconnected while connecting"))
+            }
+        }
+
+        /** Bluetooth was switched off: the link is gone, whether Android reports it or not. */
+        fun bluetoothSwitchedOff() =
+            down(
+                BleFailure(BleFailure.Kind.BLUETOOTH_OFF, message = "Bluetooth was switched off"),
+                BleFailure(BleFailure.Kind.BLUETOOTH_OFF, message = "Bluetooth was switched off while connecting")
+            )
+
+        /** The link went down, as [lost] when it was up, as [lostWhileConnecting] when the connect still ran. Once only. */
+        private fun down(lost: BleFailure, lostWhileConnecting: BleFailure) {
+            val link = synchronized(lock) {
+                if (reportedDown) return
+                reportedDown = true
+                if (link == null) lostBeforeTheLink = lostWhileConnecting
+                link
+            }
+            if (link != null) link.lost(lost)
+            else {
+                connected.complete(lostBeforeTheLink)
+                discovered.complete(lostBeforeTheLink)
             }
         }
 
@@ -468,6 +510,7 @@ class AndroidBleCentral(
                 released = true
                 gatt to (wasUp && !reportedDown)
             }
+            liveConnections.remove(this)
             if (gatt == null) return
             // Android keeps the physical link for a while: the next connect to this device waits for it (closedLinks).
             // A link the system reported down is gone already.
@@ -662,3 +705,31 @@ class AndroidBleCentral(
         const val ATT_HEADER = 3
     }
 }
+
+/**
+ * The manufacturer data blocks of a raw advertisement (`ScanRecord.getBytes`), in the order they came. Android's own
+ * map keeps one block per company id, the last one: a real Equil's state block was lost under its device info that way.
+ *
+ * Each part is a length byte, then a type byte and the data. Type 0xFF is manufacturer data, with the company id first
+ * (low byte first). The record ends at a length of 0 (Android fills it up with zeros), or where a part would run past it.
+ */
+internal fun manufacturerBlocksOf(raw: ByteArray): List<ManufacturerBlock> {
+    val blocks = mutableListOf<ManufacturerBlock>()
+    var start = 0
+    while (start < raw.size) {
+        val length = raw[start].toInt() and 0xFF
+        if (length == 0 || start + length >= raw.size) break
+        if ((raw[start + 1].toInt() and 0xFF) == MANUFACTURER_DATA && length >= MANUFACTURER_HEADER) {
+            val companyId = (raw[start + 2].toInt() and 0xFF) or ((raw[start + 3].toInt() and 0xFF) shl 8)
+            blocks += ManufacturerBlock(companyId, raw.copyOfRange(start + 4, start + length + 1))
+        }
+        start += length + 1
+    }
+    return blocks
+}
+
+/** The type of a manufacturer data part. */
+private const val MANUFACTURER_DATA = 0xFF
+
+/** The type byte and the two bytes of the company id. */
+private const val MANUFACTURER_HEADER = 3

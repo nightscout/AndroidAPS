@@ -3,10 +3,13 @@ package app.aaps.ui.activities
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.AlertSeverity
@@ -28,6 +31,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -63,11 +67,12 @@ class AlertScreenTest {
         TextRefIdRegistry.register("ui") { name -> UiStringIds.idOf(name) }
     }
 
-    private fun alert(kind: AlertKind, lifetime: AlertLifetime = AlertLifetime.CONDITION) =
-        Alert(kind = kind, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"), raisedAt = 1L, lifetime = lifetime)
+    private fun alert(kind: AlertKind, lifetime: AlertLifetime = AlertLifetime.CONDITION, action: AlertAction? = null) =
+        Alert(kind = kind, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"), raisedAt = 1L, lifetime = lifetime, action = action)
 
-    private fun show(alert: Alert, everywhere: Boolean = false) {
+    private fun show(alert: Alert, everywhere: Boolean = false, actionRuns: Boolean = false) {
         whenever(alerts.active).thenReturn(MutableStateFlow(listOf(alert)))
+        whenever(alerts.acting).thenReturn(MutableStateFlow(if (actionRuns) setOf(alert.source to KEY) else emptySet()))
         whenever(alerts.canSilenceEverywhere(any())).thenReturn(everywhere)
         compose.setContent { MaterialTheme { AlertScreen(alerts, alert.source, KEY, uel, onClose = { closed++ }) } }
     }
@@ -119,6 +124,24 @@ class AlertScreenTest {
         compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).assertDoesNotExist()
     }
 
+    /**
+     * The pause is first. If the silence is first, the core opens the alarm screen of the next BG alarm, and the pause
+     * then makes that alarm quiet (#5703).
+     */
+    @Test
+    fun `Pause all BG alarms with On every phone ticked pauses before it silences`() {
+        show(alert(BgAlert.LOW), everywhere = true)
+
+        compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).performClick()
+        compose.onNodeWithText(pauseAll).performClick()
+
+        inOrder(alerts) {
+            verify(alerts).pause(eq(BgAlert.PAUSABLE), any())
+            verify(alerts).silenceEverywhere(BgAlert.SOURCE, KEY, Alerts.PAUSE_ALL_MINUTES)
+        }
+        assertThat(closed).isEqualTo(1)
+    }
+
     @Test
     fun `Pause all BG alarms pauses every BG alarm but urgent low for 1 h and closes the screen`() {
         show(alert(BgAlert.LOW))
@@ -166,6 +189,25 @@ class AlertScreenTest {
         verify(alerts).snooze(CoreAlert.AUTOMATION_ALARM.source, KEY, 5)
         verify(alerts, never()).silence(any(), any(), anyOrNull())
         assertThat(closed).isEqualTo(1)
+    }
+
+    /** The alert's own step: the screen stays open, because the alert ends when the pump has done it. */
+    @Test
+    fun `the button of the alert's own action starts it and the screen stays`() {
+        show(alert(CoreAlert.COMMAND_FAILED, action = AlertAction(TextRef.Literal("Clear")) { true }))
+
+        compose.onNodeWithText("Clear").assertIsEnabled().performClick()
+
+        verify(alerts).act(CoreAlert.COMMAND_FAILED.source, KEY)
+        assertThat(closed).isEqualTo(0)
+    }
+
+    /** A pump takes some seconds for the action. A second press in that time started it again (2026-12-11). */
+    @Test
+    fun `the button of the alert's own action is off while the action runs`() {
+        show(alert(CoreAlert.COMMAND_FAILED, action = AlertAction(TextRef.Literal("Clear")) { true }), actionRuns = true)
+
+        compose.onNodeWithText("Clear").assertIsNotEnabled()
     }
 
     private companion object {

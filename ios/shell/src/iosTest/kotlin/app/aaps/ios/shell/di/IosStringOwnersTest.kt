@@ -20,6 +20,7 @@ import app.aaps.plugins.sync.SyncStrings
 import app.aaps.pump.carelevo.CarelevoStrings
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.diaconn.DiaconnStrings
+import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.virtual.VirtualStrings
 import app.aaps.ui.UiStrings
 import kotlin.test.AfterTest
@@ -100,7 +101,8 @@ class IosStringOwnersTest {
             VirtualStrings.virtual_pump_type,
             CarelevoStrings.carelevo_description,
             DanaStrings.danarspump,
-            DiaconnStrings.diaconn_g8_pump
+            DiaconnStrings.diaconn_g8_pump,
+            EquilStrings.equil_name
         ).forEach { ref ->
             val named = ref as TextRef.Named
             assertNotNull(TextRefValueRegistry.textOf(named), "owner '${named.owner}' has no text, so it is not registered")

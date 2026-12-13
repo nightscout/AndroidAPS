@@ -236,14 +236,17 @@ fun sectionSilentOrOff(section: AlertSettingsSection, choices: Map<String, Alert
  * kinds is in use, so a pump with no info alerts has no Info row. A protected setting always shows Ring: the user
  * cannot change it, and a choice stored for it would not be used. Vibrate is offered only when the phone [canVibrate];
  * where it cannot, a stored Vibrate shows as Ring, which is what the alert core does with it.
+ *
+ * In use is what its catalogue says ([AlertKindCatalogue.kindsInUse]): urgent low has no row while the readings come from
+ * another app.
  */
 fun alertSettingsSections(catalogues: Collection<AlertKindCatalogue>, choices: Map<String, AlertChoice>, canVibrate: Boolean): List<AlertSettingsSection> {
     fun offered(list: List<AlertChoice>) = if (canVibrate) list else list - AlertChoice.VIBRATE
     fun shown(choice: AlertChoice) = if (choice == AlertChoice.VIBRATE && !canVibrate) AlertChoice.RING else choice
-    val used = catalogues.filter { it.inUse() && it.kinds.isNotEmpty() }
+    val used = catalogues.map { it to it.kindsInUse() }.filter { (_, kinds) -> kinds.isNotEmpty() }
         // The app's own first: its kinds of their own come before Nightscout's
-        .sortedWith(compareBy({ it.kinds.first().origin != AlertOrigin.APP }, { it.kinds.first().source }))
-    val kinds = used.flatMap { it.kinds }.distinctBy { it.id }
+        .sortedWith(compareBy({ (_, kinds) -> kinds.first().origin != AlertOrigin.APP }, { (_, kinds) -> kinds.first().source }))
+    val kinds = used.flatMap { (_, kinds) -> kinds }.distinctBy { it.id }
     return AlertSection.entries.mapNotNull { section ->
         val inSection = kinds.filter { it.section == section }
         if (inSection.isEmpty()) return@mapNotNull null
@@ -267,7 +270,7 @@ fun alertSettingsSections(catalogues: Collection<AlertKindCatalogue>, choices: M
         val ownRows = own.map { AlertSettingRow(it, shown(choiceOf(it, choices)), offered(AlertChoice.entries), testKind = it, levels = it.levels) }
         AlertSettingsSection(
             section = section,
-            devices = used.filter { catalogue -> catalogue.kinds.any { it.section == section && it.origin.isDevice() } }.map { it.title },
+            devices = used.filter { (_, kinds) -> kinds.any { it.section == section && it.origin.isDevice() } }.map { (catalogue, _) -> catalogue.title },
             rows = ownRows.filter { it.setting.isProtected } + groupRows + ownRows.filterNot { it.setting.isProtected },
             ids = inSection.map { it.id }.toSet() + groups.map { it.id }
         )

@@ -45,6 +45,8 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.extensions.asAnnouncement
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.implementation.notifications.rings
+import app.aaps.implementation.notifications.soundingCard
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -104,7 +106,9 @@ class AlertsImpl(
         var card: NotificationHandle? = null,
         /** Epoch ms until when it does not ring; 0 when not silenced. */
         var silencedUntil: Long = 0L,
-        var silenceEnd: Job? = null
+        var silenceEnd: Job? = null,
+        /** Its action runs. A pump needs some seconds for it, and one more press must not start it a second time. */
+        var acting: Boolean = false
     )
 
     private data class Silence(val source: String, val key: String, val raisedAt: Long, val until: Long)
@@ -131,8 +135,14 @@ class AlertsImpl(
     private var bookings: MutableMap<Pair<String, String>, Booking>? = null
     private var observing = false
 
+    /** The alert that the alarm screen shows, or null. Guarded by [lock]. See [showNextScreen]. */
+    private var screenFor: Pair<String, String>? = null
+
     private val _active = MutableStateFlow<List<Alert>>(emptyList())
     override val active: StateFlow<List<Alert>> = _active.asStateFlow()
+
+    private val _acting = MutableStateFlow<Set<Pair<String, String>>>(emptySet())
+    override val acting: StateFlow<Set<Pair<String, String>>> = _acting.asStateFlow()
 
     private val _choices = MutableStateFlow<Map<String, AlertChoice>>(emptyMap())
     private val choicesView = _choices.asStateFlow()
@@ -161,6 +171,7 @@ class AlertsImpl(
         // Quiet at once; showCard books the pause end, so it rings then also when the app does not run
         entries.values.filter { it.alert.kind.id in ids }.forEach { showCard(it, ring = false) }
         schedulePauseEnd()
+        showNextScreen()
     }
 
     override fun resume(kinds: Collection<AlertKind>): Unit = lock.withLock {
@@ -202,8 +213,9 @@ class AlertsImpl(
 
     override fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean): Boolean {
         val testAlert = Alert(kind = kind, key = TEST_KEY, severity = severity, title = kind.title, raisedAt = dateUtil.now())
-        // A test must never stop a real alarm: the player plays one sound at a time
-        if (sounding != null) {
+        // A test must never stop a real alarm: the player plays one sound at a time. The check includes cards that are
+        // not alerts, for example the card of a plugin that failed (#5702).
+        if (notificationManager.notifications.value.soundingCard() != null) {
             aapsLogger.info(LTag.NOTIFICATION, "Alert test of ${kind.id} not played: an alarm is sounding")
             return false
         }
@@ -299,6 +311,7 @@ class AlertsImpl(
                 if (entry.silencedUntil >= silence.until) return
                 aapsLogger.info(LTag.NOTIFICATION, "Alert ${silence.source}/${silence.key} silenced from another phone until ${dateUtil.timeString(silence.until)}")
                 silenceEntryUntil(entry, silence.until)
+                showNextScreen()
             } else {
                 // Not raised here yet: the readings may come a moment later to this phone
                 pendingShared.removeAll { it.source == silence.source && it.key == silence.key }
@@ -356,14 +369,9 @@ class AlertsImpl(
 
     override val sounding: Alert?
         get() = lock.withLock {
-            val now = dateUtil.now()
-            entries.values
-                .filter {
-                    it.card != null && it.silencedUntil <= now && it.alert.severity == AlertSeverity.CRITICAL &&
-                        choiceFor(it.alert).rings
-                }
-                .maxByOrNull { it.alert.raisedAt }
-                ?.alert
+            // The notification list selects the card. Mute must act on the alarm that the user hears.
+            val key = notificationManager.notifications.value.soundingCard()?.instanceKey ?: return@withLock null
+            entries.values.firstOrNull { it.card?.instanceKey == key }?.alert
         }
 
     override fun setChoice(setting: AlertSetting, choice: AlertChoice) {
@@ -402,6 +410,7 @@ class AlertsImpl(
             .forEach { showCard(it, ring = choiceFor(it.alert).rings) }
         // What the phone holds for a booking was made with the old choice: it rings by itself only as it is now
         bookingWas.filter { (booking, was) -> choiceFor(booking.alert) != was }.keys.forEach { bookOnPlatform(it.alert, it.at) }
+        showNextScreen()
     }
 
     override fun raise(alert: Alert) {
@@ -443,17 +452,21 @@ class AlertsImpl(
                 showCard(entry, ring = true)
                 if (alert.severity != AlertSeverity.INFO) announce(alert)
             }
+            // The alert on the screen may have a lower severity now, or a silence may be on for it already
+            if (id == screenFor) showNextScreen()
         }
     }
 
     override fun resolve(source: String, key: String) = lock.withLock {
         entries.remove(source to key)?.let { end(it) }
         publish()
+        showNextScreen()
     }
 
     override fun resolveAll(source: String) = lock.withLock {
         entries.keys.filter { it.first == source }.forEach { id -> entries.remove(id)?.let { end(it) } }
         publish()
+        showNextScreen()
     }
 
     /**
@@ -476,7 +489,7 @@ class AlertsImpl(
         // Outside the lock: an event's answer must not run while holding it (see answered())
         if (alert.lifetime == AlertLifetime.EVENT) {
             // Ended here, not with resolve(): its raiser hears of the answer only from the call that really ended it
-            val ended = lock.withLock { entries.remove(source to key)?.also { end(it); publish() } }
+            val ended = lock.withLock { entries.remove(source to key)?.also { end(it); publish(); showNextScreen() } }
             ended?.let { answered(it.alert) }
         } else snooze(source, key, minutes ?: alert.silenceMinutes)
     }
@@ -498,7 +511,7 @@ class AlertsImpl(
 
     override fun snooze(source: String, key: String, minutes: Int) = lock.withLock {
         entries[source to key]?.let { silenceEntry(it, minutes) }
-        Unit
+        showNextScreen()
     }
 
     /**
@@ -508,13 +521,24 @@ class AlertsImpl(
      * its own time to confirm; the driver resolves it when that happens. A [AlertLifetime.EVENT] is not silenced,
      * because its action *is* the answer: "+5 min" on the "time to eat" timer moves the timer and ends the alarm
      * itself, and when it fails the alarm has to go on ringing - the user still has to eat. So an event is resolved
-     * when its action succeeds, and left exactly as it was when it does not.
+     * when its action succeeds, and left exactly as it was when it does not. The notification list takes the card away
+     * with the press. That is not the user's answer, and the card comes back when the action fails.
+     *
+     * A press while the action of this alert runs does nothing. A pump takes some seconds, and a second start is
+     * refused by the command queue, which looked like a failure of the first one (seen on a real pod, 2026-12-11).
      */
     override fun act(source: String, key: String) {
-        val alert = lock.withLock {
+        val (entry, alert) = lock.withLock {
             val entry = entries[source to key] ?: return
+            if (entry.acting) {
+                aapsLogger.debug(LTag.PUMP, "Pump alert action $source/$key runs already")
+                return
+            }
+            // Set before the silence: the card the silence posts then has its button off
+            entry.acting = entry.alert.action != null
             if (entry.alert.lifetime == AlertLifetime.CONDITION) silenceEntry(entry, entry.alert.silenceMinutes)
-            entry.alert
+            publish()
+            entry to entry.alert
         }
         val action = alert.action ?: return
         appScope.launch {
@@ -525,13 +549,31 @@ class AlertsImpl(
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "Pump alert action failed: ${alert.source}/${alert.key}", e)
                 false
+            } finally {
+                lock.withLock {
+                    // The entry that was pressed, not the one under this key now: the alert may have ended and come back
+                    entry.acting = false
+                    publish()
+                    // Still there, because the action failed or the pump holds the alert on: its button is on again
+                    if (alert.lifetime == AlertLifetime.CONDITION && entries[source to key] === entry && entry.card != null) showCard(entry, ring = false)
+                }
             }
             aapsLogger.debug(LTag.PUMP, "Pump alert action ${alert.source}/${alert.key} done=$done")
             when {
-                !done                                             ->
+                !done                                             -> {
+                    lock.withLock {
+                        // An event whose card the notification list took away with the press: the card comes back,
+                        // so the alarm goes on as it was before the press
+                        if (alert.lifetime == AlertLifetime.EVENT && entries[source to key] === entry && entry.card == null) showCard(entry, ring = false)
+                    }
                     rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.pump_alert_action_failed), EventShowSnackbar.Type.Error))
+                }
 
                 alert.lifetime == AlertLifetime.EVENT -> resolve(source, key)
+
+                // The action succeeded, so the next alarm that rings can have the screen. After a failure this alert
+                // keeps the screen, because the screen shows the failure.
+                else                                  -> lock.withLock { showNextScreen() }
             }
         }
     }
@@ -542,8 +584,13 @@ class AlertsImpl(
      */
     fun checkSilences() = lock.withLock {
         val now = dateUtil.now()
-        // The silences first: one that ends with a pause still on stays quiet, and the pause's end rings it once
-        entries.values.filter { it.silencedUntil in 1..now }.forEach { endSilence(it) }
+        // The silences first. An alert whose pause is still on stays quiet, and the end of the pause rings it. When the
+        // silence and the pause end together, only the end of the pause rings. Before #5703 the alert rang twice then.
+        val pausesOver = storedPauses().filterValues { it <= now }.keys
+        entries.values.filter { it.silencedUntil in 1..now }.forEach { entry ->
+            clearSilence(entry)
+            if (entry.alert.kind.id !in pausesOver) ringAfterSilence(entry)
+        }
         endPauses(now)
     }
 
@@ -684,12 +731,22 @@ class AlertsImpl(
 
     // ---- the cards ----------------------------------------------------------------------------
 
-    /** Caller holds [lock]. Posts (or re-posts) the card of [entry]; [ring] = this is the moment it starts to ring. */
+    /**
+     * Caller holds [lock]. Posts (or re-posts) the card of [entry]; [ring] = this is the moment it starts to ring.
+     *
+     * It posts the new card before it dismisses the old card, so the sound of an alert that rings does not stop. In the
+     * opposite order the sound stopped and started again at the quiet start of its volume ramp. A low gets a new text
+     * with each reading, so its alarm never became loud (#5702).
+     */
     private fun showCard(entry: Entry, ring: Boolean) {
-        entry.card?.let { old ->
-            entry.card = null
-            notificationManager.dismiss(old)
-        }
+        val old = entry.card
+        entry.card = null
+        postCard(entry, ring)
+        old?.let { notificationManager.dismiss(it) }
+    }
+
+    /** Caller holds [lock]. Posts the card of [entry] for [showCard]. An alert whose kind is off gets no card. */
+    private fun postCard(entry: Entry, ring: Boolean) {
         val alert = entry.alert
         val choice = choiceFor(alert)
         if (choice == AlertChoice.OFF) {
@@ -718,7 +775,11 @@ class AlertsImpl(
             validTo = 0L,
             sound = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) soundFor(alert) else null,
             ringtoneUri = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) ringtoneFor(alert) else null,
-            actions = alert.action?.let { listOf(NotificationAction(it.label) { act(alert.source, alert.key) }) } ?: emptyList(),
+            // Off while the action runs. Only for a condition: its card is posted again when the action starts and when
+            // it ends, the card of an event is not.
+            actions = alert.action?.let {
+                listOf(NotificationAction(it.label, enabled = !(entry.acting && alert.lifetime == AlertLifetime.CONDITION)) { act(alert.source, alert.key) })
+            } ?: emptyList(),
             validityCheck = null,
             // What the system notification and the watch announce it as: the title the caller gave, else the alert's
             // own ("Low", "Occlusion"). Named by its level instead, a WARNING reached the tray as "Info" (2026-11-25).
@@ -736,10 +797,41 @@ class AlertsImpl(
             quiet                                                   -> Unit
             silenced                                                -> scheduleSilenceEnd(entry)
             !ring                                                   -> Unit
-            alert.severity == AlertSeverity.CRITICAL -> platform.showAlarmScreen(alert)
-            alert.severity == AlertSeverity.WARNING  -> platform.chime(alert, soundFor(alert), ringtoneFor(alert), vibrateOnly = vibrate)
+            alert.severity == AlertSeverity.CRITICAL                -> showScreen(alert)
+            alert.severity == AlertSeverity.WARNING                 -> platform.chime(alert, soundFor(alert), ringtoneFor(alert), vibrateOnly = vibrate)
             else                                                    -> Unit
         }
+    }
+
+    /** Caller holds [lock]. Opens the alarm screen for [alert] and records this in [screenFor]. */
+    private fun showScreen(alert: Alert) {
+        screenFor = alert.source to alert.key
+        platform.showAlarmScreen(alert)
+    }
+
+    /**
+     * Caller holds [lock]. When the alert on the alarm screen does not ring any more, opens the screen of the alert that
+     * the user hears now.
+     *
+     * There is one alarm screen, and a newer alarm replaces the alert on it. Before #5703 the answer to the newer alarm
+     * closed the screen. The older alarm continued to ring, and no screen was open to answer it.
+     *
+     * Call this one time at the end of each change that can make an alert quiet. Do not call it for each alert that the
+     * change makes quiet: "mute all" would then open a screen for an alert that is quiet a moment later.
+     *
+     * It does nothing while the alert on the screen rings. It also does nothing while the action of that alert runs,
+     * because the screen shows the progress of the action.
+     */
+    private fun showNextScreen() {
+        val shown = screenFor ?: return
+        val cards = notificationManager.notifications.value
+        val entry = entries[shown]
+        if (entry != null && (entry.acting || cards.any { it.rings && it.instanceKey == entry.card?.instanceKey })) return
+        screenFor = null
+        val byCard = entries.values.associateBy { it.card?.instanceKey }
+        val next = cards.filter { it.instanceKey in byCard }.soundingCard()?.let { byCard[it.instanceKey] } ?: return
+        aapsLogger.debug(LTag.NOTIFICATION, "Alert ${shown.first}/${shown.second} rings no more, the alarm screen goes to ${next.alert.source}/${next.alert.key}")
+        showScreen(next.alert)
     }
 
     /** Caller holds [lock]. */
@@ -778,12 +870,16 @@ class AlertsImpl(
         showCard(entry, ring = false)
     }
 
-    /** Caller holds [lock]. */
-    private fun endSilence(entry: Entry) {
+    /** Caller holds [lock]. Ends the silence of [entry]. It does not make the alert ring, see [ringAfterSilence]. */
+    private fun clearSilence(entry: Entry) {
         entry.silenceEnd?.cancel()
         entry.silenceEnd = null
         entry.silencedUntil = 0L
         forgetSilence(entry.alert)
+    }
+
+    /** Caller holds [lock]. The silence of [entry] ended, so the alert rings again. */
+    private fun ringAfterSilence(entry: Entry) {
         platform.withdrawn(entry.alert.source, entry.alert.key)
         aapsLogger.debug(LTag.PUMP, "Pump alert silence ended, it rings again: ${entry.alert.source}/${entry.alert.key}")
         showCard(entry, ring = true)
@@ -792,7 +888,7 @@ class AlertsImpl(
     /**
      * Caller holds [lock]. [entry] has no card now and keeps none until its silence ends: silenced for its usual length
      * unless it already is, its chime taken back with the card, and its re-ring booked. When the silence ends,
-     * [endSilence] shows the card again and rings.
+     * [checkSilences] shows the card again and rings.
      */
     private fun hideUntilSilenceEnds(entry: Entry) {
         if (entry.silencedUntil <= dateUtil.now()) {
@@ -839,6 +935,7 @@ class AlertsImpl(
     /** Caller holds [lock]. */
     private fun publish() {
         _active.value = entries.values.map { it.alert }
+        _acting.value = entries.filterValues { it.acting }.keys.toSet()
     }
 
     /**
@@ -875,6 +972,12 @@ class AlertsImpl(
             entry.card = null
             val alert = entry.alert
             when {
+                // Its own button was pressed and its action runs. The notification list takes the card away with the
+                // press, but the action is the answer, not this. Taken as the answer, it also ran onAnswered, and "+5 min"
+                // in the list could stop the "time to eat" timer that it had just moved (2026-12-12). [act] ends the
+                // alert when the action succeeds, and shows the card again when it fails.
+                alert.lifetime == AlertLifetime.EVENT && entry.acting        -> Unit
+
                 // The user answered it, however they did it, and an event is over once it is answered.
                 alert.lifetime == AlertLifetime.EVENT                      -> {
                     aapsLogger.debug(LTag.PUMP, "Alert card removed, and it was the answer: ${alert.source}/${alert.key}")
@@ -901,11 +1004,13 @@ class AlertsImpl(
             }
         }
         if (answered.isNotEmpty()) publish()
+        // Only when the user removed a card. The list also changes when an action fails, and the screen must stay then.
+        if (removed.isNotEmpty()) showNextScreen()
         return answered
     }
 
     /**
-     * The alert as an announcement: the one record of it, written by the core for every raiser.
+     * The alert as an announcement (or a note, see below): the one record of it, written by the core for every raiser.
      *
      * Written when it is raised, with [Alert.raisedAt], so the record carries the true time whatever the user does
      * with the alert afterwards: answers it on the phone, on the watch, or never at all. A re-ring writes nothing, as
@@ -919,22 +1024,37 @@ class AlertsImpl(
      * its own from the same readings and rules, so a client would hear it twice, decided 2026-11-23), an alert from
      * Nightscout (its record is already there) and carbs required (the loop writes its own).
      *
-     * Not when the user turned off "Create announcements from errors" (decided 2026-11-24): the setting is for every
-     * alert, as pump unreachable followed it before it was an alert.
+     * When the user turned off "Create announcements from errors" (decided 2026-11-24), no announcement is written: the
+     * setting is for every alert, as pump unreachable followed it before it was an alert. The setting is about
+     * announcements: with it off, a CRITICAL alert of the pump (a fault, delivery stopped) is still written, as a note.
+     * Its card goes away when the pump is changed, and without a record the fault would then be only in the log. In
+     * `master` every Dash pod fault was announced, whatever the setting. A note is in the care portal and in
+     * Nightscout, but no follower rings for it.
+     *
+     * Once per occurrence: an app restart raises the same occurrence again, with the same [Alert.raisedAt]. The insert
+     * skips a record of the same type at that time, and a record of the other type (the setting changed in between)
+     * is checked here.
      */
     private fun announce(alert: Alert) {
         if (!config.APS) return
-        if (!preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)) return
         if (!alert.kind.announced) return
+        val type = when {
+            preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)            -> TE.Type.ANNOUNCEMENT
+            alert.origin == AlertOrigin.PUMP && alert.severity == AlertSeverity.CRITICAL -> TE.Type.NOTE
+            else                                                                         -> return
+        }
         val note = cardText(alert)
         appScope.launch {
             try {
+                val written = persistenceLayer.getTherapyEventDataFromToTime(alert.raisedAt, alert.raisedAt)
+                    .any { (it.type == TE.Type.ANNOUNCEMENT || it.type == TE.Type.NOTE) && it.note == note }
+                if (written) return@launch
                 when (alert.origin) {
                     AlertOrigin.PUMP -> {
                         val pump = activePlugin.activePump
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
                             timestamp = alert.raisedAt,
-                            type = TE.Type.ANNOUNCEMENT,
+                            type = type,
                             note = note,
                             pumpType = pump.model(),
                             pumpSerial = pump.serialNumber()

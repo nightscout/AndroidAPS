@@ -236,6 +236,44 @@ class AndroidBleCentralTest {
         assertThat(shadowOf(remote).bluetoothGatts).hasSize(2)
     }
 
+    /**
+     * Bluetooth switched off ends the link, also when Android sends no connection state for it. On a Pixel 9a no state
+     * came, the link stayed up for the app, and its next write went into the dead link 13 minutes later (2026-12-11).
+     */
+    @Test
+    fun bluetoothSwitchedOffEndsTheLinkWithNoReportOfIt() = runBlocking {
+        val (link, _) = connected()
+
+        bluetoothSwitched(BluetoothAdapter.STATE_TURNING_OFF)
+
+        val state = link.state.value
+        assertThat(state).isInstanceOf(LinkState.Lost::class.java)
+        assertThat((state as LinkState.Lost).failure.kind).isEqualTo(BleFailure.Kind.BLUETOOTH_OFF)
+        assertThat(failureOf(link.write(write, byteArrayOf(1), WriteType.WITHOUT_RESPONSE)).kind).isNotNull()
+    }
+
+    @Test
+    fun bluetoothSwitchedOffEndsAConnectThatStillRuns() = runBlocking {
+        val result = scope.async { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+        awaitGatt()
+
+        bluetoothSwitched(BluetoothAdapter.STATE_OFF)
+
+        assertThat(failureOf(withTimeout(2_000) { result.await() }).kind).isEqualTo(BleFailure.Kind.BLUETOOTH_OFF)
+    }
+
+    /** A link closed just before Bluetooth went off is gone with it: the next connect does not wait for its report. */
+    @Test
+    fun afterBluetoothSwitchedOffAConnectDoesNotWaitForAnOldLink() = runBlocking {
+        val (link, _) = connected()
+        link.close()
+
+        bluetoothSwitched(BluetoothAdapter.STATE_OFF)
+        scope.launch { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+
+        await("the second GATT") { shadowOf(remote).bluetoothGatts.size == 2 }
+    }
+
     // ---- Scan ---------------------------------------------------------------------------------------------------
 
     @Test
@@ -306,6 +344,46 @@ class AndroidBleCentralTest {
         assertThat(advertisement.serviceUuids).containsExactly(service)
         assertThat(advertisement.manufacturerData[MANUFACTURER]).isEqualTo(byteArrayOf(0x11, 0x22, 0x33))
         collector.cancel()
+    }
+
+    /**
+     * A real Equil 5.4 (2026-12-11) sends two blocks of company 0x000D: its state in the advertisement, its device info in
+     * the scan response. Android's own map keeps only the last one; the blocks keep both, in order.
+     */
+    @Test
+    fun twoManufacturerBlocksOfOneCompanyAreBothKept() = runBlocking {
+        val found = CopyOnWriteArrayList<Advertisement>()
+        val collector = scope.launch { central.scan(ScanFilter(services = listOf(BleUuid.of("f000")))).collect { found += it } }
+        val scanner = shadowOf(adapter.bluetoothLeScanner)
+        await("the scan started") { scanner.scanCallbacks.isNotEmpty() }
+        val status = ByteArray(20) { it.toByte() }
+        val deviceInfo = byteArrayOf(0x0A, 0x00, 0x0B, 0x01, 0x0B, 0x0D)
+        val record = byteArrayOf(2, 0x01, 0x06) +                                            // flags
+            byteArrayOf(3, 0x02, 0x00, 0xf0.toByte()) +                                        // 16-bit service UUIDs: f000
+            byteArrayOf(23, 0xff.toByte(), 0x0D, 0x00) + status +                              // company 0x000D: the state
+            byteArrayOf(17, 0x09) + "Equil - A12345  ".toByteArray(Charsets.US_ASCII) +        // the name, as the pump pads it
+            byteArrayOf(2, 0x0A, 0x00) +                                                       // transmit power
+            byteArrayOf(9, 0xff.toByte(), 0x0D, 0x00) + deviceInfo                             // company 0x000D: the device info
+
+        @Suppress("DEPRECATION")
+        scanner.scanCallbacks.single().onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(remote, parse(record), -40, 0L))
+
+        await("the device found") { found.isNotEmpty() }
+        val advertisement = found.single()
+        assertThat(advertisement.manufacturerBlocks.map { it.companyId }).containsExactly(0x000D, 0x000D).inOrder()
+        assertThat(advertisement.manufacturerBlocks[0].data).isEqualTo(status)
+        assertThat(advertisement.manufacturerBlocks[1].data).isEqualTo(deviceInfo)
+        assertThat(advertisement.manufacturerData[0x000D]).isEqualTo(deviceInfo)
+        collector.cancel()
+    }
+
+    @Test
+    fun aRecordFilledUpWithZerosOrCutShortGivesTheBlocksBeforeIt() {
+        val block = byteArrayOf(5, 0xff.toByte(), 0x79, 0x47, 0x11, 0x22)
+
+        assertThat(manufacturerBlocksOf(block + ByteArray(10)).single().data).isEqualTo(byteArrayOf(0x11, 0x22))
+        assertThat(manufacturerBlocksOf(block + byteArrayOf(9, 0xff.toByte(), 0x0D)).single().companyId).isEqualTo(0x4779)
+        assertThat(manufacturerBlocksOf(ByteArray(0))).isEmpty()
     }
 
     // ---- The adapter and the permissions -------------------------------------------------------------------------
@@ -551,6 +629,12 @@ class AndroidBleCentralTest {
     /** What the system sends when the physical link to the device is gone. */
     private fun linkDown() {
         context.sendBroadcast(Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, remote))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** What the system sends when Bluetooth is switched off, with no connection state for the links. */
+    private fun bluetoothSwitched(state: Int) {
+        context.sendBroadcast(Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state))
         shadowOf(Looper.getMainLooper()).idle()
     }
 

@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcSettingsOff
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.search.M3SearchBar
 import app.aaps.ui.search.SearchUiState
@@ -32,7 +31,6 @@ import app.aaps.ui.search.SearchUiState
  * @param onSearchQueryChange Called when search query changes
  * @param onSearchClear Called when search query is cleared
  * @param onSearchActiveChange Called when search active state changes
- * @param isSimpleMode When true, shows a non-interactive simple-mode indicator next to Settings
  * @param modifier Modifier for the component
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,7 +42,6 @@ fun MainTopBar(
     onSearchQueryChange: (String) -> Unit,
     onSearchClear: () -> Unit,
     onSearchActiveChange: (Boolean) -> Unit,
-    isSimpleMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     TopAppBar(
@@ -73,10 +70,8 @@ fun MainTopBar(
         },
         actions = {
             IconButton(onClick = onPreferencesClick) {
-                // In simple mode the gear shows "crossed" (IcSettingsOff) to signal the mode;
-                // the button action (open settings) is unchanged.
                 Icon(
-                    imageVector = if (isSimpleMode) IcSettingsOff else Icons.Default.Settings,
+                    imageVector = Icons.Default.Settings,
                     contentDescription = stringResource(CoreUiStrings.settings)
                 )
             }

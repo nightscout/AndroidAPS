@@ -47,6 +47,9 @@ class DiaconnComposeContent(
     ) {
         val overviewViewModel: DiaconnOverviewViewModel = metroViewModel()
 
+        // Lives as long as the pump page, so the wizard is reset each time it opens (as for Dana RS)
+        val wizardViewModel: DiaconnPairWizardViewModel = metroViewModel()
+
         // Navigation state
         var currentScreen by remember { mutableStateOf(DiaconnScreen.OVERVIEW) }
 
@@ -90,6 +93,15 @@ class DiaconnComposeContent(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
             }
         }
+        // The arrow leaves the wizard as its Cancel does: a bond that still runs stores no pump after it
+        val wizardNavIcon: @Composable () -> Unit = {
+            IconButton(onClick = {
+                wizardViewModel.cancel()
+                currentScreen = DiaconnScreen.OVERVIEW
+            }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
+            }
+        }
         val settingsAction: @Composable RowScope.() -> Unit = {
             onSettings?.let { action ->
                 IconButton(onClick = action) {
@@ -102,7 +114,7 @@ class DiaconnComposeContent(
             setToolbarConfig(
                 when (currentScreen) {
                     DiaconnScreen.OVERVIEW     -> ToolbarConfig(title = pluginName, navigationIcon = overviewNavIcon, actions = settingsAction)
-                    DiaconnScreen.PAIR_WIZARD  -> ToolbarConfig(title = pairingTitle, navigationIcon = subScreenNavIcon, actions = {})
+                    DiaconnScreen.PAIR_WIZARD  -> ToolbarConfig(title = pairingTitle, navigationIcon = wizardNavIcon, actions = {})
                     DiaconnScreen.HISTORY      -> ToolbarConfig(title = historyTitle, navigationIcon = subScreenNavIcon, actions = {})
                     DiaconnScreen.USER_OPTIONS -> ToolbarConfig(title = userOptionsTitle, navigationIcon = subScreenNavIcon, actions = {})
                 }
@@ -118,17 +130,20 @@ class DiaconnComposeContent(
         )
 
         // Handle one-time events from overview
+        val forgetInBluetoothSettings = stringResource(DiaconnStrings.diaconn_forget_in_bluetooth_settings)
         LaunchedEffect(overviewViewModel) {
             overviewViewModel.events.collect { event ->
                 when (event) {
-                    is DiaconnOverviewEvent.StartHistory      -> currentScreen = DiaconnScreen.HISTORY
-                    is DiaconnOverviewEvent.StartUserSettings -> currentScreen = DiaconnScreen.USER_OPTIONS
+                    is DiaconnOverviewEvent.StartHistory              -> currentScreen = DiaconnScreen.HISTORY
+                    is DiaconnOverviewEvent.StartUserSettings         -> currentScreen = DiaconnScreen.USER_OPTIONS
 
-                    is DiaconnOverviewEvent.StartPairWizard   -> {
+                    is DiaconnOverviewEvent.StartPairWizard           -> {
+                        wizardViewModel.reset()
                         currentScreen = DiaconnScreen.PAIR_WIZARD
                     }
 
-                    is DiaconnOverviewEvent.ConfirmUnpair     -> showUnpairDialog = true
+                    is DiaconnOverviewEvent.ConfirmUnpair             -> showUnpairDialog = true
+                    is DiaconnOverviewEvent.ForgetInBluetoothSettings -> errorMessage = forgetInBluetoothSettings
                 }
             }
         }
@@ -146,7 +161,6 @@ class DiaconnComposeContent(
                 // The wizard starts a BLE scan as soon as it is shown. Without the Bluetooth
                 // permissions that scan crashes the app, so show the wizard only after the check.
                 // The emulator has no radio to check.
-                val wizardViewModel: DiaconnPairWizardViewModel = metroViewModel()
                 var bleReady by remember { mutableStateOf(wizardViewModel.isEmulating) }
                 if (!bleReady) {
                     bleReadyCheck.Check(

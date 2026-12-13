@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
@@ -505,6 +506,31 @@ class DanaRSServiceIntegrationTest : TestBase() {
         assertThat(emulatedPump.pumpState.refillAmount).isEqualTo(103)
     }
 
+    /**
+     * A real Dana-i with Bluetooth switched off during a status read (2026-12-11): the read went on with the values of the
+     * read before and counted as a connection, so AAPS showed the pump as just read. And the message that waited for an
+     * answer waited its whole 5 s after the link had ended.
+     */
+    @Test
+    fun `a link lost during the status read is not a connection and ends the wait at once`() = runTest {
+        whenever(danaRSPlugin.isInitialized()).thenReturn(false)
+        connectAndHandshake()
+        // The status message gets no answer, so the read still waits when the link ends
+        assertThat(emulatedPump.pumpSide.loseCommand(EmulatedCommand.STATUS)).isTrue()
+        Thread {
+            Thread.sleep(LINK_LOST_AFTER_MS)
+            emulatedPump.pumpSide.breakLink()
+        }.start()
+        val start = System.currentTimeMillis()
+
+        danaRSService.readPumpStatus()
+
+        assertThat(bleComm.isConnected).isFalse()
+        assertThat(danaPump.lastConnection).isEqualTo(0L)
+        // Not the 5 s of the answer's wait
+        assertThat(System.currentTimeMillis() - start).isLessThan(LINK_LOST_AFTER_MS + 2_000)
+    }
+
     // ========== loadEvents ==========
 
     @Test
@@ -723,5 +749,11 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val result = danaRSService.bolus(detailedBolusInfo)
 
         assertThat(result).isFalse()
+    }
+
+    private companion object {
+
+        /** When the test ends the link: the status read is well under way then. */
+        const val LINK_LOST_AFTER_MS = 500L
     }
 }

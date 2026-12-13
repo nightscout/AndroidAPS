@@ -1,9 +1,13 @@
 package app.aaps.core.interfaces.pump.ble
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.jvm.JvmInline
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /*
@@ -134,6 +138,25 @@ interface BleBonding {
 }
 
 /**
+ * Removes the bond the phone has with [device] and waits until the system reports it gone, at most [timeout]. True when
+ * the phone has no bond with it now.
+ *
+ * A pairing wizard calls it before it bonds: a pump that has lost its side of a bond (an unpair on the pump, a pairing
+ * with another phone) does not answer the old one, and a connect asks for a new bond only when the phone has none. The
+ * state is read again and again, so a flow that gives only the state now is enough.
+ */
+suspend fun BleBonding.removeBondAndWait(device: DeviceId, timeout: Duration): Boolean {
+    if (bondState(device).first() == BondState.NONE) return true
+    removeBond(device)
+    return withTimeoutOrNull(timeout) {
+        while (bondState(device).first() != BondState.NONE) delay(BOND_READ_INTERVAL)
+        true
+    } ?: false
+}
+
+private val BOND_READ_INTERVAL = 100.milliseconds
+
+/**
  * A device as the platform names it: the MAC address on Android (upper case, `AA:BB:CC:DD:EE:FF`), an identifier UUID
  * on iOS. Store it as it is and compare it, never take it apart: on iOS the same pump has another id on another
  * phone, and a MAC address that a pump reports in its own protocol cannot be used to connect there.
@@ -175,10 +198,20 @@ class Advertisement(
     val name: String?,
     val rssi: Int,
     val serviceUuids: List<BleUuid>,
-    /** By company id, as Medtrum's 18305. */
+    /** By company id, as Medtrum's 18305. One block per company: a device that sends two with one id, see [manufacturerBlocks]. */
     val manufacturerData: Map<Int, ByteArray>,
-    val serviceData: Map<BleUuid, ByteArray>
+    val serviceData: Map<BleUuid, ByteArray>,
+    /**
+     * Every manufacturer data block, in the order the device sent them. A device can send two with the same company id:
+     * a real Equil sends its state in the advertisement and its device info in the scan response, both as company 0x000D.
+     * Android gives every block. iOS joins the blocks of one company into one: an iPhone gave the Equil's state and device
+     * info as one 0x000D block, the state first (2026-12-12), and the first report of a scan held the state only.
+     */
+    val manufacturerBlocks: List<ManufacturerBlock> = manufacturerData.map { (companyId, data) -> ManufacturerBlock(companyId, data) }
 )
+
+/** One manufacturer data block of an [Advertisement]: the company id, and the bytes after it. */
+class ManufacturerBlock(val companyId: Int, val data: ByteArray)
 
 /**
  * Which devices a scan returns. Empty fields do not filter. All given fields must match; for [services] it is enough

@@ -197,6 +197,13 @@ class DanaRSService @Inject constructor() {
             aapsLogger.debug(LTag.PUMPCOMM, "InitialScreenInformation done, sending StepBolusInformation")
             rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingbolusstatus)))
             sendMessage(danaRSPacketBolusGetStepBolusInformation()) // last bolus, bolusStep, maxBolus
+            // A message with no answer ends the link, and the messages after it are not sent. So with the link still up,
+            // every answer is in. Without this check a link lost during the read counted as a connection, with the
+            // values of the read before (real Dana-i, Bluetooth switched off, 2026-12-11).
+            if (!bleComm.isConnected) {
+                aapsLogger.warn(LTag.PUMPCOMM, "The link ended during the status read: the pump was not read")
+                return
+            }
             danaPump.lastConnection = now()
             val profile = pumpSync.expectedPumpState().profile
             if (profile != null && abs(danaPump.currentBasal - profile.getBasal()) >= pump.pumpDescription.basalStep) {
@@ -297,6 +304,11 @@ class DanaRSService @Inject constructor() {
         aapsLogger.debug(LTag.PUMPCOMM, "Events loaded")
         rxBus.send(EventPumpStatusChanged(rh.gs(DanaStrings.gettingpumpstatus)))
         sendMessage(danaRSPacketGeneralInitialScreenInformation())
+        // A link lost during the read: the history was not read, and the pump was not reached
+        if (!bleComm.isConnected) {
+            aapsLogger.warn(LTag.PUMPCOMM, "The link ended during the history read")
+            return pumpEnactResultProvider().success(false)
+        }
         danaPump.lastConnection = now()
         return pumpEnactResultProvider().success(msg.success())
     }

@@ -1,6 +1,5 @@
 package app.aaps.plugins.sync.nsclientV3.services
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
@@ -20,6 +19,7 @@ import app.aaps.core.nssdk.interfaces.RunningConfiguration
 import app.aaps.core.objects.workflow.MetroService
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
 import app.aaps.plugins.sync.nsclientV3.keys.NsclientBooleanKey
@@ -51,31 +51,53 @@ class NSClientV3Service : MetroService() {
     @Inject lateinit var runningConfiguration: RunningConfiguration
     @Inject lateinit var orphanDetector: OrphanDetector
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject lateinit var nsWorkCounter: NsWorkCounter
 
     // The sockets are made here rather than handed in, so they are created, driven and closed on
-    // this service, while it holds the wake lock.
+    // this service.
     @Inject lateinit var nsSocketFactory: NsSocketFactory
 
     // The concrete type, not the NsConnection interface: the service reports its own websocket
     // state into it, which is not something every implementation of the port offers.
     @Inject lateinit var nsConnection: ServiceNsConnection
 
-
+    /**
+     * Held only while Nightscout work runs: a socket event, and the work it starts (see [NsWorkCounter]).
+     *
+     * The phone does not need it to keep the socket open. Since socket.io-client 2.x (Engine.IO 4) the
+     * server sends the ping, and an arriving packet wakes the CPU. The 1.x client sent the ping from its
+     * own timer, which stopped while the CPU slept, and the server then closed the socket. That is why
+     * this lock was held all the time before.
+     *
+     * Not counted: each start of work takes it again, which only moves its timeout. One release ends it.
+     */
     private var wakeLock: PowerManager.WakeLock? = null
     private val binder: IBinder = LocalBinder(this)
 
-    @SuppressLint("WakelockTimeout")
+    private val wakeLockForWork = object : NsWorkCounter.Listener {
+        override fun onStart() {
+            wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
+
+        override fun onIdle() {
+            wakeLock?.release()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
-        wakeLock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS:NSClientService")
-        wakeLock?.acquire()
+        wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS:NSClientService")
+            .apply { setReferenceCounted(false) }
+        nsWorkCounter.setListener(wakeLockForWork)
         initializeWebSockets("onCreate")
     }
 
     override fun onDestroy() {
         super.onDestroy()
         shutdownWebsockets()
-        if (wakeLock?.isHeld == true) wakeLock?.release()
+        nsWorkCounter.setListener(null)
+        wakeLock?.release()
     }
 
     class LocalBinder(service: NSClientV3Service) : Binder() {
@@ -148,19 +170,21 @@ class NSClientV3Service : MetroService() {
                 return
             }
             storageSocket = storage
-            storage.on(NsSocket.EVENT_CONNECT, onConnectStorage)
-            storage.on(NsSocket.EVENT_DISCONNECT, onDisconnectStorage)
-            storage.on("create", onDataCreateUpdate)
-            storage.on("update", onDataCreateUpdate)
-            storage.on("delete", onDataDelete)
+            storage.on(NsSocket.EVENT_CONNECT, counted(onConnectStorage))
+            storage.on(NsSocket.EVENT_DISCONNECT, counted(onDisconnectStorage))
+            storage.on("create", counted(onDataCreateUpdate))
+            storage.on("update", counted(onDataCreateUpdate))
+            storage.on("delete", counted(onDataDelete))
             nsClientRepository.addLog("► WS", "do connect storage $reason")
             storage.connect()
-
         } catch (e: RuntimeException) {
             shutdownWebsockets()
             nsClientRepository.addLog("● WS", "RuntimeException: ${e.message}")
         }
     }
+
+    /** Counts a socket event as Nightscout work while its listener runs, so the CPU stays awake for it. */
+    private fun counted(listener: (String) -> Unit): (String) -> Unit = { payload -> nsWorkCounter.counted { listener(payload) } }
 
     private val onConnectStorage: (String) -> Unit = { nsConnectHandler.onConnectStorage(storageSocket) { ok -> wsConnected = ok } }
 
@@ -174,4 +198,12 @@ class NSClientV3Service : MetroService() {
     internal val onDataCreateUpdate: (String) -> Unit = { raw -> nsFrameHandler.onDataCreateUpdate(raw) }
     internal val onDataDelete: (String) -> Unit = { raw -> nsFrameHandler.onDataDelete(raw) }
 
+    companion object {
+
+        /**
+         * A safety limit only. The lock is released when the work ends, normally in less than a second.
+         * When work does not end because of a bug, the lock ends after this time, so it cannot keep the CPU awake.
+         */
+        const val WAKE_LOCK_TIMEOUT_MS = 60_000L
+    }
 }

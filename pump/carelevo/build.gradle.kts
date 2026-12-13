@@ -55,6 +55,8 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(kotlin("test"))
+                // runTest of the BLE client contract and the command tests.
+                implementation(libs.kotlinx.coroutines.test)
             }
         }
 

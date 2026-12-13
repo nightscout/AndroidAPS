@@ -34,7 +34,8 @@ enum class UnitDoubleKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
 
-    // The urgent low BG alarm (`_docs/ALARMS.md`, step 2): always on and protected, the user sets only its threshold.
+    // The urgent low BG alarm (`_docs/ALARMS.md`, step 2): always on and protected, the user sets only its threshold. Not
+    // used while the readings come from another app: there is no urgent low then (decision 20).
     // One value for every phone, so a silence given everywhere is for the same alarm (step 2f): the master's, which an
     // Admin client may change too (Bidirectional); each phone decides only how it rings.
     AlertUrgentLow(

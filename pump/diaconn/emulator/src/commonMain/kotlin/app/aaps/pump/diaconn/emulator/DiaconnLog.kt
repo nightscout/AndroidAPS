@@ -24,6 +24,7 @@ internal object DiaconnLog {
     const val CHANGE_TUBE = 0x18
     const val CHANGE_INJECTOR = 0x1A
     const val CHANGE_NEEDLE = 0x1C
+    const val TIME_SET = 0x20
     const val ALARM_BATTERY = 0x28
     const val ALARM_BLOCK = 0x29
     const val ALARM_SHORTAGE = 0x2A
@@ -32,11 +33,16 @@ internal object DiaconnLog {
     const val DAY = 0x2F
 
     /**
-     * Real G8 (2026-11-11): type 2 on a temp basal stop (0x93), type 1 on a stop and a start of the insulin (0x43, 0x44).
-     * UNVERIFIED: the type of every other kind; type 2 for a temp basal start, as for its stop, type 1 for the rest. The
-     * driver reads only the kind.
+     * Real G8: type 2 on a temp basal stop (0x93), type 1 on a stop and a start of the insulin (0x43, 0x44) (2026-11-11);
+     * type 2 on a temp basal start and a bolus (0x92, 0x8a), type 0 on a reset, the end of an extended bolus and the
+     * totals (0x01, 0x0d, 0x2c, 0x2e, 0x2f), type 2 on a clock setting (0xa0) (2026-12-09). UNVERIFIED: type 1 for every
+     * other kind. The driver reads only the kind.
      */
-    private fun type(kind: Int): Int = if (kind == TB_START || kind == TB_STOP) 2 else 1
+    private fun type(kind: Int): Int = when (kind) {
+        TB_START, TB_STOP, NORMAL_SUCCESS, TIME_SET           -> 2
+        RESET_SYS, SQUARE_SUCCESS, HOUR_BASAL, DAY_BASAL, DAY -> 0
+        else                                                  -> 1
+    }
 
     /** A record of [kind] at [seconds] (see the class), with the fields [fields] writes after the kind. */
     fun record(seconds: Long, kind: Int, fields: PacketData.() -> Unit): ByteArray {

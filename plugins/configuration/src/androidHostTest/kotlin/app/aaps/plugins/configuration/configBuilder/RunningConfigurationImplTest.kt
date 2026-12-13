@@ -21,6 +21,8 @@ import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
@@ -290,6 +292,30 @@ internal class RunningConfigurationImplTest {
     fun applyColdPutsWhetherAutosensIsUsedOnTheMaster() {
         sut.applyCold(NSRunningConfiguration(usedAutosensOnMainPhone = false))
         verify(preferences).put(eq(BooleanNonKey.AutosensUsedOnMainPhone), eq(false))
+    }
+
+    /**
+     * A client has no BG source of its own, so the master tells it whether AAPS reads the sensor itself. It is sent also
+     * while the pump is not initialized: a pod change must not take the urgent low alarm from a client.
+     */
+    @Test
+    fun theColdDocTellsWhetherTheMasterReadsTheSensorItself() {
+        pumpThatIsInitialized(false)
+        whenever(activePlugin.activeBgSource).thenReturn(mock<CgmDriver>())
+        assertEquals(JsonPrimitive(true), sut.configuration()["readsSensorItself"])
+
+        whenever(activePlugin.activeBgSource).thenReturn(mock<BgSource>())
+        assertEquals(JsonPrimitive(false), sut.configuration()["readsSensorItself"])
+    }
+
+    /** An older master sends nothing: it has no CGM driver, so a true of an earlier doc must not stay. */
+    @Test
+    fun applyColdPutsWhetherTheMasterReadsTheSensorItself() {
+        sut.applyCold(NSRunningConfiguration(readsSensorItself = true))
+        verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(true))
+
+        sut.applyCold(NSRunningConfiguration())
+        verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(false))
     }
 
     /** The hot doc applies a present scene snapshot. */

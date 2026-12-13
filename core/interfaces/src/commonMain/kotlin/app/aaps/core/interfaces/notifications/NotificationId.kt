@@ -45,10 +45,6 @@ enum class NotificationId(
     EXTENDED_BOLUS_DISABLED(IMPORTANT, PUMP),
     PUMP_ERROR(URGENT, PUMP),
 
-    // Equil low-battery alarm. Its own id: it once used FAILED_UPDATE_PROFILE, and a profile write that worked took
-    // the battery alarm away with it.
-    EQUIL_LOW_BATTERY(URGENT, PUMP),
-
     WRONG_SERIAL_NUMBER(NORMAL, PUMP),
     WRONG_BASAL_STEP(NORMAL, PUMP),
     WRONG_DRIVER(NORMAL, PUMP),
@@ -101,10 +97,6 @@ enum class NotificationId(
     // Pump — EOPatch
     EOFLOW_PATCH_ALERT(URGENT, PUMP, allowMultiple = true),
 
-    // Pump — Equil
-    EQUIL_ALARM(URGENT, PUMP),
-    EQUIL_ALARM_INSULIN(URGENT, PUMP),
-
     // Pump — Dana emulator
     PUMP_EMULATOR_DISPLAY(INFO, PUMP),
 
@@ -154,7 +146,7 @@ enum class NotificationId(
     NEW_VERSION_DETECTED(NORMAL, SYSTEM),
     VERSION_EXPIRE(IMPORTANT, SYSTEM),
     INSULIN_MIGRATION_DEFAULT_USED(IMPORTANT, SYSTEM),
-    /** Once after the update: AAPS has its own BG alarms now, urgent low is on (`_docs/ALARMS.md`, step 2). */
+    /** Once after the update: AAPS has its own BG alarms now (`_docs/ALARMS.md`, step 2). */
     BG_ALARMS_INTRO(IMPORTANT, SYSTEM),
     IMPORTED_INSULIN_ADDED(IMPORTANT, SYSTEM),
     IDENTIFICATION_NOT_SET(NORMAL, SYSTEM),
@@ -190,8 +182,8 @@ enum class NotificationId(
     //
     // allowMultiple, because one id is shared by every plugin. Without it a second failing plugin would
     // replace the first one's card, and one plugin starting cleanly would dismiss the card of another that
-    // is still broken - leaving a blocked pump with no alarm to explain it. Same reason EQUIL_LOW_BATTERY
-    // keeps its own id above. [app.aaps.core.interfaces.plugin.PluginBase] dismisses by handle, not by id.
+    // is still broken - leaving a blocked pump with no alarm to explain it.
+    // [app.aaps.core.interfaces.plugin.PluginBase] dismisses by handle, not by id.
     PLUGIN_START_FAILED(URGENT, SYSTEM, allowMultiple = true),
 
     // Work the plugin launched itself ended with an error. Separate from PLUGIN_START_FAILED because the

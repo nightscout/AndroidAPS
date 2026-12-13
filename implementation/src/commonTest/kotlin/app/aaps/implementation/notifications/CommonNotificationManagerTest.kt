@@ -322,6 +322,46 @@ class CommonNotificationManagerTest {
         assertEquals(AlarmSound.ERROR, platform.audibleSound)
     }
 
+    /**
+     * Only urgent low breaks through Do Not Disturb. Before #5702 a newer alarm took the sound from it. With the
+     * override off, the phone then only vibrated while BG was still urgently low.
+     */
+    @Test
+    fun `an alarm that breaks through Do Not Disturb keeps the audio when a newer one comes`() = runTest {
+        val sut = createSut()
+        val urgentLow = sut.post(NotificationId.ALERT, "urgent low", date = 1_000L, sound = AlarmSound.ALARM, breakThroughDnd = true)
+
+        val newer = sut.post(NotificationId.PLUGIN_WORK_FAILED, "newer", date = 2_000L, sound = AlarmSound.ERROR)
+        assertEquals(urgentLow.instanceKey, platform.audibleKey)
+
+        // The newer one is not lost: it has the audio as soon as the urgent low is answered
+        sut.dismiss(urgentLow)
+        assertEquals(newer.instanceKey, platform.audibleKey)
+    }
+
+    /** The phone must not stop a sound to vibrate for another alarm (#5702). */
+    @Test
+    fun `an alarm set to vibrate does not take the audio from one with a sound`() = runTest {
+        val sut = createSut()
+        val loud = sut.post(NotificationId.ALERT, "loud", date = 1_000L, sound = AlarmSound.ALARM)
+
+        sut.post(NotificationId.ALERT, "vibrates", date = 2_000L, sound = AlarmSound.ALARM, vibrateOnly = true)
+
+        assertEquals(loud.instanceKey, platform.audibleKey)
+        assertEquals(false, platform.audibleVibrateOnly)
+    }
+
+    @Test
+    fun `an alarm with a sound takes the audio from a newer one set to vibrate`() = runTest {
+        val sut = createSut()
+        sut.post(NotificationId.ALERT, "vibrates", date = 2_000L, sound = AlarmSound.ALARM, vibrateOnly = true)
+
+        val loud = sut.post(NotificationId.ALERT, "loud", date = 1_000L, sound = AlarmSound.ALARM)
+
+        assertEquals(loud.instanceKey, platform.audibleKey)
+        assertEquals(false, platform.audibleVibrateOnly)
+    }
+
     /** Reposting while the same alarm still owns the audio must not re-trigger the sound. */
     @Test
     fun `the owner is not reset while it keeps owning`() = runTest {

@@ -270,6 +270,23 @@ class BLECommTest : TestBase() {
         assertThat(pairingStates.last()).isEqualTo(PairingState(step = PairingStep.IDLE))
     }
 
+    /** A real Dana-i waited its whole 5 s for an answer after Bluetooth was switched off (2026-12-11). */
+    @Test
+    fun aLostLinkEndsTheWaitForAnAnswerAtOnce() {
+        bleComm.messageTimeoutMs = 5000
+        connect()
+        Thread {
+            Thread.sleep(200)
+            central.link.drop()
+        }.start()
+        val start = System.currentTimeMillis()
+
+        bleComm.sendMessage(DanaRSPacketBasalGetProfileNumber(aapsLogger, danaPump))
+
+        assertThat(System.currentTimeMillis() - start).isLessThan(2000)
+        assertThat(bleComm.isConnected).isFalse()
+    }
+
     @Test
     fun aConnectThatFailsEndsTheConnection() {
         central.connectFails = true
@@ -358,6 +375,21 @@ class BLECommTest : TestBase() {
 
         // Two calls means the first packet was consumed from readBuffer rather than left to block it.
         verify(bleEncryption, times(2)).getDecryptedPacket(any())
+    }
+
+    /**
+     * What the pump sent just before the link ended is still read, so its last answer reaches the message that waits
+     * for it. Version 1 got it before its "disconnected" callback. The reader and the end of the link are two
+     * coroutines, and a dispatcher can run the end first: here it does.
+     */
+    @Test
+    fun whatThePumpSentJustBeforeTheLinkEndedIsStillRead() {
+        whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(null)
+        connect()
+
+        central.link.endsBeforeItsLastPacketIsRead(framedPacket())
+
+        verify(bleEncryption, times(1)).getDecryptedPacket(any())
     }
 
     /**
@@ -716,6 +748,13 @@ class BLECommTest : TestBase() {
         /** The pump goes out of range. */
         fun drop() {
             state.value = LinkState.Lost(BleFailure(BleFailure.Kind.NO_LINK))
+            fromPump.close()
+        }
+
+        /** The pump goes out of range, and the end of the link is seen before the reader has its last packet. */
+        fun endsBeforeItsLastPacketIsRead(data: ByteArray) {
+            state.value = LinkState.Lost(BleFailure(BleFailure.Kind.NO_LINK))
+            fromPump.trySend(Incoming(NOTIFY, data))
             fromPump.close()
         }
 

@@ -46,7 +46,6 @@ fun OverviewScreenStacked(
     profileProgress: Float,
     sceneRunning: Boolean = false,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -82,10 +81,10 @@ fun OverviewScreenStacked(
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
     calcProgress: Int = 100,
     /**
-     * Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null
+     * The menu and the settings buttons while the top bar is hidden: left and right of the profile pill. Null
      * while the bar shows.
      */
-    onCompactMenuClick: (() -> Unit)? = null,
+    compactTopBar: CompactTopBar? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -104,7 +103,7 @@ fun OverviewScreenStacked(
     // With the compact header (a large font) everything scrolls too: that header is tall, and pinned it
     // left the graphs only a strip.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val layout = headerLayout(maxWidth)
+        val layout = headerLayout(maxWidth, insulinNow, tempTargetText, sensitivityUiState)
         val compact = layout == HeaderLayout.UNDER_BG
         // The pinned part grows with the font, the window does not
         val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT * LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -150,7 +149,6 @@ fun OverviewScreenStacked(
                 profileProgress = profileProgress,
                 sceneRunning = sceneRunning,
                 tempTargetText = tempTargetText,
-                tempTargetShortText = tempTargetShortText,
                 tempTargetState = tempTargetState,
                 tempTargetProgress = tempTargetProgress,
                 tempTargetReason = tempTargetReason,
@@ -168,7 +166,7 @@ fun OverviewScreenStacked(
                     .fillMaxWidth()
                     .padding(top = 2.dp, bottom = 8.dp),
                 horizontalPadding = 8.dp,
-                onMenuClick = onCompactMenuClick,
+                compactTopBar = compactTopBar,
                 bg = {
                     BgInfoSection(
                         bgInfo = bgInfoState.bgInfo,

@@ -143,7 +143,7 @@ internal class ScenesViewModelTest {
             Scene(
                 id = "s1", name = "Sport", icon = "exercise", actions = listOf(
                     SceneAction.ProfileSwitch(profileName = "", percentage = 80),
-                    SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0),
+                    SceneAction.TempTarget(targetMgdl = 140.0),
                     SceneAction.SmbToggle(enabled = false)
                 )
             )
