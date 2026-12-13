@@ -257,11 +257,18 @@ Known exceptions in drivers that are in the tree now:
   On a real pump (2026-12-12, firmware 5.4) a 1 U bolus stopped after 13 s counted 0.35 U, and the log shows 13 s at
   0.025 U/s (0.325 U, but the whole seconds can be 1 s off). The log cannot tell it better, so this stays (decided
   2026-12-12).
-- **Equil, R15:** the unpair detaches the pump first, and the detach stops it. A real Equil (2026-12-12, firmware 5.4)
-  ran a temp basal before the unpair and none after the new pairing, so there is nothing to count again: AAPS ends the
-  temp basal at the detach, and after the new pairing neither has one (`EquilScenarioTest`,
-  `aTempBasalEndsWithTheUnpairOnThePumpAndInAaps`). Not known whether the detach or the pairing ends it, and not checked
-  with an extended bolus.
+- **Equil, R15:** the unpair detaches the pump first, and the detach stops it. So after the new pairing the pump runs
+  nothing that AAPS must count again. A real Equil (firmware 5.4) showed this two times:
+  - 2026-12-12, with a temp basal: AAPS ended it at the detach, and after the new pairing neither had one
+    (`EquilScenarioTest`, `aTempBasalEndsWithTheUnpairOnThePumpAndInAaps`).
+  - 2026-12-13, with a temp basal (0 U/h, 120 min) and an extended bolus (0.5 U, 30 min): a status read, then the
+    detach 4 s later. AAPS ended both at the detach and counted the pump as stopped until the new pairing, 11 minutes
+    later. The first pump record after the pairing has the base basal and no extended bolus, and a read 3 minutes
+    later found no temp basal.
+
+  The driver does not read the pump records between the detach and the pairing, because the new pairing starts at the
+  newest record. So it is still not known whether the detach or the pairing ends them on the pump. This changes
+  nothing that AAPS counts: from the detach to the new pairing, AAPS counts the pump as stopped.
 - **Equil, T1 for the pairing and the unpair:** their messages carry the keys of the pump, so the driver does not log
   their content and they have no test with real bytes. `CmdPairTest` and `CmdUnPairTest` use keys made for the test,
   and `EquilCryptoGoldenTest` checks the encryption against values made with Node's crypto. Every other message of a
