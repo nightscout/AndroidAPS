@@ -25,8 +25,17 @@ import app.aaps.pump.carelevo.ble.commands.PatchDiscardCommand
 import app.aaps.pump.carelevo.ble.commands.PatchInfoCommand
 import app.aaps.pump.carelevo.ble.commands.TempBasalCancelCommand
 import app.aaps.pump.carelevo.ble.commands.TempBasalCommand
-import com.google.common.truth.Truth.assertThat
-import com.google.common.truth.Truth.assertWithMessage
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.first
@@ -34,9 +43,6 @@ import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The radio side of the emulated patch, [CarelevoEmulatorPeripheral], seen through [EmulatedBleCentral] as the driver
@@ -53,7 +59,7 @@ class CarelevoEmulatorPeripheralTest {
     private lateinit var emulator: CarelevoPumpEmulator
     private lateinit var peripheral: CarelevoEmulatorPeripheral
 
-    @BeforeEach
+    @BeforeTest
     fun setUp() {
         state = CarelevoPumpState()
         emulator = CarelevoPumpEmulator(state)
@@ -66,9 +72,9 @@ class CarelevoEmulatorPeripheralTest {
     fun `a connect gives the service of the patch and the subscription is confirmed`() = runTest {
         val link = connect(central())
 
-        assertThat(link.services.has(CarelevoGatt.WRITE)).isTrue()
-        assertThat(link.services.has(CarelevoGatt.NOTIFY)).isTrue()
-        assertThat(peripheral.state().linkUp).isTrue()
+        assertTrue(link.services.has(CarelevoGatt.WRITE))
+        assertTrue(link.services.has(CarelevoGatt.NOTIFY))
+        assertTrue(peripheral.state().linkUp)
     }
 
     @Test
@@ -76,11 +82,11 @@ class CarelevoEmulatorPeripheralTest {
         val link = connect(central())
         val incoming = incomingOf(link)
 
-        assertThat(link.write(CarelevoGatt.WRITE, PatchDiscardCommand().encode(), WriteType.WITH_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+        assertEquals(BleResult.Ok(Unit), link.write(CarelevoGatt.WRITE, PatchDiscardCommand().encode(), WriteType.WITH_RESPONSE))
 
         val answer = incoming.receive()
-        assertThat(answer.characteristic).isEqualTo(CarelevoGatt.NOTIFY)
-        assertThat(answer.data[0]).isEqualTo(PatchDiscardCommand.RESPONSE_OPCODE)
+        assertEquals(CarelevoGatt.NOTIFY, answer.characteristic)
+        assertEquals(PatchDiscardCommand.RESPONSE_OPCODE, answer.data[0])
     }
 
     @Test
@@ -91,8 +97,7 @@ class CarelevoEmulatorPeripheralTest {
         link.write(CarelevoGatt.WRITE, PatchInfoCommand().encode(), WriteType.WITH_RESPONSE)
 
         // 0x33 is answered by two report frames; both must arrive as separate notifications, in order.
-        assertThat(listOf(incoming.receive().data[0], incoming.receive().data[0]))
-            .containsExactly(PatchInfoCommand.RPT1_OPCODE, PatchInfoCommand.RPT2_OPCODE).inOrder()
+        assertEquals(listOf(PatchInfoCommand.RPT1_OPCODE, PatchInfoCommand.RPT2_OPCODE), listOf(incoming.receive().data[0], incoming.receive().data[0]).toList())
     }
 
     @Test
@@ -101,12 +106,12 @@ class CarelevoEmulatorPeripheralTest {
         val link = connect(central())
         val incoming = incomingOf(link)
 
-        assertThat(link.write(CarelevoGatt.WRITE, InfusionInfoCommand().encode(), WriteType.WITH_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+        assertEquals(BleResult.Ok(Unit), link.write(CarelevoGatt.WRITE, InfusionInfoCommand().encode(), WriteType.WITH_RESPONSE))
 
         runCurrent()
-        assertThat(incoming.tryReceive().getOrNull()).isNull()
+        assertNull(incoming.tryReceive().getOrNull())
         // ...and the frame is still recorded, so a test can assert what was sent into the silence.
-        assertThat(peripheral.writes).hasSize(1)
+        assertEquals(1, peripheral.writes.size)
     }
 
     /** The patch never got it: it does nothing. For the app this is not the same as a lost answer. */
@@ -119,9 +124,9 @@ class CarelevoEmulatorPeripheralTest {
         link.write(CarelevoGatt.WRITE, TempBasalCommand.byUnit(1.5, 1, 0).encode(), WriteType.WITH_RESPONSE)
 
         runCurrent()
-        assertThat(incoming.tryReceive().getOrNull()).isNull()
-        assertThat(state.tempBasalRunning).isFalse()
-        assertThat(peripheral.state().commands).isEqualTo(0)
+        assertNull(incoming.tryReceive().getOrNull())
+        assertFalse(state.tempBasalRunning)
+        assertEquals(0, peripheral.state().commands)
     }
 
     /** The patch runs it and its answer is lost: the temp basal runs, and the app cannot know. */
@@ -134,12 +139,12 @@ class CarelevoEmulatorPeripheralTest {
         link.write(CarelevoGatt.WRITE, TempBasalCommand.byUnit(1.5, 1, 0).encode(), WriteType.WITH_RESPONSE)
 
         runCurrent()
-        assertThat(incoming.tryReceive().getOrNull()).isNull()
-        assertThat(peripheral.state().tempBasal).isEqualTo(EmulatedTempBasal(absolute = 1.5, percent = null))
+        assertNull(incoming.tryReceive().getOrNull())
+        assertEquals(EmulatedTempBasal(absolute = 1.5, percent = null), peripheral.state().tempBasal)
 
         link.write(CarelevoGatt.WRITE, TempBasalCommand.byUnit(1.5, 1, 0).encode(), WriteType.WITH_RESPONSE)
 
-        assertThat(incoming.receive()).isNotNull()
+        assertNotNull(incoming.receive())
     }
 
     @Test
@@ -148,8 +153,8 @@ class CarelevoEmulatorPeripheralTest {
 
         peripheral.breakLink()
 
-        assertThat(link.state.value).isInstanceOf(LinkState.Lost::class.java)
-        assertThat(peripheral.state().linkUp).isFalse()
+        assertIs<LinkState.Lost>(link.state.value)
+        assertFalse(peripheral.state().linkUp)
     }
 
     @Test
@@ -159,8 +164,8 @@ class CarelevoEmulatorPeripheralTest {
 
         val result = central.connect(peripheral.device, ConnectOptions(timeout = 2.seconds))
 
-        assertThat((result as BleResult.Failed).failure.kind).isEqualTo(BleFailure.Kind.TIMEOUT)
-        assertThat(peripheral.advertisement()).isNull()
+        assertEquals(BleFailure.Kind.TIMEOUT, (result as BleResult.Failed).failure.kind)
+        assertNull(peripheral.advertisement())
     }
 
     @Test
@@ -174,8 +179,7 @@ class CarelevoEmulatorPeripheralTest {
         link.write(CarelevoGatt.WRITE, infusionInfo, WriteType.WITH_RESPONSE)
         link.write(CarelevoGatt.WRITE, discard, WriteType.WITH_RESPONSE)
 
-        assertThat(peripheral.writes.map { it.toList() })
-            .containsExactly(patchInfo.toList(), infusionInfo.toList(), discard.toList()).inOrder()
+        assertEquals(listOf(patchInfo.toList(), infusionInfo.toList(), discard.toList()), peripheral.writes.map { it.toList() }.toList())
     }
 
     /** The driver connects for each queue burst: nothing meant for the old link may reach the new one. */
@@ -189,9 +193,8 @@ class CarelevoEmulatorPeripheralTest {
 
         second.write(CarelevoGatt.WRITE, PatchInfoCommand().encode(), WriteType.WITH_RESPONSE)
 
-        assertThat(listOf(incoming.receive().data[0], incoming.receive().data[0]))
-            .containsExactly(PatchInfoCommand.RPT1_OPCODE, PatchInfoCommand.RPT2_OPCODE).inOrder()
-        assertThat(first.state.value).isEqualTo(LinkState.Closed)
+        assertEquals(listOf(PatchInfoCommand.RPT1_OPCODE, PatchInfoCommand.RPT2_OPCODE), listOf(incoming.receive().data[0], incoming.receive().data[0]).toList())
+        assertEquals(LinkState.Closed, first.state.value)
     }
 
     // ---- Bonding -----------------------------------------------------------------------------
@@ -203,8 +206,8 @@ class CarelevoEmulatorPeripheralTest {
         connect(central, ConnectOptions(androidBondBeforeDiscovery = true)).close()
         connect(central, ConnectOptions(androidBondBeforeDiscovery = true))
 
-        assertThat(peripheral.bondCalls).isEqualTo(1)
-        assertThat(central.bonding.bondState(peripheral.device).first()).isEqualTo(BondState.BONDED)
+        assertEquals(1, peripheral.bondCalls)
+        assertEquals(BondState.BONDED, central.bonding.bondState(peripheral.device).first())
     }
 
     // ---- The scan ----------------------------------------------------------------------------
@@ -215,17 +218,17 @@ class CarelevoEmulatorPeripheralTest {
 
         val found = central.scan(ScanFilter(services = listOf(CarelevoGatt.SERVICE))).first()
 
-        assertThat(found.device.value).isEqualTo(DEFAULT_MAC)
-        assertThat(found.name).isEqualTo("CareLevo-$DEFAULT_SERIAL")
+        assertEquals(DEFAULT_MAC, found.device.value)
+        assertEquals("CareLevo-$DEFAULT_SERIAL", found.name)
         // CarelevoPatchConnectViewModel drops anything weaker than -45.
-        assertThat(found.rssi).isGreaterThan(-45)
+        assertTrue(found.rssi > -45)
     }
 
     @Test
     fun `the advertised name follows the patch serial`() {
         state.serialNumber = OTHER_SERIAL
 
-        assertThat(peripheral.advertisement()?.name).isEqualTo("CareLevo-$OTHER_SERIAL")
+        assertEquals("CareLevo-$OTHER_SERIAL", peripheral.advertisement()?.name)
     }
 
     // ---- Test hooks --------------------------------------------------------------------------
@@ -233,10 +236,10 @@ class CarelevoEmulatorPeripheralTest {
     @Test
     fun `the speed is the speed of the emulator`() {
         peripheral.speed = EmulatorSpeed.FAST
-        assertThat(emulator.speed).isEqualTo(EmulatorSpeed.FAST)
+        assertEquals(EmulatorSpeed.FAST, emulator.speed)
 
         emulator.speed = EmulatorSpeed.REAL
-        assertThat(peripheral.speed).isEqualTo(EmulatorSpeed.REAL)
+        assertEquals(EmulatorSpeed.REAL, peripheral.speed)
     }
 
     /** Each command the scenarios can lose maps to the opcodes the driver sends for it. */
@@ -256,7 +259,7 @@ class CarelevoEmulatorPeripheralTest {
             ),
             EmulatedCommand.STATUS to listOf(InfusionInfoCommand().encode())
         )
-        assertThat(frames.keys).containsExactlyElementsIn(EmulatedCommand.entries)
+        assertEquals(EmulatedCommand.entries.toSet(), frames.keys)
         val link = connect(central())
         val incoming = incomingOf(link)
 
@@ -267,8 +270,8 @@ class CarelevoEmulatorPeripheralTest {
             link.write(CarelevoGatt.WRITE, frame, WriteType.WITH_RESPONSE)
 
             runCurrent()
-            assertWithMessage("$command 0x%02X answered".format(frame[0])).that(incoming.tryReceive().getOrNull()).isNull()
-            assertWithMessage("$command 0x%02X reached the patch".format(frame[0])).that(peripheral.state().commands).isEqualTo(before)
+            assertNull(incoming.tryReceive().getOrNull(), "$command ${hex(frame[0])} answered")
+            assertEquals(before, peripheral.state().commands, "$command ${hex(frame[0])} reached the patch")
         }
     }
 
@@ -279,13 +282,13 @@ class CarelevoEmulatorPeripheralTest {
         peripheral.loseCommand(EmulatedCommand.STATUS)
 
         link.write(CarelevoGatt.WRITE, PatchDiscardCommand().encode(), WriteType.WITH_RESPONSE)
-        assertThat(incoming.receive().data[0]).isEqualTo(PatchDiscardCommand.RESPONSE_OPCODE)
+        assertEquals(PatchDiscardCommand.RESPONSE_OPCODE, incoming.receive().data[0])
 
         link.write(CarelevoGatt.WRITE, InfusionInfoCommand().encode(), WriteType.WITH_RESPONSE)
         link.write(CarelevoGatt.WRITE, InfusionInfoCommand().encode(), WriteType.WITH_RESPONSE)
-        assertThat(incoming.receive().data[0]).isEqualTo(InfusionInfoCommand.RESPONSE_OPCODE)
+        assertEquals(InfusionInfoCommand.RESPONSE_OPCODE, incoming.receive().data[0])
         runCurrent()
-        assertThat(incoming.tryReceive().getOrNull()).isNull()
+        assertNull(incoming.tryReceive().getOrNull())
     }
 
     @Test
@@ -297,25 +300,25 @@ class CarelevoEmulatorPeripheralTest {
         peripheral.setOutOfRange(true)
         val oldSerial = state.serialNumber
 
-        assertThat(peripheral.replaceWithNewPump()).isTrue()
+        assertTrue(peripheral.replaceWithNewPump())
 
-        assertThat(peripheral.pumpState.serialNumber).isNotEqualTo(oldSerial)
-        assertThat(old.state.value).isInstanceOf(LinkState.Lost::class.java)
+        assertNotEquals(oldSerial, peripheral.pumpState.serialNumber)
+        assertIs<LinkState.Lost>(old.state.value)
         val link = connect(central)
         val incoming = incomingOf(link)
         link.write(CarelevoGatt.WRITE, InfusionInfoCommand().encode(), WriteType.WITH_RESPONSE)
-        assertThat(incoming.receive().data[0]).isEqualTo(InfusionInfoCommand.RESPONSE_OPCODE)
+        assertEquals(InfusionInfoCommand.RESPONSE_OPCODE, incoming.receive().data[0])
     }
 
     @Test
     fun `each alarm the patch reports sets its flag`() {
-        assertThat(peripheral.raise(EmulatedAlarm.EMPTY_RESERVOIR)).isTrue()
-        assertThat(peripheral.raise(EmulatedAlarm.OCCLUSION)).isTrue()
-        assertThat(peripheral.raise(EmulatedAlarm.LOW_BATTERY)).isTrue()
+        assertTrue(peripheral.raise(EmulatedAlarm.EMPTY_RESERVOIR))
+        assertTrue(peripheral.raise(EmulatedAlarm.OCCLUSION))
+        assertTrue(peripheral.raise(EmulatedAlarm.LOW_BATTERY))
 
-        assertThat(peripheral.pumpState.criticalAlarmFlags.outOfInsulin).isTrue()
-        assertThat(peripheral.pumpState.criticalAlarmFlags.occlusionDetected).isTrue()
-        assertThat(peripheral.pumpState.advisoryAlarmFlags.lowBattery).isTrue()
+        assertTrue(peripheral.pumpState.criticalAlarmFlags.outOfInsulin)
+        assertTrue(peripheral.pumpState.criticalAlarmFlags.occlusionDetected)
+        assertTrue(peripheral.pumpState.advisoryAlarmFlags.lowBattery)
     }
 
     /** No snapshot flag: the driver works these out from the values the patch reports. */
@@ -324,18 +327,18 @@ class CarelevoEmulatorPeripheralTest {
         val critical = state.criticalAlarmFlags
         val advisory = state.advisoryAlarmFlags
 
-        assertThat(peripheral.raise(EmulatedAlarm.LOW_RESERVOIR)).isFalse()
-        assertThat(peripheral.raise(EmulatedAlarm.STOPPED_TOO_LONG)).isFalse()
+        assertFalse(peripheral.raise(EmulatedAlarm.LOW_RESERVOIR))
+        assertFalse(peripheral.raise(EmulatedAlarm.STOPPED_TOO_LONG))
 
-        assertThat(state.criticalAlarmFlags).isEqualTo(critical)
-        assertThat(state.advisoryAlarmFlags).isEqualTo(advisory)
+        assertEquals(critical, state.criticalAlarmFlags)
+        assertEquals(advisory, state.advisoryAlarmFlags)
     }
 
     @Test
     fun `stopping the next bolus is set on the emulator`() {
-        assertThat(peripheral.stopNextBolusAt(0.5)).isTrue()
+        assertTrue(peripheral.stopNextBolusAt(0.5))
 
-        assertThat(emulator.stopNextBolusAt).isEqualTo(0.5)
+        assertEquals(0.5, emulator.stopNextBolusAt)
     }
 
     @Test
@@ -346,15 +349,15 @@ class CarelevoEmulatorPeripheralTest {
 
         val restored = CarelevoPumpEmulator.restore(peripheral.saveState())
 
-        assertThat(restored.state.serialNumber).isEqualTo(OTHER_SERIAL)
-        assertThat(restored.commands).isEqualTo(1)
+        assertEquals(OTHER_SERIAL, restored.state.serialNumber)
+        assertEquals(1, restored.commands)
     }
 
     @Test
     fun `pumpState is the emulator state instance`() {
         // Not a copy: a test mutates `pumpState` and the emulator must answer from it.
-        assertThat(peripheral.pumpState).isSameInstanceAs(emulator.state)
-        assertThat(peripheral.pumpState).isSameInstanceAs(state)
+        assertSame(emulator.state, peripheral.pumpState)
+        assertSame(state, peripheral.pumpState)
     }
 
     // ---- Helpers -----------------------------------------------------------------------------
@@ -364,11 +367,13 @@ class CarelevoEmulatorPeripheralTest {
     /** Connected and subscribed, as the driver's session opens a link. */
     private suspend fun connect(central: EmulatedBleCentral, options: ConnectOptions = ConnectOptions()): BleLink {
         val link = (central.connect(peripheral.device, options) as BleResult.Ok).value
-        assertThat(link.subscribe(CarelevoGatt.NOTIFY)).isEqualTo(BleResult.Ok(Unit))
+        assertEquals(BleResult.Ok(Unit), link.subscribe(CarelevoGatt.NOTIFY))
         return link
     }
 
     private fun TestScope.incomingOf(link: BleLink): ReceiveChannel<Incoming> = link.incoming.produceIn(backgroundScope)
+
+    private fun hex(b: Byte): String = "0x" + (b.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')
 
     private companion object {
 

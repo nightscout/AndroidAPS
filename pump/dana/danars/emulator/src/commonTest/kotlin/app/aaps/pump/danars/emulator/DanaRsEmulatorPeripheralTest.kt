@@ -11,7 +11,15 @@ import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.pump.danars.encryption.BleEncryption
-import com.google.common.truth.Truth.assertThat
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -21,9 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.jupiter.api.Test
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /** The emulated Dana RS on [EmulatedBleCentral], with the app side's encryption as `BLEComm` uses it. */
 class DanaRsEmulatorPeripheralTest {
@@ -45,7 +50,7 @@ class DanaRsEmulatorPeripheralTest {
 
     private suspend fun CoroutineScope.open(): Opened {
         val link = (central.connect(device) as BleResult.Ok).value
-        assertThat(link.subscribe(DanaRsEmulatorPeripheral.NOTIFY)).isEqualTo(BleResult.Ok(Unit))
+        assertEquals(BleResult.Ok(Unit), link.subscribe(DanaRsEmulatorPeripheral.NOTIFY))
         val incoming = Channel<ByteArray>(Channel.UNLIMITED)
         return Opened(link, incoming, launch { link.incoming.collect { incoming.send(it.data) } })
     }
@@ -65,7 +70,7 @@ class DanaRsEmulatorPeripheralTest {
     private suspend fun BleLink.writePacket(packet: ByteArray) {
         val max = maxWriteLength(WriteType.WITHOUT_RESPONSE)
         packet.toList().chunked(max).forEach { chunk ->
-            assertThat(write(DanaRsEmulatorPeripheral.WRITE, chunk.toByteArray(), WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+            assertEquals(BleResult.Ok(Unit), write(DanaRsEmulatorPeripheral.WRITE, chunk.toByteArray(), WriteType.WITHOUT_RESPONSE))
         }
     }
 
@@ -93,17 +98,17 @@ class DanaRsEmulatorPeripheralTest {
         link.writePacket(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK, null, DEVICE_NAME))
         val pumpCheck = appEncryption.getDecryptedPacket(incoming.next())!!
         // Type, opcode, "OK": 4 bytes for a pump with the v1 encryption
-        assertThat(pumpCheck[0].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__TYPE_ENCRYPTION_RESPONSE.toInt())
-        assertThat(pumpCheck[1].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK)
-        assertThat(pumpCheck).isEqualTo(byteArrayOf(pumpCheck[0], pumpCheck[1], 'O'.code.toByte(), 'K'.code.toByte()))
+        assertEquals(BleEncryption.DANAR_PACKET__TYPE_ENCRYPTION_RESPONSE.toInt(), pumpCheck[0].toInt() and 0xFF)
+        assertEquals(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PUMP_CHECK, pumpCheck[1].toInt() and 0xFF)
+        assertContentEquals(byteArrayOf(pumpCheck[0], pumpCheck[1], 'O'.code.toByte(), 'K'.code.toByte()), pumpCheck)
 
         link.writePacket(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__CHECK_PASSKEY, byteArrayOf(0xAB.toByte(), 0xCD.toByte()), null))
         // 0x00: the passkey is right
-        assertThat(appEncryption.getDecryptedPacket(incoming.next())!![2]).isEqualTo(0x00.toByte())
+        assertEquals(0x00.toByte(), appEncryption.getDecryptedPacket(incoming.next())!![2])
 
         link.writePacket(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__TIME_INFORMATION, null, null))
         // Type, opcode, 6 bytes of time and 2 of the password
-        assertThat(appEncryption.getDecryptedPacket(incoming.next())!!.size).isAtLeast(8)
+        assertTrue(appEncryption.getDecryptedPacket(incoming.next())!!.size >= 8)
     }
 
     @Test
@@ -114,9 +119,9 @@ class DanaRsEmulatorPeripheralTest {
         link.writePacket(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER, ByteArray(0), null))
 
         val answer = appEncryption.getDecryptedPacket(incoming.next())!!
-        assertThat(answer[0].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__TYPE_RESPONSE)
-        assertThat(answer[1].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER)
-        assertThat(answer[2].toInt() and 0xFF).isEqualTo(2)
+        assertEquals(BleEncryption.DANAR_PACKET__TYPE_RESPONSE, answer[0].toInt() and 0xFF)
+        assertEquals(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER, answer[1].toInt() and 0xFF)
+        assertEquals(2, answer[2].toInt() and 0xFF)
     }
 
     @Test
@@ -127,9 +132,9 @@ class DanaRsEmulatorPeripheralTest {
         link.writePacket(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_BASAL__APS_SET_TEMPORARY_BASAL, byteArrayOf(150.toByte(), 0x00, 150.toByte()), null))
 
         // 0x00: done
-        assertThat(appEncryption.getDecryptedPacket(incoming.next())!![2]).isEqualTo(0x00.toByte())
-        assertThat(pumpSide.pumpState.isTempBasalRunning).isTrue()
-        assertThat(pumpSide.pumpState.tempBasalPercent).isEqualTo(150)
+        assertEquals(0x00.toByte(), appEncryption.getDecryptedPacket(incoming.next())!![2])
+        assertTrue(pumpSide.pumpState.isTempBasalRunning)
+        assertEquals(150, pumpSide.pumpState.tempBasalPercent)
     }
 
     /**
@@ -151,7 +156,7 @@ class DanaRsEmulatorPeripheralTest {
         pumpSide.awaitPendingCallbacks()
 
         // A moment for the collector, which could not run while this thread waited
-        assertThat(withTimeoutOrNull(500.milliseconds) { second.incoming.receive() }).isNull()
+        assertNull(withTimeoutOrNull(500.milliseconds) { second.incoming.receive() })
         second.close()
     }
 
@@ -163,48 +168,48 @@ class DanaRsEmulatorPeripheralTest {
 
         // The answer to the request and the key. With no delay, their order is not fixed.
         val packets = listOf(incoming.next(), incoming.next()).mapNotNull { appEncryption.getDecryptedPacket(it) }
-        assertThat(packets.count { it[1] == BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PASSKEY_RETURN.toByte() }).isEqualTo(1)
+        assertEquals(1, packets.count { it[1] == BleEncryption.DANAR_PACKET__OPCODE_ENCRYPTION__PASSKEY_RETURN.toByte() })
     }
 
     @Test
     fun anAlarmWhileConnectedIsSentAtOnce() = connected { link, incoming ->
         handshake(link, incoming)
 
-        assertThat(peripheral.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        assertTrue(peripheral.raise(EmulatedAlarm.OCCLUSION))
 
         val notify = appEncryption.getDecryptedPacket(incoming.next())!!
-        assertThat(notify[0].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__TYPE_NOTIFY)
-        assertThat(notify[1].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM)
-        assertThat(notify[2].toInt() and 0xFF).isEqualTo(0x03)
+        assertEquals(BleEncryption.DANAR_PACKET__TYPE_NOTIFY, notify[0].toInt() and 0xFF)
+        assertEquals(BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM, notify[1].toInt() and 0xFF)
+        assertEquals(0x03, notify[2].toInt() and 0xFF)
     }
 
     @Test
     fun anAlarmWithNoPhoneConnectedIsSentAfterTheFirstAnswerOfTheNextLink() {
-        assertThat(peripheral.raise(EmulatedAlarm.EMPTY_RESERVOIR)).isTrue()
+        assertTrue(peripheral.raise(EmulatedAlarm.EMPTY_RESERVOIR))
         connected { link, incoming ->
             handshake(link, incoming)
 
             link.writePacket(appEncryption.getEncryptedPacket(BleEncryption.DANAR_PACKET__OPCODE_BASAL__GET_PROFILE_NUMBER, ByteArray(0), null))
 
-            assertThat(appEncryption.getDecryptedPacket(incoming.next())!![0].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__TYPE_RESPONSE)
+            assertEquals(BleEncryption.DANAR_PACKET__TYPE_RESPONSE, appEncryption.getDecryptedPacket(incoming.next())!![0].toInt() and 0xFF)
             val notify = appEncryption.getDecryptedPacket(incoming.next())!!
-            assertThat(notify[1].toInt() and 0xFF).isEqualTo(BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM)
-            assertThat(notify[2].toInt() and 0xFF).isEqualTo(0x09)
+            assertEquals(BleEncryption.DANAR_PACKET__OPCODE_NOTIFY__ALARM, notify[1].toInt() and 0xFF)
+            assertEquals(0x09, notify[2].toInt() and 0xFF)
         }
     }
 
     /** A Dana has no alarm for a stop that lasts too long: the hook says so, and a scenario of it fails visibly. */
     @Test
     fun aStopThatLastsTooLongIsNoDanaAlarm() {
-        assertThat(peripheral.raise(EmulatedAlarm.STOPPED_TOO_LONG)).isFalse()
+        assertFalse(peripheral.raise(EmulatedAlarm.STOPPED_TOO_LONG))
     }
 
     @Test
     fun thePumpAdvertisesItsName() = runBlocking {
         val advertisement = withTimeout(5.seconds) { central.scan(ScanFilter()).first() }
 
-        assertThat(advertisement.device).isEqualTo(device)
-        assertThat(advertisement.name).isEqualTo(DEVICE_NAME)
+        assertEquals(device, advertisement.device)
+        assertEquals(DEVICE_NAME, advertisement.name)
     }
 
     /** Out of range, the pump neither advertises nor answers a connect, which then ends at its time limit. */
@@ -212,9 +217,9 @@ class DanaRsEmulatorPeripheralTest {
     fun aPumpOutOfRangeDoesNotAnswer() = runBlocking {
         pumpSide.setOutOfRange(true)
 
-        assertThat(peripheral.advertisement()).isNull()
+        assertNull(peripheral.advertisement())
         val result = central.connect(device, ConnectOptions(timeout = 200.milliseconds))
-        assertThat((result as BleResult.Failed).failure.kind).isEqualTo(BleFailure.Kind.TIMEOUT)
+        assertEquals(BleFailure.Kind.TIMEOUT, (result as BleResult.Failed).failure.kind)
     }
 
     /** A test breaks the link: the driver sees it lost, as when a pump goes out of range. */
@@ -222,10 +227,10 @@ class DanaRsEmulatorPeripheralTest {
     fun aBrokenLinkIsLost() = connected { link, incoming ->
         handshake(link, incoming)
 
-        assertThat(peripheral.breakLink()).isTrue()
+        assertTrue(peripheral.breakLink())
 
-        assertThat(withTimeout(5.seconds) { link.state.first { it != LinkState.Up } }).isInstanceOf(LinkState.Lost::class.java)
-        assertThat(pumpSide.connected).isFalse()
+        assertIs<LinkState.Lost>(withTimeout(5.seconds) { link.state.first { it != LinkState.Up } })
+        assertFalse(pumpSide.connected)
     }
 
     private companion object {

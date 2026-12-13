@@ -211,11 +211,12 @@ Known exceptions in drivers that are in the tree now:
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
   2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. Its
   pairing wizard ran on a real iPhone without a pump (2026-12-13): the screens and their animations show. On the
-  iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs its 23 shared test
-  classes, 227 tests: in the protocol the packet codec, the CRC, the AES and crypto golden tests, the answers and the
+  iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs its 24 shared test
+  classes, 236 tests: in the protocol the packet codec, the CRC, the AES and crypto golden tests, the answers and the
   command model; in the driver the alert kinds, the advertisement, the pump events, the uncertain bolus and extended
-  bolus, the wizard flow, the bolus profile, the basal schedule, the state enums and the keys. The others use Mockito,
-  a JVM reference (Gson, `BigDecimal`, the old code in the parity tests) or the emulator, and run on the JVM only.
+  bolus, the wizard flow, the bolus profile, the basal schedule, the state enums and the keys; in the emulator its
+  Bluetooth peripheral. The others use Mockito, a JVM reference (Gson, `BigDecimal`, the old code in the parity tests)
+  or the emulator with real waits, and run on the JVM only.
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
@@ -228,8 +229,9 @@ Known exceptions in drivers that are in the tree now:
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
   history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. iOS registers Dana RS
   since 2026-12-04, with its own Bluetooth check before pairing and its own file for the history database; it was not
-  run with a real pump on an iPhone yet. On the iOS simulator, the iOS CI runs its 6 shared test classes, 23 tests: the
-  CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times and the insulin amounts. The packet
+  run with a real pump on an iPhone yet. On the iOS simulator, the iOS CI runs its 8 shared test classes, 36 tests: the
+  CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times, the insulin amounts, and in the
+  Dana RS emulator its Bluetooth peripheral and its encryption. The packet
   tests use the Mockito test base with the test profile, and run on the JVM only.
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS

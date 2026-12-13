@@ -104,7 +104,7 @@ On 2026-11-19 there were 21 populated test source sets in 17 modules:
 modules plus `core/data` and `core/nssdk`. The other 8 have only `commonTest`, and their tests run
 on Apple only when you run them on the Mac. Re-derive the list rather than trusting this one when
 it matters:
-`find . -maxdepth 5 -type d \( -name commonTest -o -name iosTest \) -not -path "*/build/*"` - and
+`find . -maxdepth 6 -type d \( -name commonTest -o -name iosTest \) -not -path "*/build/*"` - and
 check each for `.kt` files, because a source-set directory can exist with no tests in it.
 
 (This paragraph used to say only `:core:data` had a `commonTest` source set and that everything else

@@ -20,6 +20,12 @@ kotlin {
                 implementation(libs.kotlinx.datetime)
             }
         }
+        // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         // Written by hand: test-module-dependencies applies com.android.library, so this module cannot use it.
         getByName("androidHostTest") {
             dependencies {

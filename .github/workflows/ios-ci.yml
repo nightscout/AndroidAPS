@@ -228,9 +228,12 @@ jobs:
             :plugins:automation:iosSimulatorArm64Test :plugins:constraints:iosSimulatorArm64Test \
             :plugins:source:eversense:iosSimulatorArm64Test \
             :pump:carelevo:iosSimulatorArm64Test :pump:carelevo:protocol:iosSimulatorArm64Test \
+            :pump:carelevo:emulator:iosSimulatorArm64Test \
             :pump:dana:common:iosSimulatorArm64Test :pump:dana:danars:iosSimulatorArm64Test \
+            :pump:dana:danars:emulator:iosSimulatorArm64Test \
             :pump:diaconn:iosSimulatorArm64Test :pump:diaconn:emulator:iosSimulatorArm64Test \
             :pump:equil:iosSimulatorArm64Test :pump:equil:protocol:iosSimulatorArm64Test \
+            :pump:equil:emulator:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
             | tee test.log
@@ -279,12 +282,15 @@ jobs:
           check ":plugins:source:eversense" plugins/source/eversense
           check ":pump:carelevo" pump/carelevo
           check ":pump:carelevo:protocol" pump/carelevo/protocol
+          check ":pump:carelevo:emulator" pump/carelevo/emulator
           check ":pump:dana:common" pump/dana/common
           check ":pump:dana:danars" pump/dana/danars
+          check ":pump:dana:danars:emulator" pump/dana/danars/emulator
           check ":pump:diaconn" pump/diaconn
           check ":pump:diaconn:emulator" pump/diaconn/emulator
           check ":pump:equil" pump/equil
           check ":pump:equil:protocol" pump/equil/protocol
+          check ":pump:equil:emulator" pump/equil/emulator
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
           check ":ui" ui
@@ -304,11 +310,11 @@ jobs:
       - name: Assert no module whose tests should run on Apple was left out
         run: |
           fail=0
-          # -maxdepth 5, not 4: a nested module such as pump/carelevo/protocol puts its source set at
-          # pump/carelevo/protocol/src/commonTest, which is one level deeper than every other module in the
-          # repo. At 4 this guard could not see it, which is how :pump:carelevo:protocol kept a commonTest
+          # -maxdepth 6, not 4: a nested module such as pump/carelevo/protocol puts its source set at
+          # pump/carelevo/protocol/src/commonTest, and pump/dana/danars/emulator one level deeper still.
+          # At 4 this guard could not see them, which is how :pump:carelevo:protocol kept a commonTest
           # that no Apple run executed while this very step was meant to make that impossible.
-          for src in $(find . -maxdepth 5 -type d \( -name iosTest -o -name commonTest \) -not -path "*/build/*" | sed 's|^\./||'); do
+          for src in $(find . -maxdepth 6 -type d \( -name iosTest -o -name commonTest \) -not -path "*/build/*" | sed 's|^\./||'); do
             dir="${src%/src/*}"
             # An empty source-set directory still exists for some modules - only populated ones count.
             if [ -z "$(find "$src" -name '*.kt' 2>/dev/null | head -1)" ]; then continue; fi
@@ -340,12 +346,15 @@ jobs:
             plugins/source/eversense/build/test-results/iosSimulatorArm64Test/**
             pump/carelevo/build/test-results/iosSimulatorArm64Test/**
             pump/carelevo/protocol/build/test-results/iosSimulatorArm64Test/**
+            pump/carelevo/emulator/build/test-results/iosSimulatorArm64Test/**
             pump/dana/common/build/test-results/iosSimulatorArm64Test/**
             pump/dana/danars/build/test-results/iosSimulatorArm64Test/**
+            pump/dana/danars/emulator/build/test-results/iosSimulatorArm64Test/**
             pump/diaconn/build/test-results/iosSimulatorArm64Test/**
             pump/diaconn/emulator/build/test-results/iosSimulatorArm64Test/**
             pump/equil/build/test-results/iosSimulatorArm64Test/**
             pump/equil/protocol/build/test-results/iosSimulatorArm64Test/**
+            pump/equil/emulator/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**
             workflow/build/test-results/iosSimulatorArm64Test/**
