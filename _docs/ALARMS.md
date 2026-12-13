@@ -292,7 +292,7 @@ and the other BG sources (about 45 ids) are reviewed when each one moves.
 
 | Kind | From today | Severity | Lifetime | Protected |
 |---|---|---|---|---|
-| Profile update failed | `FAILED_UPDATE_PROFILE`, the write failed (URGENT, bolus-error sound) | CRITICAL | CONDITION: ends with the next successful write | No: the Combo case |
+| Profile update failed | `FAILED_UPDATE_PROFILE`, the write failed (URGENT, bolus-error sound) | CRITICAL | CONDITION: ends with the next successful write, or when the pump is changed (`PumpSync.connectNewPump`) | No: the Combo case |
 | Basal far from the profile | `FAILED_UPDATE_PROFILE` too, "basal reported far from profile" | CRITICAL | CONDITION | No |
 | Insulin change failed | `runAlarm`: the new insulin is in the pump, the old program runs | CRITICAL | CONDITION: ends when the write succeeds | Yes: delivery not safe |
 | Bolus failed | `BOLUS_DELIVERY_FAILED`, on the master and the client | CRITICAL | EVENT | Yes: insulin the user asked for was not given |
