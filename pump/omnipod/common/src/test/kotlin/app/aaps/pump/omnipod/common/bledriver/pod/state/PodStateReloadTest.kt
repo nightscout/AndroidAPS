@@ -1,9 +1,15 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.state
 
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -79,6 +85,19 @@ class PodStateReloadTest : TestBase() {
 
         assertThat(sut.reloadIfChangedOutside()).isFalse()
         assertThat(sut.bluetoothAddress).isEqualTo("CC:CC")
+    }
+
+    /** The driver updates what the overview shows of the pod when it gets this event (nightscout/AndroidAPS#5566). */
+    @Test
+    fun `a reset tells that the values of the pod changed`() = runBlocking<Unit> {
+        sut.bluetoothAddress = "AA:AA"
+        val told = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(2_000) { rxBus.toFlow(EventOmnipodDashPumpValuesChanged::class).first() }
+        }
+
+        sut.reset()
+
+        assertThat(told.await()).isNotNull()
     }
 
     @Test

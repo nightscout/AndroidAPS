@@ -1013,6 +1013,9 @@ class OmnipodDashPodStateManagerImpl(
     override fun reset() {
         podState = PodState()
         store()
+        // The pod is gone: what the overview shows of it (the reservoir, the last bolus) must go too, and not stay
+        // until the next status read (nightscout/AndroidAPS#5566).
+        rxBus.send(EventOmnipodDashPumpValuesChanged())
     }
 
     private fun store() {
