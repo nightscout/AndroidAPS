@@ -1010,7 +1010,7 @@ class AlertsImpl(
     }
 
     /**
-     * The alert as an announcement: the one record of it, written by the core for every raiser.
+     * The alert as an announcement (or a note, see below): the one record of it, written by the core for every raiser.
      *
      * Written when it is raised, with [Alert.raisedAt], so the record carries the true time whatever the user does
      * with the alert afterwards: answers it on the phone, on the watch, or never at all. A re-ring writes nothing, as
@@ -1024,22 +1024,37 @@ class AlertsImpl(
      * its own from the same readings and rules, so a client would hear it twice, decided 2026-11-23), an alert from
      * Nightscout (its record is already there) and carbs required (the loop writes its own).
      *
-     * Not when the user turned off "Create announcements from errors" (decided 2026-11-24): the setting is for every
-     * alert, as pump unreachable followed it before it was an alert.
+     * When the user turned off "Create announcements from errors" (decided 2026-11-24), no announcement is written: the
+     * setting is for every alert, as pump unreachable followed it before it was an alert. The setting is about
+     * announcements: with it off, a CRITICAL alert of the pump (a fault, delivery stopped) is still written, as a note.
+     * Its card goes away when the pump is changed, and without a record the fault would then be only in the log. In
+     * `master` every Dash pod fault was announced, whatever the setting. A note is in the care portal and in
+     * Nightscout, but no follower rings for it.
+     *
+     * Once per occurrence: an app restart raises the same occurrence again, with the same [Alert.raisedAt]. The insert
+     * skips a record of the same type at that time, and a record of the other type (the setting changed in between)
+     * is checked here.
      */
     private fun announce(alert: Alert) {
         if (!config.APS) return
-        if (!preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)) return
         if (!alert.kind.announced) return
+        val type = when {
+            preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)            -> TE.Type.ANNOUNCEMENT
+            alert.origin == AlertOrigin.PUMP && alert.severity == AlertSeverity.CRITICAL -> TE.Type.NOTE
+            else                                                                         -> return
+        }
         val note = cardText(alert)
         appScope.launch {
             try {
+                val written = persistenceLayer.getTherapyEventDataFromToTime(alert.raisedAt, alert.raisedAt)
+                    .any { (it.type == TE.Type.ANNOUNCEMENT || it.type == TE.Type.NOTE) && it.note == note }
+                if (written) return@launch
                 when (alert.origin) {
                     AlertOrigin.PUMP -> {
                         val pump = activePlugin.activePump
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
                             timestamp = alert.raisedAt,
-                            type = TE.Type.ANNOUNCEMENT,
+                            type = type,
                             note = note,
                             pumpType = pump.model(),
                             pumpSerial = pump.serialNumber()
