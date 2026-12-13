@@ -260,8 +260,11 @@ class EquilBLETest : TestBase() {
 
         waitFor("the command failed") { cmd.failed }
         assertThat(cmd.cmdSuccess).isFalse()
-        waitFor("the pump disconnected in AAPS") { !equilBLE.isConnected }
-        assertThat(equilState.bluetoothConnectionState).isEqualTo(BluetoothConnectionState.DISCONNECTED)
+        // disconnect() sets isConnected first and the state some lines later, on the link's thread. A check of the
+        // state right after isConnected failed now and then on CI.
+        waitFor("the pump disconnected in AAPS") {
+            !equilBLE.isConnected && equilState.bluetoothConnectionState == BluetoothConnectionState.DISCONNECTED
+        }
     }
 
     /**
