@@ -216,7 +216,10 @@ Known exceptions in drivers that are in the tree now:
   command model; in the driver the alert kinds, the advertisement, the pump events, the uncertain bolus and extended
   bolus, the wizard flow, the bolus profile, the basal schedule, the state enums and the keys; in the emulator its
   Bluetooth peripheral. The others use Mockito, a JVM reference (Gson, `BigDecimal`, the old code in the parity tests)
-  or the emulator with real waits, and run on the JVM only.
+  or the emulator with real waits, and run on the JVM only. One of these is `EquilWizardViewModelTest`: the wizard's
+  view model takes 17 dependencies, about 520 members, and a fake of each was not worth it (decided 2026-12-13). So
+  the wizard's logic is shared code with no test on iOS. That includes the fill, which after a failed step moves the
+  pin back and counts again from 0. On Android this fill was tested on a real Equil (2026-12-13).
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
