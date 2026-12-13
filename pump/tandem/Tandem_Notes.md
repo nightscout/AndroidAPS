@@ -43,81 +43,67 @@ tested on a pump or emulator (a driver reload must give the same pump).
 ### What needs to be fixed (list, 2026-12-11)
 
 In order: safety first. In brackets: the acceptance point (and the scenario test that shows it, if there is one).
-The details are in the table and the findings below.
+The details are in the table and the findings below. A fixed item is taken off the list and the list is
+numbered again. Taken off: the `readTBR` fix (2026-12-12), the profile read back (2026-12-12), the alarms (2026-12-13),
+the bolus checks, old items 1 to 6 (2026-12-13, see finding 2), removing a dead pump and the `tandemService!!` crash in
+the `EventPumpForceDisconnect` handler, old items 6 and 11 (2026-12-13, see D9), the "Unidentified version" error,
+old item 10 (2026-12-13, see the test totals): it came from the test setup, not from the driver, the max basal and max
+bolus cut to whole units, old item 7 (2026-12-13, see D5).
 
-**Bolus and temp basal (insulin given or counted wrong)**
+**Temp basal (insulin given or counted wrong)**
 
-1. (D7 Pump's answer checked, finding 3, SAFETY; test `aTempBasalCancelWhoseAnswerIsLostIsKnown`) `readTBR` takes a
-   failed read as "no temp basal". `cancelTempBasal` then clears the temp basal in AAPS without sending the cancel,
-   and `setTempBasalPercent` starts a new one without cancelling the old one. Fix: `readTBR` gives three answers
-   (running, none, unknown); unknown means the command fails.
-2. (D7 Pump's answer checked, finding 2; test `aBolusWhoseAnswerIsLostIsCounted`) A lost `InitiateBolusResponse`
-   is reported as "not given" with no check, but the pump may give the bolus. Risk of a double bolus. The bolus state
-   (`activeBolusData`, `bolusId`) is also left set.
-3. (D7 Pump's answer checked) 30 s with no `CurrentBolusStatusResponse` is reported as "not given" while the pump may
-   still deliver. Risk of a double bolus.
-4. (D7 Pump's answer checked) A bolus that goes from REQUESTING to ALREADY_DELIVERED between two polls (DELIVERING
-   never seen) is reported as "not given" after 30 s. Risk of a double bolus.
-5. (D7 Pump's answer checked) A failed `getBolus()` after the delivery returns failure, so no bolus is stored for
-   insulin that was given.
-   - Fix for 2 to 5: read `LastBolusStatusV2Request` and compare its bolus id with the `bolusId` from the permission.
-     The same id means it was given, with its real amount.
-6. (D8 User told) `getBolus` reads `LastBolusStatusV2` without matching the `bolusId`, so an older bolus can be stored
-   as the new one.
-7. (D8 User told; test `aBolusThePumpStopsCountsWhatItGave`) A bolus not given in full (the pump stopped it, for
-   example an occlusion) stores the given amount but returns success, with no alarm. It must come back as not given.
-8. (D7 Pump's answer checked, finding 5; test `aTempBasalCancelWhoseAnswerIsLostIsKnown`) A lost answer to the temp
+1. (D7 Pump's answer checked, finding 5; test `aTempBasalCancelWhoseAnswerIsLostIsKnown`) A lost answer to the temp
    basal cancel is not checked. Fix: read `TempRateRequest`; not active means the cancel was done.
-9. (D7 Pump's answer checked; test `aTempBasalWhoseAnswerIsLostIsKnown`) A lost answer to a new temp basal is reported
+2. (D7 Pump's answer checked; test `aTempBasalWhoseAnswerIsLostIsKnown`) A lost answer to a new temp basal is reported
    as failed, with no check. Fix: read `TempRateRequest`.
-10. (D4 Follow-up commands, finding 1; tests `aTempBasalWhoseAnswerIsLostIsKnown`,
-    `aTempBasalCancelWhoseCheckIsLostTooIsKnownAfterAStatusRead`) A status read after the first one asks the pump
-    nothing, so it cannot repair a temp basal. Fix: each status read sends one `TempRateRequest` and syncs a start or
-    a stop to AAPS.
-11. (D2 exception point 3, finding 8; test `aSuspendInControlX2IsRecorded`) A stop or start of the insulin (from the
-    Actions screens, ControlX2 or the pump) is not recorded in AAPS. In progress: the `PumpingSuspendedHistoryLog` /
-    `PumpingResumedHistoryLog` branches in `HistoryPostProcessor` are there but commented out. Design: see "How the
-    history may be used for this" in the D2 section.
-12. (D2 exception point 3, finding 4) The temp basal records in the history (`TempRateActivatedHistoryLog`,
-    `TempRateCompletedHistoryLog`) are ignored. Same design as 11, paired by `tempRateId`.
-
-**Alarms and removing the pump**
-
-13. (D8 User told, finding 6; tests `anEmptyReservoirRaisesAnAlarm`, `anOcclusionRaisesAnAlarm`) Alarms raised by the
-    pump are not shown in AAPS. Alerts and alarms are read only in `initializePump`.
-14. (D9 Remove a dead pump; test `aDeadPumpCanBeRemoved`) Removing a pump that cannot be reached:
-    `pumpSync.connectNewPump()` is called only on a new pairing, so the old temp basal keeps counting; `LastTbrId`
-    and the status caches are not cleared; `startRePairing` calls `pairingManager?.clearPairingData()` while
-    `pairingManager` is usually null; `resetPumpSettings()` is not called on unpair; the removal depends on the
-    wizard screen.
+3. (D4 Follow-up commands, finding 1; tests `aTempBasalWhoseAnswerIsLostIsKnown`,
+   `aTempBasalCancelWhoseCheckIsLostTooIsKnownAfterAStatusRead`) A status read after the first one asks the pump
+   nothing, so it cannot repair a temp basal. Fix: each status read sends one `TempRateRequest` and syncs a start or
+   a stop to AAPS.
+4. (D2 exception point 3, finding 8; test `aSuspendInControlX2IsRecorded`) A stop or start of the insulin (from the
+   Actions screens, ControlX2 or the pump) is not recorded in AAPS. In progress: the `PumpingSuspendedHistoryLog` /
+   `PumpingResumedHistoryLog` branches in `HistoryPostProcessor` are there but commented out. Design: see "How the
+   history may be used for this" in the D2 section.
+5. (D2 exception point 3, finding 4) The temp basal records in the history (`TempRateActivatedHistoryLog`,
+   `TempRateCompletedHistoryLog`) are ignored. Same design as 4, paired by `tempRateId`.
 
 **Profile**
 
-15. (D7 Pump's answer checked) A profile write that fails halfway leaves part of the new profile on the pump. AAPS
-    keeps the old profile and writes again later, but until then the pump gives the half-written profile.
-16. (D6 Writes kept apart, D7) After a good write, `basalsByHour` is set from the asked profile, not read back from the
-    pump.
-17. (D5 Amounts, minor) The max basal read back from the pump is cut to whole units, so a pump at 2.5 U/h with 2 U/h
-    asked is not written again.
+6. (D7 Pump's answer checked) A profile write that fails halfway leaves part of the new profile on the pump. AAPS
+   keeps the old profile and writes again later, but until then the pump gives the half-written profile.
 
 **Other safety points (from the review, not each checked)**
 
-18. (D7) `stopBolusDelivering` ignores the answer to the cancel; the bolus is not checked again on the pump.
-19. (D7) `resetTbrInDatabaseIfTbrCancelled` ends a temp basal in AAPS from an estimated end time, not from the pump.
-20. (D1 Start/stop) The `EventPumpForceDisconnect` handler uses `tandemService!!`, which crashes when the service is not
-    bound.
-
+7. (D7) `stopBolusDelivering` does not tell the user when the cancel fails. The amount given is now read from the
+   pump (`settleBolus`), but the user does not hear that the bolus went on. Also: when the cancel fails and the pump
+   then stops the bolus itself (an occlusion), it is taken as a stop by the user, so no error is reported.
+8. (D7) `resetTbrInDatabaseIfTbrCancelled` ends a temp basal in AAPS from an estimated end time, not from the pump.
 **Test code and tests**
 
-21. (D3 No test code) `DebugCommands` can build any pumpX2 request (bolus and temp rate too), opened by a double tap
+9. (D3 No test code) `DebugCommands` can build any pumpX2 request (bolus and temp rate too), opened by a double tap
     in `PumpInfo`, with no engineering-mode gate. Remove it or put it behind engineering mode.
-22. (T1 Real bytes) Tests of `TandemDataConverter` with real captured bytes, and fill or delete the 15 empty tests in
+10. (T1 Real bytes) Tests of `TandemDataConverter` with real captured bytes, and fill or delete the 15 empty tests in
     `TandemDataConverterTest`.
-23. (T3 Service on JVM) `HistoryRetrieverTest` uses mocks only.
-24. (U Screens) There is no `TandemUiTest`.
-25. (C CI) Add `TandemScenarioTest` to CircleCI and `part_seconds`.
-26. (D1, D5, R Real pump) Test on a real pump: a driver reload (settings import), the temp basal percent fix, and each
-    fix above.
+11. (T3 Service on JVM) `HistoryRetrieverTest` uses mocks only.
+12. (U Screens) There is no `TandemUiTest`.
+13. (D7 Pump's answer checked) Bolus paths with no scenario yet: (a) no answer to `CurrentBolusStatusRequest` for 30 s
+    while the pump delivers; (b) `LastBolusStatusV2` cannot be read after the delivery; (c) `LastBolusStatusV2` still
+    gives an older bolus id after the delivery; (d) the bolus counted in full with the `TandemBolusNotConfirmed`
+    notification, and the history read then sets the real amount on the same record. (a) needs a fault that loses
+    every `STATUS` answer for a while, not only one; (c) needs the emulator to update its last bolus late.
+14. (D8 User told) The alarm scenarios pass only through the ALARM qualifying event (the event makes the
+    `Custom_3` alarm read due and queues a status read). The pump does not send qualifying events reliably, so on a
+    real pump the alarm comes mostly from the 5 minute PumpStatus read, and that path is not tested. Add a scenario
+    in which the emulator holds back the qualifying events, and check that the alarm is shown within one refresh
+    (needs an emulator hook; the test takes more than 5 minutes).
+15. (C CI) Add `TandemScenarioTest` to CircleCI and `part_seconds`.
+16. (D1, D5, R Real pump) Test on a real pump: a driver reload (settings import), the temp basal percent fix, the
+    alarms (each alarm shows once, and is posted again on each read while it is active), removing the pump out of
+    range (the message with the end time of the temp basal; the wizard waits for the queue's connection limit), the
+    bolus checks (a normal
+    bolus still ends at once with the pump's amount; how long the pump shows ALREADY_DELIVERED before a new bolus
+    starts; whether 30 s with no answer is enough), the max basal and max bolus written again when the pump holds a
+    value that is not in whole units, and each fix above.
 
 ### D. Driver rules
 
@@ -127,11 +113,11 @@ The details are in the table and the findings below.
 | D2 Queue owns the pump | written exception (2026-12-10), one point to implement below | The Mobi has no screen, so changing the cartridge, stopping and starting the insulin, filling the cannula and the tubing and other management are AAPS screens that talk to the pump directly (`TandemUICommunication` on `TandemPumpCommunicationManager`). This talk cannot go through the queue. While these screens are open the queue is set to busy (`preventQueueExecution`), and no history is read. See "D2 exception" below. |
 | D3 No test code | FAIL | `DebugCommands` builds any pumpx2 request by reflection (`constructor.newInstance`), bolus and temp rate included. Opened by a double tap in `PumpInfo`, no engineering-mode gate. |
 | D4 Follow-up commands | FAIL | Nothing is queued after a command; `readPumpHistoryAfterAction` is commented out. History is read only in `getFullPumpStatus` (every 5 min). `refreshAfterUI` queues a status read only after the screen closes. |
-| D5 Amounts | PARTIAL (fixed 2026-12-11, not yet tested on the real pump) | **Fixed 2026-12-11: the temp basal percent.** An uncommitted change had made it worse, it rounded to whole 100 %: The uncommitted change in `TandemMobiPumpPlugin.setTempBasalAbsolute` is `(absoluteRate / baseBasalRate.cU).roundToInt() * 100`: it rounds the ratio first, then multiplies. 0.6 U/h on a 0.4 U/h base gives 200 % (was 149 %, asked 150 %); 1.2 U/h on 1.0 U/h gives 100 %, so no temp basal at all; 0.4 U/h on 1.0 U/h gives 0 %. Now `(absoluteRate / baseBasalRate.cU * 100).roundToInt()`; `theAmountsReachThePumpAsAsked` passes on the emulator (log: abs=0.6, base=0.4, percent 150). Same in `applyBasalPercentConstraints`: `(maxBasalBySettings / baseBasalRate.cU).roundToInt() * 100`; now rounded down, as a limit must be: `floor(maxBasalBySettings / baseBasalRate.cU * 100 + 1e-9).toInt()`. Done and correct: `sendBolus` rounds to the pump step and sends `roundToLong`; `getIDPSegmentsFromProfile` rounds basal rate, target, carb ratio and ISF; DIA in `CreateIDPRequest` is now `(dia * 60).roundToInt()` minutes (pumpX2 test: 300 = 5 h); `setMaxBasal` and `setMaxBolus` take whole units, so `* 1000` is exact; `FillCannulaScreen` rounds to 0.1 U first, and `InsulinUnit.from1To1000` (a cut in pumpX2) gives the exact value for every 0.1 step from 0.1 to 3.0 (checked). Minor: the max basal read back from the pump is cut to whole units (`from1000To1(maxBasal).toInt()`), so a pump at 2.5 U/h with 2 U/h asked is not written again. |
-| D6 Writes kept apart | PARTIAL | Limits are kept in preferences (good). Done: `PumpConnectionManager.checkAdditionalResponseData` now needs `isSuccess`, so a refused TBR is no longer written into `currentTempBasal` (this is in `pump/common`, so other drivers on `PumpConnectionManager` get it too). Still open: `setNewBasalProfile` stores the requested profile in `basalsByHour` without reading it back. |
-| D7 Pump's answer checked | FAIL (rechecked a third time 2026-12-11, code read) | **Fixed:** `checkThatSettingsAreEnforced` (also the quick bolus write, `setQuickBolus` now returns its result) now keeps the result of each write: `setMaxBolus` and `setMaxBasal` check the pump's status, and a failed write is reported with `TandemPumpSettingsFailedToUpdate`, not as updated. **Bolus (`TandemPumpConnector.sendBolus`), still open, risk of a double bolus:** (a) a lost `InitiateBolusResponse` is reported as failed with no check, although the pump may give the bolus; (b) 30 s with no `CurrentBolusStatusResponse` is reported as failed while the pump may still deliver; (c) a failed `getBolus()` after the delivery returns failure, so `deliverBolus` stores no bolus for insulin that was given; (d) a bolus that goes from REQUESTING to ALREADY_DELIVERED between two 500 ms polls (DELIVERING never seen) is reported as failed after 30 s. Possible fix: after any of these, read `LastBolusStatusV2Request` and compare its bolus id with the `bolusId` from the permission; the same id means it was given, with its real amount. **Temp basal (`TandemMobiPumpPlugin`), still open:** `setTemporaryBasal` with a lost answer is reported as failed, no check; `sendCancelTbrToPump` the same (finding 5); `readTBR` takes a failed read as "no TBR", so `cancelTempBasal` clears AAPS without a cancel (finding 3, safety) and `setTempBasalPercent` starts a new one without cancelling. Possible fix: `readTBR` returns three states (running, none, unknown); unknown means failure. **Profile (`sendBasalProfile`):** fixed (2026-12-11): `checkResponse` now also catches a `StatusMessage` whose status is not OK, so a refused segment stops the write; a failed `deleteIDPSegment` stops the write too. More than `MAX_BOLUS_SEGMENTS` (16) segments: fixed (2026-12-11): nothing is written, the user gets `TandemBasalProfileError` and the write is reported as failed, so AAPS keeps the old profile, which still matches the pump. The log text and the dead cut of `segmentCount` were cleaned up too. Still open: a failure halfway leaves a half written profile on the pump (AAPS keeps the old `basalsByHour`, so the queue writes again, but until then the pump runs the half profile); after success `basalsByHour` is set from the asked profile, not read back from the pump. |
-| D8 User told | FAIL | A bolus not given in full records `amountImmediateDelivered` but returns `success(true)`, with no alarm. `getBolus` reads `LastBolusStatusV2` without matching the `bolusId`, so an older bolus can be stored. |
-| D9 Remove a dead pump | FAIL | `TandemMobiConnectionWizardViewModel.tearDownExistingPump` never tries the pump and never says if it was reached. `pumpSync.connectNewPump()` is called only on a new pairing (`TandemPairingManager`), so the old TBR keeps counting. `LastTbrId` and status caches are not cleared. The removal depends on the wizard screen. `startRePairing` calls `pairingManager?.clearPairingData()` while `pairingManager` is usually null. `resetPumpSettings()` is called only from `onStop`, not on unpair, and it no longer clears `tandemPumpFirmware` (that line is commented out). |
+| D5 Amounts | PARTIAL (fixed 2026-12-11, not yet tested on the real pump) | **Fixed 2026-12-11: the temp basal percent.** An uncommitted change had made it worse, it rounded to whole 100 %: The uncommitted change in `TandemMobiPumpPlugin.setTempBasalAbsolute` is `(absoluteRate / baseBasalRate.cU).roundToInt() * 100`: it rounds the ratio first, then multiplies. 0.6 U/h on a 0.4 U/h base gives 200 % (was 149 %, asked 150 %); 1.2 U/h on 1.0 U/h gives 100 %, so no temp basal at all; 0.4 U/h on 1.0 U/h gives 0 %. Now `(absoluteRate / baseBasalRate.cU * 100).roundToInt()`; `theAmountsReachThePumpAsAsked` passes on the emulator (log: abs=0.6, base=0.4, percent 150). Same in `applyBasalPercentConstraints`: `(maxBasalBySettings / baseBasalRate.cU).roundToInt() * 100`; now rounded down, as a limit must be: `floor(maxBasalBySettings / baseBasalRate.cU * 100 + 1e-9).toInt()`. Done and correct: `sendBolus` rounds to the pump step and sends `roundToLong`; `getIDPSegmentsFromProfile` rounds basal rate, target, carb ratio and ISF; DIA in `CreateIDPRequest` is now `(dia * 60).roundToInt()` minutes (pumpX2 test: 300 = 5 h); `setMaxBasal` and `setMaxBolus` take whole units, so `* 1000` is exact; `FillCannulaScreen` rounds to 0.1 U first, and `InsulinUnit.from1To1000` (a cut in pumpX2) gives the exact value for every 0.1 step from 0.1 to 3.0 (checked). Fixed 2026-12-13: the max basal read back from the pump was cut to whole units (`from1000To1(maxBasal).toInt()`), and the max bolus too (`maxBolus /= 1000`), so a pump at 2.5 U/h with 2 U/h asked (10.5 U with 10 U) was not written again. `checkThatSettingsAreEnforced` now compares both in milliunits; `aLimitNotInWholeUnitsIsWrittenAgain` failed before (2500 on the pump) and passes now. Not yet tested on the real pump. |
+| D6 Writes kept apart | PARTIAL | Limits are kept in preferences (good). Done: `PumpConnectionManager.checkAdditionalResponseData` now needs `isSuccess`, so a refused TBR is no longer written into `currentTempBasal` (this is in `pump/common`, so other drivers on `PumpConnectionManager` get it too). Fixed 2026-12-12: `setNewBasalProfile` reads the profile back from the pump into `basalsByHour`. Not yet tested on the real pump. |
+| D7 Pump's answer checked | FAIL (rechecked a third time 2026-12-11, code read) | **Fixed:** `checkThatSettingsAreEnforced` (also the quick bolus write, `setQuickBolus` now returns its result) now keeps the result of each write: `setMaxBolus` and `setMaxBasal` check the pump's status, and a failed write is reported with `TandemPumpSettingsFailedToUpdate`, not as updated. **Bolus (`TandemPumpConnector.sendBolus`), fixed 2026-12-13 (finding 2):** a lost `InitiateBolusResponse`, 30 s with no `CurrentBolusStatusResponse`, a failed `getBolus()` after the delivery, and REQUESTING to ALREADY_DELIVERED with DELIVERING never seen all go to `settleBolus`, which compares the pump's last bolus id with the id from the permission. Not tested on the real pump; (b) and (c) have no scenario yet (list item 13). **Temp basal (`TandemMobiPumpPlugin`), still open:** `setTemporaryBasal` with a lost answer is reported as failed, no check; `sendCancelTbrToPump` the same (finding 5); Fixed 2026-12-12 (finding 3, safety): `readTBR` returns three states (running, none, unknown); on unknown `cancelTempBasal` and `setTempBasalPercent` fail and AAPS keeps what it has. Not yet tested on the real pump. **Profile (`sendBasalProfile`):** fixed (2026-12-11): `checkResponse` now also catches a `StatusMessage` whose status is not OK, so a refused segment stops the write; a failed `deleteIDPSegment` stops the write too. More than `MAX_BOLUS_SEGMENTS` (16) segments: fixed (2026-12-11): nothing is written, the user gets `TandemBasalProfileError` and the write is reported as failed, so AAPS keeps the old profile, which still matches the pump. The log text and the dead cut of `segmentCount` were cleaned up too. Still open: a failure halfway leaves a half written profile on the pump (AAPS keeps the old `basalsByHour`, so the queue writes again, but until then the pump runs the half profile). Fixed 2026-12-12: after success `basalsByHour` is read back from the pump. |
+| D8 User told | PARTIAL (fixed 2026-12-13, not yet tested on the real pump; list items 13, 14) | Fixed 2026-12-13: alarms raised by the pump are shown (`TandemNotificationsProcessor`, one urgent notification per alarm). An ALARM qualifying event makes the `Custom_3` refresh (read the alarms only) due and queues a status read; the 5 minute PumpStatus read is the base. Only the event path is tested (item 14), not yet on the real pump. Fixed 2026-12-13: a bolus the pump stopped is stored with the amount given and returns `success(false)` with a message (a stop by the user stays a success); the last bolus is used only when its id matches ours. A bolus the pump cannot confirm is counted in full and the user gets the urgent `TandemBolusNotConfirmed` notification. Not tested on the real pump. |
+| D9 Remove a dead pump | PASS on the emulator (fixed 2026-12-13, not yet tested on the real pump) | `TandemPumpRemoval` (called by `tearDownExistingPump`, runs in the application scope, so it ends also without the screen): (1) a temp basal AAPS has is cancelled through the queue; (2) disconnect, Bluetooth bond removed, pairing data cleared; (3) `pumpSync.connectNewPump()`, `resetPumpSettings()`, `LastTbrId` = 0; (4) when the pump was not reached, an urgent message says until when its temp basal may still run (a Mobi cannot stop it by hand). The `EventPumpForceDisconnect` handler (sent only by the removal) resets `firstRun`, `isDriverInitialized` and the TBR, and no longer uses `tandemService!!`. After a new pairing `reconnectAfterDataChange` sets `firstRun` before the connect (the queue read was faster) and queues `readStatus("New pump paired")`; before, a pump paired after a removal stayed not ready until the 5 minute refresh, and the test passed its pairing only because the old driver state was never cleared. `startRePairing` (no callers) deleted. The removal of a pump out of range takes as long as the queue's connection limit. |
 
 ### D2 exception: the management screens (2026-12-10)
 
@@ -260,7 +246,7 @@ Codes: PASS, FAIL, SKIP (the test does not apply). The run had 27 tests.
 | aPumpOutOfRangeFailsCleanly | PASS | |
 | theLoopsTempBasalsReachThePump | PASS | |
 | aBolusGivenOnThePumpIsImported | PASS | |
-| aBolusStartThatIsLostGivesNoRecord | PASS | |
+| aBolusStartThatIsLostGivesNoRecord | PASS | since the bolus fix it waits 30 s for the bolus to start, then reports "not started" |
 | aTempBasalCancelThatIsLostKeepsTheTempBasal | PASS | |
 | aLostTempBasalIsKnownAsThePumpRunsIt | PASS | |
 | aPumpSwitchedAwayAndBackKeepsItsTempBasal | PASS | |
@@ -269,21 +255,42 @@ Codes: PASS, FAIL, SKIP (the test does not apply). The run had 27 tests.
 | appKilledDuringABolus | SKIP | needs the two restart runs |
 | aSuspendOnThePumpIsRecorded | SKIP (`@Ignore`) | a Mobi cannot stop the insulin while AAPS runs, see below |
 | aTempBasalWhoseAnswerIsLostIsKnown | FAIL | driver: status read (1), no check after a lost answer |
-| aBolusWhoseAnswerIsLostIsCounted | FAIL | driver: bolus start (2) |
+| aBolusWhoseAnswerIsLostIsCounted | PASS (after the bolus fix, 2026-12-13) | found through the last bolus id ("DELIVERING was not seen") |
 | aTempBasalCancelWhoseCheckIsLostTooIsKnownAfterAStatusRead | FAIL | driver: status read (1) |
-| aDeadPumpCanBeRemoved | FAIL | driver: D9, the unpair leaves the temp basal counting |
-| aBolusThePumpStopsCountsWhatItGave | FAIL | driver, to check: a bolus the pump stopped itself (occlusion) is reported as given |
+| aDeadPumpCanBeRemoved | PASS (after the D9 fix, 2026-12-13) | the adapter waits 60 s for the removal now (was 10 s): the removal tries the queue first |
+| aBolusThePumpStopsCountsWhatItGave | PASS (after the bolus fix, 2026-12-13) | reported as not given: 0.5 U of 2.0 U |
 | aSuspendInControlX2IsRecorded (Tandem only) | FAIL | driver: a stop made in ControlX2 is not recorded (8) |
-| anEmptyReservoirRaisesAnAlarm | FAIL | driver, to check: no alarm shown (6) |
-| anOcclusionRaisesAnAlarm | FAIL | driver, to check: no alarm shown (6) |
+| anEmptyReservoirRaisesAnAlarm | PASS (after the alarm fix, 2026-12-13) | through the ALARM qualifying event, not the 5 minute read |
+| anOcclusionRaisesAnAlarm | PASS (after the alarm fix, 2026-12-13) | through the ALARM qualifying event, not the 5 minute read |
 | fullRun | PASS (after E1 fix, 2026-12-10) | |
 | aLinkLostDuringABolusIsCountedOnce | PASS (after E1 fix, 2026-12-10) | |
 | aStopThatIsLostCountsWhatThePumpGave | PASS (after E1 fix, 2026-12-10) | |
 | aStopWhoseAnswerIsLostCountsWhatThePumpGave | PASS (after E1 fix, 2026-12-10) | |
 | aTempBasalCancelWhoseAnswerIsLostIsKnown | FAIL | driver: cancel not checked (5), status read (1) |
 | theAmountsReachThePumpAsAsked | PASS (after the percent fix, 2026-12-11) | |
+| aTempBasalCancelWhoseReadIsLostKeepsTheTempBasal (Tandem only) | PASS (after the `readTBR` fix, 2026-12-12) | failed before the fix: `readTBR` took a lost read as no temp basal |
+| aLimitNotInWholeUnitsIsWrittenAgain (Tandem only) | PASS (after the limit fix, 2026-12-13) | failed before the fix: a pump at 2.5 U/h and 10.5 U with 2 U/h and 10 U set kept its limits |
 
-Total: 15 PASS, 4 SKIP, 9 FAIL. (Before the E1 fix: 10 PASS, 4 SKIP, 14 FAIL; before the percent fix: 14 PASS.) `aSuspendInControlX2IsRecorded` was run
+Total (2026-12-13, 30 tests, full class after the max basal and max bolus fix): 22 PASS, 4 SKIP, 4 FAIL, no retries,
+0 "Unidentified version". The 4 FAIL are the same known ones (items 1 to 4 of the list). The new test is
+`aLimitNotInWholeUnitsIsWrittenAgain`.
+Total before (2026-12-13, 29 tests, full class after the test teardown fix): 21 PASS, 4 SKIP, 4 FAIL, no retries. The 4
+FAIL are all known (items 1 to 4 of the list: three temp basal items and the ControlX2 stop). The fix: at the test end
+`PumpScenario.stopDriver` turned Virtual Pump on but did not call
+`verifySelectionInCategories()`, so in the old test graph `activePump` stayed the stopped Mobi. The status read that
+Virtual Pump queues 6 s after its start ("Pump driver changed") then ran `initializePump` on the stopped Mobi while
+the next test ran, and threw "Unidentified version: Unknown - null" (26 times in the run before). Now the pump is
+picked again at the test end: 0 errors, and `initializePump` runs 29 times (one per test), not 55. On the driver side
+the `Unknown` branch of `getCorrectRequest` is commented out, so `Unknown` gets the V2 requests (a Mobi always uses V2).
+This teardown is shared, so the scenario tests of the other pumps had the same leftover read.
+`AbstractDanaEmulatorUiTest` ends its tests the same way; the same line is there as a comment with a TODO for the
+Dana owner, not turned on and not tested.
+Total before (2026-12-13, full class after the D9 fix): 21 PASS, 4 SKIP, 4 FAIL, no retries.
+Total before (2026-12-13, full class after the bolus fix): 20 PASS, 4 SKIP, 5 FAIL, no retries.
+Total before (2026-12-13, after the alarm fix): 18 PASS, 4 SKIP, 7 FAIL.
+Total before (2026-12-12, with the `readTBR` and profile read back fixes): 16 PASS, 4 SKIP, 9 FAIL, no retries.
+The class has 30 tests (29 before the limit test); instrumentation reports one less, because it does not count the `@Ignore` one.
+Total before (2026-12-11, 27 tests): 15 PASS, 4 SKIP, 9 FAIL. (Before the E1 fix: 10 PASS, 4 SKIP, 14 FAIL; before the percent fix: 14 PASS.) `aSuspendInControlX2IsRecorded` was run
 alone after the change below.
 
 ### What a Mobi can do without AAPS (from the user, 2026-12-09)
@@ -327,12 +334,21 @@ alone after the change below.
    - Possible fix: on a null answer, poll `CurrentBolusStatus` with the bolus id from the permission answer; if the
      pump runs it, go on as normal; else read `LastBolusStatusV2` and count it when its id matches. Clear the bolus
      state on every failure path.
+   - Fixed 2026-12-13. The bolus id from the permission is kept in a local value (the shared `bolusId` was cleared
+     when the bolus ended, so a check against it would fail every bolus). `pollBolusUntilDone` stops after 30 s with
+     no answer, or 30 s without our bolus running (it reads the last bolus every 2 s then), or at the deadline (30 s
+     per unit + 60 s). `settleBolus` polls again if the bolus still runs, then reads `LastBolusStatusV2` up to 3
+     times: our id gives the real amount. Not started and the pump answers: not given, no record. Anything else:
+     counted in full with the `TandemBolusNotConfirmed` notification; the history read sets the real amount on the
+     same record (`SyncPumpBolusTransaction` matches by pump id). `deliverBolus` returns `success(false)` for a bolus
+     the pump stopped. Tests `aBolusWhoseAnswerIsLostIsCounted`, `aBolusStartThatIsLostGivesNoRecord` and
+     `aBolusThePumpStopsCountsWhatItGave` pass.
 3. **SAFETY: a lost answer is taken as "no temp basal".** `TandemMobiPumpPlugin.readTBR` returns null both when the
    pump runs no temp basal and when the answer is lost. `cancelTempBasal` then clears the temp basal in AAPS and
    returns success **without sending the cancel**: the pump goes on with the temp basal. `setTempBasalPercent` has the
    same mix-up, and `resetTbrInDatabaseIfTbrCancelled` would end a temp basal on a timeout.
-   - Possible fix: `readTBR` gives three answers (running, not running, unknown); on unknown a cancel or set fails
-     and AAPS keeps what it has.
+   - Fixed 2026-12-12: `readTBR` gives three answers (`TbrReadResult`: running, not running, unknown); on unknown a
+     cancel or set fails and AAPS keeps what it has. Test: `aTempBasalCancelWhoseReadIsLostKeepsTheTempBasal`.
 4. **The history ignores temp basal records.** `HistoryPostProcessor.postProcessHistory` handles only CannulaFilled,
    CartridgeFilled and BolusCompleted. `TempRateActivatedHistoryLog` and `TempRateCompletedHistoryLog` are ignored,
    so the history cannot repair a temp basal either. Possible fix: sync them with the pump id from `tempRateId`, the
@@ -344,6 +360,10 @@ alone after the change below.
 6. **Alarms raised by the pump are not shown.** The emulator raises the alarm (active in `AlarmStatusResponse`, a
    history record, an ALARM qualifying event). AAPS shows no urgent alarm. Alert and alarm status are read only in
    `initializePump`. Not checked in the code yet.
+   - Fixed 2026-12-13: `TandemNotificationsProcessor` posts one urgent notification per active alarm (alarms are read
+     first, before alerts and malfunctions). An ALARM qualifying event sends `RefreshData.PUMP_ALARMS`; `refreshAfterUI`
+     then makes the `Custom_3` refresh (read the alarms only) due and queues a status read. Tests `anEmptyReservoirRaisesAnAlarm` and
+     `anOcclusionRaisesAnAlarm` pass, through the qualifying event only (see item 14 of the list).
 7. **A temp basal percent is cut, not rounded.** The loop asks 0.6 U/h; on the test base rate that is 150 %, but a
    float error makes it 149.99..., and the pump gets 149 %. Same kind of bug as the ISF 127/128 (D5). Not checked in
    the code yet: find where the rate is turned into a percent and round it.

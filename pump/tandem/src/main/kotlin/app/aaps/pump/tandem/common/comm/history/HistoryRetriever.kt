@@ -204,7 +204,6 @@ class HistoryRetriever(
         if (knownLogItemsCount>0) {
             if (!pumpStatus.semaphoreHistory) {
                 pumpStatus.semaphoreHistory = true
-                pumpStatus.semaphoreNeedsRefresh = true
             }
         }
     }

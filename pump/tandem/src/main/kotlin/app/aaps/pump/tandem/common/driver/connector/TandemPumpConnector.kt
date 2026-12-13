@@ -159,6 +159,19 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
     companion object {
         private var TAG = LTag.PUMPCOMM
+
+        /** Stop polling a bolus after this long with no answer from the pump (pumpX2 also sends its own calls). */
+        private const val NO_ANSWER_LIMIT_MS = 30_000L
+        /** Stop polling when the bolus was not seen running in this time. */
+        private const val NOT_STARTED_LIMIT_MS = 30_000L
+        /** How often the last bolus is read while the pump does not show our bolus running. */
+        private const val START_CHECK_INTERVAL_MS = 2_000L
+        /** How often the last bolus is read after the poll, and the wait between the reads. */
+        private const val LAST_BOLUS_READS = 3
+        private const val LAST_BOLUS_READ_INTERVAL_MS = 1_000L
+        /** About the slowest delivery seen (28.7 s per unit), with some margin. */
+        private const val BOLUS_MS_PER_UNIT = 30_000.0
+        private const val BOLUS_MARGIN_MS = 60_000L
     }
 
 
@@ -408,12 +421,18 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             )
         }
 
-        bolusId = permissionResponseMessage.bolusId
+        // Kept apart from the shared bolusId: cancelBolus clears that one, and the pump's last bolus is compared
+        // with this one at the end.
+        val startedBolusId = permissionResponseMessage.bolusId
+        bolusId = startedBolusId
 
         val volume = (bolusAmount * 1000).roundToLong() // no decimals
         val bolusCarbs = 0
 
-        val bolusRequest = InitiateBolusRequest(volume, permissionResponseMessage.bolusId,
+        // The bolus ends here at the latest: the delivery time (about 30 s per unit) and a margin.
+        val deadline = System.currentTimeMillis() + BOLUS_MARGIN_MS + (bolusAmount * BOLUS_MS_PER_UNIT).roundToLong()
+
+        val bolusRequest = InitiateBolusRequest(volume, startedBolusId,
                                                 BolusDeliveryHistoryLog.BolusType.NOW.mask(),
                                                 0, 0,
                                                 bolusCarbs, 0, 0)
@@ -422,137 +441,221 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             bolusRequest
         ) as InitiateBolusResponse?
 
+        val initiated: Boolean
+
         if (bolusRequestResponse==null) {
-            aapsLogger.error(TAG, "InitiateBolusResponse was not received." )
+            // The pump may have started the bolus, so we must ask it, not report a failure.
+            aapsLogger.error(TAG, "InitiateBolusResponse was not received. Asking the pump if bolus $startedBolusId was started.")
+            initiated = false
+        } else {
+            aapsLogger.debug(TAG, "BolusRequest: $bolusRequest and response: $bolusRequestResponse")
 
-            return DataCommandResponse(
-                PumpCommandType.SetBolus, false,
-                "Error getting response from sending InitiateBolusResponse: null",
-                null
-            )
+            if (!bolusRequestResponse.wasBolusInitiated()) {
+                aapsLogger.error(TAG, "InitiateBolusResponse status was not ok, bolus was not started: status: ${bolusRequestResponse.statusType.name}." )
+                bolusId = 0
+                tandemPumpStatus.activeBolusData = null
+
+                return DataCommandResponse(
+                    PumpCommandType.SetBolus, false,
+                    "InitiateBolusResponse status was not ok, bolus was not started: status: ${bolusRequestResponse.statusType.name}.",
+                    null
+                )
+            }
+            initiated = true
         }
-
-        aapsLogger.debug(TAG, "BolusRequest: $bolusRequest and response: $bolusRequestResponse")
 
         sendBolusEvent(bolusEvent = TandemBolusEvent.Preparing,
                        fullAmount = detailedBolusInfo.insulin)
 
+        pollBolusUntilDone(startedBolusId, detailedBolusInfo.insulin, deadline)
 
-        if (!bolusRequestResponse.wasBolusInitiated()) {
-            aapsLogger.error(TAG, "InitiateBolusResponse status was not ok, bolus was not started: status: ${bolusRequestResponse.statusType.name}." )
+        val result = settleBolus(startedBolusId, bolusAmount, detailedBolusInfo.insulin, initiated, deadline)
+        bolusId = 0
+        return result
+    }
 
-            return DataCommandResponse(
-                PumpCommandType.SetBolus, false,
-                "InitiateBolusResponse status was not ok, bolus was not started: status: ${bolusRequestResponse.statusType.name}.",
-                null
-            )
-        }
 
-        var finished = false
-        var bolusStatusResponse: CurrentBolusStatusResponse?
-        val bolusStartTime: Long = System.currentTimeMillis()
+    /**
+     * Polls `CurrentBolusStatusRequest` until the pump reports our bolus as done. It also returns when the pump
+     * does not answer for [NO_ANSWER_LIMIT_MS], when the bolus did not start within [NOT_STARTED_LIMIT_MS], or
+     * at the deadline. The caller then asks the pump with `settleBolus` what was given.
+     */
+    private fun pollBolusUntilDone(startedBolusId: Int, fullAmount: Double, deadline: Long) {
+
+        val pollStartTime: Long = System.currentTimeMillis()
+        var lastAnswerTime = pollStartTime
+        var lastStartCheckTime = pollStartTime
         var deliveryStartTime: Long? = null
         var startedRequesting = false
-        var startedDelivering = false
+        var bolusSeen = false
 
-        val maxBolus = detailedBolusInfo.insulin - 0.01
+        val maxBolus = fullAmount - 0.01
 
-        while (!finished) {
+        while (true) {
 
             Thread.sleep(500)
 
-            bolusStatusResponse = getCommunicationManager()
+            val now = System.currentTimeMillis()
+
+            if (now > deadline) {
+                aapsLogger.warn(TAG, "Bolus $startedBolusId: not done at the deadline, stop polling.")
+                return
+            }
+
+            val bolusStatusResponse = getCommunicationManager()
                 ?.sendCommand(CurrentBolusStatusRequest()) as CurrentBolusStatusResponse?
 
             if (bolusStatusResponse==null) {
                 aapsLogger.warn(TAG, "No response for CurrentBolusStatusResponse")
-                val elapsedSeconds = (System.currentTimeMillis() - bolusStartTime) / 1000
-                if (elapsedSeconds >= 30) {
-                    return DataCommandResponse(
-                        PumpCommandType.SetBolus, false,
-                        "Never received BolusStatusResponse",
-                        null
-                    )
+                if (now - lastAnswerTime >= NO_ANSWER_LIMIT_MS) {
+                    aapsLogger.warn(TAG, "Bolus $startedBolusId: no answer for ${NO_ANSWER_LIMIT_MS / 1000} s, stop polling.")
+                    return
                 }
-            } else {
-
-                aapsLogger.warn(TAG, "Bolus Status Response:  ${bolusStatusResponse.status}")
-
-                if (bolusStatusResponse.status== CurrentBolusStatusResponse.CurrentBolusStatus.ALREADY_DELIVERED_OR_INVALID) {
-                    if (startedDelivering && deliveryStartTime != null) {
-                        aapsLogger.error(TAG, "Bolus delivered: " + getJsonStringFromObject(bolusStatusResponse))
-                        finished = true
-                        val deliveryTimeSec = ((System.currentTimeMillis() - deliveryStartTime) / 1000).toInt()
-                        val totalTimeSec = ((System.currentTimeMillis() - bolusStartTime) / 1000).toInt()
-                        aapsLogger.error(TAG, "Bolus: amount=${detailedBolusInfo.insulin}, bolusId=$bolusId, deliveryTimeSec=${deliveryTimeSec} totalTimeSec=${totalTimeSec}")
-                        bolusId = 0
-                        sendBolusEvent(bolusEvent = TandemBolusEvent.DeliveryDone)
-                    } else {
-                        val elapsedSeconds = (System.currentTimeMillis() - bolusStartTime) / 1000
-                        if (elapsedSeconds >= 30) {
-                            return DataCommandResponse(
-                                PumpCommandType.SetBolus, false,
-                                "Never received BolusStatusResponse",
-                                null
-                            )
-                        }
-                    }
-                } else {
-                    //aapsLogger.error(TAG, "Bolus status: ${bolusStatusResponse.status.name}")
-                    if (bolusStatusResponse.status == CurrentBolusStatusResponse.CurrentBolusStatus.REQUESTING) {
-                        if (!startedRequesting) {
-                            startedRequesting = true
-                            sendBolusEvent(bolusEvent = TandemBolusEvent.Requesting)
-                        }
-
-                    } else if (bolusStatusResponse.status == CurrentBolusStatusResponse.CurrentBolusStatus.DELIVERING) {
-
-                        if (!startedDelivering) {
-                            bolusProgressData.enableStopDelivery(enabled = true)
-                            startedDelivering = true
-                        }
-
-                        if (deliveryStartTime==null) {
-                            deliveryStartTime = System.currentTimeMillis()
-                            aapsLogger.error(TAG, "Bolus status: ${bolusStatusResponse.status.name}")
-                        } else {
-                            val bolusTimeSec = ((System.currentTimeMillis() - deliveryStartTime)/1000).toInt()
-                            val avgRateUnder10u = 28.745858684009523
-                            val avgRateOver10u = 11.200233479381131
-                            val rateForBolus = when {
-                                detailedBolusInfo.insulin >= 10 -> avgRateOver10u
-                                else -> avgRateUnder10u
-                            }
-
-                            val bolusAmount = (bolusTimeSec / rateForBolus)
-
-                            if (bolusAmount > maxBolus) {
-                                aapsLogger.error(TAG, "Bolus Delivering: Max $maxBolus U")
-                                sendBolusEvent(bolusEvent = TandemBolusEvent.Delivering, amountBolus = maxBolus, fullAmount = detailedBolusInfo.insulin)
-                            } else {
-                                aapsLogger.error(TAG, "Bolus Delivering: $bolusAmount U")
-                                sendBolusEvent(bolusEvent = TandemBolusEvent.Delivering, amountBolus = bolusAmount, fullAmount = detailedBolusInfo.insulin)
-                            }
-                        }
-                    } else {
-                        aapsLogger.error(TAG, "Bolus status unknown: ${bolusStatusResponse.status.name}")
-                    }
-                }
+                continue
             }
 
+            lastAnswerTime = now
+
+            aapsLogger.warn(TAG, "Bolus Status Response:  ${bolusStatusResponse.status}")
+
+            when (bolusStatusResponse.status) {
+                CurrentBolusStatusResponse.CurrentBolusStatus.ALREADY_DELIVERED_OR_INVALID -> {
+                    if (bolusSeen) {
+                        val totalTimeSec = ((now - pollStartTime) / 1000).toInt()
+                        aapsLogger.error(TAG, "Bolus delivered: amount=$fullAmount, bolusId=$startedBolusId, totalTimeSec=$totalTimeSec")
+                        return
+                    }
+
+                    // The pump may not have started our bolus yet, or it went from REQUESTING to done between
+                    // two polls. The last bolus tells which (every 2 s, not on each poll).
+                    if (now - lastStartCheckTime >= START_CHECK_INTERVAL_MS) {
+                        lastStartCheckTime = now
+                        val lastBolus = getBolus()
+                        if (lastBolus.isSuccess && lastBolus.value?.bolusId == startedBolusId.toLong()) {
+                            aapsLogger.info(TAG, "Bolus $startedBolusId: done, DELIVERING was not seen.")
+                            return
+                        }
+                    }
+
+                    if (now - pollStartTime >= NOT_STARTED_LIMIT_MS) {
+                        aapsLogger.warn(TAG, "Bolus $startedBolusId: not seen running in ${NOT_STARTED_LIMIT_MS / 1000} s, stop polling.")
+                        return
+                    }
+                }
+
+                CurrentBolusStatusResponse.CurrentBolusStatus.REQUESTING -> {
+                    bolusSeen = true
+                    if (!startedRequesting) {
+                        startedRequesting = true
+                        sendBolusEvent(bolusEvent = TandemBolusEvent.Requesting)
+                    }
+                }
+
+                CurrentBolusStatusResponse.CurrentBolusStatus.DELIVERING -> {
+                    bolusSeen = true
+
+                    if (deliveryStartTime==null) {
+                        bolusProgressData.enableStopDelivery(enabled = true)
+                        deliveryStartTime = now
+                        aapsLogger.error(TAG, "Bolus status: ${bolusStatusResponse.status.name}")
+                    } else {
+                        val bolusTimeSec = ((now - deliveryStartTime) / 1000).toInt()
+                        val avgRateUnder10u = 28.745858684009523
+                        val avgRateOver10u = 11.200233479381131
+                        val rateForBolus = when {
+                            fullAmount >= 10 -> avgRateOver10u
+                            else -> avgRateUnder10u
+                        }
+
+                        val bolusAmount = (bolusTimeSec / rateForBolus)
+
+                        if (bolusAmount > maxBolus) {
+                            aapsLogger.error(TAG, "Bolus Delivering: Max $maxBolus U")
+                            sendBolusEvent(bolusEvent = TandemBolusEvent.Delivering, amountBolus = maxBolus, fullAmount = fullAmount)
+                        } else {
+                            aapsLogger.error(TAG, "Bolus Delivering: $bolusAmount U")
+                            sendBolusEvent(bolusEvent = TandemBolusEvent.Delivering, amountBolus = bolusAmount, fullAmount = fullAmount)
+                        }
+                    }
+                }
+
+                else -> {
+                    aapsLogger.error(TAG, "Bolus status unknown: ${bolusStatusResponse.status.name}")
+                }
+            }
+        }
+    }
+
+
+    /**
+     * Asks the pump what happened to our bolus, after the poll ended in any way.
+     *
+     * 1. If the bolus still runs, poll again.
+     * 2. Read the last bolus (`LastBolusStatusV2Request`) up to [LAST_BOLUS_READS] times. Our bolus id there
+     *    gives the real amount.
+     * 3. If the pump answered and the bolus was never started, it is not given. In every other case it is
+     *    counted with the full amount, so no second bolus is given on top of it. The user is told, and the
+     *    history read corrects the amount later (its record has the same pump id).
+     */
+    private fun settleBolus(startedBolusId: Int,
+                            requested: Double,
+                            fullAmount: Double,
+                            initiated: Boolean,
+                            deadline: Long): DataCommandResponse<BolusData?> {
+
+        val current = getCommunicationManager()
+            ?.sendCommand(CurrentBolusStatusRequest()) as CurrentBolusStatusResponse?
+
+        var pumpAnswered = current != null
+
+        if (current != null &&
+            current.bolusId == startedBolusId &&
+            current.status != CurrentBolusStatusResponse.CurrentBolusStatus.ALREADY_DELIVERED_OR_INVALID) {
+            aapsLogger.info(TAG, "Bolus $startedBolusId still runs (${current.status}), poll again.")
+            pollBolusUntilDone(startedBolusId, fullAmount, deadline)
         }
 
-        // when CurrentBolusStatusResponse comes back as delivered, we don't have
-        // any bolus details, so we just read the latest bolus which just occurred
-        val bolusDataCommandResponse = getBolus()
+        for (read in 1..LAST_BOLUS_READS) {
+            val lastBolus = getBolus()
 
-        if (bolusDataCommandResponse.isSuccess) {
-            this.tandemPumpStatus.tandemLastBolus = bolusDataCommandResponse.value
-        } else {
-            aapsLogger.error(TAG, "Couldn't get latest bolus, after bolus was delivered")
+            if (lastBolus.isSuccess) {
+                pumpAnswered = true
+                if (lastBolus.value?.bolusId == startedBolusId.toLong()) {
+                    this.tandemPumpStatus.tandemLastBolus = lastBolus.value
+                    sendBolusEvent(bolusEvent = TandemBolusEvent.DeliveryDone)
+                    return lastBolus
+                }
+                aapsLogger.warn(TAG, "Bolus $startedBolusId: the last bolus on the pump is ${lastBolus.value?.bolusId} (read $read of $LAST_BOLUS_READS)")
+            } else {
+                aapsLogger.warn(TAG, "Bolus $startedBolusId: the last bolus could not be read (read $read of $LAST_BOLUS_READS)")
+            }
+
+            if (read < LAST_BOLUS_READS) {
+                Thread.sleep(LAST_BOLUS_READ_INTERVAL_MS)
+            }
         }
 
-        return bolusDataCommandResponse
+        if (!initiated && pumpAnswered) {
+            aapsLogger.error(TAG, "Bolus $startedBolusId was not started: the pump answers and does not have it.")
+            tandemPumpStatus.activeBolusData = null
+            return DataCommandResponse(
+                PumpCommandType.SetBolus, false,
+                "Bolus was not started (InitiateBolusResponse was lost and the pump does not have the bolus).",
+                null
+            )
+        }
+
+        aapsLogger.error(TAG, "Bolus $startedBolusId could not be confirmed (initiated=$initiated, pumpAnswered=$pumpAnswered). Counted as given: $requested U.")
+        tandemPumpUtil.sendNotification(TandemNotificationType.TandemBolusNotConfirmed)
+        sendBolusEvent(bolusEvent = TandemBolusEvent.DeliveryDone)
+
+        return DataCommandResponse(
+            PumpCommandType.SetBolus, true, null,
+            BolusData(amountImmediateRequested = requested,
+                      amountImmediateDelivered = requested,
+                      fullyDelivered = true,
+                      bolusId = startedBolusId.toLong())
+        )
     }
 
 
@@ -1527,9 +1630,9 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                     TandemCommandType.CurrentBattery -> CurrentBatteryV1Request()
                 }
             }
-            TandemPumpApiVersion.Unknown            -> {
-                throw Exception("Unidentified version: ${this.tandemPumpStatus.tandemPumpFirmware} - ${tandemPumpStatus.apiVersionResponse?.apiVersion}")
-            }
+            // TandemPumpApiVersion.Unknown            -> {
+            //     throw Exception("Unidentified version: ${this.tandemPumpStatus.tandemPumpFirmware} - ${tandemPumpStatus.apiVersionResponse?.apiVersion}")
+            // }
             else                                    -> {
                 when (command) {
                     TandemCommandType.ControlIQInfo  -> ControlIQInfoV2Request()

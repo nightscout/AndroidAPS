@@ -57,5 +57,4 @@ dependencies {
     implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.io.github.vanpra.compose.dialogs.datetime)
 
-
 }

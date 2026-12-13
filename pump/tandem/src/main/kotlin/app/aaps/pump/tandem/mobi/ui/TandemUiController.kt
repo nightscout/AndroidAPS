@@ -124,15 +124,12 @@ class TandemUiController(
         when(refreshData) {
             RefreshData.SEMAPHORE_HISTORY       -> {
                 tandemPumpStatus.semaphoreHistory = false
-                tandemPumpStatus.semaphoreNeedsRefresh = true
             }
             RefreshData.SEMAPHORE_EVENTS        -> {
                 tandemPumpStatus.semaphoreEvents = false
-                tandemPumpStatus.semaphoreNeedsRefresh = true
             }
             RefreshData.SEMAPHORE_NOTIFICATIONS -> {
                 tandemPumpStatus.semaphoreNotifications = false
-                tandemPumpStatus.semaphoreNeedsRefresh = true
             }
             RefreshData.PUMP_STATE_CHANGED,
             RefreshData.PUMP_SITE_CHANGED,
@@ -163,6 +160,9 @@ class TandemUiController(
             RefreshData.START_DATA       -> {
                 aapsLogger.debug(TAG, "UI workflow latch: preventQueueExecution = true (Data screen started)")
                 tandemPumpStatus.preventQueueExecution = true
+            }
+            else ->  {
+                // we are using RefreshData also for QE (ALARM case for now), because we need to use same mechanism for data refresh
             }
         }
     }

@@ -152,24 +152,18 @@ class TandemPumpStatus(val rxBus: RxBus,
     var semaphoreNotifications: Boolean = false
         set(value) {
             field = value
-            semaphoreInfo = SemaphoreInfoDto(value, semaphoreEvents, semaphoreHistory, semaphoreNeedsRefresh)
+            semaphoreInfo = SemaphoreInfoDto(value, semaphoreEvents, semaphoreHistory)
         }
     var semaphoreEvents = false
         set(value) {
             field = value
-            semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications, value, semaphoreHistory, semaphoreNeedsRefresh)
+            semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications, value, semaphoreHistory)
         }
     var semaphoreHistory = false
         set(value) {
             field = value
-            semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications, semaphoreEvents, value, semaphoreNeedsRefresh)
+            semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications, semaphoreEvents, value)
         }
-    var semaphoreNeedsRefresh = false
-        set(value) {
-            field = value
-            semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications, semaphoreEvents, semaphoreHistory, value)
-        }
-
 
 
     fun initSettings() {
@@ -214,11 +208,6 @@ class TandemPumpStatus(val rxBus: RxBus,
         semaphoreNotifications = false
         semaphoreEvents = false
         semaphoreHistory = false
-        semaphoreNeedsRefresh = false
-        semaphoreInfo = SemaphoreInfoDto(semaphoreNotifications = false,
-                                         semaphoreEvents = false,
-                                         semaphoreHistory = false,
-                                         semaphoreNeedsRefresh = false)
     }
 
 

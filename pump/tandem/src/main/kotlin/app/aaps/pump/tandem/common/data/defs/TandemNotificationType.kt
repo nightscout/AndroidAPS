@@ -12,7 +12,8 @@ enum class TandemNotificationType(override var notificationType: NotificationId,
                                   override val notificationUrgency: NotificationLevel,
                                   override val validMinutes: Int? = null) : NotificationTypeInterface {
 
-    InvalidPairingCodeReconfigure(resourceId = R.string.tandem_notification_wrong_pairing_code,
+    InvalidPairingCodeReconfigure(notificationType = NotificationId.TANDEM_PAIRING_CODE_ISSUE,
+                                  resourceId = R.string.tandem_notification_wrong_pairing_code,
                                   notificationUrgency = NotificationLevel.URGENT),
 
     SiteReminder(notificationType = NotificationId.TANDEM_SITE_REMINDER,
@@ -39,13 +40,47 @@ enum class TandemNotificationType(override var notificationType: NotificationId,
                               notificationUrgency = NotificationLevel.IMPORTANT,
                               validMinutes = 60),
 
-
     TandemBasalProfileError(notificationType = NotificationId.TANDEM_BASAL_PROFILE_ERROR,
                             resourceId = R.string.tandem_error_profile_only_16_segments,
                             notificationUrgency = NotificationLevel.URGENT,
                             validMinutes = 24*60
-    );
+    ),
 
-    constructor(resourceId: Int, notificationUrgency: NotificationLevel) :
-        this(NotificationId.COMBO_PUMP_ALARM, resourceId, notificationUrgency, -1)
+    TandemBolusNotConfirmed(notificationType = NotificationId.TANDEM_BOLUS_NOT_CONFIRMED,
+                            resourceId = R.string.tandem_notification_bolus_not_confirmed,
+                            notificationUrgency = NotificationLevel.URGENT,
+                            validMinutes = 60),
+
+    TandemPumpAlarmOcclusion(notificationType = NotificationId.TANDEM_PUMP_ALARM_OCCLUSION,
+                              resourceId =  R.string.tandem_pump_alarm_occlusion,
+                              notificationUrgency = NotificationLevel.URGENT),
+
+    TandemPumpAlarmNoCartridge(notificationType = NotificationId.TANDEM_PUMP_ALARM_CARTRIDGE,
+                              resourceId =  R.string.tandem_pump_alarm_no_cartridge,
+                              notificationUrgency = NotificationLevel.URGENT),
+
+    TandemPumpAlarmEmptyCartridge(notificationType = NotificationId.TANDEM_PUMP_ALARM_CARTRIDGE,
+                               resourceId =  R.string.tandem_pump_alarm_empty_cartridge,
+                               notificationUrgency = NotificationLevel.URGENT),
+
+    TandemPumpAlarmLowPower(notificationType = NotificationId.TANDEM_PUMP_ALARM_LOW_BATTERY,
+                              resourceId =  R.string.tandem_pump_alarm_low_power,
+                              notificationUrgency = NotificationLevel.URGENT),
+
+    TandemPumpAlarmCartridgeIssue(notificationType = NotificationId.TANDEM_PUMP_ALARM_CARTRIDGE,
+                              resourceId =  R.string.tandem_pump_alarm_cartridge_issue,
+                              notificationUrgency = NotificationLevel.URGENT),
+
+    TandemPumpAlarmEnvironmentIssue(notificationType = NotificationId.TANDEM_PUMP_ALARM_ENV_ISSUE,
+                                  resourceId =  R.string.tandem_pump_alarm_environment_issue,
+                                  notificationUrgency = NotificationLevel.URGENT),
+
+    TandemPumpAlarmInsulinDeliveryOff(notificationType = NotificationId.TANDEM_PUMP_ALARM_DELIVERY_OFF,
+                                  resourceId =  R.string.tandem_pump_alarm_delivery_off,
+                                  notificationUrgency = NotificationLevel.URGENT),
+
+    ;
+
+    // constructor(resourceId: Int, notificationUrgency: NotificationLevel) :
+    //     this(NotificationId.TANDEM_PUMP_ALARM, resourceId, notificationUrgency, -1)
 }

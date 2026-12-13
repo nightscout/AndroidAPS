@@ -60,6 +60,7 @@ import app.aaps.pump.common.driver.refresh.PumpDataRefreshCapable
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshType
 import app.aaps.pump.common.events.EventPumpForceDisconnect
 import app.aaps.pump.common.events.EventPumpConnectionParametersChanged
+import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.mobi.driver.TandemMobiPumpDriverConfiguration
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
@@ -117,6 +118,17 @@ import kotlin.math.roundToInt
  * @author Andy Rozman (andy.rozman@gmail.com)
  */
 
+/**
+ * What a read of the temp basal found. [Unknown] is a read with no answer (or an error): the pump may or may not run a
+ * temp basal, so it must never be taken as [NotRunning].
+ */
+private sealed interface TbrReadResult {
+
+    data class Running(val tbr: TempBasalPair) : TbrReadResult
+    data object NotRunning : TbrReadResult
+    data object Unknown : TbrReadResult
+}
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
 @MetroIntKey(1140)
@@ -144,6 +156,7 @@ class TandemMobiPumpPlugin(
     val tandemUiController: TandemUiController,
     val resourceHelper: ResourceHelper,
     var blePreCheck: BlePreCheck,
+    val tandemNotificationsProcessor: TandemNotificationsProcessor,
     pumpEnactResultProvider: () -> PumpEnactResult,
     bolusProgressData: BolusProgressData,
     notificationManager: NotificationManager
@@ -278,7 +291,13 @@ class TandemMobiPumpPlugin(
 
         rxBus.toFlow(EventPumpForceDisconnect::class)
             .collectResilient(coroutineScope, aapsLogger, TAG, start = CoroutineStart.UNDISPATCHED)
-            { tandemService!!.disconnectFromPump() }
+            {
+                // Sent only when the pump is removed: the next pump must start with a full first read.
+                firstRun = true
+                isDriverInitialized = false
+                pumpStatus.clearTbr()
+                tandemService?.disconnectFromPump() ?: aapsLogger.warn(TAG, "EventPumpForceDisconnect: no service bound")
+            }
 
         rxBus.toFlow(EventHandleQualifyingEvent::class)
             .collectResilient(coroutineScope, aapsLogger, TAG, start = CoroutineStart.UNDISPATCHED)
@@ -352,6 +371,7 @@ class TandemMobiPumpPlugin(
 
         var statusChanged = false
         val currentTime = System.currentTimeMillis() - 5000
+        val pumpAlarms = refreshEvent.refreshEvents.contains(RefreshData.PUMP_ALARMS)
 
         if (refreshEvent.refreshEvents.contains(RefreshData.PUMP_STATE_CHANGED)) {
             scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.PumpStatus, currentTime)
@@ -366,19 +386,28 @@ class TandemMobiPumpPlugin(
             statusChanged = true
         }
 
+        if (pumpAlarms) {
+            scheduleNextRefreshWithSpecifiedTime(PumpDataRefreshType.Custom_3, currentTime)
+            statusChanged = true
+        }
+
         if (statusChanged) {
             if (!commandQueue.statusInQueue()) {
-                commandQueue.readStatus("Status Refresh (UI)")
+                val source = if (pumpAlarms) "Alarms" else "UI"
+                commandQueue.readStatus("Status Refresh ($source)")
             }
         }
     }
 
 
-    private fun reconnectAfterDataChange() {
+    private suspend fun reconnectAfterDataChange() {
 
         aapsLogger.info(LTag.PUMP, "Internal pairing completed. Connecting with new credentials.")
 
+        // Before the connect: the queue may read the status as soon as the handshake is done, before
+        // connectWithConnectionData returns, and that read must be the full first one.
         isDriverInitialized = false
+        firstRun = true
 
         val service = tandemService ?: return
         val newConfig = service.prepareConfiguration()
@@ -388,8 +417,10 @@ class TandemMobiPumpPlugin(
             return
         }
 
-        if (service.connectWithConnectionData(newConfig)) {
-            firstRun = true
+        if (service.connectWithConnectionData(newConfig) && !commandQueue.statusInQueue()) {
+            // The driver is ready only after its first status read. After a first pairing AAPS asks for one when
+            // the pump driver changes; after a removal and a new pairing nothing else would ask for it.
+            commandQueue.readStatus("New pump paired")
         }
     }
 
@@ -650,6 +681,11 @@ class TandemMobiPumpPlugin(
     }
 
 
+
+    // Custom Events used By Mobi:
+    //   - Custom_1 - (simple pump status after UI)
+    //   - Custom_2 - Set QuickBolus settings on pump
+    //   - Custom_3 - Read Alarms
     private fun refreshAnyStatusThatNeedsToBeRefreshed(): Boolean {
         val statusRefresh = workWithStatusRefresh(
             PumpDataRefreshAction.GetData, null,
@@ -715,15 +751,25 @@ class TandemMobiPumpPlugin(
                         pumpConnectionManager.getPumpStatus()
                     }
 
+
+
                     PumpDataRefreshType.Custom_2 -> {
                         aapsLogger.error(LTag.PUMP, "Refresh_Custom_2 - Set QuickBolus settings on pump")
 
                         val stringQB = setQuickBolus()
 
+                        // TODO fix this
+
                         tandemPumpUtil.sendNotification(notificationType = TandemNotificationType.TandemPumpSettingsUpdated,
                                                         stringQB)
 
                         resetTime = true
+                    }
+
+
+                    PumpDataRefreshType.Custom_3 -> {
+                        aapsLogger.info(LTag.PUMP, "Refresh_Custom_3 (read Alarms)")
+                        readNotificationsForSemaphoreAndAlarms()
                     }
 
                     PumpDataRefreshType.RemainingInsulin -> {
@@ -769,8 +815,12 @@ class TandemMobiPumpPlugin(
 
             val tbr = readTBR()
 
-            // if current tbr is null
-            if (tbr==null) {
+            if (tbr == TbrReadResult.Unknown) {
+                aapsLogger.error(LTag.PUMP, "TBR could not be read, AAPS keeps what it has.")
+                return
+            }
+
+            if (tbr == TbrReadResult.NotRunning) {
                 aapsLogger.error(LTag.PUMP, "TBR is no longer running.")
 
                 var tbrId : Long? = null
@@ -809,7 +859,7 @@ class TandemMobiPumpPlugin(
         aapsLogger.info(LTag.PUMP, "Refresh_PumpStatus")
         pumpConnectionManager.getPumpStatus()
 
-        readNotificationsForSemaphore()
+        readNotificationsForSemaphoreAndAlarms()
 
         if (readHistory) {
             historyRetriever.downloadHistory()
@@ -817,11 +867,14 @@ class TandemMobiPumpPlugin(
     }
 
 
-    private fun readNotificationsForSemaphore() {
+    private fun readNotificationsForSemaphoreAndAlarms(alarmsOnly: Boolean=false) {
 
-        val commandList = listOf(TandemCustomCommand.GET_ALERTS,
-                                 TandemCustomCommand.GET_ALARMS,
-                                 TandemCustomCommand.GET_MALFUNCTIONS)
+        val commandList = if (alarmsOnly)
+                              listOf(TandemCustomCommand.GET_ALARMS)
+                          else
+                             listOf(TandemCustomCommand.GET_ALARMS,
+                                    TandemCustomCommand.GET_ALERTS,
+                                    TandemCustomCommand.GET_MALFUNCTIONS)
 
         var notificationFound = false
 
@@ -830,14 +883,15 @@ class TandemMobiPumpPlugin(
 
             if (customCommandResponse.isSuccess) {
                 when(val valueOfResponse = customCommandResponse.value) {
-                    is AlertStatusDto -> {
-                        if (valueOfResponse.alerts.isNotEmpty()) {
+                    is AlarmStatusDto -> {
+                        if (valueOfResponse.alarms.isNotEmpty()) {
                             notificationFound = true
+                            tandemNotificationsProcessor.processAlarms(valueOfResponse.alarms)
                             break
                         }
                     }
-                    is AlarmStatusDto -> {
-                        if (valueOfResponse.alarms.isNotEmpty()) {
+                    is AlertStatusDto -> {
+                        if (valueOfResponse.alerts.isNotEmpty()) {
                             notificationFound = true
                             break
                         }
@@ -852,9 +906,8 @@ class TandemMobiPumpPlugin(
             }
         }
 
-        if (pumpStatus.semaphoreNotifications != notificationFound) {
-            pumpStatus.semaphoreNeedsRefresh = false
-            pumpStatus.semaphoreNotifications = notificationFound
+        if (notificationFound && alarmsOnly && !pumpStatus.semaphoreNotifications) {
+            pumpStatus.semaphoreNotifications = true
         }
     }
 
@@ -890,8 +943,8 @@ class TandemMobiPumpPlugin(
         if (pumpStatus.pumpStatusMirror==null || pumpStatus.pumpStatusMirror!!.isTemporaryBasalRunning()) {
             val tbrRun = readTBR()
 
-            if (tbrRun!=null && pumpStatus.currentTempBasalInternal==null) {
-                pumpStatus.currentTempBasalInternal = tbrRun
+            if (tbrRun is TbrReadResult.Running && pumpStatus.currentTempBasalInternal==null) {
+                pumpStatus.currentTempBasalInternal = tbrRun.tbr
             }
         }
 
@@ -915,17 +968,19 @@ class TandemMobiPumpPlugin(
     }
 
 
-    private fun readTBR(): TempBasalPair? {
+    private fun readTBR(): TbrReadResult {
         val temporaryBasalResponse = pumpConnectionManager.getTemporaryBasal()
+        val tbr = temporaryBasalResponse.value
 
-        aapsLogger.info(LTag.PUMP, "TBR readTBR $temporaryBasalResponse")
-
-        return if (temporaryBasalResponse.value!=null) {
-            val tbr = temporaryBasalResponse.value!!
-            tbr
-        } else {
-            null
+        val result = when {
+            !temporaryBasalResponse.isSuccess -> TbrReadResult.Unknown
+            tbr != null                       -> TbrReadResult.Running(tbr)
+            else                              -> TbrReadResult.NotRunning
         }
+
+        aapsLogger.info(LTag.PUMP, "TBR readTBR: $result (${temporaryBasalResponse.errorDescription})")
+
+        return result
     }
 
 
@@ -982,6 +1037,9 @@ class TandemMobiPumpPlugin(
 
     private var bolusDeliveryType = BolusDeliveryType.Idle
 
+    /** True when the user asked to stop the running bolus. Then a bolus not given in full is not an error. */
+    @Volatile private var bolusStopRequested = false
+
     private enum class BolusDeliveryType {
         Idle,  //
         DeliveryPrepared,  //
@@ -997,14 +1055,14 @@ class TandemMobiPumpPlugin(
             val changedItems = mutableListOf<String>()
             val failedToChangeItems = mutableListOf<String>()
 
-            var maxBolus = (pumpStatus.settings!![TandemPumpSettingType.MAX_BOLUS]) as Int
+            // The pump keeps its limits in milliunits, the preferences in whole units. Compare in milliunits: a cut
+            // to whole units would take a pump at 10.5 U for 10 U and never write it again.
+            val maxBolus = (pumpStatus.settings!![TandemPumpSettingType.MAX_BOLUS]) as Int
             val maxBolusRequired = tandemPumpUtil.getIntPreferenceOrDefault(TandemIntPreferenceKey.MaxBolus)
 
-            maxBolus /= 1000
+            aapsLogger.debug(TAG, "Current Max Bolus: ${InsulinUnit.from1000To1(maxBolus.toLong())}, Required: $maxBolusRequired")
 
-            aapsLogger.debug(TAG, "Current Max Bolus: ${maxBolus}, Required: $maxBolusRequired")
-
-            if (maxBolus != maxBolusRequired) {
+            if (maxBolus != maxBolusRequired * 1000) {
                 val executeCustomCommand = pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_MAX_BOLUS, maxBolusRequired)
                 if (executeCustomCommand.isSuccess) {
                     changedItems.add("Max Bolus")
@@ -1013,18 +1071,13 @@ class TandemMobiPumpPlugin(
                 }
             }
 
-            // note: TandemPumpSettingType stores as milliunits (long)
+            // milliunits (long) on the pump, whole units (int) in the preferences
             val maxBasal = (pumpStatus.settings!![TandemPumpSettingType.BASAL_LIMIT]) as Long
-            // convert milliunits (1000) -> units (1), truncate to int
-            val maxBasalInt = InsulinUnit.from1000To1(maxBasal).toInt()
-
-            // note: TandemIntPreferenceKey stores as units (int)
             val maxBasalRequired = tandemPumpUtil.getIntPreferenceOrDefault(TandemIntPreferenceKey.MaxBasal)
 
+            aapsLogger.debug(TAG, "Current Max Basal: ${InsulinUnit.from1000To1(maxBasal)}, Required: $maxBasalRequired")
 
-            aapsLogger.debug(TAG, "Current Max Basal: ${maxBasalInt}, Required: $maxBasalRequired")
-
-            if (maxBasalInt != maxBasalRequired) {
+            if (maxBasal != maxBasalRequired * 1000L) {
                 val executeCustomCommand = pumpConnectionManager.executeCustomCommand(TandemCustomCommand.SET_MAX_BASAL, maxBasalRequired)
                 if (executeCustomCommand.isSuccess) {
                     changedItems.add("Max Basal")
@@ -1174,6 +1227,9 @@ class TandemMobiPumpPlugin(
             aapsLogger.error(TAG, "Bolus initiation: $detailedBolusInfo")
 
             bolusDeliveryType = BolusDeliveryType.DeliveryPrepared
+            bolusStopRequested = false
+
+            val requestedInsulin = detailedBolusInfo.insulin
 
             val commandResponse = pumpConnectionManager.deliverBolus(detailedBolusInfo)
 
@@ -1229,10 +1285,21 @@ class TandemMobiPumpPlugin(
 
                 bolusDeliveryType = BolusDeliveryType.Idle
 
-                pumpEnactResultProvider().success(true) //
-                    .enacted(true) //
-                    .bolusDelivered(detailedBolusInfo.insulin)
+                // A bolus the pump stopped (an occlusion, for example) is stored with what was given, but must
+                // come back as not given, so the user is told. A stop by the user is not an error.
+                if (!bolusData.fullyDelivered && !bolusStopRequested) {
+                    aapsLogger.error(TAG, "Bolus stopped by the pump: ${detailedBolusInfo.insulin} U of $requestedInsulin U given")
+                    pumpEnactResultProvider().success(false) //
+                        .enacted(true) //
+                        .bolusDelivered(detailedBolusInfo.insulin)
+                        .comment(rh.gs(TextRef.AndroidRes(R.string.tandem_bolus_stopped_by_pump), detailedBolusInfo.insulin, requestedInsulin))
+                } else {
+                    pumpEnactResultProvider().success(true) //
+                        .enacted(true) //
+                        .bolusDelivered(detailedBolusInfo.insulin)
+                }
             } else {
+                bolusDeliveryType = BolusDeliveryType.Idle
                 pumpEnactResultProvider() //
                     .success(false) //
                     .enacted(false) //
@@ -1249,6 +1316,7 @@ class TandemMobiPumpPlugin(
             bolusDeliveryType==BolusDeliveryType.DeliveryPrepared) {
 
             bolusDeliveryType = BolusDeliveryType.CancelDelivery // we don't want to come here twice
+            bolusStopRequested = true
 
             aapsLogger.info(TAG, "Cancelling Bolus")
             val cancelBolusResponse = pumpConnectionManager.cancelBolus(BolusData())
@@ -1279,7 +1347,14 @@ class TandemMobiPumpPlugin(
         aapsLogger.info(LTag.PUMP, "TBR setTempBasalPercent: rate: $percent %, duration=$durationInMinutes [enforce=$enforceNew,tbrType=${tbrType.name}]"  )
 
         // read current TBR
-        val tbrCurrent = readTBR()  // if null is returned no TBR running
+        val tbrRead = readTBR()
+        if (tbrRead == TbrReadResult.Unknown) {
+            // A running TBR would have to be cancelled first, so a new one must not be sent blind.
+            aapsLogger.error(logPrefix + "setTempBasalPercent - TBR could not be read. Not setting a new one.")
+            return pumpEnactResultProvider().success(false).enacted(false)
+                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_tbr_could_not_be_delivered)))
+        }
+        val tbrCurrent = (tbrRead as? TbrReadResult.Running)?.tbr  // null: no TBR running
         if (tbrCurrent != null) {
             aapsLogger.info(LTag.PUMP, "TBR Current Basal: $tbrCurrent")
         }
@@ -1363,9 +1438,16 @@ class TandemMobiPumpPlugin(
 
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult {
         aapsLogger.info(TAG, "TBR cancelTempBasal - started")
-        val tbrCurrent = readTBR()
+        val tbrRead = readTBR()
 
-        if (tbrCurrent==null) {
+        if (tbrRead == TbrReadResult.Unknown) {
+            // The pump may still run the TBR: AAPS must keep it, and the cancel fails.
+            aapsLogger.info(TAG, "cancelTempBasal - TBR could not be read, cancel failed.")
+            return pumpEnactResultProvider().success(false).enacted(false) //
+                .comment(rh.gs(TextRef.AndroidRes(Rc.string.pump_cmd_err_cant_cancel_tbr)))
+        }
+
+        if (tbrRead == TbrReadResult.NotRunning) {
             aapsLogger.info(TAG, "cancelTempBasal - TBR is not running exiting.")
             pumpStatus.clearTbr()
             return pumpEnactResultProvider().success(true).enacted(false)
@@ -1431,7 +1513,7 @@ class TandemMobiPumpPlugin(
         aapsLogger.info(LTag.PUMP, logPrefix + "Basal Profile was set: " + resultCommandResponse)
 
         return if (resultCommandResponse.isSuccess) {
-            pumpStatus.basalsByHour = ProfileUtil.getArrayOfHourlyBasals(profile)
+            pumpConnectionManager.getBasalProfile()
             pumpEnactResultProvider()
                 .success(true).enacted(true)
         } else {

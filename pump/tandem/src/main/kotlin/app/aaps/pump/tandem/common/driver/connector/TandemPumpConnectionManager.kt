@@ -211,7 +211,6 @@ class TandemPumpConnectionManager(
 
     private fun setNotificationSemaphore() {
         tandemPumpStatus.semaphoreNotifications = true
-        tandemPumpStatus.semaphoreNeedsRefresh = true
     }
 
 

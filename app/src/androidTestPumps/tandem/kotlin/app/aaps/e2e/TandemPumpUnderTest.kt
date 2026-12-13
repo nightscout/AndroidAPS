@@ -16,6 +16,7 @@ import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
 import app.aaps.pump.tandem.di.TandemAccessors
 import app.aaps.pump.tandem.emulator.TandemEmulatorTransport
 import app.aaps.pump.tandem.emulator.TandemPumpEmulator
+import app.aaps.pump.tandem.emulator.TandemPumpState
 import app.aaps.pump.tandem.mobi.TandemMobiPumpPlugin
 import app.aaps.pump.tandem.mobi.ui.wizard.TandemMobiConnectionWizardViewModel
 import java.util.concurrent.CountDownLatch
@@ -45,6 +46,9 @@ class TandemPumpUnderTest : PumpUnderTest {
         get() = checkNotNull(accessors.tandemLinkFactory as? EmulatorTandemLinkFactory) { "The Tandem emulator is not active" }.transport
 
     override fun control(): PumpEmulatorControl = transport
+
+    /** What the emulated pump holds, for a Tandem test that sets or checks a value the shared control has not. */
+    val pumpState: TandemPumpState get() = transport.pumpState
 
     /** The driver talks to the pump through its service, which Android binds a moment after the plugin start. */
     override fun awaitStarted(scenario: PumpScenario) {
@@ -112,6 +116,7 @@ class TandemPumpUnderTest : PumpUnderTest {
 
         /** The first connect reads the settings, the profile and up to 1000 history records. */
         const val PAIR_TIMEOUT = 120_000L
-        const val UNPAIR_TIMEOUT = 10_000L
+        /** The removal first tries to cancel the temp basal through the queue, which waits for the link. */
+        const val UNPAIR_TIMEOUT = 60_000L
     }
 }

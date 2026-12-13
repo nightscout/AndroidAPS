@@ -9,5 +9,6 @@ enum class RefreshData {
     PUMP_STATE_CHANGED,
     REMINDER_CHANGED,
     START_ACTIONS,
-    START_DATA
+    START_DATA,
+    PUMP_ALARMS  // used by QE (Custom_3)
 }

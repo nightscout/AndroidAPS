@@ -140,6 +140,12 @@ abstract class AbstractDanaEmulatorUiTest {
                 commandQueue.withHold("dana ui: test end", VIRTUAL_PUMP_HOLD) {
                     pluginStore.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
                         ?.setPluginEnabledAwaiting(PluginType.PUMP, true)
+                    // TODO (Dana owner): turning Virtual Pump on does not make it the active pump. Without the line
+                    //  below `activePump` of this graph stays the stopped Dana driver, and the status read Virtual Pump
+                    //  queues 6 s after its start ("Pump driver changed") can run on that driver during the next test.
+                    //  `PumpScenario.stopDriver` has this fix (found with the Tandem tests, 2026-12-13). Not tested here.
+                    //  To use it, add `import kotlinx.coroutines.joinAll`.
+                    // pluginStore.verifySelectionInCategories().joinAll()
                 }
             }
         }

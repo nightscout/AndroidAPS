@@ -14,11 +14,13 @@ import app.aaps.pump.tandem.common.comm.link.TandemLink
 import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
 import app.aaps.pump.tandem.common.comm.link.TandemLinkListener
 import app.aaps.pump.tandem.common.comm.ui.TandemUiStateWriter
+import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.tandemDataStore
 import app.aaps.pump.tandem.common.events.EventHandleQualifyingEvent
+import app.aaps.pump.tandem.common.events.EventRefreshPumpData
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
@@ -448,7 +450,14 @@ class TandemPumpCommunicationManager(
 
     override fun onQualifyingEvents(events: Set<QualifyingEvent>) {
         aapsLogger.info(TAG, "QE: onReceiveQualifyingEvent: %s (creating AAPS event)", events)
+        // we store all qualifying events
         rxBus.send(EventHandleQualifyingEvent(events = events, dateTime = System.currentTimeMillis()))
+
+        // if we receive ALARM we handle it immediately, so that it can be displayed in AAPS. QE are still somewhat unreliable, so if
+        // this is not picked up by QE it will be determined on 5 minute status read (fallback)
+        if (events.contains(QualifyingEvent.ALARM)) {
+            rxBus.send(EventRefreshPumpData(refreshEvents = listOf(RefreshData.PUMP_ALARMS)))
+        }
     }
 
 

@@ -8,8 +8,6 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.os.ParcelUuid
 import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.Stable
@@ -22,8 +20,8 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.common.events.EventPumpForceDisconnect
 import app.aaps.pump.tandem.common.comm.maint.TandemPairingManager
+import app.aaps.pump.tandem.common.comm.maint.TandemPumpRemoval
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.events.EventTandemPairingStatus
 import app.aaps.pump.tandem.common.events.PairingError
@@ -70,6 +68,7 @@ class TandemMobiConnectionWizardViewModel(
     private val tandemPumpStatus: TandemPumpStatus,
     private val pumpSync: PumpSync,
     private val pumpX2L: PumpX2L,
+    private val tandemPumpRemoval: TandemPumpRemoval,
     private val context: Context
 ) : ViewModel() {
 
@@ -354,14 +353,6 @@ class TandemMobiConnectionWizardViewModel(
         )}
     }
 
-    fun startRePairing() {
-        aapsLogger.info(LTag.PUMP, "Starting re-pairing flow")
-        pairingManager?.clearPairingData()
-        _state.update {
-            TandemMobiWizardState(isRePairing = true)
-        }
-    }
-
     /**
      * Check if there's already a paired pump
      */
@@ -458,30 +449,12 @@ class TandemMobiConnectionWizardViewModel(
 
 
     /**
-     * Full teardown of any previously-paired pump: disconnect the live BLE session,
-     * remove the Android-level BT bond, and clear AAPS / pumpx2 pairing state.
+     * Full removal of the paired pump, also when it cannot be reached: see [TandemPumpRemoval].
      * Shared between the "remove existing pump" flow and the EXTRA_IS_RE_PAIRING entry.
      */
     fun tearDownExistingPump(onDone: () -> Unit) {
         aapsLogger.info(LTag.PUMP, "Tearing down existing pump session")
-
-        // Capture the address BEFORE clearAllPairingData wipes it.
-        val oldAddress = preferences.get(TandemStringPreferenceKey.PumpAddress)
-
-        // Ask the service to disconnect first. This routes through
-        // TandemPumpConnector.disconnectFromPump → TandemCommunicationManager.disconnect
-        // → TandemPumpUtil.forceResetBluetoothHandler (neutralize + cancel + stop + null singleton),
-        // and nulls the connector's cached manager/address.
-        rxBus.send(EventPumpForceDisconnect())
-
-        // Let the disconnect propagate through the rx chain, then remove the OS bond
-        // and clear prefs / PumpState / pumpStatus.
-        Handler(Looper.getMainLooper()).postDelayed({
-                                                        tandemPumpUtil.removeAndroidBond(oldAddress)
-                                                        tandemPumpUtil.clearAllPairingData()
-                                                        aapsLogger.info(LTag.PUMP, "Existing pump torn down, ready for new pairing")
-                                                        onDone()
-                                                    }, 1000)
+        tandemPumpRemoval.removePump(onDone)
     }
 
 
