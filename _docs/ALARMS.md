@@ -196,8 +196,8 @@ that fails rings before the next try succeeds.
     A driver's kind is in the group of its effects (`AlertGroup.of`, decision 14), so a new driver needs no settings
     of its own, and the settings stay when the user changes the pump. The app's own alerts about the pump (bolus
     failed, profile not set, pump unreachable, ...) are in the pump's groups: for the user they are the pump's alerts.
-  - **BG alarms**: urgent low (protected), the lows and the highs as groups (the same sets the Pause buttons pause),
-    missed readings. Each card holds when the alarm rings next to how this phone rings it (decided 2026-11-26, it
+  - **BG alarms**: urgent low (protected, only where it exists, decision 20), the lows and the highs as groups (the same
+    sets the Pause buttons pause), missed readings. Each card holds when the alarm rings next to how this phone rings it (decided 2026-11-26, it
     was in three places): urgent low its threshold, the lows and the highs their rules, missed readings its minutes.
     The rules and the urgent low threshold are the same on every phone, so the card says so and draws a line above
     "On this phone"; on a client without the Admin role they are read-only, how it rings is not. The pause planned
@@ -403,7 +403,8 @@ rings because of it (decided 2026-11-21: acceptable).
   the stored ones: a noisy stored value below a threshold that the screen showed above it rang (2026-12-10), and a
   calibration that moves the values down could keep a real low quiet. The stored values are used only while the
   calculation does not run. Missed readings count any stored reading.
-- **For every source.** A CGM driver, xDrip and a client get the same alarms from the same rules.
+- **For every source.** A CGM driver, xDrip and a client get the same alarms from the same rules. Only urgent low
+  depends on the source (decision 20).
 - **The rules are the master's, the ringing is each phone's.** Thresholds, durations and which alarms are on are set
   on the master and synced to the clients, as the sensor lifetime is. Each phone decides only whether it rings and
   how loud: a parent's client can ring while the master is quiet.
@@ -419,9 +420,9 @@ rings because of it (decided 2026-11-21: acceptable).
   out: waiting is the worst thing to do with a low, and a false low (lying on the sensor) ends by itself anyway;
   "only if it stays high" is persistent high. A high stored with a delay is read as persistent high (at least 15
   minutes), a low stored with one rings at once. The silence length is no longer a rule's either (2026-11-26).
-- **Urgent low is always there.** It is protected: it cannot be set to Silent or Off, and it is not paused. When it
-  rings, the user silences it as any alert, for a short time. It is CRITICAL and all day; the user sets only its
-  threshold.
+- **Urgent low is always there while AAPS reads the sensor itself**, and never with another BG source (decision 20). It
+  is protected: it cannot be set to Silent or Off, and it is not paused. When it rings, the user silences it as any
+  alert, for a short time. It is CRITICAL and all day; the user sets only its threshold.
 - **One active level alert per direction.** The most severe matching rule wins: the lowest low, the highest high. A
   less severe rule stays quiet while the stronger one is silenced; a stronger one replaces it at once. Low and urgent
   low never ring together.
@@ -641,10 +642,10 @@ The order matters: step 3 must not come before step 2.
 7. **The user chooses Ring, Silent or Off per kind of alert, per phone**, from a catalogue of alert kinds (an enum per
    module behind `AlertKind`). Since 2026-11-26 (decision 15) mostly per group of kinds, with exceptions per kind.
 8. **The safety kinds are protected:** urgent low and insulin delivery stopped or not safe can be neither silenced
-   nor turned off.
+   nor turned off. Since 2026-12-13 urgent low exists only with some BG sources (decision 20).
 9. **No "raise after" delay in the alert core.** Noise for one user is that user's choice to silence.
-10. **BG level rules are a list with time windows**; urgent low is always there and protected; one active level alert
-    per direction.
+10. **BG level rules are a list with time windows**; urgent low is protected, and it is always there while AAPS reads the
+    sensor itself (decision 20); one active level alert per direction.
 11. **A silence is shared between the phones**, and each phone chooses whether it takes silences from the others.
 12. **Escalation** (a client rings when the master did not answer, an SMS) is designed now and built later.
 13. **The sound per kind, per phone:** a bundled AAPS sound, or on Android any ringtone of the phone. Since 2026-11-26
@@ -672,6 +673,18 @@ The order matters: step 3 must not come before step 2.
 19. **The rising volume starts at 25 %** (2026-12-12, #5705). It started at zero before, and the user could not hear
     the alarm for about a minute. The volume is still full after two minutes. Android and iOS use the same curve,
     `AlarmVolumeRamp`.
+20. **Urgent low exists only while AAPS reads the sensor itself** (2026-12-13). With xDrip, the Dexcom app and others,
+    the other app can ring for the same low. The user had to stop two alarms, and could not turn off the one of AAPS.
+    - AAPS reads the sensor itself when the active BG source is a `CgmDriver`. Then nothing changed: the card is
+      locked, shows the threshold, and the alarm always rings.
+    - With any other source AAPS acts as if there was no urgent low: no card, no alarm, and no word about it. The
+      user's own low rules ring also below its threshold. Those rules are the user's choice with every source.
+    - A client does what its master does. Its own source is always Nightscout, so the master sends `readsSensorItself`
+      in the cold settings doc. A yes or no, not the name of the source: an older client would not know a new driver.
+      A master that does not send it has no `CgmDriver`.
+    - A change of the source applies at once. An urgent low that rings ends, also when the readings are old. The
+      threshold stays stored.
+    - `UrgentLowAvailability` has this rule, for the alarm and for the settings.
 
 Open, with a recommendation:
 

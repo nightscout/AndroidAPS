@@ -34,6 +34,9 @@ data class NSRunningConfiguration(
     // Whether autosens is in use on the master, computed there from cold settings. In the cold doc, because the hot doc
     // ([activeScene], [eatReminder]) is sent only when one of them changes.
     val usedAutosensOnMainPhone: Boolean? = null,
+    // Cold doc: whether AAPS on the master reads the sensor itself (a CGM driver), or takes the readings from another app.
+    // A client needs it because its own BG source is always Nightscout. Null: an older master, the same as false.
+    val readsSensorItself: Boolean? = null,
     val authorizedClients: NSAuthorizedClients? = null
 )
 
