@@ -177,6 +177,9 @@
     <string name="a11y_add_new_insulin">Añadir nueva insulina</string>
     <string name="a11y_delete_current_insulin">Eliminar insulina actual</string>
     <string name="load_peak_from">Cargar pico desde</string>
+    <string name="load_target_from">Cargar objetivo desde</string>
+    <string name="status_lights_settings">Ajustes de luces de estado</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">No se puede eliminar la última insulina</string>
     <string name="cannot_delete_active_insulin">No se puede eliminar la insulina activa</string>
     <string name="reuse_profile_pct_hours">Reutilizar %1$d%% %2$dh</string>
