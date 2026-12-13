@@ -1418,6 +1418,110 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verifyNoTempBasalSynced()
     }
 
+    // A record in AAPS that the pod does not run. Seen on a real pod on 2026-12-13: a discarded pod was brought back
+    // with a settings import, and its 80 hour "no delivery" record stayed until the loop set a temp basal.
+
+    private val normalTempBasal = PumpSync.PumpState.TemporaryBasal(
+        timestamp = 1_000L, duration = 1_800_000L, rate = 0.5, isAbsolute = true, type = PumpSync.TemporaryBasalType.NORMAL, id = 1L, pumpId = 1L
+    )
+
+    /** A status read of a running pod, while AAPS has [record]. Once the record is ended, AAPS has none. */
+    private suspend fun stubStatusReadWhileAapsHas(record: PumpSync.PumpState.TemporaryBasal, podReports: DeliveryStatus) {
+        stubStatusReadOfAPodWithATempBasal(startedMinutesAgo = 5)
+        whenever(podStateManager.deliveryStatus).thenReturn(podReports)
+        whenever(podStateManager.isPodRunning).thenReturn(true)
+        var ended = false
+        whenever(pumpSync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { ended = true; true }
+        whenever(pumpSync.expectedPumpState()).thenAnswer { if (ended) pumpState() else pumpState(record) }
+    }
+
+    private suspend fun verifyRecordEnded() =
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("9999"), eq(false))
+
+    private suspend fun verifyNoRecordEnded() =
+        verify(pumpSync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
+
+    @Test
+    fun `a no-delivery record of a pod that gives its basal is ended at the status read`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyRecordEnded()
+        verifyNoTempBasalSynced()
+    }
+
+    @Test
+    fun `a no-delivery record of a pod that runs a temp basal is ended, and the rest of the temp basal is recorded`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.TEMP_BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyRecordEnded()
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            any(), argThat { this.cU == 0.5 }, argThat { this in (24 * 60_000L)..(25 * 60_000L) }, eq(true),
+            eq(PumpSync.TemporaryBasalType.NORMAL), any(), eq(PumpType.OMNIPOD_5), eq("9999")
+        )
+    }
+
+    @Test
+    fun `the no-delivery record stays while the pod is stopped`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.SUSPENDED)
+        plugin.getPumpStatus("KeepAlive")
+
+        // The driver stopped the pod itself, and an answer that says otherwise has not settled that yet.
+        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
+        whenever(podStateManager.deliverySuspended).thenReturn(true)
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+    }
+
+    @Test
+    fun `the no-delivery record stays for a pod that does not run`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.BASAL_ACTIVE)
+        whenever(podStateManager.isPodRunning).thenReturn(false)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+    }
+
+    /** A temp basal that was set with the type of a pump suspend runs on the pod, and its record is right. */
+    @Test
+    fun `the record of a temp basal the driver set as a pump suspend stays`() = runBlocking<Unit> {
+        val start = System.currentTimeMillis() - 5 * 60_000L
+        val ownRecord = PumpSync.PumpState.TemporaryBasal(
+            timestamp = start, duration = 1_800_000L, rate = 0.0, isAbsolute = true, type = PumpSync.TemporaryBasalType.PUMP_SUSPEND, id = 1L, pumpId = 1L
+        )
+        stubStatusReadWhileAapsHas(ownRecord, podReports = DeliveryStatus.TEMP_BASAL_ACTIVE)
+        whenever(podStateManager.activeTempBasalStartTime).thenReturn(start)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+        verifyNoTempBasalSynced()
+    }
+
+    @Test
+    fun `a temp basal record is ended when the pod runs none`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(normalTempBasal, podReports = DeliveryStatus.BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyRecordEnded()
+    }
+
+    @Test
+    fun `a temp basal record stays while the pod runs a temp basal`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(normalTempBasal, podReports = DeliveryStatus.TEMP_BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+        verifyNoTempBasalSynced()
+    }
+
     @Test
     fun `a confirmed partial bolus updates accounting and cumulative pulses`() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(pendingBolus(sequenceNumber = 9))

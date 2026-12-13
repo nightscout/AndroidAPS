@@ -576,6 +576,8 @@ class O5PumpPlugin @Inject constructor(
                 try {
                     fetchStatus().blockingAwait()
                     reconcilePendingDoseLocked()
+                    // First the record the pod does not run, so that the temp basal it does run can be written.
+                    endTempBasalRecordThePodDoesNotRun()
                     recordTempBasalThePodRuns()
                 } catch (e: Exception) {
                     // A pod in alarm answers with its alarm page: the pod state is updated, and the command reports
@@ -848,6 +850,43 @@ class O5PumpPlugin @Inject constructor(
         syncZeroTempBasal(serialNumber(), pending.startedAt)
         markDoseSuccess(pending)
         podStateManager.pendingDoseCommand = null
+    }
+
+    /**
+     * AAPS has a temp basal record that the pod does not run, so AAPS counts another rate than the pod gives. The
+     * record is ended at the status read, from what the pod reports:
+     *
+     * - a "no delivery" record ([PumpSync.TemporaryBasalType.PUMP_SUSPEND]) while the pod delivers. A discarded pod
+     *   gets that record for its whole life, and a settings import can bring the pod back (seen on a real pod on
+     *   2026-12-13: the record stayed until the loop set a temp basal).
+     * - a record of a temp basal while the pod gives its basal program.
+     *
+     * Nothing is ended while a dose command waits for its answer, for a pod that does not run, or while the driver
+     * itself has stopped the pod: those cases have their own handling, and there the record is right.
+     */
+    private suspend fun endTempBasalRecordThePodDoesNotRun() {
+        if (podStateManager.pendingDoseCommand != null) return
+        if (!podStateManager.isPodRunning) return
+        val reported = podStateManager.deliveryStatus ?: return
+        val record = pumpSync.expectedPumpState().temporaryBasal ?: return
+        val podDoesNotRunIt = when {
+            record.type != PumpSync.TemporaryBasalType.PUMP_SUSPEND -> reported.basalActive()
+            podStateManager.deliverySuspended                       -> false
+            reported.basalActive()                                  -> true
+            // The pod runs a temp basal. A temp basal of this type that the driver itself set keeps its record:
+            // that record starts when the temp basal of the pod state starts.
+            reported.tempBasalActive()                              -> record.timestamp != podStateManager.activeTempBasalStartTime
+            else                                                    -> false
+        }
+        if (!podDoesNotRunIt) return
+        aapsLogger.warn(LTag.PUMP, "O5 AAPS has a temp basal record (${record.type}, ${record.rate} U/h) that the pod does not run ($reported) - ending it")
+        if (!reported.tempBasalActive()) {
+            podStateManager.activeTempBasalStartTime = null
+            podStateManager.activeTempBasalRate = null
+            podStateManager.activeTempBasalDurationMinutes = null
+        }
+        val now = System.currentTimeMillis()
+        syncTempBasalStopped(now, now)
     }
 
     /**
