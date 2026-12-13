@@ -664,7 +664,7 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   a loss against `master`. olorinmaia and nl-ruud agreed on 2026-12-13 that a pump fault must always leave a record,
   because it is critical information, but that a user who turned the setting off does not want an announcement: on
   an AAPSClient with "Notifications from announcements" on, an announcement chimes. The fix is in the core, for
-  every pump driver: nightscout/AndroidAPS#5753 (against `dev41`, opened 2026-12-13, not tested on a phone yet):
+  every pump driver: nightscout/AndroidAPS#5753 (merged into `dev41` on 2026-12-13, not tested on a phone yet):
     - For a CRITICAL pump alert, `AlertsImpl.announce` always writes one therapy event with the text of the card and
       the Ref: an ANNOUNCEMENT when the setting is on (as now), a NOTE when it is off. A note is in the care portal
       and in Nightscout, but chimes on no follower. WARNING and INFO alerts (reminders, a low reservoir) stay behind
