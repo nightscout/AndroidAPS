@@ -42,8 +42,6 @@ class CmdPair(
 
             randomPassword = Utils.generateRandomPassword(32)
             val data = Utils.concat(equilPassword, randomPassword!!)
-            aapsLogger.debug(LTag.PUMPCOMM, "pwd==" + Utils.bytesToHex(pwd))
-            aapsLogger.debug(LTag.PUMPCOMM, "data==" + Utils.bytesToHex(data))
             val equilCmdModel = AESUtil.aesEncrypt(pwd, data)
             return responseCmd(equilCmdModel, "0D0D0000")
         } catch (e: Exception) {
@@ -110,9 +108,9 @@ class CmdPair(
         val content = AESUtil.decrypt(equilCmdModel, keyBytes)
         val pwd1 = content.take(64)
         val pwd2 = content.substring(64)
-        aapsLogger.debug(LTag.PUMPCOMM, "decrypted====$pwd1")
-        aapsLogger.debug(LTag.PUMPCOMM, "decrypted====$pwd2")
+        // Do not log pwd1 or pwd2: they are the keys of the pump.
         if (ERROR_PWD == pwd1 && ERROR_PWD == pwd2) {
+            aapsLogger.debug(LTag.PUMPCOMM, "CmdPair: the pump refused the password")
             enacted = false
             cmdSuccess = true
             wake()
