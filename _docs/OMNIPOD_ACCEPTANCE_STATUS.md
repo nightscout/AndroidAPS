@@ -643,9 +643,21 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   was written, and after the deactivation the fault is only in the log. In `master` Dash wrote
   `pumpSync.insertAnnouncement` for every fault, with the name of the code only (for example `ALARM_OCCLUDED`), and
   `PumpSyncImplementation.insertAnnouncement` does not look at the setting. So for a user with the setting off this is
-  a loss against `master`. olorinmaia and nl-ruud agreed on 2026-12-13 that pump faults should always be announced,
-  because they are critical information. Not changed yet; it is a change in the core (`AlertsImpl.announce`), for
-  every pump driver.
+  a loss against `master`. olorinmaia and nl-ruud agreed on 2026-12-13 that a pump fault must always leave a record,
+  because it is critical information, but that a user who turned the setting off does not want an announcement: on
+  an AAPSClient with "Notifications from announcements" on, an announcement chimes. The plan, left for a PR to
+  `dev41` (a change in the core, for every pump driver):
+    - For a CRITICAL pump alert, `AlertsImpl.announce` always writes one therapy event with the text of the card and
+      the Ref: an ANNOUNCEMENT when the setting is on (as now), a NOTE when it is off. A note is in the care portal
+      and in Nightscout, but chimes on no follower. WARNING and INFO alerts (reminders, a low reservoir) stay behind
+      the setting, as they are.
+    - Once per fault: a restart raises the same occurrence again (A4). The record is written with
+      `insertTherapyEventIfNewWithTimestamp` at `raisedAt`, which is stored, so the same fault is not written twice
+      as long as the type is the same. The PR needs a test for it, also for a setting that changed between the two
+      raises (then the type differs).
+  A line in the Pod History was looked at and dropped: a record there is a command (`OmnipodCommandType`) with no
+  field for a text, so it would need a new command type, a Room migration in two databases and two history
+  screens, it would cover only the pods, and it would not be in Nightscout.
 - **"Profile not set in the pump" stays after the pod is gone, and after a switch to another pump** (found
   2026-12-13, on the pod simulator). A pod with a fault is suspended, so `isThisProfileSet` answers no, the keep-alive
   check sends "set profile", the driver refuses it ("Pod is in an incorrect state"), and the queue raises
