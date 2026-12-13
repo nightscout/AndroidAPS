@@ -554,7 +554,11 @@ Things seen on a real Omnipod 5 pod (firmware 9.0.3) that are not a requirement 
   in both runs since 2026-12-13 and in neither of the two runs of 2026-12-12. It comes from the order of the test
   classes, not from a change in the drivers: in the two runs with the retry `DashUiTest` ran right before `O5UiTest`
   on the same emulator, and in the runs of 2026-12-12 it did not. Run alone on the same build, `O5UiTest` passed 5
-  of 5 with no retry (2026-12-13). What `DashUiTest` leaves behind for it is not found yet.
+  of 5 with no retry (2026-12-13). What `DashUiTest` leaves behind for it is not found yet. **After the three
+  fixes from the open Dash issues** (app built from `abe586cbfc`, 2026-12-13, with `O5UiTest` before `DashUiTest`
+  this time): `DashScenarioTest` 25 passed and 0 failed, `O5ScenarioTest` 27 passed and 0 failed (each 4 ignored, 3
+  skipped), both restart pairs passed, `O5UiTest` and `DashUiTest` 5 of 5 each, and no test was run again by the
+  retry rule. So the retry needs `DashUiTest` right before `O5UiTest`.
 - **The pod beeps once when it gets new alert settings** (seen 2026-12-13). After each change of the reminder hours
   or the low reservoir limit the pod beeped one series, and the next status read had no active alert. AAPS shows
   nothing, as it should. Not known whether a Dash pod does the same.
@@ -673,6 +677,9 @@ Omnipod 5, which has the same code in many places.
 | #3471 | A pod connects and then stops answering, on Android 15 and 16 | Not known. The old Bluetooth code that these reports are about is gone for Dash. #4305, #4307, #4522, #4527, #4621 and #4851 were closed as duplicates of it, and the reporters are asked to test again on 4.1. |
 | #3914 | "Found too many pods for activation" | Not known. The scan of this branch writes each device it found to the log, with its signal strength, so a log from 4.1 will show the two devices. The reporters are asked for it. |
 | #3282, #1358, #5400, #792 | Wishes: silence low reservoir during a bolus, a bolus past the reservoir estimate, a back button in the activation, alerts silenced by themselves | Not changed. Of #792, the notes for pod alerts are done by the new alerts. |
+
+With the fixes for #5566 and #5219 built in, both scenario classes, both restart pairs and both screen tests passed
+on the emulator on 2026-12-13 (see "Found in the Omnipod 5 driver" for the numbers).
 
 Three requirements were added to `PUMP_DRIVER_ACCEPTANCE.md` from this, each with Dash and Omnipod 5 as the drivers
 that are checked: the result of a dose command (in D8, from #5661), what is shown after a removal (in D9, from
