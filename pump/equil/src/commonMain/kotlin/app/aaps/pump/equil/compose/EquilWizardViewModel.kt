@@ -942,8 +942,9 @@ class EquilWizardViewModel(
                 equilManager.setRunMode(RunMode.STOP)
                 equilPumpPlugin.resetData()
                 equilManager.setActivationProgress(ActivationProgress.CANNULA_CHANGE)
-                _errorMessage.value = rh.gs(EquilStrings.equil_error)
+                // After the move, which clears the error: the unpair step shows that the pump was not reached.
                 moveStep(EquilWizardStep.UNPAIR_CONFIRM)
+                _errorMessage.value = rh.gs(EquilStrings.equil_error)
             }
         }
     }

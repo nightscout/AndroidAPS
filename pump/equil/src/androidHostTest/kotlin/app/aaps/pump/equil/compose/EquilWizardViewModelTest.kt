@@ -215,6 +215,24 @@ internal class EquilWizardViewModelTest {
     }
 
     /**
+     * A detach that does not reach the pump (out of range, 2026-12-13) goes on to the unpair step and says so there.
+     * The move to that step cleared the error, so the user never saw that the pump was not reached.
+     */
+    @Test
+    fun `a detach that fails goes on to the unpair step with the error`() {
+        val failed = mock<PumpEnactResult> { on { success } doReturn false }
+        runBlocking { whenever(commandQueue.customCommand(any())).thenReturn(failed) }
+        doReturn("Connection error").whenever(rh).gs(EquilStrings.equil_error)
+
+        sut.startUnpairDetach()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.UNPAIR_CONFIRM)
+        assertThat(sut.errorMessage.value).isEqualTo("Connection error")
+        assertThat(sut.isLoading.value).isFalse()
+    }
+
+    /**
      * A pump AAPS does not support is told so before the reservoir change stops it. The fill that would follow could
      * not tell when the reservoir is full, and the pump would stay stopped.
      */
