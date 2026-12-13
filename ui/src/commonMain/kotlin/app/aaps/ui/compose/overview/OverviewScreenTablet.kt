@@ -174,7 +174,6 @@ fun OverviewScreenTablet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = AapsSpacing.small,
                         compactTopBar = compactTopBar,
-                        isSimpleMode = isSimpleMode,
                         clock = {
                             LargeClock(
                                 bgTimestamp = bgInfoState.bgInfo?.timestamp,

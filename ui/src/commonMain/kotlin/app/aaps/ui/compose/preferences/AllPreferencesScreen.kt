@@ -35,11 +35,10 @@ import app.aaps.core.ui.compose.ComposeScreenContent
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.LocalSnackbarHostState
-import app.aaps.core.ui.compose.MasterOfflineBanner
-import app.aaps.core.ui.compose.masterEditingEnabled
 import app.aaps.core.ui.compose.preference.LocalNavigateToCompose
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.preference.ProvidePreferenceTheme
+import app.aaps.core.ui.compose.preference.addPreferenceBanners
 import app.aaps.core.ui.compose.preference.addPreferenceContent
 import app.aaps.core.ui.compose.preference.rememberPreferenceSectionState
 import app.aaps.core.ui.compose.preference.verticalScrollIndicators
@@ -58,6 +57,7 @@ import kotlinx.coroutines.launch
  * @param builtInSearchables BuiltInSearchables instance (single source of truth for built-in screens)
  * @param configBuilder ConfigBuilder for the synced-selection gate (client APS visibility)
  * @param onBackClick Callback when back button is clicked
+ * @param onOpenSimpleMode opens the Simple mode switch from the Simple mode banner
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +66,8 @@ fun AllPreferencesScreen(
     rh: TextResolver,
     builtInSearchables: BuiltInSearchables,
     configBuilder: ConfigBuilder,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onOpenSimpleMode: (() -> Unit)? = null
 ) {
     val preferences = LocalPreferences.current
     val config = LocalConfig.current
@@ -81,22 +82,24 @@ fun AllPreferencesScreen(
     val alertsPreferences = builtInSearchables.alerts
     val maintenancePreferences = builtInSearchables.maintenance
 
+    // Enabled plugins whose settings Simple mode leaves out, for the Simple mode banner
+    val hiddenBySimpleMode = mutableListOf<PluginBase>()
+
     // Helper function to get preference content if plugin is enabled
-    fun getPreferenceContentIfEnabled(plugin: PluginBase?, enabledCondition: Boolean = true): Any? {
+    fun getPreferenceContentIfEnabled(plugin: PluginBase?, enabledCondition: Boolean = true): PreferenceSubScreenDef? {
         if (plugin == null) return null
-        // Check simple mode visibility
-        if (preferences.simpleMode && !plugin.pluginDescription.preferencesVisibleInSimpleMode && !config.isDev()) {
-            return null
-        }
         // Check if plugin is enabled
         if (!enabledCondition || !plugin.isEnabled()) {
             return null
         }
         // Only PreferenceSubScreenDef is supported
-        return when (val content = plugin.getPreferenceScreenContent()) {
-            is PreferenceSubScreenDef -> content
-            else                      -> null
+        val content = plugin.getPreferenceScreenContent() as? PreferenceSubScreenDef ?: return null
+        // Check simple mode visibility
+        if (preferences.simpleMode && !plugin.pluginDescription.preferencesVisibleInSimpleMode && !config.isDev()) {
+            hiddenBySimpleMode.add(plugin)
+            return null
         }
+        return content
     }
 
     val pluginContents = buildList {
@@ -140,6 +143,7 @@ fun AllPreferencesScreen(
         // 12. Autotune plugin (found via interface)
         getPreferenceContentIfEnabled(autotunePlugin)?.let { add(it) }
     }
+    val hidesScreens = hiddenBySimpleMode.isNotEmpty()
 
     val snackbarHostState = LocalSnackbarHostState.current
     val snackbarScope = rememberCoroutineScope()
@@ -192,7 +196,12 @@ fun AllPreferencesScreen(
                         .verticalScrollIndicators(listState),
                     state = listState
                 ) {
-                    item { MasterOfflineBanner(editingEnabled = masterEditingEnabled()) }
+                    addPreferenceBanners(
+                        screens = listOf(generalPreferences, appearancePreferences, protectionPreferences) + pluginContents +
+                            listOf(pumpPreferences, alertsPreferences, maintenancePreferences),
+                        onOpenSimpleMode = onOpenSimpleMode,
+                        hidesScreens = hidesScreens
+                    )
                     // Built-in: General settings (first)
                     addPreferenceContent(generalPreferences, onShowMessage, sectionState)
                     addPreferenceContent(appearancePreferences, onShowMessage, sectionState)

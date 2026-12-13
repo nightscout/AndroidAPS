@@ -63,6 +63,7 @@ import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PluginPreferencesScreen
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.preference.holdsSetting
 import app.aaps.core.ui.compose.siteRotation.SiteLocationPickerScreen
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.search.SearchableItem
@@ -543,13 +544,21 @@ fun NavGraphBuilder.appNavGraph(
         )
     }
 
+    // The Simple mode banner of a settings screen opens the switch in General.
+    val openSimpleMode = {
+        navController.navigate(
+            AppRoute.PreferenceScreen.createRoute(builtInSearchables.general.key, BooleanKey.GeneralSimpleMode.key)
+        )
+    }
+
     composable(AppRoute.Preferences.route) {
         AllPreferencesScreen(
             activePlugin = activePlugin,
             rh = rh,
             builtInSearchables = builtInSearchables,
             configBuilder = configBuilder,
-            onBackClick = { navController.safePopBackStack() }
+            onBackClick = { navController.safePopBackStack() },
+            onOpenSimpleMode = openSimpleMode
         )
     }
 
@@ -710,7 +719,8 @@ fun NavGraphBuilder.appNavGraph(
             PluginPreferencesScreen(
                 plugin = plugin,
                 visibilityContext = visibilityContext,
-                onBackClick = { navController.safePopBackStack() }
+                onBackClick = { navController.safePopBackStack() },
+                onOpenSimpleMode = openSimpleMode
             )
         } else {
             NavigationErrorFallback(
@@ -729,7 +739,9 @@ fun NavGraphBuilder.appNavGraph(
             PreferenceScreenView(
                 screenDef = screenDef,
                 highlightKey = highlightKey,
-                onBackClick = { navController.safePopBackStack() }
+                onBackClick = { navController.safePopBackStack() },
+                // No link on the screen that holds the switch: it would open this screen again.
+                onOpenSimpleMode = openSimpleMode.takeUnless { screenDef.holdsSetting(BooleanKey.GeneralSimpleMode.key) }
             )
         } else {
             NavigationErrorFallback(
