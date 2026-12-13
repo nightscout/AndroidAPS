@@ -215,8 +215,10 @@ class O5PumpPlugin @Inject constructor(
         .icon(IcPluginOmnipod)
         .pluginName(TextRef.AndroidRes(O5R.string.omnipod_5_name))
         .description(TextRef.AndroidRes(O5R.string.omnipod_5_pump_description)),
+    // A settings export holds only the keys listed here. The pod state must be in it, as on Dash: without it a restore
+    // on a new phone loses the running pod. The registration data is listed too, but it is not exportable.
     ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries +
-        DashBooleanPreferenceKey.entries + O5IntentKey.ConfigEnabledEntries(config),
+        DashBooleanPreferenceKey.entries + O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin, PluginConstraints {
 
