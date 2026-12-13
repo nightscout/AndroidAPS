@@ -661,7 +661,7 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   who changes the pod and does not start a new one at once, or goes to another pump, keeps getting a CRITICAL alarm
   about a profile. Two parts to the fix:
     - **In the drivers:** `isThisProfileSet` answers yes for a pod with a fault, so the alarm is not raised for it.
-      This is done for Dash and Omnipod 5: see "Found in the Dash driver".
+      For Dash and Omnipod 5 in olorinmaia/AndroidAPS#11.
     - **In the core, left for a PR to `dev41`:** the alert is about a state ("the profile is not set in the pump"),
       so it should end when that state is over, however that came. `KeepAliveRunner` already asks the active pump
       `isThisProfileSet` every 5 minutes. When the pump says yes and the profile is the one in force, it should end
