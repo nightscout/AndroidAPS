@@ -1,5 +1,6 @@
 package app.aaps.implementation.alerts
 
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Sources
@@ -46,6 +47,7 @@ import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -208,6 +210,8 @@ class AlertsImplTest : TestBase() {
         whenever(config.APS).thenReturn(true)
         // Its default on the phone that runs the loop
         whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(true)
+        // No record of an occurrence yet; a restart test gives its own
+        runBlocking { whenever(persistenceLayer.getTherapyEventDataFromToTime(any(), any())).thenReturn(emptyList()) }
         notificationManager = CommonNotificationManager(aapsLogger, rh, systemPlatform, eventBus, scope)
         sut = newAlerts()
     }
@@ -311,7 +315,10 @@ class AlertsImplTest : TestBase() {
         verifyNoAppAnnouncement()
     }
 
-    /** "Create announcements from errors" off: the user wants no announcements in Nightscout, from any alert. */
+    /**
+     * "Create announcements from errors" off: the user wants no announcements in Nightscout, from any alert. A pump
+     * alert that is not CRITICAL and every alert of the app write nothing; a pump fault is written as a note, see below.
+     */
     @Test
     fun `no announcement when the user turned announcements from errors off`() {
         whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(false)
@@ -324,6 +331,54 @@ class AlertsImplTest : TestBase() {
         verifyNoAppAnnouncement()
         // The alert itself is not changed by it
         assertThat(sut.active.value.map { it.key }).containsExactly("occlusion", "bolus")
+    }
+
+    /**
+     * A pump fault always leaves a record. With announcements off it is a note: in the care portal
+     * and in Nightscout, but no follower rings for it.
+     */
+    @Test
+    fun `a pump fault is written as a note when announcements from errors are off`() {
+        whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(false)
+
+        sut.raise(alert())
+        scope.runCurrent()
+
+        val note = argumentCaptor<String>()
+        verifyBlocking(pumpSync) {
+            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.NOTE), note.capture(), anyOrNull(), eq(PumpType.GENERIC_AAPS), eq("serial"))
+        }
+        assertThat(note.firstValue).isNotEmpty()
+        verifyBlocking(pumpSync, never()) {
+            insertTherapyEventIfNewWithTimestamp(any(), eq(TE.Type.ANNOUNCEMENT), anyOrNull(), anyOrNull(), any(), any())
+        }
+        verifyNoAppAnnouncement()
+    }
+
+    /**
+     * A restart raises the same occurrence again, with the same time. If the setting changed in between, the record
+     * of the first raise has the other type, and the insert would not see it: no second record is written.
+     */
+    @Test
+    fun `a pump fault raised again after a restart is not written a second time`() {
+        sut.raise(alert())
+        scope.runCurrent()
+        val note = argumentCaptor<String>()
+        verifyBlocking(pumpSync) {
+            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.ANNOUNCEMENT), note.capture(), anyOrNull(), any(), any())
+        }
+        // The announcement of the first raise is in the database; the user turns the setting off and the app restarts
+        val written = TE(timestamp = 500L, type = TE.Type.ANNOUNCEMENT, note = note.firstValue, glucoseUnit = GlucoseUnit.MGDL)
+        runBlocking { whenever(persistenceLayer.getTherapyEventDataFromToTime(500L, 500L)).thenReturn(listOf(written)) }
+        whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(false)
+        val restarted = newAlerts()
+
+        restarted.raise(alert())
+        scope.runCurrent()
+
+        verifyBlocking(pumpSync, never()) {
+            insertTherapyEventIfNewWithTimestamp(any(), eq(TE.Type.NOTE), anyOrNull(), anyOrNull(), any(), any())
+        }
     }
 
     /** The loop writes the announcement of carbs required itself, under its own setting: the core writes none. */
