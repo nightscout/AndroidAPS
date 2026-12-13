@@ -81,7 +81,11 @@ class AlertsImplTest : TestBase() {
         override fun cancelAll() {}
         var breaksThrough = false
         var vibrates = false
+
+        /** How often the sound was stopped, because no card had one. */
+        var silences = 0
         override fun setAudibleAlarm(instanceKey: Int?, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean) {
+            if (instanceKey == null) silences++
             soundingKey = instanceKey
             breaksThrough = breakThroughDnd
             vibrates = vibrateOnly
@@ -1411,6 +1415,40 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.sounding?.key).isEqualTo("second")
     }
 
+    /** Mute must act on the alarm that the user hears. That is urgent low, also when a newer alarm rings. */
+    @Test
+    fun `an alert that breaks through Do Not Disturb stays the sounding one when a newer one rings`() {
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), raisedAt = 500L, breakThroughDnd = true))
+        sut.raise(alert(key = "newer", raisedAt = 600L))
+
+        assertThat(sut.sounding?.key).isEqualTo("low")
+        assertThat(systemPlatform.breaksThrough).isTrue()
+    }
+
+    @Test
+    fun `an alert set to vibrate is not the sounding one while another plays a sound`() {
+        sut.setChoice(TestKind("pump", AlertOrigin.PUMP, "vibrates"), AlertChoice.VIBRATE)
+        sut.raise(alert(key = "loud", raisedAt = 500L))
+        sut.raise(alert(key = "vibrates", raisedAt = 600L))
+
+        assertThat(sut.sounding?.key).isEqualTo("loud")
+        assertThat(systemPlatform.vibrates).isFalse()
+    }
+
+    /**
+     * A BG alarm gets a new text with each reading, and its sound must continue. Before #5702 the sound stopped between
+     * the old card and the new card. It then started again at the quiet start of its volume ramp.
+     */
+    @Test
+    fun `a new text on a ringing alert does not stop its sound`() {
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), text = TextRef.Literal("BG 54"), raisedAt = 500L))
+
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), text = TextRef.Literal("BG 53"), raisedAt = 500L))
+
+        assertThat(systemPlatform.silences).isEqualTo(0)
+        assertThat(systemPlatform.soundingKey).isEqualTo(card().instanceKey)
+    }
+
     @Test
     fun `a silenced alert is not the sounding one`() {
         sut.raise(alert(key = "only"))
@@ -1422,6 +1460,148 @@ class AlertsImplTest : TestBase() {
     @Test
     fun `nothing ringing means no sounding alert`() {
         assertThat(sut.sounding).isNull()
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // The alarm screen of the alert that rings next (#5703)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Two alarms, the screen shows the second one. What happens to it then is up to the test. */
+    private fun twoAlarms(action: AlertAction? = null) {
+        sut.raise(alert(key = "first", raisedAt = 500L, source = "cgm"))
+        sut.raise(alert(key = "second", raisedAt = 600L, action = action))
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).containsExactly("first", "second").inOrder()
+        alertPlatform.screens.clear()
+    }
+
+    /** The screen of the second alarm replaced the screen of the first. The phone then rang with no screen to answer it. */
+    @Test
+    fun `silencing the alarm on the screen opens the screen of the one that still rings`() {
+        twoAlarms()
+
+        sut.silence("pump", "second")
+
+        assertThat(alertPlatform.screens).containsExactly("first")
+        assertThat(sut.sounding?.key).isEqualTo("first")
+    }
+
+    @Test
+    fun `every way an alarm goes quiet opens the screen of the one that still rings`() {
+        val second = TestKind("pump", AlertOrigin.PUMP, "second")
+        val ways = mapOf<String, () -> Unit>(
+            "mute" to { sut.snooze("pump", "second", 5) },
+            "resolve" to { sut.resolve("pump", "second") },
+            "resolve all of its source" to { sut.resolveAll("pump") },
+            "pause" to { sut.pause(listOf(second), now + 60 * 60_000L) },
+            "silent" to { sut.setChoice(second, AlertChoice.SILENT) },
+            "silenced on another phone" to {
+                sut.applySharedSilence(SharedSilence(source = "pump", key = "second", raisedAt = 600L, until = now + 30 * 60_000L, sentAt = now))
+            },
+            "swiped away" to {
+                notificationManager.dismiss(NotificationHandle(cards().single { it.text == "second" }.instanceKey))
+                scope.runCurrent()
+            }
+        )
+        ways.forEach { (name, goQuiet) ->
+            // Each way from the start: what the one before stored would quiet the alarm already
+            storedSilences = "[]"
+            storedChoices = "{}"
+            storedPauses = "{}"
+            setUp()
+            alertPlatform.screens.clear()
+            twoAlarms()
+
+            goQuiet()
+
+            assertThat(alertPlatform.screens.map { "$name: $it" }).containsExactly("$name: first")
+        }
+    }
+
+    /** The screen shows the second alarm: the user is dealing with that one. */
+    @Test
+    fun `silencing an alarm that is not on the screen opens nothing`() {
+        twoAlarms()
+
+        sut.silence("cgm", "first")
+
+        assertThat(alertPlatform.screens).isEmpty()
+    }
+
+    @Test
+    fun `when every alarm is muted at once no screen opens`() {
+        twoAlarms()
+
+        notificationManager.muteAllAlarms()
+        scope.runCurrent()
+
+        assertThat(alertPlatform.screens).isEmpty()
+    }
+
+    /** The order of the screens is the order of the sound: urgent low first, then the newest. */
+    @Test
+    fun `the next screen is the one of the alarm that is heard`() {
+        sut.raise(Alert(kind = occlusion, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("low"), raisedAt = 500L, breakThroughDnd = true))
+        sut.raise(alert(key = "newer", raisedAt = 600L))
+        sut.raise(alert(key = "newest", raisedAt = 700L))
+        alertPlatform.screens.clear()
+
+        sut.silence("pump", "newest")
+        sut.silence("pump", "low")
+        sut.silence("pump", "newer")
+
+        assertThat(alertPlatform.screens).containsExactly("low", "newer").inOrder()
+    }
+
+    /** A plugin that failed has the sound, but no alarm screen. The alert that rings under it still needs its own. */
+    @Test
+    fun `a card that is not an alert does not hide the next alarm`() {
+        twoAlarms()
+        notificationManager.post(NotificationId.PLUGIN_WORK_FAILED, "failed", sound = AlarmSound.ALARM)
+
+        sut.silence("pump", "second")
+
+        assertThat(alertPlatform.screens).containsExactly("first")
+    }
+
+    @Test
+    fun `a warning and a silenced alarm get no screen when the alarm on the screen goes quiet`() {
+        sut.raise(alert(key = "warning", severity = AlertSeverity.WARNING))
+        sut.raise(alert(key = "silenced"))
+        sut.silence("pump", "silenced")
+        sut.raise(alert(key = "shown", raisedAt = 600L))
+        alertPlatform.screens.clear()
+
+        sut.silence("pump", "shown")
+
+        assertThat(alertPlatform.screens).isEmpty()
+    }
+
+    /** The screen shows the progress of the action, and then its result. No other alarm must replace it before that. */
+    @Test
+    fun `an action that runs keeps its screen, the next alarm opens after it`() {
+        val answer = CompletableDeferred<Boolean>()
+        twoAlarms(action = AlertAction(TextRef.Literal("Deactivate")) { answer.await() })
+
+        sut.act("pump", "second")
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).isEmpty()
+
+        answer.complete(true)
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).containsExactly("first")
+    }
+
+    @Test
+    fun `an action that failed keeps its screen until the user closes it`() {
+        twoAlarms(action = AlertAction(TextRef.Literal("Deactivate")) { false })
+
+        sut.act("pump", "second")
+        scope.runCurrent()
+        assertThat(alertPlatform.screens).isEmpty()
+
+        sut.silence("pump", "second")
+        assertThat(alertPlatform.screens).containsExactly("first")
     }
 
     /** A BG alarm takes its silence from its rule: a silence with no length picked uses it (_docs/ALARMS.md, step 2). */
@@ -1630,6 +1810,43 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.pauses.value).isEmpty()
     }
 
+    /** An alarm is silenced for 1 h and its kind is paused for 1 h. Before #5703 the alarm rang twice at the end. */
+    @Test
+    fun `a silence and a pause that end together ring once`() {
+        val alarm = alert(key = "alarm")
+        val warning = alert(key = "warning", severity = AlertSeverity.WARNING)
+        listOf(alarm, warning).forEach {
+            sut.raise(it)
+            sut.silence("pump", it.key, 60)
+        }
+        sut.pause(listOf(alarm.kind, warning.kind), now + 60 * 60_000L)
+        alertPlatform.screens.clear()
+        alertPlatform.chimes.clear()
+
+        now += 60 * 60_000L
+        sut.checkSilences()
+
+        assertThat(alertPlatform.screens).containsExactly("alarm")
+        assertThat(alertPlatform.chimes).containsExactly("warning")
+        assertThat(sut.silencedUntil("pump", "alarm")).isEqualTo(0L)
+        assertThat(sut.sounding?.key).isEqualTo("alarm")
+    }
+
+    /** The pause that ends is of another kind: the silence rings on its own. */
+    @Test
+    fun `a silence that ends together with the pause of another kind rings`() {
+        val silenced = alert(key = "silenced")
+        sut.raise(silenced)
+        sut.silence("pump", "silenced", 60)
+        sut.pause(listOf(TestKind("pump", AlertOrigin.PUMP, "other")), now + 60 * 60_000L)
+        alertPlatform.screens.clear()
+
+        now += 60 * 60_000L
+        sut.checkSilences()
+
+        assertThat(alertPlatform.screens).containsExactly("silenced")
+    }
+
     @Test
     fun `resume rings at once`() {
         val a = alert()
@@ -1807,6 +2024,16 @@ class AlertsImplTest : TestBase() {
     @Test
     fun `no test while an alarm is sounding`() {
         sut.raise(alert())
+
+        assertThat(sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)).isFalse()
+
+        verify(soundPlayer, never()).play(any(), any(), any(), anyOrNull())
+    }
+
+    /** A card that is not an alert uses the same player, for example the card of a plugin that failed (#5702). */
+    @Test
+    fun `no test while a card that is not an alert is sounding`() {
+        notificationManager.post(NotificationId.PLUGIN_WORK_FAILED, "failed", sound = AlarmSound.ALARM)
 
         assertThat(sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)).isFalse()
 
