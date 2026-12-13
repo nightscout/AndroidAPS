@@ -152,7 +152,7 @@ class EquilHistoryViewModel(
                 result += PumpEventItem.Bolus(
                     timestamp = bolusStart.eventTimestamp,
                     rowId = bolusStart.id,
-                    amountU = "%.3f".format(delivered)
+                    amountU = EquilHistoryText.threeDecimals(delivered)
                 )
                 bolusStart = null
             }

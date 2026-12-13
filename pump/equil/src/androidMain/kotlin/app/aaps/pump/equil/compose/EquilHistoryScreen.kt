@@ -50,10 +50,6 @@ import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.driver.definition.EquilHistoryEntryGroup
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Locale
-
-private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
 private val BolusColor = Color(0xFFE37575)
 private val BasalColor = Color(0xFF67B4EF)
@@ -157,7 +153,7 @@ private fun CommandHistoryRow(record: EquilHistoryRecord, viewModel: EquilHistor
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(
-            text = dateFormat.format(record.timestamp),
+            text = EquilHistoryText.dateTime(record.timestamp),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.width(120.dp),
             maxLines = 1
@@ -290,7 +286,7 @@ private fun PumpEventRow(item: PumpEventItem) {
 
         is PumpEventItem.BasalChange -> {
             val res = if (item.isTemporary) EquilStrings.equil_record_basal_temp else EquilStrings.equil_record_basal
-            stringResource(res, "%.3f".format(item.rateUH)) to BasalColor
+            stringResource(res, EquilHistoryText.threeDecimals(item.rateUH)) to BasalColor
         }
 
         is PumpEventItem.Event -> {
@@ -304,7 +300,7 @@ private fun PumpEventRow(item: PumpEventItem) {
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(
-            text = dateFormat.format(item.timestamp),
+            text = EquilHistoryText.dateTime(item.timestamp),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.width(120.dp),
             maxLines = 1

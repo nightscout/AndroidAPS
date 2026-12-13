@@ -1,13 +1,12 @@
-package app.aaps.plugins.aps.autotune.compose
+package app.aaps.core.data.format
 
-import app.aaps.core.data.format.NumberFormat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
 import java.util.Locale
 
 /**
  * [roundHalfUpAsText] written by [NumberFormat] gives the same text as `String.format("%.Nf")`, which
- * the Autotune results used before they moved to common code.
+ * the screens used before they moved to common code.
  */
 class RoundHalfUpAsTextTest {
 

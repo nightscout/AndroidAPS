@@ -1,4 +1,4 @@
-package app.aaps.plugins.aps.autotune.compose
+package app.aaps.core.data.format
 
 import kotlin.math.abs
 
@@ -8,14 +8,14 @@ import kotlin.math.abs
  *
  * That formatter rounds the shortest decimal text of the double, not the double itself. 1.005 is
  * stored a little below 1.005, so rounding the double gives 1.00, but its text is `1.005` and the
- * formatter shows 1.01. The Autotune results were shown that way, and this keeps them so when the
- * number is then written by `NumberFormat`, which takes the locale's separator and digits from the
- * platform. The answer is the double nearest to the rounded text, so writing it with [decimals]
- * places gives exactly that text.
+ * formatter shows 1.01. Screens that used `String.format` (the Autotune results, the Equil history)
+ * keep their text when the number is then written by [NumberFormat], which takes the locale's
+ * separator and digits from the platform. The answer is the double nearest to the rounded text, so
+ * writing it with [decimals] places gives exactly that text.
  *
  * `RoundHalfUpAsTextTest` compares it with `String.format` over a range of values.
  */
-internal fun roundHalfUpAsText(value: Double, decimals: Int): Double {
+fun roundHalfUpAsText(value: Double, decimals: Int): Double {
     require(decimals >= 0)
     if (!value.isFinite() || value == 0.0) return value
     val text = abs(value).toString()
