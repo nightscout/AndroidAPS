@@ -69,7 +69,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 |---|---|---|---|---|
 | D1 | MET | MET | Read on 2026-12-08, not run. `onStop` of `OmnipodDashPumpPlugin` and of `O5PumpPlugin` closes the link and calls `podStateManager.onStop()`, which stores the pod state and drops it from memory; the next start loads it again. A pod state written from outside, as by a settings import, is loaded by `reloadPodWrittenFromOutside`. Test: `aDriverReloadKeepsThePump`. | |
 | D2 | MET | MET | Both wizards send `CommandInitializePod`, `CommandInsertCannula` and `CommandDeactivatePod` through the queue (Omnipod 5 also `CommandPairNewPod`). | |
-| D3 | MET | PARTLY | Read on 2026-12-08. Neither driver has a test or an emulator branch. The emulator is chosen only in DI: `OmnipodDashBindings.provideCentral` and `O5RadioBindings.provideCentral`. Omnipod 5 keeps three test things in main code: `InMemoryO5PodStateManager` (only tests use it), the hooks `bolusSleep` and `bolusTimeSource` in `O5PumpPlugin`, and `O5EmulatedPod` (the central with the emulated pod, and the controller credentials a pairing with it needs), which is in the driver module and not in `:pump:omnipod:emulator`: it writes the credentials into the driver's own store, and the emulator module must not depend on the driver. | |
+| D3 | MET | PARTLY | Read on 2026-12-08. Neither driver has a test or an emulator branch. The emulator is chosen only in DI: `OmnipodDashBindings.provideCentral` and `O5RadioBindings.provideCentral`. Omnipod 5 keeps three test things in main code: `InMemoryO5PodStateManager` (only tests use it), the hooks `bolusSleep` and `bolusTimeSource` in `O5PumpPlugin`, and `O5EmulatedPod` (the central with the emulated pod, and the controller credentials a pairing with it needs), which is in the driver module and not in `:pump:omnipod:emulator`: it writes the credentials into the driver's own store, and the emulator module must not depend on the driver. Changed on 2026-12-13: `InMemoryO5PodStateManager` is in the test sources now, and the two hooks are gone: `O5PumpPlugin` gets the clock of a running bolus from outside (`O5BolusClock`, the real clock bound in DI; tests use `TestO5BolusClock`). `O5EmulatedPod` stays in the driver module, on purpose: it is the DI choice of the emulator, as `OmnipodDashBindings.provideCentral` is for Dash, and it must write the controller credentials into the driver's own store, which the emulator module cannot reach without depending on the driver. With that Omnipod 5 meets D3; it is not called MET until olorinmaia has confirmed it. | |
 | D4 | MET | MET | Read on 2026-12-08. A follow-up command is queued with `pluginScope.launch(start = CoroutineStart.UNDISPATCHED)`, so it is in the queue before the first command ends. Dash: `queueStatusReadWhenUnconfirmed` and `handleCommandConfirmation`. Omnipod 5: `withDoseLock` and `queueBasalCorrectionIfNeeded`. | |
 | D5 | MET | MET | Read on 2026-12-08. Both drivers use the same code. Bolus: `Math.round(numberOfUnits * 20)` in `ProgramBolusCommand.Builder`. Temp basal: `(rateInUnitsPerHour * 20).roundToInt()` in `ProgramTempBasalUtil`. Basal program: `roundToInt()` after `determineCorrectBasalSize` in `mapProfileToBasalProgram`. A pod has no percent temp basal. Test: `theAmountsReachThePumpAsAsked`. | |
 | D6 | MET | MET | Read on 2026-12-08. A value to write waits in the command that is not confirmed yet (Dash: `ActiveCommand.basalProgram`, Omnipod 5: `PendingDoseCommand.requestedBasalProgram`) and goes into the pod state only after the pod confirmed it. A status read does not write it. | |
@@ -862,10 +862,15 @@ maintainers have the last word.
    running, or when the pod reports `SUSPEND_ENDED` or `SUSPEND_IN_PROGRESS`. No user can stop the delivery with
    these drivers, so every suspend is a step of other work. See "Step 1: alert kinds".
 8. Do the sound preferences of Dash go away (A2)?
+   **Proposed 2026-12-13 (olorinmaia and nl-ruud), for premnirmal to object to:** yes, and they are gone: the alerts of step 1
+   deleted the sound preferences of both drivers, and A2 is MET.
 9. Are R7, R8, R9 and the Refresh of U2 exceptions for a pod?
    **Proposed 2026-12-13 (olorinmaia):** R7, R9, the R15 of the list and the Refresh of U2 are; R8 is tested and is
    not. The lines are in "Exceptions asked for a pod".
 10. Is the "Discard Pod" tap after a failed deactivation enough for D9?
+   **Proposed 2026-12-13 (olorinmaia and nl-ruud), for premnirmal to object to:** yes. R13 passed on real pods of both kinds with
+   the new link (2026-12-12 and 2026-12-13): the deactivation fails, the wizard offers "Discard Pod" and says that the
+   insulin is not stopped, the alerts of the pod end, the bond goes, and AAPS counts no insulin of the pod after it.
 11. One cause, two alarms (found 2026-12-09 on the emulator). A profile write whose new basal is lost leaves the pod
     stopped. Two alerts then ring, each with its own alarm screen: "Profile not set in the pump" (the core's
     `CoreAlert.PROFILE_UPDATE_FAILED`, ends with the next profile write that works) and "Insulin delivery is suspended"
@@ -875,11 +880,17 @@ maintainers have the last word.
     A related case, seen on a real pod on 2026-12-12: a pod that stopped by itself at 80 hours also got "Profile not
     set in the pump", on top of "Pod Expired". There the cause is in the Dash driver (`isThisProfileSet` answers no
     for a pod that has stopped), and it is left for later: see "Found in the Dash driver".
+    **Proposed 2026-12-13 (olorinmaia and nl-ruud), for premnirmal to object to:** the case of a pod that has stopped
+    for good is fixed (olorinmaia/AndroidAPS#11: no profile write, so no second alarm). For a profile write that stops
+    half way on a pod that runs, keep both alarms: each says what the other does not, and one alarm for both would be a
+    change in the core for every pump.
 12. A temp basal cancel whose answer was lost: the drivers do it in two ways, and both are safe. Dash reports it as
     failed, and the status read that is queued settles it (row 0.9). Omnipod 5 reads the pod before it builds the
     result: when the read shows no temp basal, it reports success, so the loop does not send the cancel again; when
     the read fails, the cancel is not reported as done (`checkFailedCommandLocked`). Keep both, or move one driver to
     the way of the other?
+    **Proposed 2026-12-13 (olorinmaia and nl-ruud), for premnirmal to object to:** keep both for 4.1, as olorinmaia and
+    nl-ruud agreed on 2026-12-09. Both are safe, and each fits how its driver settles a command.
 13. A silence on the notification quiets only the phone (asked by nl-ruud, 2026-12-13). The Android notification of
     a pod alert offers "Silence for 5/15/30 min", and the pod goes on beeping, so a user may think the alert is
     handled. "Silence on the pod" is only on the card in AAPS. Should the notification offer "Silence on the pod"
