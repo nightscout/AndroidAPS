@@ -17,6 +17,12 @@ object EquilConst {
     const val EQUIL_BOLUS_THRESHOLD_STEP = 1600
     const val EQUIL_BASAL_THRESHOLD_STEP = 240
     const val EQUIL_STEP_MAX = 32000
-    const val EQUIL_STEP_FILL = 160
+    /**
+     * Steps of one move of the fill: 2 U of piston travel (160 steps are 1 U). After each move the wizard reads the
+     * resistance to find the piston of the reservoir, so the pin can go up to one move past it. That insulin goes into
+     * the air: the pump is off the base during the fill. On a real Equil (5.4, 2026-12-13) a move of 320 steps took
+     * about as long as a move of 160 (0.50 s against 0.46 s), and a fill took 37 s in place of 65 s (#5321).
+     */
+    const val EQUIL_STEP_FILL = 320
     const val EQUIL_STEP_AIR = 120
 }
