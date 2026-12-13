@@ -28,6 +28,9 @@ on:
     branches:
       - dev
       - master
+    # The top folders of every module that the iOS app builds, see `migratedModules` in
+    # ios/shell/build.gradle.kts. A commit that changes only a folder that is not here gets no iOS
+    # check. Until 2026-12-13 workflow, appshell and pump/virtual were not here.
     paths:
       - 'core/**'
       - 'database/**'
@@ -36,10 +39,14 @@ on:
       - 'plugins/**'
       - 'implementation/**'
       - 'ui/**'
+      - 'workflow/**'
+      - 'appshell/**'
+      - 'pump/virtual/**'
       - 'gradle/libs.versions.toml'
       - 'buildSrc/**'
       - '.github/workflows/ios-ci.yml'
   pull_request:
+    # The same folders as for push above
     paths:
       - 'core/**'
       - 'database/**'
@@ -48,6 +55,9 @@ on:
       - 'plugins/**'
       - 'implementation/**'
       - 'ui/**'
+      - 'workflow/**'
+      - 'appshell/**'
+      - 'pump/virtual/**'
       - 'gradle/libs.versions.toml'
       - 'buildSrc/**'
 
