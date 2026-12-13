@@ -516,7 +516,10 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
       activated, so no write is tried and the alarm does not come. `DEACTIVATED` is there because a deactivation
       whose answer was lost leaves the pod deactivated and suspended (olorinmaia). A pod that is suspended without
       a fault (a profile write that stopped half way) still answers no, because there the write is needed. Tests:
-      `OmnipodDashPumpPluginStateTest` and `O5PumpPluginTest`. Not yet seen on a pod or the simulator. It is close to
+      `OmnipodDashPumpPluginStateTest` and `O5PumpPluginTest`. Seen on the pod simulator as Omnipod 5 on 2026-12-13
+      (app built from `1216dc5e58`, the first version, with `PodStatus.ALARM`): after a pod error, the keep-alive at 5
+      and at 10 minutes only read the status, no profile write was tried, and "Profile not set in the pump" did not
+      come. A deactivated pod (`isPodKaput`) is covered by the unit tests only. It is close to
       question 11 ("One cause, two alarms"): the same alarm, but another cause. Seen again on 2026-12-13 on the pod
       simulator, with Dash and with Omnipod 5, and there the alarm stayed after the pod was gone: see "Found outside
       the Omnipod drivers".
