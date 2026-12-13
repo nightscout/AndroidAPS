@@ -3,6 +3,7 @@ package app.aaps.pump.medtrum
 import android.util.Base64
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -14,6 +15,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.medtrum.code.ConnectionState
 import app.aaps.pump.medtrum.comm.enums.AlarmSetting
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import java.util.EnumSet
 import java.util.GregorianCalendar
+import kotlin.math.abs
 import kotlin.math.round
 
 @SingleIn(AppScope::class)
@@ -61,6 +64,9 @@ class MedtrumPump(
 
         // 1 U/h for one hour is 20 steps of 0.05 U/h for 60 minutes.
         private const val STEP_MINUTES_PER_UNIT = 1200.0
+
+        // The patch gives rates in steps of 0.05 U/h. Less than half a step is the same rate.
+        private const val RATE_TOLERANCE = 0.01
     }
 
     // Connection state flow
@@ -499,9 +505,10 @@ class MedtrumPump(
             basalType.isTempBasal() && expectedTemporaryBasal?.pumpId != basalStartTime                                                                     -> {
                 // Note: temporaryBasalInfo will be removed from temporaryBasalStorage after this call
                 val temporaryBasalInfo = temporaryBasalStorage.findTemporaryBasal(basalStartTime, basalRate)
+                val continued = if (temporaryBasalInfo == null) continuedAfterMidnight(basalType, basalRate, basalPatchId, basalStartTime, expectedTemporaryBasal) else null
 
                 // If duration is unknown, no way to get it now, set patch lifetime as duration
-                val duration = temporaryBasalInfo?.duration ?: T.mins(FAKE_TBR_LENGTH).msecs()
+                val duration = temporaryBasalInfo?.duration ?: continued?.let { it.end - basalStartTime } ?: T.mins(FAKE_TBR_LENGTH).msecs()
                 durationInMin = T.msecs(duration).mins().toInt()
                 val adjustedBasalRate = if (basalType == BasalType.ABSOLUTE_TEMP) {
                     basalRate
@@ -514,7 +521,7 @@ class MedtrumPump(
                         rate = PumpRate(adjustedBasalRate),
                         duration = duration,
                         isAbsolute = (basalType == BasalType.ABSOLUTE_TEMP),
-                        type = temporaryBasalInfo?.type,
+                        type = temporaryBasalInfo?.type ?: continued?.type,
                         pumpId = basalStartTime,
                         pumpType = pumpType(),
                         pumpSerial = pumpSN.toString(radix = 16)
@@ -522,7 +529,7 @@ class MedtrumPump(
                 }
                 aapsLogger.debug(
                     LTag.PUMPCOMM,
-                    "handleBasalStatusUpdate: ${newRecordInfo(newRecord)}EVENT TEMP_START ($basalType) ${dateUtil.dateAndTimeString(basalStartTime)} ($basalStartTime) " + "Rate: $basalRate Duration: $duration temporaryBasalInfo: $temporaryBasalInfo, expectedTemporaryBasal: $expectedTemporaryBasal"
+                    "handleBasalStatusUpdate: ${newRecordInfo(newRecord)}EVENT TEMP_START ($basalType) ${dateUtil.dateAndTimeString(basalStartTime)} ($basalStartTime) " + "Rate: $basalRate Duration: $duration temporaryBasalInfo: $temporaryBasalInfo, expectedTemporaryBasal: $expectedTemporaryBasal, continuedAfterMidnight: ${continued != null}"
                 )
             }
 
@@ -584,6 +591,45 @@ class MedtrumPump(
         }
         _lastBasalStartTime = basalStartTime
         _lastBasalDuration = durationInMin
+    }
+
+    /**
+     * The running temporary basal when the patch reports it again as a new record at local midnight.
+     *
+     * At midnight the patch ends its running basal record and starts a new one. The new record has
+     * the same rate and the start time 00:00:00. The patch keeps the end of the temporary basal that
+     * AAPS sent. The status gives no duration, and AAPS found the request of this temporary basal at
+     * the first report, so no request matches the new record. Without this function the new record
+     * gets [FAKE_TBR_LENGTH] as duration. The loop then does not send a temporary basal again, and the
+     * patch goes back to the profile basal at the real end with no record of that in AAPS, until the
+     * next connection.
+     *
+     * All of these must be true:
+     * - the new record starts at local midnight, before the end of the running temporary basal
+     * - the previous report of the patch was the running temporary basal: same patch, same start time
+     * - the previous report and the new record are absolute temporary basals with the same rate, in
+     *   pump units, so the insulin concentration has no effect
+     * - the running temporary basal is not the fake one of a stopped patch
+     *
+     * @return the running temporary basal, or null when the new record is not its continuation
+     */
+    private fun continuedAfterMidnight(
+        basalType: BasalType,
+        basalRate: Double,
+        basalPatchId: Long,
+        basalStartTime: Long,
+        expectedTemporaryBasal: PumpSync.PumpState.TemporaryBasal?
+    ): PumpSync.PumpState.TemporaryBasal? {
+        val running = expectedTemporaryBasal ?: return null
+        val isContinuation = basalType == BasalType.ABSOLUTE_TEMP &&
+            MidnightTime.millisFromMidnight(basalStartTime, SystemTimeZone.current()) == 0L &&
+            basalStartTime > running.timestamp && basalStartTime < running.end &&
+            running.isAbsolute && running.duration != T.mins(FAKE_TBR_LENGTH).msecs() &&
+            running.pumpId == _lastBasalStartTime &&
+            _lastBasalType.value == BasalType.ABSOLUTE_TEMP &&
+            _lastBasalPatchId == basalPatchId &&
+            abs(_lastBasalRate.value - basalRate) < RATE_TOLERANCE
+        return if (isContinuation) running else null
     }
 
     fun handleStopStatusUpdate(stopSequence: Int, stopPatchId: Long) {

@@ -299,6 +299,92 @@ class MedtrumPumpTest : MedtrumTestBase() {
         assertThat(medtrumPump.lastBasalStartTime).isEqualTo(basalStartTime)
     }
 
+    // At local midnight the patch ends its running basal record and starts a new one, with the same
+    // rate and the same end. The case these pin: a temporary basal from 23:43 for 120 minutes. The
+    // part from 00:00 got 4800 minutes, so the loop did not send a new one before 01:43.
+
+    private val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val sentStart = midnight - T.mins(17).msecs()
+    private val sentEnd = sentStart + T.mins(120).msecs()
+
+    private fun runningTemporaryBasal(duration: Long = sentEnd - sentStart) = PumpSync.PumpState.TemporaryBasal(
+        timestamp = sentStart,
+        duration = duration,
+        rate = 1.5,
+        isAbsolute = true,
+        type = PumpSync.TemporaryBasalType.NORMAL,
+        id = 1L,
+        pumpId = sentStart,
+        pumpType = PumpType.MEDTRUM_300U,
+        pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
+    )
+
+    /** The patch reports the temporary basal that AAPS sent, then the record it starts at [newStart]. */
+    private suspend fun reportSentThenNewRecord(newStart: Long, newRate: Double = 1.5, running: PumpSync.PumpState.TemporaryBasal = runningTemporaryBasal()) {
+        medtrumPump.deviceType = ModelType.MD8301.value
+        whenever(pumpSync.expectedPumpState()).thenReturn(
+            PumpSync.PumpState(temporaryBasal = running, extendedBolus = null, bolus = null, profile = null, serialNumber = "someSerialNumber")
+        )
+        medtrumPump.handleBasalStatusUpdate(BasalType.ABSOLUTE_TEMP, 1.5, 10, 1L, sentStart, sentStart + 1000)
+        medtrumPump.handleBasalStatusUpdate(BasalType.ABSOLUTE_TEMP, newRate, 11, 1L, newStart, newStart + 1000)
+    }
+
+    private suspend fun verifyNewRecord(start: Long, duration: Long, type: PumpSync.TemporaryBasalType?, rate: Double = 1.5) {
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            timestamp = start,
+            rate = PumpRate(rate),
+            duration = duration,
+            isAbsolute = true,
+            type = type,
+            pumpId = start,
+            pumpType = PumpType.MEDTRUM_300U,
+            pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
+        )
+    }
+
+    @Test fun aTemporaryBasalContinuedAtMidnightKeepsItsEnd() = runTest {
+        reportSentThenNewRecord(newStart = midnight)
+
+        verifyNewRecord(midnight, sentEnd - midnight, PumpSync.TemporaryBasalType.NORMAL)
+        assertThat(medtrumPump.lastBasalDuration).isEqualTo(103)
+    }
+
+    @Test fun aNewRecordNotAtMidnightGetsTheFakeDuration() = runTest {
+        reportSentThenNewRecord(newStart = midnight + 1000)
+
+        verifyNewRecord(midnight + 1000, T.mins(MedtrumPump.FAKE_TBR_LENGTH).msecs(), null)
+    }
+
+    @Test fun aNewRecordAtMidnightWithAnotherRateGetsTheFakeDuration() = runTest {
+        reportSentThenNewRecord(newStart = midnight, newRate = 2.0)
+
+        verifyNewRecord(midnight, T.mins(MedtrumPump.FAKE_TBR_LENGTH).msecs(), null, rate = 2.0)
+    }
+
+    @Test fun aNewRecordAtMidnightAfterTheEndGetsTheFakeDuration() = runTest {
+        reportSentThenNewRecord(newStart = midnight, running = runningTemporaryBasal(duration = T.mins(17).msecs()))
+
+        verifyNewRecord(midnight, T.mins(MedtrumPump.FAKE_TBR_LENGTH).msecs(), null)
+    }
+
+    @Test fun aNewRecordAtMidnightDuringTheFakeTemporaryBasalGetsTheFakeDuration() = runTest {
+        reportSentThenNewRecord(newStart = midnight, running = runningTemporaryBasal(duration = T.mins(MedtrumPump.FAKE_TBR_LENGTH).msecs()))
+
+        verifyNewRecord(midnight, T.mins(MedtrumPump.FAKE_TBR_LENGTH).msecs(), null)
+    }
+
+    @Test fun aNewRecordAtMidnightWithNoPreviousReportGetsTheFakeDuration() = runTest {
+        // After an app restart the driver does not know what the patch reported before
+        medtrumPump.deviceType = ModelType.MD8301.value
+        whenever(pumpSync.expectedPumpState()).thenReturn(
+            PumpSync.PumpState(temporaryBasal = runningTemporaryBasal(), extendedBolus = null, bolus = null, profile = null, serialNumber = "someSerialNumber")
+        )
+
+        medtrumPump.handleBasalStatusUpdate(BasalType.ABSOLUTE_TEMP, 1.5, 11, 1L, midnight, midnight + 1000)
+
+        verifyNewRecord(midnight, T.mins(MedtrumPump.FAKE_TBR_LENGTH).msecs(), null)
+    }
+
     @Test fun handleBasalStatusUpdateWhenBasalTypeIsRelativeTempAndTemporaryBasalInfoThenExpectNewData() = runTest {
         // Inputs
         val basalType = BasalType.RELATIVE_TEMP
