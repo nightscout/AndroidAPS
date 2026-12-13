@@ -292,7 +292,7 @@ and the other BG sources (about 45 ids) are reviewed when each one moves.
 
 | Kind | From today | Severity | Lifetime | Protected |
 |---|---|---|---|---|
-| Profile update failed | `FAILED_UPDATE_PROFILE`, the write failed (URGENT, bolus-error sound) | CRITICAL | CONDITION: ends with the next successful write | No: the Combo case |
+| Profile update failed | `FAILED_UPDATE_PROFILE`, the write failed (URGENT, bolus-error sound) | CRITICAL | CONDITION: ends with the next successful write, or when the pump is changed (`PumpSync.connectNewPump`) | No: the Combo case |
 | Basal far from the profile | `FAILED_UPDATE_PROFILE` too, "basal reported far from profile" | CRITICAL | CONDITION | No |
 | Insulin change failed | `runAlarm`: the new insulin is in the pump, the old program runs | CRITICAL | CONDITION: ends when the write succeeds | Yes: delivery not safe |
 | Bolus failed | `BOLUS_DELIVERY_FAILED`, on the master and the client | CRITICAL | EVENT | Yes: insulin the user asked for was not given |
@@ -331,7 +331,12 @@ Built 2026-11-24 (step 4), as in the table, with these differences:
   rings again after its silence while it lasts. The zero basal alarm's own "again every 15 min" went with it.
 - Pump unreachable and the hard limit no longer write their own announcement: the core writes one for each alert,
   on the master, while "Create announcements from errors" is on (decided 2026-11-24: the setting is for every alert,
-  as pump unreachable followed it before; the hard limit wrote one whatever the setting said).
+  as pump unreachable followed it before; the hard limit wrote one whatever the setting said). The setting is about
+  announcements: with it off, a CRITICAL alert of the pump (a fault, delivery stopped) is still written, as a note.
+  Its card goes away when the pump is changed, and without a record the fault would then be only in the log; in
+  `master` every Dash pod fault was announced whatever the setting said. A note is in the care portal and in
+  Nightscout, but no follower rings for it. An occurrence that a restart raises again is not written a second time,
+  also when the setting changed in between (`AlertsImpl.announce`).
 - The alert's text where the old card had text that only repeated the title: none (pump unreachable).
 
 **Become BG alarms** (source `"bg"`): `BG_READINGS_MISSED` becomes the stale-data rule. Urgent low, the level rules,
