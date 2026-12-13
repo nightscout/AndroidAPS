@@ -18,12 +18,14 @@ import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.ActivityGraphData
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
+import app.aaps.core.interfaces.overview.graph.BgiGraphData
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.TimeRange
 import app.aaps.core.interfaces.overview.liveGraphWindowEnd
 import app.aaps.core.interfaces.profiling.Profiler
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.core.interfaces.workflow.CalculationWorkflow.ProgressData
 import app.aaps.core.objects.workflow.WorkOutcome
@@ -108,6 +110,7 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
         whenever(dataAds.getLastAutosensData(any(), any(), any())).thenReturn(null)
         whenever(persistenceLayer.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenReturn(emptyList())
         whenever(persistenceLayer.getVariableSensitivities(any(), any())).thenReturn(emptyList())
+        whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(emptyList())
         whenever(persistenceLayer.getTemporaryTargetActiveAt(any())).thenReturn(null)
         whenever(dataIobCob.calculateIobArrayForSMB(any(), any(), any(), any())).thenReturn(emptyArray())
         whenever(dataIobCob.iobArrayToString(any())).thenReturn("")
@@ -308,6 +311,63 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
         verify(cache).updateActivityGraph(activity.capture())
         assertThat(activity.lastValue.activityPrediction.last().timestamp).isGreaterThan(toTime)
         assertThat(activity.lastValue.activityPrediction.last().timestamp).isAtMost(horizon)
+    }
+
+    /**
+     * Runs the prepare pass with a window that ends 30 minutes after now and a horizon 4 hours after that. The
+     * insulin activity is 0.01 at every time, and there is no autosens data.
+     *
+     * @return the horizon
+     */
+    private suspend fun runToTheHorizon(loopResults: List<PersistenceLayer.LoopSensitivity>): Long {
+        stubSuspendCalls()
+        whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(loopResults)
+        val toTime = now + T.mins(30).msecs()
+        val horizon = toTime + T.hours(4).msecs()
+        whenever(overviewData.toTime).thenReturn(toTime)
+        whenever(cache.timeRangeFlow).thenReturn(MutableStateFlow<TimeRange?>(TimeRange(fromTime = toTime - T.hours(24).msecs(), toTime = toTime, endTime = horizon)))
+        whenever(profileFunction.getProfile(any<Long>())).thenReturn(effectiveProfile)
+        whenever(dataIobCob.calculateFromTreatmentsAndTemps(any(), any())).thenAnswer { IobTotal(it.arguments[0] as Long, activity = 0.01) }
+        whenever(dataIobCob.calculateAbsoluteIobFromBaseBasals(any())).thenAnswer { IobTotal(it.arguments[0] as Long) }
+        whenever(workflowChainData.prepareFor(anyOrNull(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = false))
+        run()
+        return horizon
+    }
+
+    private fun capturedBgi(): BgiGraphData {
+        val bgi = argumentCaptor<BgiGraphData>()
+        verify(cache).updateBgiGraph(bgi.capture())
+        return bgi.lastValue
+    }
+
+    /** #5304: the graph built the future BGI only where autosens data exists, and a future time never has any. */
+    @Test
+    fun `the future BGI reaches the horizon with the profile ISF`() = runTest {
+        val horizon = runToTheHorizon(loopResults = emptyList())
+
+        val future = capturedBgi().bgiPrediction
+        assertThat(future.first().timestamp).isGreaterThan(now)
+        assertThat(future.last().timestamp).isGreaterThan(horizon - T.mins(5).msecs())
+        for (point in future) {
+            val profileIsf = effectiveProfile.getIsfMgdlTimeFromMidnight(MidnightTime.secondsFromMidnight(point.timestamp, SystemTimeZone.current()))
+            assertThat(point.value).isWithin(1e-9).of(0.01 * profileIsf * 5.0)
+        }
+    }
+
+    /** With dynamic ISF the past BGI uses the average of the stored loop results, so the future part uses it too. */
+    @Test
+    fun `the future BGI uses the ISF for carbs of now`() = runTest {
+        val loopResults = listOf(
+            PersistenceLayer.LoopSensitivity(now - T.mins(10).msecs(), 80.0),
+            PersistenceLayer.LoopSensitivity(now - T.mins(5).msecs(), 120.0)
+        )
+
+        runToTheHorizon(loopResults)
+
+        val future = capturedBgi().bgiPrediction
+        assertThat(future).isNotEmpty()
+        // The average of 80 and 120 mg/dL.
+        for (point in future) assertThat(point.value).isWithin(1e-9).of(0.01 * 100.0 * 5.0)
     }
 
     /**
