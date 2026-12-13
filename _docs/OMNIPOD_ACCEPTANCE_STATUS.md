@@ -544,7 +544,14 @@ Things seen on a real Omnipod 5 pod (firmware 9.0.3) that are not a requirement 
   import logged that AAPS had a record the pod does not run, ended the 0 U/h record, and wrote the rest of the temp
   basal the pod ran (102 minutes of a 0 U/h temp basal of the loop). In this test no status read came by itself in
   the 2 minutes after the import, so the record stayed until a Refresh from the screen; a status read right after
-  the pod state is loaded again would close that gap.
+  the pod state is loaded again would close that gap. **After the two fixes (this one and the one for Dash), on the
+  emulator** (API 31, 2026-12-13, app built from `10ef7bd815`): `DashScenarioTest` 25 passed and 0 failed,
+  `O5ScenarioTest` 27 passed and 0 failed (each 4 ignored, 3 skipped), both restart pairs passed, `DashUiTest` and
+  `O5UiTest` 5 of 5 each. No scenario brings a pod back with an import, so the scenarios show only that the fixes
+  broke nothing; the new code itself is covered by the unit tests and by the real pod. One screen test was run again
+  by the retry rule, the same one as in the run after the bond change: `O5UiTest.pumpScreens_pairUseAndUnpair` failed
+  15 seconds after its start with a `StaleObjectException` of uiautomator and passed at the second try. It did that
+  in both runs since 2026-12-13 and in neither of the two runs of 2026-12-12. The cause is not found yet.
 - **The pod beeps once when it gets new alert settings** (seen 2026-12-13). After each change of the reminder hours
   or the low reservoir limit the pod beeped one series, and the next status read had no active alert. AAPS shows
   nothing, as it should. Not known whether a Dash pod does the same.
