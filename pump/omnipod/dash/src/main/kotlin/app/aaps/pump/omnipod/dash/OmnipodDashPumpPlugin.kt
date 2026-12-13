@@ -686,6 +686,10 @@ class OmnipodDashPumpPlugin(
             // prevent setBasal requests
             return true
         }
+        // A pod with a fault takes no basal any more, and its fault has its own alert. Answering "not set" here
+        // made the keep-alive try a profile write every 5 minutes, which the pod refuses, and so a second alarm
+        // "Profile not set in the pump" came on top of the fault.
+        if (podStateManager.podStatus == PodStatus.ALARM) return true
         if (podStateManager.isSuspended) {
             // set new basal profile failed midway
             return false

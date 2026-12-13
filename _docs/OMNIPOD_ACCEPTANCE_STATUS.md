@@ -510,8 +510,11 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
     - **A second alarm, "Profile not set in the pump".** `isThisProfileSet` answers no when the pod is suspended,
       and a pod that stopped is suspended. So every 5 minutes the keep-alive check sends "set profile", the driver
       refuses it ("Pod is in an incorrect state"), and the queue raises `CoreAlert.PROFILE_UPDATE_FAILED`. The
-      user gets an alarm about a profile on a pod that can do nothing any more. A possible fix: answer yes when
-      the pod has a fault, as the code does for a pod that is not activated. **Left for later.** It is close to
+      user gets an alarm about a profile on a pod that can do nothing any more. **Fixed on 2026-12-13, for Dash and
+      Omnipod 5:** `isThisProfileSet` answers yes when the pod has a fault (`PodStatus.ALARM`), as the code does for
+      a pod that is not activated, so no write is tried and the alarm does not come. A pod that is suspended without
+      a fault (a profile write that stopped half way) still answers no, because there the write is needed. Tests:
+      `OmnipodDashPumpPluginStateTest` and `O5PumpPluginTest`. Not yet seen on a pod or the simulator. It is close to
       question 11 ("One cause, two alarms"): the same alarm, but another cause. Seen again on 2026-12-13 on the pod
       simulator, with Dash and with Omnipod 5, and there the alarm stayed after the pod was gone: see "Found outside
       the Omnipod drivers".
