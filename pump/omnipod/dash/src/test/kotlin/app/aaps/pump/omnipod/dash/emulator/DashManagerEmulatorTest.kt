@@ -42,7 +42,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * that answers as the driver expects. Nothing is a mock but the preferences, which are one text in memory.
  *
  * An activation waits 52 seconds for the priming and 10 seconds for the cannula, by the clock of the manager, and the
- * pod gives its pulses by its own clock. Both clocks are one test clock here, which runs about 500 times faster, so
+ * pod gives its pulses by its own clock. Both clocks are one test clock here, which runs about 500 times faster in steps of 5 ms, so
  * the waits are real waits in the code and take a moment in the test.
  */
 class DashManagerEmulatorTest : TestBase() {
@@ -92,7 +92,7 @@ class DashManagerEmulatorTest : TestBase() {
             while (ticking) {
                 clock.addAndGet(TICK_MS)
                 timers.advanceTimeBy(TICK_MS, TimeUnit.MILLISECONDS)
-                Thread.sleep(1)
+                Thread.sleep(TICK_SLEEP_MS)
             }
         }
     }
@@ -119,8 +119,12 @@ class DashManagerEmulatorTest : TestBase() {
 
     private fun readStatus() = manager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).blockingSubscribe()
 
+    /**
+     * The whole activation, part by part. Each test pairs a pod once: a pairing is the heaviest thing the emulated link
+     * does, and on a busy machine its one second for each write is short.
+     */
     @Test
-    fun `the first part of the activation pairs the pod, gives it its id and primes it`() {
+    fun `the activation pairs the pod, primes it and leaves it running its basal program`() {
         manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).blockingSubscribe()
 
         assertThat(podState.activationProgress).isEqualTo(ActivationProgress.PHASE_1_COMPLETED)
@@ -128,11 +132,8 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(podState.uniqueId?.toInt()).isEqualTo(emulator.state.uniqueId)
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED)
         assertThat(podState.podStatus).isEqualTo(PodStatus.CLUTCH_DRIVE_ENGAGED)
-    }
 
-    @Test
-    fun `the second part of the activation leaves a pod that runs its basal program`() {
-        activate()
+        manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).blockingSubscribe()
 
         assertThat(podState.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
         assertThat(emulator.state.running).isTrue()
@@ -141,59 +142,46 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
     }
 
+    /** One running pod for what a pod does in its life, in the order a user meets it, and at the end its deactivation. */
     @Test
-    fun `a bolus is given by the pod`() {
+    fun `a running pod gives a bolus and a temp basal, is stopped and started, and is deactivated`() {
         activate()
 
+        // A bolus.
         manager.bolus(0.1, confirmationBeeps = false, completionBeeps = false).blockingSubscribe()
-
-        awaitTrue("the pod gave the bolus") {
+        // Waits for what the driver read, not for the pod: the pod can end the bolus just after it answered a read.
+        awaitTrue("a status read shows the bolus as done") {
             readStatus()
-            pod.state().boluses == listOf(0.1)
+            podState.deliveryStatus == DeliveryStatus.BASAL_ACTIVE
         }
-        assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
-    }
+        assertThat(pod.state().boluses).containsExactly(0.1)
 
-    @Test
-    fun `a temp basal is set and cancelled on the pod`() {
-        activate()
-
+        // A temp basal, set and cancelled.
         manager.setTempBasal(1.0, 30, tempBasalBeeps = false).blockingSubscribe()
         assertThat(pod.state().tempBasal?.absolute).isEqualTo(1.0)
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
-
         manager.stopTempBasal(false).blockingSubscribe()
         assertThat(pod.state().tempBasal).isNull()
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
-    }
 
-    @Test
-    fun `the delivery is stopped and a basal program starts it again`() {
-        activate()
-
+        // The delivery stopped, and a basal program starts it again.
         manager.suspendDelivery(false).blockingSubscribe()
         assertThat(pod.state().suspended).isTrue()
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
-
         manager.setBasalProgram(BASAL_PROGRAM, false).blockingSubscribe()
         assertThat(pod.state().suspended).isFalse()
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
-    }
 
-    @Test
-    fun `a deactivation ends the pod`() {
-        activate()
-
+        // The deactivation.
         manager.deactivatePod().blockingSubscribe()
-
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
         assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
     }
-
     private companion object {
 
-        /** How far the test clock moves in each step of about a millisecond. */
-        const val TICK_MS = 500L
+        /** How far the test clock moves in each step, and how long a step takes: about 500 times faster than real. */
+        const val TICK_MS = 2_500L
+        const val TICK_SLEEP_MS = 5L
 
         /** 20 U, as the default of the low reservoir alert. */
         const val LOW_RESERVOIR_MICRO_LITERS: Short = 200
