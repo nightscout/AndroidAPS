@@ -480,8 +480,7 @@ What was seen each time:
   translated yet (A10).
 
 What the simulator does that a real pod would not: the reservoir part of each Ref is `51` ("more than 50 U"), also
-for an empty reservoir, because the simulator reports a full reservoir in its alarm status
-(`reservoirPulsesRemaining=1023`, also when it was set to 1 U). A fault without a Ref
+for an empty reservoir, because the simulator reports a full reservoir in its alarm status. A fault without a Ref
 (a code that AAPS does not know) was not tried: the simulator sends only known codes. Unit tests cover it
 (`OmnipodAlertsTest.aFaultWithoutAPdmCategoryIsAPodError`). The alerts that leave the insulin running were not
 tried on the simulator; most of them are seen on real pods (R14, A5).
