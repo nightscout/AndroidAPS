@@ -414,7 +414,7 @@
     <string name="alert_kinds_title">Alert kinds</string>
     <string name="alert_kinds_entry_summary">BG alarms, and how each alert rings on this phone</string>
     <string name="alert_kinds_section_silent_or_off" comment="On the entry of one part of the alert settings (pump, CGM, BG alarms, AAPS). %1$d=how many of its settings are Silent or Off on this phone. Example: Silent or off on this phone: 2">Silent or off on this phone: %1$d</string>
-    <string name="alert_kinds_bg_summary">Your low and high rules, urgent low and missed readings</string>
+    <string name="alert_kinds_bg_summary">Low and high alarms, and missed readings</string>
     <string name="alert_kinds_app_summary">Reminders, automation alarms and other alerts of AAPS</string>
     <string name="alert_kinds_silent_or_off" comment="%1$d=how many kinds of alert the user set to Silent or Off on this phone. Example: Alert kinds silent or off on this phone: 2">Alert kinds silent or off on this phone: %1$d</string>
     <string name="alert_choice_ring" comment="One of three choices for a kind of alert: it rings as usual">Ring</string>
@@ -443,7 +443,7 @@
     <string name="alert_kind_sound_phone" comment="Sound choice of an alert kind: opens the phone's list of sounds (ringtones, notification sounds, alarms)">Sound of the phone…</string>
     <string name="alert_kind_sound_test" comment="Button: play the sound of this alarm for a few seconds, as it will ring">Test</string>
     <string name="alert_kind_sound_test_refused">Not played: an alarm is ringing now.</string>
-    <string name="bg_alarms_read_only">The rules and the urgent low threshold are the same on every phone. They are changed on the master phone, or here by a client with the Admin role while the master can be reached. How this phone rings you can always change.</string>
+    <string name="bg_alarms_read_only">The alarm rules are the same on every phone. They are changed on the master phone, or here by a client with the Admin role while the master can be reached. How this phone rings you can always change.</string>
     <string name="bg_alarms_rules_label" comment="Heading of the glucose alarm rules of a group (lows or highs). The rules are synced, so they are the same on the master and on every client phone">Rules, the same on every phone</string>
     <string name="bg_alarms_on_this_phone" comment="Heading of how this one phone rings an alarm (Ring, Vibrate, Silent, Off and the sound), as opposed to the rules above it, which are the same on every phone">On this phone</string>
     <string name="bg_alarms_same_on_every_phone" comment="Note under a glucose alarm setting that is synced between the master and the client phones">The same on every phone</string>
@@ -458,7 +458,8 @@
     <string name="bg_alarm_rule_low_title">Low alarm</string>
     <string name="bg_alarm_rule_high_title">High alarm</string>
     <string name="bg_alarm_rule_add">Add rule</string>
-    <string name="bg_alarm_pause_hint">While paused, these alarms come as a card with no sound. If one is still on when the pause ends, it rings then. Urgent low is never paused.</string>
+    <string name="bg_alarm_pause_hint">While paused, these alarms come as a card with no sound. If one is still on when the pause ends, it rings then.</string>
+    <string name="bg_alarm_pause_not_urgent_low">Urgent low is never paused.</string>
     <string name="bg_alarms_pause_all" comment="Button at the bottom of the glucose alarms, and the title of its dialog with times (30 min, 1 h, 2 h, 4 h) to pause every glucose alarm but urgent low on this phone. No dots at the end: they looked like text that was cut">Pause all BG alarms</string>
     <string name="bg_alarms_paused_until" comment="A line in the alert settings and in the notification list: the glucose alarms of this phone are paused. %1$s=the time the pause ends, as HH:MM">BG alarms paused until %1$s</string>
     <string name="bg_alarm_paused_until" comment="Heading of the paused glucose alarms. %1$s=the time the pause ends, as HH:MM">Paused until %1$s</string>

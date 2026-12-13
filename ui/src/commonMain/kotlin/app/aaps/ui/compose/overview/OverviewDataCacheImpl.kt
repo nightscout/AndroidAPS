@@ -396,11 +396,17 @@ class OverviewDataCacheImpl(
             // TT and EPS chip observers are handled below in Category B reactive graph observers
             // RM chip observer is also handled below in Category B
 
-            // Refresh trend arrow after bucketed data is created (bucketed data is ready after this event)
+            // Refresh trend arrow after bucketed data is created (bucketed data is ready after this event).
+            // This event comes with every new BG, so the TBR chip is read again here too. Two changes of
+            // the chip write nothing to the database, so no observer below sees them (#5744):
+            // - The scheduled basal changes during the day. The percent is a share of that basal.
+            // - A TBR starts. A pump clock ahead of the phone gives the row a start in the future, and the
+            //   read after the write can come before that start and find no TBR.
             scope.launch {
                 rxBus.toFlow(EventBucketedDataCreated::class).collect {
-                    aapsLogger.debug(LTag.UI, "Bucketed data created, refreshing BgInfo for trend arrow")
+                    aapsLogger.debug(LTag.UI, "Bucketed data created, refreshing BgInfo for trend arrow and TBR")
                     updateBgInfoFromDatabase()
+                    updateTbrFromDatabase()
                 }
             }
 
@@ -504,7 +510,7 @@ class OverviewDataCacheImpl(
                         .collect { updateTempTargetFromDatabase() }
                 }
             }
-            // EPS changes affect EPS graph, profile chip, TT chip, target line, and basal
+            // EPS changes affect EPS graph, profile chip, TT chip, TBR chip, target line, and basal
             scope.launch {
                 persistenceLayer.observeChanges(EPS::class)
                     .compensateForClockSkew(config, dateUtil)
@@ -514,6 +520,10 @@ class OverviewDataCacheImpl(
                         delay(500) // Allow ProfileFunctionImpl cache invalidation
                         updateProfileFromDatabase()
                         updateTempTargetFromDatabase()
+                        // The TBR chip shows a share of the profile basal. A new profile changes that share
+                        // while the TBR row stays the same, so the TB observer below does not run. Without
+                        // this call a TBR in U/h kept the percent of the old profile until its end (#5744).
+                        updateTbrFromDatabase()
                         rebuildTargetLine()
                         rebuildBasalGraph()
                     }
@@ -791,7 +801,7 @@ class OverviewDataCacheImpl(
         }
         // Pull timing from the active TB row for expiry detection on ticks. Extended boluses
         // converted to TBR (EB-as-TB) won't have a TB row; state is still correct but the
-        // ViewModel won't auto-refresh on expiry — the next TB/EB DB event catches it.
+        // ViewModel won't auto-refresh on expiry — the next TB DB event or BG catches it.
         val activeTb = if (state != TbrState.NONE) persistenceLayer.getTemporaryBasalActiveAt(now) else null
         _tbrFlow.value = TbrDisplayData(
             state = state,

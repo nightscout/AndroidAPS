@@ -98,3 +98,9 @@ enum class CalibrationMode {
 
 /** The active BG source, or null before the first plugin election. Never throws, so an enforcement can read it. */
 fun ActivePlugin.activeBgSourceOrNull(): BgSource? = runCatching { activeBgSource }.getOrNull()
+
+/**
+ * True when AAPS on this phone reads the sensor itself: the active BG source is a [CgmDriver]. False when the readings come
+ * from another app or from Nightscout, so it is always false on a client. False also before the first plugin election.
+ */
+fun ActivePlugin.readsSensorItself(): Boolean = activeBgSourceOrNull() is CgmDriver
