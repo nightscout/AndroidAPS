@@ -170,6 +170,20 @@ class OmnipodDashPumpPluginStateTest {
     }
 
     /**
+     * A pod that has a fault, or is deactivated (also when the answer to the deactivation was lost), is suspended,
+     * but it takes no basal any more. "Not set" here made the keep-alive try a write every 5 minutes, which the pod
+     * refuses, and "Profile not set in the pump" rang on top of the fault. isPodKaput is ALARM or DEACTIVATED.
+     */
+    @Test
+    fun `a pod that has a fault or is deactivated reports the profile as set so no write is tried`() {
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        whenever(podStateManager.isSuspended).thenReturn(true)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+
+        assertThat(sut.isThisProfileSet(mock<PumpProfile>())).isTrue()
+    }
+
+    /**
      * A profile carrying no basal values is refused rather than mapped to an empty pod program. An
      * empty program would be a pod delivering no basal at all, so failing loudly is the safe answer.
      */

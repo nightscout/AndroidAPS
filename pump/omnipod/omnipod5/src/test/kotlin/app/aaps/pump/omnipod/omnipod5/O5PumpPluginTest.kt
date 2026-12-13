@@ -757,6 +757,19 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `isThisProfileSet is true on a pod that has a fault or is deactivated - no profile write, so no second alarm`() {
+        whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        // Such a pod is also suspended. Without the check this answers "not set", the keep-alive tries a write the
+        // pod refuses, and "Profile not set in the pump" rings on top of the fault. isPodKaput is ALARM,
+        // DEACTIVATED or an activation that timed out (PersistedO5PodStateManagerTest).
+        whenever(podStateManager.deliverySuspended).thenReturn(true)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+
+        assertThat(plugin.isThisProfileSet(mock())).isTrue()
+    }
+
+    @Test
     fun `delivered basal reports the confirmed rounded program hour by hour`() {
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.42), Profile.ProfileValue(6 * 3600, 0.43)))

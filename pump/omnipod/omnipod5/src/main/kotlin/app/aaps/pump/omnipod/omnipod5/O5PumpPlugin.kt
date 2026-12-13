@@ -1217,6 +1217,11 @@ class O5PumpPlugin @Inject constructor(
     override fun isThisProfileSet(profile: PumpProfile): Boolean {
         // No basal write is asked for before the activation is done, same as Dash: see setNewBasalProfileLocked.
         if (!podStateManager.isActivationCompleted) return true
+        // A pod that has a fault or is deactivated takes no basal any more. Answering "not set" here made the
+        // keep-alive try a profile write every 5 minutes, which the pod refuses, and so a second alarm "Profile not
+        // set in the pump" came on top of the fault. A deactivation whose answer was lost leaves the pod DEACTIVATED
+        // and suspended, with the same result. Same as Dash.
+        if (podStateManager.isPodKaput) return true
         if (podStateManager.deliverySuspended) return false
         return mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5) == podStateManager.basalProgram
     }
