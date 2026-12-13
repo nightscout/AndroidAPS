@@ -210,7 +210,14 @@ Known exceptions in drivers that are in the tree now:
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
   2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. Its
-  pairing wizard ran on a real iPhone without a pump (2026-12-13): the screens and their animations show. On the
+  pairing wizard ran on a real iPhone without a pump (2026-12-13): the screens and their animations show. With a real
+  Equil (firmware 5.4, 2026-12-13) the pairing failed twice on the iPhone, at the step after the pairing itself: the
+  wizard stored the pump address only after that step had succeeded, so the step had no address to connect to. On
+  Android the same order works, because the command queue holds the link of the step before for 5 s and the step
+  needs no address; on iOS that wait is 0. The wizard now stores the address before the step
+  (`EquilWizardViewModel.pumpSettings`, with `EquilWizardViewModelTest`), and a command with no address fails at once
+  with a log line in place of a silent timeout (`EquilBLE.writeCmd`). **R1 with a real Equil on an iPhone has still
+  not passed**; it is the next test of this driver. On the
   iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs its 24 shared test
   classes, 236 tests: in the protocol the packet codec, the CRC, the AES and crypto golden tests, the answers and the
   command model; in the driver the alert kinds, the advertisement, the pump events, the uncertain bolus and extended

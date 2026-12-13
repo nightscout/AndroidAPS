@@ -536,10 +536,15 @@ class EquilWizardViewModel(
         // The pod stores its thresholds in pump units (cU); convert the IU limits to cU first (no-op at U100).
         val maxBasal = ch.toPumpRate(if (profile != null) constraintsChecker.getMaxBasalAllowed(profile).value() else hardLimits.maxBasal()).cU
         val maxBolus = ch.toPump(constraintsChecker.getMaxBolusAllowed().value()).cU
+        // The address goes in BEFORE the command. CmdSettingSet does not carry an address of its own, so the driver
+        // reads it from the state to open the link. On Android the link of the pair step before it is still open (the
+        // command queue holds it for 5 s), so the empty address was never used; on iOS the queue closes the link at
+        // once, this command has to connect again, and with no address it connected to nothing and failed after the
+        // full connect timeout (a real pump on a real iPhone, 2026-12-13). The failure path below clears both again.
+        equilManager.setAddress(address)
+        equilManager.setSerialNumber(serial)
         val r = commandQueue.customCommand(CmdSettingSet(maxBolus, maxBasal, aapsLogger, preferences, equilManager))
         if (r.success) {
-            equilManager.setAddress(address)
-            equilManager.setSerialNumber(serial)
             equilManager.setActivationProgress(ActivationProgress.CANNULA_CHANGE)
             _scanning.value = false
             _scanError.value = null
