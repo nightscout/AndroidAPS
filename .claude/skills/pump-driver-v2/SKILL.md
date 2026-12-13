@@ -290,7 +290,10 @@ real pump:
    pump that the old records are still there after the update. When the database is in the driver's own module, as
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its
    DAO cannot go to shared code without it. Diaconn's order was: database (`a4967605d2`), then a
-   `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move.
+   `DiaconnRegistration` that only Android includes (`7d643a50a4`), then the move. Equil's order was: the clock and
+   the basal steps without `java.util` (`8283f657d3`), the saved state with kotlinx in place of Gson (`3d7f2c3c26`), no
+   unused `Context` (`8e462558ac`), the history text in shared code (`2942d68d8a`), an `EquilRegistration` that only
+   Android includes (`a7d4991ecf`), then the move.
 7. A vendor cloud on Retrofit goes to Ktor in commonMain, with the platform's engine behind an `expect val` (OkHttp on
    Android and the JVM, Darwin on iOS), as Eversense's `DmsHttpClient`. First capture what the old client sends and how
    it takes each answer: a test that is not committed, with an OkHttp interceptor in front of the old Retrofit
@@ -368,10 +371,10 @@ The rest can run from the phone over adb:
 
 Remove a line when its driver has moved.
 
-- **Equil** (and Lumipod, the same driver): steps 1 to 4 done (December 2026); the wizard and the link run on the
-  central, and version 1 is deleted. The pump's state comes from the state block of its advertisement
-  (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android and iOS both.
-  Shared code (steps 5 to 7) is next.
+- **Equil** (and Lumipod, the same driver): steps 1 to 5 done (December 2026); the wizard and the link run on the
+  central, version 1 is deleted, and the code is in commonMain. The pump's state comes from the state block of its
+  advertisement (`EquilAdvertisement.statusOf`, read by `EquilManager.decodeStatus`), which reads the forms of Android
+  and iOS both. The iOS registration (step 6, with a player for the wizard's GIF files) and step 7 are next.
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
 - **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write

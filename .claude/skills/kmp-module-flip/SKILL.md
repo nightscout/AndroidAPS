@@ -423,7 +423,11 @@ just `Clock.System.now().toEpochMilliseconds()`.
 
 Smaller ones: `Throwable.localizedMessage` is JVM only (use `message`); `@Synchronized` becomes
 `AapsLock` + `withLock` from `:core:interfaces`; `@Volatile` needs `kotlin.concurrent.Volatile`;
-`Dispatchers.IO` needs `import kotlinx.coroutines.IO`.
+`Dispatchers.IO` needs `import kotlinx.coroutines.IO`; `javaClass.simpleName` becomes `this::class.simpleName`; Apache
+`StringUtils` is JVM only (`isEmpty()` and the other `String` functions of Kotlin do the same).
+
+Do not remove imports by a script that keeps only the names it finds in the code. It removes
+`androidx.compose.runtime.getValue` and `setValue`: a `by` delegate calls them, but their names are not in the code.
 
 `java.io.Serializable` with `ObjectOutputStream` becomes `@Serializable` with `Json` (the `kotlinx-serialization`
 plugin in the module). A plain class with `var`s in its body serializes as it is: properties with a backing field are
@@ -686,6 +690,10 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
 - **Images:** `painterResource(R.drawable.x)` cannot be common. Move the files to `src/commonMain/composeResources/drawable`
   and add `libs.jetbrains.compose.components.resources` with a `compose.resources { packageOfResClass = ... }` block;
   each accessor (`Res.drawable.x`) needs its own import. Android vector XML with `aapt:attr` gradients renders.
+- **Animations (GIF):** Compose resources do not play a GIF. Put the picture behind an
+  `expect @Composable` that takes an enum, with the Android `actual` on Glide and `R.drawable` (Equil's
+  `EquilAnimationImage`). The step text must say what to do also without the picture, because iOS and the JVM show
+  nothing until a platform player is chosen.
 - **The module also builds for `jvm()`**, so every `expect` needs a `jvmMain` actual, even though desktop links no pump.
 
 ### Lift the platform call out, keep the rule

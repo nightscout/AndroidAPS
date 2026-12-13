@@ -10,12 +10,18 @@ plugins {
 
 registerKeyStrings("equil")
 
+compose.resources {
+    packageOfResClass = "app.aaps.pump.equil.resources"
+    publicResClass = false
+}
+
 ksp {
     arg("room.incremental", "true")
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// The Equil driver (also Lumipod). Its code moves from androidMain to commonMain step by step.
+// The Equil driver (also Lumipod). Its code is in commonMain; androidMain has the Room file, the GIF player and the
+// Android registration.
 kotlin {
     android {
         namespace = "app.aaps.pump.equil"
@@ -39,13 +45,23 @@ kotlin {
                 implementation(project(":pump:equil:emulator"))
                 // The pump history of the driver, with Room for every target.
                 api(libs.androidx.room.runtime)
+                implementation(libs.jetbrains.compose.runtime)
+                implementation(libs.jetbrains.compose.foundation)
+                implementation(libs.jetbrains.compose.ui)
+                implementation(libs.jetbrains.compose.material3)
+                implementation(libs.jetbrains.compose.material.icons.extended)
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
+                // The multiplatform lifecycle: ViewModel, viewModelScope and collectAsStateWithLifecycle.
+                implementation(libs.jetbrains.lifecycle.viewmodel.compose)
+                implementation(libs.jetbrains.lifecycle.runtime.compose)
+                // The pump picture of the overview screen (src/commonMain/composeResources).
+                implementation(libs.jetbrains.compose.components.resources)
             }
         }
         androidMain {
             dependencies {
                 // The animations of the pair wizard (GIF).
                 implementation(libs.com.github.bumptech.glide.compose)
-                implementation(libs.jetbrains.compose.ui.tooling.preview)
             }
         }
         // Written by hand: test-module-dependencies applies com.android.library, so this module cannot use it.
