@@ -89,13 +89,17 @@ class DexcomPlugin(
         }
     }
 
+    /**
+     * A normal runtime permission, not `special`. The normal path knows when the user has denied it
+     * for good: Android then shows no dialog, and the user gets a link to the app settings. Before, a
+     * tap on "Grant" did nothing at all in that case.
+     */
     override fun requiredPermissions(): List<PermissionGroup> =
         if (isDexcomAppInstalled()) listOf(
             PermissionGroup(
                 permissions = listOf(PERMISSION),
                 rationaleTitle = TextRef.AndroidRes(R.string.permission_dexcom_title),
                 rationaleDescription = TextRef.AndroidRes(R.string.permission_dexcom_description),
-                special = true,
             )
         ) else emptyList()
 
