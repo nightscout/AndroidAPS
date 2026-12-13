@@ -451,6 +451,42 @@ translator still has to accept them. Until then:
   them from Dash and has them in common.
 - **Omnipod 5:** the strings that moved from common to Omnipod 5 were not in Crowdin yet, so nothing is lost.
 
+## Seen on a pod simulator (2026-12-13)
+
+nl-ruud ran a pod simulator on a Raspberry Pi, which the phone reaches over real Bluetooth, as Dash and as Omnipod 5.
+The app was built from `404b5c2909`, on the Pixel test phone. The simulator says it has firmware 4.10.0 and
+Bluetooth 1.3.0, also as Omnipod 5 (a real Omnipod 5 pod has 9.x). This is not a real pod, so it does not count for
+an R row. It shows that the driver, the alerts and the screens work over a real Bluetooth link, which the emulator
+does not. Each fault was raised on its own new pod, read with a status read, and the pod was deactivated after it.
+
+| Fault (code) | Dash: title | Dash: Ref | Omnipod 5: title | Omnipod 5: Ref |
+|---|---|---|---|---|
+| Occlusion (0x14) | "Occlusion Detected" | `17-00800-00351-020` | "Blockage detected" | none, as written |
+| Empty reservoir (0x18) | "Empty Reservoir" | `14-00800-00351-024` | not tried | |
+| Pod expired (0x1c) | "Pod Expired" | `16-00800-00351-028` | "Pod Expired" | `16-00800-00351-028` |
+| Auto-off (0x29) | "Pod stopped (Auto-Off)" | `15-00800-00351-041` | not tried | |
+| Pod error (0x10) | "Pod error" | `19-00800-00351-016` | "Pod Error" | `19-00800-00351-016` |
+
+What was seen each time:
+
+- The alarm screen opened by itself (CRITICAL), with the text "Insulin delivery stopped. Change Pod now." and the
+  Ref where the driver gives one, and the buttons "Silence for" 15 min and 30 min. The card on the overview and the
+  Android notification had the same text. The Dash screen showed the pod status ALARM, the fault code and the PDM
+  text.
+- In every Ref the fault group (the first two digits) and the fault code (the last three) are right.
+- The alert ended at once when the pod was deactivated (A6).
+- The titles and texts are in English on a phone set to Dutch: they are new strings that Crowdin has not
+  translated yet (A10).
+
+What the simulator does that a real pod would not: the reservoir part of each Ref is `51` ("more than 50 U"), also
+for an empty reservoir, because the simulator reports a full reservoir in its alarm status. A fault without a Ref
+(a code that AAPS does not know) was not tried: the simulator sends only known codes. Unit tests cover it
+(`OmnipodAlertsTest.aFaultWithoutAPdmCategoryIsAPodError`). The alerts that leave the insulin running were not
+tried on the simulator; most of them are seen on real pods (R14, A5).
+
+Two findings came out of this test. They are in "Found outside the Omnipod drivers": a pod fault leaves no record
+when "Create announcements from errors" is off, and "Profile not set in the pump" stays after the pod is gone.
+
 ## Found in the Dash driver
 
 Things seen on a real pod that are not a requirement of the list. Decided on 2026-12-12 (olorinmaia and nl-ruud):
@@ -475,7 +511,9 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
       refuses it ("Pod is in an incorrect state"), and the queue raises `CoreAlert.PROFILE_UPDATE_FAILED`. The
       user gets an alarm about a profile on a pod that can do nothing any more. A possible fix: answer yes when
       the pod has a fault, as the code does for a pod that is not activated. **Left for later.** It is close to
-      question 11 ("One cause, two alarms"): the same alarm, but another cause.
+      question 11 ("One cause, two alarms"): the same alarm, but another cause. Seen again on 2026-12-13 on the pod
+      simulator, with Dash and with Omnipod 5, and there the alarm stayed after the pod was gone: see "Found outside
+      the Omnipod drivers".
     - **The card "No Active Pod"** came one minute after the fault, while the pod was still paired and had to be
       deactivated (`statusChecker` posts it when the pod does not run). **Left for later.**
     - **A deactivation made one connect.** The command queue does not connect to a pod that does not run, so the
@@ -596,6 +634,30 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   three removals in five seconds; it does not say if they were the button or a swipe, so this needs one more look
   before it is reported. If it is the button, it says something the card does not do. Shared alert code of dev41,
   the same for every pump.
+- **A pump fault leaves no record when "Create announcements from errors" is off** (found 2026-12-13, on the pod
+  simulator). `AlertsImpl.announce` writes an announcement for each pump alert, with the text of the card, so for a
+  pod fault with its Ref (seen in the care portal: "Occlusion Detected / Insulin delivery stopped. / Change Pod now.
+  / Ref: 17-00800-00351-020"). But it does this only when `BooleanKey.NsClientCreateAnnouncementsFromErrors` is on
+  (decided in the core on 2026-11-24: the setting is for every alert). With the setting off, none of five pod faults
+  was written, and after the deactivation the fault is only in the log. In `master` Dash wrote
+  `pumpSync.insertAnnouncement` for every fault, with the name of the code only (for example `ALARM_OCCLUDED`), and
+  `PumpSyncImplementation.insertAnnouncement` does not look at the setting. So for a user with the setting off this is
+  a loss against `master`. olorinmaia and nl-ruud agreed on 2026-12-13 that pump faults should always be announced,
+  because they are critical information. Not changed yet; it is a change in the core (`AlertsImpl.announce`), for
+  every pump driver.
+- **"Profile not set in the pump" stays after the pod is gone, and after a switch to another pump** (found
+  2026-12-13, on the pod simulator). A pod with a fault is suspended, so `isThisProfileSet` answers no, the keep-alive
+  check sends "set profile", the driver refuses it ("Pod is in an incorrect state"), and the queue raises
+  `CoreAlert.PROFILE_UPDATE_FAILED` (see "Found in the Dash driver"). That alert is a CONDITION of the core and ends
+  only when a profile write works (`CommandQueueImplementation.postProfileWriteResult`). Removing the pod ends the
+  alerts of the pod, not this one. Seen: raised at 17:18 with a faulted Dash pod; after the last faulted pod was
+  deactivated (18:29) the user switched to the virtual pump. The virtual pump always says its profile is set, so no
+  write came, and the alarm rang again after each silence (18:34, 19:04, and its alarm screen three times at 19:05),
+  still with the text "Pod is in an incorrect state". At 19:06 the pump was switched to Omnipod 5 with no pod; the
+  alarm was silenced then, so whether it ends there is not seen yet. A user
+  who changes the pod and does not start a new one at once, or goes to another pump, keeps getting a CRITICAL alarm
+  about a profile. Not changed yet. Two places a fix could go: the driver (answer yes in `isThisProfileSet` for a pod
+  that has a fault, so the alarm is not raised), and the core (end the alert when the active pump changes).
 - **Equil and Carelevo user entries show the source "Unknown"** (found 2026-12-11, while fixing the same fault for
   Dash and Omnipod 5 in olorinmaia/AndroidAPS#6). `PumpType.EQUIL` has `source = Source.EQuil` and
   `PumpType.CAREMEDI_CARELEVO` has `source = Source.Carelevo`, but `PumpType.Source.toUeSource()`
