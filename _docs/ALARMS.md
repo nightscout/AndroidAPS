@@ -665,6 +665,13 @@ The order matters: step 3 must not come before step 2.
     is its default choice. The Test plays also in Do Not Disturb: the user asked for it. A phone with no rules of its
     own has the default ones (low, high, predicted low), also after an update, and they can be reset to. The settings
     category "Local alerts" is "Alerts" and comes right after Safety: at the end of the list it was missed.
+18. **When more than one alarm rings** (2026-12-12, #5702): urgent low keeps the sound and the watch until the user
+    answers it, also when a newer alarm comes. Next is an alarm with a sound, then an alarm that only vibrates. Of
+    equal alarms the newest is first. One function has this rule, `soundingCard()`, and Mute and Test also use it. The
+    alarm screen shows the newest alarm. When the user answers it, the screen of the next alarm opens (#5703).
+19. **The rising volume starts at 25 %** (2026-12-12, #5705). It started at zero before, and the user could not hear
+    the alarm for about a minute. The volume is still full after two minutes. Android and iOS use the same curve,
+    `AlarmVolumeRamp`.
 
 Open, with a recommendation:
 
