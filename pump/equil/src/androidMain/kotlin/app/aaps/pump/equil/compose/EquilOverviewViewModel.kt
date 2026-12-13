@@ -34,11 +34,7 @@ import app.aaps.pump.equil.events.EventEquilDataChanged
 import app.aaps.pump.equil.events.EventEquilModeChanged
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdModelSet
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,10 +52,7 @@ sealed class EquilOverviewEvent {
     data object StartHistory : EquilOverviewEvent()
 }
 
-// Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
-// unscoped so each screen gets its own.
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
+// Registered in EquilRegistration. Unscoped, so each screen gets its own.
 @Stable
 @Inject
 class EquilOverviewViewModel(

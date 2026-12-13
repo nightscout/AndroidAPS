@@ -66,11 +66,7 @@ import app.aaps.pump.equil.manager.command.CmdSettingSet
 import app.aaps.pump.equil.manager.command.CmdStepSet
 import app.aaps.pump.equil.manager.command.CmdTimeSet
 import app.aaps.pump.equil.manager.command.CmdUnPair
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlinx.coroutines.Job
@@ -83,10 +79,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-// Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
-// unscoped so each screen gets its own.
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
+// Registered in EquilRegistration. Unscoped, so each screen gets its own.
 @Inject
 class EquilWizardViewModel(
     private val rh: ResourceHelper,

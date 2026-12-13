@@ -14,7 +14,6 @@ import app.aaps.pump.equil.emulator.EquilPumpSide
 import app.aaps.pump.equil.keys.EquilStringKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -35,7 +34,6 @@ annotation class EquilCentral
  * `:pump:equil:emulator` sits on `:pump:equil:protocol` rather than on the driver, so the driver is free to depend on the
  * emulator without a cycle. The app names no Equil type at all.
  */
-@ContributesTo(AppScope::class)
 @BindingContainer
 object EquilTransportBindings {
 

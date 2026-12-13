@@ -7,12 +7,10 @@ import app.aaps.pump.equil.database.EquilHistoryPumpDao
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
-/** The Equil history database, owned here in `:app`. */
-@ContributesTo(AppScope::class)
+/** The Equil history database file on Android, included by [EquilAndroidRegistration]. */
 @BindingContainer
 object EquilHistoryBindings {
 
