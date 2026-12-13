@@ -9,20 +9,6 @@ internal fun AirStepPreview() {
     AirStepContent(
         isLoading = false,
         errorMessage = null,
-        airRemovalDone = false,
-        onRemoveAir = {},
-        onFinish = {},
-        onCancel = {}
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-internal fun AirStepDonePreview() {
-    AirStepContent(
-        isLoading = false,
-        errorMessage = null,
-        airRemovalDone = true,
         onRemoveAir = {},
         onFinish = {},
         onCancel = {}
@@ -35,7 +21,6 @@ internal fun AirStepErrorPreview() {
     AirStepContent(
         isLoading = false,
         errorMessage = "Communication error",
-        airRemovalDone = false,
         onRemoveAir = {},
         onFinish = {},
         onCancel = {}

@@ -25,12 +25,10 @@ internal fun AirStep(
 ) {
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
-    val airRemovalDone by viewModel.airRemovalDone.collectAsStateWithLifecycle()
 
     AirStepContent(
         isLoading = isLoading,
         errorMessage = errorMessage,
-        airRemovalDone = airRemovalDone,
         onRemoveAir = { viewModel.startAirRemoval() },
         onFinish = { viewModel.finishAirStep() },
         onCancel = onCancel
@@ -39,14 +37,12 @@ internal fun AirStep(
 
 /**
  * @see AirStepPreview
- * @see AirStepDonePreview
  * @see AirStepErrorPreview
  */
 @Composable
 internal fun AirStepContent(
     isLoading: Boolean,
     errorMessage: String?,
-    airRemovalDone: Boolean,
     onRemoveAir: () -> Unit,
     onFinish: () -> Unit,
     onCancel: () -> Unit
@@ -56,7 +52,9 @@ internal fun AirStepContent(
             text = stringResource(CoreUiStrings.next),
             onClick = onFinish,
             loading = isLoading,
-            enabled = airRemovalDone && !isLoading
+            // The purge is optional, as the text says and as before the Compose screens: on an infusion set that is
+            // already filled (the pump paired again on the same set) it would push its insulin into the body.
+            enabled = !isLoading
         ),
         secondaryButton = WizardButton(
             text = stringResource(CoreUiStrings.cancel),
