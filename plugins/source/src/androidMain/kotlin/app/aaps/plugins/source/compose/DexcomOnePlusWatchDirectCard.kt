@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
 import app.aaps.plugins.source.DexcomOnePlusFeed
 import app.aaps.plugins.source.DexcomOnePlusFeedState
 import app.aaps.plugins.source.DexcomOnePlusWatchReport
@@ -35,7 +36,7 @@ internal fun DexcomOnePlusWatchDirectCard(
         // and the longer states ("Pairing: accept the request on the watch") broke badly in a row.
         Text(
             text = stringResource(
-                if (available) watchStateText(report?.status?.state) else SourceStrings.dexcom_oneplus_watch_state_waiting_sensor
+                if (available) watchStateText(report?.status) else SourceStrings.dexcom_oneplus_watch_state_waiting_sensor
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -67,7 +68,7 @@ internal fun DexcomOnePlusWatchDirectCard(
 }
 
 /** The phrase for what the watch reports. Null: the watch has said nothing yet. */
-internal fun watchStateText(state: EventData.CgmWatchState?): TextRef = when (state) {
+internal fun watchStateText(status: EventData.CgmWatchStatus?): TextRef = when (status?.state) {
     null                                    -> SourceStrings.dexcom_oneplus_watch_state_unknown
     EventData.CgmWatchState.OFF              -> SourceStrings.dexcom_oneplus_watch_state_off
     EventData.CgmWatchState.NOT_SUPPORTED    -> SourceStrings.dexcom_oneplus_watch_state_not_supported
@@ -76,5 +77,8 @@ internal fun watchStateText(state: EventData.CgmWatchState?): TextRef = when (st
     EventData.CgmWatchState.PAIRING          -> SourceStrings.dexcom_oneplus_watch_state_pairing
     EventData.CgmWatchState.WAITING          -> SourceStrings.dexcom_oneplus_watch_state_waiting
     EventData.CgmWatchState.CONNECTED        -> SourceStrings.dexcom_oneplus_watch_state_connected
-    EventData.CgmWatchState.REFUSED          -> SourceStrings.dexcom_oneplus_watch_state_refused
+    EventData.CgmWatchState.REFUSED          ->
+        // The watch gets the certificates from this phone, so here is where the user has to bring them in.
+        if (status.detail?.startsWith(OnePlusPairingCerts.MESSAGE_MISSING) == true) SourceStrings.dexcom_oneplus_error_certs_missing
+        else SourceStrings.dexcom_oneplus_watch_state_refused
 }

@@ -81,9 +81,12 @@ object DexcomOnePlusWatchDirectRules {
     /**
      * The message the watch should act on now. Inactive when off, or when nothing can be handed over.
      *
+     * Missing certificates do not make it inactive: a watch that is already paired works without them.
+     *
      * @param readingsToLoop the watch sends its readings back, for the loop
+     * @param pairingCerts the certificates for the first pairing, encoded, or null when the phone has none
      */
-    fun wanted(enabled: Boolean, sensor: Sensor?, readingsToLoop: Boolean = false): EventData.CgmWatchDirect =
+    fun wanted(enabled: Boolean, sensor: Sensor?, readingsToLoop: Boolean = false, pairingCerts: String? = null): EventData.CgmWatchDirect =
         if (enabled && sensor != null && isAvailable(sensor))
             EventData.CgmWatchDirect(
                 active = true,
@@ -92,6 +95,7 @@ object DexcomOnePlusWatchDirectRules {
                 serial = sensor.serial,
                 sensorName = sensor.sensorName,
                 sendReadings = readingsToLoop,
+                pairingCerts = pairingCerts,
             )
         else EventData.CgmWatchDirect(active = false)
 
@@ -112,7 +116,8 @@ object DexcomOnePlusWatchDirectRules {
             lastSent.active != wanted.active ||
             lastSent.address != wanted.address ||
             lastSent.pairingCode != wanted.pairingCode ||
-            lastSent.sendReadings != wanted.sendReadings
+            lastSent.sendReadings != wanted.sendReadings ||
+            lastSent.pairingCerts != wanted.pairingCerts
 
     /**
      * True when a watch [status] that does not match [wanted] earns a corrective message now, at

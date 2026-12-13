@@ -283,6 +283,12 @@ class WatchDirect(
         }
         val address = message.address
         val pairingCode = message.pairingCode
+        // Before the connect below. With new ones a pairing that stopped without them starts again.
+        if (message.pairingCerts?.let { link.savePairingCerts(it) } == true) {
+            aapsLogger.info(LTag.WEAR, "Direct to watch: pairing certificates from the phone stored")
+            refusal = null
+            connectAsked = false
+        }
         // A sensor of its own: the readings of the old one must not go to the phone.
         if (link.address() != null && link.address() != address) forPhone.clear()
         forPhone.setWanted(message.active && message.sendReadings)

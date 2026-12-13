@@ -713,6 +713,9 @@ sealed class EventData : Event() {
      *
      * @param sendReadings true when the user lets the loop use the watch's readings while the phone
      *   misses them. False by default: then the watch sends no reading at all.
+     * @param pairingCerts the certificates that a sensor asks for at the first pairing, as the sensor
+     *   driver encodes them, or null when the phone has none. The user brought them into the phone and
+     *   the watch pairs by itself, so it needs them too.
      */
     @Serializable
     data class CgmWatchDirect(
@@ -721,13 +724,14 @@ sealed class EventData : Event() {
         val address: String? = null,
         val serial: String? = null,
         val sensorName: String? = null,
-        val sendReadings: Boolean = false
+        val sendReadings: Boolean = false,
+        val pairingCerts: String? = null
     ) : EventData() {
 
-        // Never print the pairing code in a log line.
+        // Never print the pairing code or the certificates in a log line.
         override fun toString(): String =
             "CgmWatchDirect(active=$active, address=$address, serial=$serial, sensorName=$sensorName, sendReadings=$sendReadings, " +
-                "pairingCode=${if (pairingCode == null) "null" else "***"})"
+                "pairingCode=${if (pairingCode == null) "null" else "***"}, pairingCerts=${if (pairingCerts == null) "null" else "***"})"
     }
 
     /**

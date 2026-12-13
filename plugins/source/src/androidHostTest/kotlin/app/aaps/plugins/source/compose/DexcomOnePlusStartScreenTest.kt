@@ -8,10 +8,13 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.keys.interfaces.TextRef
@@ -24,6 +27,8 @@ import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusAdvSlot
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorPrefs
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsStore
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScanner
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScannerStub
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusScanListener
@@ -33,6 +38,9 @@ import app.aaps.plugins.source.DexcomOnePlusPlugin
 import app.aaps.plugins.source.SourceStringIds
 import app.aaps.plugins.source.SourceStrings
 import app.aaps.plugins.source.SourceStringsValues
+import java.io.ByteArrayOutputStream
+import java.util.Base64
+import java.util.zip.DeflaterOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -360,6 +368,64 @@ class DexcomOnePlusStartScreenTest {
         compose.onNodeWithText(text("dexcom_oneplus_slot_conflict_title")).assertIsDisplayed()
     }
 
+    /** Without the certificates the sensor stops in the middle of the pairing, so it is said before. */
+    @Test
+    fun `without the pairing certificates the screen asks for them and does not connect`() {
+        val scanner = RecordingBleScanner()
+        val driver = RecordingDriver()
+        render(twoSlots = false, host = FakeHost(scanner = scanner, certs = null), driver = driver)
+
+        compose.onNodeWithText(text("dexcom_oneplus_certs_missing_title")).assertIsDisplayed()
+        // No camera, no button that does nothing.
+        compose.onNodeWithText(text("dexcom_oneplus_certs_scan")).assertDoesNotExist()
+
+        compose.onNodeWithText(text("dexcom_oneplus_pairing_code_label")).performTextInput("8408")
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("scanHeader")
+        compose.onNodeWithText(text("dexcom_oneplus_scan_start")).performClick()
+        scanner.emit(OnePlusScanResult("BB:BB:BB:BB:BB:BB", "DX02BB", rssi = -60))
+        compose.waitForIdle()
+        compose.onNode(hasScrollToKeyAction()).performScrollToNode(hasText("DX02BB"))
+        compose.onNodeWithText("DX02BB").performClick()
+        compose.onNodeWithText(text("dexcom_oneplus_connect_follow")).assertIsEnabled().performClick()
+        compose.waitForIdle()
+
+        assertNull(driver.connectedAddress)
+        compose.onNodeWithText(text("dexcom_oneplus_certs_required")).assertExists()
+    }
+
+    @Test
+    fun `a scanned certificate code is stored and the card goes away`() {
+        val host = FakeHost(certs = null)
+        render(twoSlots = false, host = host, applicatorScanner = ImmediateApplicatorScanner(certificateCode()))
+
+        compose.onNodeWithText(text("dexcom_oneplus_certs_scan")).performClick()
+        compose.waitForIdle()
+
+        assertEquals(MADE_UP_CERTS, host.certsStore.load())
+        compose.onNodeWithText(text("dexcom_oneplus_certs_missing_title")).assertDoesNotExist()
+    }
+
+    /** The code on the applicator is the one a user has at hand. It must not count as certificates. */
+    @Test
+    fun `an applicator code is not taken as a certificate code`() {
+        val host = FakeHost(certs = null)
+        render(twoSlots = false, host = host, applicatorScanner = ImmediateApplicatorScanner("1234"))
+
+        compose.onNodeWithText(text("dexcom_oneplus_certs_scan")).performClick()
+        compose.waitForIdle()
+
+        assertNull(host.certsStore.load())
+        compose.onNodeWithText(text("dexcom_oneplus_certs_scan_hint")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a phone with the certificates shows no card and can scan newer ones from the help`() {
+        render(twoSlots = false)
+        compose.onNodeWithText(text("dexcom_oneplus_certs_missing_title")).assertDoesNotExist()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("help")
+        compose.onNodeWithText(text("dexcom_oneplus_help_certs")).assertExists()
+    }
+
     /** A phone where the Bluetooth permission is already granted. */
     private object GrantedPermissions : OnePlusBlePermissionGate {
         override fun granted(): Boolean = true
@@ -412,7 +478,12 @@ class DexcomOnePlusStartScreenTest {
     private class FakeHost(
         override val installedApps: OnePlusInstalledApps? = null,
         private val scanner: OnePlusBleScanner = OnePlusBleScannerStub(),
+        certs: OnePlusPairingCerts? = MADE_UP_CERTS,
     ) : DexcomOnePlusHost {
+
+        val certsStore = OnePlusPairingCertsStore(MemoryPrefs()).also { store -> certs?.let { store.save(it) } }
+
+        override fun pairingCertsStore(): OnePlusPairingCertsStore = certsStore
 
         override fun attachPlatform(driver: OnePlusCgmDriver) = Unit
         override fun slotStore(namespace: String?): OnePlusSensorStore = OnePlusSensorStore(MemoryPrefs())
@@ -435,6 +506,25 @@ class DexcomOnePlusStartScreenTest {
             DexcomOnePlusHost.DriverLog(emptyList(), SourceStrings.dexcom_oneplus_log_note_file)
 
         override fun shareLog(text: String) = Unit
+    }
+
+    private companion object {
+
+        /** The right shape and no meaning. Never put real parts in a test. */
+        private fun part(size: Int): ByteArray {
+            val head = if (size <= 258) listOf(0x30, 0x81, size - 3) else listOf(0x30, 0x82, (size - 4) shr 8, (size - 4) and 0xFF)
+            return ByteArray(size) { i -> (head.getOrNull(i) ?: 7).toByte() }
+        }
+
+        val MADE_UP_CERTS: OnePlusPairingCerts = requireNotNull(OnePlusPairingCerts.of(part(494), part(465), part(138)))
+
+        /** [MADE_UP_CERTS] as a QR code of xDrip+ has them. */
+        fun certificateCode(): String {
+            val json = listOf("keks_p1" to MADE_UP_CERTS.partA, "keks_p2" to MADE_UP_CERTS.partB, "keks_p3" to MADE_UP_CERTS.partC)
+                .joinToString(prefix = "{", postfix = "}") { (name, value) -> "\"$name\":\"${value.toHexString()}\"" }
+            val packed = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(json.encodeToByteArray()) } }
+            return "xdpref:" + Base64.getEncoder().encodeToString(packed.toByteArray())
+        }
     }
 
     /** An empty slot store in memory, so the screen starts with no sensor remembered. */

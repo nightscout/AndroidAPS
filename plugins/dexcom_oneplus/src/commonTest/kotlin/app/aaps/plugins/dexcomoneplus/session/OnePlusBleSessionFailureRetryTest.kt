@@ -1,7 +1,9 @@
 package app.aaps.plugins.dexcomoneplus.session
 
+import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomoneplus.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
 import app.aaps.plugins.dexcomoneplus.reconnect.OnePlusReconnectPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -120,6 +122,40 @@ class OnePlusBleSessionFailureRetryTest {
 
         assertEquals(2, gatt.connects)
         assertEquals(listOf("ONEPLUS_GATT: write Auth status=257"), errors)
+    }
+
+    /** A new attempt would end at the same question of the sensor, so only the user can help. */
+    @Test
+    fun `a session without the pairing certificates stops and says why`() {
+        val gatt = FakeOnePlusGatt()
+        var asked = 0
+        val auth = object : OnePlusSessionAuth {
+            override fun authenticate(pairingCode: String, savedSharedKey: ByteArray?): AuthResult {
+                asked++
+                return AuthResult(ok = false, message = "${OnePlusPairingCerts.MESSAGE_MISSING}: test", invalidateSharedKey = true, certsMissing = true)
+            }
+        }
+        val errors = mutableListOf<Pair<String, Boolean>>()
+        val states = mutableListOf<OnePlusWarmupState>()
+        val session = OnePlusBleSessionSkeleton(
+            gatt = gatt,
+            auth = auth,
+            reconnectPolicy = NoRetryPause,
+            profile = DeviceProfileRegistry.GenericFallback,
+            requestNewSensorStart = false,
+            onWarmup = { states += it },
+            onError = { message, fatal -> errors += message to fatal },
+            beforeConnect = { _, _, _ -> OnePlusConnectPrep(advFresh = true) },
+            postCycleAdvGuardMs = 1L,
+        )
+
+        session.startWithPairingCode(sensor, "1234")
+
+        assertEquals(1, asked)
+        assertEquals(1, gatt.connects)
+        assertFalse(gatt.connected)
+        assertEquals(listOf("${OnePlusPairingCerts.MESSAGE_MISSING}: test" to true), errors)
+        assertEquals(OnePlusWarmupState.Phase.FAILED, states.last().phase)
     }
 
     @Test

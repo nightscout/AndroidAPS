@@ -38,7 +38,7 @@ kotlin {
             dependencies {
                 implementation(project(":core:interfaces"))
                 // The xDrip KEKS authentication library, translated to Kotlin Multiplatform, so
-                // OnePlusSessionAuthKeks and OnePlusKeksGuideCerts can live in commonMain.
+                // OnePlusSessionAuthKeks can live in commonMain.
                 implementation(project(":plugins:libkeks"))
             }
         }

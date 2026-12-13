@@ -17,6 +17,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusInstalledApps
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorPrefs
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsStore
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScanner
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScannerStub
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
@@ -340,6 +341,7 @@ class DexcomOnePlusPluginLifetimeTest : TestBase() {
         override fun slotStore(namespace: String?): OnePlusSensorStore =
             stores.getOrPut(namespace) { OnePlusSensorStore(MemoryPrefs()) }
 
+        override fun pairingCertsStore(): OnePlusPairingCertsStore = OnePlusPairingCertsStore(MemoryPrefs())
         override val stagingNamespace: String = "staging"
         override val installedApps: OnePlusInstalledApps? = null
         override fun productionDriver(): OnePlusCgmDriver = driver.also { driverRequests++ }

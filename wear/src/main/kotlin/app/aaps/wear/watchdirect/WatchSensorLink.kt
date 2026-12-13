@@ -32,6 +32,14 @@ interface WatchSensorLink {
     /** The pairing code this link is set up with, or null. Never logged. */
     fun pairingCode(): String?
 
+    /**
+     * Keeps the certificates that a sensor asks for at the first pairing, as the phone sent them.
+     * Never logged.
+     *
+     * @return true when they are new to this watch, so a pairing that failed without them can start again
+     */
+    fun savePairingCerts(encoded: String): Boolean
+
     /** True when the link has its own key for the sensor (the key exchange is done). */
     fun hasKey(): Boolean
 

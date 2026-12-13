@@ -60,7 +60,8 @@ Ported into original Kotlin (wire format / algorithm identical, text rewritten):
   session/OnePlusBackfillSession.kt          ← Ob1G5StateMachine.backFillIfNeeded / monitorBackFill
   session/OnePlusInvalidShortPairingCodes.kt ← TxIdHelper.INVALID_SHORT_PAIRING_CODES
   session/OnePlusSessionStart.kt             ← TxIdHelper.isValidShortPairingCode
-  session/OnePlusKeksGuideCerts.kt           ← xDrip G7 keks Auto-Configure QR / Ob1 setPersistence
+  pairing/OnePlusPairingCertsQr.kt           ← DisplayQRCode / QRcodeUtils (read side of the xdp2: and xdpref: formats)
+  session/OnePlusSessionAuthKeks.kt          ← Ob1 setPersistence(8..10) for the certificate parts
 
 Layout taken from the Dexcom G7 driver of AndroidAPS PR 5397 (same project,
 AGPL-3.0; tested there on G7 sensors):

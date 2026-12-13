@@ -5,6 +5,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusLog
 import app.aaps.plugins.dexcomoneplus.OnePlusLogMarkers
 import app.aaps.plugins.dexcomoneplus.gatt.OnePlusGattClient
 import app.aaps.plugins.dexcomoneplus.gatt.OnePlusKeksNotifySource
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
 import jamorham.keks.Plugin
 import jamorham.keks.crypto.KeksArrayIndexOutOfBoundsException
 import jamorham.keks.crypto.KeksInvalidParameterException
@@ -15,7 +16,7 @@ import jamorham.keks.crypto.KeksSecurityException
  *
  * Provenance: NightscoutFoundation/xDrip libkeks at the pin in plugins/libkeks/NOTICE (GPL-3.0) via `:plugins:libkeks`.
  * Pump loop mirrors Ob1 `Ob1G5StateMachine.doNext` + Juggluco reconnect short-auth:
- * - Install guide certs + optional saved shared key (persistence channel 2)
+ * - Install the user's certificate parts ([OnePlusPairingCerts]) + optional saved shared key (persistence channel 2)
  * - When bonded + saved key, libkeks skips Round1–3 (`aNext` → RequestAuth)
  * - Bond via [OnePlusGattClient.awaitBondComplete] (CCCD teardown while BONDING)
  * - Success only when Ob1 would enter GET_DATA (`aNext` length==1)
@@ -53,6 +54,8 @@ class OnePlusSessionAuthKeks(
      * it is, byte for byte; only direct-to-watch asks for [OnePlusDisplaySlot.WATCH].
      */
     private val displaySlot: OnePlusDisplaySlot = OnePlusDisplaySlot.PHONE,
+    /** Read on every attempt, so parts that the user brings in later are used by the next one. */
+    private val pairingCerts: () -> OnePlusPairingCerts?,
 ) : OnePlusSessionAuth {
 
     override fun authenticate(pairingCode: String, savedSharedKey: ByteArray?): AuthResult {
@@ -66,8 +69,7 @@ class OnePlusSessionAuthKeks(
         val plugin = Plugin.getInstance(pairingCode)
         plugin.context.reset()
         plugin.authSlotOverride = displaySlot.authSlotOverride
-        // Ob1: Pref keks_p1..p3 → setPersistence(8..10) before handshake (xDrip Auto Configure QR).
-        OnePlusKeksGuideCerts.install(plugin)
+        installPairingCerts(plugin)
 
         val preload = savedSharedKey?.takeIf { it.size == 16 }
         val usedShortAuthPreload = preload != null
@@ -151,11 +153,19 @@ class OnePlusSessionAuthKeks(
                     plugin,
                 )
             } catch (ipe: KeksInvalidParameterException) {
+                // "Missing QR code": the sensor accepted our code, has no bond with this phone, and the
+                // certificate parts are not there.
+                val certsMissing = ipe.message?.contains("Missing QR", ignoreCase = true) == true
                 return finalizeAuthResult(
                     AuthResult(
                         ok = false,
-                        message = "ONEPLUS_AUTH: ${ipe.message}",
-                        invalidateSharedKey = ipe.message?.contains("Missing QR", ignoreCase = true) == true,
+                        message = if (certsMissing) {
+                            "${OnePlusPairingCerts.MESSAGE_MISSING}: the sensor asks for the pairing certificates and the app has none"
+                        } else {
+                            "ONEPLUS_AUTH: ${ipe.message}"
+                        },
+                        invalidateSharedKey = certsMissing,
+                        certsMissing = certsMissing,
                     ),
                     plugin,
                 )
@@ -221,6 +231,23 @@ class OnePlusSessionAuthKeks(
             ),
             plugin,
         )
+    }
+
+    /**
+     * Gives the library the user's certificate parts, when there are some (Ob1 does the same with its
+     * settings `keks_p1` to `keks_p3`).
+     *
+     * Without them the key exchange still runs. A sensor that has a bond with this phone never asks
+     * for them, and one that has none is answered with [AuthResult.certsMissing].
+     */
+    private fun installPairingCerts(plugin: Plugin) {
+        val certs = pairingCerts()
+        if (certs != null) {
+            plugin.setPersistence(8, certs.partA)
+            plugin.setPersistence(9, certs.partB)
+            plugin.setPersistence(10, certs.partC)
+        }
+        OnePlusLog.i("${OnePlusLogMarkers.SESSION}: pairing certificates ${certs ?: "not there"}")
     }
 
     /**

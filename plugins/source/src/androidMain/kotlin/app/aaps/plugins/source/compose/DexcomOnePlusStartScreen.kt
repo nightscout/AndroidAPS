@@ -72,6 +72,8 @@ import app.aaps.plugins.dexcomoneplus.identity.OnePlusAdvSlot
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusGs1ApplicatorParser
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorIdentity
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusStoredSession
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsQr
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusScanResult
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusScanSelection
 import app.aaps.plugins.dexcomoneplus.session.OnePlusSessionStart
@@ -141,6 +143,9 @@ fun DexcomOnePlusStartScreen(
     // field log: both slots connecting to the same MAC).
     val sensorStore = remember(slot) { host.slotStore(OnePlusCgmDrivers.storeNamespace(slot)) }
     val storedSession = remember(slot) { sensorStore.load() }
+    val certsStore = remember { host.pairingCertsStore() }
+    /** True when the phone has the certificates that a new sensor asks for. */
+    var certsPresent by remember { mutableStateOf(certsStore.load() != null) }
     val scanner = remember { host.screenScanner() }
     // Other apps that fight with us for the sensor. Looked up once per visit, and logged there.
     // Null on a phone that cannot list its apps the card is then absent, not "none found".
@@ -205,6 +210,7 @@ fun DexcomOnePlusStartScreen(
 
     val codeRequired = stringResource(SourceStrings.dexcom_oneplus_pairing_code_required)
     val codeInvalid = stringResource(SourceStrings.dexcom_oneplus_pairing_code_invalid)
+    val certsRequired = stringResource(SourceStrings.dexcom_oneplus_certs_required)
     val permissionsNeeded = stringResource(SourceStrings.dexcom_oneplus_permissions_needed)
     val deviceRequired = stringResource(SourceStrings.dexcom_oneplus_device_required)
     val serialNone = stringResource(SourceStrings.dexcom_oneplus_applicator_serial_none)
@@ -244,6 +250,11 @@ fun DexcomOnePlusStartScreen(
     val connectTo: (OnePlusScanResult?) -> Unit = connectTo@{ target ->
         if (isPluginStopped()) {
             errorText = pluginStopped
+            return@connectTo
+        }
+        // Without them the sensor takes the code and then stops in the middle of the pairing.
+        if (!certsPresent) {
+            errorText = certsRequired
             return@connectTo
         }
         val identity = parsedIdentity
@@ -408,6 +419,12 @@ fun DexcomOnePlusStartScreen(
         }
     }
 
+    val onCertsScanned: (OnePlusPairingCerts) -> Unit = { certs ->
+        certsStore.save(certs)
+        certsPresent = true
+        errorText = null
+    }
+
     val onDeviceClick: (OnePlusScanResult) -> Unit = { device ->
         selected = device
         deviceChosenByUser = true
@@ -492,6 +509,8 @@ fun DexcomOnePlusStartScreen(
                         errorText = errorText,
                         serialNone = serialNone,
                         applicatorScanner = applicatorScanner,
+                        certsPresent = certsPresent,
+                        onCertsScanned = onCertsScanned,
                         onApplicatorChange = onApplicatorChange,
                         onApplicatorScanned = onApplicatorScanned,
                     )
@@ -548,6 +567,8 @@ fun DexcomOnePlusStartScreen(
                             errorText = errorText,
                             serialNone = serialNone,
                             applicatorScanner = applicatorScanner,
+                            certsPresent = certsPresent,
+                            onCertsScanned = onCertsScanned,
                             onApplicatorChange = onApplicatorChange,
                             onApplicatorScanned = onApplicatorScanned,
                         )
@@ -577,6 +598,9 @@ fun DexcomOnePlusStartScreen(
                             slot = slot,
                             slotChoiceOffered = onStagingDriver != null,
                             competingApps = competingApps,
+                            applicatorScanner = applicatorScanner,
+                            certsPresent = certsPresent,
+                            onCertsScanned = onCertsScanned,
                         )
                     }
                 }
@@ -651,6 +675,8 @@ private fun ColumnScope.FormPane(
     errorText: String?,
     serialNone: String,
     applicatorScanner: OnePlusApplicatorScanner?,
+    certsPresent: Boolean,
+    onCertsScanned: (OnePlusPairingCerts) -> Unit,
     onApplicatorChange: (String) -> Unit,
     onApplicatorScanned: (String) -> Unit,
 ) {
@@ -691,6 +717,18 @@ private fun ColumnScope.FormPane(
         }
     }
 
+    // First, because nothing below can work without them. Needed once per phone, so it is gone later.
+    if (!certsPresent) {
+        CgmCard(tone = CgmCardTone.Warning) {
+            CgmCardHeader(stringResource(SourceStrings.dexcom_oneplus_certs_missing_title))
+            Text(
+                text = stringResource(SourceStrings.dexcom_oneplus_certs_missing_message),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            applicatorScanner?.let { CertsScanButton(scanner = it, onCertsScanned = onCertsScanned) }
+        }
+    }
+
     CgmCard {
         CgmCardHeader(stringResource(SourceStrings.dexcom_oneplus_section_pairing_code))
         // The camera is the usual way, so its button comes first and is the filled one: a scanned
@@ -710,9 +748,14 @@ private fun ColumnScope.FormPane(
             if (scanning) {
                 OnePlusApplicatorScanDialog(
                     scanner = scanner,
-                    onCode = { code ->
-                        scanning = false
-                        onApplicatorScanned(code)
+                    hint = stringResource(SourceStrings.dexcom_oneplus_applicator_scan_hint),
+                    onScanned = { code ->
+                        acceptApplicatorScan(code).also { accepted ->
+                            if (accepted) {
+                                scanning = false
+                                onApplicatorScanned(code)
+                            }
+                        }
                     },
                     onDismiss = { scanning = false },
                 )
@@ -759,6 +802,39 @@ private fun ColumnScope.FormPane(
             slot = slot,
             slotChoiceOffered = slotChoiceOffered,
             competingApps = competingApps,
+            applicatorScanner = applicatorScanner,
+            certsPresent = certsPresent,
+            onCertsScanned = onCertsScanned,
+        )
+    }
+}
+
+/** Opens the camera for the QR code with the pairing certificates, and takes no other code. */
+@Composable
+private fun CertsScanButton(scanner: OnePlusApplicatorScanner, onCertsScanned: (OnePlusPairingCerts) -> Unit) {
+    var scanning by remember { mutableStateOf(false) }
+    Button(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) {
+        Icon(
+            imageVector = Icons.Default.QrCodeScanner,
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.IconSize),
+        )
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(SourceStrings.dexcom_oneplus_certs_scan))
+    }
+    if (scanning) {
+        OnePlusApplicatorScanDialog(
+            scanner = scanner,
+            hint = stringResource(SourceStrings.dexcom_oneplus_certs_scan_hint),
+            onScanned = { code ->
+                val certs = OnePlusPairingCertsQr.parse(code)
+                if (certs != null) {
+                    scanning = false
+                    onCertsScanned(certs)
+                }
+                certs != null
+            },
+            onDismiss = { scanning = false },
         )
     }
 }
@@ -802,6 +878,9 @@ private fun ColumnScope.HelpSection(
     slot: SensorSlot,
     slotChoiceOffered: Boolean,
     competingApps: List<OnePlusCompetingApp>,
+    applicatorScanner: OnePlusApplicatorScanner?,
+    certsPresent: Boolean,
+    onCertsScanned: (OnePlusPairingCerts) -> Unit,
 ) {
     // First of the folded cards: it is about this phone, the others are general reading.
     if (competingApps.isNotEmpty()) CompetingAppsCard(competingApps)
@@ -829,6 +908,16 @@ private fun ColumnScope.HelpSection(
             text = stringResource(SourceStrings.dexcom_oneplus_permissions_hint),
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+    // While they are missing, a card at the top of the screen says so.
+    if (certsPresent) {
+        CgmHelpCard(title = stringResource(SourceStrings.dexcom_oneplus_help_certs)) {
+            Text(
+                text = stringResource(SourceStrings.dexcom_oneplus_certs_present_message),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            applicatorScanner?.let { CertsScanButton(scanner = it, onCertsScanned = onCertsScanned) }
+        }
     }
     // Nothing to explain about slots on a phone that has only one.
     if (slotChoiceOffered) {

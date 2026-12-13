@@ -365,6 +365,7 @@ class EventDataTest {
             EventData.CgmWatchDirect(active = true, pairingCode = "1234", address = "AA:BB:CC:DD:EE:FF", serial = "SN1", sensorName = "DXCM12"),
             EventData.CgmWatchDirect(active = false),
             EventData.CgmWatchDirect(active = true, pairingCode = "1234", address = "AA:BB:CC:DD:EE:FF", sendReadings = true),
+            EventData.CgmWatchDirect(active = true, pairingCode = "1234", address = "AA:BB:CC:DD:EE:FF", pairingCerts = "AA.BB.CC"),
             EventData.CgmWatchReadings("AA:BB:CC:DD:EE:FF", listOf(EventData.CgmWatchReading(5L, 120.0, -1.5), EventData.CgmWatchReading(6L, 118.0)), sentAt = 7L),
             EventData.CgmWatchReadings("AA:BB:CC:DD:EE:FF", listOf(EventData.CgmWatchReading(5L, 120.0))),
             EventData.CgmWatchStatus(EventData.CgmWatchState.CONNECTED, address = "AA:BB:CC:DD:EE:FF", latestReadingAt = 5L, batteryRestricted = true),
@@ -386,9 +387,10 @@ class EventDataTest {
     }
 
     @Test
-    fun directToWatchNeverPrintsThePairingCode() {
-        val message = EventData.CgmWatchDirect(active = true, pairingCode = "9876", address = "AA:BB")
+    fun directToWatchNeverPrintsThePairingCodeOrTheCertificates() {
+        val message = EventData.CgmWatchDirect(active = true, pairingCode = "9876", address = "AA:BB", pairingCerts = "c2VjcmV0")
         assertThat(message.toString()).doesNotContain("9876")
+        assertThat(message.toString()).doesNotContain("c2VjcmV0")
     }
 
     @Test

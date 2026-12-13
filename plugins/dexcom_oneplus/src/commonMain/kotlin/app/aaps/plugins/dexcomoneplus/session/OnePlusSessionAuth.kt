@@ -5,7 +5,9 @@ package app.aaps.plugins.dexcomoneplus.session
  *
  * Production path: [OnePlusSessionAuthKeks] via `:plugins:libkeks` (GPL-3 xDrip pin). Both are
  * shared code; only OS bonding is platform specific, behind [app.aaps.plugins.dexcomoneplus.gatt.OnePlusGattClient].
- * **No proprietary Dexcom secrets or hard-coded session keys belong in this module.**
+ * **No proprietary Dexcom secrets or hard-coded session keys belong in this module.** The certificate
+ * parts of a first pairing come from the user, see
+ * [app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts].
  */
 interface OnePlusSessionAuth {
     /**
@@ -24,7 +26,7 @@ data class AuthResult(
     val sharedKey: ByteArray? = null,
     /**
      * Juggluco-style: wipe persisted shared key before the next attempt
-     * (short-auth rejected / bond failure / missing certs).
+     * (short-auth rejected / bond failure).
      */
     val invalidateSharedKey: Boolean = false,
     /**
@@ -35,6 +37,11 @@ data class AuthResult(
     val refusedBySensor: Boolean = false,
     /** The refused attempt used a saved shared key (short auth), not the full pairing with the code. */
     val refusedSavedKey: Boolean = false,
+    /**
+     * The sensor accepted the code and now wants the certificate parts, and the app has none. Trying
+     * again cannot help: the user has to bring them in first.
+     */
+    val certsMissing: Boolean = false,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -44,7 +51,8 @@ data class AuthResult(
             sharedKey.contentEquals(other.sharedKey) &&
             invalidateSharedKey == other.invalidateSharedKey &&
             refusedBySensor == other.refusedBySensor &&
-            refusedSavedKey == other.refusedSavedKey
+            refusedSavedKey == other.refusedSavedKey &&
+            certsMissing == other.certsMissing
     }
 
     override fun hashCode(): Int {
@@ -54,6 +62,7 @@ data class AuthResult(
         result = 31 * result + invalidateSharedKey.hashCode()
         result = 31 * result + refusedBySensor.hashCode()
         result = 31 * result + refusedSavedKey.hashCode()
+        result = 31 * result + certsMissing.hashCode()
         return result
     }
 }

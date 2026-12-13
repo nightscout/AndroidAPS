@@ -307,7 +307,15 @@
     <string name="dexcom_oneplus_log_note_file">These are the lines of this driver in the app log file. They are kept when the app restarts.</string>
     <string name="dexcom_oneplus_applicator_scan">Scan the applicator code</string>
     <string name="dexcom_oneplus_applicator_scan_hint">Place the QR code on the sensor applicator inside the box.</string>
-    <string name="dexcom_oneplus_applicator_scan_camera_refused">The app may not use the camera, so the code cannot be scanned. You can still type it.</string>
+    <string name="dexcom_oneplus_applicator_scan_camera_refused">The app may not use the camera, so the code cannot be scanned.</string>
+    <string name="dexcom_oneplus_certs_missing_title">Pairing certificates are missing</string>
+    <string name="dexcom_oneplus_certs_missing_message">A new sensor asks the app for certificates, and AAPS does not contain them. Scan a QR code that has them, for example the one in the xDrip+ guide for the Dexcom G7. You need to do this only once on this phone.</string>
+    <string name="dexcom_oneplus_certs_scan">Scan the certificate code</string>
+    <string name="dexcom_oneplus_certs_scan_hint">Place the QR code with the certificates inside the box. The code on the sensor applicator does not work here.</string>
+    <string name="dexcom_oneplus_certs_required">Scan the pairing certificates first</string>
+    <string name="dexcom_oneplus_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Scan them on the screen \"Start sensor\", then connect the sensor again.</string>
+    <string name="dexcom_oneplus_help_certs">Pairing certificates</string>
+    <string name="dexcom_oneplus_certs_present_message">The certificates are stored on this phone. They are not in the settings export. Scan the code again only if you have a newer one.</string>
     <string name="dexcom_oneplus_applicator_scan_retry">Ask again</string>
     <string name="dexcom_oneplus_applicator_scan_torch_on">Turn flashlight on</string>
     <string name="dexcom_oneplus_applicator_scan_torch_off">Turn flashlight off</string>

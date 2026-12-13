@@ -275,6 +275,7 @@ class DexcomOnePlusPlugin @Inject constructor(
             transport = host.watchTransport(rxBus),
             productionSession = { sensorStore.load() },
             productionRefusals = { sensorStore.loadAuthRefusals() },
+            pairingCerts = { host.pairingCertsStore().load() },
             wearPluginEnabled = ::wearPluginEnabled,
             onWatchReadings = ::onWatchReadings,
         )

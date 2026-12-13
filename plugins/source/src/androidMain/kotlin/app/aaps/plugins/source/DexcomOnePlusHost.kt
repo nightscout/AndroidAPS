@@ -8,6 +8,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseWatcher
 import app.aaps.plugins.dexcomoneplus.OnePlusInstalledApps
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsStore
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScanner
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
 
@@ -41,6 +42,9 @@ interface DexcomOnePlusHost {
      * @param namespace null for the slot that feeds the loop, [stagingNamespace] for the pre-soak.
      */
     fun slotStore(namespace: String?): OnePlusSensorStore
+
+    /** The certificate parts a new sensor asks for. One store for both sensor slots. */
+    fun pairingCertsStore(): OnePlusPairingCertsStore
 
     /** Key-value file namespace of the pre-soak slot, so both slots keep their own identity. */
     val stagingNamespace: String

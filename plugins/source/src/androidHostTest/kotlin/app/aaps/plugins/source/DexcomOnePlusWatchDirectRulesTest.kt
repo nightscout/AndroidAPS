@@ -92,6 +92,20 @@ class DexcomOnePlusWatchDirectRulesTest {
         )
     }
 
+    /** The watch pairs by itself, so a sensor asks it for the certificates too. */
+    @Test
+    fun `the watch gets the pairing certificates and new ones are sent at once`() {
+        val sensor = DexcomOnePlusWatchDirectRules.sensorOf(paired())
+        val without = DexcomOnePlusWatchDirectRules.wanted(true, sensor)
+        val with = DexcomOnePlusWatchDirectRules.wanted(true, sensor, pairingCerts = "parts")
+        assertEquals("parts", with.pairingCerts)
+        assertTrue(DexcomOnePlusWatchDirectRules.changed(without, with))
+        // A watch that is already paired works without them, so missing ones must not turn it off.
+        assertTrue(without.active)
+        // Nothing secret goes out while direct to watch is off.
+        assertNull(DexcomOnePlusWatchDirectRules.wanted(false, sensor, pairingCerts = "parts").pairingCerts)
+    }
+
     @Test
     fun `a new production sensor after a promotion is a change`() {
         val before = DexcomOnePlusWatchDirectRules.wanted(true, DexcomOnePlusWatchDirectRules.sensorOf(paired()))

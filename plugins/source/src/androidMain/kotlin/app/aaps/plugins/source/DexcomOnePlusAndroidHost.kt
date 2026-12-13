@@ -16,6 +16,7 @@ import app.aaps.plugins.dexcomoneplus.OnePlusInstalledAppsAndroid
 import app.aaps.plugins.dexcomoneplus.OnePlusLogMarkers
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsStore
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScanner
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScannerAndroid
 import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
@@ -73,6 +74,9 @@ class DexcomOnePlusAndroidHost(
 
     override fun slotStore(namespace: String?): OnePlusSensorStore =
         OnePlusSensorStore(appContext, namespace)
+
+    override fun pairingCertsStore(): OnePlusPairingCertsStore =
+        OnePlusPairingCertsStore(platform.sensorPrefs(OnePlusPairingCertsStore.PREFS_FILE))
 
     override val stagingNamespace: String = OnePlusCgmDrivers.STAGING_NAMESPACE
 

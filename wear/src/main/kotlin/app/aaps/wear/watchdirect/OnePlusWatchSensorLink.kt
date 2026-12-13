@@ -13,6 +13,8 @@ import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseWatcher
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorIdentity
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsStore
 
 /**
  * [WatchSensorLink] on our Dexcom ONE+ / G7 driver, in its light watch mode: the sensor's watch slot
@@ -66,6 +68,17 @@ class OnePlusWatchSensorLink(context: Context) : WatchSensorLink {
     override fun address(): String? = driver.sensorStore()?.load()?.lastMac
 
     override fun pairingCode(): String? = driver.sensorStore()?.load()?.identity?.pin
+
+    private val certsStore by lazy {
+        OnePlusPairingCertsStore(OnePlusAndroidPlatform(appContext).sensorPrefs(OnePlusPairingCertsStore.PREFS_FILE))
+    }
+
+    override fun savePairingCerts(encoded: String): Boolean {
+        val certs = OnePlusPairingCerts.decode(encoded) ?: return false
+        if (certs == certsStore.load()) return false
+        certsStore.save(certs)
+        return true
+    }
 
     override fun hasKey(): Boolean = driver.savedSharedKey()?.size == SHARED_KEY_SIZE
 

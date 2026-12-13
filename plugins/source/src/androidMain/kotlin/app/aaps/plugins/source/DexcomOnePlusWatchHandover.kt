@@ -8,6 +8,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.dexcomoneplus.OnePlusDisplaySlot
 import app.aaps.plugins.dexcomoneplus.OnePlusGlucoseSample
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusStoredSession
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCerts
 import app.aaps.plugins.dexcomoneplus.session.OnePlusAuthRefusals
 import app.aaps.plugins.source.keys.DexcomOnePlusBooleanKey
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,7 @@ data class DexcomOnePlusWatchReport(val status: EventData.CgmWatchStatus, val re
  * @param transport null on a phone without a watch link, which makes every call here a no-op.
  * @param productionSession reads the production slot's stored sensor, live, on every call.
  * @param productionRefusals reads the production slot's refusals in a row, live, on every call.
+ * @param pairingCerts reads the phone's certificates for a first pairing, live, on every call.
  * @param wearPluginEnabled whether the Wear plugin is on. Without it no message reaches a watch, so
  *   the feature is not offered (see [isOffered]).
  * @param onWatchReadings gets the watch's readings that passed the checks, for the loop.
@@ -69,6 +71,7 @@ class DexcomOnePlusWatchHandover(
     private val transport: DexcomOnePlusWatchTransport?,
     private val productionSession: () -> OnePlusStoredSession?,
     private val productionRefusals: () -> OnePlusAuthRefusals = { OnePlusAuthRefusals() },
+    private val pairingCerts: () -> OnePlusPairingCerts? = { null },
     private val wearPluginEnabled: () -> Boolean = { true },
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val onWatchReadings: (List<OnePlusGlucoseSample>) -> Unit = {},
@@ -146,12 +149,18 @@ class DexcomOnePlusWatchHandover(
     }
 
     private fun wanted(): EventData.CgmWatchDirect =
-        DexcomOnePlusWatchDirectRules.wanted(isEnabled, DexcomOnePlusWatchDirectRules.sensorOf(productionSession(), productionRefusals()), readingsToLoop)
+        DexcomOnePlusWatchDirectRules.wanted(
+            isEnabled,
+            DexcomOnePlusWatchDirectRules.sensorOf(productionSession(), productionRefusals()),
+            readingsToLoop,
+            // Read only while the watch is wanted: with the feature off the certificates are not touched
+            if (isEnabled) pairingCerts()?.encode() else null,
+        )
 
     private fun send(message: EventData.CgmWatchDirect, reason: String) {
         val link = transport ?: return
         lastSent = message
-        // The message's own toString never prints the pairing code.
+        // The message's own toString never prints the pairing code or the certificates.
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_WATCH: send ${if (message.active) "on" else "off"} ($reason) $message")
         link.send(message)
     }

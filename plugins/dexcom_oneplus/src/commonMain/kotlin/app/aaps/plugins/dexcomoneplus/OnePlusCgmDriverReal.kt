@@ -8,6 +8,7 @@ import app.aaps.plugins.dexcomoneplus.identity.OnePlusSensorStore
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusStoredSession
 import app.aaps.plugins.dexcomoneplus.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomoneplus.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomoneplus.pairing.OnePlusPairingCertsStore
 import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrateRx
 import app.aaps.plugins.dexcomoneplus.parse.OnePlusCalibrationBoundsRx
 import app.aaps.plugins.dexcomoneplus.scan.OnePlusBleScanner
@@ -762,7 +763,8 @@ class OnePlusCgmDriverReal(
     ): OnePlusBleSession {
         val host = platform ?: error("ONEPLUS_SESSION: attach required")
         val gatt = host.gattClient(profile)
-        val auth = OnePlusSessionAuthKeks(gatt, displaySlot = displaySlot)
+        val certsStore = OnePlusPairingCertsStore(host.sensorPrefs(OnePlusPairingCertsStore.PREFS_FILE))
+        val auth = OnePlusSessionAuthKeks(gatt, displaySlot = displaySlot, pairingCerts = { certsStore.load() })
         val created = OnePlusBleSessionSkeleton(
             gatt = gatt,
             auth = auth,

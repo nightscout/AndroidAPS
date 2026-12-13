@@ -18,10 +18,10 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomoneplus.identity.OnePlusGs1ApplicatorParser
-import app.aaps.plugins.source.SourceStrings
 
 /**
- * Reads the Data Matrix on a Dexcom ONE+ / G7 applicator with the camera.
+ * Reads the Data Matrix on a Dexcom ONE+ / G7 applicator with the camera, and the QR code with the
+ * pairing certificates.
  *
  * The dialog and the check of the text are here; the camera itself is [CameraApplicatorScanner],
  * a CameraX preview read by ZXing. A caller that passes no scanner (the screen tests) gets no scan
@@ -33,7 +33,7 @@ interface OnePlusApplicatorScanner {
      * The camera view, filling [modifier].
      *
      * @param onScanned called with every decoded text. It returns true when the text was a valid
-     *   applicator code, and the scanner then stops reading.
+     *   code, and the scanner then stops reading.
      */
     @Composable
     fun CameraView(onScanned: (String) -> Boolean, modifier: Modifier)
@@ -47,11 +47,18 @@ interface OnePlusApplicatorScanner {
  */
 internal fun acceptApplicatorScan(text: String): Boolean = OnePlusGs1ApplicatorParser.parse(text) != null
 
-/** The camera, a short hint and a way out, over the start screen. */
+/**
+ * The camera, a short hint and a way out, over the start screen.
+ *
+ * @param hint which code to hold in front of the camera
+ * @param onScanned gets every decoded text. It returns true when it took the code; any other code is
+ *   ignored and the camera goes on.
+ */
 @Composable
 internal fun OnePlusApplicatorScanDialog(
     scanner: OnePlusApplicatorScanner,
-    onCode: (String) -> Unit,
+    hint: String,
+    onScanned: (String) -> Boolean,
     onDismiss: () -> Unit,
 ) {
     Dialog(
@@ -66,18 +73,11 @@ internal fun OnePlusApplicatorScanDialog(
                 verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
             ) {
                 Text(
-                    text = stringResource(SourceStrings.dexcom_oneplus_applicator_scan_hint),
+                    text = hint,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    scanner.CameraView(
-                        onScanned = { text ->
-                            val ok = acceptApplicatorScan(text)
-                            if (ok) onCode(text)
-                            ok
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    scanner.CameraView(onScanned = onScanned, modifier = Modifier.fillMaxSize())
                 }
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(CoreUiStrings.cancel))

@@ -1218,7 +1218,6 @@ class OnePlusBleSessionSkeleton(
                 if (authResult.invalidateSharedKey ||
                     msg.contains("bond failure", ignoreCase = true) ||
                     msg.contains("key refresh", ignoreCase = true) ||
-                    msg.contains("Missing QR", ignoreCase = true) ||
                     msg.contains("short-auth rejected", ignoreCase = true)
                 ) {
                     // Stale shared key / cert path — force full KEKS next attempt (Juggluco resetCerts).
@@ -1226,6 +1225,11 @@ class OnePlusBleSessionSkeleton(
                         onAuthInvalidate()
                     } catch (_: Throwable) {
                     }
+                }
+                if (authResult.certsMissing) {
+                    // Every new attempt would end at the same question of the sensor. Only the user can help.
+                    fail(msg, fatal = true)
+                    return CycleOutcome.Fatal
                 }
                 if (authResult.refusedBySensor && recordRefusal(deviceAddress, authResult.refusedSavedKey)) {
                     return CycleOutcome.Fatal
