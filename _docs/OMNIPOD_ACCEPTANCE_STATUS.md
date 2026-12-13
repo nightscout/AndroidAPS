@@ -486,7 +486,8 @@ for an empty reservoir, because the simulator reports a full reservoir in its al
 tried on the simulator; most of them are seen on real pods (R14, A5).
 
 Two findings came out of this test. They are in "Found outside the Omnipod drivers": a pod fault leaves no record
-when "Create announcements from errors" is off, and "Profile not set in the pump" stays after the pod is gone.
+when "Create announcements from errors" is off, and "Profile not set in the pump" stays after the pod is gone. The
+driver part of the second is fixed in olorinmaia/AndroidAPS#11.
 
 ## Found in the Dash driver
 
@@ -513,8 +514,8 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
       user gets an alarm about a profile on a pod that can do nothing any more. A possible fix: answer yes when
       the pod has a fault, as the code does for a pod that is not activated. **Left for later.** It is close to
       question 11 ("One cause, two alarms"): the same alarm, but another cause. Seen again on 2026-12-13 on the pod
-      simulator, with Dash and with Omnipod 5, and there the alarm stayed after the pod was gone: see "Found outside
-      the Omnipod drivers".
+      simulator with Dash (raised at 17:18 and 17:28), and there the alarm stayed after the pod was gone: see "Found
+      outside the Omnipod drivers".
     - **The card "No Active Pod"** came one minute after the fault, while the pod was still paired and had to be
       deactivated (`statusChecker` posts it when the pod does not run). **Left for later.**
     - **A deactivation made one connect.** The command queue does not connect to a pod that does not run, so the
@@ -669,11 +670,10 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   still with the text "Pod is in an incorrect state". At 19:06 the pump was switched to Omnipod 5. A new pod
   activated at 19:11 did not end it either: the driver sets the basal itself while it activates the pod, not through
   the queue, so no profile write "worked". It ended only at 19:14, when the user made a profile switch to 100 % and
-  the queue wrote it ("Basal profile in pump updated"). A user
-  who changes the pod and does not start a new one at once, or goes to another pump, keeps getting a CRITICAL alarm
-  about a profile. Two parts to the fix:
-    - **In the drivers:** `isThisProfileSet` answers yes for a pod with a fault, so the alarm is not raised for it.
-      For Dash and Omnipod 5 in olorinmaia/AndroidAPS#11.
+  the queue wrote it ("Basal profile in pump updated"). A user who changes the pod and does not start a new one at
+  once, or goes to another pump, keeps getting a CRITICAL alarm about a profile. Two parts to the fix:
+    - **In the drivers:** `isThisProfileSet` answers yes for a pod that has a fault or is deactivated
+      (`isPodKaput`), so the alarm is not raised for it. For Dash and Omnipod 5 in olorinmaia/AndroidAPS#11.
     - **In the core, left for a PR to `dev41`:** the alert is about a state ("the profile is not set in the pump"),
       so it should end when that state is over, however that came. `KeepAliveRunner` already asks the active pump
       `isThisProfileSet` every 5 minutes. When the pump says yes and the profile is the one in force, it should end
