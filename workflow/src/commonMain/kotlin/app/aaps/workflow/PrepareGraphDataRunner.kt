@@ -792,8 +792,11 @@ class PrepareGraphDataRunner(
 
         data.signals.emitProgress(CalculationWorkflow.ProgressData.PREPARE_IOB_AUTOSENS_DATA, 0)
 
-        val now = dateUtil.now().toDouble()
+        val now = dateUtil.now()
         var time = fromTime
+        // A future time has no autosens data. The future BGI therefore takes the ISF for carbs as it is now.
+        // The past BGI uses the same ISF, so the line goes on at "now" with no jump (#5304).
+        val isfForFuture = if (endTime > now) IsfForCarbs.load(persistenceLayer, now, now) else null
 
         val iobListCompose: MutableList<GraphDataPoint> = ArrayList()
         val absIobListCompose: MutableList<GraphDataPoint> = ArrayList()
@@ -833,10 +836,6 @@ class PrepareGraphDataRunner(
                     cobFailOverListCompose.add(CobFailOverPoint(time, autosensData.cob))
                 }
 
-                val bgiCompose: Double = iob.activity * autosensData.sens * 5.0
-                if (time <= now) bgiListCompose.add(GraphDataPoint(time, bgiCompose))
-                else bgiPredictionListCompose.add(GraphDataPoint(time, bgiCompose))
-
                 val deviationType = when {
                     autosensData.type == "uam"          -> DeviationType.UAM
                     autosensData.type == "csf"          -> DeviationType.CSF
@@ -851,6 +850,13 @@ class PrepareGraphDataRunner(
 
                 dsMaxListCompose.add(GraphDataPoint(time, autosensData.slopeFromMaxDeviation))
                 dsMinListCompose.add(GraphDataPoint(time, autosensData.slopeFromMinDeviation))
+            }
+
+            if (time <= now) {
+                autosensData?.let { bgiListCompose.add(GraphDataPoint(time, iob.activity * it.sens * 5.0)) }
+            } else if (isfForFuture != null) {
+                val isf = isfForFuture.isfMgdl(profile, time, resultsUntil = now)
+                bgiPredictionListCompose.add(GraphDataPoint(time, iob.activity * isf * 5.0))
             }
 
             if (time <= now) activityListCompose.add(GraphDataPoint(time, iob.activity))
