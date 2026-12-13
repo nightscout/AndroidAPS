@@ -320,7 +320,8 @@ class DanaRsPacketApsHistoryEventsTest : DanaRSTestBase() {
 
     /**
      * Acceptance T1, AAPS log of 2026-12-04: a bolus of 2.00 U asked by hand at 11:33:46 and stopped by the user. The pump
-     * recorded the command and the 0.85 U it gave, and AAPS stores the 0.85 U as a normal bolus.
+     * recorded the command and the 0.85 U it gave. A command by hand does not tell a bolus from a prime, so the driver
+     * gives no type: AAPS stores the 0.85 U as a normal bolus when it is new, and keeps the type it stored before.
      */
     @Test fun aRealBolusStoppedByTheUser() {
         feed(
@@ -329,7 +330,7 @@ class DanaRsPacketApsHistoryEventsTest : DanaRSTestBase() {
         )
 
         verifyBlocking(pumpSync) {
-            syncBolusWithPumpId(eq(utc("2026-12-04T10:33:56Z")), argThat { abs(cU - 0.85) < 0.001 }, eq(BS.Type.NORMAL), any(), any(), any())
+            syncBolusWithPumpId(eq(utc("2026-12-04T10:33:56Z")), argThat { abs(cU - 0.85) < 0.001 }, isNull(), any(), any(), any())
         }
         verifyNoMoreInteractions(pumpSync)
     }
