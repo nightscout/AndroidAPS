@@ -496,7 +496,13 @@ and both pod drivers moved now. Not checked yet for either pod driver, except R1
   both remove the bond before they reset the pod state (Dash does it in `removePod` for a deactivation too, so it is
   in one place), and `CentralBleDeviceManager.removeBond` removes a bond the phone has also when the user turned
   bonding off after it was made. Tests: `OmnipodDashPumpPluginStateTest`, `OmnipodDashManagerImplDeactivationTest`,
-  `O5PumpPluginTest`, `CentralBleDeviceManagerTest`. Both drivers close the link when they stop (`closeLink`). A new pod has a new address, so a new pairing
+  `O5PumpPluginTest`, `CentralBleDeviceManagerTest`. After the change the unit tests of the four Omnipod modules and
+  of the app passed (common 238, Dash 220, Omnipod 5 453, Eros 138, app 161), and on the emulator (API 31, 2026-12-13)
+  `DashScenarioTest` 25 passed and 0 failed, `O5ScenarioTest` 27 passed and 0 failed (each 4 ignored, 3 skipped), both
+  restart pairs passed, and `DashUiTest` and `O5UiTest` 5 of 5 each. One screen test was run again by the retry rule:
+  `O5UiTest.pumpScreens_pairUseAndUnpair` failed 15 seconds after its start with a `StaleObjectException` of
+  uiautomator, before the pairing, and passed at the second try. The emulated phone has no bond, so these tests run
+  the new calls but remove nothing. Both drivers close the link when they stop (`closeLink`). A new pod has a new address, so a new pairing
   has no old bond of its own to remove. No real pod has accepted a bond yet, so none of this is seen on one.
 - **R10 both ways:** out of range, and the phone's Bluetooth off and on. Dash: both passed (2026-12-08 and
   2026-12-12). Omnipod 5: both passed (2026-12-11 and 2026-12-12). In each of those tests Bluetooth went off while no link
