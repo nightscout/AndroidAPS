@@ -24,26 +24,24 @@ internal class PodFaultTextTest {
         }
     }
 
-    /** As in the Omnipod 5 app: only "Pod Expired" and "Pod Error" show the Ref code. */
+    /**
+     * As in the Omnipod 5 app: only "Pod Expired" and "Pod Error" show the Ref code. The other faults have the same
+     * text without it: no "Pod empty" line, the title says it already, and no "Check your BG" for an occlusion, AAPS
+     * reads the CGM all the time.
+     */
     @Test
     fun onlyAnExpiredPodAndAPodErrorShowTheRef() {
         PdmFaultCategory.entries.forEach { category ->
             val withRef = category == PdmFaultCategory.POD_EXPIRED || category == PdmFaultCategory.POD_ERROR
-            val text = O5PodFaultTexts.text(category, "ref") as TextRef.AndroidRes
-            assertThat(text.args).isEqualTo(if (withRef) listOf("ref") else emptyList<Any>())
+            val expected =
+                if (withRef) TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text_ref, listOf("ref"))
+                else TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text)
+            assertThat(O5PodFaultTexts.text(category, "ref")).isEqualTo(expected)
         }
     }
 
     @Test
     fun aFaultWithoutARefHasTheTextWithoutIt() {
         assertThat(O5PodFaultTexts.text(PdmFaultCategory.POD_ERROR, null)).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
-    }
-
-    @Test
-    fun anEmptyReservoirAndAnOcclusionHaveTheSameTextAsTheOtherFaults() {
-        // No "Pod empty" line: the title says it already
-        assertThat(O5PodFaultTexts.text(PdmFaultCategory.RESERVOIR_EMPTY, "ref")).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
-        // No "Check your BG" for an occlusion: AAPS reads the CGM all the time
-        assertThat(O5PodFaultTexts.text(PdmFaultCategory.OCCLUDED, "ref")).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
     }
 }
