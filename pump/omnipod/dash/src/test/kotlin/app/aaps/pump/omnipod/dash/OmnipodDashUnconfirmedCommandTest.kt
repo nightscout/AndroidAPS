@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
@@ -284,4 +285,85 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
         verify(queue, times(4)).customCommand(any<CommandUpdateAlertConfiguration>())
     }
+
+    // region A status read compares the temp basal record of AAPS with what the pod reports
+    // These tests are here for the pod and the records this class already has, not for an unconfirmed command.
+
+    /** The record a discarded pod gets for its whole life. A settings import can bring such a pod back. */
+    private fun aapsHasANoDeliveryRecord() {
+        expectedTemp = PumpSync.PumpState.TemporaryBasal(
+            System.currentTimeMillis() - 60000, 80 * 60 * 60000L, 0.0, true, PumpSync.TemporaryBasalType.PUMP_SUSPEND, 1, 1
+        )
+    }
+
+    private suspend fun readStatus() {
+        whenever(rh.gs(R.string.temp_basal_out_of_sync)).thenReturn("out of sync")
+        whenever(manager.getStatus(any())).thenAnswer { podAnswer() }
+        whenever(state.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        plugin.getPumpStatus("KeepAlive")
+    }
+
+    /** A temp basal that was set with the type of a pump suspend runs on the pod, and its record is right. */
+    @Test
+    fun `the record of a temp basal the driver set as a pump suspend stays`() = runBlocking<Unit> {
+        val start = System.currentTimeMillis() - 60000
+        expectedTemp = PumpSync.PumpState.TemporaryBasal(start, 30 * 60000L, 0.0, true, PumpSync.TemporaryBasalType.PUMP_SUSPEND, 1, 1)
+        whenever(state.tempBasal).thenReturn(OmnipodDashPodStateManager.TempBasal(start, 0.0, 30))
+        delivery = DeliveryStatus.TEMP_BASAL_ACTIVE
+
+        readStatus()
+
+        assertThat(expectedTemp).isNotNull()
+        verify(manager, never()).stopTempBasal(any())
+    }
+
+    @Test
+    fun `a no-delivery record of a pod that runs a temp basal is ended, and the temp basal is cancelled on the pod`() = runBlocking<Unit> {
+        aapsHasANoDeliveryRecord()
+        delivery = DeliveryStatus.TEMP_BASAL_ACTIVE
+
+        readStatus()
+
+        assertThat(expectedTemp).isNull()
+        verify(manager).stopTempBasal(any())
+        assertThat(delivery).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
+    }
+
+    @Test
+    fun `a no-delivery record of a pod that gives its basal is ended, and no command is sent`() = runBlocking<Unit> {
+        aapsHasANoDeliveryRecord()
+        delivery = DeliveryStatus.BASAL_ACTIVE
+
+        readStatus()
+
+        assertThat(expectedTemp).isNull()
+        verify(manager, never()).stopTempBasal(any())
+    }
+
+    @Test
+    fun `the no-delivery record stays while the pod is stopped, and for a pod that does not run`() = runBlocking<Unit> {
+        aapsHasANoDeliveryRecord()
+        delivery = DeliveryStatus.SUSPENDED
+        readStatus()
+
+        delivery = DeliveryStatus.TEMP_BASAL_ACTIVE
+        whenever(state.isPodRunning).thenReturn(false)
+        readStatus()
+
+        assertThat(expectedTemp).isNotNull()
+        verify(sync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
+        verify(manager, never()).stopTempBasal(any())
+    }
+
+    @Test
+    fun `the record of a temp basal the pod still runs stays`() = runBlocking<Unit> {
+        aTempBasalRuns()
+
+        readStatus()
+
+        assertThat(expectedTemp).isNotNull()
+        verify(manager, never()).stopTempBasal(any())
+    }
+
+    // endregion
 }

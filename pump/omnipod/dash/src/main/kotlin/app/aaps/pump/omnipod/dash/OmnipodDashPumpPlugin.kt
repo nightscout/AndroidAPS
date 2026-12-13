@@ -1955,8 +1955,16 @@ class OmnipodDashPumpPlugin(
         val expectedState = pumpSync.expectedPumpState()
         aapsLogger.debug(LTag.PUMP, "verifyPumpState, AAPS: ${expectedState.temporaryBasal} Pump: ${podStateManager.deliveryStatus}")
         val tbr = expectedState.temporaryBasal
-        if (tbr != null && podStateManager.deliveryStatus?.basalActive() == true) {
-            aapsLogger.error(LTag.PUMP, "AAPS expected a TBR running but pump has no TBR running! AAPS: ${expectedState.temporaryBasal} Pump: ${podStateManager.deliveryStatus}")
+        val reported = podStateManager.deliveryStatus
+        // The "no delivery" record of a pod that runs a temp basal. A discarded pod gets that record for its whole
+        // life, and a settings import can bring the pod back: then the record is wrong, though the pod runs no basal
+        // program. A pod that does not run (a fault, a deactivation) keeps the record. So does a temp basal of this
+        // type that the driver itself set on the pod: its record starts when the temp basal of the pod state starts.
+        val noDeliveryRecordOfAPodThatDelivers = tbr?.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND &&
+            reported?.tempBasalActive() == true && podStateManager.isPodRunning &&
+            tbr.timestamp != podStateManager.tempBasal?.startTime
+        if (tbr != null && (reported?.basalActive() == true || noDeliveryRecordOfAPodThatDelivers)) {
+            aapsLogger.error(LTag.PUMP, "AAPS expected a TBR running but pump does not run it! AAPS: ${expectedState.temporaryBasal} Pump: $reported")
             announceTempBasalOutOfSync()
             // Sync stopped basal with AAPS
             val ret = pumpSync.syncStopTemporaryBasalWithPumpId(
@@ -1966,19 +1974,24 @@ class OmnipodDashPumpPlugin(
                 serialNumber()
             )
             aapsLogger.info(LTag.PUMP, "syncStopTemporaryBasalWithPumpId ret=$ret pumpId=${tbr.id}")
-            podStateManager.tempBasal = null
-        } else if (tbr == null && podStateManager.deliveryStatus?.tempBasalActive() == true) {
-            aapsLogger.error(LTag.PUMP, "AAPS expected no TBR running but pump has a TBR running! AAPS: ${expectedState.temporaryBasal} Pump: ${podStateManager.deliveryStatus}")
+            // AAPS has no record now. A temp basal the pod runs is cancelled, as below, so both sides agree at once.
+            if (noDeliveryRecordOfAPodThatDelivers) cancelTempBasalThePodRuns() else podStateManager.tempBasal = null
+        } else if (tbr == null && reported?.tempBasalActive() == true) {
+            aapsLogger.error(LTag.PUMP, "AAPS expected no TBR running but pump has a TBR running! AAPS: ${expectedState.temporaryBasal} Pump: $reported")
             announceTempBasalOutOfSync()
             // If this is reached is reached there is probably a something wrong with the time (maybe it has changed?).
             // No way to calculate the TBR end time and update pumpSync properly.
-            // Cancel TBR running on Pump
-            observeNoActiveTempBasal()
-                .concatWith(
-                    podStateManager.updateActiveCommand()
-                        .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } })
-                .await()
+            cancelTempBasalThePodRuns()
         }
+    }
+
+    /** Cancels the temp basal on the pod, and handles the confirmation of that command. */
+    private suspend fun cancelTempBasalThePodRuns() {
+        observeNoActiveTempBasal()
+            .concatWith(
+                podStateManager.updateActiveCommand()
+                    .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } })
+            .await()
     }
 
     /**
