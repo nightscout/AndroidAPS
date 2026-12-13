@@ -5,6 +5,8 @@ import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -46,6 +48,7 @@ class PumpSyncNewPumpTest : TestBase() {
     @Mock lateinit var activePlugin: ActivePlugin
     @Mock lateinit var activePump: PumpWithConcentration
     @Mock lateinit var config: Config
+    @Mock lateinit var alerts: Alerts
 
     private lateinit var sut: PumpSyncImplementation
 
@@ -79,7 +82,7 @@ class PumpSyncNewPumpTest : TestBase() {
         }
 
         whenever(config.appInitialized).thenReturn(true)
-        sut = PumpSyncImplementation(aapsLogger, dateUtil, preferences, notificationManager, profileFunction, persistenceLayer, activePlugin, config)
+        sut = PumpSyncImplementation(aapsLogger, dateUtil, preferences, notificationManager, profileFunction, persistenceLayer, activePlugin, config, { alerts })
     }
 
     private suspend fun insert(timestamp: Long, type: TE.Type) =
@@ -425,6 +428,22 @@ class PumpSyncNewPumpTest : TestBase() {
         verify(persistenceLayer).syncPumpStopExtendedBolusWithPumpId(now, null, pumpType, pumpSerial)
     }
 
+    /**
+     * "Profile not set in the pump" was about the old pump. It ended only with a profile write that worked, so after a
+     * pod with a fault was removed, or a switch to the virtual pump, it rang after each silence.
+     */
+    @Test
+    fun `a pump change ends profile not set in the pump`() = runBlocking<Unit> {
+        whenever(persistenceLayer.getTemporaryBasalActiveAt(any())).thenReturn(null)
+        whenever(persistenceLayer.getExtendedBolusActiveAt(any())).thenReturn(null)
+        whenever(persistenceLayer.getNewestBolus()).thenReturn(null)
+        whenever(persistenceLayer.confirmTemporaryIds()).thenReturn(0)
+
+        sut.connectNewPump(endRunning = true)
+
+        verify(alerts).resolve(CoreAlert.PROFILE_UPDATE_FAILED.source, CoreAlert.PROFILE_UPDATE_FAILED.key)
+    }
+
     /** The old pump does not confirm them any more, and a record without a pump id never reaches Nightscout. */
     @Test
     fun `a pump change keeps the records that have only a temporary id`() = runBlocking<Unit> {
@@ -444,5 +463,7 @@ class PumpSyncNewPumpTest : TestBase() {
         sut.connectNewPump(endRunning = false)
 
         verify(persistenceLayer, never()).confirmTemporaryIds()
+        // Not a pump change: the alert stays
+        verify(alerts, never()).resolve(any(), any())
     }
 }
