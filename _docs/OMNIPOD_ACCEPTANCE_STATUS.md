@@ -551,7 +551,10 @@ Things seen on a real Omnipod 5 pod (firmware 9.0.3) that are not a requirement 
   broke nothing; the new code itself is covered by the unit tests and by the real pod. One screen test was run again
   by the retry rule, the same one as in the run after the bond change: `O5UiTest.pumpScreens_pairUseAndUnpair` failed
   15 seconds after its start with a `StaleObjectException` of uiautomator and passed at the second try. It did that
-  in both runs since 2026-12-13 and in neither of the two runs of 2026-12-12. The cause is not found yet.
+  in both runs since 2026-12-13 and in neither of the two runs of 2026-12-12. It comes from the order of the test
+  classes, not from a change in the drivers: in the two runs with the retry `DashUiTest` ran right before `O5UiTest`
+  on the same emulator, and in the runs of 2026-12-12 it did not. Run alone on the same build, `O5UiTest` passed 5
+  of 5 with no retry (2026-12-13). What `DashUiTest` leaves behind for it is not found yet.
 - **The pod beeps once when it gets new alert settings** (seen 2026-12-13). After each change of the reminder hours
   or the low reservoir limit the pod beeped one series, and the next status read had no active alert. AAPS shows
   nothing, as it should. Not known whether a Dash pod does the same.
