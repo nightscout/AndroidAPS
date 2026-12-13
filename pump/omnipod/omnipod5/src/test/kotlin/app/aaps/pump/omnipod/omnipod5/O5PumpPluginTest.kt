@@ -58,6 +58,7 @@ import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
+import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
@@ -147,6 +148,18 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(bleManager.connect()).thenReturn(Observable.empty())
     }
 
+
+    /**
+     * A settings export holds only the keys a plugin lists. Without the pod state in it, a restore on a new phone lost
+     * the running pod (seen on a real pod, 2026-12-13). The registration data is listed but stays out of the export.
+     */
+    @Test
+    fun `a settings export holds the pod state but not the registration data`() {
+        assertThat(plugin.ownPreferences).contains(O5StringNonPreferenceKey.PodState)
+        assertThat(O5StringNonPreferenceKey.PodState.exportable).isTrue()
+        assertThat(plugin.ownPreferences).contains(O5StringNonPreferenceKey.RegistrationData)
+        assertThat(O5StringNonPreferenceKey.RegistrationData.exportable).isFalse()
+    }
 
     /**
      * The activation runs as commands of the queue. A busy pump would keep the queue from running them, so the
