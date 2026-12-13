@@ -439,13 +439,6 @@ Things seen on a real Omnipod 5 pod (firmware 9.0.3) that are not a requirement 
   running Omnipod 5 pod. **Fixed** in olorinmaia/AndroidAPS#8, with a test; not yet seen on a real pod (that needs
   an export, "Discard Pod", an import and a status read on a running pod). To think about: an old export gives an
   old pod state (a pod deactivated since, an old sequence number), as on Dash today.
-- **A zero temp basal of more than 2 hours gives 1 pulse every 5 hours** (seen 2026-12-12, on purpose). A temp basal
-  of 0 U/h for 8 hours: the pod's total stayed the same for 5 hours, then went up by 1 pulse with no command but
-  status reads, then stayed until the end; the end gave no basal correction. The cause is in the shared code:
-  `ProgramTempBasalUtil.mapTempBasalToTenthPulsesPerSlot` sends a 0 U/h temp basal of more than 4 slots as 1 tenth
-  of a pulse per 30 minutes (0.01 U/h), with the comment "Workaround for 0.0 U/h long temp basals being cancelled
-  by pod". AAPS records it as 0 U/h, so 0.05 U per 5 hours is not in the history or IOB. Very small; Dash and
-  `master` do the same. Left as it is; it could be recorded as 0.01 U/h in a change of its own.
 - **The pod beeps once when it gets new alert settings** (seen 2026-12-13). After each change of the reminder hours
   or the low reservoir limit the pod beeped one series, and the next status read had no active alert. AAPS shows
   nothing, as it should. Not known whether a Dash pod does the same.
