@@ -655,6 +655,27 @@ real pod on 2026-12-13, passed):
   thing** (which commands move the pod's sequence number). It gets another name after nl-ruud's open pull request
   for that row is in, so the two changes do not collide.
 
+## Open issues of Omnipod Dash (2026-12-13)
+
+MilosKozak asked to resolve the open Omnipod issues with this work. The 14 open issues with the label `omnipod dash`
+in nightscout/AndroidAPS, and #5566, were read against this branch on 2026-12-13. Each fix was also checked for
+Omnipod 5, which has the same code in many places.
+
+| Issue | What | In this branch |
+|---|---|---|
+| #5661 | A bolus that was not given is reported as delivered, and a late confirmed bolus as failed | Fixed (rows 0.7 and D8). Omnipod 5 had one of the two and is fixed too; both scenario classes have `aBolusWhoseAnswerIsLostIsReportedAsGiven` and `aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven`. |
+| #5566 | The overview keeps the reservoir of the old pod after a deactivation | Fixed for Dash: the reset of the pod state sends the event that its values changed. Fixed for Omnipod 5 too, where also a phone with no pod showed "over 50 U"; it is 0 U now. Unit tests. Not seen on a real pod yet. |
+| #5219 | The first link to a new pod has an empty service list (a OnePlus 15, Android 16) | Fixed in the connection class of both drivers: such a link is closed and the connect is made once more. Unit tests in `DashCentralConnectionTest`. Not tested on such a phone. The central would be a better place for it, for every driver. |
+| #5182 | A crash in `BasalProgram.getSegments()`, and no retry when the link drops during the session setup | The crash is fixed (the list can no longer be null). The session setup is not changed; the reporter is asked to test again on 4.1. |
+| #3471 | A pod connects and then stops answering, on Android 15 and 16 | Not known. The old Bluetooth code that these reports are about is gone for Dash. #4305, #4307, #4522, #4527, #4621 and #4851 were closed as duplicates of it, and the reporters are asked to test again on 4.1. |
+| #3914 | "Found too many pods for activation" | Not known. The scan of this branch writes each device it found to the log, with its signal strength, so a log from 4.1 will show the two devices. The reporters are asked for it. |
+| #3282, #1358, #5400, #792 | Wishes: silence low reservoir during a bolus, a bolus past the reservoir estimate, a back button in the activation, alerts silenced by themselves | Not changed. Of #792, the notes for pod alerts are done by the new alerts. |
+
+Three requirements were added to `PUMP_DRIVER_ACCEPTANCE.md` from this, each with Dash and Omnipod 5 as the drivers
+that are checked: the result of a dose command (in D8, from #5661), what is shown after a removal (in D9, from
+#5566), and a settings export and import (D11, from olorinmaia/AndroidAPS#8 and the 0 U/h record that stayed after
+an import).
+
 ## Exceptions asked for a pod
 
 The list lets a requirement stay open when a pump cannot meet it, if that stays visible: an `@Ignore` with the reason,

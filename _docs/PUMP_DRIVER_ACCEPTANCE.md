@@ -33,19 +33,29 @@ says what has to pass, not how.
 - **D7 The answer of the pump is checked.** A setting is done only when the pump said so. A command whose answer was
   lost is checked on the pump before it is reported as done or failed.
 - **D8 What the user is told.** A bolus the pump stopped or did not give in full is reported as not given, with an
-  alarm. A refused setting is reported as failed, a done one as done.
+  alarm. A refused setting is reported as failed, a done one as done. The result of a dose command says what the pump
+  did, as the records do, also when its answer was lost: a bolus the pump gave is reported as given, and one the pump
+  never took as not given, also on a pump that gave a bolus before. A wrong "failed" makes the user give the bolus
+  again.
 - **D9 A pump that does not answer can be removed.** Unpairing or discarding tries the pump first. When the queue gives
   up on the link, the pump is removed from AAPS anyway, and the user is told that the pump was not reached, so they take
   it off: a pump that is only out of range still gives its basal. AAPS then counts nothing more from that pump: its
   temp basal and extended bolus end with the removal (`PumpSync.connectNewPump`), or a 0 U/h stop starts. The removal
   does not depend on the screen that started it. When the same pump is paired again, with no other pump in between,
   AAPS counts again what it still runs: the history read puts it back. So the status read after it must end a temp basal
-  or extended bolus that the pump no longer runs, also when its history has no stop record for it.
+  or extended bolus that the pump no longer runs, also when its history has no stop record for it. After the removal
+  nothing of the old pump is shown: its reservoir, its battery, its last bolus and its last connection are cleared at
+  once, not at the next status read.
 - **D10 Unpairing.** Unpair leaves no link: when the pump is no longer set up, the queue closes the link it opened. A
   pump that is still connected does not advertise, and the next pairing would not find it. Unpair also removes the
   phone's bond where the platform can (Android). Where it cannot (iOS), the user is told to forget the pump in the
   Bluetooth settings before pairing again. A new pairing first removes a bond the phone still has with that pump: a
   pump that has lost its side of the bond does not answer the old one.
+- **D11 Settings export and import.** A settings export holds what the driver needs to find its pump again: the driver
+  lists every key of its own in `ownPreferences`, because the export holds only keys that a plugin lists. A key that
+  must not leave the phone is marked `exportable = false`. An import with the pump settings brings the same pump back,
+  also into a driver that runs (D1), and the status read after it makes AAPS count what the pump runs: it ends a record
+  that the pump does not run, as in D9.
 
 ## A. Pump alerts (checked in review)
 
@@ -204,6 +214,11 @@ Known exceptions in drivers that are in the tree now:
 - **Every driver but Diaconn G8, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
   G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
   they move next.
+- **Every driver but Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal in
+  D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
+  delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
+  a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
+  move next.
 - **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
   own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
