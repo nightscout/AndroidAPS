@@ -65,12 +65,10 @@ class ConvertersSourceSensorTest {
     @Test
     fun `the migration rewrites every legacy name this map knows`() {
         val migrated = MIGRATION_35_TO_36_PAIRS
-        migrated.forEach { (legacy, name) ->
-            assertEquals(name, LEGACY_SOURCE_SENSOR_NAMES[legacy]?.name, legacy)
+        assertEquals(LEGACY_SOURCE_SENSOR_NAMES.size, migrated.size)
+        LEGACY_SOURCE_SENSOR_NAMES.forEach { (legacy, entry) ->
+            assertEquals(entry.name, migrated[legacy], legacy)
         }
-        // A name that only test builds wrote, after that migration. Only the map reads it.
-        assertEquals(setOf("DEXCOM_ONEPLUS_NATIVE"), LEGACY_SOURCE_SENSOR_NAMES.keys - migrated.keys)
-        assertEquals(GlucoseValue.SourceSensor.DEXCOM_G7, converters.toSourceSensor("DEXCOM_ONEPLUS_NATIVE"))
     }
 
     @Test

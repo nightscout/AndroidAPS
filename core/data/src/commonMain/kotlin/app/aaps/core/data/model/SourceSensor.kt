@@ -15,8 +15,7 @@ package app.aaps.core.data.model
 enum class SourceSensor(val text: String, val aliases: Set<String> = emptySet()) {
     DEXCOM_UNKNOWN("Dexcom", setOf("AAPS-Dexcom", "Share Follow")),
     DEXCOM_G6("Dexcom G6", setOf("AAPS-DexcomG6", "G6 Native")),
-    // `AAPS-DexcomOnePlus` is what test builds of the AAPS Bluetooth driver for the G7 and ONE+ wrote.
-    DEXCOM_G7("Dexcom G7", setOf("AAPS-DexcomG7", "G7 Native", "G7", "AAPS-DexcomOnePlus")),
+    DEXCOM_G7("Dexcom G7", setOf("AAPS-DexcomG7", "G7 Native", "G7")),
     LIBRE_1(
         "Libre1",
         setOf("Other App", "Network libre", "BlueReader", "Transmiter PL", "Blucon", "Tomato", "Rfduino", "LimiTTer", "Bubble", "Atom", "Glimp")

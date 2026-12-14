@@ -26,7 +26,6 @@ class SourceSensorTest {
         assertEquals(SourceSensor.DEXCOM_UNKNOWN, SourceSensor.fromString("AAPS-Dexcom"))
         assertEquals(SourceSensor.DEXCOM_G6, SourceSensor.fromString("AAPS-DexcomG6"))
         assertEquals(SourceSensor.DEXCOM_G7, SourceSensor.fromString("AAPS-DexcomG7"))
-        assertEquals(SourceSensor.DEXCOM_G7, SourceSensor.fromString("AAPS-DexcomOnePlus"))
         assertEquals(SourceSensor.DEXCOM_UNKNOWN, SourceSensor.fromString("Share Follow"))
         assertEquals(SourceSensor.MM_UNKNOWN, SourceSensor.fromString("CareLink Follow"))
         assertEquals(SourceSensor.MEDTRUM_UNKNOWN, SourceSensor.fromString("Medtrum Native"))

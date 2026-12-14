@@ -1,7 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.data.model.GlucoseUnit
-import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
@@ -544,10 +543,10 @@ class DexcomG7Plugin @Inject constructor(
         syncDriverFromPrefs()
         // Rehydrate the ingest dedup BEFORE any reconnect can deliver glucose, so an app update /
         // restart cannot re-insert already-stored readings (duplicates halt the loop). Sequence floor
-        // from the sensor store + the times of the recent G7 readings in the DB, whichever source stored them.
+        // from the sensor store + the times of all recent readings in the DB, whichever sensor or source they are from:
+        // the sensor sends its last 3 hours again, and only the holes in them are to be filled.
         val recentTs = try {
             persistenceLayer.getBgReadingsDataFromTime(nowMs() - INGEST_SEED_WINDOW_MS, ascending = true)
-                .filter { it.sourceSensor == SourceSensor.DEXCOM_G7 }
                 .map { it.timestamp }
         } catch (t: Throwable) {
             aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_BG: ingest seed query failed: ${t.message}", t)

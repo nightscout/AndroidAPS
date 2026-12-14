@@ -1,5 +1,8 @@
 package app.aaps.plugins.dexcomg7
 
+import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.SourceSensor
+import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -116,6 +119,24 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         plugin.onStop()
 
         assertThat(plugin.hasRunningWork()).isFalse()
+    }
+
+    // After the pre-soak sensor took over, or from the watch, a reading has no sequence the phone knows. Then only the
+    // times of the stored readings keep it from going in twice, and doubled readings limit the loop.
+    @Test
+    fun `a reading already stored is not taken again after a start, whichever sensor it was stored for`() = runTest {
+        DexcomG7Ingest.clearDedupForTests()
+        val stored = System.currentTimeMillis() - 10 * 60_000L
+        whenever(persistenceLayer.getBgReadingsDataFromTime(any(), any())).thenReturn(
+            listOf(GV(timestamp = stored, value = 120.0, raw = null, noise = null, trendArrow = TrendArrow.FLAT, sourceSensor = SourceSensor.UNKNOWN))
+        )
+
+        plugin.onStart()
+
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = stored + 3_000L, sequence = 5L))).isFalse()
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 122.0, timestampMs = stored + 5 * 60_000L, sequence = 6L))).isTrue()
+        plugin.onStop()
+        DexcomG7Ingest.clearDedupForTests()
     }
 
     @Test
