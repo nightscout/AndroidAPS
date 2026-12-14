@@ -1,6 +1,7 @@
 package app.aaps.pump.medtrum.comm.packets
 
 import app.aaps.core.data.model.TDD
+import app.aaps.core.data.model.TE
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.pump.medtrum.MedtrumTestBase
 import app.aaps.pump.medtrum.comm.enums.AlarmSetting
@@ -10,6 +11,11 @@ import app.aaps.pump.medtrum.util.MedtrumTimeUtil
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class ActivatePacketTest : MedtrumTestBase() {
@@ -110,6 +116,32 @@ class ActivatePacketTest : MedtrumTestBase() {
         assertThat(medtrumPump.lastBasalPatchId).isEqualTo(expectedBasalPatchId)
         assertThat(medtrumPump.lastBasalStartTime).isEqualTo(expectedBasalStart)
         assertThat(medtrumPump.actualBasalProfile).isEqualTo(basalProfile)
+    }
+
+    // The answer of the patch with patch id 41 and the patch time 1675605528000
+    private val activateAnswer = byteArrayOf(26, 18, 19, 1, 0, 0, 41, 0, 0, 0, -104, 91, 28, 17, 1, 30, 0, 1, 0, 41, 0, -104, 91, 28, 17)
+
+    @Test fun theNewPatchIsRegisteredWithTheTimeOfThePatch() = runTest {
+        // The phone handles the answer some seconds after the start of the patch. With the phone time the site
+        // change did not have the start time that the patch gives later.
+        ActivatePacket(packetInjector, byteArrayOf(), 1.0).handleResponse(activateAnswer)
+
+        assertThat(medtrumPump.patchStartTime).isEqualTo(1675605528000L)
+        verify(pumpSync).insertTherapyEventIfNewWithTimestamp(eq(1675605528000L), eq(TE.Type.CANNULA_CHANGE), anyOrNull(), anyOrNull(), any(), any())
+        verify(pumpSync).insertTherapyEventIfNewWithTimestamp(eq(1675605528000L), eq(TE.Type.INSULIN_CHANGE), anyOrNull(), anyOrNull(), any(), any())
+    }
+
+    @Test fun aPatchAlreadyRegisteredByANotificationIsNotRegisteredAgain() = runTest {
+        // A notification came before the answer was complete and registered the patch with its start time.
+        // A second registration stored the site change and the insulin change twice.
+        medtrumPump.patchId = 41L
+        medtrumPump.currentSequenceNumber = 3
+
+        val result = ActivatePacket(packetInjector, byteArrayOf(), 1.0).handleResponse(activateAnswer)
+
+        assertThat(result).isTrue()
+        verify(pumpSync, never()).insertTherapyEventIfNewWithTimestamp(any(), any(), anyOrNull(), anyOrNull(), any(), any())
+        assertThat(medtrumPump.currentSequenceNumber).isEqualTo(3)
     }
 
     @Test fun handleResponseGivenResponseWhenMessageTooShortThenResultFalse() {

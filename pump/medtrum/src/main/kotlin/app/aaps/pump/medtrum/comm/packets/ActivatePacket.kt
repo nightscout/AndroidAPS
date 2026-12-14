@@ -1,6 +1,7 @@
 package app.aaps.pump.medtrum.comm.packets
 
 import app.aaps.core.interfaces.di.MetroMemberInjector
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.pump.medtrum.MedtrumPump
@@ -103,7 +104,13 @@ class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: By
             val basalStartTime = medtrumTimeUtil.convertPumpTimeToSystemTimeMillis(data.copyOfRange(RESP_BASAL_START_TIME_START, RESP_BASAL_START_TIME_END).toLong())
 
             medtrumPump.lastTimeReceivedFromPump = time
-            medtrumPump.handleNewPatch(patchId, basalSequence, System.currentTimeMillis())
+            // Use the time of the patch, not of the phone. The answer comes in some BLE frames, so the phone time
+            // was a few seconds after the start of the patch. The site change and the insulin change then did not
+            // have the time that the patch gives later as its start time.
+            // A notification can register the new patch with that start time before this answer is complete.
+            // Then do not register it again: with another time, the two changes were stored twice.
+            if (medtrumPump.patchId != patchId) medtrumPump.handleNewPatch(patchId, basalSequence, time)
+            else aapsLogger.debug(LTag.PUMPCOMM, "ActivatePacket: patch $patchId is already registered")
 
             // Update the actual basal profile
             medtrumPump.actualBasalProfile = basalProfile
