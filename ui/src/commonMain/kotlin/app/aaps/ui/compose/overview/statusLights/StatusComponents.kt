@@ -2,6 +2,7 @@ package app.aaps.ui.compose.overview.statusLights
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,7 +94,7 @@ internal fun StatusSectionContent(
         if (anythingAbove) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        StatusRow(item = it, actionLabel = switchLabel, onActionClick = onPromoteSecondSensorClick)
+        StatusRow(item = it, valuesUnderName = true, actionLabel = switchLabel, onActionClick = onPromoteSecondSensorClick)
     }
     if ((sensorStatus != null || warmUpStatus != null || secondSensorStatus != null) && batteryStatus != null) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -103,9 +104,14 @@ internal fun StatusSectionContent(
     }
 }
 
+/**
+ * [valuesUnderName] puts the values on a line of their own. It is for a row whose values are words and not short
+ * numbers: next to the name and the button they leave no width for the name.
+ */
 @Composable
 private fun StatusRow(
     item: StatusItem,
+    valuesUnderName: Boolean = false,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null
 ) {
@@ -163,33 +169,16 @@ private fun StatusRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Label. One line even where the row is too narrow for it: cut at the end, never broken
-            // inside the word ("Cann / ula").
-            Text(
-                text = item.label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-
-            // Age with vertical progress
-            StatusValueWithProgress(
-                value = item.age,
-                valueColor = ageColor,
-                progress = item.agePercent,
-                progressColor = ageColor
-            )
-
-            // Level with vertical progress (if available and allowed in expanded view)
-            if (item.level != null && showLevel) {
-                StatusValueWithProgress(
-                    value = item.level,
-                    valueColor = levelColor,
-                    progress = item.levelPercent,
-                    progressColor = levelColor
-                )
+            if (valuesUnderName) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StatusName(item.label)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        StatusValues(item, showLevel, ageColor, levelColor)
+                    }
+                }
+            } else {
+                StatusName(item.label, Modifier.weight(1f))
+                StatusValues(item, showLevel, ageColor, levelColor)
             }
         }
 
@@ -213,6 +202,38 @@ private fun StatusRow(
                 Text(text = actionLabel, style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+/** One line even where the row is too narrow for it: cut at the end, never broken inside the word ("Cann / ula"). */
+@Composable
+private fun StatusName(label: String, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+/** The age, and the level if there is one and the open card shows it, each with its progress bar. */
+@Composable
+private fun StatusValues(item: StatusItem, showLevel: Boolean, ageColor: Color, levelColor: Color) {
+    StatusValueWithProgress(
+        value = item.age,
+        valueColor = ageColor,
+        progress = item.agePercent,
+        progressColor = ageColor
+    )
+    if (item.level != null && showLevel) {
+        StatusValueWithProgress(
+            value = item.level,
+            valueColor = levelColor,
+            progress = item.levelPercent,
+            progressColor = levelColor
+        )
     }
 }
 

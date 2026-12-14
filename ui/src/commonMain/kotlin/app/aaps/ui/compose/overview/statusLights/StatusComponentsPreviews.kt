@@ -96,7 +96,7 @@ internal fun StatusSectionContentCgmRowsPreview() {
                     compactLevel = false
                 ),
                 secondSensorStatus = StatusItem(
-                    label = "New sensor",
+                    label = "Pre-soak sensor",
                     age = "Ready to switch",
                     ageStatus = StatusLevel.NORMAL,
                     level = "Readings: 72",

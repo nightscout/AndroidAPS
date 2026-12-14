@@ -1,6 +1,10 @@
 package app.aaps.ui.compose.overview.statusLights
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -12,6 +16,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.icons.IcCannulaChange
@@ -21,6 +28,7 @@ import app.aaps.core.ui.compose.icons.IcPumpBattery
 import app.aaps.core.ui.compose.icons.IcPumpCartridge
 import app.aaps.ui.UiStringIds
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -186,5 +194,43 @@ class StatusSectionContentTest {
         compose.onNode(hasContentDescription("Pre-soak sensor") and hasClickAction()).assertIsDisplayed()
         compose.onNodeWithText("Switch").performClick()
         assertThat(clicks).isEqualTo(1)
+    }
+
+    /** The two texts and the button took the whole width of a small phone, and the name of the row was gone. */
+    @Test
+    fun theSecondSensorRowKeepsItsNameNextToTheSwitchButton() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(SMALL_PHONE_CARD)) {
+                    StatusSectionContent(
+                        sensorStatus = null,
+                        insulinStatus = null,
+                        cannulaStatus = null,
+                        batteryStatus = null,
+                        secondSensorStatus = StatusItem(
+                            label = "Pre-soak sensor", age = "Ready to switch", ageStatus = StatusLevel.NORMAL,
+                            level = "Readings: 1720", icon = IcGenericCgm, compactLevel = false
+                        ),
+                        onPromoteSecondSensorClick = {}
+                    )
+                }
+            }
+        }
+        listOf("Pre-soak sensor", "Ready to switch", "Readings: 1720", "Switch").forEach { assertWhole(it) }
+    }
+
+    private fun assertWhole(text: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertWithMessage("$text: lines").that(layout.lineCount).isEqualTo(1)
+        assertWithMessage("$text: cut at the end").that(layout.isLineEllipsized(0)).isFalse()
+        assertWithMessage("$text: characters shown").that(layout.getLineEnd(0, visibleEnd = true)).isEqualTo(text.length)
+    }
+
+    private companion object {
+
+        /** The width of the rows in the Status card on a screen 320 dp wide. */
+        val SMALL_PHONE_CARD = 288.dp
     }
 }
