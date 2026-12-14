@@ -615,7 +615,15 @@ Things seen on a real Omnipod 5 pod (firmware 9.0.3) that are not a requirement 
   retry rule. So the retry needs `DashUiTest` right before `O5UiTest`, but that order does not always give it: a
   third run with `DashUiTest` first, the same day, passed both classes 5 of 5 with no retry. The retry rule logged
   only "StaleObjectException: null" with no place; a local change that prints where a failed try broke was ready
-  for that run, and had nothing to print.
+  for that run, and had nothing to print. **After the second merge of `dev41`** (app built from `b6c78ab9ec`,
+  2026-12-14, `DashUiTest` before `O5UiTest`): `DashScenarioTest` 29 passed, `O5ScenarioTest` 31 passed, both restart
+  pairs passed, `DashUiTest` 5 of 5. `O5UiTest` failed 1 of 5: `pumpScreens_pairUseAndUnpair` failed at both tries
+  with the same `StaleObjectException`, now with a place: `ScreenDriver.click` in `openVia`, on a "Next" tap of the
+  wizard (`OmnipodScreens.pair`, the first try after "Initialize Pod" was done, the second try on "Initialize Pod").
+  The stale retries of `click` did not help, so the screen changed again and again. During the test the app's
+  notification 4711 was posted again about twice a second; whether that is the cause is not known. After the merge of
+  #5754 and fork PR #12 (`cdb8351d8d`, same day) the two screen classes ran again on a new emulator in the same order:
+  both 5 of 5, no retry.
 - **The pod beeps once when it gets new alert settings** (seen 2026-12-13). After each change of the reminder hours
   or the low reservoir limit the pod beeped one series, and the next status read had no active alert. AAPS shows
   nothing, as it should. Not known whether a Dash pod does the same.
