@@ -131,6 +131,20 @@ class G7EmulatedSensorsTest {
     }
 
     @Test
+    fun `a calibration does not change a reading the sensor has given out`() {
+        val sensor = sensors.unpaired(G7SensorKind.RUNNING)
+        pair(sensor)
+        pass(4.minutes.inWholeMilliseconds)
+        val bloodAt = sensor.ageSeconds()
+        pass(2.minutes.inWholeMilliseconds)
+        val given = sensor.lastReading()!!.glucoseMgdl
+
+        assertThat(sensor.calibrate(glucoseMgdl = given + 20, atAgeSeconds = bloodAt)).isTrue()
+
+        assertThat(sensor.lastReading()!!.glucoseMgdl).isEqualTo(given)
+    }
+
+    @Test
     fun `the driver can read the answers without a state of their own`() {
         assertThat(G7CalibrateRx.parse(G7SensorMessages.calibration(taken = true))!!.outcome()).isEqualTo(G7CalibrateRx.Outcome.ACCEPTED)
         assertThat(G7CalibrateRx.parse(G7SensorMessages.calibration(taken = false))!!.outcome()).isEqualTo(G7CalibrateRx.Outcome.REFUSED)

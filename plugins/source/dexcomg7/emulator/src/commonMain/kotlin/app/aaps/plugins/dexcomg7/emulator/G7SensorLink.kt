@@ -1,5 +1,7 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
+import app.aaps.plugins.dexcomg7.emulator.G7EmulatedSensor.Fault
 import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.BACKFILL
 import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.CALIBRATE
 import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.CALIBRATION_STATE
@@ -89,13 +91,14 @@ internal class G7SensorLink(
         when (read(payload, at = 0, size = 1)) {
             GLUCOSE           -> {
                 servedReadingMs = sensor.lastReading()?.atMs
-                sendControl(G7SensorMessages.glucose(sensor))
+                answer(EmulatedCgmRequest.READING) { sendControl(G7SensorMessages.glucose(sensor)) }
             }
 
             CALIBRATE         -> {
                 val glucose = read(payload, at = 1, size = 2) ?: return
                 val time = read(payload, at = 3, size = 4) ?: return
-                sendControl(G7SensorMessages.calibration(taken = sensor.calibrate(glucose, time)))
+                val taken = sensor.calibrate(glucose, time)
+                answer(EmulatedCgmRequest.CALIBRATION) { sendControl(G7SensorMessages.calibration(taken)) }
             }
 
             CALIBRATION_STATE -> sendControl(G7SensorMessages.calibrationState(sensor))
@@ -104,10 +107,19 @@ internal class G7SensorLink(
             BACKFILL          -> {
                 val from = read(payload, at = 1, size = 4) ?: return
                 val to = read(payload, at = 5, size = 4) ?: return
-                sendControl(G7SensorMessages.BACKFILL_STARTS)
-                if (backfillOn) sensor.history(from, to).forEach { phone.onBackfill(G7SensorMessages.backfill(sensor, it)) }
+                answer(EmulatedCgmRequest.HISTORY) {
+                    sendControl(G7SensorMessages.BACKFILL_STARTS)
+                    if (backfillOn) sensor.history(from, to).forEach { phone.onBackfill(G7SensorMessages.backfill(sensor, it)) }
+                }
             }
         }
+    }
+
+    /** Sends the answer to a [request] the sensor has done, unless a test wants it lost. */
+    private fun answer(request: EmulatedCgmRequest, send: () -> Unit) = when (sensor.takeFault(request)) {
+        null              -> send()
+        Fault.ANSWER_LOST -> Unit
+        Fault.LINK_LOST   -> end(STATUS_TIMEOUT)
     }
 
     private fun sendControl(message: ByteArray) {

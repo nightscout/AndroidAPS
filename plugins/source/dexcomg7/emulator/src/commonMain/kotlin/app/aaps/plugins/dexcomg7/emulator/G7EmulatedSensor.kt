@@ -2,7 +2,9 @@ package app.aaps.plugins.dexcomg7.emulator
 
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
 import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
+import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import kotlin.io.encoding.Base64
 import kotlin.math.PI
@@ -74,6 +76,41 @@ class G7EmulatedSensor internal constructor(
         get() = lock.withLock { field }
         set(value) = lock.withLock { field = value }
 
+    /** The state the sensor reports in place of its own, with no value. Null when nothing is wrong with it. */
+    internal var problem: G7CalibrationState? = null
+        get() = lock.withLock { field }
+        set(value) = lock.withLock { field = value }
+
+    /** At the first pairing the last reading is this old. */
+    internal var ageOfLastReadingMs: Long = 0L
+        get() = lock.withLock { field }
+        set(value) = lock.withLock { field = value }
+
+    /** When a phone paired with it the last time, or 0. */
+    internal val pairedAtMs: Long get() = lock.withLock { saved.pairedAtMs }
+
+    /** How many links it has had, and how many times a phone has paired, since the app started. */
+    internal var links: Int = 0
+        get() = lock.withLock { field }
+        private set
+    internal var pairings: Int = 0
+        get() = lock.withLock { field }
+        private set
+
+    /** Every reading the sensor gives out, oldest first. */
+    internal val readings: List<Reading> get() = lock.withLock { history(fromAgeSeconds = 0, toAgeSeconds = SESSION_SECONDS) }
+
+    /** The readings from now on have this value, or the sensor's own again for null. */
+    internal fun setGlucose(mgdl: Int?) = lock.withLock { change { it.copy(glucose = mgdl?.let { value -> SavedG7Glucose(value, clock.nowMs()) }) } }
+
+    /** What goes wrong with an answer of the sensor. */
+    internal enum class Fault { ANSWER_LOST, LINK_LOST }
+
+    private val faults = mutableListOf<Pair<EmulatedCgmRequest, Fault>>()
+
+    /** [fault] hits the answer to the next [request], once. */
+    internal fun failNext(request: EmulatedCgmRequest, fault: Fault) = lock.withLock { faults += request to fault }
+
     /**
      * Takes a reading now and not at the next five minutes, then one every five minutes from here on. For a test that
      * cannot wait. The readings before it keep their times.
@@ -117,8 +154,13 @@ class G7EmulatedSensor internal constructor(
     /** A new link, or null when the sensor does not advertise now. */
     internal fun connect(phone: G7LinkPhone): G7SensorLink? {
         if (!advertises()) return null
+        links++
         return G7SensorLink(this, clock, phone).also { link = it }
     }
+
+    /** What goes wrong with the answer to this [request], or null. Each fault is used once. */
+    internal fun takeFault(request: EmulatedCgmRequest): Fault? =
+        faults.firstOrNull { it.first == request }?.also { faults -= it }?.second
 
     /** @param servedReadingMs the reading the phone asked for on this link, or null */
     internal fun linkEnded(servedReadingMs: Long?) {
@@ -128,14 +170,20 @@ class G7EmulatedSensor internal constructor(
 
     internal fun keyFor(slot: Int): ByteArray? = saved.keys[slot]?.let { Base64.decode(it) }
 
-    /** A phone has paired: the sensor keeps its key. The first time fixes the age of the sensor. */
-    internal fun keepKey(slot: Int, key: ByteArray) = change {
-        val insertedAt = if (it.insertedAtMs > 0L) it.insertedAtMs else clock.nowMs() - it.kind.ageAtPairing.inWholeMilliseconds
-        it.copy(
-            insertedAtMs = insertedAt,
-            readingsFromMs = it.readingsFromMs.ifEmpty { listOf(insertedAt) },
-            keys = it.keys + (slot to Base64.encode(key)),
-        )
+    /** A phone has logged in. With a new key it has paired: the sensor keeps the key, and the first one fixes its age. */
+    internal fun keepKey(slot: Int, key: ByteArray) {
+        if (keyFor(slot)?.contentEquals(key) == true) return
+        pairings++
+        change {
+            val insertedAt = if (it.insertedAtMs > 0L) it.insertedAtMs
+            else clock.nowMs() - it.kind.ageAtPairing.inWholeMilliseconds - ageOfLastReadingMs
+            it.copy(
+                insertedAtMs = insertedAt,
+                readingsFromMs = it.readingsFromMs.ifEmpty { listOf(insertedAt) },
+                keys = it.keys + (slot to Base64.encode(key)),
+                pairedAtMs = clock.nowMs(),
+            )
+        }
     }
 
     /**
@@ -211,17 +259,18 @@ class G7EmulatedSensor internal constructor(
 
     /** A slow wave, the same for every sensor: they are on the same body. Each sensor is a few mg/dL off in its own way. */
     private fun glucoseAt(timeMs: Long): Double =
-        120 + 40 * sin(2 * PI * timeMs / WAVE_PERIOD_MS) + (saved.number * 3 + kind.ordinal) % 7 - 3 + calibrationOffsetAt(timeMs)
+        saved.glucose?.takeIf { it.fromMs <= timeMs }?.mgdl?.toDouble()
+            ?: (120 + 40 * sin(2 * PI * timeMs / WAVE_PERIOD_MS) + (saved.number * 3 + kind.ordinal) % 7 - 3 + calibrationOffsetAt(timeMs))
 
     // ---------------- calibration. Called with the lock held ----------------
 
-    private fun calibrationOffsetAt(timeMs: Long): Int = saved.calibrations.lastOrNull { it.atMs <= timeMs }?.offsetMgdl ?: 0
+    private fun calibrationOffsetAt(timeMs: Long): Int = saved.calibrations.lastOrNull { it.takenMs <= timeMs }?.offsetMgdl ?: 0
 
     internal val lastCalibration: SavedG7Calibration? get() = saved.calibrations.lastOrNull()
 
     /**
-     * UNVERIFIED: how a sensor works a calibration in is not known. Here the readings from the time of the blood on are
-     * moved by the difference.
+     * UNVERIFIED: how a sensor works a calibration in is not known. Here the readings after it are moved by the
+     * difference. Those the sensor has given out stay as they are.
      *
      * @return false when the sensor refuses it
      */

@@ -19,7 +19,7 @@ internal object G7SensorMessages {
     /** The current reading. A sensor that has none to give sends the state alone. */
     fun glucose(sensor: G7EmulatedSensor): ByteArray {
         val reading = sensor.lastReading()
-        val given = reading?.takeIf { sensor.phase == Phase.RUNNING }
+        val given = reading?.takeIf { sensor.phase == Phase.RUNNING && sensor.problem == null }
         return bytes(GLUCOSE, 0x00) +
             u32(sensor.ageSeconds()) +
             u16(reading?.sequence ?: 0) +
@@ -27,7 +27,7 @@ internal object G7SensorMessages {
             u16(reading?.let { sensor.ageSeconds() - sensor.ageSeconds(it.atMs) } ?: 0) +
             // UNVERIFIED: the bytes of a message without a reading.
             u16(given?.glucoseMgdl ?: NO_GLUCOSE) +
-            bytes(state(sensor.phase).value, given?.trendTenths ?: NO_TREND) +
+            bytes((sensor.problem ?: state(sensor.phase)).value, given?.trendTenths ?: NO_TREND) +
             u16(NO_PREDICTION) +
             bytes(0x00)
     }

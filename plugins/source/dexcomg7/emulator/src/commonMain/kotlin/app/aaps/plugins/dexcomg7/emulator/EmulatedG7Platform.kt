@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.plugins.dexcomg7.driver.G7Platform
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
@@ -22,6 +23,9 @@ import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
 class EmulatedG7Platform(private val phone: G7Platform, private val clock: G7EmulatorClock) : G7Platform {
 
     val sensors = G7EmulatedSensors(phone.sensorPrefs(SENSORS_FILE), clock)
+
+    /** What a test can do to the sensors. */
+    val control: CgmEmulatorControl = G7EmulatorControl(sensors)
 
     init {
         val certs = G7PairingCertsStore(sensorPrefs(G7PairingCertsStore.PREFS_FILE))
