@@ -15,7 +15,14 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
 import kotlin.math.round
 
-class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: ByteArray) : MedtrumPacket(injector) {
+/**
+ * Activates a new patch.
+ *
+ * @param basalProfile the basal profile, see `MedtrumPump.buildMedtrumProfileArray`
+ * @param concentration the concentration of the insulin in the new patch. The patch counts insulin in its
+ * own units: one patch unit is [concentration] × U.
+ */
+class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: ByteArray, private val concentration: Double) : MedtrumPacket(injector) {
 
     @Inject lateinit var medtrumPump: MedtrumPump
     @Inject lateinit var tddCalculator: TddCalculator
@@ -74,7 +81,10 @@ class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: By
 
         val hourlyMaxInsulin: Int = round(medtrumPump.desiredHourlyMaxInsulin / 0.05).toInt()
         val dailyMaxInsulin: Int = round(medtrumPump.desiredDailyMaxInsulin / 0.05).toInt()
-        val currentTDD: Double = runBlocking { tddCalculator.calculateToday() }?.totalAmount?.div(0.05) ?: 0.0
+        // The TDD of today is in U, the patch adds to it in patch units and compares it with its daily maximum.
+        // In U with U200 the patch counted twice the insulin of today, and could stop at once.
+        // Round, as for the maximums: 12.35 / 0.05 is 246.99999999999997, and toInt() made it 246
+        val currentTDD: Double = round((runBlocking { tddCalculator.calculateToday() }?.totalAmount ?: 0.0) / concentration / 0.05)
 
         return byteArrayOf(opCode) + autoSuspendEnable + autoSuspendTime + patchExpiration + alarmSetting + lowSuspend + predictiveLowSuspend + predictiveLowSuspendRange + hourlyMaxInsulin.toByteArray(
             2

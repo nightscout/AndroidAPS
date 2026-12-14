@@ -444,7 +444,9 @@ class MedtrumPatchViewModel(
 
     fun startActivate() {
         scope.launch {
-            if (medtrumService?.startActivate() == true) {
+            // The insulin switch to the chosen insulin comes after the activation, so the concentration of
+            // the running profile can still be the one of the old insulin here
+            if (medtrumService?.startActivate(_selectedInsulin.value?.concentration) == true) {
                 aapsLogger.info(LTag.PUMP, "startActivate: success!")
             } else {
                 aapsLogger.info(LTag.PUMP, "startActivate: failure!")

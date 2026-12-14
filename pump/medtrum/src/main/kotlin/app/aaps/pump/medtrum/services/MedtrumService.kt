@@ -246,7 +246,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         return sendPacketAndGetResponse(PrimePacket(injector))
     }
 
-    fun startActivate(): Boolean {
+    /**
+     * @param concentration the concentration of the insulin in the new patch, from the insulin chosen in the
+     * patch wizard. Null when no insulin was chosen: then the concentration of the running profile is used.
+     */
+    fun startActivate(concentration: Double?): Boolean {
         val pumpProfile = runBlocking { pumpSync.expectedPumpState() }.profile ?: run {
             aapsLogger.error(LTag.PUMP, "startActivate: no requested profile, cannot activate patch")
             return false
@@ -255,7 +259,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
             aapsLogger.error(LTag.PUMP, "startActivate: failed to build basal byte array")
             return false
         }
-        return sendPacketAndGetResponse(ActivatePacket(injector, bytes))
+        return sendPacketAndGetResponse(ActivatePacket(injector, bytes, concentration ?: ch.concentration))
     }
 
     fun deactivatePatch(): Boolean {
