@@ -5,7 +5,7 @@ plugins {
     // Same reason as :plugins:source and the :core modules.
     alias(libs.plugins.android.kmp.library)
     // No KSP and no Metro: this driver has no dependency injection at all. It is reached through
-    // the OnePlusCgmDrivers object from :plugins:source, not from the application graph.
+    // the OnePlusCgmDrivers object from :plugins:source:dexcomg7, not from the application graph.
 }
 
 kotlin {

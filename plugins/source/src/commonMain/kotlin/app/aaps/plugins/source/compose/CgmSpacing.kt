@@ -3,9 +3,9 @@ package app.aaps.plugins.source.compose
 import androidx.compose.ui.unit.dp
 
 /**
- * Sizes used only by the CGM screens of this module. The shared sizes are in `AapsSpacing`.
+ * Sizes used only by the screens of the native CGM drivers. The shared sizes are in `AapsSpacing`.
  */
-internal object CgmSpacing {
+object CgmSpacing {
 
     /** Widest column a form or status screen should occupy on a tablet. */
     val readableContentMaxWidth = 560.dp

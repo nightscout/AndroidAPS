@@ -12,7 +12,7 @@ import java.io.File
  * (1) the watch app cannot store glucose at all, (2) the direct-to-watch code sends the phone only
  * its link status and the readings of [WatchReadingsForPhone], which gives none unless the phone
  * asked (tested in [WatchReadingsForPhoneTest]). The phone checks each watch reading again
- * (`DexcomOnePlusIngest.mayFeedLoopFromWatch`, tested in `:plugins:source`).
+ * (`DexcomOnePlusIngest.mayFeedLoopFromWatch`, tested in `:plugins:source:dexcomg7`).
  */
 class WatchReadingReachesLoopOnlyThroughPhoneTest {
 
