@@ -271,5 +271,4 @@
     <string name="cgm_driver_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
     <string name="cgm_driver_log_count" comment="%1$d=how many lines are shown. Example: 320 lines">%1$d lines</string>
     <string name="cgm_driver_log_open">Driver log</string>
-    <string name="cgm_driver_log_follow">Follow</string>
 </resources>

@@ -6,14 +6,8 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -27,17 +21,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import app.aaps.core.interfaces.logging.LoggerUtils
 import app.aaps.core.keys.interfaces.Preferences
@@ -47,6 +38,7 @@ import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.plugins.dexcomg7.R
+import app.aaps.plugins.dexcomg7.compose.DriverLogContent
 import app.aaps.plugins.dexcomg7.logs.DriverLogReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -134,25 +126,12 @@ internal fun CgmDriverLogScreen(
     val context = LocalContext.current
     var lines by remember { mutableStateOf(emptyList<String>()) }
     var reloads by remember { mutableIntStateOf(0) }
-    val listState = rememberLazyListState()
 
     LaunchedEffect(reloads) {
         while (true) {
             lines = withContext(Dispatchers.IO) { DriverLogReader.read(logDirectory, loggerNames) }
             delay(REFRESH_MILLIS)
         }
-    }
-
-    // Follow the end of the log while the user is already there, and leave them alone once they
-    // have scrolled up to read something.
-    val atEnd by remember {
-        derivedStateOf {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf true
-            last >= lines.size - 2
-        }
-    }
-    LaunchedEffect(lines) {
-        if (atEnd && lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex)
     }
 
     Scaffold(
@@ -206,44 +185,7 @@ internal fun CgmDriverLogScreen(
             if (lines.isEmpty()) {
                 Text(stringResource(R.string.cgm_driver_log_empty))
             } else {
-                // How many lines, and whether the screen is still following the end of the file.
-                // "Is it still moving?" is the question this screen is opened to answer.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.cgm_driver_log_count, lines.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (atEnd) {
-                        Text(
-                            text = stringResource(R.string.cgm_driver_log_follow),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                SelectionContainer {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(lines) { line ->
-                            // Long lines wrap rather than run off the side. A phone is narrow and
-                            // a driver line can be a whole hex frame; wrapping is the only way to
-                            // read one without dragging it across the screen.
-                            Text(
-                                text = line,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
+                DriverLogContent(lines)
             }
         }
     }
