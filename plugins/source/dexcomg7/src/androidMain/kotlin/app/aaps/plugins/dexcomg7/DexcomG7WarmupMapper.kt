@@ -6,7 +6,7 @@ import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /**
  * Pure mapping of the native [G7WarmupState] onto the generic [CgmWarmupStatus] consumed by the
- * warm-up ring and the ongoing notification.
+ * warm-up ring.
  *
  * Active phases (WARMING / CONNECTING / RECONNECTING / PAIRING) → an active status carrying the
  * countdown/message; terminal or idle phases (READY / IDLE / FAILED) → `null` (nothing to show).

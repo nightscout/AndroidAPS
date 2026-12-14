@@ -60,12 +60,6 @@ class DexcomG7SensorAlertsTest {
     }
 
     @Test
-    fun theWatchOnlyNoticeShowsAgainAtScreenOnAtMostOnceAnHour() {
-        assertEquals(false, DexcomG7Feed.remindAtScreenOn(now, now + DexcomG7Feed.WATCH_ONLY_REMIND_MS - 1))
-        assertEquals(true, DexcomG7Feed.remindAtScreenOn(now, now + DexcomG7Feed.WATCH_ONLY_REMIND_MS))
-    }
-
-    @Test
     fun bothSidesLostIsASignalLossFromTheLastReadingOfEither() {
         val alerts = DexcomG7SensorAlerts()
         alerts.onReading(now)

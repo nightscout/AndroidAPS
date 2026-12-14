@@ -106,7 +106,7 @@ class DexcomG7PresoakStateTest {
     fun itSaysConnectingUntilTheSensorAnswers() {
         val waiting = DexcomG7PresoakInput(StagingState.WARMUP, warmupEndsAtMs = NOW + 20 * MINUTE, connecting = true, sensor = facts(MINUTE))
         val banner = banner(waiting)
-        assertEquals("dexcom_g7_notif_connecting", banner.text)
+        assertEquals("dexcom_g7_state_connecting", banner.text)
         assertEquals("dexcom_g7_warmup_connecting_note", banner.detail)
         assertNull(banner.progress)
         assertTrue(view(waiting).keepScreenOn)

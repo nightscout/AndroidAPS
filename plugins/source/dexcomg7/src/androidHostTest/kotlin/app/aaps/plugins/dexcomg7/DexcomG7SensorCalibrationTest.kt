@@ -56,7 +56,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
         whenever(context.applicationContext).thenReturn(context)
         whenever(rh.gs(any<TextRef>())).thenReturn("not sent")
         plugin = DexcomG7Plugin(
-            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, mock()) { error("the log is not read here") }, persistenceLayer,
+            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
         )
     }

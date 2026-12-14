@@ -9,7 +9,6 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.LoggerUtils
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
-import app.aaps.core.interfaces.ui.AndroidActivities
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
@@ -18,13 +17,11 @@ import app.aaps.plugins.dexcomg7.driver.G7InstalledApps
 import app.aaps.plugins.dexcomg7.driver.G7InstalledAppsAndroid
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
 import app.aaps.plugins.dexcomg7.driver.G7Platform
-import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
-import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.emulator.EmulatedG7Platform
 import app.aaps.plugins.dexcomg7.emulator.G7EmulatorClock
 import app.aaps.plugins.dexcomg7.logs.DriverLogReader
@@ -37,9 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * [DexcomG7Host] on Android: the driver registry, the driver
- * lines of `AndroidAPS.log`, the `connectedDevice` foreground service and the status-bar warm-up
- * notification.
+ * [DexcomG7Host] on Android: the driver registry, the driver lines of `AndroidAPS.log` and the `connectedDevice`
+ * foreground service.
  */
 @ContributesBinding(AppScope::class, binding = binding<DexcomG7Host>())
 @SingleIn(AppScope::class)
@@ -47,7 +43,6 @@ import kotlinx.coroutines.withContext
 class DexcomG7AndroidHost(
     private val context: Context,
     private val config: Config,
-    private val androidActivities: AndroidActivities,
     // A function, not the type: the plugin tests build this host around a bare Context, and they
     // never open the log screen.
     private val loggerUtils: () -> LoggerUtils,
@@ -98,14 +93,6 @@ class DexcomG7AndroidHost(
 
     override val stagingNamespace: String = G7CgmDrivers.STAGING_NAMESPACE
 
-    private val warmupNotification by lazy {
-        DexcomG7WarmupNotification(
-            context = appContext,
-            openPlugin = { androidActivities.openPlugin(appContext, DexcomG7Plugin::class) },
-            bluetoothOn = ::bluetoothOn,
-        )
-    }
-
     override fun productionDriver(): G7CgmDriver = G7CgmDrivers.default()
 
     override fun stagingDriver(): G7CgmDriver = G7CgmDrivers.staging()
@@ -123,16 +110,6 @@ class DexcomG7AndroidHost(
         if (wanted) DexcomG7SessionService.start(appContext)
         else DexcomG7SessionService.stop(appContext)
     }
-
-    override fun showWarmup(state: G7WarmupState) = warmupNotification.update(state)
-
-    override fun cancelWarmupNotification() = warmupNotification.cancel()
-
-    override fun alert(message: String) = warmupNotification.alert(message)
-
-    override fun showWatchOnly(sinceMs: Long?) = warmupNotification.watchOnly(sinceMs)
-
-    override fun showBondRepair(state: G7BondRepairState) = warmupNotification.bondRepair(state)
 
     /** The start wizard's own scanner instance, with no hint until the wizard sets one. */
     override fun screenScanner(): G7BleScanner =

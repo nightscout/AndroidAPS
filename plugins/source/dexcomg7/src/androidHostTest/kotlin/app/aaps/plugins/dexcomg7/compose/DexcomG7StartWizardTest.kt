@@ -557,7 +557,7 @@ class DexcomG7StartWizardTest {
     @Test
     fun `the wizard closes as soon as the sensor has answered`() {
         connectNewSensor()
-        compose.onNodeWithText(text("dexcom_g7_notif_connecting")).assertExists()
+        compose.onNodeWithText(text("dexcom_g7_state_connecting")).assertExists()
         main.state = G7WarmupState(phase = G7WarmupState.Phase.WARMING)
         secondsLater()
         assertNull(viewModel.state.value)
@@ -623,7 +623,7 @@ class DexcomG7StartWizardTest {
     fun `what is said while it connects`() {
         fun of(state: G7WarmupState, up: Boolean = false, off: Boolean = false) = DexcomG7StartViewModel.connectionOf(state, up, off)
         val connecting = G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
-        assertEquals(Connection(DexcomG7Strings.dexcom_g7_notif_connecting), of(connecting))
+        assertEquals(Connection(DexcomG7Strings.dexcom_g7_state_connecting), of(connecting))
         assertEquals(Connection(DexcomG7Strings.dexcom_g7_msg_pairing), of(G7WarmupState(phase = G7WarmupState.Phase.PAIRING)))
         // A sensor sends every 5 minutes: before that, silence is normal.
         assertNull(of(connecting.copy(advSilenceMinutes = 5L))?.silentMinutes)
@@ -725,9 +725,6 @@ class DexcomG7StartWizardTest {
         override fun attachProductionDriver(watcher: G7GlucoseWatcher): G7CgmDriver = main
         override fun promoteStagingInstance(): G7CgmDriverReal? = null
         override fun setSessionServiceWanted(wanted: Boolean) = Unit
-        override fun showWarmup(state: G7WarmupState) = Unit
-        override fun cancelWarmupNotification() = Unit
-        override fun alert(message: String) = Unit
         override fun screenScanner(): G7BleScanner = scanner
         override suspend fun driverLog(): DexcomG7Host.DriverLog =
             DexcomG7Host.DriverLog(emptyList(), DexcomG7Strings.dexcom_g7_log_note_file)

@@ -53,7 +53,7 @@ class DexcomG7StartStringsTest {
         allArgumentsLand(DexcomG7Strings.dexcom_g7_start_serial, "123456789012")
         allArgumentsLand(DexcomG7Strings.dexcom_g7_start_same_sensor, "DX02AB", "1234")
         allArgumentsLand(DexcomG7Strings.dexcom_g7_scan_signal, -67)
-        allArgumentsLand(DexcomG7Strings.dexcom_g7_notif_waiting_adv, 7)
+        allArgumentsLand(DexcomG7Strings.dexcom_g7_state_no_signal, 7)
     }
 
     /** If a plain line ever gains a placeholder this fails here and not on a phone. */

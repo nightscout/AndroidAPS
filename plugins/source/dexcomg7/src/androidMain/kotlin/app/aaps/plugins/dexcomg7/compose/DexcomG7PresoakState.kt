@@ -132,7 +132,7 @@ object DexcomG7PresoakState {
             return StatusBanner(
                 text = rh.gs(
                     if (driver?.phase == G7WarmupState.Phase.PAIRING) DexcomG7Strings.dexcom_g7_msg_pairing
-                    else DexcomG7Strings.dexcom_g7_notif_connecting
+                    else DexcomG7Strings.dexcom_g7_state_connecting
                 ),
                 detail = rh.gs(DexcomG7Strings.dexcom_g7_warmup_connecting_note),
             )

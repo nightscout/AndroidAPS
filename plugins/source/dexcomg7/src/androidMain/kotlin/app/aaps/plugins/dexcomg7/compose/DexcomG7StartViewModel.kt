@@ -463,7 +463,7 @@ class DexcomG7StartViewModel(
             DexcomG7UiLabels.isRefusalPause(state.message) -> Connection(DexcomG7UiLabels.userMessageRef(state.message), problem = true, offersNewCode = true)
             state.phase == G7WarmupState.Phase.PAIRING     -> Connection(DexcomG7Strings.dexcom_g7_msg_pairing)
             else                                           -> Connection(
-                text = DexcomG7Strings.dexcom_g7_notif_connecting,
+                text = DexcomG7Strings.dexcom_g7_state_connecting,
                 silentMinutes = state.advSilenceMinutes?.takeIf { it >= SILENT_MINUTES }?.toInt(),
             )
         }

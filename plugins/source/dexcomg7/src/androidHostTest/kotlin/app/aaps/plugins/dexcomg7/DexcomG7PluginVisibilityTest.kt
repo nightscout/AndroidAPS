@@ -40,7 +40,7 @@ class DexcomG7PluginVisibilityTest : TestBase() {
     @BeforeEach
     fun setup() {
         plugin = DexcomG7Plugin(
-            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, mock()) { error("the log is not read here") }, persistenceLayer,
+            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, mock<DexcomG7AlertRaiser>()
         )
     }

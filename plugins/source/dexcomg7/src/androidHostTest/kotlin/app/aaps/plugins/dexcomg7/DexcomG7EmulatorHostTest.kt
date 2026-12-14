@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /** What the host gives the driver and the screens with the `emulate_dexcom_g7` option file, and without it. */
@@ -23,7 +22,7 @@ class DexcomG7EmulatorHostTest : TestBase() {
 
     private val files = mutableMapOf<String, SharedPreferencesMock>()
 
-    private fun host() = DexcomG7AndroidHost(context, config, mock()) { error("the log is not read here") }
+    private fun host() = DexcomG7AndroidHost(context, config) { error("the log is not read here") }
 
     @BeforeEach
     fun setup() {

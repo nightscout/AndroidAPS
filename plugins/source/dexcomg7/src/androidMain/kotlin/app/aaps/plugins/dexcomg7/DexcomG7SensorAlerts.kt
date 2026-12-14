@@ -139,8 +139,8 @@ internal class DexcomG7SensorAlerts {
     }
 
     /**
-     * While the watch sends readings, glucose still reaches the loop: no signal loss is reported, the
-     * plugin shows its own watch-only notice instead. When the watch stops too, the signal loss starts
+     * While the watch sends readings, glucose still reaches the loop: no signal loss is reported, there is a
+     * card that says so ([DexcomG7AlertKind.WATCH_ONLY]). When the watch stops too, the signal loss starts
      * at the last reading of either side, so it has the weight a phone-only loss had before.
      */
     fun state(

@@ -8,6 +8,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
 import dev.zacsweers.metro.Inject
 import kotlin.math.abs
@@ -15,7 +16,8 @@ import kotlin.math.abs
 /**
  * Raises and ends the alerts of the sensor ([DexcomG7AlertKind]) from its state ([CgmSensorAlertState]).
  *
- * [update] is called about every minute and after each event of the driver, always with the state of now. Two sorts:
+ * [update] and [phoneLink] are called about every minute and after each event of the driver, always with the state of
+ * now. Two sorts:
  * - Failed, ended and "no usable value" last as long as the state does ([AlertLifetime.CONDITION]). The time they
  *   began is kept in [DexcomG7LongKey], so after an app restart it is the same alert, and a silence still holds.
  * - The others are messages that end when the user answers them ([AlertLifetime.EVENT]). What was answered is kept, so
@@ -33,6 +35,9 @@ class DexcomG7AlertRaiser(
 
     /** The warm-up whose message the user has answered. In memory: a warm-up is not reported again after a restart. */
     private var warmupDoneAnswered = 0L
+
+    /** Since when the phone's link is broken and no reading comes, 0 when not. In memory: the driver finds it anew after a restart. */
+    private var linkBrokenSinceMs = 0L
 
     /**
      * @param sensorAnswered the sensor has said something since the plugin started, or there is no sensor. Until then
@@ -104,6 +109,38 @@ class DexcomG7AlertRaiser(
         preSoak(preSoakReadyAtMs, preSoakStartedAtMs)
     }
 
+    /**
+     * The phone's own link to the sensor. While the watch sends readings the loop runs, so there is only a card, also
+     * when the link is broken. A broken link rings when no reading comes from either side.
+     *
+     * @param bond where a stale pairing of the phone and its repair stand
+     */
+    internal fun phoneLink(bond: G7BondRepairState, feed: DexcomG7FeedState, nowMs: Long) {
+        val broken = bond == G7BondRepairState.BROKEN
+        val watchOnlySinceMs = feed.watchOnlySinceMs.takeIf { feed.feed == DexcomG7Feed.WATCH_ONLY }
+        if (watchOnlySinceMs == null) resolve(DexcomG7AlertKind.WATCH_ONLY)
+        else raise(
+            DexcomG7AlertKind.WATCH_ONLY,
+            if (broken) DexcomG7Strings.dexcom_g7_bond_broken_text
+            else DexcomG7Strings.dexcom_g7_alert_watch_only_text.withArgs(dateUtil.timeString(watchOnlySinceMs)),
+            raisedAt = watchOnlySinceMs, lifetime = AlertLifetime.CONDITION
+        )
+        if (!broken || watchOnlySinceMs != null) {
+            linkBrokenSinceMs = 0L
+            resolve(DexcomG7AlertKind.LINK_BROKEN)
+        } else if (linkBrokenSinceMs != 0L || feed.feed == DexcomG7Feed.NONE) {
+            if (linkBrokenSinceMs == 0L) linkBrokenSinceMs = nowMs
+            raise(
+                DexcomG7AlertKind.LINK_BROKEN, DexcomG7Strings.dexcom_g7_bond_broken_text,
+                raisedAt = linkBrokenSinceMs, lifetime = AlertLifetime.CONDITION
+            )
+        }
+    }
+
+    /** The pre-soak sensor is the sensor in use now, but a step after the switch failed. [text] says what to do. */
+    internal fun switchNotComplete(text: TextRef, nowMs: Long) =
+        raise(DexcomG7AlertKind.SWITCH_NOT_COMPLETE, text, raisedAt = nowMs, lifetime = AlertLifetime.EVENT)
+
     /** The automatic switch made the pre-soak sensor the sensor in use, [delayHours] after it was applied. */
     internal fun switchedByItself(delayHours: Int, nowMs: Long) =
         raise(
@@ -118,12 +155,15 @@ class DexcomG7AlertRaiser(
         forget(DexcomG7LongKey.SensorIssueSince)
         resolve(
             DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE,
-            DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE
+            DexcomG7AlertKind.SWITCH_NOT_COMPLETE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE
         )
     }
 
     /** The plugin stopped: nothing could end its alerts any more. The kept times stay for the next start. */
-    internal fun stop() = alerts().resolveAll(DexcomG7AlertKind.SOURCE)
+    internal fun stop() {
+        linkBrokenSinceMs = 0L
+        alerts().resolveAll(DexcomG7AlertKind.SOURCE)
+    }
 
     private fun preSoak(readyAtMs: Long?, startedAtMs: Long) {
         if (readyAtMs == null) resolve(DexcomG7AlertKind.PRE_SOAK_READY)

@@ -10,7 +10,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -80,7 +79,7 @@ class DexcomG7SensorAgeRepairTest : TestBase() {
             .thenReturn(emptyList())
         whenever(persistenceLayer.getTherapyEventDataFromToTime(any(), any())).thenReturn(emptyList())
         plugin = DexcomG7Plugin(
-            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, mock()) { error("the log is not read here") }, persistenceLayer,
+            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
         )
         DexcomG7Ingest.reset()

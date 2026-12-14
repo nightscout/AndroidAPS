@@ -6,20 +6,19 @@ import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CompetingApps
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7InstalledApps
-import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
-import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 
 /**
  * Everything [DexcomG7Plugin] needs from the phone it runs on.
  *
  * The plugin keeps the sensor slots, the pre-soak rules, the promotion gates and the ingest path.
  * What needs an Android `Context` is asked here: the driver registry, the Bluetooth permission,
- * where the driver log is read from, the foreground service and the status-bar notification. Each of those is named one by one, the same way `G7Platform` names what the driver needs, so the plugin never has to
- * know what a `Context` is and the tests can replace the host with a fake.
+ * where the driver log is read from and the foreground service. Each of those is named one by one, the same way
+ * `G7Platform` names what the driver needs, so the plugin never has to know what a `Context` is and the tests can
+ * replace the host with a fake.
  *
  * ⚠️ Nothing here may answer with something that pretends to work. A CGM plugin that is switched on
  * and quietly never produces a reading is read by the dosing engine as "no glucose", which is not
@@ -83,28 +82,6 @@ interface DexcomG7Host {
      * the `connectedDevice` foreground service.
      */
     fun setSessionServiceWanted(wanted: Boolean)
-
-    /** Show the live warm-up / reconnect state where the user can see it. */
-    fun showWarmup(state: G7WarmupState)
-
-    /** Take the warm-up display down. */
-    fun cancelWarmupNotification()
-
-    /** Tell the user about a problem that happened while they were not looking. */
-    fun alert(message: String)
-
-    /**
-     * Show that the loop runs only on the watch's readings since [sinceMs], or take it down (null).
-     * A silent notice, shown again at screen on, see [DexcomG7Feed.WATCH_ONLY_REMIND_MS].
-     */
-    fun showWatchOnly(sinceMs: Long?) {}
-
-    /**
-     * Show, update or take down the silent notice of a stale Android bond, see `G7BondRepair`.
-     * The status screen shows the same state with its Repair button, so a host without
-     * notifications (a test host) loses nothing the user needs.
-     */
-    fun showBondRepair(state: G7BondRepairState) {}
 
     /**
      * How direct-to-watch messages reach a watch, or null when this host has no watch link.

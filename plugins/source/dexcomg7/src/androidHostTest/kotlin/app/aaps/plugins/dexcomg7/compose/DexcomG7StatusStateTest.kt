@@ -198,12 +198,12 @@ class DexcomG7StatusStateTest {
         // Two rounds without a link can happen. More than that is a problem.
         assertEquals(StatusLevel.UNSPECIFIED, banner(warmup(G7WarmupState.Phase.RECONNECTING, lastLinkMinutesAgo = 11))?.level)
         val silent = warmup(G7WarmupState.Phase.RECONNECTING, lastLinkMinutesAgo = 12)
-        assertEquals("dexcom_g7_notif_waiting_adv(12)", banner(silent)?.text)
+        assertEquals("dexcom_g7_state_no_signal(12)", banner(silent)?.text)
         assertEquals(StatusLevel.WARNING, banner(silent)?.level)
         assertNull(banner(silent)?.detail)
         assertEquals(StatusLevel.WARNING, rows(silent).single { it.label == "cgm_session_label" }.level)
         // Only a hint: the driver heard nothing for long, and cannot know why.
-        assertEquals("dexcom_g7_notif_stale_mac_text", banner(silent.copy(staleMacSuspected = true))?.detail)
+        assertEquals("dexcom_g7_state_wrong_sensor", banner(silent.copy(staleMacSuspected = true))?.detail)
     }
 
     private fun justStarted(phase: G7WarmupState.Phase = G7WarmupState.Phase.CONNECTING) = input(
@@ -217,10 +217,10 @@ class DexcomG7StatusStateTest {
     @Test
     fun aSensorThatHasNotAnsweredYetSaysWhatToDo() {
         val connecting = banner(justStarted())
-        assertEquals("dexcom_g7_notif_connecting", connecting?.text)
+        assertEquals("dexcom_g7_state_connecting", connecting?.text)
         assertEquals("dexcom_g7_warmup_connecting_note", connecting?.detail)
         assertEquals(StatusLevel.UNSPECIFIED, connecting?.level)
-        assertEquals("dexcom_g7_notif_connecting", banner(justStarted(G7WarmupState.Phase.RECONNECTING))?.text)
+        assertEquals("dexcom_g7_state_connecting", banner(justStarted(G7WarmupState.Phase.RECONNECTING))?.text)
         assertEquals("dexcom_g7_msg_pairing", banner(justStarted(G7WarmupState.Phase.PAIRING))?.text)
         val session = rows(justStarted()).single { it.label == "cgm_session_label" }
         assertEquals("dexcom_g7_session_down", session.value)
@@ -228,7 +228,7 @@ class DexcomG7StatusStateTest {
         // That connection was one of the sensor before.
         assertTrue(rows(justStarted()).none { it.label == "dexcom_g7_row_last_connection" })
         assertTrue(rows(warmup(G7WarmupState.Phase.WARMING)).any { it.label == "dexcom_g7_row_last_connection" })
-        assertEquals("dexcom_g7_notif_waiting_adv(12)", banner(justStarted(G7WarmupState.Phase.RECONNECTING).copy(advSilenceMinutes = 12))?.text)
+        assertEquals("dexcom_g7_state_no_signal(12)", banner(justStarted(G7WarmupState.Phase.RECONNECTING).copy(advSilenceMinutes = 12))?.text)
     }
 
     /** An app start in the warm-up: the start is known, the end is not until the sensor answers. */
@@ -302,7 +302,7 @@ class DexcomG7StatusStateTest {
 
         fun hint(ageMs: Long) =
             banner(input(phase = G7WarmupState.Phase.RECONNECTING, newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs), staleMacSuspected = true))?.detail
-        assertEquals("dexcom_g7_notif_stale_mac_text", hint(14 * MINUTE))
+        assertEquals("dexcom_g7_state_wrong_sensor", hint(14 * MINUTE))
         // With readings on time there is nothing to hint at.
         assertNull(hint(4 * MINUTE))
     }

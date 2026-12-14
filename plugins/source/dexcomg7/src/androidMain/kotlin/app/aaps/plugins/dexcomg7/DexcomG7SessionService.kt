@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -29,7 +30,7 @@ import dev.zacsweers.metro.Inject
  * app's permanent notification ([NotificationHolder]), as the location service of the automation
  * plugin does. Several foreground services may share one notification. Its own "Keeping the sensor
  * connected" line said nothing the user could act on, and it came back after every app start.
- * What the user needs to know about the sensor is in [DexcomG7WarmupNotification].
+ * What the user needs to know about the sensor is in its alerts ([DexcomG7AlertKind]) and on the plugin's screen.
  */
 class DexcomG7SessionService : MetroService() {
 
@@ -48,12 +49,16 @@ class DexcomG7SessionService : MetroService() {
                 0
             },
         )
+        // Older builds had a channel for a notification of their own. Android shows it in the system settings until it is deleted.
+        getSystemService(NotificationManager::class.java).deleteNotificationChannel(OLD_CHANNEL)
         // The session lives on the driver, not here. If the platform kills us, coming back with a
         // null intent must not be read as "start a session"; the plugin asks again when it needs to.
         return START_NOT_STICKY
     }
 
     companion object {
+
+        private const val OLD_CHANNEL = "DEXCOM_ONEPLUS_STATUS"
 
         /**
          * Ask the platform for a `connectedDevice` foreground service.

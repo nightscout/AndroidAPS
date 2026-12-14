@@ -18,6 +18,7 @@ import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7InstalledApps
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
+import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
@@ -36,7 +37,10 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -68,9 +72,11 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         plugin = pluginWith(host)
     }
 
+    private val alertRaiser: DexcomG7AlertRaiser = mock()
+
     private fun pluginWith(fakeHost: FakeHost) = DexcomG7Plugin(
         rh, AAPSLoggerTest(), preferences, config, notificationManager, fakeHost, persistenceLayer,
-        activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
+        activePlugin, rxBus, alertRaiser,
     )
 
     @Test
@@ -264,6 +270,20 @@ class DexcomG7PluginLifetimeTest : TestBase() {
     }
 
     @Test
+    fun `a broken link is handed to the alerts only while a sensor is stored`() = runTest {
+        plugin.onStart()
+        plugin.onBondRepair(G7BondRepairState.BROKEN)
+
+        verify(alertRaiser, never()).phoneLink(eq(G7BondRepairState.BROKEN), any(), any())
+
+        host.slotStore(null).saveIdentity(G7SensorIdentity(pin = "1001"))
+        plugin.onBondRepair(G7BondRepairState.BROKEN)
+
+        verify(alertRaiser).phoneLink(eq(G7BondRepairState.BROKEN), any(), any())
+        plugin.onStop()
+    }
+
+    @Test
     fun `a repair tap does nothing when the bond is not broken`() {
         val asked = AtomicInteger(0)
         val repairing = pluginWith(FakeHost(object : G7CgmDriver by G7CgmDriverStub() {
@@ -340,9 +360,6 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         override fun setSessionServiceWanted(wanted: Boolean) {
             sessionServiceWanted += wanted
         }
-        override fun showWarmup(state: G7WarmupState) = Unit
-        override fun cancelWarmupNotification() = Unit
-        override fun alert(message: String) = Unit
         override fun screenScanner(): G7BleScanner = G7BleScannerStub()
         override suspend fun driverLog(): DexcomG7Host.DriverLog =
             DexcomG7Host.DriverLog(emptyList(), DexcomG7Strings.dexcom_g7_log_note_file)

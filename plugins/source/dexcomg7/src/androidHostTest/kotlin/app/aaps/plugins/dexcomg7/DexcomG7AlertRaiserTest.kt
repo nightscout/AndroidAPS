@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -50,6 +51,9 @@ class DexcomG7AlertRaiserTest : TestBase() {
     private fun update(
         state: CgmSensorAlertState, at: Long = now, sensorAnswered: Boolean = true, preSoakReadyAtMs: Long? = null, preSoakStartedAtMs: Long = 0L
     ) = raiser.update(state, sensorAnswered, preSoakReadyAtMs, preSoakStartedAtMs, at)
+
+    private fun phoneLink(bond: G7BondRepairState, feed: DexcomG7Feed, at: Long = now, watchOnlySinceMs: Long? = null) =
+        raiser.phoneLink(bond, DexcomG7FeedState(feed, watchOnlySinceMs), at)
 
     private fun shown() = alerts.active.value.map { it.kind }
 
@@ -197,6 +201,74 @@ class DexcomG7AlertRaiserTest : TestBase() {
 
         assertThat(shown()).isEmpty()
         assertThat(kept[DexcomG7LongKey.SensorFailedSince]).isEqualTo(0L)
+    }
+
+    @Test
+    fun `a broken link rings until the repair starts, once no reading comes`() {
+        // The last reading of the phone is still fresh
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.PHONE)
+        assertThat(alerts.raised).isEmpty()
+
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.NONE, at = now + minute)
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.NONE, at = now + 2 * minute)
+        val alert = alerts.raised.single()
+        assertThat(alert.kind).isEqualTo(DexcomG7AlertKind.LINK_BROKEN)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.CONDITION)
+        assertThat(alert.raisedAt).isEqualTo(now + minute)
+
+        phoneLink(G7BondRepairState.REPAIRING, DexcomG7Feed.NONE, at = now + 3 * minute)
+        assertThat(shown()).isEmpty()
+    }
+
+    /** A new time, so it rings also when the user silenced the first one. */
+    @Test
+    fun `a repair that did not help is a new alert`() {
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.NONE)
+        phoneLink(G7BondRepairState.REPAIRING, DexcomG7Feed.NONE, at = now + minute)
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.NONE, at = now + hour)
+
+        assertThat(alerts.raised.last().raisedAt).isEqualTo(now + hour)
+    }
+
+    @Test
+    fun `while the loop runs on the watch there is a card, also with a broken link`() {
+        phoneLink(G7BondRepairState.NONE, DexcomG7Feed.WATCH_ONLY, at = now + minute, watchOnlySinceMs = now)
+        phoneLink(G7BondRepairState.NONE, DexcomG7Feed.WATCH_ONLY, at = now + 2 * minute, watchOnlySinceMs = now)
+        val card = alerts.raised.single()
+        assertThat(card.kind).isEqualTo(DexcomG7AlertKind.WATCH_ONLY)
+        assertThat(card.severity).isEqualTo(AlertSeverity.INFO)
+        assertThat(card.raisedAt).isEqualTo(now)
+
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.WATCH_ONLY, at = now + 3 * minute, watchOnlySinceMs = now)
+        assertThat(shown()).containsExactly(DexcomG7AlertKind.WATCH_ONLY)
+        assertThat(alerts.active.value.single().text).isEqualTo(DexcomG7Strings.dexcom_g7_bond_broken_text)
+
+        // The watch stops too: now nothing reaches the loop
+        phoneLink(G7BondRepairState.BROKEN, DexcomG7Feed.NONE, at = now + 4 * minute)
+        assertThat(shown()).containsExactly(DexcomG7AlertKind.LINK_BROKEN)
+    }
+
+    @Test
+    fun `the phone hears the sensor again and the card goes`() {
+        phoneLink(G7BondRepairState.NONE, DexcomG7Feed.WATCH_ONLY, watchOnlySinceMs = now)
+        phoneLink(G7BondRepairState.NONE, DexcomG7Feed.PHONE, at = now + minute)
+
+        assertThat(shown()).isEmpty()
+    }
+
+    @Test
+    fun `a switch that is not complete rings until it is answered, or until another sensor is in use`() {
+        raiser.switchNotComplete(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed, now)
+        val alert = alerts.raised.single()
+        assertThat(alert.kind).isEqualTo(DexcomG7AlertKind.SWITCH_NOT_COMPLETE)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.EVENT)
+        update(CgmSensorAlertState.Ok, at = now + minute)
+        assertThat(shown()).containsExactly(DexcomG7AlertKind.SWITCH_NOT_COMPLETE)
+
+        raiser.newSensor()
+        assertThat(shown()).isEmpty()
     }
 
     @Test

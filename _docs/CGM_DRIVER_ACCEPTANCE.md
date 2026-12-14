@@ -201,8 +201,6 @@ Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-14 (`:plugins:source:
 - **S1-S9 and C1:** there is no `AbstractCgmScenarioTest` yet. `EmulatedG7DriverTest` and `EmulatedG7LoginTest` cover part
   of S2, S4, S7 and S8 on the JVM, without the database. They run on the real clock, not in virtual time (T3).
 - **U1-U6 and C2:** `DexcomG7UiTest` covers U1 with two sensors, and what the overview shows of them. U2-U6 have no test.
-- **A2:** the warm-up, the watch-only state, the bond repair and a failed sensor switch are still Android notifications
-  of the driver.
 - **A1b:** the watch raises a low alarm of its own with direct-to-watch, only while the phone has sent nothing for 15
   minutes.
 - **R1-R10:** not run since the driver moved to the alerts and the calibration of the core.

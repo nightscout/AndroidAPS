@@ -86,8 +86,8 @@ import kotlinx.coroutines.withContext
  * sensor while the old one still works; its readings are only collected and shown, never given to
  * the loop, until the user (or the optional automatic switch) promotes it.
  *
- * Everything that needs an Android `Context` (driver registry, setup screens, foreground service,
- * warm-up notification) is asked of [DexcomG7Host], so this class can be tested without one.
+ * Everything that needs an Android `Context` (driver registry, foreground service) is asked of [DexcomG7Host], so this
+ * class can be tested without one.
  *
  * Registers itself into the plugin list. Scoped with Metro's own [SingleIn].
  */
@@ -252,9 +252,6 @@ class DexcomG7Plugin @Inject constructor(
     private val _warmupStatus = MutableStateFlow(DexcomG7WarmupMapper.toCgmWarmupStatus(_warmup.value))
     override val warmupStatus: StateFlow<CgmWarmupStatus?> = _warmupStatus.asStateFlow()
 
-    /** Posts the user-visible alert. Tests replace it; production posts a status-bar notification. */
-    internal var promotionAlerter: (String) -> Unit = { message -> host.alert(message) }
-
     /** Private key-value sensor store — used here only to persist/read the ingest
      *  high-water mark so restarts/updates don't re-insert duplicate readings. */
     private val sensorStore by lazy { host.slotStore(null) }
@@ -290,9 +287,8 @@ class DexcomG7Plugin @Inject constructor(
     private var feedJob: Job? = null
 
     /**
-     * Updates [feed] and the watch-only notice: silent, shown again at screen on at most every
-     * [DexcomG7Feed.WATCH_ONLY_REMIND_MS], gone when the phone hears the sensor again or when the
-     * watch stops too (then the missed-readings alarm of AAPS takes over).
+     * Updates [feed] and the alerts. The watch-only card goes when the phone hears the sensor again, or when the watch
+     * stops too (then the missed-readings alarm of AAPS takes over).
      */
     private fun refreshFeed() {
         val now = nowMs()
@@ -300,8 +296,6 @@ class DexcomG7Plugin @Inject constructor(
         val previous = _feed.value
         _feed.value = state
         if (state.feed != previous.feed) aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_FEED: ${previous.feed} -> ${state.feed} since=${state.watchOnlySinceMs}")
-        val since = state.watchOnlySinceMs.takeIf { state.feed == DexcomG7Feed.WATCH_ONLY }
-        host.showWatchOnly(since)
         refreshAlerts()
     }
 
@@ -343,6 +337,7 @@ class DexcomG7Plugin @Inject constructor(
                 preSoakStartedAtMs = if (stagingPresent) stagingStore.loadSessionStart() else 0L,
                 nowMs = now,
             )
+            alertRaiser.phoneLink(if (sensorStored) _bondRepair.value else G7BondRepairState.NONE, _feed.value, now)
         }
     }
 
@@ -562,12 +557,8 @@ class DexcomG7Plugin @Inject constructor(
         val stagingResumeQueued = resumeStagingSessionIfStored()
         warmupPhase = driver.warmupState().phase
         // The privilege the OEM profiles have been asking for since they were written. Only when a
-        // sensor is actually stored: no session wanted, no service, no notification.
+        // sensor is actually stored: no session wanted, no service.
         refreshSessionService()
-        // Reconcile a warm-up notification that survived a process restart with the driver's current
-        // state — cancels it when warm-up is already READY/IDLE (otherwise nothing clears the stale
-        // status-bar notification until the next onWarmup event, which may never arrive after restart).
-        host.showWarmup(driver.warmupState())
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_SESSION: plugin start " +
@@ -602,7 +593,6 @@ class DexcomG7Plugin @Inject constructor(
         stopStep("staging clock cancel") { stagingClock?.cancel(); stagingClock = null }
         stopStep("feed check cancel") { feedJob?.cancel() }
         feedJob = null
-        stopStep("watch-only notice") { host.showWatchOnly(null) }
         // Only the instances that exist. Asking the registry for "the driver" would build a new
         // one just to shut it down.
         host.existingProductionDriver()?.let { production ->
@@ -614,11 +604,7 @@ class DexcomG7Plugin @Inject constructor(
             stopStep("staging removeWatcher") { staging.removeWatcher(stagingWatcher) }
             stopStep("staging shutdown") { staging.shutdown() }
         }
-        stopStep("warm-up notification cancel") { host.cancelWarmupNotification() }
-        stopStep("bond repair notice cancel") {
-            _bondRepair.value = G7BondRepairState.NONE
-            host.showBondRepair(G7BondRepairState.NONE)
-        }
+        _bondRepair.value = G7BondRepairState.NONE
         stopStep("session service stop") { host.setSessionServiceWanted(false) }
         // Last, after the drivers are stopped. [stopped] already keeps late callbacks from making
         // a new scope.
@@ -653,7 +639,6 @@ class DexcomG7Plugin @Inject constructor(
         // Set here, together with _warmup, instead of a collector: no coroutine runs while the
         // plugin is off, and the value can never lag behind _warmup.
         _warmupStatus.value = DexcomG7WarmupMapper.toCgmWarmupStatus(state)
-        host.showWarmup(state)
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_WARMUP: phase=${state.phase} remainingMs=${state.remainingMs} msg=${state.message}",
@@ -806,10 +791,9 @@ class DexcomG7Plugin @Inject constructor(
             )
             return
         }
-        // A real glucose reading means warm-up / (re)connection is over. Force READY so the lingering
-        // ongoing notification is cancelled, even if the driver never emits an explicit READY event
-        // (the reported "notification stuck forever" case). Idempotent: only fires while a
-        // non-terminal warm-up phase is still showing.
+        // A real glucose reading means warm-up / (re)connection is over. Force READY, so no screen goes on showing
+        // it when the driver never emits an explicit READY event. Idempotent: only fires while a non-terminal
+        // warm-up phase is still showing.
         if (warmupPhase != G7WarmupState.Phase.READY && warmupPhase != G7WarmupState.Phase.IDLE) {
             onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY))
         }
@@ -1001,7 +985,7 @@ class DexcomG7Plugin @Inject constructor(
     override fun onBondRepair(state: G7BondRepairState) {
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_BOND: repair state=$state")
         _bondRepair.value = state
-        host.showBondRepair(state)
+        refreshAlerts()
     }
 
     /**
@@ -1009,7 +993,7 @@ class DexcomG7Plugin @Inject constructor(
      * current link. Android then shows a pairing request at the next pairing, which the user must
      * accept.
      *
-     * For the user the repair starts with the tap, so the screen and the notice say REPAIRING at
+     * For the user the repair starts with the tap, so the screen says REPAIRING and the alert ends at
      * once, even if the bond goes only up to one sensor cycle later. If the session does not remove
      * the bond after all, it reports its state again and the button comes back.
      */
@@ -1374,7 +1358,7 @@ class DexcomG7Plugin @Inject constructor(
         _stagingState.value = StagingState.ABSENT
         _stagingSettleRemainingMs.value = null
         // Cancelling the only pre-soak on a phone with no production sensor must give the privilege
-        // back, otherwise the notification would stay for ever.
+        // back, otherwise the foreground service would run for ever.
         refreshSessionService()
         refreshAlerts()
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_STAGING: cancelled")
@@ -1484,8 +1468,8 @@ class DexcomG7Plugin @Inject constructor(
         // It also rebinds the promoted instance onto the production file, so it must happen BEFORE
         // the staging file is cleared: its live link reads that file on every reconnect.
         val retired = host.promoteStagingInstance()
-        // A stale bond of the old sensor says nothing about the new one.
-        onBondRepair(G7BondRepairState.NONE)
+        // A stale bond of the old sensor says nothing about the new one. The alerts follow in onWarmup below.
+        _bondRepair.value = G7BondRepairState.NONE
         runCatching { retired?.shutdown() }
         runCatching { if (outgoing !== promoted && outgoing !== retired) outgoing.shutdown() }
         // 6) Only now retire the staging store — nothing points at it any more.
@@ -1540,11 +1524,10 @@ class DexcomG7Plugin @Inject constructor(
         return PromotionResult.Ok
     }
 
-    /** Error log plus the user-visible alert. Does not roll the exchange back. */
+    /** Error log plus the alert. Does not roll the exchange back. */
     private fun notifyPromotionProblem(text: TextRef, error: Throwable) {
-        val message = resources.gs(text)
-        aapsLogger.error(LTag.BGSOURCE, message, error)
-        promotionAlerter(message)
+        aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_PROMOTE: a step after the switch failed: ${error.message}", error)
+        if (!stopped) sensorAlertsLock.withLock { alertRaiser.switchNotComplete(text, nowMs()) }
     }
 
     /**
@@ -1711,8 +1694,8 @@ class DexcomG7Plugin @Inject constructor(
                 if (result is PromotionResult.Rejected) {
                     // Refused: the reason is already in the log, see rejectPromotion. Try again later.
                     lastAutoPromoteTryMs = nowMs()
-                } else {
-                    // Any other result means the swap happened, also when a follow-up step failed.
+                } else if (result == PromotionResult.Ok) {
+                    // After a follow-up step that failed the swap stays too, but that has an alert of its own.
                     sensorAlertsLock.withLock { if (sensorAlertsRunning) alertRaiser.switchedByItself(delayHours, nowMs()) }
                 }
             } finally {

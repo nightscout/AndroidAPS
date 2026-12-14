@@ -11,8 +11,10 @@ class DexcomG7AlertKindTest {
     @Test
     fun theIdsStayAsTheyAre() {
         assertEquals(
-            listOf("sensor_failed", "sensor_ended", "sensor_issue", "ending_soon", "pre_soak_ready", "switched", "warmup_done")
-                .map { "dexcom_oneplus.dexcom_oneplus_alert_$it" },
+            listOf(
+                "sensor_failed", "sensor_ended", "sensor_issue", "link_broken", "switch_not_complete", "ending_soon",
+                "watch_only", "pre_soak_ready", "switched", "warmup_done"
+            ).map { "dexcom_oneplus.dexcom_oneplus_alert_$it" },
             DexcomG7AlertKind.entries.map { it.id }
         )
     }
@@ -21,7 +23,10 @@ class DexcomG7AlertKindTest {
     @Test
     fun onlyTheKindsThatStopTheReadingsAreProtected() {
         assertEquals(
-            listOf(DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE),
+            listOf(
+                DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE,
+                DexcomG7AlertKind.LINK_BROKEN, DexcomG7AlertKind.SWITCH_NOT_COMPLETE
+            ),
             DexcomG7AlertKind.entries.filter { it.isProtected }
         )
     }

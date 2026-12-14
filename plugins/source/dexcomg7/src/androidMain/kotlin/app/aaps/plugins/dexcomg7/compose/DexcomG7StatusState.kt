@@ -381,7 +381,7 @@ object DexcomG7StatusState {
 
     /** A hint only: the driver suspects it after a long silence, and cannot know it. */
     private fun otherSensorHint(input: DexcomG7StatusInput, rh: TextResolver): String? =
-        if (input.staleMacSuspected) rh.gs(DexcomG7Strings.dexcom_g7_notif_stale_mac_text) else null
+        if (input.staleMacSuspected) rh.gs(DexcomG7Strings.dexcom_g7_state_wrong_sensor) else null
 
     /** The banner until the sensor in use has sent its first reading. Orange only when the sensor is silent. */
     private fun firstReadingBanner(wait: FirstReadingWait, input: DexcomG7StatusInput, format: DexcomG7StatusFormat): StatusBanner {
@@ -390,13 +390,13 @@ object DexcomG7StatusState {
             FirstReadingWait.CONNECTING -> StatusBanner(
                 text = rh.gs(
                     if (input.phase == G7WarmupState.Phase.PAIRING) DexcomG7Strings.dexcom_g7_msg_pairing
-                    else DexcomG7Strings.dexcom_g7_notif_connecting
+                    else DexcomG7Strings.dexcom_g7_state_connecting
                 ),
                 detail = rh.gs(DexcomG7Strings.dexcom_g7_warmup_connecting_note),
             )
 
             FirstReadingWait.SILENT     -> StatusBanner(
-                text = rh.gs(DexcomG7Strings.dexcom_g7_notif_waiting_adv, (silentMinutes(input) ?: 0L).toInt()),
+                text = rh.gs(DexcomG7Strings.dexcom_g7_state_no_signal, (silentMinutes(input) ?: 0L).toInt()),
                 level = StatusLevel.WARNING,
                 detail = otherSensorHint(input, rh),
             )

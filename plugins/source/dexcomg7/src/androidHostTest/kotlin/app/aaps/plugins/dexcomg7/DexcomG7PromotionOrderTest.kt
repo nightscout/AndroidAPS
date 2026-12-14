@@ -63,7 +63,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     private val notificationManager: NotificationManager = mock()
     private val activePlugin: ActivePlugin = mock()
     private val logger = RecordingLogger()
-    private val alerts = mutableListOf<String>()
+    private val alertRaiser: DexcomG7AlertRaiser = mock()
 
     private val productionPrefs: SharedPreferences = SharedPreferencesMock()
     private val stagingPrefs: SharedPreferences = SharedPreferencesMock()
@@ -81,10 +81,9 @@ class DexcomG7PromotionOrderTest : TestBase() {
         whenever(persistenceLayer.insertCgmSourceData(any(), any(), any(), anyOrNull()))
             .thenReturn(PersistenceLayer.TransactionResult())
         plugin = DexcomG7Plugin(
-            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, mock()) { error("the log is not read here") }, persistenceLayer,
-            activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
+            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
+            activePlugin, rxBus, alertRaiser,
         )
-        plugin.promotionAlerter = { alerts += it }
     }
 
     @AfterEach
@@ -197,7 +196,6 @@ class DexcomG7PromotionOrderTest : TestBase() {
         // production identity instead of announcing Ok.
         readyStaging(mac = "AA:BB:CC:DD:EE:26", ageMs = 60_000L)
         val soak = G7CgmDrivers.staging()
-        whenever(rh.gs(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed)).thenReturn(FOLLOW_UP_TEXT)
         val throwingStore = mock<G7SensorStore>()
         whenever(throwingStore.load()).thenThrow(IllegalStateException("resume failed after the exchange"))
         G7CgmDriverReal::class.java.getDeclaredField("sensorStore").apply {
@@ -211,16 +209,14 @@ class DexcomG7PromotionOrderTest : TestBase() {
         assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
         assertThat(stagingPrefs.getString(KEY_PIN, null)).isNull()
         assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
-        assertThat(alerts).containsExactly(FOLLOW_UP_TEXT)
-        assertThat(logger.errors).contains(FOLLOW_UP_TEXT)
+        verify(alertRaiser).switchNotComplete(eq(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed), any())
+        assertThat(logger.errors).contains("DEXCOM_G7_PROMOTE: a step after the switch failed: resume failed after the exchange")
     }
 
     @Test
     fun `a follow-up failure with no production identity is not a complete success`() = runTest {
         readyStaging(mac = "AA:BB:CC:DD:EE:2A", ageMs = 60_000L)
         val soak = G7CgmDrivers.staging()
-        whenever(rh.gs(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed_no_identity))
-            .thenReturn(FOLLOW_UP_NO_IDENTITY_TEXT)
         val throwingStore = mock<G7SensorStore>()
         whenever(throwingStore.load()).thenAnswer {
             productionPrefs.edit().remove(KEY_PIN).commit()
@@ -236,7 +232,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         assertThat(result).isEqualTo(PromotionResult.OkFollowUpFailed(productionIdentityPresent = false))
         assertThat(productionPrefs.getString(KEY_PIN, null)).isNull()
         assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
-        assertThat(alerts).containsExactly(FOLLOW_UP_NO_IDENTITY_TEXT)
+        verify(alertRaiser).switchNotComplete(eq(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed_no_identity), any())
     }
 
     @Test
@@ -506,9 +502,5 @@ class DexcomG7PromotionOrderTest : TestBase() {
         private const val KEY_PIN = "pin"
         private const val KEY_MAC = "last_mac"
         private const val HOUR_MS = 60L * 60L * 1000L
-        private const val FOLLOW_UP_TEXT =
-            "The switch was made, but reconnecting the sensor failed. The sensor in use is now the one that was the pre-soak sensor."
-        private const val FOLLOW_UP_NO_IDENTITY_TEXT =
-            "A step after the switch failed, and the app does not know which sensor is in use."
     }
 }

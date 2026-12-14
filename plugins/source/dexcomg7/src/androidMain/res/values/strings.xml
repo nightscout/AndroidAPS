@@ -11,6 +11,9 @@
     <string name="dexcom_g7_alert_ending_soon_text" comment="%1$s = date and time when the usable time of the sensor ends, e.g. 29.10.2026 14:05">The usable time of the CGM sensor ends at %1$s. Prepare a new sensor.</string>
     <string name="dexcom_g7_alert_sensor_issue">Sensor issue</string>
     <string name="dexcom_g7_alert_issue_text" comment="%1$s = time since when the sensor sends no usable value, e.g. 14:05">The CGM sensor sends no usable glucose value since %1$s. This often passes by itself. Check your glucose with a meter if you need to.</string>
+    <string name="dexcom_g7_alert_switch_not_complete" comment="Title of an alarm: the pre-soak sensor is the sensor in use now, but a step after the switch failed">Sensor switch not complete</string>
+    <string name="dexcom_g7_alert_watch_only">Phone lost the sensor</string>
+    <string name="dexcom_g7_alert_watch_only_text" comment="%1$s = time of day the phone lost the sensor. Example: Since 16:05 the loop uses the readings of the watch.">Since %1$s the loop uses the readings of the watch. Keep the watch on you and near the phone.</string>
     <string name="dexcom_g7_alert_pre_soak_ready">Pre-soak sensor ready</string>
     <string name="dexcom_g7_alert_pre_soak_ready_text" comment="%1$s = time when the pre-soak sensor became ready, e.g. 14:05">The pre-soak CGM sensor has been ready since %1$s. You can switch to it now.</string>
     <string name="dexcom_g7_alert_switched" comment="Title of a message: the pre-soak sensor became the sensor in use by itself">Switched to the pre-soak sensor</string>
@@ -139,9 +142,6 @@
     <string name="dexcom_g7_msg_refused_pause">The sensor refused this phone. AAPS waits 15 minutes before it asks again, because refusals in a row lock the sensor. Check the pairing code and close other apps that use the sensor.</string>
     <string name="dexcom_g7_error_connection">Connection or sensor session error. Check the Bluetooth connection and try again.</string>
     <string name="dexcom_g7_status_message_generic">If the problem continues, open the driver log on this screen.</string>
-    <string name="dexcom_g7_notif_title">Dexcom G7 / ONE+</string>
-    <string name="dexcom_g7_notif_channel_name">Dexcom G7 / ONE+ status</string>
-    <string name="dexcom_g7_notif_channel_desc">Ongoing sensor connection and warm-up status.</string>
     <string name="dexcom_g7_slot_conflict_title">This sensor is already your pre-soak sensor</string>
     <string name="dexcom_g7_slot_conflict_message">It is running as your pre-soak sensor. One sensor cannot be paired twice at the same time: the two connections would disturb each other and the pairing fails for both.\n\nIf it is ready, switch to it. That keeps everything it has collected. Otherwise cancel the pre-soak, which deletes what it has collected, and start it here instead.</string>
     <string name="dexcom_g7_slot_conflict_promote">Switch to it instead</string>
@@ -149,16 +149,9 @@
     <string name="dexcom_g7_slot_conflict_dismiss">Keep the pre-soak</string>
     <string name="dexcom_g7_plugin_stopped">Dexcom G7 / ONE+ is switched off. Select it as BG source in Configuration first, then try again.</string>
     <string name="dexcom_g7_staging_is_production">This sensor already feeds the loop. Start it as the main sensor, not as a pre-soak.</string>
-    <string name="dexcom_g7_notif_pairing">Pairing…</string>
-    <string name="dexcom_g7_notif_connecting">Connecting to sensor…</string>
-    <string name="dexcom_g7_notif_reconnecting">Reconnecting…</string>
-    <string name="dexcom_g7_notif_waiting_adv" comment="%1$d = whole minutes the sensor has been silent. Example: No signal from the sensor for 7 min">No signal from the sensor for %1$d min — keep the phone close</string>
-    <string name="dexcom_g7_notif_stale_mac_title">Wrong sensor?</string>
-    <string name="dexcom_g7_notif_stale_mac_text">The paired sensor has been silent for a long time. If you have put on another sensor, start that one.</string>
-    <string name="dexcom_g7_notif_warming_title">Sensor warming up</string>
-    <string name="dexcom_g7_notif_warming_text">Keep the phone near the sensor</string>
-    <string name="dexcom_g7_notif_failed_title">Warm-up interrupted</string>
-    <string name="dexcom_g7_notif_failed_text">Open the app to retry</string>
+    <string name="dexcom_g7_state_connecting">Connecting to sensor…</string>
+    <string name="dexcom_g7_state_no_signal" comment="%1$d = whole minutes the sensor has been silent. Example: No signal from the sensor for 7 min">No signal from the sensor for %1$d min — keep the phone close</string>
+    <string name="dexcom_g7_state_wrong_sensor">The paired sensor has been silent for a long time. If you have put on another sensor, start that one.</string>
     <string name="dexcom_g7_staging_state_warmup">Warming up</string>
     <string name="dexcom_g7_staging_state_settling">Settling</string>
     <string name="dexcom_g7_staging_state_ready">Ready to switch</string>
@@ -249,8 +242,6 @@
     <string name="dexcom_g7_feed_watch_only" comment="%1$s = time of day the phone lost the sensor. Example: Glucose comes from the watch only. The phone lost the sensor at 16:05.">Glucose comes from the watch only. The phone lost the sensor at %1$s.</string>
     <string name="dexcom_g7_feed_starting">Waiting for the first reading since the app started.</string>
     <string name="dexcom_g7_feed_none">No recent glucose from the phone or the watch.</string>
-    <string name="dexcom_g7_notif_watch_only_title">Phone lost the sensor</string>
-    <string name="dexcom_g7_notif_watch_only_text" comment="%1$s = time of day the phone lost the sensor. Example: Since 16:05 the loop uses the readings of the watch.">Since %1$s the loop uses the readings of the watch. Keep the watch on you and near the phone.</string>
     <string name="dexcom_g7_watch_state_connected">Connected</string>
     <string name="dexcom_g7_watch_state_refused">The sensor refused the watch</string>
     <!-- General parts of the screens: the bar, the help cards and the driver log -->

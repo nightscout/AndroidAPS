@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -447,7 +446,7 @@ private fun ConnectStep(state: State, viewModel: DexcomG7StartViewModel, applica
     ) {
         state.target?.let { StepTitle(it.name ?: it.address) }
         when {
-            connection == null   -> Busy(stringResource(DexcomG7Strings.dexcom_g7_notif_connecting))
+            connection == null   -> Busy(stringResource(DexcomG7Strings.dexcom_g7_state_connecting))
 
             connection.problem   -> {
                 Problem(stringResource(connection.text))
@@ -457,7 +456,7 @@ private fun ConnectStep(state: State, viewModel: DexcomG7StartViewModel, applica
 
             else                 -> {
                 Busy(stringResource(connection.text))
-                connection.silentMinutes?.let { Warning(stringResource(DexcomG7Strings.dexcom_g7_notif_waiting_adv, it)) }
+                connection.silentMinutes?.let { Warning(stringResource(DexcomG7Strings.dexcom_g7_state_no_signal, it)) }
                 Text(stringResource(DexcomG7Strings.dexcom_g7_start_background_note), style = MaterialTheme.typography.bodyLarge)
             }
         }
