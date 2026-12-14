@@ -36,8 +36,6 @@ internal class SourcesExtensionTest {
 
         assertEquals(UserEntry.Sources.DexcomG7, Sources.DexcomG7.toDb())
         assertEquals(Sources.DexcomG7, UserEntry.Sources.DexcomG7.fromDb())
-        // Stored by test builds of the driver, before its rename.
-        assertEquals(Sources.DexcomG7, UserEntry.Sources.fromString("DexcomOnePlus").fromDb())
     }
 
     @Test

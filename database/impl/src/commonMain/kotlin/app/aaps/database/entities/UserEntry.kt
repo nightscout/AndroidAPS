@@ -225,8 +225,7 @@ data class UserEntry(
 
         companion object {
 
-            /** `DexcomOnePlus` is what test builds of the Bluetooth driver for the Dexcom G7 and ONE+ stored. */
-            fun fromString(source: String?) = entries.firstOrNull { it.name == source } ?: if (source == "DexcomOnePlus") DexcomG7 else Unknown
+            fun fromString(source: String?) = entries.firstOrNull { it.name == source } ?: Unknown
         }
     }
 }
