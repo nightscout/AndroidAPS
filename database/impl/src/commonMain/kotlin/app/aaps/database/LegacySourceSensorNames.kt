@@ -20,6 +20,8 @@ internal val LEGACY_SOURCE_SENSOR_NAMES: Map<String, GlucoseValue.SourceSensor> 
     "DEXCOM_G7_NATIVE" to GlucoseValue.SourceSensor.DEXCOM_G7,
     "DEXCOM_G7_NATIVE_XDRIP" to GlucoseValue.SourceSensor.DEXCOM_G7,
     "DEXCOM_G7_XDRIP" to GlucoseValue.SourceSensor.DEXCOM_G7,
+    // Test builds of the Bluetooth driver for the G7 and ONE+.
+    "DEXCOM_ONEPLUS_NATIVE" to GlucoseValue.SourceSensor.DEXCOM_G7,
     "LIBRE_1_OTHER" to GlucoseValue.SourceSensor.LIBRE_1,
     "LIBRE_1_NET" to GlucoseValue.SourceSensor.LIBRE_1,
     "LIBRE_1_BLUE" to GlucoseValue.SourceSensor.LIBRE_1,

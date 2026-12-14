@@ -501,7 +501,7 @@ class DexcomG7Plugin @Inject constructor(
         if (!driver.offerCalibration(value, now)) return resources.gs(DexcomG7Strings.dexcom_g7_calibration_not_sent)
         // A BG check, as every source that takes calibrations stores one: it shows on the graph and in the treatments
         persistenceLayer.insertCgmSourceData(
-            Sources.DexcomOnePlus, emptyList(), listOf(PersistenceLayer.Calibration(now, value.toDouble(), GlucoseUnit.MGDL)), null
+            Sources.DexcomG7, emptyList(), listOf(PersistenceLayer.Calibration(now, value.toDouble(), GlucoseUnit.MGDL)), null
         )
         return null
     }
@@ -552,10 +552,10 @@ class DexcomG7Plugin @Inject constructor(
         syncDriverFromPrefs()
         // Rehydrate the ingest dedup BEFORE any reconnect can deliver glucose, so an app update /
         // restart cannot re-insert already-stored readings (duplicates halt the loop). Sequence floor
-        // from the sensor store + recent already-stored ONE+ timestamps from the DB.
+        // from the sensor store + the times of the recent G7 readings in the DB, whichever source stored them.
         val recentTs = try {
             persistenceLayer.getBgReadingsDataFromTime(nowMs() - INGEST_SEED_WINDOW_MS, ascending = true)
-                .filter { it.sourceSensor == SourceSensor.DEXCOM_ONEPLUS_NATIVE }
+                .filter { it.sourceSensor == SourceSensor.DEXCOM_G7 }
                 .map { it.timestamp }
         } catch (t: Throwable) {
             aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_BG: ingest seed query failed: ${t.message}", t)
@@ -752,7 +752,7 @@ class DexcomG7Plugin @Inject constructor(
             persistenceLayer.invalidateTherapyEvent(
                 id = event.id,
                 action = Action.CAREPORTAL_REMOVED,
-                source = Sources.DexcomOnePlus,
+                source = Sources.DexcomG7,
                 note = event.note,
                 listValues = listOf(
                     ValueWithUnit.Timestamp(event.timestamp),
@@ -830,7 +830,7 @@ class DexcomG7Plugin @Inject constructor(
         val glucoseValues = fresh.map { DexcomG7Ingest.mapToGv(it) }
         ioScope()?.launch {
             val result = persistenceLayer.insertCgmSourceData(
-                Sources.DexcomOnePlus,
+                Sources.DexcomG7,
                 glucoseValues,
                 emptyList(),
                 sensorInsertionTime = null,
@@ -858,7 +858,7 @@ class DexcomG7Plugin @Inject constructor(
         val glucoseValues = listOf(DexcomG7Ingest.mapToGv(sample))
         ioScope()?.launch {
             val result = persistenceLayer.insertCgmSourceData(
-                Sources.DexcomOnePlus,
+                Sources.DexcomG7,
                 glucoseValues,
                 emptyList(),
                 sensorInsertionTime = null,
@@ -953,7 +953,7 @@ class DexcomG7Plugin @Inject constructor(
      */
     private suspend fun writeSensorChange(startMs: Long): Boolean {
         val result = persistenceLayer.insertCgmSourceData(
-            Sources.DexcomOnePlus,
+            Sources.DexcomG7,
             emptyList(),
             emptyList(),
             sensorInsertionTime = startMs,

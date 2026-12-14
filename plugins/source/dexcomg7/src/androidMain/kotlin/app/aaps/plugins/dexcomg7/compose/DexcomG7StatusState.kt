@@ -224,7 +224,7 @@ object DexcomG7StatusState {
         val startedAt = input.lifecycle?.startedAtEpochMs ?: input.sensor?.startedAtMs
         val justStarted = startedAt != null && input.nowMs - startedAt < WARMUP_BUTTON_WINDOW_MS
         val hasReading = startedAt != null && input.newestGlucose
-            ?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_ONEPLUS_NATIVE }
+            ?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 }
             ?.let { it.timestamp >= startedAt } == true
         // Not for a sensor that says something is wrong. It is not warming up, the warm-up screen
         // has no clock for it, and "try connecting again" does not help a sensor that has failed
@@ -260,12 +260,12 @@ object DexcomG7StatusState {
      */
     private const val G7_ONLY_DAYS = 15
 
-    /** This driver's own newest reading. The newest value in the database can come from another source. */
-    private fun ownReading(input: DexcomG7StatusInput): GV? =
-        input.newestGlucose?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_ONEPLUS_NATIVE }
+    /** The newest reading when it is from a G7 or ONE+. The newest value in the database can come from another sensor. */
+    private fun g7Reading(input: DexcomG7StatusInput): GV? =
+        input.newestGlucose?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 }
 
     private fun readingAgeMs(input: DexcomG7StatusInput): Long? =
-        ownReading(input)?.let { (input.nowMs - it.timestamp).coerceAtLeast(0L) }
+        g7Reading(input)?.let { (input.nowMs - it.timestamp).coerceAtLeast(0L) }
 
     private fun isLinkPhase(phase: G7WarmupState.Phase): Boolean =
         phase == G7WarmupState.Phase.READY ||
@@ -361,7 +361,7 @@ object DexcomG7StatusState {
     private fun productionRows(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): List<PumpInfoRow> {
         val rh = format.rh
         // Only this driver's own readings: labelling someone else's reading as this sensor's would be a lie.
-        val own = ownReading(input)
+        val own = g7Reading(input)
         val age = readingAgeMs(input)
         val onTime = age != null && age <= READING_LATE_MS
         val rows = mutableListOf(

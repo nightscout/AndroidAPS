@@ -27,13 +27,6 @@ class ConvertersSourceSensorTest {
     }
 
     @Test
-    fun `dexcom one plus native is stored by its name`() {
-        // The column holds the entry name, so a new entry needs no database migration.
-        assertEquals("DEXCOM_ONEPLUS_NATIVE", converters.fromSourceSensor(GlucoseValue.SourceSensor.DEXCOM_ONEPLUS_NATIVE))
-        assertEquals(GlucoseValue.SourceSensor.DEXCOM_ONEPLUS_NATIVE, converters.toSourceSensor("DEXCOM_ONEPLUS_NATIVE"))
-    }
-
-    @Test
     fun `names written before the dexcom entries were merged keep their sensor`() {
         assertEquals(GlucoseValue.SourceSensor.DEXCOM_UNKNOWN, converters.toSourceSensor("DEXCOM_NATIVE_UNKNOWN"))
         assertEquals(GlucoseValue.SourceSensor.DEXCOM_G6, converters.toSourceSensor("DEXCOM_G6_NATIVE"))
@@ -72,10 +65,12 @@ class ConvertersSourceSensorTest {
     @Test
     fun `the migration rewrites every legacy name this map knows`() {
         val migrated = MIGRATION_35_TO_36_PAIRS
-        assertEquals(LEGACY_SOURCE_SENSOR_NAMES.size, migrated.size)
-        LEGACY_SOURCE_SENSOR_NAMES.forEach { (legacy, entry) ->
-            assertEquals(entry.name, migrated[legacy], legacy)
+        migrated.forEach { (legacy, name) ->
+            assertEquals(name, LEGACY_SOURCE_SENSOR_NAMES[legacy]?.name, legacy)
         }
+        // A name that only test builds wrote, after that migration. Only the map reads it.
+        assertEquals(setOf("DEXCOM_ONEPLUS_NATIVE"), LEGACY_SOURCE_SENSOR_NAMES.keys - migrated.keys)
+        assertEquals(GlucoseValue.SourceSensor.DEXCOM_G7, converters.toSourceSensor("DEXCOM_ONEPLUS_NATIVE"))
     }
 
     @Test

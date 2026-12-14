@@ -94,7 +94,7 @@ class DexcomG7SharedCodeTest {
         val gv = DexcomG7Ingest.mapToGv(
             G7GlucoseSample(mgdl = 142.0, timestampMs = 1_700_000_000_000L, trendSlopeMgdlPerMin = 1.2, sequence = 4L)
         )
-        assertEquals(SourceSensor.DEXCOM_ONEPLUS_NATIVE, gv.sourceSensor)
+        assertEquals(SourceSensor.DEXCOM_G7, gv.sourceSensor)
         assertEquals(142.0, gv.value)
         assertEquals(1_700_000_000_000L, gv.timestamp)
         assertEquals(TrendArrow.FORTY_FIVE_UP, gv.trendArrow)

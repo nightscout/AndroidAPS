@@ -129,7 +129,7 @@ internal object DexcomG7Ingest {
             raw = null,
             noise = null,
             trendArrow = trendArrowFor(sample.trendSlopeMgdlPerMin),
-            sourceSensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE,
+            sourceSensor = SourceSensor.DEXCOM_G7,
         )
 
     /**

@@ -32,7 +32,7 @@ class DexcomG7IngestTest {
         assertThat(gv.raw).isNull()
         assertThat(gv.noise).isNull()
         assertThat(gv.trendArrow).isEqualTo(TrendArrow.FORTY_FIVE_UP)
-        assertThat(gv.sourceSensor).isEqualTo(SourceSensor.DEXCOM_ONEPLUS_NATIVE)
+        assertThat(gv.sourceSensor).isEqualTo(SourceSensor.DEXCOM_G7)
     }
 
     /**

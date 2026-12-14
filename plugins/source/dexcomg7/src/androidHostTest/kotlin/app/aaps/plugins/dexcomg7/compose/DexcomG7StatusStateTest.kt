@@ -151,7 +151,7 @@ class DexcomG7StatusStateTest {
     @Test
     fun bannerBetweenReadingsSaysWhenTheNextOneComes() {
         val view = DexcomG7StatusState.build(
-            input(phase = G7WarmupState.Phase.RECONNECTING, sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 2 * MINUTE + 10_000L)),
+            input(phase = G7WarmupState.Phase.RECONNECTING, sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 2 * MINUTE + 10_000L)),
             format, actions,
         )
         assertEquals("dexcom_g7_banner_next_reading_in(format_mins(3))", view.overview.statusBanner?.text)
@@ -161,7 +161,7 @@ class DexcomG7StatusStateTest {
     @Test
     fun bannerSaysTheReadingIsDueAfterFiveMinutes() {
         val view = DexcomG7StatusState.build(
-            input(phase = G7WarmupState.Phase.CONNECTING, sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 6 * MINUTE)),
+            input(phase = G7WarmupState.Phase.CONNECTING, sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 6 * MINUTE)),
             format, actions,
         )
         assertEquals("dexcom_g7_banner_next_reading_due", view.overview.statusBanner?.text)
@@ -170,7 +170,7 @@ class DexcomG7StatusStateTest {
     @Test
     fun bannerSaysHowLongNoReadingCame() {
         val view = DexcomG7StatusState.build(
-            input(phase = G7WarmupState.Phase.RECONNECTING, sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 14 * MINUTE)),
+            input(phase = G7WarmupState.Phase.RECONNECTING, sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 14 * MINUTE)),
             format, actions,
         )
         assertEquals("dexcom_g7_banner_no_reading_for(format_mins(14))", view.overview.statusBanner?.text)
@@ -179,7 +179,7 @@ class DexcomG7StatusStateTest {
 
     @Test
     fun ownReadingIsShownWithItsAge() {
-        val first = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE))).first()
+        val first = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_G7))).first()
         assertEquals("dexcom_g7_row_last_reading", first.label)
         assertEquals("dexcom_g7_reading_trend_at_ago(120 mg/dl|a11y_arrow_flat|t${NOW - 60_000L}|format_mins(1))", first.value)
         assertEquals(StatusLevel.UNSPECIFIED, first.level)
@@ -188,7 +188,7 @@ class DexcomG7StatusStateTest {
     @Test
     fun bannerSaysHowLongTheSensorLasts() {
         val view = DexcomG7StatusState.build(
-            input(newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE), sensor = facts()),
+            input(newestGlucose = reading(SourceSensor.DEXCOM_G7), sensor = facts()),
             format, actions,
         )
         // Started a day ago, a 15-day sensor: 14 days left.
@@ -201,7 +201,7 @@ class DexcomG7StatusStateTest {
         val view = DexcomG7StatusState.build(
             input(
                 phase = G7WarmupState.Phase.RECONNECTING, sessionUp = false,
-                newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 2 * MINUTE + 10_000L),
+                newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 2 * MINUTE + 10_000L),
                 sensor = facts(),
             ),
             format, actions,
@@ -213,7 +213,7 @@ class DexcomG7StatusStateTest {
     fun bannerWarnsInTheGracePeriod() {
         // A 15-day sensor started 15 days and 2 hours ago: 10 hours of grace left.
         val view = DexcomG7StatusState.build(
-            input(newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE), sensor = facts(startedAtMs = NOW - 15 * DAY - 2 * HOUR)),
+            input(newestGlucose = reading(SourceSensor.DEXCOM_G7), sensor = facts(startedAtMs = NOW - 15 * DAY - 2 * HOUR)),
             format, actions,
         )
         assertEquals("dexcom_g7_banner_grace(10 h)", view.overview.statusBanner?.text)
@@ -224,14 +224,14 @@ class DexcomG7StatusStateTest {
     @Test
     fun aTenDaySensorIsNotCalledG7() {
         val tenDays = 10 * DAY + 12 * HOUR
-        val shown = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE), sensor = facts(sessionLengthMs = tenDays)))
+        val shown = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_G7), sensor = facts(sessionLengthMs = tenDays)))
             .associate { it.label to it.value }
         assertEquals("dexcom_g7_sensor_name_days(DXCM1A|10)", shown["dexcom_g7_row_sensor"])
     }
 
     @Test
     fun sensorRowsShowNameDatesSerialAndCode() {
-        val shown = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE), sensor = facts())).associate { it.label to it.value }
+        val shown = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_G7), sensor = facts())).associate { it.label to it.value }
         // 15 days: only a G7 runs that long, so the name says G7.
         assertEquals("dexcom_g7_sensor_name_g7_days(DXCM1A|15)", shown["dexcom_g7_row_sensor"])
         assertEquals("t${NOW - DAY}", shown["dexcom_g7_row_started"])
@@ -318,7 +318,7 @@ class DexcomG7StatusStateTest {
     /** The link is closed most of the time. The screen must not say "Sensor OK" in between. */
     @Test
     fun aProblemStaysOnTheScreenBetweenTwoRounds() {
-        val fresh = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 2 * MINUTE)
+        val fresh = reading(SourceSensor.DEXCOM_G7, ageMs = 2 * MINUTE)
         val between = input(
             phase = G7WarmupState.Phase.RECONNECTING,
             sessionUp = false,
@@ -374,13 +374,13 @@ class DexcomG7StatusStateTest {
 
     @Test
     fun lateReadingIsAWarningRow() {
-        val first = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 12 * MINUTE))).first()
+        val first = rows(input(newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 12 * MINUTE))).first()
         assertEquals(StatusLevel.WARNING, first.level)
     }
 
     @Test
     fun closedLinkBetweenReadingsIsNotAWarning() {
-        val session = rows(input(sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 3 * MINUTE)))
+        val session = rows(input(sessionUp = false, newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 3 * MINUTE)))
             .single { it.label == "cgm_session_label" }
         assertEquals("dexcom_g7_session_between_readings", session.value)
         assertEquals(StatusLevel.UNSPECIFIED, session.level)
@@ -484,10 +484,10 @@ class DexcomG7StatusStateTest {
         assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.READY, sensor = justStarted)))
         assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = facts())))
         // The first reading ends it: between two readings the phase is "reconnecting", not "ready".
-        val firstReading = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = MINUTE)
+        val firstReading = reading(SourceSensor.DEXCOM_G7, ageMs = MINUTE)
         assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = justStarted, newestGlucose = firstReading)))
         // A reading of the sensor before this one does not count.
-        val oldReading = reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE, ageMs = 40 * MINUTE)
+        val oldReading = reading(SourceSensor.DEXCOM_G7, ageMs = 40 * MINUTE)
         assertEquals(shown, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = justStarted, newestGlucose = oldReading)))
     }
 

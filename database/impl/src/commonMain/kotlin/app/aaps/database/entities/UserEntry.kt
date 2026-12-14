@@ -162,7 +162,7 @@ data class UserEntry(
         BG,                 //From BG plugin => Add One Source per BG Source for Calibration or Sensor Change
         Aidex,
         Dexcom,
-        DexcomOnePlus,
+        DexcomG7,
         Eversense,
         Glimp,
         MM640g,
@@ -225,7 +225,8 @@ data class UserEntry(
 
         companion object {
 
-            fun fromString(source: String?) = entries.firstOrNull { it.name == source } ?: Unknown
+            /** `DexcomOnePlus` is what test builds of the Bluetooth driver for the Dexcom G7 and ONE+ stored. */
+            fun fromString(source: String?) = entries.firstOrNull { it.name == source } ?: if (source == "DexcomOnePlus") DexcomG7 else Unknown
         }
     }
 }
