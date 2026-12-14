@@ -19,6 +19,7 @@ import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriverReal
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
+import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
@@ -372,6 +373,69 @@ class DexcomG7PromotionOrderTest : TestBase() {
         assertThat(plugin.stagingSettleRemainingMs.value).isNull()
     }
 
+    /** Counted from the tap, it would have to settle for 12 hours more. */
+    @Test
+    fun `a pre-soak sensor worn for days is ready at once and its sensor change is at its real start`() = runTest {
+        val appliedMs = System.currentTimeMillis() - 72L * HOUR_MS
+        readyStaging(mac = SOAK_MAC, ageMs = 60_000L)
+        stagingStore().saveLastMac(SOAK_MAC)
+
+        preSoakSensorReports(appliedMs)
+
+        assertThat(plugin.stagingState.value).isEqualTo(StagingState.READY)
+        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
+        assertThat(plugin.stagingLifecycle.value?.startedAtEpochMs).isEqualTo(appliedMs)
+        verify(persistenceLayer, never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
+        assertThat(plugin.promoteStagingToProduction(allowEarly = false)).isEqualTo(PromotionResult.Ok)
+        verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(appliedMs))
+    }
+
+    @Test
+    fun `a new pre-soak sensor settles for twelve hours from the moment it was applied`() {
+        readyStaging(mac = SOAK_MAC, ageMs = HOUR_MS - 10L * 60_000L)
+        stagingStore().saveLastMac(SOAK_MAC)
+
+        preSoakSensorReports(System.currentTimeMillis() - HOUR_MS)
+
+        assertThat(plugin.stagingState.value).isEqualTo(StagingState.SETTLING)
+        assertCountdownAboutElevenHours()
+    }
+
+    @Test
+    fun `the start of a pre-soak sensor is taken once`() {
+        val appliedMs = System.currentTimeMillis() - 2L * HOUR_MS
+        readyStaging(mac = SOAK_MAC, ageMs = 60_000L)
+        stagingStore().saveLastMac(SOAK_MAC)
+
+        preSoakSensorReports(appliedMs)
+        preSoakSensorReports(appliedMs - 24L * HOUR_MS)
+
+        assertThat(stagingStore().loadSessionStart()).isEqualTo(appliedMs)
+    }
+
+    @Test
+    fun `a pre-soak sensor that reports an impossible start keeps the time of the tap`() {
+        val tapMs = System.currentTimeMillis() - 60_000L
+        readyStaging(mac = SOAK_MAC, ageMs = 60_000L, startMs = tapMs)
+        stagingStore().saveLastMac(SOAK_MAC)
+
+        preSoakSensorReports(System.currentTimeMillis() + HOUR_MS)
+        preSoakSensorReports(System.currentTimeMillis() - 30L * 24L * HOUR_MS)
+
+        assertThat(stagingStore().loadSessionStart()).isEqualTo(tapMs)
+        assertThat(plugin.stagingState.value).isEqualTo(StagingState.SETTLING)
+    }
+
+    private fun stagingStore() = G7SensorStore(context, G7CgmDrivers.STAGING_NAMESPACE)
+
+    /** A glucose message of the pre-soak sensor, as its driver hands it to the plugin. */
+    private fun preSoakSensorReports(startMs: Long) {
+        val watcher = DexcomG7Plugin::class.java.getDeclaredField("stagingWatcher")
+            .apply { isAccessible = true }
+            .get(plugin) as G7GlucoseWatcher
+        watcher.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY, message = "Ok", sensorStateCode = 6, sensorStartEpochMs = startMs))
+    }
+
     private fun refreshStagingState() {
         DexcomG7Plugin::class.java.getDeclaredMethod("refreshStagingState")
             .apply { isAccessible = true }
@@ -434,6 +498,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     }
 
     companion object {
+        const val SOAK_MAC = "AA:BB:CC:DD:EE:40"
         private const val PRODUCTION_PREFS_NAME = "dexcom_oneplus_sensor"
         private const val STAGING_PREFS_NAME = "dexcom_oneplus_sensor_staging"
         private const val KEY_PIN = "pin"

@@ -24,7 +24,7 @@ enum class DexcomG7BooleanKey(
 
     /**
      * Switches the pre-soak sensor to production by itself, [DexcomG7IntKey.AutoPromoteHours]
-     * after the pre-soak start, when its readings are recent and real. The promote button still works.
+     * after the sensor was applied, when its readings are recent and real. The promote button still works.
      *
      * Off by default: the switch stops the sensor in use, and the rest of its life is lost.
      */

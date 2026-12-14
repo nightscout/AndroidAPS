@@ -682,15 +682,7 @@ class DexcomG7Plugin @Inject constructor(
         ioScope()?.launch {
             reportedStartGate.withLock {
                 val currentStartMs = sensorStore.loadSessionStart()
-                val now = nowMs()
-                val decision = DexcomG7SensorReportedStart.decide(
-                    settled = sensorStore.isSessionStartSettled(),
-                    currentStartMs = currentStartMs,
-                    reportedStartMs = reportedStartMs,
-                    nowMs = now,
-                    maxAgeMs = DexcomG7Staging.sessionLengthMs(sensorSessionLengthMs(sensorStore)),
-                )
-                when (decision) {
+                when (reportedStartDecision(sensorStore, reportedStartMs)) {
                     // A start that cannot be right: the start from the app is the best one known.
                     DexcomG7SensorReportedStart.Decision.IGNORE -> writeWaitingSensorChange(currentStartMs)
 
@@ -713,6 +705,32 @@ class DexcomG7Plugin @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Whether the start the sensor of [store] reports replaces the one stored for it. The same rule for both slots. */
+    private fun reportedStartDecision(store: G7SensorStore, reportedStartMs: Long): DexcomG7SensorReportedStart.Decision =
+        DexcomG7SensorReportedStart.decide(
+            settled = store.isSessionStartSettled(),
+            currentStartMs = store.loadSessionStart(),
+            reportedStartMs = reportedStartMs,
+            nowMs = nowMs(),
+            maxAgeMs = DexcomG7Staging.sessionLengthMs(sensorSessionLengthMs(store)),
+        )
+
+    /**
+     * Take the insertion time the pre-soak sensor reports, once per sensor, as [adoptSensorReportedStart] does for the
+     * sensor in use. A sensor settles on the body, so its settling time counts from the moment it was applied. Counted
+     * from the tap, a sensor worn for days had to wait 12 hours more before the loop could use it.
+     *
+     * No `SENSOR_CHANGE` is written here: the pre-soak is not the loop's sensor yet. The switch writes it, at this start.
+     */
+    private fun adoptStagingReportedStart(reportedStartMs: Long) {
+        if (reportedStartDecision(stagingStore, reportedStartMs) == DexcomG7SensorReportedStart.Decision.IGNORE) return
+        val tapMs = stagingStore.loadSessionStart()
+        stagingStore.overwriteSessionStart(reportedStartMs)
+        stagingStore.markSessionStartSettled()
+        refreshStagingLifecycle()
+        aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_STAGING: start taken from the sensor from=$tapMs to=$reportedStartMs")
     }
 
     /**
@@ -1234,7 +1252,8 @@ class DexcomG7Plugin @Inject constructor(
         host.attachPlatform(stagingDriver)
         stagingDriver.addWatcher(stagingWatcher)
         stagingPresent = true
-        // The soak clock starts when the sensor is applied, not at its first reading (~30 min later).
+        // The soak clock starts here, and moves to the moment the sensor was applied as soon as the
+        // sensor reports it (see [adoptStagingReportedStart]). It never waits for the first reading.
         // MAC-owned, so re-running the start on the same sensor keeps its clock while a different
         // sensor restarts it — a PIN-only entry can no longer inherit a previous sensor's soak.
         // Read before the driver overwrites the slot's MAC in saveIdentity / connect.
@@ -1552,6 +1571,7 @@ class DexcomG7Plugin @Inject constructor(
         if (state.phase == G7WarmupState.Phase.WARMING || state.phase == G7WarmupState.Phase.READY) {
             stagingAnswered = true
         }
+        state.sensorStartEpochMs?.let { adoptStagingReportedStart(it) }
         // Leaving warm-up is a latched EVENT, never re-derived from the live phase — see
         // [DexcomG7Staging.applyWarmupPhase] for why.
         val decision = DexcomG7Staging.applyWarmupPhase(

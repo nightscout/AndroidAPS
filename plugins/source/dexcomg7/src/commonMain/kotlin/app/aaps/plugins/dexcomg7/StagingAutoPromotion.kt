@@ -60,8 +60,8 @@ object StagingAutoPromotion {
 
     /**
      * @param enabled the user's switch for the automatic promotion
-     * @param delayHours hours after the pre-soak start before the switch may happen
-     * @param startMs pre-soak start (epoch ms), 0 or less when not known
+     * @param delayHours hours on the body before the switch may happen
+     * @param startMs when the sensor was applied (epoch ms), 0 or less when not known
      * @param readings pre-soak readings as (timestamp ms, mg/dL), any order
      * @param minRecentReadings how many readings the last [RECENT_WINDOW_MS] must hold; it depends on
      *   the sensor cadence (5 min for Dexcom ONE+ / G7)

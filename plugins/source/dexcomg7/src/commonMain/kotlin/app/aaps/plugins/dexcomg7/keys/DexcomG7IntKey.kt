@@ -19,7 +19,7 @@ enum class DexcomG7IntKey(
 ) : IntPreferenceKey {
 
     /**
-     * Hours after the pre-soak start before [DexcomG7BooleanKey.AutoPromote] switches the sensor.
+     * Hours on the body before [DexcomG7BooleanKey.AutoPromote] switches the sensor.
      *
      * 12 by default, the same settling time the promote button asks for. Below 12 the switch uses
      * the "not settled" path of the button, with its own checks on recent readings.

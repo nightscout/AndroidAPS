@@ -43,7 +43,10 @@ internal object DexcomG7Staging {
     /** End-of-life window: prompt the user to start a new sensor. */
     const val END_OF_LIFE_MS = 12L * HOUR_MS
 
-    /** Minimum staging duration before promotion is allowed. */
+    /**
+     * Minimum time on the body before promotion is allowed. Counted from the start the sensor reports,
+     * so a sensor worn for days is settled at once and waits only for [STAGING_MIN_VALID_EGV] readings.
+     */
     const val STAGING_MIN_SETTLE_MS = 12L * HOUR_MS
 
     /** Minimum count of valid staging EGVs before promotion is allowed. */
@@ -51,8 +54,8 @@ internal object DexcomG7Staging {
 
     /**
      * How recent the staging sensor's last reading must be for an EARLY promotion (4 missed readings
-     * on a 5-minute sensor). The normal path already proves the sensor lives through a 12 h soak; an
-     * early promotion has no such proof, so the loop must not be handed a sensor that went silent.
+     * on a 5-minute sensor). An early promotion takes a sensor that has just been applied, so the
+     * loop must not be handed one that went silent.
      */
     const val STAGING_MAX_EGV_AGE_MS = 20L * 60L * 1000L
 
