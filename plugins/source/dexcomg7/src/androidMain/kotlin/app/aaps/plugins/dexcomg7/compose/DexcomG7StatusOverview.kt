@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
@@ -27,10 +28,10 @@ import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 /**
  * The ONE+ / G7 status screen body.
  *
- * It is the shared pump overview: a banner with the phase, the facts of the sensor that feeds the
- * loop, and the buttons to start a sensor, follow the warm-up and read the driver log. Below the
- * facts come the cards: a broken phone link with its Repair button, direct to watch, calibration,
- * end of life, and the pre-soak sensor with its
+ * It is the shared pump overview: a banner with what the sensor does now (also its warm-up), the
+ * facts of the sensor that feeds the loop, and the buttons to start a sensor, try a failed one
+ * again and read the driver log. Below the facts come the cards: a broken phone link with its
+ * Repair button, direct to watch, calibration, end of life, and the pre-soak sensor with its
  * switch button.
  *
  * No frame of its own: the plugin tab gives it the toolbar, and the status Activity wraps it in
@@ -51,6 +52,8 @@ fun DexcomG7StatusOverview(
     val current = input ?: return
     val view = remember(current, actions) { DexcomG7StatusState.build(current, viewModel.format, actions) }
     var promoteAsked by remember { mutableStateOf<Boolean?>(null) }
+
+    if (view.keepScreenOn) KeepScreenOnEffect()
 
     PumpOverviewScreen(
         state = view.overview,
@@ -78,7 +81,7 @@ fun DexcomG7StatusOverview(
                         formatTime = viewModel.format.time,
                     )
                 }
-                SensorCalibrationCard(view.calibration)
+                view.calibration?.let { SensorCalibrationCard(it) }
                 if (view.endOfLifePrompt) EndOfLifeCard(onOpenStart = actions.onOpenPresoak)
                 if (view.stagingOffered) {
                     StagingCard(

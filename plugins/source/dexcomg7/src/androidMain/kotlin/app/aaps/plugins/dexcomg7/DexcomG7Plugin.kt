@@ -1385,7 +1385,7 @@ class DexcomG7Plugin @Inject constructor(
      * durably resumes the promoted sensor), and hands the staging driver INSTANCE the production role
      * via [DexcomG7Host.promoteStagingInstance] — its live BLE link keeps feeding the loop
      * with no gap, and every other reader of [DexcomG7Host.productionDriver] (the
-     * Status/Warmup screens, the reconnect watchdog) now sees it too.
+     * status screen, the reconnect watchdog) now sees it too.
      */
     override suspend fun promoteStagingToProduction(allowEarly: Boolean): PromotionResult {
         // The screen asks isStopped first and says why. This is the check for every other caller:
@@ -1475,7 +1475,7 @@ class DexcomG7Plugin @Inject constructor(
         _stagingState.value = StagingState.ABSENT
         _stagingSettleRemainingMs.value = null
         // 5) Swap the registry: the host's production driver is now the promoted instance
-        // everywhere — the Status/Warmup screens and the reconnect watchdog read it directly, and
+        // everywhere — the status screen and the reconnect watchdog read it directly, and
         // before this swap they kept reading the retired instance for the rest of the session (the
         // "Status stuck at IDLE" and "no reconnect after a dropped link" bugs).
         // It also rebinds the promoted instance onto the production file, so it must happen BEFORE

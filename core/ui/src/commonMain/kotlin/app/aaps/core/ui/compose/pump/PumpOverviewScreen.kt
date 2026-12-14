@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aaps.core.ui.compose.AapsCard
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ActionButtons
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.statusLevelToColor
@@ -116,6 +118,22 @@ private fun CommunicationStatusCard(banner: StatusBanner?, queueStatus: Annotate
                         severity?.let { level -> stateDescription = level }
                     }
                 )
+                it.progress?.let { progress ->
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = AapsSpacing.medium)
+                    )
+                }
+                it.detail?.let { detail ->
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = fgColor,
+                        modifier = Modifier.padding(top = AapsSpacing.extraSmall)
+                    )
+                }
             }
             queueStatus?.let {
                 Text(

@@ -22,13 +22,12 @@
     <string name="dexcom_g7_status_title">G7 / ONE+ status</string>
     <string name="dexcom_g7_start_title">Start sensor</string>
     <string name="dexcom_g7_start_steps">1. Apply the sensor.\n2. Press \"Scan the applicator code\" and hold the code on the applicator in front of the camera. Do this now, do not wait for the warm-up.\n3. The app finds your sensor and connects to it. This can take up to 5 minutes.\n4. Accept the Android pairing request if it shows.\n\nWithout the camera: type the 4-digit code, press Search, select your sensor, then press Connect.\n\nWarm-up takes about 30 minutes for a new sensor.</string>
-    <string name="dexcom_g7_start_return_warmup">After Connect the warm-up screen opens. The countdown also shows on the overview and in the notification, so you do not have to stay on that screen.</string>
+    <string name="dexcom_g7_start_return_warmup">After Connect you go back to the status screen. It shows the warm-up and the time left, as the overview and the notification do, so you do not have to stay there.</string>
     <string name="dexcom_g7_pairing_code_label">4-digit code</string>
     <string name="dexcom_g7_pairing_code_hint">Type the 4-digit code from the applicator.</string>
     <string name="dexcom_g7_pairing_code_hint_or_type">Or type the 4-digit code from the applicator.</string>
     <string name="dexcom_g7_applicator_parsed" comment="%1$s=4-digit pairing code, %2$s=serial or dash. Example: Code 1234 · serial ABCD">Code %1$s · serial %2$s</string>
     <string name="dexcom_g7_applicator_serial_none">—</string>
-    <string name="dexcom_g7_warmup_title">Sensor warm-up</string>
     <string name="dexcom_g7_permissions_hint">Before pairing: allow nearby Bluetooth devices (and notifications if asked). Keep the phone near the sensor during start and warm-up.</string>
     <string name="dexcom_g7_scan_pick_hint">Every G7 / ONE+ sensor in range is listed. The 4-digit code is not sent in the Bluetooth signal, so the app cannot use it to find your sensor. Pick the one you have just applied. The code is checked when you press Connect.</string>
     <string name="dexcom_g7_scan_barcode_waiting_hint">Waiting for your scanned sensor to advertise (up to 5 minutes). It will be selected and connected automatically — you do not need to pick one from the list.</string>
@@ -80,6 +79,8 @@
     <string name="dexcom_g7_bluetooth_off">Bluetooth is off on the phone. Turn it on to read the sensor.</string>
     <string name="dexcom_g7_banner_next_reading_in" comment="%1$s=minutes with unit. Example: Sensor OK. Next reading in about 3 min">Sensor OK. Next reading in about %1$s</string>
     <string name="dexcom_g7_banner_next_reading_due">Sensor OK. The next reading is due now.</string>
+    <string name="dexcom_g7_banner_first_reading_at" comment="%1$s=time of day, %2$s=minutes with unit. Example: Warming up. First reading at about 21:28, in 12 min">Warming up. First reading at about %1$s, in %2$s</string>
+    <string name="dexcom_g7_banner_first_reading_due">The warm-up is over. The first reading is due now.</string>
     <string name="dexcom_g7_banner_no_reading_for" comment="%1$s=minutes with unit. Example: No reading for 14 min">No reading for %1$s</string>
     <string name="dexcom_g7_banner_ok_left" comment="%1$s=time left before the sensor ends, with units. Example: Sensor OK, 6 days, 4 hours left">Sensor OK, %1$s left</string>
     <string name="dexcom_g7_banner_left_next_reading_in" comment="%1$s=time left before the sensor ends, with units, %2$s=minutes with unit. Example: Sensor OK, 6 days, 4 hours left. Next reading in about 3 min">Sensor OK, %1$s left. Next reading in about %2$s</string>
@@ -118,9 +119,7 @@
     <string name="dexcom_g7_phase_ready">Active</string>
     <string name="dexcom_g7_phase_failed">Failed</string>
     <string name="dexcom_g7_phase_sensor_problem">Sensor problem</string>
-    <string name="dexcom_g7_warmup_countdown_unknown">—</string>
-    <string name="dexcom_g7_warmup_local_fallback_note">This is the app\'s own timer of about 30 minutes, because the sensor has not sent the time left yet.</string>
-    <string name="dexcom_g7_warmup_connecting_note">Connecting over Bluetooth. Keep the app open and stay close to the sensor. If your phone asks to pair, accept it. This can take up to a minute.</string>
+    <string name="dexcom_g7_warmup_connecting_note">Keep the app open and the phone close to the sensor. If your phone asks to pair, accept it. This can take up to 5 minutes.</string>
     <string name="dexcom_g7_warmup_no_loop_bg">No loop glucose yet — wait until warm-up finishes.</string>
     <string name="dexcom_g7_msg_pairing">Pairing with sensor…</string>
     <string name="dexcom_g7_msg_auth_ok">The sensor accepted the code. Starting readings…</string>
@@ -131,7 +130,6 @@
     <string name="dexcom_g7_msg_refused_pause">The sensor refused this phone. AAPS waits 15 minutes before it asks again, because refusals in a row lock the sensor. Check the pairing code and close other apps that use the sensor.</string>
     <string name="dexcom_g7_error_connection">Connection or sensor session error. Check the Bluetooth connection and try again.</string>
     <string name="dexcom_g7_status_message_generic">If the problem continues, open the driver log on this screen.</string>
-    <string name="dexcom_g7_warmup_done">Warm-up complete — source active</string>
     <string name="dexcom_g7_notif_title">Dexcom G7 / ONE+</string>
     <string name="dexcom_g7_notif_channel_name">Dexcom G7 / ONE+ status</string>
     <string name="dexcom_g7_notif_channel_desc">Ongoing sensor connection and warm-up status.</string>
@@ -147,7 +145,7 @@
     <string name="dexcom_g7_notif_reconnecting">Reconnecting…</string>
     <string name="dexcom_g7_notif_waiting_adv" comment="%1$d = whole minutes the sensor has been silent. Example: No signal from the sensor for 7 min">No signal from the sensor for %1$d min — keep the phone close</string>
     <string name="dexcom_g7_notif_stale_mac_title">Wrong sensor?</string>
-    <string name="dexcom_g7_notif_stale_mac_text">Another Dexcom G7 / ONE+ sensor is nearby but the paired one stays silent. Start the sensor again to pair the new one.</string>
+    <string name="dexcom_g7_notif_stale_mac_text">The paired sensor has been silent for a long time. If you have put on another sensor, start that one.</string>
     <string name="dexcom_g7_notif_warming_title">Sensor warming up</string>
     <string name="dexcom_g7_notif_warming_text">Keep the phone near the sensor</string>
     <string name="dexcom_g7_notif_failed_title">Warm-up interrupted</string>
@@ -198,7 +196,6 @@
     <string name="dexcom_g7_scan_empty">No sensor found yet. Press Search and keep the phone right next to the sensor.</string>
     <string name="dexcom_g7_connect_target" comment="%1$s=sensor name or Bluetooth address. Example: Selected sensor: DX02ABCD">Selected sensor: %1$s</string>
     <string name="dexcom_g7_warmup_retry">Try connecting again</string>
-    <string name="dexcom_g7_warmup_start_other">Start another sensor</string>
     <string name="dexcom_g7_staging_heading_short">Pre-soak sensor</string>
     <string name="dexcom_g7_production_no_reading">No reading received yet.</string>
     <string name="dexcom_g7_row_last_reading">Last reading</string>
@@ -262,17 +259,11 @@
     <string name="dexcom_g7_notif_watch_only_text" comment="%1$s = time of day the phone lost the sensor. Example: Since 16:05 the loop uses the readings of the watch.">Since %1$s the loop uses the readings of the watch. Keep the watch on you and near the phone.</string>
     <string name="dexcom_g7_watch_state_connected">Connected</string>
     <string name="dexcom_g7_watch_state_refused">The sensor refused the watch</string>
-    <!-- General parts of the screens: the bar, the help cards, the warm-up and the driver log -->
+    <!-- General parts of the screens: the bar, the help cards and the driver log -->
     <string name="cgm_nav_back">Back</string>
     <string name="cgm_nav_close">Close</string>
     <string name="cgm_help_expand">Show more</string>
     <string name="cgm_help_collapse">Show less</string>
-    <string name="cgm_warmup_remaining_label">remaining</string>
-    <string name="cgm_warmup_ends_at" comment="%1$s=localized time. Example: Ends at 3:45 PM">Ends at %1$s</string>
-    <string name="cgm_warmup_what_happened">What happened</string>
-    <string name="cgm_sensor_heading">Sensor</string>
-    <string name="cgm_sensor_name">Name</string>
-    <string name="cgm_sensor_address">Address</string>
     <string name="cgm_session_label">Bluetooth connection</string>
     <string name="cgm_driver_log_title">Sensor driver log</string>
     <string name="cgm_driver_log_refresh">Refresh</string>

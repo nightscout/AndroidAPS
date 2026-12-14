@@ -1,20 +1,15 @@
 package app.aaps.plugins.dexcomg7.compose
 
-import androidx.compose.runtime.Composable
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
 
 /**
- * Localized labels for ONE+ Status / Warm-up screens.
+ * Localized labels for the status screen.
  * Driver [G7WarmupState.message] codes stay English for logcat; UI maps them here.
- *
- * The [TextRef] forms are for code outside Compose (the status state builder), the Composable
- * forms for the screens. Both give the same text.
  */
 object DexcomG7UiLabels {
 
@@ -27,9 +22,6 @@ object DexcomG7UiLabels {
         G7WarmupState.Phase.READY -> DexcomG7Strings.dexcom_g7_phase_ready
         G7WarmupState.Phase.FAILED -> DexcomG7Strings.dexcom_g7_phase_failed
     }
-
-    @Composable
-    fun phaseLabel(phase: G7WarmupState.Phase): String = stringResource(phaseLabelRef(phase))
 
     /** The driver's messages of a normal round: the link closes after a reading and opens for the next. */
     private val ROUTINE_MESSAGES = setOf("egv_loop_exit", "waiting_for_next_adv", "waiting_for_adv")
@@ -73,7 +65,4 @@ object DexcomG7UiLabels {
             else -> DexcomG7Strings.dexcom_g7_status_message_generic
         }
     }
-
-    @Composable
-    fun userMessage(raw: String?): String = stringResource(userMessageRef(raw))
 }

@@ -1,8 +1,8 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.source.CgmWarmupStatus
-import app.aaps.plugins.dexcomg7.compose.DexcomG7WarmupCountdown
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
+import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -24,7 +24,7 @@ class DexcomG7WarmupMapperTest {
         assertThat(out.remainingMs).isEqualTo(1_684_000L)
         assertThat(out.endsAtEpochMs).isEqualTo(42L)
         // Nominal total supplied only for WARMING → determinate warm-up ring.
-        assertThat(out.totalMs).isEqualTo(DexcomG7WarmupCountdown.LOCAL_FALLBACK_DURATION_MS)
+        assertThat(out.totalMs).isEqualTo(G7WarmupClock.DEFAULT_WARMUP_MS)
     }
 
     @Test
@@ -57,7 +57,7 @@ class DexcomG7WarmupMapperTest {
         assertThat(out!!.phase).isEqualTo(CgmWarmupStatus.Phase.RECONNECTING)
         assertThat(out.endsAtEpochMs).isEqualTo(1_700_000_000_000L)
         // Duty-cycle reconnect during warm-up must not blank the warm-up ring.
-        assertThat(out.totalMs).isEqualTo(DexcomG7WarmupCountdown.LOCAL_FALLBACK_DURATION_MS)
+        assertThat(out.totalMs).isEqualTo(G7WarmupClock.DEFAULT_WARMUP_MS)
     }
 
     @Test

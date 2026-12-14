@@ -16,8 +16,8 @@ import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
  * Everything [DexcomG7Plugin] needs from the phone it runs on.
  *
  * The plugin keeps the sensor slots, the pre-soak rules, the promotion gates and the ingest path.
- * What needs an Android `Context` is asked here: the driver registry, how the start and warm-up
- * screens are opened, where the driver log is read from, the foreground service and the status-bar
+ * What needs an Android `Context` is asked here: the driver registry, how the start screen is
+ * opened, where the driver log is read from, the foreground service and the status-bar
  * notification. Each of those is named one by one, the same way `G7Platform` names what the driver needs, so the plugin never has to
  * know what a `Context` is and the tests can replace the host with a fake.
  *
@@ -142,7 +142,7 @@ interface DexcomG7Host {
      * sensor that feeds the loop, [START_PRESOAK] a pre-soak sensor; each locks the Start screen on
      * its own slot, so the wrong kind of sensor cannot be started by accident.
      */
-    enum class Screen { START, START_PRESOAK, WARMUP }
+    enum class Screen { START, START_PRESOAK }
 
     /** Opens [screen]. */
     fun openScreen(screen: Screen)

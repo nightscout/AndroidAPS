@@ -1,8 +1,8 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.source.CgmWarmupStatus
-import app.aaps.plugins.dexcomg7.compose.DexcomG7WarmupCountdown
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
+import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /**
  * Pure mapping of the native [G7WarmupState] onto the generic [CgmWarmupStatus] consumed by the
@@ -35,7 +35,7 @@ internal object DexcomG7WarmupMapper {
             // (a duty-cycle reconnect during warm-up must not blank the ring). Phases without any
             // deadline have no countdown total → indeterminate ring.
             totalMs = if (mappedPhase == CgmWarmupStatus.Phase.WARMING || state.endsAtEpochMs != null) {
-                DexcomG7WarmupCountdown.LOCAL_FALLBACK_DURATION_MS
+                G7WarmupClock.DEFAULT_WARMUP_MS
             } else {
                 null
             },

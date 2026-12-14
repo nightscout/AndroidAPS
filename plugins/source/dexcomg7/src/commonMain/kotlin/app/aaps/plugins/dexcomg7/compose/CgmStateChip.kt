@@ -41,22 +41,6 @@ enum class CgmUiState {
     Failed,
 }
 
-/**
- * Maps a warm-up phase to what it means for the user.
- *
- * The driver maps its phases onto [CgmWarmupPhase] first, so this one function keeps the chip and
- * the ring driver-agnostic.
- */
-fun CgmWarmupPhase.toUiState(): CgmUiState = when (this) {
-    CgmWarmupPhase.READY        -> CgmUiState.Ready
-    CgmWarmupPhase.FAILED       -> CgmUiState.Failed
-    CgmWarmupPhase.IDLE         -> CgmUiState.Waiting
-    CgmWarmupPhase.PAIRING,
-    CgmWarmupPhase.CONNECTING,
-    CgmWarmupPhase.RECONNECTING,
-    CgmWarmupPhase.WARMING      -> CgmUiState.Working
-}
-
 /** Maps a staging slot state to what it means for the user. */
 fun StagingState.toUiState(): CgmUiState = when (this) {
     StagingState.ABSENT   -> CgmUiState.Waiting

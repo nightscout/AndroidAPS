@@ -25,6 +25,7 @@ import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
 import app.aaps.plugins.dexcomg7.driver.G7SentCalibration
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
+import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /**
  * Everything the ONE+ / G7 status screen shows, read at one moment.
@@ -48,8 +49,15 @@ data class DexcomG7StatusInput(
     val nowMs: Long,
     /** What is stored about the sensor in use, or null when the screen has not read it yet. */
     val sensor: DexcomG7SensorFacts? = null,
-    /** End of the warm-up the driver works with, or null when not warming up. */
+    /**
+     * End of the warm-up, or null when not warming up. The driver keeps it between two links and drops it when the
+     * sensor is ready.
+     */
     val warmupEndsAtMs: Long? = null,
+    /** Whole minutes the driver has waited for a sign of the sensor, or null while it does not wait. */
+    val advSilenceMinutes: Long? = null,
+    /** The driver heard nothing for so long that the phone may have the address of an older sensor. */
+    val staleMacSuspected: Boolean = false,
     /** The phone's Bluetooth is switched off, so nothing the driver says about the sensor counts. */
     val bluetoothOff: Boolean = false,
     /** End of the warm-up of the pre-soak sensor, or null when it is not warming up or has not said yet. */
@@ -92,7 +100,8 @@ class DexcomG7StatusActions(
     val onOpenStart: () -> Unit,
     /** Start a pre-soak sensor (the Start screen locked on pre-soak). */
     val onOpenPresoak: () -> Unit,
-    val onOpenWarmup: () -> Unit,
+    /** Try the stored sensor again after the driver gave up. */
+    val onRetry: () -> Unit,
     val onOpenLog: () -> Unit,
 )
 
@@ -164,7 +173,8 @@ data class DexcomG7StagingCard(
  */
 data class DexcomG7StatusView(
     val overview: PumpOverviewUiState,
-    val calibration: DexcomG7CalibrationCard,
+    /** Null while no finger prick value was entered for this sensor and the sensor asks for none. */
+    val calibration: DexcomG7CalibrationCard?,
     val endOfLifePrompt: Boolean,
     val staging: DexcomG7StagingCard,
     /**
@@ -172,6 +182,11 @@ data class DexcomG7StatusView(
      * sense when there is a first one, so the pre-soak card is not shown.
      */
     val stagingOffered: Boolean,
+    /**
+     * Keep the phone's screen on: a sensor that was just started has not answered yet. That is when Android can ask
+     * to pair, and with the screen off the question is only a notification that is easy to miss.
+     */
+    val keepScreenOn: Boolean,
 )
 
 /** Turns a [DexcomG7StatusInput] into a [DexcomG7StatusView]. Pure: no clock, no driver. */
@@ -188,8 +203,8 @@ object DexcomG7StatusState {
             infoRows = productionRows(input, format),
             primaryActions = listOfNotNull(
                 ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_start_action), onClick = actions.onOpenStart),
-                ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_warmup_title), onClick = actions.onOpenWarmup)
-                    .takeIf { showsWarmupButton(input) },
+                ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_warmup_retry), onClick = actions.onRetry)
+                    .takeIf { offersRetry(input) },
             ),
             managementActions = listOf(
                 ScreenAction(label = rh.gs(DexcomG7Strings.cgm_driver_log_open), onClick = actions.onOpenLog),
@@ -203,39 +218,87 @@ object DexcomG7StatusState {
             endOfLifePrompt = input.lifecycle?.endOfLife == true && input.stagingState == StagingState.ABSENT,
             staging = stagingCard(input),
             stagingOffered = input.lifecycle != null || input.stagingState != StagingState.ABSENT,
+            keepScreenOn = !input.bluetoothOff && firstReadingWait(input) == FirstReadingWait.CONNECTING,
         )
     }
 
     /**
-     * The warm-up screen has something to show only while a sensor pairs or warms up, or after a
-     * failure (it offers "try again"). A reconnect in the middle of a warm-up changes the phase, so
-     * a warm-up end that is still in the future counts too. For a running sensor the button is hidden.
-     *
-     * After an app restart in the middle of a warm-up the driver knows neither the phase nor the end
-     * until the sensor answers again, which can take minutes. So a sensor that was started less than
-     * [WARMUP_BUTTON_WINDOW_MS] ago keeps the button too, until it is known to be ready: the phase
-     * says so, or the sensor has sent its first reading. The phase alone is not enough, because
-     * between two readings the link is closed and the phase is "reconnecting".
+     * "Try connecting again" is for a failure of the phone's own (no pairing, refused). A sensor that says itself that
+     * it has failed or ended will say so again.
      */
-    fun showsWarmupButton(input: DexcomG7StatusInput): Boolean {
-        val startedAt = input.lifecycle?.startedAtEpochMs ?: input.sensor?.startedAtMs
-        val justStarted = startedAt != null && input.nowMs - startedAt < WARMUP_BUTTON_WINDOW_MS
-        val hasReading = startedAt != null && input.newestGlucose
-            ?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 }
-            ?.let { it.timestamp >= startedAt } == true
-        // Not for a sensor that says something is wrong. It is not warming up, the warm-up screen
-        // has no clock for it, and "try connecting again" does not help a sensor that has failed
-        // or ended. A failure of the phone's own (no pairing, refused) keeps the button.
-        if (sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase) != null) return false
-        return input.phase == G7WarmupState.Phase.PAIRING ||
-            input.phase == G7WarmupState.Phase.WARMING ||
-            input.phase == G7WarmupState.Phase.FAILED ||
-            (input.warmupEndsAtMs ?: 0L) > input.nowMs ||
-            (justStarted && input.phase != G7WarmupState.Phase.READY && !hasReading)
+    private fun offersRetry(input: DexcomG7StatusInput): Boolean =
+        input.phase == G7WarmupState.Phase.FAILED &&
+            sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase) == null
+
+    /** What a sensor does before its first reading. */
+    private enum class FirstReadingWait {
+
+        /** It was just started and has not answered yet. */
+        CONNECTING,
+
+        /** It said that it warms up. The link is closed most of that time, which is normal. */
+        WARMING_UP,
+
+        /** No sign of it for more than two rounds. */
+        SILENT,
     }
 
-    /** A warm-up takes about 30 minutes. Twice that, so a slow start is still inside the window. */
-    const val WARMUP_BUTTON_WINDOW_MS = 60L * 60_000L
+    /** Null when the sensor in use has a reading, or when nothing is known about what it does. */
+    private fun firstReadingWait(input: DexcomG7StatusInput): FirstReadingWait? {
+        val warmsUp = warmsUp(input)
+        return when {
+            ownReading(input) != null    -> null
+            silentMinutes(input) != null -> FirstReadingWait.SILENT
+            warmsUp                      -> FirstReadingWait.WARMING_UP
+            justStarted(input)           -> FirstReadingWait.CONNECTING
+            else                         -> null
+        }
+    }
+
+    private fun warmsUp(input: DexcomG7StatusInput): Boolean = when (input.phase) {
+        // A state that is no warm-up, as a calibration the sensor asks for, has this phase too.
+        G7WarmupState.Phase.WARMING      ->
+            sensorState(input.driverMessage, input.sensorStateCode, input.phase)
+                .let { it == null || it.warmingUp() || it == G7CalibrationState.SensorStarted }
+
+        G7WarmupState.Phase.PAIRING,
+        G7WarmupState.Phase.CONNECTING,
+        G7WarmupState.Phase.RECONNECTING -> input.warmupEndsAtMs != null
+
+        G7WarmupState.Phase.READY,
+        G7WarmupState.Phase.IDLE,
+        G7WarmupState.Phase.FAILED       -> false
+    }
+
+    /**
+     * The phone tries to reach a sensor that was started a short time ago and has not said anything yet. Also true after
+     * an app start in the middle of a warm-up, until the sensor answers again.
+     */
+    private fun justStarted(input: DexcomG7StatusInput): Boolean {
+        val started = startedAtMs(input) ?: return false
+        val connecting = input.phase == G7WarmupState.Phase.PAIRING ||
+            input.phase == G7WarmupState.Phase.CONNECTING ||
+            input.phase == G7WarmupState.Phase.RECONNECTING
+        return connecting && input.sensorStateCode == null && input.nowMs - started < JUST_STARTED_MS
+    }
+
+    /**
+     * Whole minutes without a sign of the sensor, or null while it is not more than two rounds. Only for a sensor
+     * without a reading: later the age of the last reading says it.
+     */
+    private fun silentMinutes(input: DexcomG7StatusInput): Long? {
+        if (input.sessionUp) return null
+        // The last link is of this sensor only when the sensor has answered.
+        val sinceLink = input.sensor?.lastConnectAtMs?.takeIf { warmsUp(input) }?.let { input.nowMs - it }
+        val waited = input.advSilenceMinutes?.let { it * 60_000L }
+        return listOfNotNull(sinceLink, waited).maxOrNull()?.takeIf { it > READING_LATE_MS }?.let { it / 60_000L }
+    }
+
+    /** The longest warm-up, of a 15-day G7, takes about one hour. */
+    const val JUST_STARTED_MS = 60L * 60_000L
+
+    /** No sensor sends its first reading sooner after its start: the shortest warm-up takes just under 30 minutes. */
+    const val FIRST_READING_EARLIEST_MS = 20L * 60_000L
 
     /** The sensor sends a reading about every 5 minutes, then the link closes until the next one. */
     const val READING_INTERVAL_MS = 5L * 60_000L
@@ -257,12 +320,22 @@ object DexcomG7StatusState {
      */
     private const val G7_ONLY_DAYS = 15
 
-    /** The newest reading when it is from a G7 or ONE+. The newest value in the database can come from another sensor. */
-    private fun g7Reading(input: DexcomG7StatusInput): GV? =
-        input.newestGlucose?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 }
+    private fun startedAtMs(input: DexcomG7StatusInput): Long? =
+        input.sensor?.startedAtMs ?: input.lifecycle?.startedAtEpochMs
+
+    /**
+     * The newest reading when it is of the sensor in use. The newest value in the database can come from another kind of
+     * sensor, and after a sensor change it is still the last one of the sensor before. That one goes on sending after the
+     * new one was put on, so a reading newer than the start is not enough: a sensor that warms up has no reading at all.
+     */
+    private fun ownReading(input: DexcomG7StatusInput): GV? {
+        if (warmsUp(input)) return null
+        val earliest = startedAtMs(input)?.let { it + FIRST_READING_EARLIEST_MS }
+        return input.newestGlucose?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 && (earliest == null || it.timestamp >= earliest) }
+    }
 
     private fun readingAgeMs(input: DexcomG7StatusInput): Long? =
-        g7Reading(input)?.let { (input.nowMs - it.timestamp).coerceAtLeast(0L) }
+        ownReading(input)?.let { (input.nowMs - it.timestamp).coerceAtLeast(0L) }
 
     private fun isLinkPhase(phase: G7WarmupState.Phase): Boolean =
         phase == G7WarmupState.Phase.READY ||
@@ -276,7 +349,9 @@ object DexcomG7StatusState {
      * time, between two readings, and "Reconnecting" is then the normal state. Green while readings
      * come on time, orange when two are missed, red only when the driver gave up.
      *
-     * @param readingAgeMs age of this driver's newest reading, or null when there is none.
+     * Not asked before the first reading of a new sensor, see `FirstReadingWait`.
+     *
+     * @param readingAgeMs age of the newest reading of the sensor in use, or null when there is none.
      */
     fun bannerLevel(phase: G7WarmupState.Phase, sessionUp: Boolean, readingAgeMs: Long?): StatusLevel = when {
         phase == G7WarmupState.Phase.FAILED                                     -> StatusLevel.CRITICAL
@@ -313,10 +388,15 @@ object DexcomG7StatusState {
             return StatusBanner(text = rh.gs(DexcomG7Strings.dexcom_g7_bluetooth_off), level = StatusLevel.WARNING)
         }
         val sensorProblem = sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase)
+        if (sensorProblem == null) firstReadingWait(input)?.let { return firstReadingBanner(it, input, format) }
         val text = when {
             // What the sensor itself says is wrong, before the name of the phase: a failed sensor
             // must not read as "Warming up" or as a bare "Failed".
             sensorProblem != null                         -> rh.gs(sensorProblem)
+            // Not a warm-up here, so the state says what it is, as a calibration the sensor asks for.
+            input.phase == G7WarmupState.Phase.WARMING     ->
+                rh.gs(sensorStateRef(input.driverMessage, input.sensorStateCode, input.phase) ?: DexcomG7UiLabels.phaseLabelRef(input.phase))
+
             age == null || !isLinkPhase(input.phase)       -> rh.gs(DexcomG7UiLabels.phaseLabelRef(input.phase))
             age > READING_LATE_MS     -> rh.gs(DexcomG7Strings.dexcom_g7_banner_no_reading_for, minutesText(rh, age))
             // Readings come on time, but the sensor is in its last hours: that is what matters now.
@@ -342,6 +422,49 @@ object DexcomG7StatusState {
                 inGrace && level == StatusLevel.NORMAL     -> StatusLevel.WARNING
                 else                                       -> level
             },
+            detail = otherSensorHint(input, rh).takeIf { sensorProblem == null && age != null && age > READING_LATE_MS },
+        )
+    }
+
+    /** A hint only: the driver suspects it after a long silence, and cannot know it. */
+    private fun otherSensorHint(input: DexcomG7StatusInput, rh: TextResolver): String? =
+        if (input.staleMacSuspected) rh.gs(DexcomG7Strings.dexcom_g7_notif_stale_mac_text) else null
+
+    /** The banner until the sensor in use has sent its first reading. Orange only when the sensor is silent. */
+    private fun firstReadingBanner(wait: FirstReadingWait, input: DexcomG7StatusInput, format: DexcomG7StatusFormat): StatusBanner {
+        val rh = format.rh
+        return when (wait) {
+            FirstReadingWait.CONNECTING -> StatusBanner(
+                text = rh.gs(
+                    if (input.phase == G7WarmupState.Phase.PAIRING) DexcomG7Strings.dexcom_g7_msg_pairing
+                    else DexcomG7Strings.dexcom_g7_notif_connecting
+                ),
+                detail = rh.gs(DexcomG7Strings.dexcom_g7_warmup_connecting_note),
+            )
+
+            FirstReadingWait.SILENT     -> StatusBanner(
+                text = rh.gs(DexcomG7Strings.dexcom_g7_notif_waiting_adv, (silentMinutes(input) ?: 0L).toInt()),
+                level = StatusLevel.WARNING,
+                detail = otherSensorHint(input, rh),
+            )
+
+            FirstReadingWait.WARMING_UP -> warmupBanner(input, format)
+        }
+    }
+
+    private fun warmupBanner(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): StatusBanner {
+        val rh = format.rh
+        val noGlucose = rh.gs(DexcomG7Strings.dexcom_g7_warmup_no_loop_bg)
+        val end = input.warmupEndsAtMs
+            ?: return StatusBanner(text = rh.gs(DexcomG7UiLabels.phaseLabelRef(G7WarmupState.Phase.WARMING)), detail = noGlucose)
+        val left = end - input.nowMs
+        // The sensor says that it is ready in its next round, up to five minutes later.
+        if (left <= 0L) return StatusBanner(text = rh.gs(DexcomG7Strings.dexcom_g7_banner_first_reading_due))
+        val total = startedAtMs(input)?.let { end - it }?.takeIf { it >= left } ?: G7WarmupClock.DEFAULT_WARMUP_MS
+        return StatusBanner(
+            text = rh.gs(DexcomG7Strings.dexcom_g7_banner_first_reading_at, format.time(end), minutesText(rh, left, roundUp = true)),
+            detail = noGlucose,
+            progress = (1f - left.toFloat() / total).coerceIn(0f, 1f),
         )
     }
 
@@ -357,10 +480,13 @@ object DexcomG7StatusState {
 
     private fun productionRows(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): List<PumpInfoRow> {
         val rh = format.rh
-        // Only this driver's own readings: labelling someone else's reading as this sensor's would be a lie.
-        val own = g7Reading(input)
+        // Only readings of this sensor: labelling another one's reading as this sensor's would be a lie.
+        val own = ownReading(input)
         val age = readingAgeMs(input)
         val onTime = age != null && age <= READING_LATE_MS
+        val firstReadingWait = firstReadingWait(input)
+        // The link is closed most of the time, with readings and in a warm-up.
+        val betweenRounds = onTime || firstReadingWait == FirstReadingWait.WARMING_UP
         val rows = mutableListOf(
             PumpInfoRow(
                 label = rh.gs(DexcomG7Strings.dexcom_g7_row_last_reading),
@@ -392,30 +518,34 @@ object DexcomG7StatusState {
                     when {
                         input.bluetoothOff -> DexcomG7Strings.dexcom_g7_session_bluetooth_off
                         input.sessionUp    -> DexcomG7Strings.dexcom_g7_session_up
-                        onTime             -> DexcomG7Strings.dexcom_g7_session_between_readings
+                        betweenRounds      -> DexcomG7Strings.dexcom_g7_session_between_readings
                         else               -> DexcomG7Strings.dexcom_g7_session_down
                     }
                 ),
                 level = when {
                     input.bluetoothOff -> StatusLevel.WARNING
                     input.sessionUp    -> StatusLevel.NORMAL
-                    onTime             -> StatusLevel.UNSPECIFIED
+                    betweenRounds      -> StatusLevel.UNSPECIFIED
+                    // The first link of a new sensor can take five minutes: nothing is wrong yet.
+                    firstReadingWait == FirstReadingWait.CONNECTING -> StatusLevel.UNSPECIFIED
                     else               -> StatusLevel.WARNING
                 },
             ),
         )
-        input.sensor?.lastConnectAtMs?.let { at ->
+        // Until a new sensor has answered, the last connection was one of the sensor before it.
+        input.sensor?.lastConnectAtMs?.takeIf { firstReadingWait != FirstReadingWait.CONNECTING }?.let { at ->
             rows += PumpInfoRow(
                 label = rh.gs(DexcomG7Strings.dexcom_g7_row_last_connection),
                 value = agoText(rh, (input.nowMs - at).coerceAtLeast(0L)),
             )
         }
         rows += sensorRows(input, format)
-        input.lifecycle?.ageMs?.let { age ->
+        // From the start and the clock: the age in the lifecycle is renewed only with a reading.
+        startedAtMs(input)?.let { started ->
             rows += PumpInfoRow(
                 label = rh.gs(DexcomG7Strings.dexcom_g7_row_sensor_age),
-                value = format.age(age),
-                level = if (input.lifecycle.endOfLife) StatusLevel.WARNING else StatusLevel.UNSPECIFIED,
+                value = format.age((input.nowMs - started).coerceAtLeast(0L)),
+                level = if (input.lifecycle?.endOfLife == true) StatusLevel.WARNING else StatusLevel.UNSPECIFIED,
             )
         }
         input.sensor?.serial?.takeIf { it.isNotBlank() }?.let { serial ->
@@ -425,24 +555,29 @@ object DexcomG7StatusState {
             rows += PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_pairing_code), value = code)
         }
         // The sensor's own state when the driver line holds one, else the last driver message.
-        // No row at all when the driver has said nothing, or only that a normal round goes on.
+        // No row at all when the driver has said nothing, or only that a normal round goes on, and
+        // none for a warm-up: the banner says it.
         val sensorState = sensorStateRef(input.driverMessage, input.sensorStateCode, input.phase)
-        if (sensorState != null) {
-            rows += PumpInfoRow(
-                label = rh.gs(DexcomG7Strings.dexcom_g7_row_sensor_state),
-                value = rh.gs(sensorState),
-                level = sensorStateLevel(input.driverMessage, input.sensorStateCode, input.phase),
-            )
-        } else if (!input.driverMessage.isNullOrBlank() && !DexcomG7UiLabels.isRoutineMessage(input.driverMessage)) {
-            rows += PumpInfoRow(
-                label = rh.gs(DexcomG7Strings.dexcom_g7_row_message),
-                value = rh.gs(DexcomG7UiLabels.userMessageRef(input.driverMessage)),
-            )
+        when {
+            sensorState == DexcomG7Strings.dexcom_g7_sensor_state_warming -> Unit
+
+            sensorState != null                                           ->
+                rows += PumpInfoRow(
+                    label = rh.gs(DexcomG7Strings.dexcom_g7_row_sensor_state),
+                    value = rh.gs(sensorState),
+                    level = sensorStateLevel(input.driverMessage, input.sensorStateCode, input.phase),
+                )
+
+            !input.driverMessage.isNullOrBlank() && !DexcomG7UiLabels.isRoutineMessage(input.driverMessage) ->
+                rows += PumpInfoRow(
+                    label = rh.gs(DexcomG7Strings.dexcom_g7_row_message),
+                    value = rh.gs(DexcomG7UiLabels.userMessageRef(input.driverMessage)),
+                )
         }
         return rows
     }
 
-    /** Name, start, warm-up end, end and grace end of the sensor in use. */
+    /** Name, start, end and grace end of the sensor in use. The end of the warm-up is in the banner. */
     private fun sensorRows(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): List<PumpInfoRow> {
         val rh = format.rh
         val sensor = input.sensor ?: return emptyList()
@@ -460,11 +595,6 @@ object DexcomG7StatusState {
         }
         sensor.startedAtMs?.let { start ->
             rows += PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_started), value = format.dateTime(start))
-        }
-        if (input.phase == G7WarmupState.Phase.WARMING) {
-            input.warmupEndsAtMs?.let { end ->
-                rows += PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_warmup_ends), value = format.time(end))
-            }
         }
         val nominalEnd = nominalEndMs(input)
         val sessionEnd = sessionEndMs(input)
@@ -599,9 +729,13 @@ object DexcomG7StatusState {
      *
      * The last value that was written stays on the card with its time, also while a newer one waits
      * or was dropped: it is the calibration the sensor works with.
+     *
+     * A G7 needs no calibration, so there is no card before a value was entered or the sensor asks.
      */
-    private fun calibrationCard(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): DexcomG7CalibrationCard {
+    private fun calibrationCard(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): DexcomG7CalibrationCard? {
         val outcome = input.calibrationOutcome
+        val request = calibrationRequest(input.driverMessage)
+        if (outcome == null && request == null && !input.calibrationWaiting && input.sentCalibration == null) return null
         val detail = when (outcome) {
             is G7CalibrationOutcome.Accepted -> outcome.detail
             is G7CalibrationOutcome.Refused  -> outcome.detail
@@ -612,7 +746,7 @@ object DexcomG7StatusState {
             ?.takeIf { !input.calibrationWaiting }
             ?.let { DexcomG7CalibrationText.notSentReason(it.reason) }
         return DexcomG7CalibrationCard(
-            request = calibrationRequest(input.driverMessage),
+            request = request,
             outcome = DexcomG7CalibrationText.status(
                 outcome = outcome,
                 waiting = input.calibrationWaiting,

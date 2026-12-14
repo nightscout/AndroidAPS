@@ -11,7 +11,6 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.plugins.dexcomg7.activities.DexcomG7StartActivity
-import app.aaps.plugins.dexcomg7.activities.DexcomG7WarmupActivity
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
@@ -38,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * [DexcomG7Host] on Android: the driver registry, the start and warm-up screens, the driver
+ * [DexcomG7Host] on Android: the driver registry, the start screen, the driver
  * lines of `AndroidAPS.log`, the `connectedDevice` foreground service and the status-bar warm-up
  * notification.
  */
@@ -148,7 +147,6 @@ class DexcomG7AndroidHost(
         DexcomG7Host.Screen.START_PRESOAK -> appContext.startActivity(
             DexcomG7StartActivity.intent(appContext, SensorSlot.STAGING).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        DexcomG7Host.Screen.WARMUP        -> open(DexcomG7WarmupActivity::class.java)
     }
 
     /** The ONE+ lines of `AndroidAPS.log`, as the driver log Activity reads them. */
@@ -166,12 +164,6 @@ class DexcomG7AndroidHost(
         appContext.startActivity(
             Intent.createChooser(send, appContext.getString(R.string.cgm_driver_log_share))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
-
-    private fun open(screen: Class<*>) {
-        context.startActivity(
-            Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
 }

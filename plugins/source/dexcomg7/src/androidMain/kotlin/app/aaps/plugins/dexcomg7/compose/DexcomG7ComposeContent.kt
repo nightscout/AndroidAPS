@@ -98,7 +98,7 @@ internal class DexcomG7ComposeContent(
                             DexcomG7StatusActions(
                                 onOpenStart = { viewModel.host.openScreen(DexcomG7Host.Screen.START) },
                                 onOpenPresoak = { viewModel.host.openScreen(DexcomG7Host.Screen.START_PRESOAK) },
-                                onOpenWarmup = { viewModel.host.openScreen(DexcomG7Host.Screen.WARMUP) },
+                                onRetry = viewModel::retryConnect,
                                 onOpenLog = { showLog = true },
                             )
                         }

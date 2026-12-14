@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
+import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
 import app.aaps.plugins.dexcomg7.driver.G7SentCalibration
@@ -18,6 +19,7 @@ import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -50,7 +52,7 @@ class DexcomG7StatusStateTest {
     private val actions = DexcomG7StatusActions(
         onOpenStart = { opened = "start" },
         onOpenPresoak = { opened = "presoak" },
-        onOpenWarmup = { opened = "warmup" },
+        onRetry = { opened = "retry" },
         onOpenLog = { opened = "log" },
     )
 
@@ -67,6 +69,8 @@ class DexcomG7StatusStateTest {
         driverMessage: String? = null,
         sensor: DexcomG7SensorFacts? = null,
         warmupEndsAtMs: Long? = null,
+        advSilenceMinutes: Long? = null,
+        staleMacSuspected: Boolean = false,
         stagingWarmupEndsAtMs: Long? = null,
         stagingConnecting: Boolean = false,
         sensorStateCode: Int? = null,
@@ -85,6 +89,8 @@ class DexcomG7StatusStateTest {
         nowMs = NOW,
         sensor = sensor,
         warmupEndsAtMs = warmupEndsAtMs,
+        advSilenceMinutes = advSilenceMinutes,
+        staleMacSuspected = staleMacSuspected,
         stagingWarmupEndsAtMs = stagingWarmupEndsAtMs,
         stagingConnecting = stagingConnecting,
         sensorStateCode = sensorStateCode,
@@ -122,6 +128,12 @@ class DexcomG7StatusStateTest {
     private fun rows(input: DexcomG7StatusInput): List<PumpInfoRow> =
         DexcomG7StatusState.build(input, format, actions).overview.infoRows.map { it as PumpInfoRow }
 
+    private fun banner(input: DexcomG7StatusInput): StatusBanner? =
+        DexcomG7StatusState.build(input, format, actions).overview.statusBanner
+
+    private fun buttons(input: DexcomG7StatusInput): List<String> =
+        DexcomG7StatusState.build(input, format, actions).overview.primaryActions.map { it.label }
+
     @Test
     fun bannerFollowsTheAgeOfTheLastReading() {
         val onTime = 4 * MINUTE
@@ -139,10 +151,130 @@ class DexcomG7StatusStateTest {
         assertEquals(StatusLevel.UNSPECIFIED, DexcomG7StatusState.bannerLevel(G7WarmupState.Phase.IDLE, sessionUp = false, readingAgeMs = null))
     }
 
+    /** A sensor that started 18 minutes ago, with 12 minutes of its warm-up left. */
+    private fun warmup(phase: G7WarmupState.Phase, lastLinkMinutesAgo: Long = 4) = input(
+        phase = phase,
+        sessionUp = phase == G7WarmupState.Phase.WARMING,
+        sensor = facts(startedAtMs = NOW - 18 * MINUTE, lastConnectAtMs = NOW - lastLinkMinutesAgo * MINUTE),
+        warmupEndsAtMs = NOW + 12 * MINUTE,
+        // The sensor before this one went on sending after this one was put on.
+        newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 8 * MINUTE),
+    )
+
+    /** The link is closed for most of the warm-up. The banner says the same with and without it. */
     @Test
-    fun bannerShowsThePhase() {
-        val view = DexcomG7StatusState.build(input(phase = G7WarmupState.Phase.WARMING), format, actions)
-        assertEquals("dexcom_g7_phase_warming", view.overview.statusBanner?.text)
+    fun bannerCountsDownTheWarmupAlsoBetweenTwoLinks() {
+        for (phase in listOf(G7WarmupState.Phase.WARMING, G7WarmupState.Phase.RECONNECTING, G7WarmupState.Phase.CONNECTING, G7WarmupState.Phase.PAIRING)) {
+            val banner = banner(warmup(phase))
+            assertEquals("dexcom_g7_banner_first_reading_at(t${NOW + 12 * MINUTE}|format_mins(12))", banner?.text, phase.name)
+            assertEquals("dexcom_g7_warmup_no_loop_bg", banner?.detail, phase.name)
+            assertEquals(StatusLevel.UNSPECIFIED, banner?.level, phase.name)
+            assertEquals(0.6f, banner?.progress ?: 0f, 0.001f, phase.name)
+        }
+    }
+
+    @Test
+    fun aClosedLinkInTheWarmupIsNotAWarning() {
+        val rows = rows(warmup(G7WarmupState.Phase.RECONNECTING))
+        val session = rows.single { it.label == "cgm_session_label" }
+        assertEquals("dexcom_g7_session_between_readings", session.value)
+        assertEquals(StatusLevel.UNSPECIFIED, session.level)
+        // Not the reading of the sensor before.
+        assertEquals("dexcom_g7_production_no_reading", rows.first().value)
+    }
+
+    @Test
+    fun afterTheWarmupTheBannerWaitsForTheFirstReading() {
+        val over = banner(warmup(G7WarmupState.Phase.RECONNECTING).copy(warmupEndsAtMs = NOW - MINUTE))
+        assertEquals("dexcom_g7_banner_first_reading_due", over?.text)
+        assertEquals(StatusLevel.UNSPECIFIED, over?.level)
+        assertNull(over?.progress)
+    }
+
+    /** The driver always knows the end. Without it the banner names the phase and invents no time. */
+    @Test
+    fun aWarmupWithoutAnEndHasNoTimeInTheBanner() {
+        val banner = banner(input(phase = G7WarmupState.Phase.WARMING))
+        assertEquals("dexcom_g7_phase_warming", banner?.text)
+        assertNull(banner?.progress)
+    }
+
+    @Test
+    fun aSensorThatIsSilentInTheWarmupIsAWarning() {
+        // Two rounds without a link can happen. More than that is a problem.
+        assertEquals(StatusLevel.UNSPECIFIED, banner(warmup(G7WarmupState.Phase.RECONNECTING, lastLinkMinutesAgo = 11))?.level)
+        val silent = warmup(G7WarmupState.Phase.RECONNECTING, lastLinkMinutesAgo = 12)
+        assertEquals("dexcom_g7_notif_waiting_adv(12)", banner(silent)?.text)
+        assertEquals(StatusLevel.WARNING, banner(silent)?.level)
+        assertNull(banner(silent)?.detail)
+        assertEquals(StatusLevel.WARNING, rows(silent).single { it.label == "cgm_session_label" }.level)
+        // Only a hint: the driver heard nothing for long, and cannot know why.
+        assertEquals("dexcom_g7_notif_stale_mac_text", banner(silent.copy(staleMacSuspected = true))?.detail)
+    }
+
+    private fun justStarted(phase: G7WarmupState.Phase = G7WarmupState.Phase.CONNECTING) = input(
+        phase = phase,
+        sessionUp = false,
+        sensor = facts(startedAtMs = NOW - MINUTE, sessionLengthMs = null, lastConnectAtMs = NOW - 2 * MINUTE),
+        newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = 6 * MINUTE),
+    )
+
+    /** It used to say "Sensor OK" here: the last reading of the old sensor was still fresh. */
+    @Test
+    fun aSensorThatHasNotAnsweredYetSaysWhatToDo() {
+        val connecting = banner(justStarted())
+        assertEquals("dexcom_g7_notif_connecting", connecting?.text)
+        assertEquals("dexcom_g7_warmup_connecting_note", connecting?.detail)
+        assertEquals(StatusLevel.UNSPECIFIED, connecting?.level)
+        assertEquals("dexcom_g7_notif_connecting", banner(justStarted(G7WarmupState.Phase.RECONNECTING))?.text)
+        assertEquals("dexcom_g7_msg_pairing", banner(justStarted(G7WarmupState.Phase.PAIRING))?.text)
+        val session = rows(justStarted()).single { it.label == "cgm_session_label" }
+        assertEquals("dexcom_g7_session_down", session.value)
+        assertEquals(StatusLevel.UNSPECIFIED, session.level)
+        // That connection was one of the sensor before.
+        assertTrue(rows(justStarted()).none { it.label == "dexcom_g7_row_last_connection" })
+        assertTrue(rows(warmup(G7WarmupState.Phase.WARMING)).any { it.label == "dexcom_g7_row_last_connection" })
+        assertEquals("dexcom_g7_notif_waiting_adv(12)", banner(justStarted(G7WarmupState.Phase.RECONNECTING).copy(advSilenceMinutes = 12))?.text)
+    }
+
+    /** An app start in the warm-up: the start is known, the end is not until the sensor answers. */
+    @Test
+    fun aReadingTooSoonAfterTheStartIsOfTheSensorBefore() {
+        fun lastReading(minutesAfterStart: Long) = rows(
+            input(
+                phase = G7WarmupState.Phase.RECONNECTING,
+                sensor = facts(startedAtMs = NOW - 40 * MINUTE),
+                newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs = (40 - minutesAfterStart) * MINUTE),
+            )
+        ).first().value
+        assertEquals("dexcom_g7_production_no_reading", lastReading(minutesAfterStart = 10))
+        assertNotEquals("dexcom_g7_production_no_reading", lastReading(minutesAfterStart = 27))
+    }
+
+    /** Android can ask to pair only until the sensor has answered. A running sensor must not hold the screen on. */
+    @Test
+    fun theScreenStaysOnOnlyUntilANewSensorHasAnswered() {
+        fun staysOn(input: DexcomG7StatusInput) = DexcomG7StatusState.build(input, format, actions).keepScreenOn
+        assertTrue(staysOn(justStarted()))
+        assertTrue(staysOn(justStarted(G7WarmupState.Phase.PAIRING)))
+        assertFalse(staysOn(justStarted().copy(bluetoothOff = true)))
+        assertFalse(staysOn(justStarted().copy(sensorStateCode = 0x02)))
+        assertFalse(staysOn(justStarted(G7WarmupState.Phase.RECONNECTING).copy(advSilenceMinutes = 12)))
+        assertFalse(staysOn(justStarted(G7WarmupState.Phase.FAILED)))
+        assertFalse(staysOn(warmup(G7WarmupState.Phase.RECONNECTING)))
+        // Started long ago, and between two readings.
+        assertFalse(staysOn(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = facts())))
+        assertFalse(staysOn(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = facts(), newestGlucose = reading(SourceSensor.DEXCOM_G7))))
+    }
+
+    /** These two have the phase of a warm-up, but they are none. */
+    @Test
+    fun aStateThatIsNoWarmupIsNamedInTheBanner() {
+        val stopped = input(phase = G7WarmupState.Phase.WARMING, driverMessage = "Stopped", sensorStateCode = 0x01)
+        assertEquals("dexcom_g7_sensor_state_stopped", banner(stopped)?.text)
+        assertEquals(StatusLevel.WARNING, banner(stopped)?.level)
+        val calibrationSent = input(phase = G7WarmupState.Phase.WARMING, driverMessage = "CalibrationSent", sensorStateCode = 0xC3)
+        assertEquals("dexcom_g7_calibration_state_sent", banner(calibrationSent)?.text)
     }
 
     @Test
@@ -172,6 +304,13 @@ class DexcomG7StatusStateTest {
         )
         assertEquals("dexcom_g7_banner_no_reading_for(format_mins(14))", view.overview.statusBanner?.text)
         assertEquals(StatusLevel.WARNING, view.overview.statusBanner?.level)
+        assertNull(view.overview.statusBanner?.detail)
+
+        fun hint(ageMs: Long) =
+            banner(input(phase = G7WarmupState.Phase.RECONNECTING, newestGlucose = reading(SourceSensor.DEXCOM_G7, ageMs), staleMacSuspected = true))?.detail
+        assertEquals("dexcom_g7_notif_stale_mac_text", hint(14 * MINUTE))
+        // With readings on time there is nothing to hint at.
+        assertNull(hint(4 * MINUTE))
     }
 
     @Test
@@ -252,12 +391,11 @@ class DexcomG7StatusStateTest {
         assertEquals(StatusLevel.WARNING, end.level)
     }
 
+    /** The banner says it, so no row says it again. */
     @Test
-    fun warmupEndIsShownOnlyWhileWarmingUp() {
-        val warming = rows(input(phase = G7WarmupState.Phase.WARMING, sensor = facts(), warmupEndsAtMs = NOW + 20 * MINUTE))
-        assertEquals("t${NOW + 20 * MINUTE}", warming.single { it.label == "dexcom_g7_row_warmup_ends" }.value)
-        val ready = rows(input(sensor = facts(), warmupEndsAtMs = NOW + 20 * MINUTE))
-        assertTrue(ready.none { it.label == "dexcom_g7_row_warmup_ends" })
+    fun theWarmupHasNoRowOfItsOwn() {
+        val warming = rows(warmup(G7WarmupState.Phase.WARMING).copy(driverMessage = "WarmingUp", sensorStateCode = 0x02))
+        assertTrue(warming.none { it.label in listOf("dexcom_g7_row_sensor_state", "dexcom_g7_row_message", "dexcom_g7_row_warmup_ends") })
     }
 
     @Test
@@ -289,11 +427,10 @@ class DexcomG7StatusStateTest {
         val banner = DexcomG7StatusState.build(failedSensor, format, actions).overview.statusBanner
         assertEquals("dexcom_g7_sensor_state_failed_code(25)", banner?.text)
         assertEquals(StatusLevel.CRITICAL, banner?.level)
-        // "Try connecting again" on the warm-up screen does not help a sensor that has failed.
-        assertEquals(false, DexcomG7StatusState.showsWarmupButton(failedSensor))
-        // A failure of the phone's own keeps the way to that button.
+        // "Try connecting again" does not help a sensor that has failed. It is for a failure of the phone's own.
+        assertEquals(listOf("dexcom_g7_start_action"), buttons(failedSensor))
         val refused = input(phase = G7WarmupState.Phase.FAILED, driverMessage = "G7_AUTH: refused")
-        assertEquals(true, DexcomG7StatusState.showsWarmupButton(refused))
+        assertEquals(listOf("dexcom_g7_start_action", "dexcom_g7_warmup_retry"), buttons(refused))
     }
 
     /** A state without a name has the phase of a warm-up, but it must not read as one. */
@@ -305,11 +442,9 @@ class DexcomG7StatusStateTest {
         assertEquals(StatusLevel.WARNING, row.level)
         val view = DexcomG7StatusState.build(unknown, format, actions)
         assertEquals("dexcom_g7_sensor_state_unknown_code(31)", view.overview.statusBanner?.text)
-        assertEquals(false, DexcomG7StatusState.showsWarmupButton(unknown))
-        // A real warm-up keeps its banner and its button.
+        // A real warm-up keeps its banner.
         val warming = input(phase = G7WarmupState.Phase.WARMING, driverMessage = "WarmingUp", sensorStateCode = 0x02)
-        assertEquals("dexcom_g7_phase_warming", DexcomG7StatusState.build(warming, format, actions).overview.statusBanner?.text)
-        assertEquals(true, DexcomG7StatusState.showsWarmupButton(warming))
+        assertEquals("dexcom_g7_phase_warming", banner(warming)?.text)
     }
 
     /** The link is closed most of the time. The screen must not say "Sensor OK" in between. */
@@ -415,6 +550,9 @@ class DexcomG7StatusStateTest {
         assertEquals(StatusLevel.UNSPECIFIED, young.level)
         val old = rows(input(lifecycle = lifecycle(endOfLife = true))).single { it.label == "dexcom_g7_row_sensor_age" }
         assertEquals(StatusLevel.WARNING, old.level)
+        // The age in the lifecycle is renewed only with a reading, so it stood still in a warm-up.
+        val stale = rows(input(lifecycle = lifecycle().copy(ageMs = HOUR))).single { it.label == "dexcom_g7_row_sensor_age" }
+        assertEquals("5 h", stale.value)
     }
 
     @Test
@@ -445,47 +583,23 @@ class DexcomG7StatusStateTest {
     }
 
     @Test
-    fun buttonsOpenStartWarmupAndLog() {
-        val overview = DexcomG7StatusState.build(input(phase = G7WarmupState.Phase.WARMING), format, actions).overview
-        assertEquals(listOf("dexcom_g7_start_action", "dexcom_g7_warmup_title"), overview.primaryActions.map { it.label })
+    fun buttonsStartRetryAndOpenTheLog() {
+        val overview = DexcomG7StatusState.build(input(phase = G7WarmupState.Phase.FAILED), format, actions).overview
+        assertEquals(listOf("dexcom_g7_start_action", "dexcom_g7_warmup_retry"), overview.primaryActions.map { it.label })
         assertEquals(listOf("cgm_driver_log_open"), overview.managementActions.map { it.label })
         overview.primaryActions[0].onClick()
         assertEquals("start", opened)
         overview.primaryActions[1].onClick()
-        assertEquals("warmup", opened)
+        assertEquals("retry", opened)
         overview.managementActions[0].onClick()
         assertEquals("log", opened)
     }
 
     @Test
-    fun warmupButtonOnlyWhileThereIsAWarmupToShow() {
-        fun labels(input: DexcomG7StatusInput) =
-            DexcomG7StatusState.build(input, format, actions).overview.primaryActions.map { it.label }
-
-        val hidden = listOf("dexcom_g7_start_action")
-        val shown = listOf("dexcom_g7_start_action", "dexcom_g7_warmup_title")
-        // A running sensor, with or without a link, and a sensor that is not connected at all.
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.READY)))
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.RECONNECTING)))
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.IDLE)))
-        assertEquals(shown, labels(input(phase = G7WarmupState.Phase.PAIRING)))
-        assertEquals(shown, labels(input(phase = G7WarmupState.Phase.FAILED)))
-        // A reconnect in the middle of a warm-up keeps the button.
-        assertEquals(shown, labels(input(phase = G7WarmupState.Phase.RECONNECTING, warmupEndsAtMs = NOW + MINUTE)))
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.RECONNECTING, warmupEndsAtMs = NOW - MINUTE)))
-        // After an app restart in a warm-up the driver knows nothing yet: a sensor started a short
-        // time ago keeps the button, a day-old one does not, and neither does a ready one.
-        val justStarted = facts(startedAtMs = NOW - 20 * MINUTE)
-        assertEquals(shown, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = justStarted)))
-        assertEquals(shown, labels(input(phase = G7WarmupState.Phase.IDLE, sensor = justStarted)))
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.READY, sensor = justStarted)))
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = facts())))
-        // The first reading ends it: between two readings the phase is "reconnecting", not "ready".
-        val firstReading = reading(SourceSensor.DEXCOM_G7, ageMs = MINUTE)
-        assertEquals(hidden, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = justStarted, newestGlucose = firstReading)))
-        // A reading of the sensor before this one does not count.
-        val oldReading = reading(SourceSensor.DEXCOM_G7, ageMs = 40 * MINUTE)
-        assertEquals(shown, labels(input(phase = G7WarmupState.Phase.RECONNECTING, sensor = justStarted, newestGlucose = oldReading)))
+    fun retryIsOfferedOnlyAfterTheDriverGaveUp() {
+        for (phase in G7WarmupState.Phase.entries.filter { it != G7WarmupState.Phase.FAILED }) {
+            assertEquals(listOf("dexcom_g7_start_action"), buttons(input(phase = phase)), phase.name)
+        }
     }
 
     @Test
@@ -513,7 +627,17 @@ class DexcomG7StatusStateTest {
             input(calibrationOutcome = outcome, sentCalibration = sent, calibrationWaiting = waiting),
             format,
             actions,
-        ).calibration
+        ).calibration!!
+
+    /** A G7 needs no calibration, so a card that says "none yet" told nothing. */
+    @Test
+    fun noCalibrationCardBeforeThereIsSomethingToSay() {
+        assertNull(DexcomG7StatusState.build(input(), format, actions).calibration)
+        // A value on its way, and a sensor that asks for one, do have the card.
+        assertEquals(DexcomG7Strings.dexcom_g7_calibration_waiting, calibrationCard(null, sent = null, waiting = true).outcome)
+        val asks = DexcomG7StatusState.build(input(driverMessage = "NeedsFirstCalibration"), format, actions).calibration
+        assertEquals(DexcomG7Strings.dexcom_g7_calibration_state_needs_first, asks?.request)
+    }
 
     @Test
     fun acceptedCalibrationSaysHowFarTheSensorIsInPlainText() {
@@ -560,7 +684,6 @@ class DexcomG7StatusStateTest {
         val done = G7CalibrationOutcome.Accepted("Accepted", G7CalibrationOutcome.Progress.DONE)
         // No time format was given for a date, so the test format falls back to the time.
         assertEquals("dexcom_g7_calibration_last_sent(171 mg/dl|t5000)", calibrationCard(done, sent(done)).lastSent)
-        assertNull(calibrationCard(null, null).lastSent)
     }
 
     @Test

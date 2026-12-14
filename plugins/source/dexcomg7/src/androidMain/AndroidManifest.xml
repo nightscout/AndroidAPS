@@ -17,9 +17,6 @@
             android:name=".activities.DexcomG7StartActivity"
             android:exported="false" />
         <activity
-            android:name=".activities.DexcomG7WarmupActivity"
-            android:exported="false" />
-        <activity
             android:name=".activities.CgmDriverLogActivity"
             android:exported="false" />
 

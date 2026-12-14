@@ -26,8 +26,7 @@ import dev.zacsweers.metro.Inject
  * Android entry point of the sensor start screen.
  *
  * The screen itself is [DexcomG7StartScreen]. What stays here is the Activity, the runtime
- * Bluetooth permission, and the two Intents that carry the user on to the warm-up and status
- * screens.
+ * Bluetooth permission, and the Intent that opens the status screen for a switch.
  */
 class DexcomG7StartActivity : MetroAppCompatActivity() {
 
@@ -63,22 +62,10 @@ class DexcomG7StartActivity : MetroAppCompatActivity() {
                             )
                         },
                         isPluginStopped = { dexcomG7Plugin.isStopped() },
-                        onStarted = { startedSlot ->
-                            // PRODUCTION: hand the user to the warm-up screen so the new sensor is
-                            // visibly taken over (pairing → warm-up countdown). Returning straight to
-                            // the overview gave no confirmation that Connect had done anything.
-                            // STAGING: the warm-up screen tracks the production driver only, so keep
-                            // the collect-only flow returning to the overview.
-                            // The BLE session keeps running on the driver daemon either way; we do
-                            // NOT disconnect/shutdown here, only finish this Activity.
-                            if (startedSlot == SensorSlot.PRODUCTION) {
-                                startActivity(
-                                    Intent(this, DexcomG7WarmupActivity::class.java)
-                                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                                )
-                            }
-                            finish()
-                        },
+                        // Back to the status screen, the only place this screen is opened from. Its banner
+                        // and its pre-soak card follow the new sensor from the first link on. The Bluetooth
+                        // session runs on without this Activity.
+                        onStarted = { finish() },
                         onBeginStaging = { address -> dexcomG7Plugin.beginStaging(address) },
                         onIsStagingSensor = { address -> dexcomG7Plugin.isStagingSensor(address) },
                         onCancelStaging = { dexcomG7Plugin.cancelStaging() },

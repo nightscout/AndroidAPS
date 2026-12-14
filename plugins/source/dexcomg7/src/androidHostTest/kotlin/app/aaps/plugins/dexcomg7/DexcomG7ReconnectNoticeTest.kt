@@ -91,19 +91,6 @@ class DexcomG7ReconnectNoticeTest {
     }
 
     @Test
-    fun `a tap opens the warm-up page only while there is a warm-up to show`() {
-        fun state(phase: G7WarmupState.Phase, warmupEndsAt: Long? = null) = G7WarmupState(phase = phase, endsAtEpochMs = warmupEndsAt)
-
-        assertThat(DexcomG7ReconnectNotice.opensWarmupPage(state(G7WarmupState.Phase.WARMING), now)).isTrue()
-        assertThat(DexcomG7ReconnectNotice.opensWarmupPage(state(G7WarmupState.Phase.PAIRING), now)).isTrue()
-        assertThat(DexcomG7ReconnectNotice.opensWarmupPage(state(G7WarmupState.Phase.FAILED), now)).isTrue()
-        assertThat(DexcomG7ReconnectNotice.opensWarmupPage(state(G7WarmupState.Phase.RECONNECTING, now + 60_000L), now)).isTrue()
-        // A sensor past its warm-up that lost the signal or may be the wrong one: the status screen.
-        assertThat(DexcomG7ReconnectNotice.opensWarmupPage(reconnecting("waiting_for_adv", 9L, staleMac = true), now)).isFalse()
-        assertThat(DexcomG7ReconnectNotice.opensWarmupPage(state(G7WarmupState.Phase.CONNECTING), now)).isFalse()
-    }
-
-    @Test
     fun `during warm-up the wait keeps the countdown`() {
         assertThat(DexcomG7ReconnectNotice.of(reconnecting("waiting_for_adv", 2L, warmupEndsAt = now + 10 * 60_000L), now))
             .isEqualTo(DexcomG7ReconnectNotice.WARMUP_COUNTDOWN)

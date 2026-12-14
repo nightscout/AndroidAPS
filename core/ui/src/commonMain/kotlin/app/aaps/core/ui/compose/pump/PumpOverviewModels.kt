@@ -21,11 +21,16 @@ data class PumpOverviewUiState(
 
 /**
  * Connection/status banner shown at the top of the pump overview.
+ *
+ * @param detail a second, smaller line: what the user has to do or to expect. Null: no such line.
+ * @param progress 0..1 for a wait whose end is known, drawn as a bar. Null: no bar.
  */
 @Immutable
 data class StatusBanner(
     val text: String,
-    val level: StatusLevel = StatusLevel.UNSPECIFIED
+    val level: StatusLevel = StatusLevel.UNSPECIFIED,
+    val detail: String? = null,
+    val progress: Float? = null
 )
 
 /**

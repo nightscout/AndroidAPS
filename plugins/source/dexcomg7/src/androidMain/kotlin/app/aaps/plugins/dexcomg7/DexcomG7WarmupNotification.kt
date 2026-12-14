@@ -14,12 +14,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomg7.activities.DexcomG7StatusActivity
-import app.aaps.plugins.dexcomg7.activities.DexcomG7WarmupActivity
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
-import app.aaps.plugins.dexcomg7.compose.DexcomG7WarmupCountdown
-import app.aaps.plugins.dexcomg7.compose.toCgmWarmupInfo
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
+import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 import java.util.Date
 import app.aaps.core.ui.R as CoreUiR
 
@@ -28,7 +26,7 @@ internal const val DEXCOM_G7_STATUS_CHANNEL_IMPORTANCE = NotificationManager.IMP
 
 /**
  * Ongoing status-bar notification mirroring the live Dexcom ONE+ session / warm-up state
- * ([G7WarmupState]). It lets the user leave the warm-up screen and the app while the driver
+ * ([G7WarmupState]). It lets the user leave the status screen and the app while the driver
  * session keeps running in the background: the notification reflects the honest phase
  * (connecting / reconnecting / warming) with a live countdown, and clears at READY / IDLE.
  *
@@ -74,8 +72,7 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)
-            // A sensor with a problem is no warm-up: the tap opens the status screen.
-            .setContentIntent(openDetailIntent(sensorProblem == null && DexcomG7ReconnectNotice.opensWarmupPage(state, now)))
+            .setContentIntent(openStatusIntent())
 
         if (sensorProblem != null) {
             // No countdown and no busy bar: nothing is counted down, and the sensor is not being
@@ -161,11 +158,7 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
     private fun showWarmupCountdown(builder: NotificationCompat.Builder, state: G7WarmupState) {
         builder.setContentTitle(context.getString(R.string.dexcom_g7_notif_warming_title))
             .setContentText(context.getString(R.string.dexcom_g7_notif_warming_text))
-        val remaining = DexcomG7WarmupCountdown.resolveRemainingMs(
-            state = state.toCgmWarmupInfo(),
-            nowEpochMs = System.currentTimeMillis(),
-            localFallbackEndsAtEpochMs = null,
-        )
+        val remaining = G7WarmupClock.resolveRemainingMs(state, System.currentTimeMillis())
         if (remaining != null && remaining > 0L) {
             // Live status-bar countdown to end — no per-second updates needed.
             val endsAt = state.endsAtEpochMs ?: (System.currentTimeMillis() + remaining)
@@ -267,7 +260,7 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
-            .setContentIntent(openDetailIntent(warmupPage = false))
+            .setContentIntent(openStatusIntent())
         try {
             NotificationManagerCompat.from(context).notify(WATCH_ONLY_ID, builder.build())
         } catch (_: SecurityException) {
@@ -313,7 +306,7 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setOngoing(true)
-            .setContentIntent(openDetailIntent(warmupPage = false))
+            .setContentIntent(openStatusIntent())
         try {
             NotificationManagerCompat.from(context).notify(BOND_REPAIR_ID, builder.build())
         } catch (_: SecurityException) {
@@ -321,23 +314,12 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
         }
     }
 
-    /**
-     * Where a tap goes: the warm-up page while a warm-up runs or has failed, the status screen in
-     * every other state. The warm-up page says nothing useful about a sensor that is long past its
-     * warm-up, and its title would be wrong there.
-     */
-    private fun openDetailIntent(warmupPage: Boolean): PendingIntent {
-        val target = if (warmupPage) DexcomG7WarmupActivity::class.java else DexcomG7StatusActivity::class.java
-        val intent = Intent(context, target).apply {
+    /** A tap opens the status screen: its banner has the warm-up, and after a failure its button tries again. */
+    private fun openStatusIntent(): PendingIntent {
+        val intent = Intent(context, DexcomG7StatusActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        return PendingIntent.getActivity(
-            context,
-            // One request code per target, so the two do not replace each other's extras or flags.
-            if (warmupPage) REQUEST_WARMUP else REQUEST_STATUS,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun createChannel() {
@@ -368,9 +350,6 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
 
         /** Its own id: it stays next to the warm-up notice and the alerts. */
         private const val BOND_REPAIR_ID = 8935
-
-        private const val REQUEST_WARMUP = 0
-        private const val REQUEST_STATUS = 1
     }
 }
 
@@ -459,16 +438,5 @@ internal enum class DexcomG7ReconnectNotice {
             G7WarmupState.Phase.READY,
             G7WarmupState.Phase.IDLE         -> false
         }
-
-        /**
-         * True when a tap on the notification opens the warm-up page: a sensor that pairs or warms
-         * up, a failed start (the page offers "try again"), or a warm-up whose end is still ahead.
-         * Otherwise the tap opens the status screen.
-         */
-        fun opensWarmupPage(state: G7WarmupState, nowMs: Long): Boolean =
-            state.phase == G7WarmupState.Phase.PAIRING ||
-                state.phase == G7WarmupState.Phase.WARMING ||
-                state.phase == G7WarmupState.Phase.FAILED ||
-                (state.endsAtEpochMs ?: 0L) > nowMs
     }
 }

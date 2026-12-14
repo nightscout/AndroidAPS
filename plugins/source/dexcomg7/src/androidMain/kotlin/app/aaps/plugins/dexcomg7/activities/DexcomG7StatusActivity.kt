@@ -1,6 +1,5 @@
 package app.aaps.plugins.dexcomg7.activities
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.material.icons.Icons
@@ -29,8 +28,8 @@ import dev.zacsweers.metro.Inject
  *
  * The screen itself is [DexcomG7StatusOverview]; the plugin shows the same one in its Status
  * tab. This Activity stays for the places that cannot open the plugin tab: the session
- * notification, and the start and warm-up screens, which are Activities themselves. The status is
- * no longer an entry of the settings, so it is not reachable there twice.
+ * notification, and the start screen, which is an Activity itself. The status is no longer an entry
+ * of the settings, so it is not reachable there twice.
  */
 class DexcomG7StatusActivity : MetroAppCompatActivity() {
 
@@ -45,11 +44,11 @@ class DexcomG7StatusActivity : MetroAppCompatActivity() {
             CompositionLocalProvider(LocalPreferences provides preferences) {
                 AapsTheme {
                     val viewModel: DexcomG7StatusViewModel = metroViewModel()
-                    val actions = remember {
+                    val actions = remember(viewModel) {
                         DexcomG7StatusActions(
                             onOpenStart = { startActivity(DexcomG7StartActivity.intent(this, SensorSlot.PRODUCTION)) },
                             onOpenPresoak = { startActivity(DexcomG7StartActivity.intent(this, SensorSlot.STAGING)) },
-                            onOpenWarmup = { startActivity(Intent(this, DexcomG7WarmupActivity::class.java)) },
+                            onRetry = viewModel::retryConnect,
                             // The full driver log window, as before.
                             onOpenLog = { startActivity(CgmDriverLogActivity.intent(this, setOf(G7LogMarkers.TAG))) },
                         )
