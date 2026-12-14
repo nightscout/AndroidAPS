@@ -64,8 +64,6 @@ import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
@@ -1043,7 +1041,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     private fun stubBasalCorrectionDrift(initialRate: Double) {
-        plugin.scope = CoroutineScope(Dispatchers.Unconfined)
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.totalPulsesDelivered).thenReturn(20)
         whenever(podStateManager.cumulativeBolusPulsesDelivered).thenReturn(20)

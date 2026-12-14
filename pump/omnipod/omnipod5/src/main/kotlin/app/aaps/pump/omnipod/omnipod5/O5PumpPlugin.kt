@@ -237,8 +237,7 @@ class O5PumpPlugin @Inject constructor(
     private var nextPodWarningCheck: Long = 0
 
     private var handler: Handler? = null
-    @VisibleForTesting
-    internal var scope: CoroutineScope? = null
+    private var scope: CoroutineScope? = null
 
     companion object {
 

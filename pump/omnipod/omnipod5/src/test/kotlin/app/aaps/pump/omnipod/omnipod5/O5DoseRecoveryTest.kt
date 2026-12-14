@@ -1225,7 +1225,6 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
         state.activationProgress = ActivationProgress.COMPLETED
         state.basalExpected = 0.05
-        plugin.scope = testScope
         whenever(queue.isCustomCommandInQueue(CommandDeliverBasalCorrection::class)).thenReturn(false)
         // Model the real queue: the caller suspends until a separate worker has run the command.
         whenever(queue.customCommand(any())).doSuspendableAnswer {
