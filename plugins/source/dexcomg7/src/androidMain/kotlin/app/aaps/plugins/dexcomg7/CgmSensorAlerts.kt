@@ -1,7 +1,7 @@
 package app.aaps.plugins.dexcomg7
 
 /**
- * State of the sensor, for its alerts ([DexcomOnePlusAlertRaiser]). Times are wall-clock epoch ms.
+ * State of the sensor, for its alerts ([DexcomG7AlertRaiser]). Times are wall-clock epoch ms.
  *
  * Each timestamp also names the episode: the same state with the same timestamp is the same
  * episode, and its alert is raised only once for it.

@@ -12,7 +12,7 @@ import java.io.File
  * (1) the watch app cannot store glucose at all, (2) the direct-to-watch code sends the phone only
  * its link status and the readings of [WatchReadingsForPhone], which gives none unless the phone
  * asked (tested in [WatchReadingsForPhoneTest]). The phone checks each watch reading again
- * (`DexcomOnePlusIngest.mayFeedLoopFromWatch`, tested in `:plugins:source:dexcomg7`).
+ * (`DexcomG7Ingest.mayFeedLoopFromWatch`, tested in `:plugins:source:dexcomg7`).
  */
 class WatchReadingReachesLoopOnlyThroughPhoneTest {
 
@@ -52,10 +52,10 @@ class WatchReadingReachesLoopOnlyThroughPhoneTest {
 
     @Test
     fun `a watch sample type never leaves the watch`() {
-        // OnePlusGlucoseSample is the driver's reading. Inside the watch app it may only appear in the
+        // G7GlucoseSample is the driver's reading. Inside the watch app it may only appear in the
         // link, which turns it into a WatchSensorReading for the faces.
-        val users = kotlinFiles(mainSources).filter { "OnePlusGlucoseSample" in it.readText() }.map { it.name }
-        assertThat(users).containsExactly("OnePlusWatchSensorLink.kt")
+        val users = kotlinFiles(mainSources).filter { "G7GlucoseSample" in it.readText() }.map { it.name }
+        assertThat(users).containsExactly("G7WatchSensorLink.kt")
     }
 
     private companion object {

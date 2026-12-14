@@ -11,16 +11,16 @@ class StagingAutoPromoteKeysTest {
 
     @Test
     fun `the automatic switch is off by default`() {
-        assertThat(DexcomOnePlusBooleanKey.AutoPromote.defaultValue).isFalse()
+        assertThat(DexcomG7BooleanKey.AutoPromote.defaultValue).isFalse()
     }
 
     @Test
     fun `the default delay is 12 hours`() {
-        assertThat(DexcomOnePlusIntKey.AutoPromoteHours.defaultValue).isEqualTo(12)
+        assertThat(DexcomG7IntKey.AutoPromoteHours.defaultValue).isEqualTo(12)
     }
 
     @Test
     fun `the delay is hidden until the switch is on`() {
-        assertThat(DexcomOnePlusIntKey.AutoPromoteHours.dependency).isEqualTo(DexcomOnePlusBooleanKey.AutoPromote)
+        assertThat(DexcomG7IntKey.AutoPromoteHours.dependency).isEqualTo(DexcomG7BooleanKey.AutoPromote)
     }
 }

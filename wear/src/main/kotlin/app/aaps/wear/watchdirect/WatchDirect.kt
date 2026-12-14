@@ -77,7 +77,7 @@ class WatchDirect(
 
     val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    private val link: WatchSensorLink? by lazy { if (isSupported) OnePlusWatchSensorLink(context) else null }
+    private val link: WatchSensorLink? by lazy { if (isSupported) G7WatchSensorLink(context) else null }
 
     /**
      * The time of the newest reading the phone has: the reading's own time, not when its message

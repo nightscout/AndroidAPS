@@ -9,26 +9,26 @@ import java.io.File
 class DriverLogReaderTest {
 
     /** The reader knows no driver, so the test names one, the way a caller does. */
-    private val oneDriver = setOf("DEXCOM_ONEPLUS")
+    private val oneDriver = setOf("DEXCOM_G7")
 
     @Test
     fun `keeps only the lines of the driver`() {
         val lines = listOf(
             "10:00:00.001 [main] I/BGSOURCE: something from another source",
-            "10:00:00.002 [main] I/DEXCOM_ONEPLUS: DEXCOM_ONEPLUS_SESSION: link is up",
+            "10:00:00.002 [main] I/DEXCOM_G7: DEXCOM_G7_SESSION: link is up",
             "10:00:00.003 [main] D/LoopPlugin: something else entirely",
         )
 
         assertThat(DriverLogReader.keep(lines, oneDriver, 100))
-            .containsExactly("10:00:00.002 [main] I/DEXCOM_ONEPLUS: DEXCOM_ONEPLUS_SESSION: link is up")
+            .containsExactly("10:00:00.002 [main] I/DEXCOM_G7: DEXCOM_G7_SESSION: link is up")
     }
 
     @Test
     fun `a stack trace stays with the line it belongs to`() {
         val lines = listOf(
-            "10:00:00.001 [main] E/DEXCOM_ONEPLUS: DEXCOM_ONEPLUS_ERROR: the handshake stopped",
+            "10:00:00.001 [main] E/DEXCOM_G7: DEXCOM_G7_ERROR: the handshake stopped",
             "java.io.IOException: link closed",
-            "\tat app.aaps.plugins.dexcomoneplus.session.OnePlusBleSession.open(OnePlusBleSession.kt:120)",
+            "\tat app.aaps.plugins.dexcomg7.driver.session.G7BleSession.open(G7BleSession.kt:120)",
             "10:00:00.002 [main] E/OtherPlugin: not ours",
             "java.lang.IllegalStateException: not ours either",
         )
@@ -42,7 +42,7 @@ class DriverLogReaderTest {
 
     @Test
     fun `when there are too many lines the newest are the ones kept`() {
-        val lines = (1..10).map { "10:00:00.00$it [main] I/DEXCOM_ONEPLUS: line $it" }
+        val lines = (1..10).map { "10:00:00.00$it [main] I/DEXCOM_G7: line $it" }
 
         val kept = DriverLogReader.keep(lines, oneDriver, 3)
 
@@ -72,35 +72,35 @@ class DriverLogReaderTest {
     @Test
     fun `reads the driver lines back out of a real file`(@TempDir folder: File) {
         File(folder, DriverLogReader.CURRENT_FILE).writeText(
-            "10:00:00.001 [main] I/DEXCOM_ONEPLUS: DEXCOM_ONEPLUS_SCAN: sensor heard\n" +
+            "10:00:00.001 [main] I/DEXCOM_G7: DEXCOM_G7_SCAN: sensor heard\n" +
                 "10:00:00.002 [main] I/SomethingElse: ignore me\n" +
-                "10:00:00.003 [main] I/DEXCOM_ONEPLUS: DEXCOM_ONEPLUS_BG: value taken\n"
+                "10:00:00.003 [main] I/DEXCOM_G7: DEXCOM_G7_BG: value taken\n"
         )
 
         val all = DriverLogReader.read(folder.absolutePath, oneDriver)
 
         assertThat(all).hasSize(2)
-        assertThat(all.first()).contains("DEXCOM_ONEPLUS_SCAN")
-        assertThat(all.last()).contains("DEXCOM_ONEPLUS_BG")
+        assertThat(all.first()).contains("DEXCOM_G7_SCAN")
+        assertThat(all.last()).contains("DEXCOM_G7_BG")
     }
 
     @Test
     fun `only the lines of the logger names the caller gives are kept`() {
         val lines = listOf(
-            "10:00:00.001 [main] I/DEXCOM_ONEPLUS: from the first driver",
+            "10:00:00.001 [main] I/DEXCOM_G7: from the first driver",
             "10:00:00.002 [main] I/OTHER_DRIVER: from the second driver",
             "10:00:00.003 [main] I/OTHER_DRIVER_SCAN: a name that only starts the same",
         )
 
         assertThat(DriverLogReader.keep(lines, setOf("OTHER_DRIVER"), 100))
             .containsExactly("10:00:00.002 [main] I/OTHER_DRIVER: from the second driver")
-        assertThat(DriverLogReader.keep(lines, setOf("DEXCOM_ONEPLUS", "OTHER_DRIVER"), 100)).hasSize(2)
+        assertThat(DriverLogReader.keep(lines, setOf("DEXCOM_G7", "OTHER_DRIVER"), 100)).hasSize(2)
     }
 
     @Test
     fun `no logger names means no lines even when the file has some`(@TempDir folder: File) {
         File(folder, DriverLogReader.CURRENT_FILE).writeText(
-            "10:00:00.001 [main] I/DEXCOM_ONEPLUS: DEXCOM_ONEPLUS_SCAN: sensor heard\n"
+            "10:00:00.001 [main] I/DEXCOM_G7: DEXCOM_G7_SCAN: sensor heard\n"
         )
 
         assertThat(DriverLogReader.read(folder.absolutePath, emptySet())).isEmpty()

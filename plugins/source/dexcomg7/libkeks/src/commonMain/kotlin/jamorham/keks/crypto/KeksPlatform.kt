@@ -58,7 +58,7 @@ internal inline fun <T> KeksLock.withLock(block: () -> T): T {
 /*
  * The three exceptions below are the only public part of this file. Everything else here is
  * internal, because it is machinery the handshake uses on itself. These three leave the module:
- * `OnePlusSessionAuthKeks` in `:plugins:source:dexcomg7:driver` names each of them in a `catch` and turns
+ * `G7SessionAuthKeks` in `:plugins:source:dexcomg7:driver` names each of them in a `catch` and turns
  * it into an auth failure the session retry can act on. That driver is shared code now, so it
  * cannot fall back to the Android type names the way it did while it was Android only.
  */

@@ -45,36 +45,36 @@ per-file SPDX headers that keep the pin):
     change and the golden tests that check the translation.
 
 Ported into original Kotlin (wire format / algorithm identical, text rewritten):
-  gatt/OnePlusBluetoothUuids.kt              ← BluetoothServices.java UUIDs
-  gatt/OnePlusKeksNotify.kt                  ← Ob1 Auth/ExtraData notify routing
-  parse/OnePlusFastCrc16.kt                  ← FastCRC16.java
-  parse/OnePlusGlucoseParser.kt              ← EGlucoseRxMessage / EGlucoseRxMessage2
-  parse/OnePlusCalibrationState.kt           ← CalibrationState
-  parse/OnePlusCalibrateTx.kt, Rx.kt         ← CalibrateTxMessage / CalibrateRxMessage (0x35 answer shape)
-  parse/OnePlusEGlucoseTx.kt                 ← EGlucoseTxMessage / BaseMessage.init
-  parse/OnePlusTransmitterTimeTx.kt, Rx.kt   ← TransmitterTimeTx/RxMessage
-  parse/OnePlusSessionStartTx.kt, Rx.kt      ← SessionStartTx/RxMessage
-  parse/OnePlusSessionStopTx.kt, Rx.kt       ← SessionStopTx/RxMessage
-  parse/OnePlusBackFillTx.kt, ControlRx.kt, Stream.kt
+  gatt/G7BluetoothUuids.kt              ← BluetoothServices.java UUIDs
+  gatt/G7KeksNotify.kt                  ← Ob1 Auth/ExtraData notify routing
+  parse/G7FastCrc16.kt                  ← FastCRC16.java
+  parse/G7GlucoseParser.kt              ← EGlucoseRxMessage / EGlucoseRxMessage2
+  parse/G7CalibrationState.kt           ← CalibrationState
+  parse/G7CalibrateTx.kt, Rx.kt         ← CalibrateTxMessage / CalibrateRxMessage (0x35 answer shape)
+  parse/G7EGlucoseTx.kt                 ← EGlucoseTxMessage / BaseMessage.init
+  parse/G7TransmitterTimeTx.kt, Rx.kt   ← TransmitterTimeTx/RxMessage
+  parse/G7SessionStartTx.kt, Rx.kt      ← SessionStartTx/RxMessage
+  parse/G7SessionStopTx.kt, Rx.kt       ← SessionStopTx/RxMessage
+  parse/G7BackFillTx.kt, ControlRx.kt, Stream.kt
                                              ← BackFillTxMessage2 / BackFillControlRx / BackFillStream
-  session/OnePlusBackfillSession.kt          ← Ob1G5StateMachine.backFillIfNeeded / monitorBackFill
-  session/OnePlusInvalidShortPairingCodes.kt ← TxIdHelper.INVALID_SHORT_PAIRING_CODES
-  session/OnePlusSessionStart.kt             ← TxIdHelper.isValidShortPairingCode
-  pairing/OnePlusPairingCertsQr.kt           ← DisplayQRCode / QRcodeUtils (read side of the xdp2: and xdpref: formats)
-  session/OnePlusSessionAuthKeks.kt          ← Ob1 setPersistence(8..10) for the certificate parts
+  session/G7BackfillSession.kt          ← Ob1G5StateMachine.backFillIfNeeded / monitorBackFill
+  session/G7InvalidShortPairingCodes.kt ← TxIdHelper.INVALID_SHORT_PAIRING_CODES
+  session/G7SessionStart.kt             ← TxIdHelper.isValidShortPairingCode
+  pairing/G7PairingCertsQr.kt           ← DisplayQRCode / QRcodeUtils (read side of the xdp2: and xdpref: formats)
+  session/G7SessionAuthKeks.kt          ← Ob1 setPersistence(8..10) for the certificate parts
 
 Layout taken from the Dexcom G7 driver of AndroidAPS PR 5397 (same project,
 AGPL-3.0; tested there on G7 sensors):
-  parse/OnePlusCalibrateTx.kt                ← G7 7-byte calibrate request (no CRC)
-  parse/OnePlusCalibrateRx.kt                ← G7CalibrateRxMessage (0x34 echo)
-  parse/OnePlusCalibrationBoundsRx.kt        ← G7CalibrationBoundsMessage (0x32)
+  parse/G7CalibrateTx.kt                ← G7 7-byte calibrate request (no CRC)
+  parse/G7CalibrateRx.kt                ← G7CalibrateRxMessage (0x34 echo)
+  parse/G7CalibrationBoundsRx.kt        ← G7CalibrationBoundsMessage (0x32)
 
 Co-derived with Juggluco (also listed in section 2):
-  gatt/OnePlusGattClient.kt, gatt/OnePlusGattClientAndroid.kt,
-  oem/OemDeviceProfile.kt, session/OnePlusAuthStatusRx.kt,
-  session/OnePlusSessionAuth.kt, session/OnePlusSessionAuthKeks.kt,
-  session/OnePlusEgvSession.kt
-  (companion :plugins:source:dexcomg7 module: DexcomOnePlusIngest.kt ← Ob1 getForPreciseTimestamp dedup)
+  gatt/G7GattClient.kt, gatt/G7GattClientAndroid.kt,
+  oem/OemDeviceProfile.kt, session/G7AuthStatusRx.kt,
+  session/G7SessionAuth.kt, session/G7SessionAuthKeks.kt,
+  session/G7EgvSession.kt
+  (companion :plugins:source:dexcomg7 module: DexcomG7Ingest.kt ← Ob1 getForPreciseTimestamp dedup)
 
 Still incomplete vs full Ob1: full bond-state-machine UX, 24h backfill option,
 robust DexTimeKeeper persistence across process death.
@@ -101,22 +101,22 @@ Pin:
 
 Material derived from Juggluco (behaviour / approach ported into original Kotlin,
 not a verbatim copy):
-  identity/OnePlusAdvCandidate.kt            ← isG7 ADV name detection (DX + CM/02/01)
-  identity/OnePlusGs1ApplicatorParser.kt     ← BarCode GS1 AIs / dexcomEnd PIN
-  identity/OnePlusSensorIdentity.kt          ← GS1 Data Matrix fields / DexDeviceName
-  identity/OnePlusSensorStore.kt             ← short-auth reconnect persistence pattern
-  scan/OnePlusBleScannerAndroid.kt           ← isG7 scan soft-filter / sticky match
+  identity/G7AdvCandidate.kt            ← isG7 ADV name detection (DX + CM/02/01)
+  identity/G7Gs1ApplicatorParser.kt     ← BarCode GS1 AIs / dexcomEnd PIN
+  identity/G7SensorIdentity.kt          ← GS1 Data Matrix fields / DexDeviceName
+  identity/G7SensorStore.kt             ← short-auth reconnect persistence pattern
+  scan/G7BleScannerAndroid.kt           ← isG7 scan soft-filter / sticky match
 
 Co-derived with xDrip (also listed in section 1):
-  gatt/OnePlusGattClient.kt, gatt/OnePlusGattClientAndroid.kt
+  gatt/G7GattClient.kt, gatt/G7GattClientAndroid.kt
                                              ← bond wait, createBond(TRANSPORT_LE) via
                                                reflection, removeBond, CCCD teardown/restore,
                                                MTU "never request" on Dex path
   oem/OemDeviceProfile.kt, oem/DeviceProfileRegistry.kt  ← Dex-path MTU / interval defaults
-  session/OnePlusAuthStatusRx.kt             ← DexGattCallback.authenticate ChallengeReply semantics
-  session/OnePlusSessionAuthKeks.kt          ← auth!=1 recovery, removeBond, CCCD teardown
-  session/OnePlusSessionAuth.kt              ← short-auth reconnect path
-  session/OnePlusEgvSession.kt               ← DexGattCallback.getdatacmd EGV/backfill approach
+  session/G7AuthStatusRx.kt             ← DexGattCallback.authenticate ChallengeReply semantics
+  session/G7SessionAuthKeks.kt          ← auth!=1 recovery, removeBond, CCCD teardown
+  session/G7SessionAuth.kt              ← short-auth reconnect path
+  session/G7EgvSession.kt               ← DexGattCallback.getdatacmd EGV/backfill approach
 
 Note: Juggluco is named in some user-facing strings (source module) only as a
 compatible app to close before connecting — that is not code derivation.
@@ -138,18 +138,18 @@ Add SPDX name / version / licence URL here if new direct dependencies land.
 -------------------------------------------------------------------------------
 
 Original to AndroidAPS (no upstream provenance marker):
-  OnePlusCgmDriver.kt, OnePlusCgmDriverReal.kt, OnePlusCgmDriverStub.kt,
-  OnePlusCgmDrivers.kt, OnePlusGlucoseSample.kt, OnePlusGlucoseWatcher.kt,
-  OnePlusLogMarkers.kt, OnePlusWarmupState.kt,
-  reconnect/OnePlusReconnectPolicy.kt, scan/OnePlusBleScanner.kt,
-  scan/OnePlusScanResult.kt, session/OnePlusBackfill.kt,
-  session/OnePlusBleSession.kt (reconnect/OEM orchestration; carries
+  G7CgmDriver.kt, G7CgmDriverReal.kt, G7CgmDriverStub.kt,
+  G7CgmDrivers.kt, G7GlucoseSample.kt, G7GlucoseWatcher.kt,
+  G7LogMarkers.kt, G7WarmupState.kt,
+  reconnect/G7ReconnectPolicy.kt, scan/G7BleScanner.kt,
+  scan/G7ScanResult.kt, session/G7Backfill.kt,
+  session/G7BleSession.kt (reconnect/OEM orchestration; carries
     Juggluco-informed wake-lock / short-auth patterns but is original code),
-  session/OnePlusSessionStartPolicy.kt, warmup/OnePlusWarmupClock.kt,
-  OnePlusCalibrationOutcome.kt, session/OnePlusCalibrationQueue.kt,
-  session/OnePlusCalibrationGate.kt.
+  session/G7SessionStartPolicy.kt, warmup/G7WarmupClock.kt,
+  G7CalibrationOutcome.kt, session/G7CalibrationQueue.kt,
+  session/G7CalibrationGate.kt.
 The OEM device-profile abstraction (oem/) and the Android GATT plumbing bulk of
-gatt/OnePlusGattClientAndroid.kt are original AAPS implementation; only the
+gatt/G7GattClientAndroid.kt are original AAPS implementation; only the
 protocol choreography within them is derived (see sections 1 and 2).
 
 Ideas taken from AndroidAPS pull request #5397 (Dexcom G7 direct, author
@@ -158,17 +158,17 @@ bec1b16ba20ec646d459a1c724ad41419985b117. That code is AndroidAPS code under the
 same AGPL-3 license as this tree; none of its Trio (G7SensorKit, MIT) protocol
 code or Trio sounds are used here. Written again on top of this driver, not
 copied:
-  - :plugins:source:dexcomg7 DexcomOnePlusStatusOverview.kt and DexcomOnePlusLogScreen.kt,
-    opened from the plugin tab (DexcomOnePlusComposeContent.kt): the status
+  - :plugins:source:dexcomg7 DexcomG7StatusOverview.kt and DexcomG7LogScreen.kt,
+    opened from the plugin tab (DexcomG7ComposeContent.kt): the status
     screen and the communication log inside the plugin tab (PR status screen
     and data/G7CommLog.kt).
   - Scanner and session rules (this module): the competing app check and its
-    package names (OnePlusCompetingApps.kt), the "slot held" byte of the
-    advertisement (OnePlusAdvSlot.kt), stopping before repeated refusals lock
-    the sensor (OnePlusAuthRefusals.kt), and keeping a backfill on disconnect
-    (OnePlusBackfillSession.kt).
+    package names (G7CompetingApps.kt), the "slot held" byte of the
+    advertisement (G7AdvSlot.kt), stopping before repeated refusals lock
+    the sensor (G7AuthRefusals.kt), and keeping a backfill on disconnect
+    (G7BackfillSession.kt).
   - Direct to watch and the watch alarm (:plugins:source:dexcomg7
-    DexcomOnePlusWatchHandover.kt, :wear): see wear/NOTICE.
+    DexcomG7WatchHandover.kt, :wear): see wear/NOTICE.
   - :plugins:source:dexcomg7 CameraApplicatorScanner.kt: the applicator Data Matrix scan
     (PR file cgm/dexcomg7/src/.../ui/G7BarcodeScanner.kt), in particular the
     "callback returns true when the code was wanted, then stop" contract. The
@@ -186,7 +186,7 @@ GitHub handles, with the pull requests on github.com/MTR93600/OpenApsAIMI.
     source of the ideas listed at the end of section 4.
   - olorinmaia: #250 (simpler plugin screens, fixes for direct to watch),
     #251 (direct to watch: timed connect, the watch sleeps between readings),
-    #256 (session/OnePlusBleSession.kt: a handshake that fails is retried, and
+    #256 (session/G7BleSession.kt: a handshake that fails is retried, and
     the GATT link is closed however the session ends).
   - stavlor: fix for direct to watch (commit 6422f69cae).
 

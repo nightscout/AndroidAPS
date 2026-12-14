@@ -30,7 +30,7 @@
 
     <!-- androidx.wear.watchfacepush requires minSdk 36; all usages are runtime-guarded by SDK checks -->
     <!-- The sensor driver modules need Android 12. Direct-to-watch checks the version and is not offered below it. -->
-    <uses-sdk tools:overrideLibrary="androidx.wear.tiles,androidx.wear.watchfacepush,app.aaps.plugins.dexcomoneplus,jamorham.libkeks" />
+    <uses-sdk tools:overrideLibrary="androidx.wear.tiles,androidx.wear.watchfacepush,app.aaps.plugins.dexcomg7.driver,jamorham.libkeks" />
 
     <!-- Package visibility for the pushed watchfaces, so the install state can be verified. Both
          faces, whichever one the slot holds: without its entry here getPackageInfo throws for an

@@ -17,10 +17,10 @@ class CgmDriverLogActivityIntentTest {
     fun `the logger names and the title come back as they were given`() {
         val context = RuntimeEnvironment.getApplication()
 
-        val intent = CgmDriverLogActivity.intent(context, setOf("DEXCOM_ONEPLUS", "OTHER_DRIVER"), "My driver log")
+        val intent = CgmDriverLogActivity.intent(context, setOf("DEXCOM_G7", "OTHER_DRIVER"), "My driver log")
 
         assertThat(intent.component?.className).isEqualTo(CgmDriverLogActivity::class.java.name)
-        assertThat(CgmDriverLogActivity.loggerNamesOf(intent)).containsExactly("DEXCOM_ONEPLUS", "OTHER_DRIVER")
+        assertThat(CgmDriverLogActivity.loggerNamesOf(intent)).containsExactly("DEXCOM_G7", "OTHER_DRIVER")
         assertThat(intent.getStringExtra(CgmDriverLogActivity.EXTRA_TITLE)).isEqualTo("My driver log")
     }
 
@@ -28,10 +28,10 @@ class CgmDriverLogActivityIntentTest {
     fun `without a title the intent carries none so the generic title is used`() {
         val context = RuntimeEnvironment.getApplication()
 
-        val intent = CgmDriverLogActivity.intent(context, setOf("DEXCOM_ONEPLUS"))
+        val intent = CgmDriverLogActivity.intent(context, setOf("DEXCOM_G7"))
 
         assertThat(intent.hasExtra(CgmDriverLogActivity.EXTRA_TITLE)).isFalse()
-        assertThat(CgmDriverLogActivity.loggerNamesOf(intent)).containsExactly("DEXCOM_ONEPLUS")
+        assertThat(CgmDriverLogActivity.loggerNamesOf(intent)).containsExactly("DEXCOM_G7")
     }
 
     @Test

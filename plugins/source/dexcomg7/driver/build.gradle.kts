@@ -5,12 +5,12 @@ plugins {
     // Same reason as :plugins:source and the :core modules.
     alias(libs.plugins.android.kmp.library)
     // No KSP and no Metro: this driver has no dependency injection at all. It is reached through
-    // the OnePlusCgmDrivers object from :plugins:source:dexcomg7, not from the application graph.
+    // the G7CgmDrivers object from :plugins:source:dexcomg7, not from the application graph.
 }
 
 kotlin {
     android {
-        namespace = "app.aaps.plugins.dexcomoneplus"
+        namespace = "app.aaps.plugins.dexcomg7.driver"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         // Creates the androidHostTest compilation. isReturnDefaultValues and
@@ -38,7 +38,7 @@ kotlin {
             dependencies {
                 implementation(project(":core:interfaces"))
                 // The xDrip KEKS authentication library, translated to Kotlin Multiplatform, so
-                // OnePlusSessionAuthKeks can live in commonMain.
+                // G7SessionAuthKeks can live in commonMain.
                 implementation(project(":plugins:source:dexcomg7:libkeks"))
             }
         }
@@ -46,7 +46,7 @@ kotlin {
         androidMain {
             dependencies {
                 // AAPS writes everything that comes through slf4j to AndroidAPS.log. JVM only,
-                // which is why OnePlusLog keeps its sink behind an expect/actual.
+                // which is why G7Log keeps its sink behind an expect/actual.
                 implementation(libs.org.slf4j.api)
             }
         }

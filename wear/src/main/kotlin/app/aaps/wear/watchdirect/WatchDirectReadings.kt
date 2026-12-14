@@ -53,7 +53,7 @@ object WatchDirectReadings {
 
     /**
      * The arrow for the sensor's rate of change: one step per mg/dL per minute. The same thresholds as
-     * the phone's ingest of this sensor (`DexcomOnePlusIngest.trendArrowFor`).
+     * the phone's ingest of this sensor (`DexcomG7Ingest.trendArrowFor`).
      */
     fun trendArrow(slopeMgdlPerMin: Double?): TrendArrow = when {
         slopeMgdlPerMin == null -> TrendArrow.NONE

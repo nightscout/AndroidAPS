@@ -32,8 +32,8 @@ the behaviour of nightscout/AndroidAPS pull request 5397, "Dexcom G7 direct"
          :plugins:source:dexcomg7:driver, through WatchSensorLink; the structure and
          some text follow the originals)
 
-The phone side (plugins/source/dexcomg7, DexcomOnePlusWatchDirectRules and
-DexcomOnePlusWatchHandover) follows
+The phone side (plugins/source/dexcomg7, DexcomG7WatchDirectRules and
+DexcomG7WatchHandover) follows
 cgm/dexcomg7/src/main/kotlin/app/aaps/cgm/dexcomg7/watch/G7WatchHandover.kt of
 the same pull request and commit.
 

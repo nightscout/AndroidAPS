@@ -88,7 +88,7 @@ import kotlinx.coroutines.delay
  * by t1dude, commit `bec1b16ba20`), written again on this driver. See the NOTICE file of
  * `:plugins:source:dexcomg7:driver`.
  */
-object CameraApplicatorScanner : OnePlusApplicatorScanner {
+object CameraApplicatorScanner : G7ApplicatorScanner {
 
     @Composable
     override fun CameraView(onScanned: (String) -> Boolean, modifier: Modifier) {
@@ -113,12 +113,12 @@ object CameraApplicatorScanner : OnePlusApplicatorScanner {
                         verticalArrangement = Arrangement.spacedBy(AapsSpacing.large),
                     ) {
                         Text(
-                            text = stringResource(DexcomG7Strings.dexcom_oneplus_applicator_scan_camera_refused),
+                            text = stringResource(DexcomG7Strings.dexcom_g7_applicator_scan_camera_refused),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                         )
                         Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
-                            Text(stringResource(DexcomG7Strings.dexcom_oneplus_applicator_scan_retry))
+                            Text(stringResource(DexcomG7Strings.dexcom_g7_applicator_scan_retry))
                         }
                     }
                 }
@@ -282,8 +282,8 @@ private fun CameraPreview(onScanned: (String) -> Boolean, modifier: Modifier) {
                 Icon(
                     imageVector = if (torchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
                     contentDescription = stringResource(
-                        if (torchOn) DexcomG7Strings.dexcom_oneplus_applicator_scan_torch_off
-                        else DexcomG7Strings.dexcom_oneplus_applicator_scan_torch_on
+                        if (torchOn) DexcomG7Strings.dexcom_g7_applicator_scan_torch_off
+                        else DexcomG7Strings.dexcom_g7_applicator_scan_torch_on
                     ),
                 )
             }

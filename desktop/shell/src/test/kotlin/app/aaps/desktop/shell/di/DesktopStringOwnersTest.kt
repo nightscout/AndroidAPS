@@ -73,7 +73,7 @@ class DesktopStringOwnersTest {
             SensitivityStrings.sensitivity_oref1,
             SmoothingStrings.no_smoothing_name,
             SourceStrings.ns_client_bg,
-            DexcomG7Strings.dexcom_oneplus_native,
+            DexcomG7Strings.dexcom_g7_native,
             EversenseStrings.source_eversense,
             SyncStrings.a11y_otp_qr_code,
             VirtualStrings.virtual_pump_type
