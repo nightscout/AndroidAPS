@@ -14,7 +14,8 @@
     <!-- Direct-to-watch: the watch sleeps between two readings and wakes a few seconds before the
          sensor does. That needs an alarm at an exact time. The "time to eat" timer and the phone's
          alarm on the watch set exact alarms too. An app that targets Android 12 needs this
-         permission for them; without it each of these calls throws.
+         permission for them. The user can take it away, so ask canScheduleExactAlarms() before
+         each exact alarm: without the permission the call throws.
          When the app targets Android 13 or newer: give this one maxSdkVersion 32 and add
          USE_EXACT_ALARM, which is only honoured from that target on. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

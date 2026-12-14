@@ -183,7 +183,7 @@ class DataLayerListenerServiceWear : WearableListenerService() {
         if (sp.getBoolean(R.string.key_heart_rate_sampling, false)) {
             if (heartRateListener == null) {
                 heartRateListener = HeartRateListener(
-                    this, aapsLogger, sp, aapsSchedulers
+                    this, aapsLogger, sp, rxBus, aapsSchedulers
                 ).also { hrl -> disposable += hrl }
             }
         } else {
@@ -198,7 +198,7 @@ class DataLayerListenerServiceWear : WearableListenerService() {
         if (sp.getBoolean(R.string.key_steps_sampling, false)) {
             if (stepCountListener == null) {
                 stepCountListener = StepCountListener(
-                    this, aapsLogger, aapsSchedulers
+                    this, aapsLogger, rxBus, aapsSchedulers
                 ).also { scl -> disposable += scl }
             }
         } else {

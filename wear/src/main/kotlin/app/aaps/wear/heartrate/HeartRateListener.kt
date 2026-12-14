@@ -11,10 +11,11 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.AapsSchedulers
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
-import app.aaps.wear.comm.IntentWearToMobile
 import io.reactivex.rxjava3.disposables.Disposable
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -45,6 +46,7 @@ class HeartRateListener(
     private val ctx: Context,
     private val aapsLogger: AAPSLogger,
     sp: SP,
+    private val rxBus: RxBus,
     aapsSchedulers: AapsSchedulers,
     now: Long = System.currentTimeMillis(),
 ) : SensorEventListener, Disposable {
@@ -85,8 +87,10 @@ class HeartRateListener(
      */
     val currentHeartRateBpm get() = sampler.currentBpm?.roundToInt()
 
+    // Over the bus: the service that sends to the phone owns this listener, so it runs already. A start of it
+    // from here can be refused in the background, and that ends the app.
     @VisibleForTesting
-    var sendHeartRate: (EventData.ActionHeartRate) -> Unit = { hr -> ctx.startService(IntentWearToMobile(ctx, hr)) }
+    var sendHeartRate: (EventData.ActionHeartRate) -> Unit = { hr -> rxBus.send(EventWearToMobile(hr)) }
 
     override fun isDisposed() = schedule == null
 
