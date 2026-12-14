@@ -178,6 +178,10 @@ What the small screen has shown so far, all in `ScreenDriver`:
   itself, near the left edge where no slider or button is, and turns around when a step moved nothing.
 - A bottom sheet as tall as the screen covers its scrim, so "Close sheet" is not there. The drag handle is the sign
   then. The permissions sheet at the app start is that tall on a newer Android, which asks for more.
+- A tap in `openVia` can fail with a `StaleObjectException` at every try while the next screen is already there: the
+  old button went away with the step change. `openVia` then looks for the screen it waits for before it taps again,
+  and logs the screen. Seen on the Omnipod wizard ("Next" to "Initialize Pod", `O5UiTest`, 2026-12-14), now and then,
+  after `DashUiTest` on the same emulator.
 
 Shard C's logcat can rotate before CI reads it, so the UI base adds the screen to the error, which the test output keeps.
 
