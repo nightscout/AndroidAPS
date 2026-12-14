@@ -25,6 +25,10 @@ internal interface DeviceStatusDao {
     @Query("DELETE FROM $TABLE_DEVICE_STATUS WHERE timestamp < :than")
     suspend fun deleteOlderThan(than: Long): Int
 
+    /** The time of the oldest device status, null when there is none. */
+    @Query("SELECT MIN(timestamp) FROM $TABLE_DEVICE_STATUS")
+    suspend fun getOldestTimestamp(): Long?
+
     @Query("SELECT id FROM $TABLE_DEVICE_STATUS ORDER BY id DESC limit 1")
     suspend fun getLastId(): Long?
 
