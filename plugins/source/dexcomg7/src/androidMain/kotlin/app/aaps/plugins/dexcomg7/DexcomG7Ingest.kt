@@ -48,15 +48,46 @@ internal object DexcomG7Ingest {
     private var lastAcceptedSequence: Long = -1L
 
     /**
+     * The serial of the sensor that [lastAcceptedSequence] and [recentSequences] belong to, or null
+     * when it is not known. See [useSensor].
+     */
+    private var sequenceOwnerSerial: String? = null
+
+    /**
      * Rehydrate the dedup state after a process restart, so backfilled/re-read EGVs are not
      * re-inserted. [lastSequence] is the persisted high-water mark (-1 if none); [recentTimestampsMs]
      * are recent already-stored reading timestamps (from the DB) to re-seed the near-duplicate window.
+     * [serial] is the sensor that [lastSequence] belongs to.
      */
-    fun seed(lastSequence: Long, recentTimestampsMs: List<Long>) {
+    fun seed(lastSequence: Long, recentTimestampsMs: List<Long>, serial: String? = null) {
         lock.withLock {
             lastAcceptedSequence = lastSequence
+            sequenceOwnerSerial = serial
             this.recentTimestampsMs.clear()
             recentTimestampsMs.takeLast(RECENT_CAP).forEach { this.recentTimestampsMs.addLast(it) }
+        }
+    }
+
+    /**
+     * Call it with the serial of the sensor in use before its reading is checked. When it is another
+     * sensor than the one the sequence state belongs to, that state is dropped, as in [onSensorChanged].
+     *
+     * A sensor paired on the start screen replaces the old one without a promotion, so
+     * [onSensorChanged] is not called for it. The sensor store drops its saved floor when the serial
+     * changes, but this in-memory floor stayed at the old sensor's number. Every live reading of the
+     * new sensor was then refused as "already seen", up to the old number: on a real sensor change
+     * that is the whole life of the new sensor, until the app is restarted.
+     *
+     * A null [serial] (no sensor stored) changes nothing.
+     */
+    fun useSensor(serial: String?) {
+        if (serial == null) return
+        lock.withLock {
+            if (sequenceOwnerSerial != null && sequenceOwnerSerial != serial) {
+                recentSequences.clear()
+                lastAcceptedSequence = -1L
+            }
+            sequenceOwnerSerial = serial
         }
     }
 
@@ -231,6 +262,7 @@ internal object DexcomG7Ingest {
         lock.withLock {
             recentSequences.clear()
             lastAcceptedSequence = -1L
+            sequenceOwnerSerial = null
         }
     }
 
@@ -240,6 +272,7 @@ internal object DexcomG7Ingest {
             recentTimestampsMs.clear()
             recentSequences.clear()
             lastAcceptedSequence = -1L
+            sequenceOwnerSerial = null
         }
     }
 

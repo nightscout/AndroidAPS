@@ -170,6 +170,55 @@ class DexcomG7IngestTest {
     }
 
     @Test
+    fun `a sensor paired on the start screen gets its readings although the old sensor counted higher`() {
+        // The app started with the old sensor: its floor is 53.
+        DexcomG7Ingest.seed(lastSequence = 53L, recentTimestampsMs = emptyList(), serial = "OLD")
+        DexcomG7Ingest.useSensor("NEW")
+
+        // The new sensor counts from a low number. Seen on a test phone on 2026-12-14: every live reading was refused.
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 24L))).isTrue()
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 113.0, timestampMs = 10_000_000L + 5 * 60_000L, sequence = 25L))).isTrue()
+    }
+
+    @Test
+    fun `the same sensor keeps its floor`() {
+        DexcomG7Ingest.seed(lastSequence = 53L, recentTimestampsMs = emptyList(), serial = "SAME")
+        DexcomG7Ingest.useSensor("SAME")
+
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 53L))).isFalse()
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 54L))).isTrue()
+    }
+
+    @Test
+    fun `a new sensor does not fill in readings beside those of the old sensor`() {
+        // The old sensor has a stored reading. The new sensor sends its history for the same time.
+        DexcomG7Ingest.seed(lastSequence = 53L, recentTimestampsMs = listOf(10_000_000L), serial = "OLD")
+        DexcomG7Ingest.useSensor("NEW")
+
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 155.0, timestampMs = 10_000_000L + 30_000L))).isFalse()
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 150.0, timestampMs = 10_000_000L + 5 * 60_000L, sequence = 2L))).isTrue()
+    }
+
+    @Test
+    fun `no stored sensor changes nothing`() {
+        DexcomG7Ingest.seed(lastSequence = 53L, recentTimestampsMs = emptyList(), serial = "OLD")
+        DexcomG7Ingest.useSensor(null)
+
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 24L))).isFalse()
+    }
+
+    @Test
+    fun `a promotion is not undone by the serial of the promoted sensor`() {
+        DexcomG7Ingest.seed(lastSequence = 53L, recentTimestampsMs = emptyList(), serial = "OLD")
+        DexcomG7Ingest.onSensorChanged()
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = 10_000_000L, sequence = 30L))).isTrue()
+
+        // The first reading after the promotion names the promoted sensor; its own floor stays.
+        DexcomG7Ingest.useSensor("PROMOTED")
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 121.0, timestampMs = 10_000_000L + 5 * 60_000L, sequence = 30L))).isFalse()
+    }
+
+    @Test
     fun `seed sequence floor rejects re-reads after a restart`() {
         // Simulate rehydration after an app update: last accepted sequence was 100.
         DexcomG7Ingest.seed(lastSequence = 100L, recentTimestampsMs = emptyList())
