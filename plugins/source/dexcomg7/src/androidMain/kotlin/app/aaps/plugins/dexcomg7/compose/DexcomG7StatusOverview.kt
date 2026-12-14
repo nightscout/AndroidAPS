@@ -36,9 +36,6 @@ import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
  * Repair button, direct to watch, calibration and end of life. The pre-soak sensor has a tab of its
  * own ([DexcomG7PresoakTab]); here it is one line, when it can take over.
  *
- * No frame of its own: the plugin tab gives it the toolbar, and the status Activity wraps it in
- * `CgmScaffold`.
- *
  * The idea follows the status screen of the G7 plugin tab in nightscout/AndroidAPS pull request
  * 5397 (Dexcom G7 direct, by t1dude, commit `bec1b16ba20`), written again on this driver. See the
  * NOTICE file of `:plugins:source:dexcomg7:driver`.

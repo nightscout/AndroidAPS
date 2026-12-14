@@ -9,9 +9,7 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.LoggerUtils
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
-import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.interfaces.ui.AndroidActivities
-import app.aaps.plugins.dexcomg7.activities.DexcomG7StartActivity
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
@@ -39,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * [DexcomG7Host] on Android: the driver registry, the start screen, the driver
+ * [DexcomG7Host] on Android: the driver registry, the driver
  * lines of `AndroidAPS.log`, the `connectedDevice` foreground service and the status-bar warm-up
  * notification.
  */
@@ -85,6 +83,9 @@ class DexcomG7AndroidHost(
         } catch (_: SecurityException) {
             true
         }
+
+    /** Emulated sensors use no radio, so they need no permission. */
+    override fun bluetoothAllowed(): Boolean = emulated != null || G7BlePermissions.granted(appContext)
 
     override fun slotStore(namespace: String?): G7SensorStore =
         G7SensorStore(platform.sensorPrefs(G7SensorStore.prefsFileName(namespace)))
@@ -133,7 +134,7 @@ class DexcomG7AndroidHost(
 
     override fun showBondRepair(state: G7BondRepairState) = warmupNotification.bondRepair(state)
 
-    /** The start screen's own scanner instance, with no hint until the screen sets one. */
+    /** The start wizard's own scanner instance, with no hint until the wizard sets one. */
     override fun screenScanner(): G7BleScanner =
         emulated?.scanner() ?: G7BleScannerAndroid(appContext, sessionHint = null)
 
@@ -152,16 +153,7 @@ class DexcomG7AndroidHost(
     /** Android can list the installed apps it declares in its manifest `<queries>`. */
     override val installedApps: G7InstalledApps by lazy { G7InstalledAppsAndroid(appContext) }
 
-    override fun openScreen(screen: DexcomG7Host.Screen) = when (screen) {
-        DexcomG7Host.Screen.START         -> appContext.startActivity(
-            DexcomG7StartActivity.intent(appContext, SensorSlot.PRODUCTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-        DexcomG7Host.Screen.START_PRESOAK -> appContext.startActivity(
-            DexcomG7StartActivity.intent(appContext, SensorSlot.STAGING).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
-
-    /** The ONE+ lines of `AndroidAPS.log`, as the driver log Activity reads them. */
+    /** The ONE+ lines of `AndroidAPS.log`, for the log screen of the plugin. */
     override suspend fun driverLog(): DexcomG7Host.DriverLog {
         val lines = withContext(Dispatchers.IO) {
             DriverLogReader.read(loggerUtils().logDirectory, setOf(G7LogMarkers.TAG))

@@ -354,7 +354,7 @@ private fun ScannerViewfinderOverlay(focusTapOffset: Offset?, modifier: Modifier
  * analysis thread.
  *
  * The applicator carries a GS1 Data Matrix. QR is read as well, so a code that was printed again
- * as a QR code still works; the start screen checks the text with the parser either way.
+ * as a QR code still works; the start wizard checks the text with the parser either way.
  */
 private class ApplicatorCodeAnalyzer(private val onDecoded: (String) -> Unit) : ImageAnalysis.Analyzer {
 

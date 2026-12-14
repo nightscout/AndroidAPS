@@ -10,10 +10,6 @@
     <uses-permission android:name="android.permission.CAMERA" />
 
     <application>
-        <activity
-            android:name=".activities.DexcomG7StartActivity"
-            android:exported="false" />
-
         <!-- Keeps the Bluetooth session with the sensor alive with the screen off. The type is what
              grants the privilege on Android 14+; "dataSync" (the persistent-notification service)
              grants nothing for Bluetooth. -->

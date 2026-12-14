@@ -20,26 +20,38 @@
     <string name="dexcom_g7_tab_status" comment="Tab at the top of the G7 / ONE+ plugin: the sensor status">Status</string>
     <string name="dexcom_g7_tab_readings" comment="Tab at the top of the G7 / ONE+ plugin: the list of received glucose values">Readings</string>
     <string name="dexcom_g7_start_title">Start sensor</string>
-    <string name="dexcom_g7_start_steps">1. Apply the sensor.\n2. Press \"Scan the applicator code\" and hold the code on the applicator in front of the camera. Do this now, do not wait for the warm-up.\n3. The app finds your sensor and connects to it. This can take up to 5 minutes.\n4. Accept the Android pairing request if it shows.\n\nWithout the camera: type the 4-digit code, press Search, select your sensor, then press Connect.\n\nWarm-up takes about 30 minutes for a new sensor.</string>
-    <string name="dexcom_g7_start_return_warmup">After Connect you go back to the status screen. It shows the warm-up and the time left, as the overview and the notification do, so you do not have to stay there.</string>
+    <string name="dexcom_g7_start_leave">The sensor is not connected yet. Leave?</string>
+    <string name="dexcom_g7_start_which">Which sensor do you start?</string>
+    <string name="dexcom_g7_start_main_text">AAPS uses its readings for the loop.</string>
+    <string name="dexcom_g7_start_presoak_text">It warms up next to the main sensor. The loop does not use it until you switch to it.</string>
+    <string name="dexcom_g7_start_presoak_needs_main">Only possible next to a main sensor. Start the main sensor first.</string>
+    <string name="dexcom_g7_start_replaces" comment="%1$s=sensor name. Example: Replaces DX02AB">Replaces %1$s</string>
+    <string name="dexcom_g7_start_before">Before you start</string>
+    <string name="dexcom_g7_start_permission">Bluetooth permission</string>
+    <string name="dexcom_g7_start_bluetooth">Bluetooth</string>
+    <string name="dexcom_g7_start_turn_on">Turn on Bluetooth</string>
+    <string name="dexcom_g7_start_code">Sensor code</string>
+    <string name="dexcom_g7_start_code_for" comment="%1$s=sensor name. The sensor has refused the code it got before. Example: New code for DX02AB">New code for %1$s</string>
+    <string name="dexcom_g7_start_serial" comment="%1$s=serial number read from the applicator code. Example: Serial number 123456789012">Serial number %1$s</string>
+    <string name="dexcom_g7_start_same_sensor" comment="Button. %1$s=sensor name, %2$s=its 4-digit code. Example: Same sensor again: DX02AB, code 1234">Same sensor again: %1$s, code %2$s</string>
+    <string name="dexcom_g7_start_find">Find the sensor</string>
+    <string name="dexcom_g7_start_find_scanned">AAPS looks for the sensor you have scanned. This can take up to 5 minutes. You do not have to tap anything.</string>
+    <string name="dexcom_g7_start_find_pick">Tap the sensor you have just applied. It can take up to 5 minutes until it is in the list.</string>
+    <string name="dexcom_g7_start_is_main" comment="Short label under a sensor in the list">your main sensor</string>
+    <string name="dexcom_g7_start_check">Check and connect</string>
+    <string name="dexcom_g7_start_connect_main">Connect as main sensor</string>
+    <string name="dexcom_g7_start_connect_presoak">Connect as pre-soak</string>
+    <string name="dexcom_g7_start_replaces_main" comment="%1$s=sensor name. Example: DX01CD">AAPS stops reading %1$s, your main sensor now.</string>
+    <string name="dexcom_g7_start_replaces_presoak" comment="%1$s=sensor name. Example: DX01CD">AAPS stops reading %1$s, your pre-soak sensor now, and deletes what it has collected.</string>
+    <string name="dexcom_g7_start_old_code" comment="%1$s=name of the sensor used before. Example: DX01CD">This is the code of %1$s. Each sensor has its own code: check the code on the new applicator.</string>
+    <string name="dexcom_g7_start_change_code">Change code</string>
+    <string name="dexcom_g7_start_in_background">Continue in the background</string>
+    <string name="dexcom_g7_start_background_note">Keep the phone close to the sensor. If the phone asks to pair, accept it. This can take up to 5 minutes.\n\nYou can leave this screen, AAPS goes on connecting.</string>
     <string name="dexcom_g7_pairing_code_label">4-digit code</string>
     <string name="dexcom_g7_pairing_code_hint">Type the 4-digit code from the applicator.</string>
     <string name="dexcom_g7_pairing_code_hint_or_type">Or type the 4-digit code from the applicator.</string>
-    <string name="dexcom_g7_applicator_parsed" comment="%1$s=4-digit pairing code, %2$s=serial or dash. Example: Code 1234 · serial ABCD">Code %1$s · serial %2$s</string>
-    <string name="dexcom_g7_applicator_serial_none">—</string>
-    <string name="dexcom_g7_permissions_hint">Before pairing: allow nearby Bluetooth devices (and notifications if asked). Keep the phone near the sensor during start and warm-up.</string>
-    <string name="dexcom_g7_scan_pick_hint">Every G7 / ONE+ sensor in range is listed. The 4-digit code is not sent in the Bluetooth signal, so the app cannot use it to find your sensor. Pick the one you have just applied. The code is checked when you press Connect.</string>
-    <string name="dexcom_g7_scan_barcode_waiting_hint">Waiting for your scanned sensor to advertise (up to 5 minutes). It will be selected and connected automatically — you do not need to pick one from the list.</string>
-    <string name="dexcom_g7_scan_start">Search</string>
-    <string name="dexcom_g7_scan_stop">Stop</string>
     <string name="dexcom_g7_scan_scanning">Searching…</string>
-    <string name="dexcom_g7_scan_idle" comment="%1$d=number of devices found. Example: 2">Devices found: %1$d</string>
     <string name="dexcom_g7_scan_unnamed">Unnamed Dexcom device</string>
-    <string name="dexcom_g7_device_required">Select a sensor from the list</string>
-    <string name="dexcom_g7_new_sensor_code_warning">This is a different sensor from the paired one, but the pairing code has not changed. Type or scan the new code, or press Connect again to keep the current one.</string>
-    <string name="dexcom_g7_dexcom_recovery_warning">Only one app can use the sensor over Bluetooth. Stop the Dexcom app, xDrip+ and Juggluco first, or turn off their sensor connection. AAPS joins a running sensor and does not end it. It is not certain that the Dexcom app can use the sensor again afterwards.</string>
-    <string name="dexcom_g7_connect_follow">Connect</string>
-    <string name="dexcom_g7_pairing_code_required">Enter the sensor pairing code</string>
     <string name="dexcom_g7_pairing_code_invalid">Enter a valid 4-digit sensor pairing code</string>
     <string name="dexcom_g7_request_permissions">Allow Bluetooth</string>
     <string name="dexcom_g7_permissions_needed">Bluetooth permission is required before starting the sensor</string>
@@ -147,9 +159,6 @@
     <string name="dexcom_g7_notif_warming_text">Keep the phone near the sensor</string>
     <string name="dexcom_g7_notif_failed_title">Warm-up interrupted</string>
     <string name="dexcom_g7_notif_failed_text">Open the app to retry</string>
-    <string name="dexcom_g7_slot_hint">The main sensor feeds the loop after warm-up. A pre-soak sensor is a second sensor that warms up next to the sensor in use. It only collects readings, and never feeds the loop until you switch to it from the status screen.</string>
-    <string name="dexcom_g7_staging_connect">Start pre-soak sensor</string>
-    <string name="dexcom_g7_staging_return_note">The pre-soak sensor collects readings in the background and does not feed the loop. Go back to the overview, and switch to it later, from the overview or the G7 / ONE+ status screen, when it is ready.</string>
     <string name="dexcom_g7_staging_state_warmup">Warming up</string>
     <string name="dexcom_g7_staging_state_settling">Settling</string>
     <string name="dexcom_g7_staging_state_ready">Ready to switch</string>
@@ -180,21 +189,13 @@
     <string name="dexcom_g7_staging_promote_rejected_sensor_failed">The pre-soak sensor has failed or its session is over. It cannot replace the sensor in use.</string>
     <string name="dexcom_g7_slot_production_short">Main sensor</string>
     <string name="dexcom_g7_slot_staging_short">Pre-soak</string>
-    <string name="dexcom_g7_help_how_to_start">How to start</string>
-    <string name="dexcom_g7_help_before_pairing">Before you pair: other sensor apps</string>
-    <string name="dexcom_g7_help_permissions">Bluetooth permission and range</string>
-    <string name="dexcom_g7_help_slot">Main sensor or pre-soak?</string>
-    <string name="dexcom_g7_section_pairing_code">Pairing code</string>
-    <string name="dexcom_g7_section_sensors_nearby">Sensors nearby</string>
-    <string name="dexcom_g7_scan_rescan">Search again</string>
     <string name="dexcom_g7_scan_last_used">last used</string>
     <string name="dexcom_g7_scan_slot_held" comment="Short label under a sensor in the scan list. Another phone or app is connected to this sensor now.">in use by another phone</string>
     <string name="dexcom_g7_scan_barcode_mismatch" comment="Short label under a sensor in the scan list whose Bluetooth serial checksum does not match the scanned applicator barcode.">different sensor</string>
     <string name="dexcom_g7_competing_apps_title">Other sensor apps on this phone</string>
     <string name="dexcom_g7_competing_apps_message">These apps are installed and can connect to the sensor themselves. A sensor talks to one app at a time, so the sensor may refuse AAPS while one of them uses it. Close it or turn off its sensor connection before you start. AAPS joins a running sensor and does not end it. It is not certain that the Dexcom app can use the sensor again afterwards.</string>
     <string name="dexcom_g7_scan_signal" comment="%1$d=signal strength in dBm, always negative. Example: Signal −67 dBm">Signal %1$d dBm</string>
-    <string name="dexcom_g7_scan_empty">No sensor found yet. Press Search and keep the phone right next to the sensor.</string>
-    <string name="dexcom_g7_connect_target" comment="%1$s=sensor name or Bluetooth address. Example: Selected sensor: DX02ABCD">Selected sensor: %1$s</string>
+    <string name="dexcom_g7_scan_empty">No sensor found yet. Keep the phone right next to the sensor.</string>
     <string name="dexcom_g7_warmup_retry">Try connecting again</string>
     <string name="dexcom_g7_production_no_reading">No reading received yet.</string>
     <string name="dexcom_g7_row_last_reading">Last reading</string>
@@ -206,14 +207,11 @@
     <string name="dexcom_g7_applicator_scan">Scan the applicator code</string>
     <string name="dexcom_g7_applicator_scan_hint">Place the QR code on the sensor applicator inside the box.</string>
     <string name="dexcom_g7_applicator_scan_camera_refused">The app may not use the camera, so the code cannot be scanned.</string>
-    <string name="dexcom_g7_certs_missing_title">Pairing certificates are missing</string>
     <string name="dexcom_g7_certs_missing_message">A new sensor asks the app for certificates, and AAPS does not contain them. Scan a QR code that has them, for example the one in the xDrip+ guide for the Dexcom G7. You need to do this only once on this phone.</string>
     <string name="dexcom_g7_certs_scan">Scan the certificate code</string>
     <string name="dexcom_g7_certs_scan_hint">Place the QR code with the certificates inside the box. The code on the sensor applicator does not work here.</string>
-    <string name="dexcom_g7_certs_required">Scan the pairing certificates first</string>
-    <string name="dexcom_g7_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Scan them on the screen \"Start sensor\", then connect the sensor again.</string>
+    <string name="dexcom_g7_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Press \"Start new sensor\" and scan them there, then connect the sensor again.</string>
     <string name="dexcom_g7_help_certs">Pairing certificates</string>
-    <string name="dexcom_g7_certs_present_message">The certificates are stored on this phone. They are not in the settings export. Scan the code again only if you have a newer one.</string>
     <string name="dexcom_g7_applicator_scan_retry">Ask again</string>
     <string name="dexcom_g7_applicator_scan_torch_on">Turn flashlight on</string>
     <string name="dexcom_g7_applicator_scan_torch_off">Turn flashlight off</string>
@@ -256,10 +254,6 @@
     <string name="dexcom_g7_watch_state_connected">Connected</string>
     <string name="dexcom_g7_watch_state_refused">The sensor refused the watch</string>
     <!-- General parts of the screens: the bar, the help cards and the driver log -->
-    <string name="cgm_nav_back">Back</string>
-    <string name="cgm_nav_close">Close</string>
-    <string name="cgm_help_expand">Show more</string>
-    <string name="cgm_help_collapse">Show less</string>
     <string name="cgm_session_label">Bluetooth connection</string>
     <string name="cgm_driver_log_title">Sensor driver log</string>
     <string name="cgm_driver_log_refresh">Refresh</string>

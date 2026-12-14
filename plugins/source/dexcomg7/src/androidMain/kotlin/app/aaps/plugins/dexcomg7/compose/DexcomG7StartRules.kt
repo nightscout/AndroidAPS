@@ -6,13 +6,9 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7Gs1ApplicatorParser
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
-import app.aaps.plugins.dexcomg7.driver.scan.G7ScanSelection
 
 /**
- * The decisions the sensor start screen makes, written as plain functions.
- *
- * They used to be expressions inside the composable, where nothing could run them. They are the
- * same expressions, moved out, so a test can say what the screen shows for a given state.
+ * The decisions of the sensor start wizard that need nothing but their input, so a test can run them.
  */
 object DexcomG7StartRules {
 
@@ -50,10 +46,6 @@ object DexcomG7StartRules {
             G7AdvCandidate.rankScore(it.name, it.address, it.rssi, hint, it.phoneSlotHeld, it.serialCrc16)
         }
 
-    /** Whether this live advertisement's `CRC16(serial)` matches the scanned applicator [identity]. */
-    fun isBarcodeMatch(device: G7ScanResult, identity: G7SensorIdentity?): Boolean =
-        G7AdvSlot.matchesSerialCrc(device.serialCrc16, identity?.serial)
-
     /**
      * Whether this advertisement's `CRC16(serial)` proves it belongs to a different transmitter than
      * the scanned applicator [identity]. False when no barcode serial is present or the advert did
@@ -63,22 +55,6 @@ object DexcomG7StartRules {
         val expected = G7AdvSlot.expectedSerialCrc16(identity?.serial) ?: return false
         val actual = device.serialCrc16 ?: return false
         return actual != expected
-    }
-
-    /**
-     * The unique sensor to connect to automatically after a barcode scan, or null when auto-connect
-     * is not armed, was superseded by a manual choice, the plugin is stopped, or no unique match
-     * has been heard yet.
-     */
-    fun autoConnectTarget(
-        devices: List<G7ScanResult>,
-        identity: G7SensorIdentity?,
-        armed: Boolean,
-        deviceChosenByUser: Boolean,
-        isPluginStopped: Boolean,
-    ): G7ScanResult? {
-        if (!armed || deviceChosenByUser || isPluginStopped) return null
-        return G7ScanSelection.findSerialMatch(devices, identity?.serial)
     }
 
     /**
@@ -109,7 +85,7 @@ object DexcomG7StartRules {
      * True when Connect would point the slot at a different transmitter than the one it holds.
      *
      * The pairing code is per sensor, so adopting another transmitter with the code of the previous
-     * one cannot work. The screen asks once before it overwrites the slot.
+     * one cannot work. The wizard says so before it overwrites the slot.
      */
     fun adoptsAnotherSensor(storedMac: String?, address: String): Boolean =
         storedMac != null && !storedMac.equals(address, ignoreCase = true)

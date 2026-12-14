@@ -27,15 +27,17 @@ import app.aaps.plugins.dexcomg7.DexcomG7Strings
  * it or to cancel it. Both are asked first. The tab is there only while there is a pre-soak sensor.
  */
 @Composable
-fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, modifier: Modifier = Modifier) {
+fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, onChangeCode: () -> Unit, modifier: Modifier = Modifier) {
     val input by viewModel.input.collectAsState()
     val promoteResult by viewModel.promoteResult.collectAsState()
     var switchAsked by remember { mutableStateOf<Boolean?>(null) }
     var cancelAsked by remember { mutableStateOf(false) }
-    val actions = remember { DexcomG7PresoakActions(onSwitch = { early -> switchAsked = early }, onCancel = { cancelAsked = true }) }
+    val actions = remember(onChangeCode) {
+        DexcomG7PresoakActions(onSwitch = { early -> switchAsked = early }, onChangeCode = onChangeCode, onCancel = { cancelAsked = true })
+    }
     val current = input ?: return
     val presoak = current.presoak ?: return
-    val view = remember(current) { DexcomG7PresoakState.build(presoak, current.bluetoothOff, current.nowMs, viewModel.format, actions) }
+    val view = remember(current, actions) { DexcomG7PresoakState.build(presoak, current.bluetoothOff, current.nowMs, viewModel.format, actions) }
 
     if (view.keepScreenOn) KeepScreenOnEffect()
 

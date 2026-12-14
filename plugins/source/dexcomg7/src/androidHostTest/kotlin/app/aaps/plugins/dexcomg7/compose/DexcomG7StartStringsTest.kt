@@ -5,7 +5,6 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.DexcomG7StringsValues
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -43,90 +42,82 @@ class DexcomG7StartStringsTest {
     }
 
     @Test
-    fun `the parsed applicator line carries the code and then the serial`() {
-        val text = allArgumentsLand(DexcomG7Strings.dexcom_g7_applicator_parsed, "1234", "ABCDEF")
-        assertTrue(text.indexOf("1234") < text.indexOf("ABCDEF"), text)
-    }
-
-    @Test
-    fun `the connect target line carries the sensor name`() {
-        allArgumentsLand(DexcomG7Strings.dexcom_g7_connect_target, "DX02ABCD")
-    }
-
-    @Test
-    fun `the idle scan chip carries the number of sensors found`() {
-        allArgumentsLand(DexcomG7Strings.dexcom_g7_scan_idle, 2)
-    }
-
-    @Test
-    fun `the signal reading carries a negative dBm value`() {
+    fun `every line with a value carries it`() {
+        listOf(
+            DexcomG7Strings.dexcom_g7_start_replaces,
+            DexcomG7Strings.dexcom_g7_start_replaces_main,
+            DexcomG7Strings.dexcom_g7_start_replaces_presoak,
+            DexcomG7Strings.dexcom_g7_start_old_code,
+            DexcomG7Strings.dexcom_g7_start_code_for,
+        ).forEach { allArgumentsLand(it, "DX02AB") }
+        allArgumentsLand(DexcomG7Strings.dexcom_g7_start_serial, "123456789012")
+        allArgumentsLand(DexcomG7Strings.dexcom_g7_start_same_sensor, "DX02AB", "1234")
         allArgumentsLand(DexcomG7Strings.dexcom_g7_scan_signal, -67)
+        allArgumentsLand(DexcomG7Strings.dexcom_g7_notif_waiting_adv, 7)
     }
 
+    /** If a plain line ever gains a placeholder this fails here and not on a phone. */
     @Test
-    fun `every other line of this screen takes no arguments at all`() {
-        // The ones left out are the four above. If a plain line ever gains a placeholder this fails
-        // here rather than on a phone.
-        val plain = listOf(
-            DexcomG7Strings.cgm_help_collapse,
-            DexcomG7Strings.cgm_help_expand,
-            DexcomG7Strings.cgm_nav_close,
-            DexcomG7Strings.dexcom_g7_applicator_serial_none,
-            DexcomG7Strings.dexcom_g7_connect_follow,
-            DexcomG7Strings.dexcom_g7_device_required,
-            DexcomG7Strings.dexcom_g7_dexcom_recovery_warning,
-            DexcomG7Strings.dexcom_g7_help_before_pairing,
-            DexcomG7Strings.dexcom_g7_help_how_to_start,
-            DexcomG7Strings.dexcom_g7_help_permissions,
-            DexcomG7Strings.dexcom_g7_help_slot,
-            DexcomG7Strings.cgm_nav_back,
-            DexcomG7Strings.dexcom_g7_new_sensor_code_warning,
+    fun `the plain lines of the wizard take no arguments`() {
+        listOf(
+            DexcomG7Strings.dexcom_g7_start_title,
+            DexcomG7Strings.dexcom_g7_start_leave,
+            DexcomG7Strings.dexcom_g7_start_which,
+            DexcomG7Strings.dexcom_g7_start_main_text,
+            DexcomG7Strings.dexcom_g7_start_presoak_text,
+            DexcomG7Strings.dexcom_g7_start_presoak_needs_main,
+            DexcomG7Strings.dexcom_g7_start_before,
+            DexcomG7Strings.dexcom_g7_start_permission,
+            DexcomG7Strings.dexcom_g7_start_bluetooth,
+            DexcomG7Strings.dexcom_g7_start_turn_on,
+            DexcomG7Strings.dexcom_g7_start_code,
+            DexcomG7Strings.dexcom_g7_start_find,
+            DexcomG7Strings.dexcom_g7_start_find_scanned,
+            DexcomG7Strings.dexcom_g7_start_find_pick,
+            DexcomG7Strings.dexcom_g7_start_is_main,
+            DexcomG7Strings.dexcom_g7_start_check,
+            DexcomG7Strings.dexcom_g7_start_connect_main,
+            DexcomG7Strings.dexcom_g7_start_connect_presoak,
+            DexcomG7Strings.dexcom_g7_start_change_code,
+            DexcomG7Strings.dexcom_g7_start_in_background,
+            DexcomG7Strings.dexcom_g7_start_background_note,
+            DexcomG7Strings.dexcom_g7_bluetooth_off,
+            DexcomG7Strings.dexcom_g7_certs_missing_message,
+            DexcomG7Strings.dexcom_g7_certs_scan,
+            DexcomG7Strings.dexcom_g7_certs_scan_hint,
+            DexcomG7Strings.dexcom_g7_competing_apps_message,
+            DexcomG7Strings.dexcom_g7_competing_apps_title,
+            DexcomG7Strings.dexcom_g7_help_certs,
             DexcomG7Strings.dexcom_g7_pairing_code_hint,
             DexcomG7Strings.dexcom_g7_pairing_code_hint_or_type,
             DexcomG7Strings.dexcom_g7_pairing_code_invalid,
             DexcomG7Strings.dexcom_g7_pairing_code_label,
-            DexcomG7Strings.dexcom_g7_pairing_code_required,
-            DexcomG7Strings.dexcom_g7_permissions_hint,
             DexcomG7Strings.dexcom_g7_permissions_needed,
+            DexcomG7Strings.dexcom_g7_plugin_stopped,
             DexcomG7Strings.dexcom_g7_request_permissions,
             DexcomG7Strings.dexcom_g7_scan_barcode_mismatch,
-            DexcomG7Strings.dexcom_g7_scan_barcode_waiting_hint,
             DexcomG7Strings.dexcom_g7_scan_empty,
             DexcomG7Strings.dexcom_g7_scan_last_used,
-            DexcomG7Strings.dexcom_g7_scan_pick_hint,
-            DexcomG7Strings.dexcom_g7_scan_rescan,
             DexcomG7Strings.dexcom_g7_scan_scanning,
-            DexcomG7Strings.dexcom_g7_scan_start,
-            DexcomG7Strings.dexcom_g7_scan_stop,
+            DexcomG7Strings.dexcom_g7_scan_slot_held,
             DexcomG7Strings.dexcom_g7_scan_unnamed,
-            DexcomG7Strings.dexcom_g7_section_pairing_code,
-            DexcomG7Strings.dexcom_g7_section_sensors_nearby,
             DexcomG7Strings.dexcom_g7_slot_conflict_dismiss,
             DexcomG7Strings.dexcom_g7_slot_conflict_message,
             DexcomG7Strings.dexcom_g7_slot_conflict_promote,
             DexcomG7Strings.dexcom_g7_slot_conflict_restart,
             DexcomG7Strings.dexcom_g7_slot_conflict_title,
-            DexcomG7Strings.dexcom_g7_slot_hint,
             DexcomG7Strings.dexcom_g7_slot_production_short,
             DexcomG7Strings.dexcom_g7_slot_staging_short,
-            DexcomG7Strings.dexcom_g7_staging_connect,
             DexcomG7Strings.dexcom_g7_staging_is_production,
-            DexcomG7Strings.dexcom_g7_staging_return_note,
-            DexcomG7Strings.dexcom_g7_start_return_warmup,
-            DexcomG7Strings.dexcom_g7_start_steps,
-            DexcomG7Strings.dexcom_g7_start_title,
-        )
-        assertEquals(47, plain.size, "the screen names 51 strings - 4 of them take arguments")
-        for (ref in plain) {
-            val name = (ref as TextRef.Named).name
-            assertTrue(!template(ref).contains('%'), "$name has a placeholder but is used without arguments")
+        ).forEach { ref ->
+            assertTrue(!template(ref).contains('%'), "${(ref as TextRef.Named).name} has a placeholder but is used without arguments")
         }
     }
 
     @Test
     fun `a template filled with one argument too few keeps its placeholder`() {
         // The test of the test. Without this a passing suite would prove nothing about the check.
-        val text = formatTemplate(template(DexcomG7Strings.dexcom_g7_applicator_parsed), listOf("1234"))
+        val text = formatTemplate(template(DexcomG7Strings.dexcom_g7_start_same_sensor), listOf("DX02AB"))
         assertTrue(text.contains('%'), "the unfilled check has no teeth: $text")
     }
 }

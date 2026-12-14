@@ -48,7 +48,7 @@ interface G7ApplicatorScanner {
 internal fun acceptApplicatorScan(text: String): Boolean = G7Gs1ApplicatorParser.parse(text) != null
 
 /**
- * The camera, a short hint and a way out, over the start screen.
+ * The camera, a short hint and a way out, over the start wizard.
  *
  * @param hint which code to hold in front of the camera
  * @param onScanned gets every decoded text. It returns true when it took the code; any other code is

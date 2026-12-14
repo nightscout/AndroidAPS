@@ -88,10 +88,12 @@ class DexcomG7StatusFormat(
 
 /** What the buttons of the status screen do. */
 class DexcomG7StatusActions(
-    /** Start the sensor that feeds the loop (the Start screen locked on production). */
+    /** Open the start wizard, which asks for the kind of sensor. */
     val onOpenStart: () -> Unit,
-    /** Start a pre-soak sensor (the Start screen locked on pre-soak). */
+    /** Open the start wizard for a pre-soak sensor. */
     val onOpenPresoak: () -> Unit,
+    /** The same sensor with another code, after it has refused the one it got. */
+    val onChangeCode: () -> Unit,
     /** Try the stored sensor again after the driver gave up. */
     val onRetry: () -> Unit,
     /** Open the tab of the pre-soak sensor. */
@@ -148,8 +150,9 @@ object DexcomG7StatusState {
             infoRows = productionRows(input, format),
             primaryActions = listOfNotNull(
                 ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_start_action), onClick = actions.onOpenStart),
-                ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_warmup_retry), onClick = actions.onRetry)
-                    .takeIf { offersRetry(input) },
+                // Not both: the same code is refused again.
+                if (DexcomG7UiLabels.isRefused(input.driverMessage)) ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_start_change_code), onClick = actions.onChangeCode)
+                else ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_warmup_retry), onClick = actions.onRetry).takeIf { offersRetry(input) },
             ),
             managementActions = listOf(
                 ScreenAction(label = rh.gs(DexcomG7Strings.cgm_driver_log_open), onClick = actions.onOpenLog),
@@ -162,7 +165,7 @@ object DexcomG7StatusState {
             // replacement is warming up yet.
             endOfLifePrompt = input.lifecycle?.endOfLife == true && input.presoak == null,
             presoakLine = input.presoak?.let { presoakLine(DexcomG7PresoakState.offer(it, input.nowMs), sensorInUseStopped = isStopped(input)) },
-            keepScreenOn = !input.bluetoothOff && firstReadingWait(input) == FirstReadingWait.CONNECTING,
+            keepScreenOn = !input.bluetoothOff && firstReadingWait(input) == FirstReadingWait.CONNECTING && !DexcomG7UiLabels.isRefusalPause(input.driverMessage),
         )
     }
 
@@ -332,7 +335,12 @@ object DexcomG7StatusState {
         if (input.bluetoothOff) {
             return StatusBanner(text = rh.gs(DexcomG7Strings.dexcom_g7_bluetooth_off), level = StatusLevel.WARNING)
         }
+        if (DexcomG7UiLabels.isRefusalPause(input.driverMessage))
+            return StatusBanner(text = rh.gs(DexcomG7UiLabels.userMessageRef(input.driverMessage)), level = StatusLevel.WARNING)
         val sensorProblem = sensorProblemRef(input.driverMessage, input.sensorStateCode, input.phase)
+        // The phone has given up, and the line says why and what to do. "Failed" alone does not.
+        if (sensorProblem == null && input.phase == G7WarmupState.Phase.FAILED && !input.driverMessage.isNullOrBlank())
+            return StatusBanner(text = rh.gs(DexcomG7UiLabels.userMessageRef(input.driverMessage)), level = StatusLevel.CRITICAL)
         if (sensorProblem == null) firstReadingWait(input)?.let { return firstReadingBanner(it, input, format) }
         val text = when {
             // What the sensor itself says is wrong, before the name of the phase: a failed sensor

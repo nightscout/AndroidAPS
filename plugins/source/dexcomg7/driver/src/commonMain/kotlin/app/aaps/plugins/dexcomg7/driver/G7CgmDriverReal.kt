@@ -149,6 +149,12 @@ class G7CgmDriverReal(
     @Volatile
     private var connectQueued = false
 
+    /**
+     * How the last session failed, until the next start or stop. The session itself is let go at once, and without
+     * this the screens would say "idle" and not what the user has to do.
+     */
+    private var lastFailure: G7WarmupState? = null
+
     @Volatile
     private var bleExecutor: G7BleExecutor = g7BleExecutor()
 
@@ -411,9 +417,10 @@ class G7CgmDriverReal(
      * replaced this one while its thread was ending, and the old session must not release the newer
      * one.
      */
-    private fun releaseSessionIfCurrent(generation: Long, ended: G7BleSession) {
+    private fun releaseSessionIfCurrent(generation: Long, ended: G7BleSession, failure: G7WarmupState? = null) {
         lifecycleLock.withLock {
             if (generation != operationGeneration || session !== ended) return
+            lastFailure = failure ?: ended.warmupState().takeIf { it.phase == G7WarmupState.Phase.FAILED }
             session = null
             resumeQueued = false
         }
@@ -501,6 +508,7 @@ class G7CgmDriverReal(
             session = null
             resumeQueued = false
             connectQueued = true
+            lastFailure = null
             Triple(previous, newGeneration, bleExecutor)
         }
         previousSession?.stop("superseded")
@@ -537,21 +545,19 @@ class G7CgmDriverReal(
                             generation = generation,
                         ).also { session = it }
                     }
+                    var failure: G7WarmupState? = null
                     try {
                         created.startWithPairingCode(deviceAddress, pairingCode)
                     } catch (t: Throwable) {
                         G7Log.e("${G7LogMarkers.ERROR}: [$slot] ${t.message}", t)
+                        val failed = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = t.message)
+                        failure = failed
                         watchersSnapshot().forEach {
                             it.onError(t.message ?: "G7_CONNECT_FAILED", fatal = false)
-                            it.onWarmup(
-                                G7WarmupState(
-                                    phase = G7WarmupState.Phase.FAILED,
-                                    message = t.message,
-                                ),
-                            )
+                            it.onWarmup(failed)
                         }
                     } finally {
-                        releaseSessionIfCurrent(generation, created)
+                        releaseSessionIfCurrent(generation, created, failure)
                     }
                 }
             }
@@ -610,6 +616,7 @@ class G7CgmDriverReal(
                 return false
             }
             resumeQueued = true
+            lastFailure = null
             operationGeneration++
             val queuedGeneration = operationGeneration
             val queuedExecutor = bleExecutor
@@ -691,6 +698,7 @@ class G7CgmDriverReal(
             operationGeneration++
             resumeQueued = false
             connectQueued = false
+            lastFailure = null
             session.also { session = null }
         }
         previousSession?.stop("disconnect")
@@ -708,6 +716,7 @@ class G7CgmDriverReal(
             operationGeneration++
             resumeQueued = false
             connectQueued = false
+            lastFailure = null
             val previous = session
             session = null
             val oldExecutor = bleExecutor
@@ -732,6 +741,7 @@ class G7CgmDriverReal(
     override fun warmupState(): G7WarmupState {
         session?.let { return it.warmupState() }
         if (connectQueued) return G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
+        lifecycleLock.withLock { lastFailure }?.let { return it }
         // A status read must never throw: a store that cannot be read only hides the refusal note.
         val locked = try {
             sensorStore?.load()?.lastMac?.let { refusedTooOften(it) } == true

@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7.driver
 
+import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.session.G7BleSession
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -17,21 +18,21 @@ import org.junit.jupiter.api.Test
  */
 class G7CgmDriverSessionReleaseTest {
 
-    private class FakeSession : G7BleSession {
+    private class FakeSession(private val state: G7WarmupState = G7WarmupState(phase = G7WarmupState.Phase.FAILED)) : G7BleSession {
 
         override fun startWithPairingCode(deviceAddress: String, pairingCode: String) = Unit
         override fun stop(reason: String?) = Unit
         override fun isUp(): Boolean = false
-        override fun warmupState(): G7WarmupState = G7WarmupState(phase = G7WarmupState.Phase.FAILED)
+        override fun warmupState(): G7WarmupState = state
     }
 
     private fun field(name: String) = G7CgmDriverReal::class.java.getDeclaredField(name).apply { isAccessible = true }
 
     private fun release(driver: G7CgmDriverReal, generation: Long, ended: G7BleSession) {
         G7CgmDriverReal::class.java
-            .getDeclaredMethod("releaseSessionIfCurrent", Long::class.java, G7BleSession::class.java)
+            .getDeclaredMethod("releaseSessionIfCurrent", Long::class.java, G7BleSession::class.java, G7WarmupState::class.java)
             .apply { isAccessible = true }
-            .invoke(driver, generation, ended)
+            .invoke(driver, generation, ended, null)
     }
 
     @Test
@@ -46,6 +47,32 @@ class G7CgmDriverSessionReleaseTest {
 
         assertThat(field("session").get(driver)).isNull()
         assertThat(field("resumeQueued").getBoolean(driver)).isFalse()
+    }
+
+    /** The session is let go at once. The screens are asked a second later, and have to say why nothing comes in. */
+    @Test
+    fun `the reason of a failure is kept until the sensor is started again or stopped`() {
+        val failed = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = G7PairingCerts.MESSAGE_MISSING)
+        val driver = G7CgmDriverReal()
+        val ended = FakeSession(failed)
+        field("session").set(driver, ended)
+
+        release(driver, field("operationGeneration").getLong(driver), ended)
+        assertThat(driver.warmupState()).isEqualTo(failed)
+
+        driver.disconnect()
+        assertThat(driver.warmupState().phase).isEqualTo(G7WarmupState.Phase.IDLE)
+    }
+
+    @Test
+    fun `a session that did not fail leaves no reason behind`() {
+        val driver = G7CgmDriverReal()
+        val ended = FakeSession(G7WarmupState(phase = G7WarmupState.Phase.RECONNECTING))
+        field("session").set(driver, ended)
+
+        release(driver, field("operationGeneration").getLong(driver), ended)
+
+        assertThat(driver.warmupState().phase).isEqualTo(G7WarmupState.Phase.IDLE)
     }
 
     @Test

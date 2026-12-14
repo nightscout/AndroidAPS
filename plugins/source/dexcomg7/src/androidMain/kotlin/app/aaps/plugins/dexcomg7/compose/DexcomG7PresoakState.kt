@@ -12,7 +12,6 @@ import app.aaps.plugins.dexcomg7.DexcomG7Staging
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
-import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
 import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /** What is known about the pre-soak sensor, read at one moment. There is none while no pre-soak sensor is started. */
@@ -46,6 +45,8 @@ enum class DexcomG7PromoteOffer {
 class DexcomG7PresoakActions(
     /** Switch to this sensor. True for the early way out, which has a warning of its own. */
     val onSwitch: (early: Boolean) -> Unit,
+    /** The same sensor with another code, after it has refused the one it got. */
+    val onChangeCode: () -> Unit,
     val onCancel: () -> Unit,
 )
 
@@ -75,12 +76,14 @@ object DexcomG7PresoakState {
                         onClick = { actions.onSwitch(early) },
                     ),
                 ),
-                managementActions = listOf(
+                managementActions = listOfNotNull(
+                    ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_start_change_code), onClick = actions.onChangeCode)
+                        .takeIf { DexcomG7UiLabels.isRefused(input.driver?.message) },
                     ScreenAction(label = rh.gs(DexcomG7Strings.dexcom_g7_staging_cancel), onClick = actions.onCancel),
                 ),
             ),
             offer = offer,
-            keepScreenOn = !bluetoothOff && isConnecting(input) && !isRefused(input),
+            keepScreenOn = !bluetoothOff && isConnecting(input) && !DexcomG7UiLabels.isRefusalPause(input.driver?.message),
         )
     }
 
@@ -109,10 +112,6 @@ object DexcomG7PresoakState {
     /** Only before the first answer: a sensor that has left the warm-up has its own text for a lost link. */
     private fun isConnecting(input: DexcomG7PresoakInput): Boolean = input.connecting && input.state == StagingState.WARMUP
 
-    /** The sensor did not accept the phone, and the driver waits before it asks again. */
-    private fun isRefused(input: DexcomG7PresoakInput): Boolean =
-        input.driver?.message?.startsWith(G7AuthRefusalPolicy.MESSAGE_PAUSED) == true
-
     private fun banner(input: DexcomG7PresoakInput, bluetoothOff: Boolean, nowMs: Long, format: DexcomG7StatusFormat): StatusBanner {
         val rh = format.rh
         if (bluetoothOff) return StatusBanner(text = rh.gs(DexcomG7Strings.dexcom_g7_bluetooth_off), level = StatusLevel.WARNING)
@@ -128,7 +127,7 @@ object DexcomG7PresoakState {
             if (driver.phase == G7WarmupState.Phase.FAILED)
                 return StatusBanner(text = rh.gs(DexcomG7UiLabels.userMessageRef(driver.message)), level = StatusLevel.CRITICAL)
         }
-        if (isRefused(input)) return StatusBanner(text = rh.gs(DexcomG7Strings.dexcom_g7_msg_refused_pause), level = StatusLevel.WARNING)
+        if (DexcomG7UiLabels.isRefusalPause(driver?.message)) return StatusBanner(text = rh.gs(DexcomG7Strings.dexcom_g7_msg_refused_pause), level = StatusLevel.WARNING)
         if (isConnecting(input)) {
             return StatusBanner(
                 text = rh.gs(

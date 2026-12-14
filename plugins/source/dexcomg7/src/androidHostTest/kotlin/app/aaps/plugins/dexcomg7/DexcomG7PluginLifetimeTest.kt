@@ -344,7 +344,6 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         override fun cancelWarmupNotification() = Unit
         override fun alert(message: String) = Unit
         override fun screenScanner(): G7BleScanner = G7BleScannerStub()
-        override fun openScreen(screen: DexcomG7Host.Screen) = Unit
         override suspend fun driverLog(): DexcomG7Host.DriverLog =
             DexcomG7Host.DriverLog(emptyList(), DexcomG7Strings.dexcom_g7_log_note_file)
 

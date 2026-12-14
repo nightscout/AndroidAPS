@@ -52,6 +52,7 @@ class DexcomG7StatusStateTest {
     private val actions = DexcomG7StatusActions(
         onOpenStart = { opened = "start" },
         onOpenPresoak = { opened = "presoak" },
+        onChangeCode = { opened = "change code" },
         onRetry = { opened = "retry" },
         onShowPresoak = { opened = "presoak tab" },
         onOpenLog = { opened = "log" },
@@ -472,7 +473,7 @@ class DexcomG7StatusStateTest {
     fun aDriverFailureIsNotHiddenByAKeptProblem() {
         val gaveUp = input(phase = G7WarmupState.Phase.FAILED, driverMessage = "G7_RECONNECT: gave up", sensorStateCode = 0x12)
         val view = DexcomG7StatusState.build(gaveUp, format, actions)
-        assertEquals("dexcom_g7_phase_failed", view.overview.statusBanner?.text)
+        assertEquals("dexcom_g7_error_connection", view.overview.statusBanner?.text)
         assertTrue(rows(gaveUp).none { it.label == "dexcom_g7_row_sensor_state" })
         // A sensor that failed is still the reason.
         val sensorFailed = DexcomG7StatusState.build(gaveUp.copy(sensorStateCode = 0x19), format, actions)
@@ -573,6 +574,21 @@ class DexcomG7StatusStateTest {
         assertEquals("dexcom_g7_error_refused_stopped(${G7AuthRefusalPolicy.MAX_REFUSALS_IN_A_ROW})", stopped.value)
         val paused = rows(input(driverMessage = G7AuthRefusalPolicy.MESSAGE_PAUSED)).last()
         assertEquals("dexcom_g7_msg_refused_pause", paused.value)
+    }
+
+    /** A wrong code must not look like an endless "Connecting", and the same code again does not help. */
+    @Test
+    fun aRefusedCodeIsSaidAndAnotherCodeIsOffered() {
+        val paused = input(phase = G7WarmupState.Phase.RECONNECTING, driverMessage = G7AuthRefusalPolicy.MESSAGE_PAUSED)
+        val stopped = input(phase = G7WarmupState.Phase.FAILED, driverMessage = G7AuthRefusalPolicy.MESSAGE_LOCKED)
+        fun banner(input: DexcomG7StatusInput) = requireNotNull(DexcomG7StatusState.build(input, format, actions).overview.statusBanner)
+        assertEquals("dexcom_g7_msg_refused_pause", banner(paused).text)
+        assertEquals(StatusLevel.WARNING, banner(paused).level)
+        assertEquals("dexcom_g7_error_refused_stopped(${G7AuthRefusalPolicy.MAX_REFUSALS_IN_A_ROW})", banner(stopped).text)
+        assertEquals(StatusLevel.CRITICAL, banner(stopped).level)
+        listOf(paused, stopped).forEach { assertEquals(listOf("dexcom_g7_start_action", "dexcom_g7_start_change_code"), buttons(it)) }
+        DexcomG7StatusState.build(paused, format, actions).overview.primaryActions.last().onClick()
+        assertEquals("change code", opened)
     }
 
     @Test

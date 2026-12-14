@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 private const val DRIVER_REFRESH_MILLIS = 1_000L
 
 /**
- * State of the ONE+ / G7 status screen, for the plugin tab and for the status Activity.
+ * State of the Status and the Pre-soak tab of the ONE+ / G7 plugin.
  *
  * It reads the driver every second, and the newest reading and the slot flows of the plugin as they
  * change. It only reads, except for what the person starts by hand: promote or cancel the pre-soak,
@@ -80,8 +80,7 @@ class DexcomG7StatusViewModel(
     )
 
     init {
-        // As the status Activity did when it opened: the driver in use follows the engineering
-        // switch before the screen reads it.
+        // The driver gets its platform before the screen reads it.
         plugin.syncDriverFromPrefs()
     }
 

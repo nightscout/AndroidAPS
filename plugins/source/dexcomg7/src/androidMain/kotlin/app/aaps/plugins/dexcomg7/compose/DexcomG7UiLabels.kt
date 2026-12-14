@@ -34,6 +34,12 @@ object DexcomG7UiLabels {
     fun isRoutineMessage(raw: String?): Boolean =
         raw != null && (raw in ROUTINE_MESSAGES || raw.startsWith("connect_attempt_"))
 
+    /** The sensor did not accept the phone, and the driver waits before it asks again. */
+    fun isRefusalPause(raw: String?): Boolean = raw?.startsWith(G7AuthRefusalPolicy.MESSAGE_PAUSED) == true
+
+    /** The sensor did not accept the phone, whether the driver waits or has given up. Another code can be the cure. */
+    fun isRefused(raw: String?): Boolean = isRefusalPause(raw) || raw?.startsWith(G7AuthRefusalPolicy.MESSAGE_LOCKED) == true
+
     /**
      * Maps driver/log message codes to user-facing copy. Unknown technical codes are not shown raw.
      */

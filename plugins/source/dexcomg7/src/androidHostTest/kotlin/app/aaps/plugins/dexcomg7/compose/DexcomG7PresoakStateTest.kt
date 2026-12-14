@@ -41,7 +41,11 @@ class DexcomG7PresoakStateTest {
     )
 
     private var pressed = ""
-    private val actions = DexcomG7PresoakActions(onSwitch = { early -> pressed = "switch early=$early" }, onCancel = { pressed = "cancel" })
+    private val actions = DexcomG7PresoakActions(
+        onSwitch = { early -> pressed = "switch early=$early" },
+        onChangeCode = { pressed = "change code" },
+        onCancel = { pressed = "cancel" },
+    )
 
     private val fresh = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - MINUTE)
     private val silent = fresh.copy(lastValueAtEpochMs = NOW - 2 * HOUR)
@@ -194,6 +198,11 @@ class DexcomG7PresoakStateTest {
         val banner = banner(DexcomG7PresoakInput(StagingState.WARMUP, driver = stopped))
         assertEquals("dexcom_g7_error_refused_stopped(3)", banner.text)
         assertEquals(StatusLevel.CRITICAL, banner.level)
+
+        val change = view(waiting).overview.managementActions.first()
+        assertEquals("dexcom_g7_start_change_code", change.label)
+        change.onClick()
+        assertEquals("change code", pressed)
     }
 
     @Test

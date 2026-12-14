@@ -13,7 +13,6 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.plugin.PluginBase
-import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
@@ -21,7 +20,6 @@ import app.aaps.di.EmulatedOptions
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
-import app.aaps.plugins.dexcomg7.activities.DexcomG7StartActivity
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,9 +33,11 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Two emulated Dexcom G7 sensors through the start screen: one in use, and a new one as the pre-soak next to it. Then
- * what AAPS stored, and what the overview shows of both. Real Bluetooth is never used, see
+ * Emulated Dexcom G7 sensors through the start wizard, on the plugin's screen: one in use and a new one as the pre-soak
+ * next to it, and a wrong code. Then what AAPS stored, and what the overview shows. Real Bluetooth is never used, see
  * [ExternalOptions.EMULATE_DEXCOM_G7]. English only.
+ *
+ * The switch to the pre-soak is not here: it needs six readings, and a sensor takes one every five minutes.
  */
 @RunWith(AndroidJUnit4::class)
 class DexcomG7UiTest {
@@ -74,14 +74,19 @@ class DexcomG7UiTest {
 
     @Test
     fun aSensorInUseAndAPreSoakAreShownOnTheOverview() = withScreenOnError {
-        startSensor(SensorSlot.PRODUCTION, name = "DX022001", code = "2001", button = "Connect")
-        await("a reading is stored") { lastReadingAgeMs() < RECENT_MS }
-        assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
-        // The sensor says it is 3 days old, so that is the sensor change, and not the time of the tap.
-        await("the sensor change is stored") { sensorAge() != null }
-        assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
+        onThePluginScreen {
+            startSensor(kind = "Main sensor", name = "DX022001", code = "2001", button = "Connect as main sensor")
+            await("a reading is stored") { lastReadingAgeMs() < RECENT_MS }
+            assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
+            // The sensor says it is 3 days old, so that is the sensor change, and not the time of the tap.
+            await("the sensor change is stored") { sensorAge() != null }
+            assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
 
-        startSensor(SensorSlot.STAGING, name = "DX021001", code = "1001", button = "Start pre-soak sensor")
+            waitForTheTabs()
+            startSensor(kind = "Pre-soak", name = "DX021001", code = "1001", button = "Connect as pre-soak")
+            // The wizard closes by itself when the sensor has answered, and the tab of the pre-soak is under it.
+            swipeTo("Cancel pre-soak")
+        }
 
         ActivityScenario.launch(ComposeMainActivity::class.java).use {
             screen.waitForOverview()
@@ -94,18 +99,48 @@ class DexcomG7UiTest {
         assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
     }
 
-    private fun startSensor(slot: SensorSlot, name: String, code: String, button: String) {
-        ActivityScenario.launch<DexcomG7StartActivity>(DexcomG7StartActivity.intent(instrumentation.targetContext, slot)).use {
-            screen.waitForExactOrThrow("Start sensor")
-            screen.typeIntoTheField(code)
-            screen.clickButton("Search")
-            swipeTo(name)
-            // A tap on a list that still moves only stops it, so again until a sensor is picked: then the button is on.
-            val picked = By.enabled(true).clickable(true).hasDescendant(By.text(button))
-            repeat(TAPS) { if (!device.hasObject(picked)) screen.click(name).also { device.wait(Until.hasObject(picked), PICK_WAIT_MS) } }
-            screen.clickButton(button)
-            check(device.wait(Until.gone(By.text("Start sensor")), ScreenDriver.STEP_TIMEOUT)) { "'$button' did not start $name" }
+    /** The sensor refuses a wrong code. The user reads why, and gives the same sensor another one. */
+    @Test
+    fun aWrongCodeIsSaidAndCanBeChanged() = withScreenOnError {
+        onThePluginScreen {
+            startSensor(kind = "Main sensor", name = "DX021001", code = "9999", button = "Connect as main sensor")
+            check(screen.waitForVisible("The sensor refused this phone", ScreenDriver.COMMAND_TIMEOUT)) { "the refusal is not shown" }
+            screen.clickButton("Change code")
+            screen.waitForExactOrThrow("New code for DX021001")
+            screen.typeIntoTheField("1001")
+            screen.clickButton("Next")
+            // The sensor is known, so it is not searched again.
+            screen.waitForExactOrThrow("Check and connect")
+            screen.clickButton("Connect as main sensor")
+            waitForTheTabs()
+            assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
         }
+    }
+
+    /** The plugin's screen, opened as a tap on the sensor notification opens it. */
+    private fun onThePluginScreen(test: () -> Unit) {
+        val intent = testGraphs.androidActivities.openPlugin(instrumentation.targetContext, DexcomG7Plugin::class)
+        ActivityScenario.launch<ComposeMainActivity>(intent).use {
+            screen.waitForStartScreen("Readings")
+            test()
+        }
+    }
+
+    private fun waitForTheTabs() = screen.waitForExactOrThrow("Readings", ScreenDriver.COMMAND_TIMEOUT)
+
+    private fun startSensor(kind: String, name: String, code: String, button: String) {
+        swipeTo("Start new sensor")
+        screen.clickButton("Start new sensor")
+        screen.waitForExactOrThrow("Which sensor do you start?")
+        screen.click(kind)
+        screen.waitForExactOrThrow("Sensor code")
+        screen.typeIntoTheField(code)
+        screen.clickButton("Next")
+        swipeTo(name)
+        // A tap on a list that still moves only stops it, so again until a sensor is picked.
+        val picked = By.text("Check and connect")
+        repeat(TAPS) { if (!device.hasObject(picked)) screen.click(name).also { device.wait(Until.hasObject(picked), PICK_WAIT_MS) } }
+        screen.clickButton(button)
     }
 
     /** Down the screen in small steps. On the CI emulators' small screen [ScreenDriver] turns back before the last sensor. */

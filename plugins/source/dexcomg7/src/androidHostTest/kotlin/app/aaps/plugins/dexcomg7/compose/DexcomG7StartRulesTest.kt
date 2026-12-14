@@ -7,7 +7,6 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -162,10 +161,10 @@ class DexcomG7StartRulesTest {
         )
     }
 
-    // ------------ barcode CRC matching & autoConnectTarget() ------------
+    // ------------ a scanned serial number ------------
 
     @Test
-    fun `barcode CRC match ranks first and triggers autoConnectTarget only when armed`() {
+    fun `the sensor of the scanned code comes first and the others are marked`() {
         val identity = G7SensorIdentity(pin = "8408", serial = "123456789")
         val targetCrc = G7AdvSlot.expectedSerialCrc16("123456789")!!
         val other = G7ScanResult("AA:AA:AA:AA:AA:AA", "DX02AA", rssi = -35, phoneSlotHeld = false, serialCrc16 = targetCrc xor 0x01)
@@ -173,49 +172,9 @@ class DexcomG7StartRulesTest {
 
         val ranked = DexcomG7StartRules.rank(listOf(other, mine), G7StoredSession(identity = identity))
         assertEquals(mine.address, ranked.first().address)
-        assertTrue(DexcomG7StartRules.isBarcodeMatch(mine, identity))
-        assertFalse(DexcomG7StartRules.isBarcodeMatch(other, identity))
         assertTrue(DexcomG7StartRules.isBarcodeMismatch(other, identity))
         assertFalse(DexcomG7StartRules.isBarcodeMismatch(mine, identity))
         assertFalse(DexcomG7StartRules.isBarcodeMismatch(other.copy(serialCrc16 = null), identity))
         assertFalse(DexcomG7StartRules.isBarcodeMismatch(other, G7SensorIdentity(pin = "8408")))
-
-        assertEquals(
-            mine,
-            DexcomG7StartRules.autoConnectTarget(
-                devices = listOf(other, mine),
-                identity = identity,
-                armed = true,
-                deviceChosenByUser = false,
-                isPluginStopped = false,
-            ),
-        )
-        assertNull(
-            DexcomG7StartRules.autoConnectTarget(
-                devices = listOf(other, mine),
-                identity = identity,
-                armed = false,
-                deviceChosenByUser = false,
-                isPluginStopped = false,
-            ),
-        )
-        assertNull(
-            DexcomG7StartRules.autoConnectTarget(
-                devices = listOf(other, mine),
-                identity = identity,
-                armed = true,
-                deviceChosenByUser = true,
-                isPluginStopped = false,
-            ),
-        )
-        assertNull(
-            DexcomG7StartRules.autoConnectTarget(
-                devices = listOf(other, mine),
-                identity = identity,
-                armed = true,
-                deviceChosenByUser = false,
-                isPluginStopped = true,
-            ),
-        )
     }
 }
