@@ -64,8 +64,6 @@ import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
@@ -124,7 +122,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         plugin = O5PumpPlugin(
             aapsLogger, rh, preferences, commandQueue, bleManager, podStateManager, history, pumpSync,
             notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, blePreCheck, config, historyDatabase,
-            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), TestO5BolusClock()
+            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), TestO5Clock()
         )
         whenever(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
         whenever(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
@@ -1043,7 +1041,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     private fun stubBasalCorrectionDrift(initialRate: Double) {
-        plugin.scope = CoroutineScope(Dispatchers.Unconfined)
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.totalPulsesDelivered).thenReturn(20)
         whenever(podStateManager.cumulativeBolusPulsesDelivered).thenReturn(20)

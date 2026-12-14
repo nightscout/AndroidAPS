@@ -7,7 +7,7 @@ import kotlin.time.TimeSource
  * A bolus clock that a test can change after the plugin is built: by default the real clock, and a test that runs a
  * bolus sets [timeSource] and [onSleep] so the waits move a test clock instead of the thread.
  */
-class TestO5BolusClock : O5BolusClock {
+class TestO5Clock : O5Clock {
 
     var timeSource: TimeSource = TimeSource.Monotonic
     var onSleep: (Long) -> Unit = { Thread.sleep(it) }
