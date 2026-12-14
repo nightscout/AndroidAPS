@@ -58,6 +58,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.clearFocusOnTap
@@ -146,6 +148,14 @@ fun DexcomG7StartScreen(
     val certsStore = remember { host.pairingCertsStore() }
     /** True when the phone has the certificates that a new sensor asks for. */
     var certsPresent by remember { mutableStateOf(certsStore.load() != null) }
+    // Asked again each time the screen comes back: the permission dialog of Android is a screen of
+    // its own, so this one resumes when the user closes it. Read once, the button stayed after
+    // "Allow" until the screen was opened again, and a tap on it then asked for nothing.
+    var permissionsGranted by remember { mutableStateOf(permissions.granted()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permissionsGranted = permissions.granted() }
+    // The code, the sensor scan and Connect wait for these two. Without Bluetooth no sensor is heard,
+    // and without the certificates the sensor stops in the middle of the pairing.
+    val firstStepsDone = permissionsGranted && certsPresent
     val scanner = remember { host.screenScanner() }
     // Other apps that fight with us for the sensor. Looked up once per visit, and logged there.
     // Null on a phone that cannot list its apps the card is then absent, not "none found".
@@ -455,7 +465,7 @@ fun DexcomG7StartScreen(
             slot = slot,
             errorText = errorText,
             selectedLabel = selected?.name ?: selected?.address,
-            enabled = hasDevice,
+            enabled = hasDevice && firstStepsDone,
             onConnectClick = onConnectClick,
         )
     }
@@ -504,6 +514,8 @@ fun DexcomG7StartScreen(
                         slotChoiceOffered = onStagingDriver != null,
                         competingApps = competingApps,
                         permissions = permissions,
+                        permissionsGranted = permissionsGranted,
+                        firstStepsDone = firstStepsDone,
                         applicatorInput = applicatorInput,
                         parsedIdentity = parsedIdentity,
                         errorText = errorText,
@@ -531,6 +543,7 @@ fun DexcomG7StartScreen(
                         scanning = scanning,
                         deviceCount = devices.size,
                         autoConnectWaiting = autoConnectOnBarcodeMatch,
+                        firstStepsDone = firstStepsDone,
                         onStartScan = onStartScan,
                         onStopScan = onStopScan,
                     )
@@ -562,6 +575,8 @@ fun DexcomG7StartScreen(
                             slotChoiceOffered = onStagingDriver != null,
                             competingApps = competingApps,
                             permissions = permissions,
+                            permissionsGranted = permissionsGranted,
+                            firstStepsDone = firstStepsDone,
                             applicatorInput = applicatorInput,
                             parsedIdentity = parsedIdentity,
                             errorText = errorText,
@@ -579,6 +594,7 @@ fun DexcomG7StartScreen(
                         scanning = scanning,
                         deviceCount = devices.size,
                         autoConnectWaiting = autoConnectOnBarcodeMatch,
+                        firstStepsDone = firstStepsDone,
                         onStartScan = onStartScan,
                         onStopScan = onStopScan,
                     )
@@ -670,6 +686,8 @@ private fun ColumnScope.FormPane(
     slotChoiceOffered: Boolean,
     competingApps: List<G7CompetingApp>,
     permissions: G7BlePermissionGate,
+    permissionsGranted: Boolean,
+    firstStepsDone: Boolean,
     applicatorInput: String,
     parsedIdentity: G7SensorIdentity?,
     errorText: String?,
@@ -708,7 +726,7 @@ private fun ColumnScope.FormPane(
         }
     }
 
-    if (!permissions.granted()) {
+    if (!permissionsGranted) {
         Button(
             onClick = { permissions.request() },
             modifier = Modifier.fillMaxWidth(),
@@ -729,6 +747,15 @@ private fun ColumnScope.FormPane(
         }
     }
 
+    // Grey, not hidden: the user sees what comes next, and this line says why it waits.
+    if (!firstStepsDone) {
+        Text(
+            text = stringResource(DexcomG7Strings.dexcom_g7_first_steps_needed),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
     CgmCard {
         CgmCardHeader(stringResource(DexcomG7Strings.dexcom_g7_section_pairing_code))
         // The camera is the usual way, so its button comes first and is the filled one: a scanned
@@ -736,7 +763,7 @@ private fun ColumnScope.FormPane(
         // The field below always holds a code (the one of the sensor stored for this slot), so the
         // button must not depend on the field being empty.
         applicatorScanner?.let { scanner ->
-            Button(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth(), enabled = firstStepsDone) {
                 Icon(
                     imageVector = Icons.Default.QrCodeScanner,
                     contentDescription = null,
@@ -765,6 +792,7 @@ private fun ColumnScope.FormPane(
             value = applicatorInput,
             onValueChange = onApplicatorChange,
             modifier = Modifier.fillMaxWidth(),
+            enabled = firstStepsDone,
             label = { Text(stringResource(DexcomG7Strings.dexcom_g7_pairing_code_label)) },
             supportingText = {
                 if (parsedIdentity != null) {
@@ -935,6 +963,7 @@ private fun ScanHeader(
     scanning: Boolean,
     deviceCount: Int,
     autoConnectWaiting: Boolean,
+    firstStepsDone: Boolean,
     onStartScan: () -> Unit,
     onStopScan: () -> Unit,
 ) {
@@ -956,7 +985,7 @@ private fun ScanHeader(
             OutlinedButton(
                 onClick = onStartScan,
                 modifier = Modifier.weight(1f),
-                enabled = !scanning,
+                enabled = firstStepsDone && !scanning,
             ) {
                 Text(
                     stringResource(

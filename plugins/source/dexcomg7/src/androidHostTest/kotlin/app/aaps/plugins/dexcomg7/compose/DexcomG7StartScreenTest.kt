@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +16,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.keys.interfaces.TextRef
@@ -77,29 +82,51 @@ class DexcomG7StartScreenTest {
         applicatorScanner: G7ApplicatorScanner? = null,
         onStarted: (SensorSlot) -> Unit = {},
         onIsStagingSensor: (String) -> Boolean = { false },
+        permissions: G7BlePermissionGate = GrantedPermissions,
+        lifecycleOwner: LifecycleOwner? = null,
     ) {
         // MainApp does this in production. Without it every TextRef.Named draws as its raw name and
         // the assertions below read "the node is not displayed" without saying why.
         TextRefIdRegistry.register("dexcomG7") { name -> DexcomG7StringIds.idOf(name) }
         compose.setContent {
-            DexcomG7StartScreen(
-                host = host,
-                initialSlot = initialSlot,
-                permissions = GrantedPermissions,
-                onBack = {},
-                onEnsureDriver = { driver },
-                onActivatePlugin = {},
-                isPluginStopped = { false },
-                onStarted = onStarted,
-                onBeginStaging = { true },
-                onIsStagingSensor = onIsStagingSensor,
-                onCancelStaging = {},
-                onOpenPromote = {},
-                onStagingDriver = if (twoSlots) ({ error("not reached in this test") }) else null,
-                onSensorSessionStarted = { _, _ -> },
-                applicatorScanner = applicatorScanner,
-            )
+            if (lifecycleOwner != null) {
+                CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                    StartScreen(host, initialSlot, driver, applicatorScanner, onStarted, onIsStagingSensor, twoSlots, permissions)
+                }
+            } else {
+                StartScreen(host, initialSlot, driver, applicatorScanner, onStarted, onIsStagingSensor, twoSlots, permissions)
+            }
         }
+    }
+
+    @Composable
+    private fun StartScreen(
+        host: DexcomG7Host,
+        initialSlot: SensorSlot,
+        driver: G7CgmDriver,
+        applicatorScanner: G7ApplicatorScanner?,
+        onStarted: (SensorSlot) -> Unit,
+        onIsStagingSensor: (String) -> Boolean,
+        twoSlots: Boolean,
+        permissions: G7BlePermissionGate,
+    ) {
+        DexcomG7StartScreen(
+            host = host,
+            initialSlot = initialSlot,
+            permissions = permissions,
+            onBack = {},
+            onEnsureDriver = { driver },
+            onActivatePlugin = {},
+            isPluginStopped = { false },
+            onStarted = onStarted,
+            onBeginStaging = { true },
+            onIsStagingSensor = onIsStagingSensor,
+            onCancelStaging = {},
+            onOpenPromote = {},
+            onStagingDriver = if (twoSlots) ({ error("not reached in this test") }) else null,
+            onSensorSessionStarted = { _, _ -> },
+            applicatorScanner = applicatorScanner,
+        )
     }
 
     @Test
@@ -368,33 +395,49 @@ class DexcomG7StartScreenTest {
         compose.onNodeWithText(text("dexcom_g7_slot_conflict_title")).assertIsDisplayed()
     }
 
-    /** Without the certificates the sensor stops in the middle of the pairing, so it is said before. */
+    /**
+     * Without the certificates the sensor stops in the middle of the pairing. So the code, the sensor
+     * scan and Connect are grey until the certificates are there, and a line says why.
+     */
     @Test
-    fun `without the pairing certificates the screen asks for them and does not connect`() {
-        val scanner = RecordingBleScanner()
-        val driver = RecordingDriver()
-        render(twoSlots = false, host = FakeHost(scanner = scanner, certs = null), driver = driver)
+    fun `without the pairing certificates the code the scan and Connect wait for them`() {
+        render(twoSlots = false, host = FakeHost(certs = null))
 
         compose.onNodeWithText(text("dexcom_g7_certs_missing_title")).assertIsDisplayed()
         // No camera, no button that does nothing.
         compose.onNodeWithText(text("dexcom_g7_certs_scan")).assertDoesNotExist()
-
-        compose.onNodeWithText(text("dexcom_g7_pairing_code_label")).performTextInput("8408")
+        compose.onNodeWithText(text("dexcom_g7_first_steps_needed")).assertIsDisplayed()
+        compose.onNodeWithText(text("dexcom_g7_pairing_code_label")).assertIsNotEnabled()
+        compose.onNodeWithText(text("dexcom_g7_connect_follow")).assertIsNotEnabled()
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("scanHeader")
-        compose.onNodeWithText(text("dexcom_g7_scan_start")).performClick()
-        scanner.emit(G7ScanResult("BB:BB:BB:BB:BB:BB", "DX02BB", rssi = -60))
-        compose.waitForIdle()
-        compose.onNode(hasScrollToKeyAction()).performScrollToNode(hasText("DX02BB"))
-        compose.onNodeWithText("DX02BB").performClick()
-        compose.onNodeWithText(text("dexcom_g7_connect_follow")).assertIsEnabled().performClick()
-        compose.waitForIdle()
+        compose.onNodeWithText(text("dexcom_g7_scan_start")).assertIsNotEnabled()
+    }
 
-        assertNull(driver.connectedAddress)
-        compose.onNodeWithText(text("dexcom_g7_certs_required")).assertExists()
+    /** Without Bluetooth no sensor is heard, so the same steps wait for the permission too. */
+    @Test
+    fun `without the Bluetooth permission the code the scan and Connect wait for it`() {
+        render(twoSlots = false, permissions = SwitchablePermissions(granted = false))
+
+        compose.onNodeWithText(text("dexcom_g7_request_permissions")).assertIsDisplayed()
+        compose.onNodeWithText(text("dexcom_g7_first_steps_needed")).assertIsDisplayed()
+        compose.onNodeWithText(text("dexcom_g7_pairing_code_label")).assertIsNotEnabled()
+        compose.onNodeWithText(text("dexcom_g7_connect_follow")).assertIsNotEnabled()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("scanHeader")
+        compose.onNodeWithText(text("dexcom_g7_scan_start")).assertIsNotEnabled()
     }
 
     @Test
-    fun `a scanned certificate code is stored and the card goes away`() {
+    fun `with Bluetooth and the certificates the code and the scan can be used`() {
+        render(twoSlots = false)
+
+        compose.onNodeWithText(text("dexcom_g7_first_steps_needed")).assertDoesNotExist()
+        compose.onNodeWithText(text("dexcom_g7_pairing_code_label")).assertIsEnabled()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("scanHeader")
+        compose.onNodeWithText(text("dexcom_g7_scan_start")).assertIsEnabled()
+    }
+
+    @Test
+    fun `a scanned certificate code is stored and the steps below can be used at once`() {
         val host = FakeHost(certs = null)
         render(twoSlots = false, host = host, applicatorScanner = ImmediateApplicatorScanner(certificateCode()))
 
@@ -403,6 +446,8 @@ class DexcomG7StartScreenTest {
 
         assertEquals(MADE_UP_CERTS, host.certsStore.load())
         compose.onNodeWithText(text("dexcom_g7_certs_missing_title")).assertDoesNotExist()
+        compose.onNodeWithText(text("dexcom_g7_first_steps_needed")).assertDoesNotExist()
+        compose.onNodeWithText(text("dexcom_g7_pairing_code_label")).assertIsEnabled()
     }
 
     /** The code on the applicator is the one a user has at hand. It must not count as certificates. */
@@ -426,10 +471,43 @@ class DexcomG7StartScreenTest {
         compose.onNodeWithText(text("dexcom_g7_help_certs")).assertExists()
     }
 
+    /**
+     * Seen on a test phone on 2026-12-14: after "Allow" in the dialog of Android, the button stayed,
+     * and a tap on it did nothing. It went away only when the screen was opened again.
+     */
+    @Test
+    fun `the Bluetooth button goes away when the screen comes back after Allow`() {
+        val permissions = SwitchablePermissions(granted = false)
+        val owner = ResumedLifecycleOwner()
+        render(twoSlots = false, permissions = permissions, lifecycleOwner = owner)
+        compose.onNodeWithText(text("dexcom_g7_request_permissions")).assertIsDisplayed()
+
+        // The dialog of Android covers the screen, the user taps "Allow", the screen comes back.
+        compose.runOnIdle {
+            owner.registry.currentState = Lifecycle.State.STARTED
+            permissions.granted = true
+            owner.registry.currentState = Lifecycle.State.RESUMED
+        }
+
+        compose.onNodeWithText(text("dexcom_g7_request_permissions")).assertDoesNotExist()
+    }
+
     /** A phone where the Bluetooth permission is already granted. */
     private object GrantedPermissions : G7BlePermissionGate {
         override fun granted(): Boolean = true
         override fun request() = Unit
+    }
+
+    /** A permission the test grants when it wants, as the user does in the dialog of Android. */
+    private class SwitchablePermissions(var granted: Boolean) : G7BlePermissionGate {
+        override fun granted(): Boolean = granted
+        override fun request() = Unit
+    }
+
+    /** A screen that is on top, so the test can move it back and forth. */
+    private class ResumedLifecycleOwner : LifecycleOwner {
+        val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
     }
 
     /** Emits [code] as soon as the camera dialog opens. */

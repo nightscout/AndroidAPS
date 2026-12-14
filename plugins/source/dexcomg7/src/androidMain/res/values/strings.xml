@@ -216,6 +216,7 @@
     <string name="dexcom_g7_certs_scan">Scan the certificate code</string>
     <string name="dexcom_g7_certs_scan_hint">Place the QR code with the certificates inside the box. The code on the sensor applicator does not work here.</string>
     <string name="dexcom_g7_certs_required">Scan the pairing certificates first</string>
+    <string name="dexcom_g7_first_steps_needed">Do the steps above first.</string>
     <string name="dexcom_g7_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Scan them on the screen \"Start sensor\", then connect the sensor again.</string>
     <string name="dexcom_g7_help_certs">Pairing certificates</string>
     <string name="dexcom_g7_certs_present_message">The certificates are stored on this phone. They are not in the settings export. Scan the code again only if you have a newer one.</string>
