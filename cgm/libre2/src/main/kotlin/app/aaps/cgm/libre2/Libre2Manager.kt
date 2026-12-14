@@ -15,6 +15,9 @@ import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
@@ -25,6 +28,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Result of one NFC scan, for the UI. */
 sealed class Libre2ScanOutcome {
@@ -61,6 +67,9 @@ data class Libre2SensorStatus(
  * trend arrow of the sensor. [Libre2IntKey.ReadingInterval] can store only one value every 2 to 5
  * minutes instead (see [Libre2IntervalFilter]). The database, Nightscout, Health Connect and the
  * screen all get the stored values.
+ *
+ * While active, it also shows a notice 1 hour before a sensor ends and one when it has ended. See
+ * [Libre2Expiry] for the rules.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -71,7 +80,9 @@ class Libre2Manager(
     private val preferences: Preferences,
     private val persistenceLayer: PersistenceLayer,
     private val store: Libre2SensorStore,
-    private val healthConnect: Libre2HealthConnect
+    private val healthConnect: Libre2HealthConnect,
+    private val notificationManager: NotificationManager,
+    private val rh: ResourceHelper
 ) : Libre2BleListener {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -98,6 +109,13 @@ class Libre2Manager(
 
     @Volatile private var active = false
 
+    /** Shows the sensor end notices. Only changed under [mutex]. */
+    private var expiryWatch: Job? = null
+
+    /** The notices on screen now. Only used by [expiryWatch], and by [stopExpiryWatch] after it stopped. */
+    private var shownExpiring: Libre2Expiry.Expiring? = null
+    private var shownExpired: String? = null
+
     private val _pendingTag = MutableStateFlow<Tag?>(null)
 
     /** A tag the system gave to the app while it was opened by NFC. The Libre 2 screen reads it once. */
@@ -116,8 +134,12 @@ class Libre2Manager(
         active = value
         scope.launch {
             mutex.withLock {
-                if (active) startBle() else {
+                if (active) {
+                    startBle()
+                    if (expiryWatch?.isActive != true) expiryWatch = watchExpiry()
+                } else {
                     links.keys.toList().forEach(::closeLink)
+                    stopExpiryWatch()
                 }
             }
         }
@@ -172,6 +194,57 @@ class Libre2Manager(
             aapsLogger.debug(LTag.BGSOURCE, "Libre2: $serial is past its wear time, Bluetooth stopped")
             closeLink(serial)
         }
+    }
+
+    /**
+     * Shows or removes the sensor end notices. Checks again when a sensor or a status changes, and when
+     * [Libre2Expiry.nextCheckIn] says that the time alone can change the result.
+     */
+    private fun watchExpiry(): Job = scope.launch {
+        val wake = Channel<Unit>(Channel.CONFLATED)
+        launch { combine(sensors, statuses) { _, _ -> }.collect { wake.trySend(Unit) } }
+        while (true) {
+            val now = dateUtil.now()
+            val all = _sensors.value
+            val lastFrames = _statuses.value.mapValues { it.value.lastFrameTime }
+            showExpiry(Libre2Expiry.notices(all, lastFrames, now))
+            withTimeoutOrNull(Libre2Expiry.nextCheckIn(all, lastFrames, now)) { wake.receive() }
+        }
+    }
+
+    /** Posts a notice only when it changes, so a notice that the user dismissed does not come back. */
+    private fun showExpiry(notices: Libre2Expiry.Notices) {
+        if (notices.expiring != shownExpiring) {
+            shownExpiring = notices.expiring
+            val expiring = notices.expiring
+            if (expiring == null) notificationManager.dismiss(NotificationId.LIBRE2_SENSOR_EXPIRING)
+            else {
+                aapsLogger.debug(LTag.BGSOURCE, "Libre2: ${expiring.serial} ends at ${dateUtil.dateAndTimeString(expiring.endMillis)}")
+                notificationManager.post(
+                    id = NotificationId.LIBRE2_SENSOR_EXPIRING,
+                    text = rh.gs(R.string.libre2_sensor_expiring, expiring.serial, dateUtil.timeString(expiring.endMillis))
+                )
+            }
+        }
+        if (notices.expired != shownExpired) {
+            shownExpired = notices.expired
+            val expired = notices.expired
+            if (expired == null) notificationManager.dismiss(NotificationId.LIBRE2_SENSOR_EXPIRED)
+            else {
+                aapsLogger.debug(LTag.BGSOURCE, "Libre2: $expired has ended")
+                notificationManager.post(id = NotificationId.LIBRE2_SENSOR_EXPIRED, text = rh.gs(R.string.libre2_sensor_expired, expired))
+            }
+        }
+    }
+
+    /** Call under [mutex]. */
+    private suspend fun stopExpiryWatch() {
+        expiryWatch?.cancelAndJoin()
+        expiryWatch = null
+        shownExpiring = null
+        shownExpired = null
+        notificationManager.dismiss(NotificationId.LIBRE2_SENSOR_EXPIRING)
+        notificationManager.dismiss(NotificationId.LIBRE2_SENSOR_EXPIRED)
     }
 
     private fun closeLink(serial: String) {

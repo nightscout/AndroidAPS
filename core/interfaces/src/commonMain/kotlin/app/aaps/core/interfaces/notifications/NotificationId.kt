@@ -264,7 +264,12 @@ enum class NotificationId(
     // A real pump is selected, but AAPS has no Bluetooth (Nearby devices) permission, so no command can reach the
     // pump and the queue fails them (#5440). It removes itself once the permission is back. IMPORTANT, not URGENT:
     // a bolus that fails because of it raises its own alarm. Appended at the END for the same reason as above.
-    BLUETOOTH_PERMISSION_MISSING(IMPORTANT, PUMP);
+    BLUETOOTH_PERMISSION_MISSING(IMPORTANT, PUMP),
+
+    // Libre 2: the sensor ends in about 1 hour, and the sensor has ended. Not URGENT: no therapy fails at once,
+    // and the "BG readings missed" alarm sounds when the values stop. Appended at the END for the same reason as above.
+    LIBRE2_SENSOR_EXPIRING(NORMAL, CGM),
+    LIBRE2_SENSOR_EXPIRED(IMPORTANT, CGM);
 
     companion object {
 
