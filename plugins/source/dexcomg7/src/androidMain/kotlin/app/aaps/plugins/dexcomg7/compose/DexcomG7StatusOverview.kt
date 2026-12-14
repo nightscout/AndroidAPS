@@ -86,7 +86,7 @@ fun DexcomG7StatusOverview(
                         formatTime = viewModel.format.time,
                     )
                 }
-                view.calibration?.let { SensorCalibrationCard(it) }
+                SensorCalibrationCard(view.calibration)
                 if (view.endOfLifePrompt) EndOfLifeCard(onOpenStart = actions.onOpenPresoak)
                 if (view.stagingOffered) {
                     StagingCard(

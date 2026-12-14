@@ -386,7 +386,6 @@ class StatusViewModel(
 
     private fun promotionMessageRef(result: PromotionResult): TextRef = when (result) {
         PromotionResult.Ok                  -> UiStrings.overview_second_sensor_switch_ok
-        PromotionResult.OkBoundFailed       -> UiStrings.overview_second_sensor_switch_ok_calibration_failed
         is PromotionResult.OkFollowUpFailed ->
             if (result.productionIdentityPresent) UiStrings.overview_second_sensor_switch_ok_connect_failed
             else UiStrings.overview_second_sensor_switch_ok_sensor_unknown

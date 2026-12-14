@@ -1,7 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
 import android.content.Context
-import app.aaps.core.interfaces.calibration.Calibration
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -17,7 +16,6 @@ import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.session.G7BleSession
 import app.aaps.plugins.dexcomg7.driver.session.G7CalibrationQueue
-import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -34,10 +32,8 @@ import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
- * The switch is on by default. While it is off the calibration plugin of AAPS takes the value, and
- * the production queue stays empty, so the Control loop has nothing from which to build opcode 0x34.
- * While it is on, every check of `G7CalibrationGate` must pass before anything is queued, and
- * only one value can wait.
+ * A finger prick value goes to the sensor. Every check of `G7CalibrationGate` must pass before
+ * anything is queued, and only one value can wait.
  *
  * The session is forced up on purpose: a missing check would queue the value. The assertion is
  * that the queue is still empty.
@@ -51,9 +47,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     @Mock lateinit var persistenceLayer: PersistenceLayer
 
     private val notificationManager: NotificationManager = mock()
-    private val activePlugin: ActivePlugin = mock<ActivePlugin>().also {
-        whenever(it.activeCalibration).thenReturn(mock<Calibration>())
-    }
+    private val activePlugin: ActivePlugin = mock()
 
     private lateinit var plugin: DexcomG7Plugin
 
@@ -73,18 +67,8 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     }
 
     @Test
-    fun `the switch defaults to on and is a normal setting`() {
-        assertThat(DexcomG7BooleanKey.SendCalibrationToSensor.defaultValue).isTrue()
-        assertThat(DexcomG7BooleanKey.SendCalibrationToSensor.engineeringModeOnly).isFalse()
-        assertThat(DexcomG7BooleanKey.SendCalibrationToSensor.exportable).isFalse()
-    }
-
-    @Test
-    fun `the switch decides whether the sensor or AAPS calibrates`() {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
+    fun `the sensor calibrates, not AAPS`() {
         assertThat(plugin.calibrationMode).isEqualTo(CalibrationMode.SOURCE)
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(false)
-        assertThat(plugin.calibrationMode).isEqualTo(CalibrationMode.AAPS)
     }
 
     /** The dialog offers only what the sensor takes. */
@@ -95,20 +79,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     }
 
     @Test
-    fun `switch off queues nothing`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(false)
-        val driver = G7CgmDrivers.realProduction()
-        markSessionUp(driver)
-        giveReading(rate = 0.5)
-
-        assertThat(plugin.calibrate(150.0)).isEqualTo("not sent")
-
-        assertNothingQueued(driver)
-    }
-
-    @Test
-    fun `switch on and session down refuses without queueing`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
+    fun `a session that is down refuses without queueing`() = runTest {
         val driver = G7CgmDrivers.realProduction()
         giveReading(rate = 0.5)
 
@@ -118,8 +89,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     }
 
     @Test
-    fun `switch on and a value outside 40 to 400 queues nothing`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
+    fun `a value outside 40 to 400 queues nothing`() = runTest {
         val driver = G7CgmDrivers.realProduction()
         markSessionUp(driver)
         giveReading(rate = 0.5)
@@ -132,7 +102,6 @@ class DexcomG7SensorCalibrationTest : TestBase() {
 
     @Test
     fun `a value in mmol is rounded and not cut`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
         val driver = G7CgmDrivers.realProduction()
         markSessionUp(driver)
         giveReading(rate = 0.5)
@@ -144,8 +113,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     }
 
     @Test
-    fun `switch on keeps the first fingerstick when a second one arrives`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
+    fun `the first fingerstick is kept when a second one arrives`() = runTest {
         val driver = G7CgmDrivers.realProduction()
         markSessionUp(driver)
         giveReading(rate = 0.5)
@@ -163,8 +131,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     }
 
     @Test
-    fun `switch on without a recent reading refuses before the confirmation`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
+    fun `no recent reading refuses before the confirmation`() = runTest {
         val driver = G7CgmDrivers.realProduction()
         markSessionUp(driver)
 
@@ -175,8 +142,7 @@ class DexcomG7SensorCalibrationTest : TestBase() {
     }
 
     @Test
-    fun `switch on and glucose changing fast refuses`() = runTest {
-        whenever(preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)).thenReturn(true)
+    fun `glucose changing fast refuses`() = runTest {
         val driver = G7CgmDrivers.realProduction()
         markSessionUp(driver)
         giveReading(rate = 3.0)

@@ -4,7 +4,6 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.PowerManager
-import app.aaps.core.interfaces.calibration.Calibration
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -28,7 +27,6 @@ import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.SharedPreferencesMock
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
-import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -48,8 +46,8 @@ import org.mockito.kotlin.whenever
  * Promotion order of Dexcom ONE+.
  *
  * Every refusal returns before the irreversible steps. A success runs the guards, then the
- * exchange, then `logSensorChange`, then `ignoreEntriesBefore`. A throw from
- * `ignoreEntriesBefore` does not undo the exchange, and the result is not Ok.
+ * exchange, then `logSensorChange`. A throw after the exchange does not undo it, and the result
+ * is not Ok.
  */
 class DexcomG7PromotionOrderTest : TestBase() {
 
@@ -61,10 +59,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
 
 
     private val notificationManager: NotificationManager = mock()
-    private val activeCalibration: Calibration = mock()
-    private val activePlugin: ActivePlugin = mock<ActivePlugin>().also {
-        whenever(it.activeCalibration).thenReturn(activeCalibration)
-    }
+    private val activePlugin: ActivePlugin = mock()
     private val logger = RecordingLogger()
     private val alerts = mutableListOf<String>()
 
@@ -178,69 +173,30 @@ class DexcomG7PromotionOrderTest : TestBase() {
     }
 
     @Test
-    fun `the bound runs after the exchange and before select`() = runTest {
+    fun `a promotion swaps the sensors and writes the sensor change at the start of the pre-soak`() = runTest {
         val startMs = System.currentTimeMillis() - 60_000L
         readyStaging(mac = "AA:BB:CC:DD:EE:24", ageMs = 60_000L, startMs = startMs)
         val soak = G7CgmDrivers.staging()
-        var productionWasSoakAtBound = false
-        var stagingClearedAtBound = false
-        var identityAdoptedAtBound = false
-        whenever(activeCalibration.ignoreEntriesBefore(any())).thenAnswer {
-            productionWasSoakAtBound = G7CgmDrivers.realProduction() === soak
-            stagingClearedAtBound = stagingPrefs.getString(KEY_PIN, null) == null
-            identityAdoptedAtBound = productionPrefs.getString(KEY_PIN, null) == "1234"
-            null
-        }
 
         val result = plugin.promoteStagingToProduction(allowEarly = true)
 
         assertThat(result).isEqualTo(PromotionResult.Ok)
-        // At the bound the exchange is done.
-        assertThat(identityAdoptedAtBound).isTrue()
-        assertThat(stagingClearedAtBound).isTrue()
-        assertThat(productionWasSoakAtBound).isTrue()
-        verify(activeCalibration).ignoreEntriesBefore(any())
+        assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
+        assertThat(stagingPrefs.getString(KEY_PIN, null)).isNull()
+        assertThat(G7CgmDrivers.realProduction()).isSameInstanceAs(soak)
         assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
         verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(startMs))
     }
 
     @Test
-    fun `a thrown bound keeps the exchange and is not a silent success`() = runTest {
-        // The throw does not undo the exchange, and the result is not Ok. The user is told the
-        // sensor was promoted and what to do.
-        readyStaging(mac = "AA:BB:CC:DD:EE:25", ageMs = 60_000L)
-        val soak = G7CgmDrivers.staging()
-        whenever(rh.gs(DexcomG7Strings.dexcom_g7_staging_promote_bound_failed)).thenReturn(BOUND_FAILED_TEXT)
-        whenever(activeCalibration.ignoreEntriesBefore(any())).thenThrow(IllegalStateException("bound failed"))
-
-        val result = plugin.promoteStagingToProduction(allowEarly = true)
-
-        assertThat(result).isEqualTo(PromotionResult.OkBoundFailed)
-        verify(activeCalibration).ignoreEntriesBefore(any())
-        assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
-        assertThat(stagingPrefs.getString(KEY_PIN, null)).isNull()
-        assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
-        assertThat(alerts).containsExactly(BOUND_FAILED_TEXT)
-        assertThat(logger.errors).contains(BOUND_FAILED_TEXT)
-    }
-
-    @Test
-    fun `a failure after the bound keeps the exchange and is not a complete success`() = runTest {
-        // load() / resume throws after the bound. The exchange stays. The result reads the
+    fun `a failure after the exchange keeps it and is not a complete success`() = runTest {
+        // load() / resume throws after the exchange. The exchange stays. The result reads the
         // production identity instead of announcing Ok.
         readyStaging(mac = "AA:BB:CC:DD:EE:26", ageMs = 60_000L)
         val soak = G7CgmDrivers.staging()
         whenever(rh.gs(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed)).thenReturn(FOLLOW_UP_TEXT)
-        val steps = mutableListOf<String>()
-        whenever(activeCalibration.ignoreEntriesBefore(any())).thenAnswer {
-            steps.add("bound")
-            null
-        }
         val throwingStore = mock<G7SensorStore>()
-        whenever(throwingStore.load()).thenAnswer {
-            steps.add("resume")
-            throw IllegalStateException("resume failed after the bound")
-        }
+        whenever(throwingStore.load()).thenThrow(IllegalStateException("resume failed after the exchange"))
         G7CgmDriverReal::class.java.getDeclaredField("sensorStore").apply {
             isAccessible = true
             set(soak, throwingStore)
@@ -249,34 +205,11 @@ class DexcomG7PromotionOrderTest : TestBase() {
         val result = plugin.promoteStagingToProduction(allowEarly = true)
 
         assertThat(result).isEqualTo(PromotionResult.OkFollowUpFailed(productionIdentityPresent = true))
-        assertThat(steps).containsExactly("bound", "resume").inOrder()
         assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
         assertThat(stagingPrefs.getString(KEY_PIN, null)).isNull()
         assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
         assertThat(alerts).containsExactly(FOLLOW_UP_TEXT)
         assertThat(logger.errors).contains(FOLLOW_UP_TEXT)
-    }
-
-    @Test
-    fun `a thrown bound wins when the follow-up also fails`() = runTest {
-        readyStaging(mac = "AA:BB:CC:DD:EE:29", ageMs = 60_000L)
-        val soak = G7CgmDrivers.staging()
-        whenever(rh.gs(DexcomG7Strings.dexcom_g7_staging_promote_bound_failed)).thenReturn(BOUND_FAILED_TEXT)
-        whenever(rh.gs(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed)).thenReturn(FOLLOW_UP_TEXT)
-        whenever(activeCalibration.ignoreEntriesBefore(any())).thenThrow(IllegalStateException("bound failed"))
-        val throwingStore = mock<G7SensorStore>()
-        whenever(throwingStore.load()).thenThrow(IllegalStateException("resume failed after the bound"))
-        G7CgmDriverReal::class.java.getDeclaredField("sensorStore").apply {
-            isAccessible = true
-            set(soak, throwingStore)
-        }
-
-        val result = plugin.promoteStagingToProduction(allowEarly = true)
-
-        assertThat(result).isEqualTo(PromotionResult.OkBoundFailed)
-        assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
-        assertThat(stagingPrefs.getString(KEY_PIN, null)).isNull()
-        assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
     }
 
     @Test
@@ -288,7 +221,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         val throwingStore = mock<G7SensorStore>()
         whenever(throwingStore.load()).thenAnswer {
             productionPrefs.edit().remove(KEY_PIN).commit()
-            throw IllegalStateException("resume failed after the bound")
+            throw IllegalStateException("resume failed after the exchange")
         }
         G7CgmDriverReal::class.java.getDeclaredField("sensorStore").apply {
             isAccessible = true
@@ -352,15 +285,11 @@ class DexcomG7PromotionOrderTest : TestBase() {
     }
 
     @Test
-    fun `promotion texts distinguish refusal, a failed bound, and a later failure`() {
-        val english = readResource("src/androidMain/res/values/strings.xml")
-        assertThat(english).contains(BOUND_FAILED_TEXT)
+    fun `promotion texts distinguish refusal, success and a later failure`() {
         assertThat(DexcomG7StatusState.promotionMessage(PromotionResult.Rejected(PromotionRejectReason.STAGING_ABSENT)))
             .isEqualTo(DexcomG7Strings.dexcom_g7_staging_promote_rejected_absent)
         assertThat(DexcomG7StatusState.promotionMessage(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED)))
             .isEqualTo(DexcomG7Strings.dexcom_g7_staging_promote_rejected_sensor_failed)
-        assertThat(DexcomG7StatusState.promotionMessage(PromotionResult.OkBoundFailed))
-            .isEqualTo(DexcomG7Strings.dexcom_g7_staging_promote_bound_failed)
         assertThat(DexcomG7StatusState.promotionMessage(PromotionResult.OkFollowUpFailed(productionIdentityPresent = true)))
             .isEqualTo(DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed)
         assertThat(DexcomG7StatusState.promotionMessage(PromotionResult.OkFollowUpFailed(productionIdentityPresent = false)))
@@ -458,7 +387,6 @@ class DexcomG7PromotionOrderTest : TestBase() {
     }
 
     private suspend fun assertNothingIrreversible(stagingBefore: Map<String, *>) {
-        verify(activeCalibration, never()).ignoreEntriesBefore(any())
         verify(persistenceLayer, never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
         assertThat(productionPrefs.getString(KEY_PIN, null)).isNull()
         assertThat(productionPrefs.getString(KEY_MAC, null)).isNull()
@@ -483,12 +411,6 @@ class DexcomG7PromotionOrderTest : TestBase() {
             .apply { isAccessible = true }
             .get(plugin) as MutableStateFlow<StagingState>
         flow.value = state
-    }
-
-    private fun readResource(relative: String): String {
-        val file = listOf(File(relative), File("plugins/source/dexcomg7/$relative")).firstOrNull { it.isFile }
-            ?: error("missing $relative from ${File(".").absolutePath}")
-        return file.readText()
     }
 
     private class RecordingLogger : AAPSLogger by AAPSLoggerTest() {
@@ -517,9 +439,6 @@ class DexcomG7PromotionOrderTest : TestBase() {
         private const val KEY_PIN = "pin"
         private const val KEY_MAC = "last_mac"
         private const val HOUR_MS = 60L * 60L * 1000L
-        private const val BOUND_FAILED_TEXT =
-            "The switch was made, but older calibration entries could not be ignored. " +
-                "Remove finger prick calibrations taken before this switch, then calibrate again if needed."
         private const val FOLLOW_UP_TEXT =
             "The switch was made, but reconnecting the sensor failed. The sensor in use is now the one that was the pre-soak sensor."
         private const val FOLLOW_UP_NO_IDENTITY_TEXT =

@@ -16,7 +16,7 @@
     <string name="dexcom_g7_alert_switched" comment="Title of a message: the pre-soak sensor became the sensor in use by itself">Switched to the pre-soak sensor</string>
     <string name="dexcom_g7_alert_warmup_done">Warm-up done</string>
     <string name="dexcom_g7_alert_warmup_done_text" comment="%1$s = time of the first usable reading, e.g. 14:05">Warm-up finished. The CGM sensor is active, first usable reading at %1$s.</string>
-    <string name="dexcom_g7_plugin_summary">Calibration, pre-soak sensor and watch</string>
+    <string name="dexcom_g7_plugin_summary">Pre-soak sensor and watch</string>
     <string name="dexcom_g7_tab_status" comment="Tab at the top of the G7 / ONE+ plugin: the sensor status">Status</string>
     <string name="dexcom_g7_tab_readings" comment="Tab at the top of the G7 / ONE+ plugin: the list of received glucose values">Readings</string>
     <string name="dexcom_g7_status_title">G7 / ONE+ status</string>
@@ -45,8 +45,6 @@
     <string name="dexcom_g7_pairing_code_invalid">Enter a valid 4-digit sensor pairing code</string>
     <string name="dexcom_g7_request_permissions">Allow Bluetooth</string>
     <string name="dexcom_g7_permissions_needed">Bluetooth permission is required before starting the sensor</string>
-    <string name="dexcom_g7_send_calibration_to_sensor">Send calibration to the sensor</string>
-    <string name="dexcom_g7_send_calibration_to_sensor_summary">On: a value entered with the Calibration button is sent to the sensor itself, as the Dexcom app does. The sensor keeps it, and it cannot be edited or deleted. A BG check is never sent to the sensor. Off: the value goes to the calibration plugin selected in Config builder. With \"No calibration\" it is not used.</string>
     <string name="dexcom_g7_calibration_refused_range">The sensor accepts a finger prick value from 40 to 400 mg/dL (2.2 to 22.2 mmol/L) only.</string>
     <string name="dexcom_g7_calibration_refused_too_old">This finger prick value is more than one hour old. Measure again.</string>
     <string name="dexcom_g7_calibration_refused_not_ready">The sensor is still warming up, or has stopped. Calibrate when it shows readings again.</string>
@@ -175,7 +173,6 @@
     <string name="dexcom_g7_staging_promote_confirm">Switch</string>
     <string name="dexcom_g7_staging_promote_dismiss">Cancel</string>
     <string name="dexcom_g7_staging_promote_ok">The pre-soak sensor now feeds the loop.</string>
-    <string name="dexcom_g7_staging_promote_bound_failed">The switch was made, but older calibration entries could not be ignored. Remove finger prick calibrations taken before this switch, then calibrate again if needed.</string>
     <string name="dexcom_g7_staging_promote_follow_up_failed">The switch was made, but reconnecting the sensor failed. The sensor in use is now the one that was the pre-soak sensor. Open the G7 / ONE+ status screen and bring the sensor back in range. This is not a complete success.</string>
     <string name="dexcom_g7_staging_promote_follow_up_failed_no_identity">A step after the switch failed, and the app does not know which sensor is in use. This is not a complete success. Open the G7 / ONE+ status screen and check which sensor is in use.</string>
     <string name="dexcom_g7_staging_promote_rejected_absent">There is no pre-soak sensor to switch to.</string>

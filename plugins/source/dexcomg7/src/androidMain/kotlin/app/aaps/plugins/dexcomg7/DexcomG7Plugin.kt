@@ -468,13 +468,8 @@ class DexcomG7Plugin @Inject constructor(
         }
     }
 
-    /**
-     * A fingerstick goes to the sensor while [DexcomG7BooleanKey.SendCalibrationToSensor] is on,
-     * which is the default. AAPS's calibration plugin is then turned off: it must not fit a line on
-     * readings the sensor has already corrected. With the switch off that plugin may correct them.
-     */
-    override val calibrationMode: CalibrationMode
-        get() = if (preferences.get(DexcomG7BooleanKey.SendCalibrationToSensor)) CalibrationMode.SOURCE else CalibrationMode.AAPS
+    /** A finger prick value goes to the sensor, which corrects its own readings with it, as with the Dexcom app. */
+    override val calibrationMode = CalibrationMode.SOURCE
 
     override val calibrationRangeMgdl: ClosedFloatingPointRange<Double> =
         G7CalibrateTx.MIN_GLUCOSE_MGDL.toDouble()..G7CalibrateTx.MAX_GLUCOSE_MGDL.toDouble()
@@ -491,8 +486,6 @@ class DexcomG7Plugin @Inject constructor(
      * loop, and a calibration it accepted would stay in it for the whole of its own life.
      */
     override suspend fun calibrate(bgMgdl: Double): String? {
-        // The sensor cannot forget a value, so the switch is checked here too
-        if (calibrationMode != CalibrationMode.SOURCE) return resources.gs(DexcomG7Strings.dexcom_g7_calibration_not_sent)
         val now = nowMs()
         // Rounded, not cut: 2.2 mmol/L is 39.6 mg/dL and must not become 39
         val value = bgMgdl.roundToInt()
@@ -527,7 +520,6 @@ class DexcomG7Plugin @Inject constructor(
         summary = DexcomG7Strings.dexcom_g7_plugin_summary,
         // Settings only. Start, warm-up and status are buttons of the plugin's Status tab.
         items = listOf(
-            DexcomG7BooleanKey.SendCalibrationToSensor,
             DexcomG7BooleanKey.AutoPromote,
             DexcomG7IntKey.AutoPromoteHours,
             // No sensor change settings: the driver knows the real start, so there is nothing to
@@ -1484,19 +1476,6 @@ class DexcomG7Plugin @Inject constructor(
         // Marked as handled first, so the lifecycle refresh below does not write it a second time.
         healedSensorChangeStartMs = startMs
         logSensorChange(startMs)
-        // That back-dated session start would otherwise pull every fingerstick taken during the
-        // pre-soak into this sensor's fit — all of them paired against the sensor just retired.
-        // A throw here does not roll the exchange above back: the result is OkBoundFailed and the
-        // user is told. Same wall clock as the soak math in this file (`Clock.System`).
-        val boundFailure: Throwable? = try {
-            activePlugin.activeCalibration.ignoreEntriesBefore(nowMs())
-            null
-        } catch (thrown: Throwable) {
-            thrown
-        }
-        if (boundFailure != null) {
-            notifyPromotionProblem(DexcomG7Strings.dexcom_g7_staging_promote_bound_failed, boundFailure)
-        }
         // The promoted instance is now `default()`. Make sure this plugin watches it.
         runCatching { host.attachProductionDriver(watcher = this) }
         // The production status (_warmup) was last set by the OLD production driver and nothing else
@@ -1535,10 +1514,8 @@ class DexcomG7Plugin @Inject constructor(
                 DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed_no_identity
             }
             notifyPromotionProblem(text, followUpFailure)
-            if (boundFailure != null) return PromotionResult.OkBoundFailed
             return PromotionResult.OkFollowUpFailed(productionIdentityPresent = identityPresent)
         }
-        if (boundFailure != null) return PromotionResult.OkBoundFailed
         return PromotionResult.Ok
     }
 

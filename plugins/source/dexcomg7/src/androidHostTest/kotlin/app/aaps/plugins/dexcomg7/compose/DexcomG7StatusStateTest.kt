@@ -18,7 +18,6 @@ import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -63,7 +62,6 @@ class DexcomG7StatusStateTest {
         calibrationOutcome: G7CalibrationOutcome? = null,
         calibrationWaiting: Boolean = false,
         sentCalibration: G7SentCalibration? = null,
-        sendCalibrationToSensor: Boolean = false,
         stagingState: StagingState = StagingState.ABSENT,
         stagingEvidence: CgmStagingEvidence? = null,
         driverMessage: String? = null,
@@ -82,7 +80,6 @@ class DexcomG7StatusStateTest {
         calibrationOutcome = calibrationOutcome,
         calibrationWaiting = calibrationWaiting,
         sentCalibration = sentCalibration,
-        sendCalibrationToSensor = sendCalibrationToSensor,
         stagingState = stagingState,
         stagingEvidence = stagingEvidence,
         nowMs = NOW,
@@ -492,15 +489,8 @@ class DexcomG7StatusStateTest {
     }
 
     @Test
-    fun calibrationCardOnlyWhileValuesGoToTheSensor() {
-        assertNull(DexcomG7StatusState.build(input(), format, actions).calibration)
-        val card = assertNotNull(
-            DexcomG7StatusState.build(
-                input(sendCalibrationToSensor = true, calibrationOutcome = G7CalibrationOutcome.Refused("0x01")),
-                format,
-                actions,
-            ).calibration,
-        )
+    fun refusedCalibrationShowsTheAnswerAndWarns() {
+        val card = calibrationCard(G7CalibrationOutcome.Refused("0x01"), sent = null)
         assertEquals(DexcomG7Strings.dexcom_g7_calibration_refused, card.outcome)
         assertEquals("0x01", card.detail)
         assertNull(card.notSentReason)
@@ -509,26 +499,21 @@ class DexcomG7StatusStateTest {
 
     @Test
     fun unknownCalibrationAnswerIsNotSoftened() {
-        val card = DexcomG7StatusState.build(
-            input(sendCalibrationToSensor = true, calibrationOutcome = G7CalibrationOutcome.Unknown("  ")),
-            format,
-            actions,
-        ).calibration
-        assertEquals(DexcomG7Strings.dexcom_g7_calibration_unknown, card?.outcome)
-        assertNull(card?.detail)
-        assertFalse(card?.warning ?: true)
+        val card = calibrationCard(G7CalibrationOutcome.Unknown("  "), sent = null)
+        assertEquals(DexcomG7Strings.dexcom_g7_calibration_unknown, card.outcome)
+        assertNull(card.detail)
+        assertFalse(card.warning)
     }
 
     private fun sent(outcome: G7CalibrationOutcome) =
         G7SentCalibration(glucoseMgdl = 171, bloodAtMs = 5_000L, dexTimeSeconds = 9_970, outcome = outcome, stateReadsLeft = 0)
 
-    private fun calibrationCard(outcome: G7CalibrationOutcome?, sent: G7SentCalibration?, waiting: Boolean = false) = assertNotNull(
+    private fun calibrationCard(outcome: G7CalibrationOutcome?, sent: G7SentCalibration?, waiting: Boolean = false) =
         DexcomG7StatusState.build(
-            input(sendCalibrationToSensor = true, calibrationOutcome = outcome, sentCalibration = sent, calibrationWaiting = waiting),
+            input(calibrationOutcome = outcome, sentCalibration = sent, calibrationWaiting = waiting),
             format,
             actions,
-        ).calibration,
-    )
+        ).calibration
 
     @Test
     fun acceptedCalibrationSaysHowFarTheSensorIsInPlainText() {
@@ -597,16 +582,7 @@ class DexcomG7StatusStateTest {
 
     @Test
     fun droppedCalibrationSaysWhyAndWarns() {
-        val card = assertNotNull(
-            DexcomG7StatusState.build(
-                input(
-                    sendCalibrationToSensor = true,
-                    calibrationOutcome = G7CalibrationOutcome.NotSent(G7CalibrationOutcome.NotSent.Reason.SENSOR_CHANGED),
-                ),
-                format,
-                actions,
-            ).calibration,
-        )
+        val card = calibrationCard(G7CalibrationOutcome.NotSent(G7CalibrationOutcome.NotSent.Reason.SENSOR_CHANGED), sent = null)
         assertEquals(DexcomG7Strings.dexcom_g7_calibration_dropped, card.outcome)
         assertEquals(DexcomG7Strings.dexcom_g7_calibration_dropped_sensor_changed, card.notSentReason)
         assertTrue(card.warning)
@@ -614,17 +590,9 @@ class DexcomG7StatusStateTest {
 
     @Test
     fun droppedCalibrationReasonIsHiddenWhileANewValueWaits() {
-        val card = DexcomG7StatusState.build(
-            input(
-                sendCalibrationToSensor = true,
-                calibrationWaiting = true,
-                calibrationOutcome = G7CalibrationOutcome.NotSent(G7CalibrationOutcome.NotSent.Reason.TOO_OLD),
-            ),
-            format,
-            actions,
-        ).calibration
-        assertEquals(DexcomG7Strings.dexcom_g7_calibration_waiting, card?.outcome)
-        assertNull(card?.notSentReason)
+        val card = calibrationCard(G7CalibrationOutcome.NotSent(G7CalibrationOutcome.NotSent.Reason.TOO_OLD), sent = null, waiting = true)
+        assertEquals(DexcomG7Strings.dexcom_g7_calibration_waiting, card.outcome)
+        assertNull(card.notSentReason)
     }
 
     @Test

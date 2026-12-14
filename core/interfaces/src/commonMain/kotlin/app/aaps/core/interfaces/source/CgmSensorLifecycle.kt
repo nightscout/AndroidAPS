@@ -61,23 +61,15 @@ enum class PromotionRejectReason {
 /**
  * Result of a promote-staging-to-production request.
  *
- * [OkBoundFailed] and [OkFollowUpFailed] say that the sensors were swapped but a later step
- * failed. They are not a silent [Ok], so the user can be told.
+ * [OkFollowUpFailed] says that the sensors were swapped but a later step failed. It is not a
+ * silent [Ok], so the user can be told.
  */
 sealed interface PromotionResult {
-    /** Promotion succeeded: the staging sensor now feeds the loop, and older calibration entries are ignored. */
+    /** Promotion succeeded: the staging sensor now feeds the loop. */
     data object Ok : PromotionResult
 
     /**
-     * The exchange already happened and is kept.
-     * [app.aaps.core.interfaces.calibration.Calibration.ignoreEntriesBefore] threw, so older
-     * calibration entries were not ignored. Not a rollback, and not a full success.
-     */
-    data object OkBoundFailed : PromotionResult
-
-    /**
-     * The exchange already happened, older calibration entries are ignored, and a later step
-     * (loading or resuming the session) threw.
+     * The exchange already happened and is kept, and a later step (loading or resuming the session) threw.
      * [productionIdentityPresent] is read from the production store after that throw.
      */
     data class OkFollowUpFailed(val productionIdentityPresent: Boolean) : PromotionResult

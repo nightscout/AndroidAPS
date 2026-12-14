@@ -44,8 +44,6 @@ data class DexcomG7StatusInput(
     val calibrationWaiting: Boolean,
     /** The last value written to the sensor in use, or null when none was. */
     val sentCalibration: G7SentCalibration? = null,
-    /** `DexcomG7BooleanKey.SendCalibrationToSensor`. */
-    val sendCalibrationToSensor: Boolean,
     val stagingState: StagingState,
     val stagingEvidence: CgmStagingEvidence?,
     val nowMs: Long,
@@ -112,7 +110,7 @@ enum class DexcomG7PromoteOffer {
     EARLY,
 }
 
-/** The finger prick card. Shown only while values are sent to the sensor. */
+/** The finger prick card. */
 data class DexcomG7CalibrationCard(
     /** What the sensor itself asks for, or null. */
     val request: TextRef?,
@@ -167,7 +165,7 @@ data class DexcomG7StagingCard(
  */
 data class DexcomG7StatusView(
     val overview: PumpOverviewUiState,
-    val calibration: DexcomG7CalibrationCard?,
+    val calibration: DexcomG7CalibrationCard,
     val endOfLifePrompt: Boolean,
     val staging: DexcomG7StagingCard,
     /**
@@ -200,7 +198,7 @@ object DexcomG7StatusState {
         )
         return DexcomG7StatusView(
             overview = overview,
-            calibration = if (input.sendCalibrationToSensor) calibrationCard(input, format) else null,
+            calibration = calibrationCard(input, format),
             // Offer a pre-soak exactly when it is useful: the sensor in use is near its end and no
             // replacement is warming up yet.
             endOfLifePrompt = input.lifecycle?.endOfLife == true && input.stagingState == StagingState.ABSENT,
@@ -691,15 +689,13 @@ object DexcomG7StatusState {
     }
 
     /**
-     * Text shown after Promote. Refusal means nothing was written. [PromotionResult.OkBoundFailed]
-     * means the exchange is kept and the calibration bound threw. [PromotionResult.OkFollowUpFailed]
-     * means a later step threw; the wording follows
+     * Text shown after Promote. Refusal means nothing was written. [PromotionResult.OkFollowUpFailed]
+     * means the exchange is kept and a later step threw; the wording follows
      * [PromotionResult.OkFollowUpFailed.productionIdentityPresent], which the plugin read from the
      * production store.
      */
     fun promotionMessage(result: PromotionResult): TextRef = when (result) {
         PromotionResult.Ok                  -> DexcomG7Strings.dexcom_g7_staging_promote_ok
-        PromotionResult.OkBoundFailed       -> DexcomG7Strings.dexcom_g7_staging_promote_bound_failed
         is PromotionResult.OkFollowUpFailed ->
             if (result.productionIdentityPresent) DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed
             else DexcomG7Strings.dexcom_g7_staging_promote_follow_up_failed_no_identity

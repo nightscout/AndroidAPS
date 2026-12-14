@@ -443,7 +443,6 @@ internal class StatusViewModelTest {
         val viewModel = newViewModel(NameText)
         val results = listOf(
             PromotionResult.Ok,
-            PromotionResult.OkBoundFailed,
             PromotionResult.OkFollowUpFailed(productionIdentityPresent = true),
             PromotionResult.OkFollowUpFailed(productionIdentityPresent = false)
         ) + PromotionRejectReason.entries.map { PromotionResult.Rejected(it) }
@@ -452,10 +451,8 @@ internal class StatusViewModelTest {
 
         // One text per result: a user who is refused, or whose switch only half worked, must know why.
         assertThat(messages).containsNoDuplicates()
-        assertThat(messages).hasSize(9)
+        assertThat(messages).hasSize(8)
         assertThat(viewModel.promotionMessage(PromotionResult.Ok)).isEqualTo("overview_second_sensor_switch_ok")
-        assertThat(viewModel.promotionMessage(PromotionResult.OkBoundFailed))
-            .isEqualTo("overview_second_sensor_switch_ok_calibration_failed")
     }
 
     @Test

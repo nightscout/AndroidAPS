@@ -23,24 +23,6 @@ enum class DexcomG7BooleanKey(
 ) : BooleanPreferenceKey {
 
     /**
-     * Send a fingerstick to the sensor instead of correcting its readings inside the phone.
-     *
-     * On by default: a fingerstick is the reference, so it goes to the sensor's own algorithm, as
-     * the Dexcom app does. A sensor keeps a calibration it accepts for good — it cannot be edited
-     * or deleted — so the confirmation says so, and `G7CalibrationGate` refuses a value at a
-     * bad moment (warm-up, no recent reading, glucose changing fast, blood older than one hour).
-     * While it is on, the app does not fit its own calibration line on this source's readings.
-     * Off: the value is stored as an app calibration entry, as for any other source.
-     */
-    SendCalibrationToSensor(
-        key = "dexcom_oneplus_send_calibration_to_sensor",
-        defaultValue = true,
-        title = DexcomG7Strings.dexcom_g7_send_calibration_to_sensor,
-        summary = DexcomG7Strings.dexcom_g7_send_calibration_to_sensor_summary,
-        exportable = false,
-    ),
-
-    /**
      * Switches the pre-soak sensor to production by itself, [DexcomG7IntKey.AutoPromoteHours]
      * after the pre-soak start, when its readings are recent and real. The promote button still works.
      *

@@ -21,9 +21,9 @@ import org.robolectric.annotation.Config
 class DexcomG7PromotionAlertTest {
 
     @Test
-    fun `bound failure notification shows the text and the action`() {
+    fun `the notification shows the whole text with the action`() {
         val context = RuntimeEnvironment.getApplication()
-        val text = context.getString(R.string.dexcom_g7_staging_promote_bound_failed)
+        val text = context.getString(R.string.dexcom_g7_staging_promote_follow_up_failed)
 
         DexcomG7WarmupNotification(context).alert(text)
 
@@ -31,14 +31,14 @@ class DexcomG7PromotionAlertTest {
         val posted = shadowOf(manager).allNotifications.single()
         val shown = posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
         assertThat(shown).isEqualTo(text)
-        assertThat(shown).contains("older calibration entries could not be ignored")
-        assertThat(shown).contains("Remove finger prick calibrations taken before this switch")
+        assertThat(shown).contains("reconnecting the sensor failed")
+        assertThat(shown).contains("bring the sensor back in range")
     }
 
     @Test
     fun `the session service shows the app's notification and adds none of its own`() {
         val context = RuntimeEnvironment.getApplication()
-        val alertText = context.getString(R.string.dexcom_g7_staging_promote_bound_failed)
+        val alertText = context.getString(R.string.dexcom_g7_staging_promote_follow_up_failed)
         val appNotification = NotificationCompat.Builder(context, APP_CHANNEL).setContentText(APP_TEXT).build()
         val holder = object : NotificationHolder {
             override val channelID = APP_CHANNEL
