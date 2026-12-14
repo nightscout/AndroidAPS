@@ -78,7 +78,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         whenever(persistenceLayer.insertCgmSourceData(any(), any(), any(), anyOrNull()))
             .thenReturn(PersistenceLayer.TransactionResult())
         plugin = DexcomG7Plugin(
-            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context) { error("the log is not read here") }, persistenceLayer,
+            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
         )
         plugin.promotionAlerter = { alerts += it }

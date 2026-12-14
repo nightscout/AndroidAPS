@@ -39,7 +39,7 @@ A CGM driver also has, as a pump driver does:
 |---|---|
 | Its screen | `ComposablePluginContent`: the status in the pumps' layout (`PumpOverviewScreen`: banner, value rows, picture, buttons at the bottom), the pairing wizard and its other steps (Eversense: the placement guide) as routes of the same screen. No Activity of its own. |
 | Its registration | A binding container per platform that has the ports (Eversense: `EversenseAndroidRegistration`, `EversenseIosRegistration`). The desktop has none. |
-| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`). Section 7. |
+| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). Section 7. |
 
 ### What a source uses
 
@@ -207,6 +207,20 @@ See the `kmp-module-flip` skill.
 - The option file `emulate_eversense` runs the emulated E3 in the app, with the cloud upload off.
 - Tests run the real driver against the emulator in virtual time, on every platform, and a first 365 registration
   runs against a fake vendor server.
+
+### What exists (Dexcom G7)
+
+- Emulated sensors behind the driver's own `G7Platform`, as the driver does not use `BleCentral` yet. Several run at the
+  same time, so the pre-soak can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
+- One unpaired sensor of each kind is always near. `DX02N1` (code 1001) is new and warms up for 27 minutes. `DX02R1`
+  (code 2001) has run for 3 days and gives readings at once. After a pairing the next number comes: `DX02N2` (1002),
+  `DX02R2` (2002).
+- As a pre-soak, a new sensor settles for 12 hours. `DX02R2` has been worn for 3 days, so it is ready after 6 readings
+  (about 30 minutes), and the overview then shows "Switch".
+- They have files of their own, so the real sensor's code and key stay as they are. They have made-up certificates, and
+  no watch link.
+- The readings are stored, used by the loop and uploaded as real ones. Use them only on a test phone with an emulated
+  or virtual pump.
 
 ### What is missing (design, not built)
 

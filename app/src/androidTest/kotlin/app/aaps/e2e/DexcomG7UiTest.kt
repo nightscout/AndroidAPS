@@ -1,0 +1,151 @@
+package app.aaps.e2e
+
+import android.Manifest
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import app.aaps.ComposeMainActivity
+import app.aaps.core.data.model.TE
+import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.plugin.PluginBase
+import app.aaps.core.interfaces.source.SensorSlot
+import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.BooleanNonKey
+import app.aaps.core.keys.StringKey
+import app.aaps.di.EmulatedOptions
+import app.aaps.di.ResetGraphRule
+import app.aaps.di.testGraphs
+import app.aaps.plugins.dexcomg7.DexcomG7Plugin
+import app.aaps.plugins.dexcomg7.activities.DexcomG7StartActivity
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * Two emulated Dexcom G7 sensors through the start screen: one in use, and a new one as the pre-soak next to it. Then
+ * what AAPS stored, and what the overview shows of both. Real Bluetooth is never used, see
+ * [ExternalOptions.EMULATE_DEXCOM_G7]. English only.
+ */
+@RunWith(AndroidJUnit4::class)
+class DexcomG7UiTest {
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(RetryRule()).around(ResetGraphRule())
+
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val device get() = UiDevice.getInstance(instrumentation)
+    private val screen get() = ScreenDriver(device)
+    private val g7: PluginBase get() = testGraphs.pluginStore.plugins.first { it is DexcomG7Plugin }
+
+    @Before
+    fun setUp() {
+        clearAppSettings(instrumentation.targetContext)
+        EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DEXCOM_G7)
+        listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.POST_NOTIFICATIONS).forEach {
+            runCatching { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
+        }
+        device.executeShellCommand("settings put global heads_up_notifications_enabled 0")
+        testGraphs.preferences.put(BooleanNonKey.GeneralSetupWizardProcessed, true)
+        testGraphs.preferences.put(StringKey.GeneralUnits, "mg/dl")
+        testGraphs.preferences.put(BooleanKey.GeneralSimpleMode, false)
+        testGraphs.pluginStore.plugins = testGraphs.allPlugins(testGraphs.aapsLogger)
+        testGraphs.configBuilder.initialize()
+        testGraphs.config.initCompleted()
+    }
+
+    @After
+    fun tearDown() {
+        runCatching { runBlocking { g7.setPluginEnabledAwaiting(PluginType.BGSOURCE, false) } }
+        EmulatedOptions.enabled = emptySet()
+        clearAppSettings(instrumentation.targetContext)
+    }
+
+    @Test
+    fun aSensorInUseAndAPreSoakAreShownOnTheOverview() = withScreenOnError {
+        startSensor(SensorSlot.PRODUCTION, name = "DX02R1", code = "2001", button = "Connect")
+        await("a reading is stored") { lastReadingAgeMs() < RECENT_MS }
+        assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
+        // The sensor says it is 3 days old, so that is the sensor change, and not the time of the tap.
+        await("the sensor change is stored") { sensorAge() != null }
+        assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
+
+        startSensor(SensorSlot.STAGING, name = "DX02N1", code = "1001", button = "Start pre-soak sensor")
+
+        ActivityScenario.launch(ComposeMainActivity::class.java).use {
+            screen.waitForOverview()
+            screen.openVia("Expand", expect = "Pre-soak sensor")
+            screen.waitForExactOrThrow("Warming up", ScreenDriver.COMMAND_TIMEOUT)
+            screen.waitForExactOrThrow("Readings: 0")
+        }
+        // The readings of the pre-soak never go to the loop, and its start is no sensor change.
+        assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
+    }
+
+    private fun startSensor(slot: SensorSlot, name: String, code: String, button: String) {
+        ActivityScenario.launch<DexcomG7StartActivity>(DexcomG7StartActivity.intent(instrumentation.targetContext, slot)).use {
+            screen.waitForExactOrThrow("Start sensor")
+            screen.typeIntoTheField(code)
+            screen.clickButton("Search")
+            swipeTo(name)
+            // A tap on a list that still moves only stops it, so again until a sensor is picked: then the button is on.
+            val picked = By.enabled(true).clickable(true).hasDescendant(By.text(button))
+            repeat(TAPS) { if (!device.hasObject(picked)) screen.click(name).also { device.wait(Until.hasObject(picked), PICK_WAIT_MS) } }
+            screen.clickButton(button)
+            check(device.wait(Until.gone(By.text("Start sensor")), ScreenDriver.STEP_TIMEOUT)) { "'$button' did not start $name" }
+        }
+    }
+
+    /** Down the list in small steps. On the CI emulators' small screen [ScreenDriver] turns back before the last sensor. */
+    private fun swipeTo(name: String) {
+        repeat(SWIPES) {
+            if (screen.waitForExact(name, SWIPE_WAIT_MS)) return
+            device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 4 / 10, SWIPE_STEPS)
+        }
+        error("$name is not in the list")
+    }
+
+    private fun lastReadingAgeMs(): Long =
+        runBlocking { testGraphs.persistenceLayer.getLastGlucoseValue() }?.let { System.currentTimeMillis() - it.timestamp } ?: Long.MAX_VALUE
+
+    private fun sensorAge() =
+        runBlocking { testGraphs.persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE) }?.let { (System.currentTimeMillis() - it.timestamp).milliseconds }
+
+    private fun await(what: String, reached: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + ScreenDriver.COMMAND_TIMEOUT
+        while (!reached()) {
+            check(SystemClock.uptimeMillis() < end) { "Timeout waiting for: $what" }
+            SystemClock.sleep(POLL_MS)
+        }
+    }
+
+    private fun withScreenOnError(test: () -> Unit) =
+        try {
+            test()
+        } catch (t: Throwable) {
+            t.addSuppressed(IllegalStateException("On the screen: " + screen.logScreen("E2E_DexcomG7")))
+            throw t
+        }
+
+    private companion object {
+
+        const val RECENT_MS = 60_000L
+        const val POLL_MS = 200L
+        const val SWIPES = 10
+        const val SWIPE_WAIT_MS = 1_500L
+        const val SWIPE_STEPS = 20
+        const val TAPS = 5
+        const val PICK_WAIT_MS = 2_000L
+    }
+}

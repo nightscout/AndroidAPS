@@ -1,0 +1,101 @@
+package app.aaps.plugins.dexcomg7.emulator
+
+import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
+import app.aaps.plugins.dexcomg7.driver.G7CgmDriverReal
+import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
+import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
+import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
+import app.aaps.plugins.dexcomg7.driver.G7WarmupState
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The real driver against the emulated sensors. The driver waits on the real clock, so these tests take real time (the
+ * longest one most of a minute, for the pause after a good cycle and the sensor's own closing of the link).
+ */
+class EmulatedG7DriverTest {
+
+    private val phone = TestPhone()
+    private var platform = EmulatedG7Platform(phone, realClock)
+    private val drivers = mutableListOf<G7CgmDriverReal>()
+
+    private class Seen : G7GlucoseWatcher {
+
+        val readings = CopyOnWriteArrayList<G7GlucoseSample>()
+        val phases = CopyOnWriteArrayList<G7WarmupState>()
+        val errors = CopyOnWriteArrayList<String>()
+        override fun onWarmup(state: G7WarmupState) = Unit.also { phases += state }
+        override fun onGlucose(sample: G7GlucoseSample) = Unit.also { readings += sample }
+        override fun onSession(up: Boolean, reason: String?) = Unit
+        override fun onError(message: String, fatal: Boolean) = Unit.also { errors += message }
+    }
+
+    private fun driver(namespace: String? = null): Pair<G7CgmDriverReal, Seen> {
+        val seen = Seen()
+        val driver = G7CgmDriverReal(storeNamespace = namespace).also { it.attach(platform); it.addWatcher(seen) }
+        drivers += driver
+        return driver to seen
+    }
+
+    private fun await(what: String, seen: Seen, timeout: Duration = 40.seconds, reached: () -> Boolean) {
+        val end = System.nanoTime() + timeout.inWholeNanoseconds
+        while (!reached()) {
+            assertWithMessage("$what. errors=${seen.errors} phases=${seen.phases.map { it.phase to it.message }}")
+                .that(System.nanoTime() < end).isTrue()
+            Thread.sleep(50)
+        }
+    }
+
+    @AfterEach
+    fun stop() = drivers.forEach { it.shutdown() }
+
+    @Test
+    fun `a running sensor is paired, fills the gap, takes a calibration and goes on after an app restart`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.RUNNING)
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        // The reading of now, and the three hours before it.
+        await("the history", seen) { seen.readings.size > 30 }
+        assertThat(seen.readings.map { it.mgdl }.all { it in 70.0..170.0 }).isTrue()
+        assertThat(System.currentTimeMillis() - seen.readings.maxOf { it.timestampMs }).isLessThan(60_000)
+        assertThat(driver.savedSharedKey()).hasLength(16)
+
+        assertThat(driver.offerCalibration(glucoseMgdl = 130, bloodAtMs = System.currentTimeMillis())).isTrue()
+        await("the calibration", seen) { driver.lastCalibrationOutcome() is G7CalibrationOutcome.Accepted || !driver.isSessionUp() }
+        if (sensor.calibrations.isEmpty()) sensor.readNow()
+        await("the calibration", seen) { driver.lastCalibrationOutcome() is G7CalibrationOutcome.Accepted }
+        assertThat(sensor.calibrations).containsExactly(130)
+
+        driver.shutdown()
+        platform = EmulatedG7Platform(phone, realClock)
+        val (restarted, seenAfter) = driver()
+        assertThat(restarted.resumeStoredSession()).isTrue()
+        platform.sensors.all.first { it.address == sensor.address }.readNow()
+        await("a reading after the restart", seenAfter) { seenAfter.readings.isNotEmpty() }
+    }
+
+    @Test
+    fun `a new sensor and a running one are read at the same time`() {
+        val running = platform.sensors.unpaired(G7SensorKind.RUNNING)
+        val new = platform.sensors.unpaired(G7SensorKind.NEW)
+        val (production, productionSeen) = driver()
+        val (staging, stagingSeen) = driver(G7CgmDrivers.STAGING_NAMESPACE)
+
+        production.connect(running.address, running.code)
+        staging.connect(new.address, new.code)
+
+        await("the sensor in use", productionSeen) { productionSeen.readings.isNotEmpty() }
+        await("the pre-soak", stagingSeen) { stagingSeen.phases.any { it.phase == G7WarmupState.Phase.WARMING && it.endsAtEpochMs != null } }
+        assertThat(stagingSeen.readings).isEmpty()
+        val warmsUpMs = stagingSeen.phases.last { it.endsAtEpochMs != null }.endsAtEpochMs!! - System.currentTimeMillis()
+        assertThat(warmsUpMs).isGreaterThan(24.minutes.inWholeMilliseconds)
+        assertThat(platform.sensors.all.map { it.name }).containsExactly("DX02N1", "DX02N2", "DX02R1", "DX02R2")
+    }
+}

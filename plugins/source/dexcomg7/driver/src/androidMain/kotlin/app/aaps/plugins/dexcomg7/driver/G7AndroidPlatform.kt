@@ -35,14 +35,3 @@ class G7AndroidPlatform(context: Context) : G7Platform {
 
     override fun wakeAlarm(slot: String): G7WakeAlarm = G7AndroidWakeAlarm(appContext, slot)
 }
-
-/**
- * Attach an Android host to a driver.
- *
- * Kept so the screens and the plugin still read the way they always did. It is an extension, not a
- * method on [G7CgmDriver], because a `Context` has no place in a contract that two platforms
- * share.
- */
-fun G7CgmDriver.setContext(context: Context) {
-    attach(G7AndroidPlatform(context))
-}

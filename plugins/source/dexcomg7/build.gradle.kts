@@ -37,6 +37,8 @@ kotlin {
             // Android only: the driver has no other target yet, so the plugin, its host and its screens live in
             // androidMain. commonMain keeps only the code that does not need the driver.
             implementation(project(":plugins:source:dexcomg7:driver"))
+            // Emulated sensors, switched on by an option file. Not part of the driver, so the watch app does not get them.
+            implementation(project(":plugins:source:dexcomg7:emulator"))
 
             implementation(libs.androidx.appcompat)
             implementation(libs.jetbrains.compose.material3)

@@ -3,6 +3,9 @@ package app.aaps.plugins.dexcomg7
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.LoggerUtils
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
@@ -16,12 +19,15 @@ import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7InstalledApps
 import app.aaps.plugins.dexcomg7.driver.G7InstalledAppsAndroid
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
+import app.aaps.plugins.dexcomg7.driver.G7Platform
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
+import app.aaps.plugins.dexcomg7.emulator.EmulatedG7Platform
+import app.aaps.plugins.dexcomg7.emulator.G7EmulatorClock
 import app.aaps.plugins.dexcomg7.logs.DriverLogReader
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -30,17 +36,6 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-/**
- * True unless the phone's Bluetooth is known to be switched off. A phone without Bluetooth, or one
- * that does not let the app ask, counts as on: then the driver's own message is shown as it is.
- */
-internal fun phoneBluetoothOn(context: Context): Boolean =
-    try {
-        context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
-    } catch (_: SecurityException) {
-        true
-    }
 
 /**
  * [DexcomG7Host] on Android: the driver registry, the start and warm-up screens, the driver
@@ -52,6 +47,7 @@ internal fun phoneBluetoothOn(context: Context): Boolean =
 @Inject
 class DexcomG7AndroidHost(
     private val context: Context,
+    private val config: Config,
     // A function, not the type: the plugin tests build this host around a bare Context, and they
     // never open the log screen.
     private val loggerUtils: () -> LoggerUtils,
@@ -66,21 +62,37 @@ class DexcomG7AndroidHost(
      */
     private val appContext: Context by lazy { context.applicationContext }
 
-    private val platform by lazy { G7AndroidPlatform(appContext) }
+    /** The emulated sensors of the `emulate_dexcom_g7` option file, or null: the phone's Bluetooth is used. */
+    private val emulated: EmulatedG7Platform? by lazy {
+        if (config.isEnabled(ExternalOptions.EMULATE_DEXCOM_G7)) {
+            EmulatedG7Platform(G7AndroidPlatform(appContext), G7EmulatorClock(elapsedMs = SystemClock::elapsedRealtime))
+        } else null
+    }
+
+    private val platform: G7Platform by lazy { emulated ?: G7AndroidPlatform(appContext) }
 
     override fun attachPlatform(driver: G7CgmDriver) = driver.attach(platform)
 
-    override fun bluetoothOn(): Boolean = phoneBluetoothOn(appContext)
+    /**
+     * True unless the phone's Bluetooth is known to be switched off. A phone without Bluetooth, or one
+     * that does not let the app ask, counts as on: then the driver's own message is shown as it is.
+     */
+    override fun bluetoothOn(): Boolean =
+        emulated != null || try {
+            appContext.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
+        } catch (_: SecurityException) {
+            true
+        }
 
     override fun slotStore(namespace: String?): G7SensorStore =
-        G7SensorStore(appContext, namespace)
+        G7SensorStore(platform.sensorPrefs(G7SensorStore.prefsFileName(namespace)))
 
     override fun pairingCertsStore(): G7PairingCertsStore =
         G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE))
 
     override val stagingNamespace: String = G7CgmDrivers.STAGING_NAMESPACE
 
-    private val warmupNotification by lazy { DexcomG7WarmupNotification(appContext) }
+    private val warmupNotification by lazy { DexcomG7WarmupNotification(appContext, ::bluetoothOn) }
 
     override fun productionDriver(): G7CgmDriver = G7CgmDrivers.default()
 
@@ -112,15 +124,19 @@ class DexcomG7AndroidHost(
 
     /** The start screen's own scanner instance, with no hint until the screen sets one. */
     override fun screenScanner(): G7BleScanner =
-        G7BleScannerAndroid(appContext, sessionHint = null)
+        emulated?.scanner() ?: G7BleScannerAndroid(appContext, sessionHint = null)
 
     /**
      * The Wear OS data layer. `EventMobileToWear` is picked up by the wear plugin, which sends it to
      * the connected watch; with no watch or the wear plugin off, the message simply goes nowhere,
      * and the Status screen says the watch has not answered.
+     *
+     * Emulated sensors have no watch link: the watch has a real radio, so it cannot hear them, and their keys would
+     * take the place of the real ones there.
      */
-    override fun watchTransport(rxBus: RxBus): DexcomG7WatchTransport =
-        DexcomG7WatchTransport { message -> rxBus.send(EventMobileToWear(message)) }
+    override fun watchTransport(rxBus: RxBus): DexcomG7WatchTransport? =
+        if (emulated != null) null
+        else DexcomG7WatchTransport { message -> rxBus.send(EventMobileToWear(message)) }
 
     /** Android can list the installed apps it declares in its manifest `<queries>`. */
     override val installedApps: G7InstalledApps by lazy { G7InstalledAppsAndroid(appContext) }

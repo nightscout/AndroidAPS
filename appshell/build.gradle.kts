@@ -15,6 +15,8 @@ val PLUGIN_LIBRARIES = setOf(
     ":plugins:source:dexcomg7:libkeks",
     // The Dexcom ONE+ / G7 BLE driver (Android only). The plugin itself is in :plugins:source:dexcomg7.
     ":plugins:source:dexcomg7:driver",
+    // Its emulated sensors (Android only, as the driver).
+    ":plugins:source:dexcomg7:emulator",
 )
 
 /**

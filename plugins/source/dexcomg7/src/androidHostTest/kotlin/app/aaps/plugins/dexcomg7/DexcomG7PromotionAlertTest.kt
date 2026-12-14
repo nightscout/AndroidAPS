@@ -25,7 +25,7 @@ class DexcomG7PromotionAlertTest {
         val context = RuntimeEnvironment.getApplication()
         val text = context.getString(R.string.dexcom_g7_staging_promote_follow_up_failed)
 
-        DexcomG7WarmupNotification(context).alert(text)
+        DexcomG7WarmupNotification(context, bluetoothOn = { true }).alert(text)
 
         val manager = context.getSystemService(NotificationManager::class.java)
         val posted = shadowOf(manager).allNotifications.single()
@@ -48,7 +48,7 @@ class DexcomG7PromotionAlertTest {
             override fun createNotificationChannel() = Unit
         }
 
-        DexcomG7WarmupNotification(context).alert(alertText)
+        DexcomG7WarmupNotification(context, bluetoothOn = { true }).alert(alertText)
         // Not create(): that asks the app for the injected fields, and the test app has none.
         val service = Robolectric.buildService(DexcomG7SessionService::class.java).get()
         service.notificationHolder = holder

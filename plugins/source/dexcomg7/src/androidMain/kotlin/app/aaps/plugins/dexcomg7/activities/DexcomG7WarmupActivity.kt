@@ -9,13 +9,11 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.MetroAppCompatActivity
+import app.aaps.plugins.dexcomg7.DexcomG7Host
 import app.aaps.plugins.dexcomg7.compose.DexcomG7WarmupScreen
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriverReal
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
-import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
-import app.aaps.plugins.dexcomg7.driver.setContext
-import app.aaps.plugins.dexcomg7.phoneBluetoothOn
 import dev.zacsweers.metro.Inject
 import java.text.DateFormat
 import java.util.Date
@@ -24,11 +22,12 @@ import java.util.Date
  * The Android window around the warm-up screen, [DexcomG7WarmupScreen].
  *
  * What stays here is what needs Android: the driver log screen, the start and status Activities to
- * open, the `Context` the driver and the slot store need, and the phone's own time format.
+ * open, and the phone's own time format.
  */
 class DexcomG7WarmupActivity : MetroAppCompatActivity() {
 
     @Inject lateinit var preferences: Preferences
+    @Inject lateinit var dexcomG7Host: DexcomG7Host
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,16 +38,11 @@ class DexcomG7WarmupActivity : MetroAppCompatActivity() {
             CompositionLocalProvider(LocalPreferences provides preferences) {
                 AapsTheme {
                     DexcomG7WarmupScreen(
-                        storedSession = {
-                            G7SensorStore(
-                                applicationContext,
-                                G7CgmDrivers.storeNamespace(SensorSlot.PRODUCTION),
-                            ).load()
-                        },
+                        storedSession = { dexcomG7Host.slotStore(G7CgmDrivers.storeNamespace(SensorSlot.PRODUCTION)).load() },
                         onBack = { finish() },
                         onRetry = {
                             val driver = G7CgmDrivers.default()
-                            driver.setContext(applicationContext)
+                            dexcomG7Host.attachPlatform(driver)
                             (driver as? G7CgmDriverReal)?.resumeStoredSession()
                         },
                         onOpenLog = {
@@ -59,7 +53,7 @@ class DexcomG7WarmupActivity : MetroAppCompatActivity() {
                         onOpenStart = {
                             startActivity(Intent(this, DexcomG7StartActivity::class.java))
                         },
-                        bluetoothOn = { phoneBluetoothOn(applicationContext) },
+                        bluetoothOn = dexcomG7Host::bluetoothOn,
                         formatTime = { epochMs -> DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMs)) },
                     )
                 }

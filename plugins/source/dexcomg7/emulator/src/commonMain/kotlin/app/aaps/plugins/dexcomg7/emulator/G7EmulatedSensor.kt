@@ -1,0 +1,268 @@
+package app.aaps.plugins.dexcomg7.emulator
+
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
+import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
+import kotlin.io.encoding.Base64
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * One emulated Dexcom G7 / ONE+: its age, its readings, the phones it knows and when it advertises. The messages of a
+ * connection are in [G7SensorLink].
+ *
+ * Every time here is the phone's time. What is not marked `UNVERIFIED` copies something seen on a real sensor, with the
+ * source next to it.
+ *
+ * @param lock guards every sensor of the room. The sensor in use and the pre-soak are read from two threads.
+ * @param onChanged saves the sensors
+ */
+class G7EmulatedSensor internal constructor(
+    saved: SavedG7Sensor,
+    private val clock: G7EmulatorClock,
+    private val lock: AapsLock,
+    private val onChanged: () -> Unit,
+) {
+
+    internal var saved: SavedG7Sensor = saved
+        private set
+
+    /** The link that is up, or the last one. */
+    private var link: G7SensorLink? = null
+
+    /** The last reading a phone has asked for. The sensor is silent until the next one. */
+    private var servedReadingMs = 0L
+
+    /** When the last link ended, for the "phone slot in use" mark of the advertisement. */
+    private var lastLinkEndMs = 0L
+
+    val kind: G7SensorKind = saved.kind
+
+    /** What the sensor advertises. */
+    val name: String = "DX02${saved.kind.letter}${saved.number}"
+
+    /** The four digits printed on the applicator. */
+    val code: String = (saved.kind.codeBase + saved.number).toString()
+
+    /** Made up. The last two bytes are the kind and the number. */
+    val address: String = "E5:00:00:00:${hexByte(saved.kind.ordinal + 1)}:${hexByte(saved.number)}"
+
+    /** The serial number of the applicator. Made up. */
+    val serial: String = "EMULATED${saved.kind.letter}${saved.number}"
+
+    /** A phone has paired with it. */
+    val paired: Boolean get() = lock.withLock { saved.insertedAtMs > 0L }
+
+    /** When it was applied, or 0 before the first pairing. */
+    val insertedAtMs: Long get() = lock.withLock { saved.insertedAtMs }
+
+    /** The calibrations it took, in mg/dL, oldest first. */
+    val calibrations: List<Int> get() = lock.withLock { saved.calibrations.map { it.glucoseMgdl } }
+
+    /** False takes the sensor away from the phone: no advertisement, and a link that is up is lost. */
+    var inRange: Boolean = true
+        get() = lock.withLock { field }
+        set(value) = lock.withLock { field = value }
+
+    /** True makes the sensor refuse every calibration. */
+    var refusesCalibrations: Boolean = false
+        get() = lock.withLock { field }
+        set(value) = lock.withLock { field = value }
+
+    /**
+     * Takes a reading now and not at the next five minutes, then one every five minutes from here on. For a test that
+     * cannot wait. The readings before it keep their times.
+     */
+    fun readNow() = lock.withLock { change { it.copy(readingsFromMs = it.readingsFromMs + clock.nowMs()) } }
+
+    /**
+     * The sensor loses the keys and the bond of every phone, and the phone does not know it. This is the stale bond of
+     * the field logs in the driver's `G7BondRepair`: the link works again only after the phone's bond is removed.
+     */
+    fun forgetPhone() = lock.withLock { change { it.copy(keys = emptyMap(), bonded = false) } }
+
+    // ---------------- what the radio asks. Called with the lock held ----------------
+
+    /** The advertisement the phone can hear now, or null. */
+    internal fun advertisement(): G7ScanResult? {
+        if (!advertises()) return null
+        return G7ScanResult(
+            address = address,
+            name = name,
+            rssi = -60 - 5 * kind.ordinal,
+            phoneSlotHeld = lastLinkEndMs > 0L && clock.nowMs() - lastLinkEndMs < SLOT_MARK_MS,
+            serialCrc16 = G7AdvSlot.expectedSerialCrc16(serial),
+        ).apply { seenElapsedMs = clock.elapsedMs() }
+    }
+
+    /**
+     * Measured on a Galaxy Watch 5 (see `TIMED_CONNECT_LEAD_MS` in the driver's `G7BleSession`): a sensor in use starts
+     * to advertise about 2 s after its reading time, and advertises for about 20 s. After a phone has taken the reading
+     * it is silent until the next one.
+     *
+     * UNVERIFIED: a sensor no phone has paired with advertises all the time.
+     */
+    private fun advertises(): Boolean {
+        if (!inRange || link?.isUp() == true) return false
+        if (saved.insertedAtMs == 0L) return true
+        val reading = lastReadingMs() ?: return false
+        return reading != servedReadingMs && clock.nowMs() - reading in ADVERTISES_AFTER_MS..ADVERTISES_UNTIL_MS
+    }
+
+    /** A new link, or null when the sensor does not advertise now. */
+    internal fun connect(phone: G7LinkPhone): G7SensorLink? {
+        if (!advertises()) return null
+        return G7SensorLink(this, clock, phone).also { link = it }
+    }
+
+    /** @param servedReadingMs the reading the phone asked for on this link, or null */
+    internal fun linkEnded(servedReadingMs: Long?) {
+        lastLinkEndMs = clock.nowMs()
+        servedReadingMs?.let { this.servedReadingMs = it }
+    }
+
+    internal fun keyFor(slot: Int): ByteArray? = saved.keys[slot]?.let { Base64.decode(it) }
+
+    /** A phone has paired: the sensor keeps its key. The first time fixes the age of the sensor. */
+    internal fun keepKey(slot: Int, key: ByteArray) = change {
+        val insertedAt = if (it.insertedAtMs > 0L) it.insertedAtMs else clock.nowMs() - it.kind.ageAtPairing.inWholeMilliseconds
+        it.copy(
+            insertedAtMs = insertedAt,
+            readingsFromMs = it.readingsFromMs.ifEmpty { listOf(insertedAt) },
+            keys = it.keys + (slot to Base64.encode(key)),
+        )
+    }
+
+    /**
+     * What the sensor says about the bond at the end of a login. It goes by the phone's side: in the field logs of the
+     * driver's `G7BondRepair` it said "bonded" while its own side was gone, and "not bonded" after the phone had removed
+     * the bond.
+     */
+    internal val saysBonded: Boolean get() = saved.bondedOnPhone
+
+    /** The bond is there on both sides. */
+    internal val bonded: Boolean get() = saved.bonded && saved.bondedOnPhone
+
+    internal fun bond() = change { it.copy(bonded = true, bondedOnPhone = true) }
+
+    internal fun removePhoneBond() {
+        if (saved.bondedOnPhone) change { it.copy(bondedOnPhone = false) }
+    }
+
+    // ---------------- readings. Called with the lock held ----------------
+
+    /** @param trendTenths mg/dL per minute, times ten */
+    internal class Reading(val atMs: Long, val sequence: Int, val glucoseMgdl: Int, val trendTenths: Int)
+
+    internal enum class Phase { WARMING, RUNNING, EXPIRED }
+
+    internal fun ageSeconds(atMs: Long = clock.nowMs()): Int = ((atMs - saved.insertedAtMs) / 1000L).toInt()
+
+    internal val phase: Phase
+        get() = when (ageSeconds()) {
+            in 0 until WARMUP_SECONDS  -> Phase.WARMING
+            in 0 until SESSION_SECONDS -> Phase.RUNNING
+            else                       -> Phase.EXPIRED
+        }
+
+    /** The session ended so long ago that the user has taken the sensor off. */
+    internal val removed: Boolean get() = saved.insertedAtMs > 0L && ageSeconds() > SESSION_SECONDS + REMOVED_AFTER_SECONDS
+
+    /** The newest reading, also one of the warm-up, which the sensor does not give out. */
+    internal fun lastReading(): Reading? = lastReadingMs()?.let { readingAt(it, sequence = readingTimes().size) }
+
+    /** The readings the sensor can give out between two of its ages, oldest first. */
+    internal fun history(fromAgeSeconds: Int, toAgeSeconds: Int): List<Reading> =
+        readingTimes().mapIndexedNotNull { index, time ->
+            val age = ageSeconds(time)
+            if (age in fromAgeSeconds..toAgeSeconds && age in WARMUP_SECONDS until SESSION_SECONDS) readingAt(time, index + 1) else null
+        }
+
+    /** The scan asks for this many times a second, so it does not build the list of [readingTimes]. */
+    private fun lastReadingMs(): Long? {
+        val now = clock.nowMs()
+        val start = saved.readingsFromMs.lastOrNull { it <= now } ?: return null
+        return now - (now - start) % READING_INTERVAL_MS
+    }
+
+    /** Every reading up to now, oldest first. */
+    private fun readingTimes(): List<Long> {
+        val starts = saved.readingsFromMs
+        return starts.flatMapIndexed { index, start ->
+            val end = minOf(starts.getOrNull(index + 1)?.minus(1L) ?: Long.MAX_VALUE, clock.nowMs())
+            (start..end step READING_INTERVAL_MS).toList()
+        }
+    }
+
+    private fun readingAt(timeMs: Long, sequence: Int): Reading {
+        val change = glucoseAt(timeMs) - glucoseAt(timeMs - READING_INTERVAL_MS)
+        return Reading(
+            atMs = timeMs,
+            sequence = sequence,
+            glucoseMgdl = glucoseAt(timeMs).roundToInt().coerceIn(MIN_GLUCOSE, MAX_GLUCOSE),
+            trendTenths = (change * 10 / READING_INTERVAL_MINUTES).roundToInt().coerceIn(-MAX_TREND_TENTHS, MAX_TREND_TENTHS),
+        )
+    }
+
+    /** A slow wave, the same for every sensor: they are on the same body. Each sensor is a few mg/dL off in its own way. */
+    private fun glucoseAt(timeMs: Long): Double =
+        120 + 40 * sin(2 * PI * timeMs / WAVE_PERIOD_MS) + (saved.number * 3 + kind.ordinal) % 7 - 3 + calibrationOffsetAt(timeMs)
+
+    // ---------------- calibration. Called with the lock held ----------------
+
+    private fun calibrationOffsetAt(timeMs: Long): Int = saved.calibrations.lastOrNull { it.atMs <= timeMs }?.offsetMgdl ?: 0
+
+    internal val lastCalibration: SavedG7Calibration? get() = saved.calibrations.lastOrNull()
+
+    /**
+     * UNVERIFIED: how a sensor works a calibration in is not known. Here the readings from the time of the blood on are
+     * moved by the difference.
+     *
+     * @return false when the sensor refuses it
+     */
+    internal fun calibrate(glucoseMgdl: Int, atAgeSeconds: Int): Boolean {
+        if (refusesCalibrations || phase != Phase.RUNNING) return false
+        val atMs = saved.insertedAtMs + atAgeSeconds * 1000L
+        val offset = calibrationOffsetAt(atMs) + glucoseMgdl - glucoseAt(atMs).roundToInt()
+        change { it.copy(calibrations = it.calibrations + SavedG7Calibration(glucoseMgdl, atMs, clock.nowMs(), offset)) }
+        return true
+    }
+
+    private fun change(edit: (SavedG7Sensor) -> SavedG7Sensor) {
+        saved = edit(saved)
+        onChanged()
+    }
+
+    internal companion object {
+
+        /** What a 10-day sensor says about itself, see [G7SensorMessages.SENSOR_INFO]: 27 minutes and 10.5 days. */
+        const val WARMUP_SECONDS = 1_620
+        const val SESSION_SECONDS = 907_200
+
+        /** The sensor gives no number below 40 or above 400. */
+        private const val MIN_GLUCOSE = 40
+        private const val MAX_GLUCOSE = 400
+
+        /** The trend is one signed byte, and 127 means "unknown". */
+        private const val MAX_TREND_TENTHS = 100
+
+        private const val READING_INTERVAL_MINUTES = 5
+        private val READING_INTERVAL_MS = READING_INTERVAL_MINUTES.minutes.inWholeMilliseconds
+        private val REMOVED_AFTER_SECONDS = 24.hours.inWholeSeconds.toInt()
+        private val ADVERTISES_AFTER_MS = 2.seconds.inWholeMilliseconds
+        private val ADVERTISES_UNTIL_MS = 22.seconds.inWholeMilliseconds
+
+        /** UNVERIFIED: "in the last few minutes" is all that is known, see the driver's `G7AdvSlot`. */
+        private val SLOT_MARK_MS = 10.minutes.inWholeMilliseconds
+
+        /** Up and down in four hours, as the emulated Eversense. */
+        private val WAVE_PERIOD_MS = 4.hours.inWholeMilliseconds.toDouble()
+
+        private fun hexByte(value: Int): String = (value and 0xFF).toString(16).uppercase().padStart(2, '0')
+    }
+}

@@ -195,7 +195,12 @@ Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-14 (`:plugins:source:
 
 - **T2 and D2:** it has its own scanner and GATT client. It does not use `BleCentral` yet.
 - **K1-K3:** Android only. The session code is in commonMain, but no iOS target builds it.
-- **E1-E6, S1-S9, U1-U6, C1 and C2:** there is no emulator yet, so no scenario and no screen test.
+- **E1:** the emulator (`:plugins:source:dexcomg7:emulator`) has no `CgmEmulatorControl`. Its hooks are the functions of
+  `G7EmulatedSensor`. E2: it is built from the driver's code and the field logs in its comments. Nothing was recorded
+  for it, so all of it is `UNVERIFIED`.
+- **S1-S9 and C1:** there is no `AbstractCgmScenarioTest` yet. `EmulatedG7DriverTest` and `EmulatedG7LoginTest` cover part
+  of S2, S4, S7 and S8 on the JVM, without the database. They run on the real clock, not in virtual time (T3).
+- **U1-U6 and C2:** `DexcomG7UiTest` covers U1 with two sensors, and what the overview shows of them. U2-U6 have no test.
 - **A2:** the warm-up, the watch-only state, the bond repair and a failed sensor switch are still Android notifications
   of the driver.
 - **A1b:** the watch raises a low alarm of its own with direct-to-watch, only while the phone has sent nothing for 15

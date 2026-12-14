@@ -35,8 +35,10 @@ internal const val DEXCOM_G7_STATUS_CHANNEL_IMPORTANCE = NotificationManager.IMP
  * Plugin-owned; touches no shared module.
  *
  * NOTE: [CoreUiR.drawable.notif_icon] is the shared status-bar glyph.
+ *
+ * @param bluetoothOn see [DexcomG7Host.bluetoothOn]
  */
-class DexcomG7WarmupNotification(private val context: Context) {
+class DexcomG7WarmupNotification(private val context: Context, private val bluetoothOn: () -> Boolean) {
 
     init {
         createChannel()
@@ -55,7 +57,7 @@ class DexcomG7WarmupNotification(private val context: Context) {
         }
         val now = System.currentTimeMillis()
         val reconnect = if (state.phase == G7WarmupState.Phase.RECONNECTING) {
-            DexcomG7ReconnectNotice.of(state, now, bluetoothOff = !phoneBluetoothOn(context))
+            DexcomG7ReconnectNotice.of(state, now, bluetoothOff = !bluetoothOn())
         } else null
         // What the sensor itself says is wrong, when that is what this notification has to tell.
         val sensorProblem = sensorProblemText(state)
