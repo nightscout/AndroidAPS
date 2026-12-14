@@ -55,7 +55,7 @@ enum class VacuumResult {
     /** The database was compacted. */
     DONE,
 
-    /** It did not fit in memory at first, so old APS results and device statuses were deleted, and then it was compacted. */
+    /** It did not fit in memory at first, so more APS results and old device statuses were deleted, and then it was compacted. */
     DONE_AFTER_TRIM,
 
     /** It did not fit in memory even after that. Trying again soon would only fail the same way. */
@@ -87,8 +87,9 @@ interface PersistenceLayer {
      * Heavy and memory intensive — only call when nothing else is using the DB (e.g. on startup
      * before plugins/loop/sync start). May throw if the DB is busy/locked.
      *
-     * When the database does not fit in memory, APS results and device statuses older than a few days
-     * are deleted and it is tried once more - see [VacuumResult].
+     * VACUUM needs the whole database in memory, so APS results older than a month are deleted first.
+     * When it does not fit even then, APS results and device statuses older than a few days are deleted
+     * and it is tried once more - see [VacuumResult].
      */
     suspend fun vacuumDatabase(): VacuumResult
 
@@ -934,6 +935,16 @@ interface PersistenceLayer {
      * @param timestamp end time (also UserEntry timestamp)
      */
     suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
+
+    /**
+     * Moves the end of a running scene's records to [end], earlier or later, in one transaction, so they end together
+     * when the scene is made shorter or longer. Only the end moves and no record is added: the pump is not set again.
+     * A record without an end, already over, or not valid is left alone. Each id may be null. The scene logs the
+     * change itself, so nothing is logged here.
+     *
+     * @return how many records were changed
+     */
+    suspend fun changeRecordsEnd(temporaryTargetId: Long?, profileSwitchId: Long?, runningModeId: Long?, therapyEventId: Long?, end: Long): Int
 
     /**
      * Insert or update new record in database

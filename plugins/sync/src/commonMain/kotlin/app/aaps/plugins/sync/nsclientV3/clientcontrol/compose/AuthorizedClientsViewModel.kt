@@ -10,7 +10,6 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.observeEffective
 import app.aaps.core.nssdk.localmodel.authorization.NSAuthSubject
 import app.aaps.core.nssdk.localmodel.clientcontrol.AuthorizedClient
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientSetupCode
@@ -69,25 +68,13 @@ class AuthorizedClientsViewModel(
         .map { list -> list.sortedByDescending { it.createdAt } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    /**
-     * Whether client-control communication is on — the master-wide stop/allow switch, now hosted on this screen.
-     * On the master this is also hardened mode ([Preferences.hardenedMode]).
-     * Shows the EFFECTIVE value (the master's operative state, applying the simple-mode rule), not the
-     * raw stored value — so the switch in simple mode reads ON, matching what the command gate actually does,
-     * instead of a misleading OFF.
-     */
+    /** Whether client control is on: the master-wide stop/allow switch, hosted on this screen. */
     val clientControlEnabled: StateFlow<Boolean> =
-        preferences.observeEffective(BooleanKey.HardenedMode)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferences.get(BooleanKey.HardenedMode))
-
-    /**
-     * Simple mode forces the switch on, so the screen does not offer it there: it would be a switch that
-     * cannot be turned off.
-     */
-    val simpleMode: StateFlow<Boolean> = preferences.observe(BooleanKey.GeneralSimpleMode)
+        preferences.observe(BooleanKey.AllowClientControl)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferences.get(BooleanKey.AllowClientControl))
 
     /** Flip the stop/allow-communication switch. OFF keeps paired clients listed but stops the master accepting anything. */
-    fun setClientControlEnabled(enabled: Boolean) = preferences.put(BooleanKey.HardenedMode, enabled)
+    fun setClientControlEnabled(enabled: Boolean) = preferences.put(BooleanKey.AllowClientControl, enabled)
 
     private val _dialogState = MutableStateFlow<DialogState?>(null)
     val dialogState: StateFlow<DialogState?> = _dialogState.asStateFlow()

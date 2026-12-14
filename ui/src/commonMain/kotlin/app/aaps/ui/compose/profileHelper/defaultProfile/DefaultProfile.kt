@@ -25,7 +25,6 @@ class DefaultProfile(
     private var oneToFive: MutableMap<Double, Array<Double>> = mutableMapOf()
     private var sixToEleven: MutableMap<Double, Array<Double>> = mutableMapOf()
     private var twelveToSeventeen: MutableMap<Double, Array<Double>> = mutableMapOf()
-    @Suppress("unused") var eighteenToTwentyFour: MutableMap<Double, Array<Double>> = mutableMapOf()
 
     /**
      * Builds the profile directly.
@@ -53,7 +52,9 @@ class DefaultProfile(
             icBlocks = singleValueArray(ic, arrayOf(0.0, -3.0, 0.0, -1.0, -3.0, 0.0, -2.0))
             val isf = Round.roundTo(170.0 / _tdd, 0.1)
             isfBlocks = singleValueArrayFromMmolToUnits(isf, arrayOf(0.0, -1.0, -0.0, -0.0, -1.0, 0.0, -1.0), units)
-        } else if (age in 12..18) {
+        } else if (age >= 12) {
+            // Above OLDEST_DATA_AGE the data for that age is used, but the TDD is never estimated from the weight
+            if (tdd == 0.0 && !estimatesTddFromWeight(age)) return null
             val _tdd = if (tdd == 0.0) 1.0 * weight else tdd
             closest(twelveToSeventeen, _tdd * 0.5)?.let { array -> basalBlocks = hourlyBlocks(array) }
             val ic = Round.roundTo(500.0 / _tdd, 1.0)
@@ -61,7 +62,7 @@ class DefaultProfile(
             val isf = Round.roundTo(100.0 / _tdd, 0.1)
             isfBlocks = singleValueArrayFromMmolToUnits(isf, arrayOf(0.2, 0.0, 0.2, 0.2, 0.0, 0.2, 0.2), units)
         } else {
-            // Ages outside 1..18, which includes the old `age > 18` branch.
+            // Below 1 year: no data
             return null
         }
         // A missing basal schedule made the parsed profile invalid, i.e. null. Same answer here.
@@ -171,6 +172,24 @@ class DefaultProfile(
             highKey != null                   -> map[highKey]
             else                              -> null
         }
+    }
+
+    companion object {
+
+        /**
+         * The oldest age with data of its own. An older user gets the profile of this age, because the profile does
+         * not change much after puberty: the carb ratio (500 / TDD) and the ISF (100 / TDD in mmol/L, the 1800 rule)
+         * of this age are already the rules for adults, and the basal pattern of older teens has the same early morning
+         * peak. Before, an age above 18 gave no profile at all, although the age field takes 1 to 99 (#5689).
+         */
+        const val OLDEST_DATA_AGE = 18
+
+        /**
+         * True when the TDD may be estimated from the weight, so the screen asks for the weight or the TDD. False above
+         * [OLDEST_DATA_AGE]: the estimate there is 1.0 U/kg, which is a dose of puberty. Adults start at 0.4 to 0.5
+         * U/kg (ADA, AACE), so for an 80 kg adult it would give about twice the basal. An adult enters the TDD.
+         */
+        fun estimatesTddFromWeight(age: Int): Boolean = age <= OLDEST_DATA_AGE
     }
 
     /** Hours at which [singleValueArray] and [singleValueArrayFromMmolToUnits] change value. */

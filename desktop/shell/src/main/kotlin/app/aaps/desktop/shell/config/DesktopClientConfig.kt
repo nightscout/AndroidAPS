@@ -166,4 +166,11 @@ class DesktopClientConfig(
      */
     override fun isEnabled(option: ExternalOptions): Boolean =
         File(extraDir, option.filename).exists()
+
+    override fun useOnce(option: ExternalOptions): Boolean {
+        val file = File(extraDir, option.filename)
+        if (!file.exists()) return false
+        file.delete()
+        return true
+    }
 }

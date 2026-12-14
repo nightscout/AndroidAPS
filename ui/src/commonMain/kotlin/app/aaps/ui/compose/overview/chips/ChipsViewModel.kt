@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.slowAbsorptionWarning
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
@@ -85,7 +86,10 @@ class ChipsViewModel(
             if (lastCarbsTime < lastRun.lastAPSRun) carbsReq = constraintsProcessed.carbsReq
         }
 
-        CobUiState(text = cobText, futureCarbs = futureCarbs, carbsReq = carbsReq, cobValue = cobInfo.displayCob ?: 0.0)
+        // The rule of the bolus wizard's warning, so the two agree. Not at 0 g: then there is nothing to be too high.
+        val slowAbsorption = (cobInfo.displayCob ?: 0.0) > 0.0 && iobCobCalculator.ads.slowAbsorptionWarning() != null
+
+        CobUiState(text = cobText, futureCarbs = futureCarbs, carbsReq = carbsReq, cobValue = cobInfo.displayCob ?: 0.0, slowAbsorption = slowAbsorption)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

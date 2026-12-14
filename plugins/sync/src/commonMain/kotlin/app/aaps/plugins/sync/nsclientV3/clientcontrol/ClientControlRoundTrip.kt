@@ -374,6 +374,8 @@ class ClientControlRoundTrip(
                 is ClientControlActionDispatcher.Command.ScenePrepare   -> ClientControlMessage.ScenePrepare(command.sceneId, command.durationMinutes)
                 is ClientControlActionDispatcher.Command.SceneCommit    -> ClientControlMessage.SceneCommit(command.bolusId)
                 is ClientControlActionDispatcher.Command.SceneStop      -> ClientControlMessage.SceneStop(command.triggerChain)
+                is ClientControlActionDispatcher.Command.SceneChangePrepare -> with(command.change) { ClientControlMessage.SceneChangePrepare(endsAt, profilePercentage, targetMgdl, smb) }
+                is ClientControlActionDispatcher.Command.SceneChangeCommit -> ClientControlMessage.SceneChangeCommit(command.bolusId)
                 is ClientControlActionDispatcher.Command.BolusPrepare   -> ClientControlMessage.BolusPrepare(command.guid)
                 is ClientControlActionDispatcher.Command.BolusCommit    -> ClientControlMessage.BolusCommit(command.bolusId, command.asAdvisor, command.correctionU)
                 is ClientControlActionDispatcher.Command.WizardPrepare  -> with(command.inputs) {

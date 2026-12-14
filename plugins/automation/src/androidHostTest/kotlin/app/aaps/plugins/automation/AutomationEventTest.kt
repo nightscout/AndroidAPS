@@ -13,6 +13,7 @@ import app.aaps.plugins.automation.actions.ActionStopProcessing
 import app.aaps.plugins.automation.triggers.TriggerConnector
 import app.aaps.plugins.automation.triggers.TriggerConnectorTest
 import app.aaps.plugins.automation.triggers.TriggerSelectedSceneRunning
+import app.aaps.plugins.automation.triggers.TriggerTempTarget
 import app.aaps.plugins.automation.triggers.TriggerUnknown
 import app.aaps.shared.tests.TestBase
 import app.aaps.shared.tests.generatedTextResolver
@@ -203,7 +204,9 @@ class AutomationEventTest : TestBase() {
         event.addAction(actionFactory.actionStopTempTarget())
         event.addAction(actionFactory.actionStartTempTarget())
 
-        assertThat(event.getPreconditions().size()).isEqualTo(0)
+        // Both still need no scene running, but "no temp target running" is gone
+        val preconditions = event.getPreconditions().list.flatMap { (it as? TriggerConnector)?.list ?: listOf(it) }
+        assertThat(preconditions.none { it is TriggerTempTarget }).isTrue()
     }
 
     /** Switching scenes in one rule: it needs only the scene it stops to be running, not "no scene". */

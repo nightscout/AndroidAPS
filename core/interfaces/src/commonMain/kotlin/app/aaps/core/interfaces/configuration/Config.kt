@@ -82,6 +82,9 @@ enum class ExternalOptions(val filename: String) {
     // Advisory tier — resolves to the ALERT-severity cause of the same condition, a plain user-clearable alarm.
     EMULATE_CARELEVO_LOW_BATTERY_ALERT("emulate_carelevo_low_battery_alert"),
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
+    // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
+    // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
+    FULL_SYNC_ALL("full_sync_all"),
 }
 
 @Suppress("PropertyName")
@@ -193,6 +196,15 @@ interface Config {
     fun isEngineeringModeOrRelease(): Boolean
     fun isEngineeringMode(): Boolean
     fun isEnabled(option: ExternalOptions): Boolean
+
+    /**
+     * Whether the marker file of [option] is in the extra folder now. The file is then deleted, so the option works
+     * for one use only. If it cannot be deleted it stays, and the next call finds it again.
+     *
+     * Unlike [isEnabled] it looks at the folder on every call, so a file put there while the app runs is found.
+     * On Android that is slow (the Storage Access Framework): do not call it on the main thread.
+     */
+    fun useOnce(option: ExternalOptions): Boolean
 }
 
 /**

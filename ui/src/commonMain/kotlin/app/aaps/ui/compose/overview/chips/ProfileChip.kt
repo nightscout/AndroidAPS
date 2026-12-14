@@ -41,7 +41,6 @@ fun ProfileChip(
     progress: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    sceneManaged: Boolean = false,
     isNoProfile: Boolean = false,
     enabled: Boolean = true,
     /** 2 where the chip has a whole row, so a long name keeps its end, often the percentage. */
@@ -96,8 +95,7 @@ fun ProfileChip(
                         tint = accentColor,
                         modifier = Modifier.size(AapsSpacing.chipIconSize)
                     )
-                    // One line beside BG, where a second line made the header taller. The weight keeps the
-                    // scene badge on the chip when the name is long.
+                    // One line beside BG, where a second line made the header taller
                     Text(
                         text = profileName,
                         style = MaterialTheme.typography.bodyMedium,
@@ -108,9 +106,6 @@ fun ProfileChip(
                             .weight(1f, fill = false)
                             .padding(start = AapsSpacing.medium)
                     )
-                    if (sceneManaged) {
-                        SceneBadge(modifier = Modifier.padding(start = AapsSpacing.small))
-                    }
                 }
             }
         }

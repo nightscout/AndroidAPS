@@ -4,23 +4,31 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.model.Scene
+import app.aaps.core.data.model.SceneAction
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.automation.AutomationIconData
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
+import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneStore
 import app.aaps.core.interfaces.sync.NsClient
+import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.ui.compose.scenes.sceneSummaryWithChain
 import dev.zacsweers.metro.AppScope
@@ -60,10 +68,28 @@ data class SceneSheetItem(
     val activationReason: String? = null
 )
 
+/**
+ * The card at the top of the sheet: the running scene with its values, or with none running the Ongoing scene, which
+ * starts from what the phone has now ([ongoing]).
+ */
+@Immutable
+data class SceneCardState(
+    val ongoing: Boolean,
+    val name: String,
+    val iconKey: String,
+    val base: SceneValues,
+    val units: GlucoseUnit,
+    /** Where the target starts when the scene sets none: the target of the profile */
+    val startTargetMgdl: Double,
+    /** Localized reason why nothing can be applied now, or null when it can */
+    val disabledReason: String? = null
+)
+
 @Immutable
 data class ScenesUiState(
     val items: List<AutomationActionItem> = emptyList(),
-    val sceneItems: List<SceneSheetItem> = emptyList()
+    val sceneItems: List<SceneSheetItem> = emptyList(),
+    val sceneCard: SceneCardState? = null
 )
 
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
@@ -82,7 +108,12 @@ class ScenesViewModel(
     private val sceneRepository: SceneStore,
     private val sceneActions: SceneActions,
     private val rh: TextResolver,
-    private val nsClient: NsClient
+    private val nsClient: NsClient,
+    private val activeSceneSync: ActiveSceneSync,
+    private val smbSwitch: SmbSwitch,
+    private val profileUtil: ProfileUtil,
+    private val persistenceLayer: PersistenceLayer,
+    private val dateUtil: DateUtil
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScenesUiState())
@@ -119,6 +150,11 @@ class ScenesViewModel(
             .drop(1).onEach { refreshState() }.launchIn(viewModelScope)
         // Reachability flips need to re-render — same path as a scene/automation refresh.
         masterReachable
+            .drop(1).onEach { refreshState() }.launchIn(viewModelScope)
+        // The card shows the running scene, and the SMB in force when it starts the Ongoing one
+        activeSceneSync.activeSceneState
+            .drop(1).onEach { refreshState() }.launchIn(viewModelScope)
+        smbSwitch.observe()
             .drop(1).onEach { refreshState() }.launchIn(viewModelScope)
     }
 
@@ -179,8 +215,60 @@ class ScenesViewModel(
                 )
             }
 
-            _uiState.update { it.copy(items = items, sceneItems = scenes) }
+            _uiState.update { it.copy(items = items, sceneItems = scenes, sceneCard = sceneCard(masterOfflineReason)) }
         }
     }
+
+    /**
+     * The running scene's values, or with no scene running what the phone has now. A value the scene does not set shows
+     * what applies now: the profile percentage, the SMB in force. Its target shows none, and a step sets one from the
+     * target of the profile.
+     */
+    private suspend fun sceneCard(masterOfflineReason: String?): SceneCardState? {
+        val now = dateUtil.now()
+        val profile = profileFunction.getProfile() ?: return null
+        val state = activeSceneSync.getActiveState()?.takeIf { it.isRunning(now) }
+        val smbInForce = smbSwitch.inForce().isOn
+        if (state != null) {
+            val actions = state.scene.actions
+            return SceneCardState(
+                ongoing = false,
+                name = state.scene.name,
+                iconKey = state.scene.icon,
+                base = SceneValues(
+                    endsAt = state.endsAt,
+                    percentage = actions.filterIsInstance<SceneAction.ProfileSwitch>().firstOrNull()?.percentage ?: profile.percentage,
+                    targetMgdl = actions.filterIsInstance<SceneAction.TempTarget>().firstOrNull()?.targetMgdl,
+                    smb = actions.filterIsInstance<SceneAction.SmbToggle>().firstOrNull()?.enabled ?: smbInForce
+                ),
+                units = profileUtil.units,
+                startTargetMgdl = profile.getTargetMgdl(),
+                disabledReason = masterOfflineReason
+            )
+        }
+        val tempTarget = persistenceLayer.getTemporaryTargetActiveAt(now)
+        return SceneCardState(
+            ongoing = true,
+            name = rh.gs(CoreUiStrings.scene_ongoing),
+            iconKey = Scene.ONGOING_ICON,
+            // No end yet: the card sets one, an hour from when it opens
+            base = SceneValues(endsAt = null, percentage = profile.percentage, targetMgdl = tempTarget?.let { (it.lowTarget + it.highTarget) / 2 }, smb = smbInForce),
+            units = profileUtil.units,
+            startTargetMgdl = profile.getTargetMgdl(),
+            disabledReason = masterOfflineReason
+                ?: if (loop.runningMode().pausesLoopExecution()) rh.gs(InterfacesStrings.pump_disconnected)
+                else if (!activePlugin.activePump.isInitialized()) rh.gs(CoreUiStrings.pump_not_initialized_profile_not_set)
+                else null
+        )
+    }
+
+    /** Clock time of [mills], for the end of the scene */
+    fun formatTime(mills: Long): String = dateUtil.timeString(mills)
+
+    /** [mgdl] in the user's units, with the unit */
+    fun formatTarget(mgdl: Double): String = profileUtil.fromMgdlToStringWithUnits(mgdl)
+
+    /** Now, for the card's end time */
+    fun now(): Long = dateUtil.now()
 
 }

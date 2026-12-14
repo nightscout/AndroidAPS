@@ -53,7 +53,6 @@ class OverviewPillTest {
                     profileName = "doma",
                     isProfileModified = false,
                     profileProgress = 0f,
-                    profileSceneManaged = false,
                     isNoProfile = false,
                     onProfileClick = onProfileClick
                 )

@@ -3,6 +3,7 @@ package app.aaps.core.interfaces.clientcontrol
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
+import app.aaps.core.interfaces.scenes.SceneChange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +79,12 @@ interface ClientControlActionDispatcher {
 
         /** Deactivate the master's active scene; [triggerChain] = also fire its configured chain target. */
         data class SceneStop(val triggerChain: Boolean) : Command
+
+        /** PREPARE a [change] of the master's running scene — TWO-STEP: master authors the confirmation, commit via [SceneChangeCommit]. */
+        data class SceneChangePrepare(val change: SceneChange) : Command
+
+        /** Confirm a prepared change by [bolusId] (master applies it once) — its own id-space. */
+        data class SceneChangeCommit(val bolusId: Long) : Command
 
         /** Prepare a QuickWizard (WIZARD-mode) bolus on the master ([guid] = the synced entry); master returns the preview. */
         data class BolusPrepare(val guid: String) : Command

@@ -148,6 +148,8 @@ class ClientControlPublisher(
             is ClientControlMessage.ScenePrepare,
             is ClientControlMessage.SceneCommit,
             is ClientControlMessage.SceneStop,
+            is ClientControlMessage.SceneChangePrepare,
+            is ClientControlMessage.SceneChangeCommit,
             ClientControlMessage.Ping,
             ClientControlMessage.DismissAlarm,
             ClientControlMessage.StopBolus,

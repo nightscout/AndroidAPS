@@ -32,7 +32,6 @@ import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.core.keys.interfaces.SyncDirection
 import app.aaps.core.keys.interfaces.UnitDoublePreferenceKey
 import app.aaps.core.keys.interfaces.VisibilityContext
-import app.aaps.core.keys.interfaces.observeHardenedMode
 import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.LocalMasterReachable
@@ -136,11 +135,6 @@ fun calculatePreferenceVisibility(
         visible = false
     }
 
-    // Check hardened mode: the value is forced to its default, so the row would be a switch that does nothing.
-    if (preferenceKey is BooleanPreferenceKey && preferenceKey.defaultedByHardenedMode && hardenedModeState()) {
-        visible = false
-    }
-
     // Check the platform. A row whose key does not name this one cannot be honoured here, so it is
     // not drawn rather than drawn and wired to nothing - see PreferenceKey.platforms.
     if (config.platform !in preferenceKey.platforms) {
@@ -210,21 +204,6 @@ fun calculatePreferenceVisibility(
         enabled = false
 
     return PreferenceVisibilityState(visible, enabled)
-}
-
-/**
- * [Preferences.hardenedMode], read so that the row recomposes when it can change.
- *
- * The switch and simple mode are read through the shared state map first only to subscribe to them:
- * the map is what changes when the user flips the switch on this screen, or when sync writes it. The
- * rule itself stays in one place, [Preferences.hardenedMode]. A flow is not used here on purpose: many
- * Compose tests run with a mocked [Preferences], and a mocked `observe` returns null.
- */
-@Composable
-private fun hardenedModeState(): Boolean {
-    rememberPreferenceBooleanState(BooleanKey.HardenedMode).value
-    rememberPreferenceBooleanState(BooleanKey.GeneralSimpleMode).value
-    return LocalPreferences.current.hardenedMode
 }
 
 /**
@@ -330,11 +309,6 @@ private fun setSharedBooleanState(map: SnapshotStateMap<String, Any?>, key: Stri
     map["boolean:$key"] = value
 }
 
-/** Forgets a cached boolean so the next read seeds it again from the preference. See [clearSharedStringState]. */
-private fun clearSharedBooleanState(map: SnapshotStateMap<String, Any?>, key: String) {
-    map.remove("boolean:$key")
-}
-
 private fun getSharedStringState(map: SnapshotStateMap<String, Any?>, key: String, initialValue: String): String {
     return map.getOrPut("string:$key") { initialValue } as String
 }
@@ -387,15 +361,6 @@ internal suspend fun observeSyncedKeysIntoState(
 ): Unit = coroutineScope {
     preferences.getSyncKeys().forEach { key ->
         sharedStateUpdaterFor(key, preferences, sharedStates)?.let { updater -> launch { updater() } }
-    }
-    // A row that hardened mode forces caches the forced value. Forget the cached values when hardened mode
-    // changes, so a row that shows again reads its stored value, not the one it was forced to. Example: the
-    // WebSocket row would still say "on" after hardened mode is turned off on this same screen.
-    val hardenedKeys = preferences.getAllPreferenceKeys().filter { it is BooleanPreferenceKey && it.defaultedByHardenedMode }
-    if (hardenedKeys.isNotEmpty()) launch {
-        preferences.observeHardenedMode().drop(1).collect {
-            hardenedKeys.forEach { key -> clearSharedBooleanState(sharedStates, key.key) }
-        }
     }
 }
 

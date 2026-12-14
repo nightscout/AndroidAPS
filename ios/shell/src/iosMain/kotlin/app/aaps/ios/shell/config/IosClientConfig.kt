@@ -189,6 +189,16 @@ class IosClientConfig(
         return NSFileManager.defaultManager.fileExistsAtPath("$directory/${option.filename}")
     }
 
+    // removeItemAtPath takes an NSError pointer, which is foreign API; null as here means "do not report".
+    @OptIn(ExperimentalForeignApi::class)
+    override fun useOnce(option: ExternalOptions): Boolean {
+        val directory = extraDir ?: return false
+        val path = "$directory/${option.filename}"
+        if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return false
+        NSFileManager.defaultManager.removeItemAtPath(path, null)
+        return true
+    }
+
     companion object {
 
         /** Used only where there is no app bundle to ask, which in practice means a test binary. */

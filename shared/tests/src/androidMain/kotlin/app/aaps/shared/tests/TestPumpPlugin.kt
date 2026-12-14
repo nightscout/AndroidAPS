@@ -51,9 +51,12 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
     /** How long the queue keeps the link after its last command, see [waitForDisconnectionInSeconds]. */
     var lingerSeconds = 0
 
+    /** The pump cannot be reached, as when it is out of range: [connect] is counted but does not connect. */
+    var refusesConnect = false
+
     override fun connect(reason: String) {
         connectCalls++
-        connected = true
+        if (!refusesConnect) connected = true
     }
 
     override fun disconnect(reason: String) {

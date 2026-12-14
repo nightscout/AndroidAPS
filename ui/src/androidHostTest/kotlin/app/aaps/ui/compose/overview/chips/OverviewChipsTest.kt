@@ -1,10 +1,11 @@
 package app.aaps.ui.compose.overview.chips
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.aaps.ui.compose.testing.AapsScreenFixture
+import app.aaps.ui.compose.testing.setAapsContent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -23,11 +24,14 @@ class OverviewChipsTest {
     @get:Rule
     val compose = createComposeRule()
 
+    // Registers the strings of :ui: without it the chip shows the name of its string, not the text
+    private val screen = AapsScreenFixture()
+
     @Test
     fun sensitivityChipRendersTextAndFiresClick() {
         var clicked = false
-        compose.setContent {
-            MaterialTheme { SensitivityChip(state = SensitivityUiState(ratio = 1.0, hasData = true), onClick = { clicked = true }) }
+        compose.setAapsContent(screen) {
+            SensitivityChip(state = SensitivityUiState(ratio = 1.0, hasData = true), onClick = { clicked = true })
         }
         compose.onNodeWithText("Normal").assertIsDisplayed()
         compose.onNodeWithText("Normal").performClick()

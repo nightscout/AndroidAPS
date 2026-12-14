@@ -2,9 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.clientcontrol.compose
 
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
-import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.localmodel.clientcontrol.MasterPairing
@@ -55,10 +53,6 @@ internal class PairWithMasterViewModelTest {
     @BeforeEach
     fun setUp() {
         MockitoAnnotations.openMocks(this)
-        // The hardened-mode flow is built at construction from these.
-        whenever(preferences.observe(BooleanKey.HardenedMode)).thenReturn(MutableStateFlow(false))
-        whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(false))
-        whenever(preferences.observe(StringNonKey.NsClientControlClientId)).thenReturn(MutableStateFlow(""))
         whenever(nsClient.clientRole).thenReturn(MutableStateFlow(ClientRole.Admin))
         // StandardTestDispatcher does NOT auto-run viewModelScope.launch bodies (no advanceUntilIdle),
         // so onPinEntered/confirmPair only apply their synchronous prelude.

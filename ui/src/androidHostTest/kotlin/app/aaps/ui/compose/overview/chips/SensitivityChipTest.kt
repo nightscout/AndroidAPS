@@ -1,6 +1,5 @@
 package app.aaps.ui.compose.overview.chips
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
@@ -10,6 +9,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.aaps.ui.compose.testing.AapsScreenFixture
+import app.aaps.ui.compose.testing.setAapsContent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -30,15 +31,16 @@ class SensitivityChipTest {
     @get:Rule
     val compose = createComposeRule()
 
+    // Registers the strings of :ui: without it the chip shows the name of its string, not the text
+    private val screen = AapsScreenFixture()
+
     private fun setChip(ratio: Double, isEnabled: Boolean = true, hasData: Boolean = true, onClick: () -> Unit = {}) {
-        compose.setContent {
-            MaterialTheme {
-                SensitivityChip(
-                    state = SensitivityUiState(ratio = ratio, isEnabled = isEnabled, hasData = hasData),
-                    onClick = onClick,
-                    modifier = Modifier.testTag("sensChip")
-                )
-            }
+        compose.setAapsContent(screen) {
+            SensitivityChip(
+                state = SensitivityUiState(ratio = ratio, isEnabled = isEnabled, hasData = hasData),
+                onClick = onClick,
+                modifier = Modifier.testTag("sensChip")
+            )
         }
     }
 

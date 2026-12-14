@@ -13,7 +13,6 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.DataSyncSelector
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.sync.nsclientV3.extensions.onlyNsIdAdded
@@ -80,15 +79,16 @@ class DataSyncSelectorV3(
 
     override fun queueSize(): Long = queueCounter.size()
 
-    val bgUploadEnabled @OpenForTesting get() = preferences.get(BooleanKey.BgSourceUploadToNs) && activePlugin.activeBgSource !is NSClientSource
+    /** The master uploads every BG, except when Nightscout is its BG source: then the BG came from there. */
+    val bgUploadEnabled @OpenForTesting get() = activePlugin.activeBgSource !is NSClientSource
 
     override suspend fun doUpload() {
         nsClientRepository.updateStatus(nsClientV3Plugin().status)
         // A client uploads nothing. Everything it does goes to the master through the settings collection, and the
         // master writes the records. What is left on a client stays on the phone: a note like "AndroidAPS started",
         // or a change it would only send back (a record from NS shortened or removed here). Its NS token may also
-        // be allowed to write to settings only.
-        if (!config.AAPSCLIENT && preferences.get(BooleanKey.NsClientUploadData) && !isPaused) {
+        // be allowed to write to settings only. A master always uploads, unless the user paused the sync.
+        if (!config.AAPSCLIENT && !isPaused) {
             queueCounter.bolusesRemaining = (persistenceLayer.getLastBolusId() ?: 0L) - preferences.get(NsclientLongKey.BolusLastSyncedId)
             queueCounter.carbsRemaining = (persistenceLayer.getLastCarbsId() ?: 0L) - preferences.get(NsclientLongKey.CarbsLastSyncedId)
             queueCounter.bcrRemaining = (persistenceLayer.getLastBolusCalculatorResultId() ?: 0L) - preferences.get(NsclientLongKey.BolusCalculatorLastSyncedId)

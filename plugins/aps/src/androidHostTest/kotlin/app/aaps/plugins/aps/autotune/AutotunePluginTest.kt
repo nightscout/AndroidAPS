@@ -1,10 +1,14 @@
 package app.aaps.plugins.aps.autotune
 
+import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.Scene
+import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.plugins.aps.R
@@ -40,6 +44,7 @@ class AutotunePluginTest : TestBaseWithProfile() {
     @Mock lateinit var autotuneCore: AutotuneCore
     @Mock lateinit var uel: UserEntryLogger
     @Mock lateinit var loop: Loop
+    @Mock lateinit var activeSceneSync: ActiveSceneSync
     private lateinit var autotunePlugin: AutotunePlugin
 
     /** Distinct from [someICfg] (peak 60) so tests can tell which of the two sources was used. */
@@ -70,7 +75,8 @@ class AutotunePluginTest : TestBaseWithProfile() {
             loop = loop,
             profileStoreProvider = { profileStoreProvider() },
             atProfileProvider = atProfileProvider,
-            notificationManager = mock()
+            notificationManager = mock(),
+            activeSceneSync = activeSceneSync
         )
         runBlocking {
             whenever(profileFunction.getProfile()).thenReturn(effectiveProfile)
@@ -185,6 +191,25 @@ class AutotunePluginTest : TestBaseWithProfile() {
         runOneTunedDay(autoSwitch = true)
 
         assertThat(autotunePlugin.result).isEqualTo("The pump cannot take it")
+        assertThat(autotunePlugin.updateButtonVisibility).isEqualTo(AutotunePlugin.UPDATE_BUTTON_SHOWN)
+    }
+
+    // A running scene owns the profile until it ends: the tuned profile is stored, the switch is not written, and the
+    // button stays so it can be applied after the scene.
+    @Test fun `auto switch waits while a scene runs`() = runBlocking {
+        whenever(profileFunction.getRunningOrRequestedICfg()).thenReturn(inForceICfg)
+        // Built before whenever(): reading dateUtil, a mock, inside it would be a stubbing inside a stubbing
+        val sport = ActiveSceneState(scene = Scene(id = "s1", name = "Sport"), activatedAt = dateUtil.now(), durationMs = T.hours(1).msecs())
+        whenever(activeSceneSync.getActiveState()).thenReturn(sport)
+        // The shared stubs format a template asked as gs(Int)
+        whenever(rh.gs(app.aaps.core.ui.R.string.scene_running_refuses_change)).thenReturn("Scene %1\$s is running")
+
+        runOneTunedDay(autoSwitch = true)
+
+        verify(profileFunction, never()).createProfileSwitch(
+            anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()
+        )
+        assertThat(autotunePlugin.result).isEqualTo("Scene Sport is running")
         assertThat(autotunePlugin.updateButtonVisibility).isEqualTo(AutotunePlugin.UPDATE_BUTTON_SHOWN)
     }
 

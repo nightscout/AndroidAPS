@@ -3,7 +3,6 @@ package app.aaps.ui.compose.scenes
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.model.TT
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 
@@ -28,7 +27,7 @@ enum class SceneTemplate(
         icon = "exercise",
         defaultDurationMinutes = 180, // 3 hours
         defaultActions = listOf(
-            SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0),
+            SceneAction.TempTarget(targetMgdl = 140.0),
             SceneAction.ProfileSwitch(profileName = "", percentage = 70),
             SceneAction.SmbToggle(enabled = false),
             SceneAction.CarePortalEvent(type = TE.Type.EXERCISE)
@@ -68,9 +67,7 @@ enum class SceneTemplate(
         icon = "sleep",
         defaultDurationMinutes = 480, // 8 hours
         defaultActions = listOf(
-            // No built-in preset has a sleep reason, so this pre-selects the user's Custom preset if there is one;
-            // otherwise the user picks a preset in the temp target step.
-            SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 100.0)
+            SceneAction.TempTarget(targetMgdl = 100.0)
         )
     ),
 
@@ -82,7 +79,7 @@ enum class SceneTemplate(
         defaultDurationMinutes = 600, // 10 hours — covers sleep + post-exercise safety buffer
         defaultActions = listOf(
             SceneAction.ProfileSwitch(profileName = "", percentage = 75),
-            SceneAction.TempTarget(reason = TT.Reason.HYPOGLYCEMIA, targetMgdl = 120.0),
+            SceneAction.TempTarget(targetMgdl = 120.0),
             SceneAction.SmbToggle(enabled = false)
         )
     ),
@@ -94,7 +91,7 @@ enum class SceneTemplate(
         icon = "meal",
         defaultDurationMinutes = 30,
         defaultActions = listOf(
-            SceneAction.TempTarget(reason = TT.Reason.EATING_SOON, targetMgdl = 90.0)
+            SceneAction.TempTarget(targetMgdl = 90.0)
         )
     ),
 
@@ -102,10 +99,10 @@ enum class SceneTemplate(
         nameResId = CoreUiStrings.scene_template_alcohol,
         descResId = CoreUiStrings.scene_wizard_alcohol_desc,
         infoResId = CoreUiStrings.scene_wizard_info_alcohol,
-        icon = "cafe",
+        icon = "cocktail",
         defaultDurationMinutes = 720, // 12 hours
         defaultActions = listOf(
-            SceneAction.TempTarget(reason = TT.Reason.HYPOGLYCEMIA, targetMgdl = 120.0),
+            SceneAction.TempTarget(targetMgdl = 120.0),
             SceneAction.ProfileSwitch(profileName = "", percentage = 80),
             SceneAction.LoopModeChange(mode = RM.Mode.CLOSED_LOOP_LGS),
             SceneAction.SmbToggle(enabled = false),
@@ -120,7 +117,7 @@ enum class SceneTemplate(
         icon = "car",
         defaultDurationMinutes = 60,
         defaultActions = listOf(
-            SceneAction.TempTarget(reason = TT.Reason.HYPOGLYCEMIA, targetMgdl = 108.0)
+            SceneAction.TempTarget(targetMgdl = 108.0)
         )
     ),
 

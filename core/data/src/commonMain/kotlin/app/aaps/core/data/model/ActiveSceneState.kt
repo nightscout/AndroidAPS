@@ -46,6 +46,12 @@ data class ActiveSceneState(
     /** Whether the scene has expired based on current time */
     fun isExpired(now: Long): Boolean = endsAt?.let { now >= it } ?: false
 
+    /**
+     * Whether the scene still runs at [now]: not ended, and its time not over. The master marks the end a moment
+     * after the time is over, and in that moment the scene must not decide anything any more.
+     */
+    fun isRunning(now: Long): Boolean = lifecycle == SceneLifecycle.ACTIVE && !isExpired(now)
+
     /** Remaining time in milliseconds (null if indefinite, 0 if expired) */
     fun remainingMs(now: Long): Long? = endsAt?.let { maxOf(0L, it - now) }
 

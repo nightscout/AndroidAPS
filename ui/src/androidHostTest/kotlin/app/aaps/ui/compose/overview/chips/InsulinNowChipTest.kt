@@ -1,6 +1,5 @@
 package app.aaps.ui.compose.overview.chips
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +12,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.aaps.ui.compose.testing.AapsScreenFixture
+import app.aaps.ui.compose.testing.setAapsContent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -22,8 +23,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * What the loop does with insulin now, see [InsulinNowChip]: the sign, the temp basal and the SMB of the last
- * loop run, and the sign said in words.
+ * What the loop does with insulin now, see [InsulinNowChip]: the icon, the temp basal and the SMB of the last
+ * loop run, and the direction said in words.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -33,11 +34,12 @@ class InsulinNowChipTest {
     @get:Rule
     val compose = createComposeRule()
 
+    // Registers the strings of :ui: without it the chip shows the name of its string, not the text
+    private val screen = AapsScreenFixture()
+
     private fun setChip(direction: InsulinDirection, rate: String, smb: String = "", onClick: () -> Unit = {}) {
-        compose.setContent {
-            MaterialTheme {
-                InsulinNowChip(direction = direction, rateText = rate, smbText = smb, onClick = onClick, modifier = Modifier.testTag("now"))
-            }
+        compose.setAapsContent(screen) {
+            InsulinNowChip(direction = direction, rateText = rate, smbText = smb, onClick = onClick, modifier = Modifier.testTag("now"))
         }
     }
 

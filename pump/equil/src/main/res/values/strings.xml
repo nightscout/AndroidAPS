@@ -1,6 +1,6 @@
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 or newer Patch Pump</string>
+    <string name="equil_pump_description">Equil Patch Pump</string>
 
     <!--  start  -->
     <string name="equil_basal_speed">Base basal</string>
@@ -148,8 +148,8 @@
     <string name="equil_common_overview_button_resume_delivery">Resume delivery</string>
     <string name="equil_common_wizard_exit_confirmation_text">You haven\'t completed all steps yet. Are you sure you want to exit?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Exit</string>
-    <string name="equil_support_error">Firmware version too low. Not supported</string>
-    <string name="equil_password_tips">Optionally set a password for pairing with the Equil v5.3 pump. This password will also be used for unpairing in the future, so please be sure to remember it. Password rule: It must be 4 characters long, chosen from ABCDEF0123456789.</string>
+    <string name="equil_not_supported">AAPS does not support this pump or its firmware version</string>
+    <string name="equil_password_tips">Optionally set a password for pairing with the Equil pump. This password will also be used for unpairing in the future, so please be sure to remember it. Password rule: It must be 4 characters long, chosen from ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Set pair password</string>
 
     <string name="equil_hint1">After installing the pump onto the base plate, select whether to purge the air from the indwelling needle.</string>

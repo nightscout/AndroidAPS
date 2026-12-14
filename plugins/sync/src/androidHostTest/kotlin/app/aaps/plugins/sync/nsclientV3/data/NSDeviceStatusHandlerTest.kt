@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.localmodel.devicestatus.NSDeviceStatus
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +68,7 @@ internal class NSDeviceStatusHandlerTest {
         sut = NSDeviceStatusHandler(
             preferences, config, dateUtil, processedDeviceStatusData, aapsLogger,
             persistenceLayer, overviewData, calculationWorkflow, rxBus,
-            CoroutineScope(Dispatchers.Unconfined), { nsClientV3Plugin }, { apsResultFactory }, { iobCobCalculator }
+            CoroutineScope(Dispatchers.Unconfined), { nsClientV3Plugin }, { apsResultFactory }, { iobCobCalculator }, NsWorkCounter()
         )
     }
 
