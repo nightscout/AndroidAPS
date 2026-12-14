@@ -1021,7 +1021,7 @@ private fun NavBackStackEntry.stringArg(key: String): String? =
 private fun NavBackStackEntry.booleanArg(key: String): Boolean =
     arguments?.read { if (contains(key)) getBoolean(key) else false } ?: false
 
-private fun NavBackStackEntry.intArg(key: String, default: Int): Int =
+internal fun NavBackStackEntry.intArg(key: String, default: Int): Int =
     arguments?.read { if (contains(key)) getInt(key) else default } ?: default
 
 /** Null when the argument is absent, for routes that cannot render without it. */

@@ -1,5 +1,8 @@
 package app.aaps.core.interfaces.ui
 
+import android.content.Context
+import android.content.Intent
+import app.aaps.core.interfaces.plugin.PluginBase
 import kotlin.reflect.KClass
 
 /**
@@ -19,4 +22,11 @@ interface AndroidActivities {
 
     /** The alarm screen, shown over whatever the user is looking at when an alarm rings. */
     val alarm: KClass<*>
+
+    /**
+     * Opens AAPS on the own screen of [plugin], for a tap on a notification of that plugin.
+     *
+     * It only opens a screen, after the app lock when the user has one, and back leads to where the user was.
+     */
+    fun openPlugin(context: Context, plugin: KClass<out PluginBase>): Intent
 }

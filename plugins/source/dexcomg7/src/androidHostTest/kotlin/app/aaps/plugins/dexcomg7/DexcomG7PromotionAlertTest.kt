@@ -3,9 +3,11 @@ package app.aaps.plugins.dexcomg7
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import app.aaps.core.interfaces.notifications.NotificationHolder
+import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,17 +17,31 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The status-bar alert that [DexcomG7WarmupNotification.alert] posts for a promotion problem. */
+/** What [DexcomG7WarmupNotification] posts: the alert for a promotion problem, and where a tap on the state leads. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DexcomG7PromotionAlertTest {
+
+    private fun notification(context: Context) =
+        DexcomG7WarmupNotification(context, openPlugin = { Intent(OPEN_PLUGIN) }, bluetoothOn = { true })
+
+    /** The plugin has no status window of its own: the tap opens AAPS on the plugin. */
+    @Test
+    fun `a tap on the sensor state opens the plugin`() {
+        val context = RuntimeEnvironment.getApplication()
+
+        notification(context).update(G7WarmupState(phase = G7WarmupState.Phase.CONNECTING))
+
+        val posted = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.single()
+        assertThat(shadowOf(posted.contentIntent).savedIntent.action).isEqualTo(OPEN_PLUGIN)
+    }
 
     @Test
     fun `the notification shows the whole text with the action`() {
         val context = RuntimeEnvironment.getApplication()
         val text = context.getString(R.string.dexcom_g7_staging_promote_follow_up_failed)
 
-        DexcomG7WarmupNotification(context, bluetoothOn = { true }).alert(text)
+        notification(context).alert(text)
 
         val manager = context.getSystemService(NotificationManager::class.java)
         val posted = shadowOf(manager).allNotifications.single()
@@ -48,7 +64,7 @@ class DexcomG7PromotionAlertTest {
             override fun createNotificationChannel() = Unit
         }
 
-        DexcomG7WarmupNotification(context, bluetoothOn = { true }).alert(alertText)
+        notification(context).alert(alertText)
         // Not create(): that asks the app for the injected fields, and the test app has none.
         val service = Robolectric.buildService(DexcomG7SessionService::class.java).get()
         service.notificationHolder = holder
@@ -72,5 +88,6 @@ class DexcomG7PromotionAlertTest {
         const val APP_CHANNEL = "app"
         const val APP_NOTIFICATION_ID = 4711
         const val APP_TEXT = "the app's own notification"
+        const val OPEN_PLUGIN = "open the plugin"
     }
 }

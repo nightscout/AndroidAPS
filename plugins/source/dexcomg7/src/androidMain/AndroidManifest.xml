@@ -11,13 +11,7 @@
 
     <application>
         <activity
-            android:name=".activities.DexcomG7StatusActivity"
-            android:exported="false" />
-        <activity
             android:name=".activities.DexcomG7StartActivity"
-            android:exported="false" />
-        <activity
-            android:name=".activities.CgmDriverLogActivity"
             android:exported="false" />
 
         <!-- Keeps the Bluetooth session with the sensor alive with the screen off. The type is what

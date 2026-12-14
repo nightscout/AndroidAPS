@@ -13,7 +13,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.plugins.dexcomg7.activities.DexcomG7StatusActivity
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
@@ -34,9 +33,14 @@ internal const val DEXCOM_G7_STATUS_CHANNEL_IMPORTANCE = NotificationManager.IMP
  *
  * NOTE: [CoreUiR.drawable.notif_icon] is the shared status-bar glyph.
  *
+ * @param openPlugin opens AAPS on the screen of this plugin, for a tap on a notification
  * @param bluetoothOn see [DexcomG7Host.bluetoothOn]
  */
-class DexcomG7WarmupNotification(private val context: Context, private val bluetoothOn: () -> Boolean) {
+class DexcomG7WarmupNotification(
+    private val context: Context,
+    private val openPlugin: () -> Intent,
+    private val bluetoothOn: () -> Boolean,
+) {
 
     init {
         createChannel()
@@ -314,13 +318,9 @@ class DexcomG7WarmupNotification(private val context: Context, private val bluet
         }
     }
 
-    /** A tap opens the status screen: its banner has the warm-up, and after a failure its button tries again. */
-    private fun openStatusIntent(): PendingIntent {
-        val intent = Intent(context, DexcomG7StatusActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
+    /** A tap opens the plugin: the banner of its Status tab has the warm-up, and after a failure its button tries again. */
+    private fun openStatusIntent(): PendingIntent =
+        PendingIntent.getActivity(context, 0, openPlugin(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

@@ -210,7 +210,11 @@ class ElementNavigator(
 /** Opens a plugin's own screen, when it has one. Public because search results reach a plugin directly. */
 fun openPlugin(plugin: PluginBase, navController: NavController, activePlugin: ActivePlugin) {
     val pluginIndex = activePlugin.getPluginsList().indexOf(plugin)
-    if (plugin.hasComposeContent()) navController.navigate(AppRoute.PluginContent.createRoute(pluginIndex))
+    // A notification can ask for the screen the user is looking at. It is not opened twice: back would lead to a copy.
+    val alreadyOpen = navController.currentBackStackEntry
+        ?.takeIf { it.destination.route == AppRoute.PluginContent.route }
+        ?.intArg("pluginIndex", -1) == pluginIndex
+    if (plugin.hasComposeContent() && !alreadyOpen) navController.navigate(AppRoute.PluginContent.createRoute(pluginIndex))
 }
 
 

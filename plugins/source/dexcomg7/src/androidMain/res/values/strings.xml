@@ -19,7 +19,6 @@
     <string name="dexcom_g7_plugin_summary">Pre-soak sensor and watch</string>
     <string name="dexcom_g7_tab_status" comment="Tab at the top of the G7 / ONE+ plugin: the sensor status">Status</string>
     <string name="dexcom_g7_tab_readings" comment="Tab at the top of the G7 / ONE+ plugin: the list of received glucose values">Readings</string>
-    <string name="dexcom_g7_status_title">G7 / ONE+ status</string>
     <string name="dexcom_g7_start_title">Start sensor</string>
     <string name="dexcom_g7_start_steps">1. Apply the sensor.\n2. Press \"Scan the applicator code\" and hold the code on the applicator in front of the camera. Do this now, do not wait for the warm-up.\n3. The app finds your sensor and connects to it. This can take up to 5 minutes.\n4. Accept the Android pairing request if it shows.\n\nWithout the camera: type the 4-digit code, press Search, select your sensor, then press Connect.\n\nWarm-up takes about 30 minutes for a new sensor.</string>
     <string name="dexcom_g7_start_return_warmup">After Connect you go back to the status screen. It shows the warm-up and the time left, as the overview and the notification do, so you do not have to stay there.</string>
@@ -268,5 +267,4 @@
     <string name="cgm_driver_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
     <string name="cgm_driver_log_count" comment="%1$d=how many lines are shown. Example: 320 lines">%1$d lines</string>
     <string name="cgm_driver_log_open">Driver log</string>
-    <string name="cgm_driver_log_follow">Follow</string>
 </resources>

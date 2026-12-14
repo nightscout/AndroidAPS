@@ -69,16 +69,9 @@ class DexcomG7StartActivity : MetroAppCompatActivity() {
                         onBeginStaging = { address -> dexcomG7Plugin.beginStaging(address) },
                         onIsStagingSensor = { address -> dexcomG7Plugin.isStagingSensor(address) },
                         onCancelStaging = { dexcomG7Plugin.cancelStaging() },
-                        // Promotion has its own gates and its own confirmation, and they live on the
-                        // status screen. Sending the user there is honest; re-implementing the gate
-                        // here would be a second place to get a loop source switch wrong.
-                        onOpenPromote = {
-                            startActivity(
-                                Intent(this, DexcomG7StatusActivity::class.java)
-                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                            )
-                            finish()
-                        },
+                        // The switch has its own gates and its own question, and they are on the Pre-soak
+                        // tab of the plugin, which is under this screen.
+                        onOpenPromote = { finish() },
                         // Straight from the driver registry, which is the same instance the
                         // plugin uses. The plugin hands out the G7CgmDriver interface, while
                         // this screen needs the real driver's saveIdentity and its sighting-aware

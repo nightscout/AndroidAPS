@@ -97,6 +97,7 @@ import app.aaps.core.utils.isRunningRealPumpTest
 import app.aaps.implementation.alerts.AndroidAlertPlatform
 import app.aaps.implementation.plugin.PluginPermissionsImpl
 import app.aaps.implementation.protection.BiometricCheck
+import app.aaps.implementations.AndroidActivitiesImpl
 import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.configuration.setupwizard.SWDefinition
 import app.aaps.settingsstore.AndroidStorage
@@ -233,6 +234,9 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         PumpCommunicationStatus(rxBus, commandQueue, rh, lifecycleScope)
     }
     private var navController: NavHostController? = null
+
+    /** The plugin whose screen a notification asked for (`AndroidActivities.openPlugin`), until it is open. */
+    private val pluginToOpen = mutableStateOf<String?>(null)
     private val _autoShowNotifications = mutableStateOf(false)
     private val disposable = CompositeDisposable()
 
@@ -259,6 +263,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         // confirmation. It also covers the dialogs, because this window stays visible under them. System and
         // accessibility overlays still show. Needs HIDE_OVERLAY_WINDOWS.
         window.setHideOverlayWindows(true)
+        // Not when the screen comes back after a rotation or a restart: the plugin is open already then, or closed again
+        if (savedInstanceState == null) pluginToOpen.value = AndroidActivitiesImpl.pluginOf(intent)
 
         // Activity result launchers (from base class)
         accessTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -595,6 +601,14 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 },
             )
         }
+        // After the NavHost, which gives the controller its routes. This part is not composed behind the app lock, so
+        // the screen waits for it.
+        LaunchedEffect(pluginToOpen.value) {
+            pluginToOpen.value?.let { plugin ->
+                pluginToOpen.value = null
+                handleNavigationRequest(NavigationRequest.Plugin(plugin), navController)
+            }
+        }
     }
 
 
@@ -618,6 +632,11 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 appLock.value = if (result == ProtectionResult.GRANTED) AppLockState.OPEN else AppLockState.REFUSED
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        AndroidActivitiesImpl.pluginOf(intent)?.let { pluginToOpen.value = it }
     }
 
     override fun onStart() {

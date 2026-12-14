@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.logging.LoggerUtils
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.source.SensorSlot
+import app.aaps.core.interfaces.ui.AndroidActivities
 import app.aaps.plugins.dexcomg7.activities.DexcomG7StartActivity
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
 class DexcomG7AndroidHost(
     private val context: Context,
     private val config: Config,
+    private val androidActivities: AndroidActivities,
     // A function, not the type: the plugin tests build this host around a bare Context, and they
     // never open the log screen.
     private val loggerUtils: () -> LoggerUtils,
@@ -95,7 +97,13 @@ class DexcomG7AndroidHost(
 
     override val stagingNamespace: String = G7CgmDrivers.STAGING_NAMESPACE
 
-    private val warmupNotification by lazy { DexcomG7WarmupNotification(appContext, ::bluetoothOn) }
+    private val warmupNotification by lazy {
+        DexcomG7WarmupNotification(
+            context = appContext,
+            openPlugin = { androidActivities.openPlugin(appContext, DexcomG7Plugin::class) },
+            bluetoothOn = ::bluetoothOn,
+        )
+    }
 
     override fun productionDriver(): G7CgmDriver = G7CgmDrivers.default()
 

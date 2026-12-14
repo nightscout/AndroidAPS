@@ -78,7 +78,7 @@ class DexcomG7SensorAgeRepairTest : TestBase() {
             .thenReturn(emptyList())
         whenever(persistenceLayer.getTherapyEventDataFromToTime(any(), any())).thenReturn(emptyList())
         plugin = DexcomG7Plugin(
-            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
+            rh, aapsLogger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, mock()) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, mock<DexcomG7AlertRaiser>(),
         )
         DexcomG7Ingest.reset()

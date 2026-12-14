@@ -2,9 +2,7 @@ package app.aaps.plugins.dexcomg7.di
 
 import app.aaps.core.interfaces.di.FeatureMemberInjectors
 import app.aaps.plugins.dexcomg7.DexcomG7SessionService
-import app.aaps.plugins.dexcomg7.activities.CgmDriverLogActivity
 import app.aaps.plugins.dexcomg7.activities.DexcomG7StartActivity
-import app.aaps.plugins.dexcomg7.activities.DexcomG7StatusActivity
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ClassKey
@@ -27,25 +25,9 @@ object DexcomG7MemberInjectors {
     @Provides
     @FeatureMemberInjectors
     @IntoMap
-    @ClassKey(CgmDriverLogActivity::class)
-    fun bindCgmDriverLogActivity(
-        injector: MembersInjector<CgmDriverLogActivity>
-    ): MembersInjector<*> = injector
-
-    @Provides
-    @FeatureMemberInjectors
-    @IntoMap
     @ClassKey(DexcomG7StartActivity::class)
     fun bindDexcomG7StartActivity(
         injector: MembersInjector<DexcomG7StartActivity>
-    ): MembersInjector<*> = injector
-
-    @Provides
-    @FeatureMemberInjectors
-    @IntoMap
-    @ClassKey(DexcomG7StatusActivity::class)
-    fun bindDexcomG7StatusActivity(
-        injector: MembersInjector<DexcomG7StatusActivity>
     ): MembersInjector<*> = injector
 
     @Provides
