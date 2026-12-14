@@ -23,6 +23,7 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.TestBase
@@ -325,6 +326,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
             stores.getOrPut(namespace) { G7SensorStore(MemoryPrefs()) }
 
         override fun pairingCertsStore(): G7PairingCertsStore = G7PairingCertsStore(MemoryPrefs())
+        override fun refusalStore(): G7AuthRefusalStore = G7AuthRefusalStore(MemoryPrefs())
         override val stagingNamespace: String = "staging"
         override val installedApps: G7InstalledApps? = null
         override fun productionDriver(): G7CgmDriver = driver.also { driverRequests++ }

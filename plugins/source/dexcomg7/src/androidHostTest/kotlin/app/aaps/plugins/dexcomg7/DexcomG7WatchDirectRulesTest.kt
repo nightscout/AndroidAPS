@@ -50,21 +50,19 @@ class DexcomG7WatchDirectRulesTest {
     }
 
     @Test
-    fun `a key lost to a refusal of the same sensor keeps the watch on`() {
+    fun `a key lost to a refusal of the sensor keeps the watch on`() {
         // The sensor refused the saved key: the phone deleted it and pairs again. The watch keeps the sensor.
         val lostKey = paired().copy(sharedKey = null)
-        val refused = G7AuthRefusals(address = "aa:bb:cc:dd:ee:01", count = 1, lastAtMs = 1L, lastWithSavedKey = true)
+        val refused = G7AuthRefusals(count = 1, lastAtMs = 1L, lastWithSavedKey = true)
         assertTrue(DexcomG7WatchDirectRules.wanted(true, DexcomG7WatchDirectRules.sensorOf(lostKey, refused)).active)
     }
 
     @Test
-    fun `a refusal does not count for another sensor or without a saved key`() {
+    fun `a refusal does not count without a saved key or with the switch off`() {
         val lostKey = paired().copy(sharedKey = null)
-        val otherSensor = G7AuthRefusals(address = "AA:BB:CC:DD:EE:02", count = 1, lastAtMs = 1L, lastWithSavedKey = true)
-        val neverHadKey = G7AuthRefusals(address = "AA:BB:CC:DD:EE:01", count = 1, lastAtMs = 1L, lastWithSavedKey = false)
-        assertFalse(DexcomG7WatchDirectRules.wanted(true, DexcomG7WatchDirectRules.sensorOf(lostKey, otherSensor)).active)
-        assertFalse(DexcomG7WatchDirectRules.wanted(true, DexcomG7WatchDirectRules.sensorOf(lostKey, neverHadKey)).active)
-        assertFalse(DexcomG7WatchDirectRules.wanted(false, DexcomG7WatchDirectRules.sensorOf(lostKey, otherSensor.copy(address = "AA:BB:CC:DD:EE:01"))).active)
+        val refused = G7AuthRefusals(count = 1, lastAtMs = 1L, lastWithSavedKey = true)
+        assertFalse(DexcomG7WatchDirectRules.wanted(true, DexcomG7WatchDirectRules.sensorOf(lostKey, refused.copy(lastWithSavedKey = false))).active)
+        assertFalse(DexcomG7WatchDirectRules.wanted(false, DexcomG7WatchDirectRules.sensorOf(lostKey, refused)).active)
     }
 
     @Test

@@ -20,11 +20,9 @@ class G7SessionStartTest {
         assertThat(G7SessionStart.validationError("abcd")).isNotNull()
     }
 
+    /** No list of refused codes: the codes in use can change, and only the sensor knows its own. */
     @Test
-    fun `rejects reserved short pairing codes from xDrip list`() {
-        assertThat(G7SessionStart.isValidPairingCode("0006")).isFalse()
-        assertThat(G7SessionStart.isValidPairingCode("6666")).isFalse()
-        assertThat(G7SessionStart.isValidPairingCode("9999")).isFalse()
-        assertThat(G7SessionStart.validationError("0006")).contains("reserved")
+    fun `any 4 digits are a code`() {
+        for (code in 0..9999) assertThat(G7SessionStart.isValidPairingCode(code.toString().padStart(4, '0'))).isTrue()
     }
 }

@@ -4,8 +4,8 @@ package app.aaps.plugins.dexcomg7.driver.session
  * Native session start from pairing code.
  * Pure validation helpers live here; BLE side effects stay in [G7BleSession].
  *
- * Short-code rules align with xDrip `TxIdHelper.isValidShortPairingCode` at the xDrip pin in NOTICE
- * (GPL-3.0) — see [G7InvalidShortPairingCodes].
+ * Any 4 digits are a code: only the sensor knows which one is its own. There was a fixed list of codes to refuse here
+ * (from xDrip). It is gone on purpose: the codes in use can change, and AAPS would then refuse a good sensor.
  */
 object G7SessionStart {
 
@@ -16,17 +16,9 @@ object G7SessionStart {
 
     fun isValidPairingCode(raw: String): Boolean {
         val code = normalizePairingCode(raw)
-        if (code.length != EXPECTED_CODE_LENGTH) return false
-        if (!code.all { it.isDigit() }) return false
-        return code !in G7InvalidShortPairingCodes.codes
+        return code.length == EXPECTED_CODE_LENGTH && code.all { it.isDigit() }
     }
 
-    fun validationError(raw: String): String? {
-        if (isValidPairingCode(raw)) return null
-        val code = normalizePairingCode(raw)
-        if (code.length != EXPECTED_CODE_LENGTH || !code.all { it.isDigit() }) {
-            return "G7_PAIR_CODE_INVALID: expect $EXPECTED_CODE_LENGTH digits"
-        }
-        return "G7_PAIR_CODE_INVALID: reserved / invalid short code"
-    }
+    fun validationError(raw: String): String? =
+        if (isValidPairingCode(raw)) null else "G7_PAIR_CODE_INVALID: expect $EXPECTED_CODE_LENGTH digits"
 }

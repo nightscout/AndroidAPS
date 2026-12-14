@@ -24,6 +24,7 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.emulator.EmulatedG7Platform
 import app.aaps.plugins.dexcomg7.emulator.G7EmulatorClock
@@ -88,6 +89,9 @@ class DexcomG7AndroidHost(
 
     override fun pairingCertsStore(): G7PairingCertsStore =
         G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE))
+
+    override fun refusalStore(): G7AuthRefusalStore =
+        G7AuthRefusalStore(platform.sensorPrefs(G7AuthRefusalStore.PREFS_FILE))
 
     override val stagingNamespace: String = G7CgmDrivers.STAGING_NAMESPACE
 

@@ -535,8 +535,8 @@ class G7BleSessionSkeleton(
     /** The value whose calibration state should be read again in this connection, see `G7EgvSession`. */
     private val takeCalibrationToFollow: () -> G7SentCalibration? = { null },
     /**
-     * Where the refusals in a row of this slot's sensor are kept. The driver backs it with the slot
-     * store, so the count outlives this session and an app restart. See [G7AuthRefusals].
+     * Where the refusals in a row of each sensor are kept. The driver backs it with a file, so the
+     * count outlives this session and an app restart. See [G7AuthRefusals].
      */
     private val refusalLedger: G7AuthRefusalLedger = G7AuthRefusalLedgerInMemory(),
     private val refusalPolicy: G7AuthRefusalPolicy = G7AuthRefusalPolicy(),
@@ -1079,9 +1079,9 @@ class G7BleSessionSkeleton(
         // soon, nor at all once it refused enough times to lock itself. Normal link losses never
         // reach this, they are not refusals.
         var usablePrep = preparedConnect
-        when (val decision = refusalPolicy.decide(refusalLedger.load(), deviceAddress, nowMs())) {
+        when (val decision = refusalPolicy.decide(refusalLedger.load(deviceAddress), nowMs())) {
             G7AuthRefusalPolicy.Decision.Locked  -> {
-                failRefusedTooOften(refusalLedger.load().count)
+                failRefusedTooOften(refusalLedger.load(deviceAddress).count)
                 return CycleOutcome.Fatal
             }
 
@@ -1089,7 +1089,7 @@ class G7BleSessionSkeleton(
                 val waitMs = decision.untilMs - nowMs()
                 G7Log.w(
                     "${G7LogMarkers.SESSION}: [$slot] the sensor refused us " +
-                        "${refusalLedger.load().count} time(s) in a row, waiting ${waitMs / 1000}s before asking again " +
+                        "${refusalLedger.load(deviceAddress).count} time(s) in a row, waiting ${waitMs / 1000}s before asking again " +
                         "(${G7AuthRefusalPolicy.MAX_REFUSALS_IN_A_ROW + 1} in a row lock it)",
                 )
                 enterReconnecting(G7AuthRefusalPolicy.MESSAGE_PAUSED)
@@ -1231,7 +1231,7 @@ class G7BleSessionSkeleton(
                     fail(msg, fatal = true)
                     return CycleOutcome.Fatal
                 }
-                if (authResult.refusedBySensor && recordRefusal(deviceAddress, authResult.refusedSavedKey)) {
+                if (authResult.refusedBySensor && recordRefusal(deviceAddress, pairingCode, authResult.refusedSavedKey)) {
                     return CycleOutcome.Fatal
                 }
                 onError(msg, false)
@@ -1242,9 +1242,9 @@ class G7BleSessionSkeleton(
                 return if (running) CycleOutcome.RetryableFailure else CycleOutcome.Stopped
             }
 
-            if (refusalLedger.load().count > 0) {
+            if (refusalLedger.load(deviceAddress).count > 0) {
                 G7Log.i("${G7LogMarkers.SESSION}: [$slot] the sensor accepted us, refusal count cleared")
-                refusalLedger.save(refusalPolicy.afterSuccess())
+                refusalLedger.save(deviceAddress, refusalPolicy.afterSuccess())
             }
             authResult.sharedKey?.let { key ->
                 try {
@@ -1646,14 +1646,14 @@ class G7BleSessionSkeleton(
      * @return true when that was the last refusal we allow: the session has then failed for good and
      *   the caller must stop.
      */
-    private fun recordRefusal(deviceAddress: String, withSavedKey: Boolean): Boolean {
-        val updated = refusalPolicy.afterRefusal(refusalLedger.load(), deviceAddress, nowMs(), withSavedKey)
-        refusalLedger.save(updated)
+    private fun recordRefusal(deviceAddress: String, pairingCode: String, withSavedKey: Boolean): Boolean {
+        val updated = refusalPolicy.afterRefusal(refusalLedger.load(deviceAddress), nowMs(), withSavedKey, pairingCode)
+        refusalLedger.save(deviceAddress, updated)
         G7Log.w(
             "${G7LogMarkers.SESSION}: [$slot] the sensor refused authentication " +
                 "${updated.count} time(s) in a row savedKey=$withSavedKey",
         )
-        if (refusalPolicy.decide(updated, deviceAddress, nowMs()) != G7AuthRefusalPolicy.Decision.Locked) return false
+        if (refusalPolicy.decide(updated, nowMs()) != G7AuthRefusalPolicy.Decision.Locked) return false
         failRefusedTooOften(updated.count)
         return true
     }

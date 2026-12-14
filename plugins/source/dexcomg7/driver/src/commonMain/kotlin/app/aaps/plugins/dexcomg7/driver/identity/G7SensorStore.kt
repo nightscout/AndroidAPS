@@ -5,7 +5,6 @@ import app.aaps.plugins.dexcomg7.driver.G7Log
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
 import app.aaps.plugins.dexcomg7.driver.G7SentCalibration
 import app.aaps.plugins.dexcomg7.driver.parse.G7ExtendedVersionRx
-import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -339,30 +338,6 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
         prefs.edit { clear() }
     }
 
-    /** Refusals in a row of this slot's sensor, see [G7AuthRefusals]. Empty when none recorded. */
-    fun loadAuthRefusals(): G7AuthRefusals = G7AuthRefusals(
-        address = prefs.getString(KEY_REFUSAL_MAC)?.takeIf { it.isNotBlank() },
-        count = prefs.getInt(KEY_REFUSAL_COUNT, 0),
-        lastAtMs = prefs.getLong(KEY_REFUSAL_AT, 0L),
-        lastWithSavedKey = prefs.getBoolean(KEY_REFUSAL_SAVED_KEY, false),
-    )
-
-    fun saveAuthRefusals(refusals: G7AuthRefusals) {
-        prefs.edit {
-            if (refusals.count <= 0) {
-                remove(KEY_REFUSAL_MAC)
-                remove(KEY_REFUSAL_COUNT)
-                remove(KEY_REFUSAL_AT)
-                remove(KEY_REFUSAL_SAVED_KEY)
-            } else {
-                putString(KEY_REFUSAL_MAC, refusals.address)
-                putInt(KEY_REFUSAL_COUNT, refusals.count)
-                putLong(KEY_REFUSAL_AT, refusals.lastAtMs)
-                putBoolean(KEY_REFUSAL_SAVED_KEY, refusals.lastWithSavedKey)
-            }
-        }
-    }
-
     /**
      * Adopt another sensor's stored session into this store — used on staging→production promotion so
      * the production driver durably resumes the promoted sensor after a restart. Copies identity / MAC
@@ -472,10 +447,6 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
         private const val KEY_SLOT_EGV_COUNT = "slot_valid_egv_count"
         private const val KEY_SLOT_EGV_TS = "slot_newest_egv_ms"
         private const val KEY_SLOT_WARMUP_DONE = "slot_warmup_done"
-        private const val KEY_REFUSAL_MAC = "auth_refusal_mac"
-        private const val KEY_REFUSAL_COUNT = "auth_refusal_count"
-        private const val KEY_REFUSAL_AT = "auth_refusal_at_ms"
-        private const val KEY_REFUSAL_SAVED_KEY = "auth_refusal_saved_key"
 
         /** Session and warm-up length the sensor reported (0x52), and the MAC of that sensor. */
         private const val KEY_SESSION_LENGTH_S = "sensor_session_length_s"

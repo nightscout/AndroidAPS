@@ -10,6 +10,7 @@ import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 
 /**
@@ -45,6 +46,9 @@ interface DexcomG7Host {
 
     /** The certificate parts a new sensor asks for. One store for both sensor slots. */
     fun pairingCertsStore(): G7PairingCertsStore
+
+    /** How often each sensor has refused us. One store for both sensor slots. */
+    fun refusalStore(): G7AuthRefusalStore
 
     /** Key-value file namespace of the pre-soak slot, so both slots keep their own identity. */
     val stagingNamespace: String

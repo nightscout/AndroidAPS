@@ -1,11 +1,12 @@
-package app.aaps.plugins.dexcomg7.driver.identity
+package app.aaps.plugins.dexcomg7.driver.session
 
-import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
+import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
+import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The refusal count is kept in the slot store, so it outlives a session and an app restart. */
-class G7SensorStoreRefusalsTest {
+/** The refusal count is kept in a file of its own, so it outlives a session, an app restart and a change of the slot. */
+class G7AuthRefusalStoreTest {
 
     private class MemoryPrefs : G7SensorPrefs {
         val values = mutableMapOf<String, Any?>()
@@ -43,25 +44,46 @@ class G7SensorStoreRefusalsTest {
         }
     }
 
+    private val mac = "AA:BB:CC:DD:EE:FF"
+    private val saved = G7AuthRefusals(count = 2, lastAtMs = 123L, lastWithSavedKey = true, lastCode = "1234", userStarted = true)
+
     @Test
     fun `nothing stored reads as no refusals`() {
-        assertEquals(G7AuthRefusals(), G7SensorStore(MemoryPrefs()).loadAuthRefusals())
+        assertEquals(G7AuthRefusals(), G7AuthRefusalStore(MemoryPrefs()).load(mac))
     }
 
     @Test
     fun `a saved count reads back in a new store on the same file`() {
         val prefs = MemoryPrefs()
-        val saved = G7AuthRefusals(address = "AA:BB:CC:DD:EE:FF", count = 2, lastAtMs = 123L, lastWithSavedKey = true)
-        G7SensorStore(prefs).saveAuthRefusals(saved)
-        assertEquals(saved, G7SensorStore(prefs).loadAuthRefusals())
+        G7AuthRefusalStore(prefs).save(mac, saved)
+        assertEquals(saved, G7AuthRefusalStore(prefs).load(mac))
+        assertEquals(saved, G7AuthRefusalStore(prefs).load(mac.lowercase()))
+        G7AuthRefusalStore(prefs).save(mac, saved.copy(lastCode = null))
+        assertEquals(saved.copy(lastCode = null), G7AuthRefusalStore(prefs).load(mac))
+    }
+
+    @Test
+    fun `each sensor has its own count`() {
+        val store = G7AuthRefusalStore(MemoryPrefs())
+        store.save(mac, saved)
+        assertEquals(G7AuthRefusals(), store.load("11:22:33:44:55:66"))
+        store.save("11:22:33:44:55:66", saved.copy(count = 1))
+        assertEquals(saved, store.load(mac))
+    }
+
+    /** Cancel pre-soak wipes the slot. The sensor does not forget its refusals then, and neither do we. */
+    @Test
+    fun `the count is not in the files of the sensor slots`() {
+        val files = listOf(G7SensorStore.prefsFileName(null), G7SensorStore.prefsFileName("staging"))
+        assertEquals(false, G7AuthRefusalStore.PREFS_FILE in files)
     }
 
     @Test
     fun `a cleared count leaves no keys behind`() {
         val prefs = MemoryPrefs()
-        val store = G7SensorStore(prefs)
-        store.saveAuthRefusals(G7AuthRefusals(address = "AA:BB:CC:DD:EE:FF", count = 3, lastAtMs = 1L))
-        store.saveAuthRefusals(G7AuthRefusals())
+        val store = G7AuthRefusalStore(prefs)
+        store.save(mac, saved)
+        store.save(mac, G7AuthRefusals())
         assertEquals(emptyMap(), prefs.values)
     }
 }

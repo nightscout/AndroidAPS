@@ -16,12 +16,11 @@ class G7CgmDriverResumePolicyTest {
     }
 
     @Test
-    fun `a key lost to a refusal of the same sensor can resume, to pair again`() {
+    fun `a key lost to a refusal of the sensor can resume, to pair again`() {
         val lostKey = storedSession().copy(sharedKey = null)
-        val refused = G7AuthRefusals(address = lostKey.lastMac?.lowercase(), count = 1, lastAtMs = 1L, lastWithSavedKey = true)
+        val refused = G7AuthRefusals(count = 1, lastAtMs = 1L, lastWithSavedKey = true)
         assertThat(G7CgmDriverResumePolicy.canResume(lostKey, refused)).isTrue()
-        // Another sensor's refusal, or a refusal without a saved key, does not count.
-        assertThat(G7CgmDriverResumePolicy.canResume(lostKey, refused.copy(address = "00:00:00:00:00:09"))).isFalse()
+        // A refusal without a saved key does not count.
         assertThat(G7CgmDriverResumePolicy.canResume(lostKey, refused.copy(lastWithSavedKey = false))).isFalse()
         assertThat(G7CgmDriverResumePolicy.canResume(lostKey, refused.copy(count = 0))).isFalse()
     }

@@ -9,6 +9,7 @@ import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 import kotlin.test.Test
@@ -42,7 +43,7 @@ class G7CgmDriverRealSharedTest {
     }
 
     @Test
-    fun `attach gives the slot its own store file`() {
+    fun `attach gives the slot its own store file and one refusal count to both`() {
         val platform = FakePlatform()
         val production = G7CgmDriverReal()
         val staging = G7CgmDriverReal(storeNamespace = "staging")
@@ -53,7 +54,9 @@ class G7CgmDriverRealSharedTest {
         assertEquals(
             listOf(
                 G7SensorStore.prefsFileName(null),
+                G7AuthRefusalStore.PREFS_FILE,
                 G7SensorStore.prefsFileName("staging"),
+                G7AuthRefusalStore.PREFS_FILE,
             ),
             platform.prefsAsked,
         )
@@ -139,12 +142,9 @@ class G7CgmDriverRealSharedTest {
         store.saveIdentity(G7SensorIdentity(pin = "1234"))
         store.saveLastMac("AA:BB:CC:DD:EE:FF")
         store.saveSharedKey(ByteArray(16) { it.toByte() })
-        store.saveAuthRefusals(
-            G7AuthRefusals(
-                address = "AA:BB:CC:DD:EE:FF",
-                count = G7AuthRefusalPolicy.MAX_REFUSALS_IN_A_ROW,
-                lastAtMs = nowMs(),
-            ),
+        G7AuthRefusalStore(platform.sensorPrefs(G7AuthRefusalStore.PREFS_FILE)).save(
+            "AA:BB:CC:DD:EE:FF",
+            G7AuthRefusals(count = G7AuthRefusalPolicy.MAX_REFUSALS_IN_A_ROW, lastAtMs = nowMs()),
         )
         // No GATT client is asked for: the fake platform would throw if it were.
         assertFalse(driver.resumeStoredSession())

@@ -38,6 +38,7 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanListener
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.DeflaterOutputStream
@@ -484,6 +485,7 @@ class DexcomG7StartScreenTest {
         val certsStore = G7PairingCertsStore(MemoryPrefs()).also { store -> certs?.let { store.save(it) } }
 
         override fun pairingCertsStore(): G7PairingCertsStore = certsStore
+        override fun refusalStore(): G7AuthRefusalStore = G7AuthRefusalStore(MemoryPrefs())
 
         override fun attachPlatform(driver: G7CgmDriver) = Unit
         override fun slotStore(namespace: String?): G7SensorStore = G7SensorStore(MemoryPrefs())

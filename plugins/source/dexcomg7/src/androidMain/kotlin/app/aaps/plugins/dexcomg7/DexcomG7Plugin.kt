@@ -47,6 +47,7 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateTx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.driver.session.G7CalibrationGate
 import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
@@ -273,7 +274,7 @@ class DexcomG7Plugin @Inject constructor(
             aapsLogger = aapsLogger,
             transport = host.watchTransport(rxBus),
             productionSession = { sensorStore.load() },
-            productionRefusals = { sensorStore.loadAuthRefusals() },
+            productionRefusals = { sensorStore.load()?.lastMac?.let { host.refusalStore().load(it) } ?: G7AuthRefusals() },
             pairingCerts = { host.pairingCertsStore().load() },
             wearPluginEnabled = ::wearPluginEnabled,
             onWatchReadings = ::onWatchReadings,

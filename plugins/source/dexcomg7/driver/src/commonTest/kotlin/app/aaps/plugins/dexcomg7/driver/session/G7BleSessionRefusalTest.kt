@@ -55,7 +55,8 @@ class G7BleSessionRefusalTest {
         session(auth, ledger, states).startWithPairingCode(mac, "1234")
 
         assertEquals(G7AuthRefusalPolicy.MAX_REFUSALS_IN_A_ROW, auth.calls)
-        assertEquals(3, ledger.load().count)
+        assertEquals(3, ledger.load(mac).count)
+        assertEquals("1234", ledger.load(mac).lastCode)
         val last = states.last()
         assertEquals(G7WarmupState.Phase.FAILED, last.phase)
         assertTrue(last.message.orEmpty().startsWith(G7AuthRefusalPolicy.MESSAGE_LOCKED))
@@ -64,7 +65,7 @@ class G7BleSessionRefusalTest {
     @Test
     fun `a sensor that already refused three times is not asked at all`() {
         val auth = CountingAuth(AuthResult(ok = false, refusedBySensor = true))
-        val ledger = G7AuthRefusalLedgerInMemory(G7AuthRefusals(address = mac, count = 3, lastAtMs = 1L))
+        val ledger = G7AuthRefusalLedgerInMemory().apply { save(mac, G7AuthRefusals(count = 3, lastAtMs = 1L)) }
         val states = mutableListOf<G7WarmupState>()
         session(auth, ledger, states).startWithPairingCode(mac, "1234")
 
@@ -81,7 +82,7 @@ class G7BleSessionRefusalTest {
         session(auth, ledger, states).startWithPairingCode(mac, "1234")
 
         assertEquals(10, auth.calls)
-        assertEquals(0, ledger.load().count)
+        assertEquals(0, ledger.load(mac).count)
         assertTrue(states.last().message.orEmpty().startsWith("G7_RECONNECT_EXHAUSTED"))
     }
 }

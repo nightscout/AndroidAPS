@@ -49,15 +49,12 @@ object DexcomG7WatchDirectRules {
      * deletes the key and pairs again, which can fail for a long time on a phone with a bad
      * Bluetooth. That is just when the watch is needed, so the watch keeps the sensor.
      *
-     * @param refusals the production slot's refusals in a row, from the same store
+     * @param refusals the refusals in a row of that sensor
      */
     fun sensorOf(production: G7StoredSession?, refusals: G7AuthRefusals = G7AuthRefusals()): Sensor? {
         if (production == null) return null
         val hasKey = production.sharedKey?.size == SHARED_KEY_SIZE
-        val lostKeyToRefusal = refusals.count > 0 &&
-            refusals.lastWithSavedKey &&
-            !production.lastMac.isNullOrBlank() &&
-            refusals.address.equals(production.lastMac, ignoreCase = true)
+        val lostKeyToRefusal = refusals.count > 0 && refusals.lastWithSavedKey && !production.lastMac.isNullOrBlank()
         return Sensor(
             address = production.lastMac,
             pairingCode = production.identity.pin,

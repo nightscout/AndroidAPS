@@ -58,7 +58,7 @@ data class DexcomG7WatchReport(val status: EventData.CgmWatchStatus, val receive
  *
  * @param transport null on a phone without a watch link, which makes every call here a no-op.
  * @param productionSession reads the production slot's stored sensor, live, on every call.
- * @param productionRefusals reads the production slot's refusals in a row, live, on every call.
+ * @param productionRefusals reads the refusals in a row of the production sensor, live, on every call.
  * @param pairingCerts reads the phone's certificates for a first pairing, live, on every call.
  * @param wearPluginEnabled whether the Wear plugin is on. Without it no message reaches a watch, so
  *   the feature is not offered (see [isOffered]).

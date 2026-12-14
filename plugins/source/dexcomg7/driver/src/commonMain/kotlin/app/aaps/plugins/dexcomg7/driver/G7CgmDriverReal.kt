@@ -16,7 +16,9 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanListener
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalLedger
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalLedgerInMemory
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalPolicy
+import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
 import app.aaps.plugins.dexcomg7.driver.session.G7BleSession
 import app.aaps.plugins.dexcomg7.driver.session.G7BleSessionSkeleton
@@ -46,14 +48,14 @@ internal object G7CgmDriverResumePolicy {
      * for good (field log 26/11/2026: "auto-resume skipped — stored session incomplete" while the
      * watch still read the sensor). The resumed session does the same full pairing.
      *
-     * @param refusals this slot's refusals in a row
+     * @param refusals the refusals in a row of the stored sensor
      */
     fun canResume(storedSession: G7StoredSession?, refusals: G7AuthRefusals = G7AuthRefusals()): Boolean {
         if (storedSession == null) return false
         val mac = storedSession.lastMac
         if (mac.isNullOrBlank() || !G7SessionStart.isValidPairingCode(storedSession.identity.pin)) return false
         val hasKey = storedSession.sharedKey?.size == SHARED_KEY_SIZE
-        val lostKeyToRefusal = refusals.count > 0 && refusals.lastWithSavedKey && refusals.address.equals(mac, ignoreCase = true)
+        val lostKeyToRefusal = refusals.count > 0 && refusals.lastWithSavedKey
         return hasKey || lostKeyToRefusal
     }
 
@@ -343,6 +345,7 @@ class G7CgmDriverReal(
         this.platform = platform
         val store = storeFor(platform, storeNamespace)
         sensorStore = store
+        refusalLedger = G7AuthRefusalStore(platform.sensorPrefs(G7AuthRefusalStore.PREFS_FILE))
         scanner = platform.scanner(hint = store.load(), slot = slot)
         // The OEM profiles are tuned for phones. A watch takes the generic one, with a longer autoConnect.
         profile = if (watchMode) DeviceProfileRegistry.Watch else DeviceProfileRegistry.resolve()
@@ -437,22 +440,12 @@ class G7CgmDriverReal(
 
     private val refusalPolicy = G7AuthRefusalPolicy()
 
-    /**
-     * The refusal count of the slot this instance owns **right now**, read and written through the
-     * live [sensorStore] for the same reason as [savedSharedKey]: a promotion rebinds the store
-     * under a running link.
-     */
-    private val refusalLedger = object : G7AuthRefusalLedger {
-        override fun load(): G7AuthRefusals = sensorStore?.loadAuthRefusals() ?: G7AuthRefusals()
-
-        override fun save(refusals: G7AuthRefusals) {
-            sensorStore?.saveAuthRefusals(refusals)
-        }
-    }
+    /** The refusals of each sensor, one file for both slots. See [G7AuthRefusalStore]. */
+    private var refusalLedger: G7AuthRefusalLedger = G7AuthRefusalLedgerInMemory()
 
     /** True when the stored sensor refused us so often that only the user may start it again. */
     private fun refusedTooOften(address: String): Boolean =
-        refusalPolicy.decide(refusalLedger.load(), address, Clock.System.now().toEpochMilliseconds()) ==
+        refusalPolicy.decide(refusalLedger.load(address), Clock.System.now().toEpochMilliseconds()) ==
             G7AuthRefusalPolicy.Decision.Locked
 
     override fun addWatcher(watcher: G7GlucoseWatcher) {
@@ -514,16 +507,8 @@ class G7CgmDriverReal(
         // A new pairing is a new sensor, or a new session on it.
         dropPendingCalibration("new pairing")
         lastReading = null
-        // The user pressed Connect. Another code or another sensor starts the refusal count again;
-        // the same pair gets one more try, still not sooner than the pause. See G7AuthRefusalPolicy.
-        val previousPin = sensorStore?.load()?.identity?.pin
-        refusalLedger.save(
-            refusalPolicy.afterUserStart(
-                refusals = refusalLedger.load(),
-                address = deviceAddress,
-                codeChanged = previousPin == null || previousPin != pairingCode,
-            ),
-        )
+        // The user pressed Connect: a corrected code need not wait for the pause. See G7AuthRefusalPolicy.
+        refusalLedger.save(deviceAddress, refusalPolicy.afterUserStart(refusalLedger.load(deviceAddress), pairingCode))
         sensorStore?.saveIdentity(
             G7SensorIdentity(
                 pin = pairingCode,
@@ -590,7 +575,8 @@ class G7CgmDriverReal(
      */
     override fun resumeStoredSession(): Boolean {
         val stored = sensorStore?.load()
-        if (!G7CgmDriverResumePolicy.canResume(stored, refusalLedger.load())) {
+        val refusals = stored?.lastMac?.let { refusalLedger.load(it) } ?: G7AuthRefusals()
+        if (!G7CgmDriverResumePolicy.canResume(stored, refusals)) {
             G7Log.i(
                 "${G7LogMarkers.SESSION}: [$slot] auto-resume skipped — stored session incomplete",
             )
@@ -601,7 +587,7 @@ class G7CgmDriverReal(
         if (refusedTooOften(deviceAddress)) {
             G7Log.w(
                 "${G7LogMarkers.SESSION}: [$slot] auto-resume skipped — the sensor refused us " +
-                    "${refusalLedger.load().count} times in a row; the user has to start it again",
+                    "${refusals.count} times in a row; the user has to start it again",
             )
             return false
         }
@@ -747,11 +733,8 @@ class G7CgmDriverReal(
         session?.let { return it.warmupState() }
         if (connectQueued) return G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
         // A status read must never throw: a store that cannot be read only hides the refusal note.
-        // The count names its own sensor, and a Connect to another sensor clears it, so the stored
-        // session does not have to be read here.
         val locked = try {
-            val refusedMac = refusalLedger.load().address
-            refusedMac != null && refusedTooOften(refusedMac)
+            sensorStore?.load()?.lastMac?.let { refusedTooOften(it) } == true
         } catch (_: Throwable) {
             false
         }
