@@ -143,20 +143,15 @@ class ScreenDriver(private val device: UiDevice) {
     }
 
     /** The main screen, after a sheet that opened at the start is closed. */
-    fun waitForOverview(timeout: Long = INIT_TIMEOUT) = waitBehindASheet(byDesc("Open navigation"), "Overview", timeout)
-
-    /** A screen the app was started on that shows exactly [label], after a sheet that opened at the start is closed. */
-    fun waitForStartScreen(label: String, timeout: Long = INIT_TIMEOUT) = waitBehindASheet(byText(label), "A screen with '$label'", timeout)
-
-    private fun waitBehindASheet(wanted: BySelector, name: String, timeout: Long) {
+    fun waitForOverview(timeout: Long = INIT_TIMEOUT) {
         val end = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < end) {
             // Back, guarded by the find, see modalSheetIsUp
             runCatching { if (device.modalSheetIsUp()) device.pressBack() }
-            if (device.findObject(wanted) != null) return
+            if (device.findObject(byDesc("Open navigation")) != null) return
             device.waitForIdle(IDLE_MS)
         }
-        error("$name never appeared within ${timeout}ms")
+        error("Overview never appeared within ${timeout}ms")
     }
 
     fun pressBack() {

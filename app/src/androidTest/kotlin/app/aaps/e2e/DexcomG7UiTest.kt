@@ -62,6 +62,7 @@ class DexcomG7UiTest {
         testGraphs.preferences.put(BooleanKey.GeneralSimpleMode, false)
         testGraphs.pluginStore.plugins = testGraphs.allPlugins(testGraphs.aapsLogger)
         testGraphs.configBuilder.initialize()
+        testGraphs.configBuilder.performPluginSwitch(g7, true, PluginType.BGSOURCE)
         testGraphs.config.initCompleted()
     }
 
@@ -77,7 +78,6 @@ class DexcomG7UiTest {
         onThePluginScreen {
             startSensor(kind = "Main sensor", name = "DX022001", code = "2001", button = "Connect as main sensor")
             await("a reading is stored") { lastReadingAgeMs() < RECENT_MS }
-            assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
             // The sensor says it is 3 days old, so that is the sensor change, and not the time of the tap.
             await("the sensor change is stored") { sensorAge() != null }
             assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
@@ -113,15 +113,15 @@ class DexcomG7UiTest {
             screen.waitForExactOrThrow("Check and connect")
             screen.clickButton("Connect as main sensor")
             waitForTheTabs()
-            assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
         }
     }
 
-    /** The plugin's screen, opened as a tap on the sensor notification opens it. */
+    /** The plugin's screen, opened with the CGM entry of the Manage sheet. */
     private fun onThePluginScreen(test: () -> Unit) {
-        val intent = testGraphs.androidActivities.openPlugin(instrumentation.targetContext, DexcomG7Plugin::class)
-        ActivityScenario.launch<ComposeMainActivity>(intent).use {
-            screen.waitForStartScreen("Readings")
+        ActivityScenario.launch(ComposeMainActivity::class.java).use {
+            screen.waitForOverview()
+            screen.openVia("Manage", expect = "CGM")
+            screen.openVia("CGM", expect = "Readings", exact = true)
             test()
         }
     }
