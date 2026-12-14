@@ -212,10 +212,10 @@ See the `kmp-module-flip` skill.
 
 - Emulated sensors behind the driver's own `G7Platform`, as the driver does not use `BleCentral` yet. Several run at the
   same time, so the pre-soak can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
-- One unpaired sensor of each kind is always near. `DX02N1` (code 1001) is new and warms up for 27 minutes. `DX02R1`
-  (code 2001) has run for 3 days and gives readings at once. After a pairing the next number comes: `DX02N2` (1002),
-  `DX02R2` (2002).
-- As a pre-soak, a new sensor settles for 12 hours. `DX02R2` has been worn for 3 days, so it is ready after 6 readings
+- One unpaired sensor of each kind is always near. The pairing code is the last 4 digits of the name. `DX021001` (code
+  1001) is new and warms up for 27 minutes. `DX022001` (code 2001) has run for 3 days and gives readings at once. After a
+  pairing the next number comes: `DX021002`, `DX022002`.
+- As a pre-soak, a new sensor settles for 12 hours. `DX022002` has been worn for 3 days, so it is ready after 6 readings
   (about 30 minutes), and the overview then shows "Switch".
 - They have files of their own, so the real sensor's code and key stay as they are. They have made-up certificates, and
   no watch link.

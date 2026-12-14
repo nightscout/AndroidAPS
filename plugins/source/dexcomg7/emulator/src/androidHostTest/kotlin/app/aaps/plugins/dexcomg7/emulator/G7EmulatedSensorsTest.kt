@@ -33,14 +33,16 @@ class G7EmulatedSensorsTest {
 
     @Test
     fun `one new sensor of each kind is always near`() {
-        assertThat(heard()).containsExactly("DX02N1", "DX02R1")
+        assertThat(heard()).containsExactly("DX021001", "DX022001")
         assertThat(sensors.unpaired(G7SensorKind.NEW).code).isEqualTo("1001")
         assertThat(sensors.unpaired(G7SensorKind.RUNNING).code).isEqualTo("2001")
 
         pair(sensors.unpaired(G7SensorKind.RUNNING))
 
-        assertThat(sensors.all.map { it.name }).containsExactly("DX02N1", "DX02R1", "DX02R2")
+        assertThat(sensors.all.map { it.name }).containsExactly("DX021001", "DX022001", "DX022002")
         assertThat(sensors.all.map { it.address }.toSet()).hasSize(3)
+        // The code is read from the list of sensors
+        sensors.all.forEach { assertThat(it.name).endsWith(it.code) }
     }
 
     @Test
@@ -87,7 +89,7 @@ class G7EmulatedSensorsTest {
         assertThat(expired.sample).isNull()
 
         pass(25.hours.inWholeMilliseconds)
-        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX02N1", "DX02R2")
+        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX021001", "DX022002")
     }
 
     @Test
@@ -153,6 +155,6 @@ class G7EmulatedSensorsTest {
     fun `sensors that cannot be read start again`() {
         phone.sensorPrefs("emulated_dexcom_g7_sensors").edit { putString("sensors", "[{\"kind\":\"OTHER\"}]") }
 
-        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX02N1", "DX02R1")
+        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX021001", "DX022001")
     }
 }

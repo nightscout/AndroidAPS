@@ -96,6 +96,6 @@ class EmulatedG7DriverTest {
         assertThat(stagingSeen.readings).isEmpty()
         val warmsUpMs = stagingSeen.phases.last { it.endsAtEpochMs != null }.endsAtEpochMs!! - System.currentTimeMillis()
         assertThat(warmsUpMs).isGreaterThan(24.minutes.inWholeMilliseconds)
-        assertThat(platform.sensors.all.map { it.name }).containsExactly("DX02N1", "DX02N2", "DX02R1", "DX02R2")
+        assertThat(platform.sensors.all.map { it.name }).containsExactly("DX021001", "DX021002", "DX022001", "DX022002")
     }
 }

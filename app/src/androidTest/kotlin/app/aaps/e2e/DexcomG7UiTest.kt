@@ -74,14 +74,14 @@ class DexcomG7UiTest {
 
     @Test
     fun aSensorInUseAndAPreSoakAreShownOnTheOverview() = withScreenOnError {
-        startSensor(SensorSlot.PRODUCTION, name = "DX02R1", code = "2001", button = "Connect")
+        startSensor(SensorSlot.PRODUCTION, name = "DX022001", code = "2001", button = "Connect")
         await("a reading is stored") { lastReadingAgeMs() < RECENT_MS }
         assertThat(testGraphs.activePlugin.activeBgSource).isSameInstanceAs(g7)
         // The sensor says it is 3 days old, so that is the sensor change, and not the time of the tap.
         await("the sensor change is stored") { sensorAge() != null }
         assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
 
-        startSensor(SensorSlot.STAGING, name = "DX02N1", code = "1001", button = "Start pre-soak sensor")
+        startSensor(SensorSlot.STAGING, name = "DX021001", code = "1001", button = "Start pre-soak sensor")
 
         ActivityScenario.launch(ComposeMainActivity::class.java).use {
             screen.waitForOverview()

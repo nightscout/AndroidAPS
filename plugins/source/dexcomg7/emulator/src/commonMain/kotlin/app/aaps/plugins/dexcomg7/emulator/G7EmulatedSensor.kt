@@ -43,11 +43,11 @@ class G7EmulatedSensor internal constructor(
 
     val kind: G7SensorKind = saved.kind
 
-    /** What the sensor advertises. */
-    val name: String = "DX02${saved.kind.letter}${saved.number}"
-
     /** The four digits printed on the applicator. */
     val code: String = (saved.kind.codeBase + saved.number).toString()
+
+    /** What the sensor advertises. It ends with the [code], to read it from the list of sensors. A real name does not. */
+    val name: String = "DX02$code"
 
     /** Made up. The last two bytes are the kind and the number. */
     val address: String = "E5:00:00:00:${hexByte(saved.kind.ordinal + 1)}:${hexByte(saved.number)}"
