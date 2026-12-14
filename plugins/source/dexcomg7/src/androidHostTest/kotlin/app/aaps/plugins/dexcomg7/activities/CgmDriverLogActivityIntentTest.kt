@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.activities
+package app.aaps.plugins.dexcomg7.activities
 
 import android.content.Intent
 import com.google.common.truth.Truth.assertThat

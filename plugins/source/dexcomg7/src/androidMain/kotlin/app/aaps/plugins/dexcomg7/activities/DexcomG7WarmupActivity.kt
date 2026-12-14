@@ -16,7 +16,6 @@ import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.setContext
 import app.aaps.plugins.dexcomg7.phoneBluetoothOn
-import app.aaps.plugins.source.activities.CgmDriverLogActivity
 import dev.zacsweers.metro.Inject
 import java.text.DateFormat
 import java.util.Date

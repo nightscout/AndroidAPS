@@ -38,7 +38,6 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerStub
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanListener
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
-import app.aaps.plugins.source.SourceStringIds
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.DeflaterOutputStream
@@ -81,7 +80,6 @@ class DexcomG7StartScreenTest {
     ) {
         // MainApp does this in production. Without it every TextRef.Named draws as its raw name and
         // the assertions below read "the node is not displayed" without saying why.
-        TextRefIdRegistry.register("source") { name -> SourceStringIds.idOf(name) }
         TextRefIdRegistry.register("dexcomG7") { name -> DexcomG7StringIds.idOf(name) }
         compose.setContent {
             DexcomG7StartScreen(

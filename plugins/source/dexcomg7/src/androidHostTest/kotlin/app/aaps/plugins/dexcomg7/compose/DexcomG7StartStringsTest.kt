@@ -4,8 +4,6 @@ import app.aaps.core.interfaces.resources.formatTemplate
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.DexcomG7StringsValues
-import app.aaps.plugins.source.SourceStrings
-import app.aaps.plugins.source.SourceStringsValues
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -27,10 +25,7 @@ class DexcomG7StartStringsTest {
 
     private fun template(ref: TextRef): String {
         val named = ref as TextRef.Named
-        return assertNotNull(
-            if (named.owner == "source") SourceStringsValues.textOf(named.name, null) else DexcomG7StringsValues.textOf(named.name, null),
-            "no English text for ${named.name}",
-        )
+        return assertNotNull(DexcomG7StringsValues.textOf(named.name, null), "no English text for ${named.name}")
     }
 
     /** Fills [ref] with [args] and checks every one of them is in the result and nothing is left. */
@@ -73,9 +68,9 @@ class DexcomG7StartStringsTest {
         // The ones left out are the four above. If a plain line ever gains a placeholder this fails
         // here rather than on a phone.
         val plain = listOf(
-            SourceStrings.cgm_help_collapse,
-            SourceStrings.cgm_help_expand,
-            SourceStrings.cgm_nav_close,
+            DexcomG7Strings.cgm_help_collapse,
+            DexcomG7Strings.cgm_help_expand,
+            DexcomG7Strings.cgm_nav_close,
             DexcomG7Strings.dexcom_g7_applicator_serial_none,
             DexcomG7Strings.dexcom_g7_connect_follow,
             DexcomG7Strings.dexcom_g7_device_required,
@@ -84,7 +79,7 @@ class DexcomG7StartStringsTest {
             DexcomG7Strings.dexcom_g7_help_how_to_start,
             DexcomG7Strings.dexcom_g7_help_permissions,
             DexcomG7Strings.dexcom_g7_help_slot,
-            SourceStrings.cgm_nav_back,
+            DexcomG7Strings.cgm_nav_back,
             DexcomG7Strings.dexcom_g7_new_sensor_code_warning,
             DexcomG7Strings.dexcom_g7_pairing_code_hint,
             DexcomG7Strings.dexcom_g7_pairing_code_hint_or_type,

@@ -21,7 +21,6 @@ import app.aaps.plugins.dexcomg7.driver.G7SentCalibration
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
-import app.aaps.plugins.source.compose.formatSensorAge
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject

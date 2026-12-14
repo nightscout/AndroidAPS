@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.compose
+package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -37,7 +37,7 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.statusLevelToColor
 import app.aaps.core.ui.compose.stringResource
-import app.aaps.plugins.source.SourceStrings
+import app.aaps.plugins.dexcomg7.DexcomG7Strings
 
 /**
  * A block of related information, with its own surface.
@@ -175,7 +175,7 @@ fun CgmHelpCard(
             Icon(
                 imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                 contentDescription = stringResource(
-                    if (expanded) SourceStrings.cgm_help_collapse else SourceStrings.cgm_help_expand,
+                    if (expanded) DexcomG7Strings.cgm_help_collapse else DexcomG7Strings.cgm_help_expand,
                 ),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

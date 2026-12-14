@@ -1,8 +1,6 @@
 package app.aaps.plugins.dexcomg7.compose
 
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
-import app.aaps.plugins.source.compose.CgmWarmupInfo
-import app.aaps.plugins.source.compose.CgmWarmupPhase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

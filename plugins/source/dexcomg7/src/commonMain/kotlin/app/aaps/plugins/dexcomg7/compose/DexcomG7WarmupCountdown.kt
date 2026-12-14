@@ -1,7 +1,5 @@
 package app.aaps.plugins.dexcomg7.compose
 
-import app.aaps.plugins.source.compose.CgmWarmupInfo
-import app.aaps.plugins.source.compose.CgmWarmupPhase
 
 /**
  * Warm-up countdown resolution for the Dexcom ONE+ UI.

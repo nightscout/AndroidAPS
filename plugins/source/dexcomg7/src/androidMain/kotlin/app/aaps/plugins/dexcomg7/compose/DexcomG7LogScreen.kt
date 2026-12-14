@@ -22,7 +22,7 @@ import androidx.compose.ui.text.font.FontFamily
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.DexcomG7Host
-import app.aaps.plugins.source.SourceStrings
+import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import kotlinx.coroutines.delay
 
 /** How often the log screen reads the lines again while it is open. */
@@ -81,10 +81,10 @@ fun DexcomG7LogScreen(
             )
         }
         if (lines.isEmpty()) {
-            Text(stringResource(SourceStrings.cgm_driver_log_empty))
+            Text(stringResource(DexcomG7Strings.cgm_driver_log_empty))
         } else {
             Text(
-                text = stringResource(SourceStrings.cgm_driver_log_count, lines.size),
+                text = stringResource(DexcomG7Strings.cgm_driver_log_count, lines.size),
                 style = MaterialTheme.typography.labelMedium,
             )
             SelectionContainer {

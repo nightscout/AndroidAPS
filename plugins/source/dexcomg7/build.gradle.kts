@@ -8,7 +8,7 @@ plugins {
 registerKeyStrings("dexcomG7")
 
 // The Dexcom G7 / ONE+ source: the AAPS plugin with its screens, settings and alerts. :plugins:source does not depend
-// on it; it depends on :plugins:source for the shared BG source base and the general CGM screens. The Bluetooth driver
+// on it; it depends on :plugins:source for the shared BG source base and the readings screen. The Bluetooth driver
 // is a module of its own (:driver), because the watch app uses it too.
 kotlin {
     android {
@@ -41,6 +41,7 @@ kotlin {
             implementation(libs.androidx.appcompat)
             implementation(libs.jetbrains.compose.material3)
             implementation(libs.jetbrains.compose.runtime)
+            implementation(libs.jetbrains.compose.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.runtime.compose)
 
             // The camera that reads the applicator barcode on the start screen. The same CameraX and ZXing versions as

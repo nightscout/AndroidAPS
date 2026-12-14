@@ -1,10 +1,6 @@
 package app.aaps.plugins.dexcomg7.compose
 
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
-import app.aaps.plugins.source.compose.CgmUiState
-import app.aaps.plugins.source.compose.CgmWarmupInfo
-import app.aaps.plugins.source.compose.CgmWarmupPhase
-import app.aaps.plugins.source.compose.toUiState
 
 // Maps the Dexcom ONE+ driver warm-up state onto the vendor-neutral CgmWarmupInfo. The mapping is
 // one to one on every phase, so the screens and the notifications see exactly what the driver said.

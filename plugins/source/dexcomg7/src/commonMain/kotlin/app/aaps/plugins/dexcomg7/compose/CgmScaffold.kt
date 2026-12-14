@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.compose
+package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,12 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTopAppBar
-import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.bottomBarSafeArea
-import app.aaps.plugins.source.SourceStrings
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.plugins.dexcomg7.DexcomG7Strings
 
 /**
- * Which job the navigation icon of a native CGM screen does — see the convention documented on
+ * Which job the navigation icon of a Dexcom G7 screen does — see the convention documented on
  * [app.aaps.core.ui.compose.AapsTopAppBar].
  */
 enum class CgmNavIcon {
@@ -42,7 +42,7 @@ enum class CgmNavIcon {
 }
 
 /**
- * Shared frame for every native CGM driver screen.
+ * Shared frame for every Dexcom G7 screen.
  *
  * Three things are settled here once, instead of being re-decided per screen:
  *
@@ -76,12 +76,12 @@ fun CgmScaffold(
                         when (navIcon) {
                             CgmNavIcon.Back  -> Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(SourceStrings.cgm_nav_back),
+                                contentDescription = stringResource(DexcomG7Strings.cgm_nav_back),
                             )
 
                             CgmNavIcon.Close -> Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(SourceStrings.cgm_nav_close),
+                                contentDescription = stringResource(DexcomG7Strings.cgm_nav_close),
                             )
                         }
                     }

@@ -8,7 +8,6 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.plugins.dexcomg7.DexcomG7StringIds
 import app.aaps.plugins.dexcomg7.DexcomG7StringsValues
 import app.aaps.plugins.dexcomg7.DexcomG7WatchReport
-import app.aaps.plugins.source.SourceStringIds
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +32,6 @@ class DexcomG7WatchDirectCardTest {
 
     @Before
     fun setUp() {
-        TextRefIdRegistry.register("source") { name -> SourceStringIds.idOf(name) }
         TextRefIdRegistry.register("dexcomG7") { name -> DexcomG7StringIds.idOf(name) }
     }
 

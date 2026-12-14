@@ -1,9 +1,9 @@
-package app.aaps.plugins.source.compose
+package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.ui.unit.dp
 
 /**
- * Sizes used only by the screens of the native CGM drivers. The shared sizes are in `AapsSpacing`.
+ * Sizes used only by the Dexcom G7 screens. The shared sizes are in `AapsSpacing`.
  */
 object CgmSpacing {
 

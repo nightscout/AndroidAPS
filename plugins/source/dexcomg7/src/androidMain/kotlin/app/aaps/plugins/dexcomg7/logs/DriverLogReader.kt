@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.logs
+package app.aaps.plugins.dexcomg7.logs
 
 import java.io.File
 import java.io.RandomAccessFile
@@ -10,8 +10,7 @@ import java.io.RandomAccessFile
  * line looks like `10:23:45.123 [main] I/SOME_DRIVER: SOME_DRIVER_SESSION: …`, so the driver a line
  * belongs to is the logger name between the level and the colon.
  *
- * This class knows no driver. The caller says which logger names to keep, so every native CGM
- * driver can use the same reader and the same screen with its own names.
+ * This class knows no driver. The caller says which logger names to keep.
  *
  * Two rules shape this class:
  *

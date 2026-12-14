@@ -262,4 +262,23 @@
     <string name="dexcom_g7_notif_watch_only_text" comment="%1$s = time of day the phone lost the sensor. Example: Since 16:05 the loop uses the readings of the watch.">Since %1$s the loop uses the readings of the watch. Keep the watch on you and near the phone.</string>
     <string name="dexcom_g7_watch_state_connected">Connected</string>
     <string name="dexcom_g7_watch_state_refused">The sensor refused the watch</string>
+    <!-- General parts of the screens: the bar, the help cards, the warm-up and the driver log -->
+    <string name="cgm_nav_back">Back</string>
+    <string name="cgm_nav_close">Close</string>
+    <string name="cgm_help_expand">Show more</string>
+    <string name="cgm_help_collapse">Show less</string>
+    <string name="cgm_warmup_remaining_label">remaining</string>
+    <string name="cgm_warmup_ends_at" comment="%1$s=localized time. Example: Ends at 3:45 PM">Ends at %1$s</string>
+    <string name="cgm_warmup_what_happened">What happened</string>
+    <string name="cgm_sensor_heading">Sensor</string>
+    <string name="cgm_sensor_name">Name</string>
+    <string name="cgm_sensor_address">Address</string>
+    <string name="cgm_session_label">Bluetooth connection</string>
+    <string name="cgm_driver_log_title">Sensor driver log</string>
+    <string name="cgm_driver_log_refresh">Refresh</string>
+    <string name="cgm_driver_log_share">Share the log</string>
+    <string name="cgm_driver_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
+    <string name="cgm_driver_log_count" comment="%1$d=how many lines are shown. Example: 320 lines">%1$d lines</string>
+    <string name="cgm_driver_log_open">Driver log</string>
+    <string name="cgm_driver_log_follow">Follow</string>
 </resources>

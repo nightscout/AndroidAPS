@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.compose
+package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -21,7 +21,7 @@ enum class CgmWidth {
 }
 
 /**
- * Size of the window a native CGM screen is drawn in.
+ * Size of the window a Dexcom G7 screen is drawn in.
  *
  * The width classes follow the same 600 dp step as [TABLET_MIN_SW_DP], which the theme already uses
  * to scale typography, so a screen never disagrees with the theme about what a tablet is.

@@ -19,6 +19,9 @@
         <activity
             android:name=".activities.DexcomG7WarmupActivity"
             android:exported="false" />
+        <activity
+            android:name=".activities.CgmDriverLogActivity"
+            android:exported="false" />
 
         <!-- Keeps the Bluetooth session with the sensor alive with the screen off. The type is what
              grants the privilege on Android 14+; "dataSync" (the persistent-notification service)

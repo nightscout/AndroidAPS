@@ -36,18 +36,6 @@ import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
-import app.aaps.plugins.source.SourceStrings
-import app.aaps.plugins.source.compose.CgmCard
-import app.aaps.plugins.source.compose.CgmCardHeader
-import app.aaps.plugins.source.compose.CgmCardTone
-import app.aaps.plugins.source.compose.CgmKeyValueRow
-import app.aaps.plugins.source.compose.CgmLazyColumn
-import app.aaps.plugins.source.compose.CgmScaffold
-import app.aaps.plugins.source.compose.CgmStateChip
-import app.aaps.plugins.source.compose.CgmUiState
-import app.aaps.plugins.source.compose.CgmWarmupRing
-import app.aaps.plugins.source.compose.rememberCgmWindow
-import app.aaps.plugins.source.compose.toUiState
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 
@@ -162,7 +150,7 @@ fun DexcomG7WarmupScreen(
                 IconButton(onClick = onOpenLog) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = stringResource(SourceStrings.cgm_driver_log_open),
+                        contentDescription = stringResource(DexcomG7Strings.cgm_driver_log_open),
                     )
                 }
             }
@@ -310,7 +298,7 @@ private fun RingCenter(model: WarmupUiModel) {
         )
         if (showsRemainingLabel) {
             Text(
-                text = stringResource(SourceStrings.cgm_warmup_remaining_label),
+                text = stringResource(DexcomG7Strings.cgm_warmup_remaining_label),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -356,7 +344,7 @@ private fun ColumnScope.WarmupDetails(
     val endMs = model.state.endsAtEpochMs ?: model.localFallbackEndsAt
     endMs?.let {
         Text(
-            text = stringResource(SourceStrings.cgm_warmup_ends_at, formatTime(it)),
+            text = stringResource(DexcomG7Strings.cgm_warmup_ends_at, formatTime(it)),
             style = MaterialTheme.typography.titleMedium,
         )
     }
@@ -387,7 +375,7 @@ private fun ColumnScope.WarmupDetails(
             // ways out that actually exist, in the order they are worth trying. The driver log is
             // the button at the top right of the screen.
             CgmCard(tone = CgmCardTone.Warning) {
-                CgmCardHeader(stringResource(SourceStrings.cgm_warmup_what_happened))
+                CgmCardHeader(stringResource(DexcomG7Strings.cgm_warmup_what_happened))
                 // The sensor's own word first: "Sensor failed (code 25)" says more than a general line.
                 Text(
                     text = sensorProblem?.let { stringResource(it) }
@@ -475,12 +463,12 @@ private fun ColumnScope.WarmupDetails(
     // warming up at the same time.
     if (deviceName != null || deviceAddress != null) {
         CgmCard {
-            CgmCardHeader(stringResource(SourceStrings.cgm_sensor_heading))
+            CgmCardHeader(stringResource(DexcomG7Strings.cgm_sensor_heading))
             deviceName?.let {
-                CgmKeyValueRow(stringResource(SourceStrings.cgm_sensor_name), it)
+                CgmKeyValueRow(stringResource(DexcomG7Strings.cgm_sensor_name), it)
             }
             deviceAddress?.let {
-                CgmKeyValueRow(stringResource(SourceStrings.cgm_sensor_address), it)
+                CgmKeyValueRow(stringResource(DexcomG7Strings.cgm_sensor_address), it)
             }
             if (model.usingLocalFallback) {
                 Text(

@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.activities
+package app.aaps.plugins.dexcomg7.activities
 
 import android.content.Context
 import android.content.Intent
@@ -46,15 +46,15 @@ import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.MetroAppCompatActivity
-import app.aaps.plugins.source.R
-import app.aaps.plugins.source.logs.DriverLogReader
+import app.aaps.plugins.dexcomg7.R
+import app.aaps.plugins.dexcomg7.logs.DriverLogReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import dev.zacsweers.metro.Inject
 
 /**
- * Shows what a native CGM driver has written, without leaving the app.
+ * Shows what the Dexcom G7 driver has written, without leaving the app.
  *
  * The point is a user who has a sensor that does not work. Their lines are in `AndroidAPS.log`
  * already, but reaching them means exporting the whole log folder and opening a five megabyte file
@@ -94,10 +94,10 @@ class CgmDriverLogActivity : MetroAppCompatActivity() {
     companion object {
 
         /** The logger names whose lines are shown, as a `String[]`. */
-        const val EXTRA_LOGGER_NAMES = "app.aaps.plugins.source.CGM_DRIVER_LOG_LOGGER_NAMES"
+        const val EXTRA_LOGGER_NAMES = "app.aaps.plugins.dexcomg7.CGM_DRIVER_LOG_LOGGER_NAMES"
 
         /** The title of the screen, as a `String`. Optional: the generic title is used without it. */
-        const val EXTRA_TITLE = "app.aaps.plugins.source.CGM_DRIVER_LOG_TITLE"
+        const val EXTRA_TITLE = "app.aaps.plugins.dexcomg7.CGM_DRIVER_LOG_TITLE"
 
         /**
          * The intent that opens this screen for one driver.

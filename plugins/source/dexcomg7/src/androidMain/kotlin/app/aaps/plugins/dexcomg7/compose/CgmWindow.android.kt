@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.compose
+package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration

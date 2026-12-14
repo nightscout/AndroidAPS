@@ -11,8 +11,6 @@ import app.aaps.plugins.dexcomg7.DexcomG7FeedState
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.DexcomG7WatchReport
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
-import app.aaps.plugins.source.compose.CgmCard
-import app.aaps.plugins.source.compose.CgmCardHeader
 
 /**
  * Direct-to-watch on the Status screen: what the watch last said. Drawn only while the feature is on

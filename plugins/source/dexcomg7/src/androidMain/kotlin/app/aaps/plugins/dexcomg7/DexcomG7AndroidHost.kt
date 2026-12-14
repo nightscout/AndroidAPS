@@ -22,8 +22,7 @@ import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
-import app.aaps.plugins.source.R as SourceR
-import app.aaps.plugins.source.logs.DriverLogReader
+import app.aaps.plugins.dexcomg7.logs.DriverLogReader
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -149,7 +148,7 @@ class DexcomG7AndroidHost(
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text)
         appContext.startActivity(
-            Intent.createChooser(send, appContext.getString(SourceR.string.cgm_driver_log_share))
+            Intent.createChooser(send, appContext.getString(R.string.cgm_driver_log_share))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }

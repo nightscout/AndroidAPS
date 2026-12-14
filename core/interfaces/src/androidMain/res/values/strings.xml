@@ -39,7 +39,7 @@
     <string name="days">days</string>
     <string name="hours">hours</string>
     <string name="unit_minutes">minutes</string>
-    <!-- Used by the sensor age of the ONE+ and Libre 3 screens (formatSensorAge in :plugins:source). -->
+    <!-- Used by the sensor age of the Dexcom G7 screens (formatSensorAge in :plugins:source:dexcomg7). -->
     <string name="unit_minute">minute</string>
     <string name="unit_hour">hour</string>
     <string name="unit_hours">hours</string>

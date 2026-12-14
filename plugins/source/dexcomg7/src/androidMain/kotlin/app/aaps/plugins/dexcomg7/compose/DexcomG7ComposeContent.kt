@@ -32,7 +32,6 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.DexcomG7Host
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
-import app.aaps.plugins.source.SourceStrings
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 
 /** How much text a share may carry, so a long session cannot break the send. */
@@ -135,10 +134,10 @@ internal class DexcomG7ComposeContent(
         val host = viewModel.host
         var reloads by remember { mutableIntStateOf(0) }
         var lines by remember { mutableStateOf(emptyList<String>()) }
-        val logTitle = stringResource(SourceStrings.cgm_driver_log_title)
+        val logTitle = stringResource(DexcomG7Strings.cgm_driver_log_title)
         val backLabel = stringResource(CoreUiStrings.back)
-        val refreshLabel = stringResource(SourceStrings.cgm_driver_log_refresh)
-        val shareLabel = stringResource(SourceStrings.cgm_driver_log_share)
+        val refreshLabel = stringResource(DexcomG7Strings.cgm_driver_log_refresh)
+        val shareLabel = stringResource(DexcomG7Strings.cgm_driver_log_share)
         LaunchedEffect(Unit) {
             setToolbarConfig(
                 ToolbarConfig(

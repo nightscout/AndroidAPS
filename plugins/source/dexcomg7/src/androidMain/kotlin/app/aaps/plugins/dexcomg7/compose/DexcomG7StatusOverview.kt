@@ -23,14 +23,6 @@ import app.aaps.core.ui.compose.pump.PumpOverviewScreen
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
-import app.aaps.plugins.source.compose.CgmCard
-import app.aaps.plugins.source.compose.CgmCardHeader
-import app.aaps.plugins.source.compose.CgmCardTone
-import app.aaps.plugins.source.compose.CgmKeyValueRow
-import app.aaps.plugins.source.compose.CgmStateChip
-import app.aaps.plugins.source.compose.CgmStepTimeline
-import app.aaps.plugins.source.compose.CgmUiState
-import app.aaps.plugins.source.compose.toUiState
 
 /**
  * The ONE+ / G7 status screen body.

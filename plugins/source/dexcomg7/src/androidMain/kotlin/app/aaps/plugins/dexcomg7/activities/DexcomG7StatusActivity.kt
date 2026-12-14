@@ -17,13 +17,11 @@ import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.plugins.dexcomg7.R
+import app.aaps.plugins.dexcomg7.compose.CgmScaffold
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusActions
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusOverview
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusViewModel
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
-import app.aaps.plugins.source.R as SourceR
-import app.aaps.plugins.source.activities.CgmDriverLogActivity
-import app.aaps.plugins.source.compose.CgmScaffold
 import dev.zacsweers.metro.Inject
 
 /**
@@ -63,7 +61,7 @@ class DexcomG7StatusActivity : MetroAppCompatActivity() {
                             IconButton(onClick = actions.onOpenLog) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.List,
-                                    contentDescription = stringResource(SourceR.string.cgm_driver_log_open),
+                                    contentDescription = stringResource(R.string.cgm_driver_log_open),
                                 )
                             }
                         },

@@ -25,7 +25,6 @@ import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
 import app.aaps.plugins.dexcomg7.driver.G7SentCalibration
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
-import app.aaps.plugins.source.SourceStrings
 
 /**
  * Everything the ONE+ / G7 status screen shows, read at one moment.
@@ -193,7 +192,7 @@ object DexcomG7StatusState {
                     .takeIf { showsWarmupButton(input) },
             ),
             managementActions = listOf(
-                ScreenAction(label = rh.gs(SourceStrings.cgm_driver_log_open), onClick = actions.onOpenLog),
+                ScreenAction(label = rh.gs(DexcomG7Strings.cgm_driver_log_open), onClick = actions.onOpenLog),
             ),
         )
         return DexcomG7StatusView(
@@ -388,7 +387,7 @@ object DexcomG7StatusState {
                 level = if (own != null && !onTime) StatusLevel.WARNING else StatusLevel.UNSPECIFIED,
             ),
             PumpInfoRow(
-                label = rh.gs(SourceStrings.cgm_session_label),
+                label = rh.gs(DexcomG7Strings.cgm_session_label),
                 value = rh.gs(
                     when {
                         input.bluetoothOff -> DexcomG7Strings.dexcom_g7_session_bluetooth_off

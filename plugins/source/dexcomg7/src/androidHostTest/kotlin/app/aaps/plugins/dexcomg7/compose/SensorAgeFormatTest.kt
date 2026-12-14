@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.compose
+package app.aaps.plugins.dexcomg7.compose
 
 import app.aaps.core.interfaces.InterfacesStringsValues
 import app.aaps.core.interfaces.resources.TextResolver

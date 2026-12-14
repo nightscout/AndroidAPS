@@ -79,18 +79,6 @@ import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsQr
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanSelection
 import app.aaps.plugins.dexcomg7.driver.session.G7SessionStart
-import app.aaps.plugins.source.compose.CgmCard
-import app.aaps.plugins.source.compose.CgmCardHeader
-import app.aaps.plugins.source.compose.CgmCardTone
-import app.aaps.plugins.source.compose.CgmHelpCard
-import app.aaps.plugins.source.compose.CgmLazyColumn
-import app.aaps.plugins.source.compose.CgmNavIcon
-import app.aaps.plugins.source.compose.CgmScaffold
-import app.aaps.plugins.source.compose.CgmSpacing
-import app.aaps.plugins.source.compose.CgmStateChip
-import app.aaps.plugins.source.compose.CgmUiState
-import app.aaps.plugins.source.compose.CgmWindow
-import app.aaps.plugins.source.compose.rememberCgmWindow
 import kotlinx.coroutines.launch
 
 /**

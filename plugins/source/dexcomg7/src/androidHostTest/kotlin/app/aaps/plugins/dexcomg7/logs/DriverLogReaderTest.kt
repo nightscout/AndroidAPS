@@ -1,4 +1,4 @@
-package app.aaps.plugins.source.logs
+package app.aaps.plugins.dexcomg7.logs
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test

@@ -18,10 +18,6 @@
             android:name=".activities.RequestDexcomPermissionActivity"
             android:exported="false" />
 
-        <activity
-            android:name=".activities.CgmDriverLogActivity"
-            android:exported="false" />
-
         <service
             android:name=".notificationreader.NotificationCollectorService"
             android:exported="true"
