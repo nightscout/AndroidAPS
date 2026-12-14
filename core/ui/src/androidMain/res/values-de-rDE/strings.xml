@@ -561,7 +561,7 @@
     <string name="location_side_right_upper_arm">Rechter Oberarm Außenseite</string>
     <string name="location_side_left_upper_arm">Linker Oberarm außen</string>
     <string name="location_back_right_upper_arm">Rechter Oberarm hinten</string>
-    <string name="location_back_left_upper_arm">Linker Oberarm vorne</string>
+    <string name="location_back_left_upper_arm">Linker Oberarm hinten</string>
     <string name="location_side_right_upper_abdomen">Bauch rechts oben seitlich</string>
     <string name="location_side_left_upper_abdomen">Bauch links oben seitlich</string>
     <string name="location_side_right_lower_abdomen">Bauch rechts unten seitlich</string>
