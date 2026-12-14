@@ -298,6 +298,12 @@ class MedtrumPump(
 
     var bolusProgressLastTimeStamp: Long = 0 // timestamp of last bolus progress message
     var bolusStopped = false // bolus stopped by user
+
+    /**
+     * True when the patch answered the cancel of the current bolus. False when the phone had no link and sent no
+     * cancel, or when no try got an answer. Set before [bolusStopped], because the bolus thread reads both.
+     */
+    @Volatile var bolusStopConfirmed = false
     var bolusDone = true // Bolus completed or stopped on pump, initialize as true as to don't show bolus on init
     var bolusErrorReason: String? = null
 
@@ -478,6 +484,17 @@ class MedtrumPump(
             stepMinutes / STEP_MINUTES_PER_UNIT
         }
     }
+
+    /**
+     * True when the current bolus was stopped before the patch gave any insulin of it: the record of the bolus can
+     * then be set to 0 U. The patch must have confirmed the cancel, and must have reported nothing given for this
+     * bolus ([bolusAmountDelivered] is set to 0 before the bolus is sent).
+     *
+     * The shared bolus progress is not used for this. For an SMB the queue clears it before the stop, so a stopped
+     * SMB was always set to 0 U. Without a link no cancel is sent, and the patch gives the full dose.
+     * In all other cases the record keeps the full dose until the history read writes the amount the patch gave.
+     */
+    fun stoppedBolusGaveNothing(): Boolean = bolusStopped && bolusStopConfirmed && bolusAmountDelivered == 0.0
 
     fun handleBolusStatusUpdate(bolusType: Int, bolusCompleted: Boolean, amountDelivered: Double) {
         aapsLogger.debug(LTag.PUMP, "handleBolusStatusUpdate: bolusType: $bolusType bolusCompleted: $bolusCompleted amountDelivered: $amountDelivered")

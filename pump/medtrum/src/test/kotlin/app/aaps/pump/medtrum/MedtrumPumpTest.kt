@@ -299,6 +299,42 @@ class MedtrumPumpTest : MedtrumTestBase() {
         assertThat(medtrumPump.lastBasalStartTime).isEqualTo(basalStartTime)
     }
 
+    // When a stopped bolus is set to 0 U. The case these pin: a stopped SMB, or a bolus stopped with no link, was
+    // set to 0 U while the patch gave insulin, and IOB did not count it until the history read.
+
+    private fun stopBolus(confirmed: Boolean, delivered: Double) {
+        medtrumPump.bolusAmountDelivered = 0.0 // as setBolus does before it sends the bolus
+        if (delivered > 0) medtrumPump.handleBolusStatusUpdate(bolusType = 0, bolusCompleted = false, amountDelivered = delivered)
+        medtrumPump.bolusStopConfirmed = confirmed
+        medtrumPump.bolusStopped = true
+    }
+
+    @Test fun aBolusStoppedAndConfirmedBeforeAnyInsulinGaveNothing() {
+        stopBolus(confirmed = true, delivered = 0.0)
+
+        assertThat(medtrumPump.stoppedBolusGaveNothing()).isTrue()
+    }
+
+    @Test fun aBolusStoppedAfterThePatchGaveSomeInsulinKeepsItsDose() {
+        // Also a stopped SMB: the queue clears the shared progress, but the patch reported 0.1 U
+        stopBolus(confirmed = true, delivered = 0.1)
+
+        assertThat(medtrumPump.stoppedBolusGaveNothing()).isFalse()
+    }
+
+    @Test fun aBolusStoppedWithNoLinkKeepsItsDose() {
+        // No cancel was sent, the patch gives the full dose
+        stopBolus(confirmed = false, delivered = 0.0)
+
+        assertThat(medtrumPump.stoppedBolusGaveNothing()).isFalse()
+    }
+
+    @Test fun aBolusNotStoppedKeepsItsDose() {
+        medtrumPump.bolusAmountDelivered = 0.0
+
+        assertThat(medtrumPump.stoppedBolusGaveNothing()).isFalse()
+    }
+
     // At local midnight the patch ends its running basal record and starts a new one, with the same
     // rate and the same end. The case these pin: a temporary basal from 23:43 for 120 minutes. The
     // part from 00:00 got 4800 minutes, so the loop did not send a new one before 01:43.

@@ -385,6 +385,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         // (bolusDone/bolusErrorReason stay below: canSetBolus reads bolusDone and sets bolusErrorReason on rejection.)
         medtrumPump.bolusAmountDelivered = 0.0
         medtrumPump.bolusStopped = false
+        medtrumPump.bolusStopConfirmed = false
         if (!canSetBolus()) return false
 
         val insulin = detailedBolusInfo.insulin
@@ -428,7 +429,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
 
         waitForBolusProgress()
 
-        if (medtrumPump.bolusStopped && (bolusProgressData.state.value?.delivered?.cU ?: 0.0) == 0.0) {
+        if (medtrumPump.stoppedBolusGaveNothing()) {
             // In this case we don't get a bolus end event, so need to remove all the stuff added previously
             val syncOk = pumpSync.syncBolusWithTempId(
                 timestamp = bolusStart,
@@ -542,8 +543,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                 SystemClock.sleep(200)
             }
             aapsLogger.debug(LTag.PUMPCOMM, "bolusStop success: $success")
+            medtrumPump.bolusStopConfirmed = success
             medtrumPump.bolusStopped = true
         } else {
+            aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: not connected, no cancel sent")
+            medtrumPump.bolusStopConfirmed = false
             medtrumPump.bolusStopped = true
         }
     }
