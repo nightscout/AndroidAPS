@@ -553,7 +553,7 @@ class DexcomG7Plugin @Inject constructor(
             aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_BG: ingest seed query failed: ${t.message}", t)
             emptyList()
         }
-        DexcomG7Ingest.seed(sensorStore.loadLastIngestSequence(), recentTs)
+        DexcomG7Ingest.seed(sensorStore.loadLastIngestSequence(), recentTs, sensorStore.load()?.identity?.serial)
         refreshProductionLifecycle()
         // Before either slot resumes: an install that hit the cross-slot collision was left with the
         // same MAC in both stores, and the two resumes below would recreate it on every start.
@@ -858,6 +858,8 @@ class DexcomG7Plugin @Inject constructor(
      * mark to [store].
      */
     private fun ingestToLoop(sample: G7GlucoseSample, store: G7SensorStore) {
+        // A sensor paired on the start screen is not a promotion: the sequence floor follows the serial
+        DexcomG7Ingest.useSensor(store.load()?.identity?.serial)
         if (!DexcomG7Ingest.shouldAccept(sample)) {
             aapsLogger.debug(
                 LTag.BGSOURCE,
