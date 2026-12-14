@@ -46,7 +46,7 @@ kotlin {
                 // The Dexcom ONE+ / G7 BLE driver. Android only: the driver has no other target yet,
                 // so the plugin, its host and its screens live in androidMain. commonMain keeps only
                 // the ONE+ code that does not need the driver.
-                implementation(project(":plugins:dexcom_oneplus"))
+                implementation(project(":plugins:source:dexcomg7:driver"))
 
                 implementation(libs.androidx.appcompat)
                 implementation(libs.jetbrains.compose.material3)

@@ -191,7 +191,7 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
 
-Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-14 (`:plugins:dexcom_oneplus`, branch `dexcom`):
+Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-14 (`:plugins:source:dexcomg7:driver`, branch `dexcom`):
 
 - **T2 and D2:** it has its own scanner and GATT client. It does not use `BleCentral` yet.
 - **K1-K3:** Android only. The session code is in commonMain, but no iOS target builds it.

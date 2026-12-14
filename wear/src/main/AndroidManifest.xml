@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Direct-to-watch: the sensor link in the background, and the prompt for unrestricted battery use.
-         The Bluetooth permissions come with the :plugins:dexcom_oneplus manifest. -->
+         The Bluetooth permissions come with the :plugins:source:dexcomg7:driver manifest. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

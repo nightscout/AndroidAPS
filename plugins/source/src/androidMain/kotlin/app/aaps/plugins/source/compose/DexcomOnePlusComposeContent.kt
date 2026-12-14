@@ -50,7 +50,7 @@ private enum class DexcomOnePlusTab { STATUS, READINGS }
  *
  * The idea of a status screen and a log next to the readings list follows the G7 plugin tab in
  * nightscout/AndroidAPS pull request 5397 (Dexcom G7 direct, by t1dude, commit `bec1b16ba20`),
- * written again on this driver. See the NOTICE file of `:plugins:dexcom_oneplus`.
+ * written again on this driver. See the NOTICE file of `:plugins:source:dexcomg7:driver`.
  */
 internal class DexcomOnePlusComposeContent(
     private val title: String,

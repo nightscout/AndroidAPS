@@ -29,7 +29,7 @@ the behaviour of nightscout/AndroidAPS pull request 5397, "Dexcom G7 direct"
   - wear/src/main/kotlin/app/aaps/wear/g7/G7WatchActivity.kt
       -> WatchDirect.kt, WatchDirectService.kt, WatchDirectActivity.kt
          (re-built on this repository's own Dexcom ONE+ / G7 driver,
-         :plugins:dexcom_oneplus, through WatchSensorLink; the structure and
+         :plugins:source:dexcomg7:driver, through WatchSensorLink; the structure and
          some text follow the originals)
 
 The phone side (plugins/source, DexcomOnePlusWatchDirectRules and
@@ -39,7 +39,7 @@ the same pull request and commit.
 
 No sensor protocol code was taken from that pull request. The sensor protocol
 used on the watch is this repository's own driver and the vendored xDrip keks
-library (:plugins:libkeks, GPL-3.0, see plugins/libkeks/NOTICE). The protocol
+library (:plugins:source:dexcomg7:libkeks, GPL-3.0, see plugins/source/dexcomg7/libkeks/NOTICE). The protocol
 code of pull request 5397 is itself a port of Trio's G7SensorKit
 (https://github.com/nightscout/Trio), under the MIT license below; it is named
 here because the pull request carries that notice for its G7 code.

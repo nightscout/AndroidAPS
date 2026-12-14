@@ -40,7 +40,7 @@ private const val LOG_REFRESH_MILLIS = 5_000L
  *
  * The idea follows `G7CommLog`, the communication log of the G7 plugin tab in nightscout/AndroidAPS
  * pull request 5397 (Dexcom G7 direct, by t1dude, commit `bec1b16ba20`), written again on this
- * driver. See the NOTICE file of `:plugins:dexcom_oneplus`.
+ * driver. See the NOTICE file of `:plugins:source:dexcomg7:driver`.
  */
 @Composable
 fun DexcomOnePlusLogScreen(

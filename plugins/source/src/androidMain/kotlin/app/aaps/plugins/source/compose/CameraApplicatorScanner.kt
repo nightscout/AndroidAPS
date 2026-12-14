@@ -86,7 +86,7 @@ import kotlinx.coroutines.delay
  *
  * The idea follows `G7BarcodeScanner` in nightscout/AndroidAPS pull request 5397 (Dexcom G7 direct,
  * by t1dude, commit `bec1b16ba20`), written again on this driver. See the NOTICE file of
- * `:plugins:dexcom_oneplus`.
+ * `:plugins:source:dexcomg7:driver`.
  */
 object CameraApplicatorScanner : OnePlusApplicatorScanner {
 

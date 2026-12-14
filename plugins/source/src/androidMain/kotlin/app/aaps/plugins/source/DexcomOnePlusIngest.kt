@@ -19,7 +19,7 @@ import kotlin.math.abs
  * (and EGV re-poll) do not double-insert near-duplicate points.
  *
  * Provenance: NightscoutFoundation/xDrip `Ob1G5CollectionService.getForPreciseTimestamp`
- * at pin `1e86d9a2a52577ed2c30fbf7b69d75fd56e6918f` (GPL-3.0). See plugins/dexcom_oneplus/NOTICE.
+ * at pin `1e86d9a2a52577ed2c30fbf7b69d75fd56e6918f` (GPL-3.0). See plugins/source/dexcomg7/driver/NOTICE.
  */
 internal object DexcomOnePlusIngest {
 

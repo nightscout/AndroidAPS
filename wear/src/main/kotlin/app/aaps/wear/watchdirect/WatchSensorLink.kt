@@ -4,8 +4,8 @@ package app.aaps.wear.watchdirect
  * The watch's own link to the CGM sensor, for direct-to-watch.
  *
  * Small on purpose: the watch app only needs to set the link up, pick it up again after a restart,
- * let it go, and hear readings. The protocol lives behind it, in `:plugins:dexcom_oneplus` and
- * `:plugins:libkeks` (see [OnePlusWatchSensorLink]); nothing else in the watch app knows about it.
+ * let it go, and hear readings. The protocol lives behind it, in `:plugins:source:dexcomg7:driver` and
+ * `:plugins:source:dexcomg7:libkeks` (see [OnePlusWatchSensorLink]); nothing else in the watch app knows about it.
  *
  * A reading that comes through here is for the watch faces. The watch app has no way to store
  * glucose for the loop. It sends a reading to the phone only when the phone asked for it

@@ -78,7 +78,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
- * Native Dexcom ONE+ / G7 BG source: the BLE driver of `:plugins:dexcom_oneplus` runs inside AAPS,
+ * Native Dexcom ONE+ / G7 BG source: the BLE driver of `:plugins:source:dexcomg7:driver` runs inside AAPS,
  * no Dexcom app or xDrip is needed.
  *
  * Two sensor slots. The production slot feeds the loop. The staging slot can pre-soak the next
