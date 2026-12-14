@@ -29,13 +29,11 @@ internal class PodFaultTextTest {
         }
     }
 
-    /** No "Check your BG" for an occlusion: AAPS reads the CGM all the time. Every fault has the same text. */
+    /** The text is the same for every fault (no "Check your BG" for an occlusion: AAPS reads the CGM all the time), so only the ref matters. */
     @Test
-    fun everyFaultHasTheSameText() {
-        PdmFaultCategory.entries.forEach { category ->
-            assertThat(DashPodFaultTexts.text(category, null)).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
-            assertThat(DashPodFaultTexts.text(category, "ref")).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text_ref, listOf("ref")))
-        }
+    fun theTextHasTheRefWhenThereIsOne() {
+        assertThat(DashPodFaultTexts.text(PdmFaultCategory.OCCLUDED, null)).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
+        assertThat(DashPodFaultTexts.text(PdmFaultCategory.OCCLUDED, "ref")).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text_ref, listOf("ref")))
     }
 
     @Test

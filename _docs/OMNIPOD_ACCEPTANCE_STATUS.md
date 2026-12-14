@@ -511,8 +511,8 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
     - **A second alarm, "Profile not set in the pump".** `isThisProfileSet` answers no when the pod is suspended,
       and a pod that stopped is suspended. So every 5 minutes the keep-alive check sends "set profile", the driver
       refuses it ("Pod is in an incorrect state"), and the queue raises `CoreAlert.PROFILE_UPDATE_FAILED`. The
-      user gets an alarm about a profile on a pod that can do nothing any more. **Fixed on 2026-12-13, for Dash and
-      Omnipod 5:** `isThisProfileSet` answers yes when the pod has a fault or is deactivated (`isPodKaput`: `ALARM`
+      user gets an alarm about a profile on a pod that can do nothing any more. **Fixed on 2026-12-13, for Dash (and
+      the same line in Omnipod 5, see below):** `isThisProfileSet` answers yes when the pod has a fault or is deactivated (`isPodKaput`: `ALARM`
       or `DEACTIVATED`, on Omnipod 5 also an activation that timed out), as the code does for a pod that is not
       activated, so no write is tried and the alarm does not come. `DEACTIVATED` is there because a deactivation
       whose answer was lost leaves the pod deactivated and suspended (olorinmaia). A pod that is suspended without
@@ -520,9 +520,13 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
       `OmnipodDashPumpPluginStateTest` and `O5PumpPluginTest`. Seen on the pod simulator as Omnipod 5 on 2026-12-13
       (app built from `1216dc5e58`, the first version, with `PodStatus.ALARM`): after a pod error, the keep-alive at 5
       and at 10 minutes only read the status, no profile write was tried, and "Profile not set in the pump" did not
-      come. Before the fix the alarm was seen with Dash only (a real pod and the simulator); for Omnipod 5 it follows
-      from the code, which answered no for a suspended pod in the same way. A deactivated pod (`isPodKaput`) is
-      covered by the unit tests only. It is close to
+      come. That test showed nothing about the fix, because Omnipod 5 did not have this problem: its
+      `deliverySuspended` is set by AAPS itself (when the user stops the delivery, or a basal write stops half way),
+      not by a fault of the pod. A pod with a fault leaves it false, so `isThisProfileSet` compares the basal program,
+      finds it the same, and answers yes. Seen on the simulator on 2026-12-13 with the fix turned off: after a pod
+      error the pod reported `ALARM` and delivery suspended, and the next two keep-alives only read the status. So before the fix the alarm came with Dash only (a real pod and the simulator). The line stays in
+      Omnipod 5: it does no harm, and it covers a pod that is deactivated or whose activation timed out. A
+      deactivated pod (`isPodKaput`) is covered by the unit tests only. It is close to
       question 11 ("One cause, two alarms"): the same alarm, but another cause. Seen again on 2026-12-13 on the pod
       simulator with Dash (raised at 17:18 and 17:28), and there the alarm stayed after the pod was gone: see "Found
       outside the Omnipod drivers".
@@ -660,7 +664,7 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   a loss against `master`. olorinmaia and nl-ruud agreed on 2026-12-13 that a pump fault must always leave a record,
   because it is critical information, but that a user who turned the setting off does not want an announcement: on
   an AAPSClient with "Notifications from announcements" on, an announcement chimes. The fix is in the core, for
-  every pump driver: nightscout/AndroidAPS#5753 (against `dev41`, opened 2026-12-13, not tested on a phone yet):
+  every pump driver: nightscout/AndroidAPS#5753 (merged into `dev41` on 2026-12-13, not tested on a phone yet):
     - For a CRITICAL pump alert, `AlertsImpl.announce` always writes one therapy event with the text of the card and
       the Ref: an ANNOUNCEMENT when the setting is on (as now), a NOTE when it is off. A note is in the care portal
       and in Nightscout, but chimes on no follower. WARNING and INFO alerts (reminders, a low reservoir) stay behind
@@ -687,14 +691,18 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   the queue wrote it ("Basal profile in pump updated"). A user who changes the pod and does not start a new one at
   once, or goes to another pump, keeps getting a CRITICAL alarm about a profile. Two parts to the fix:
     - **In the drivers:** `isThisProfileSet` answers yes for a pod that has a fault or is deactivated
-      (`isPodKaput`), so the alarm is not raised for it. For Dash and Omnipod 5 in olorinmaia/AndroidAPS#11.
-    - **In the core, left for a PR to `dev41`:** the alert is about a state ("the profile is not set in the pump"),
-      so it should end when that state is over, however that came. `KeepAliveRunner` already asks the active pump
-      `isThisProfileSet` every 5 minutes. When the pump says yes and the profile is the one in force, it should end
-      `CoreAlert.PROFILE_UPDATE_FAILED`. That covers the cases the drivers cannot: a switch to another pump, a new
-      pod that got its basal while it was activated, and a pump that set the profile some other way. It is the same
-      for every pump, and needs a test in `KeepAliveRunnerTest`. Ending the alert in `connectNewPump` is not needed
-      then, and would ask the same of every driver.
+      (`isPodKaput`), so the alarm is not raised for it. In olorinmaia/AndroidAPS#11. Only Dash had the problem:
+      Omnipod 5 answered yes already, see "Found in the Dash driver".
+    - **In the core:** nightscout/AndroidAPS#5754 (against `dev41`, opened 2026-12-13). `PumpSync.connectNewPump`
+      ends the alert, as it already ends what the old pump ran. Drivers call it for a new pump, pod or patch, and the
+      configuration calls it on a pump switch, so it covers the cases the drivers cannot: a new pod that got its
+      basal while it was activated, and a switch to another pump. The new pump gets its profile when it is set up;
+      if that write fails, the alert comes again. Ending it in `KeepAliveRunner` when `isThisProfileSet` says yes was
+      looked at and dropped: most drivers answer yes while they are not connected yet, so after an app restart that
+      would end a real failure before the pump was asked. Seen on a phone on 2026-12-13 (the pod simulator as Dash, a
+      test build of #5754 on this branch with the driver fix turned off): the alarm came after a pod error, stayed
+      after the pod was deactivated, and was gone at once after the switch to the virtual pump; the next keep-alive
+      did not raise it again.
 - **Equil and Carelevo user entries show the source "Unknown"** (found 2026-12-11, while fixing the same fault for
   Dash and Omnipod 5 in olorinmaia/AndroidAPS#6). `PumpType.EQUIL` has `source = Source.EQuil` and
   `PumpType.CAREMEDI_CARELEVO` has `source = Source.Carelevo`, but `PumpType.Source.toUeSource()`
@@ -873,13 +881,15 @@ maintainers have the last word.
    insulin is not stopped, the alerts of the pod end, the bond goes, and AAPS counts no insulin of the pod after it.
 11. One cause, two alarms (found 2026-12-09 on the emulator). A profile write whose new basal is lost leaves the pod
     stopped. Two alerts then ring, each with its own alarm screen: "Profile not set in the pump" (the core's
-    `CoreAlert.PROFILE_UPDATE_FAILED`, ends with the next profile write that works) and "Insulin delivery is suspended"
+    `CoreAlert.PROFILE_UPDATE_FAILED`, ends with the next profile write that works, and with
+    nightscout/AndroidAPS#5754, still open, also when the pump or pod is changed) and "Insulin delivery is suspended"
     (`DELIVERY_SUSPENDED`, ends when the pod runs again, for example after "Resume Delivery"). Each says something the
     other does not: what went wrong, and that no insulin goes in now. Keep both, or let one of them stand for the
     other? Only one would mean a change in the core or in the alert design, and it touches every pump driver.
     A related case, seen on a real pod on 2026-12-12: a pod that stopped by itself at 80 hours also got "Profile not
-    set in the pump", on top of "Pod Expired". There the cause is in the Dash driver (`isThisProfileSet` answers no
-    for a pod that has stopped), and it is left for later: see "Found in the Dash driver".
+    set in the pump", on top of "Pod Expired". There the cause was in the Dash driver (`isThisProfileSet` answered no
+    for a pod that has stopped). It is fixed in olorinmaia/AndroidAPS#11; Omnipod 5 did not have it: see "Found in
+    the Dash driver".
     **Proposed 2026-12-13 (olorinmaia and nl-ruud), for premnirmal to object to:** the case of a pod that has stopped
     for good is fixed (olorinmaia/AndroidAPS#11: no profile write, so no second alarm). For a profile write that stops
     half way on a pod that runs, keep both alarms: each says what the other does not, and one alarm for both would be a
