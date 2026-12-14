@@ -602,7 +602,18 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
   on 2026-12-13:** the record is ended in that case too, and the temp basal on the pod is then cancelled, as the
   driver already does when AAPS has no record of it. A pod that is stopped or does not run keeps the record, and so
   does a temp basal the driver itself set with the type of a pump suspend. Unit tests in
-  `OmnipodDashUnconfirmedCommandTest`. Not tested on a real Dash pod yet.
+  `OmnipodDashUnconfirmedCommandTest`. **Seen on a real pod on 2026-12-14** (RBV-SAW, firmware 4.10.0, nl-ruud,
+  app built from `4828844486`, bonding off, loop open): a temp basal of 0.50 U/h for 2 hours ran on the pod. The pod
+  was put out of range, the settings were exported after the last contact with the pod, "Deactivate Pod" failed
+  with a connection time-out, and "Discard Pod" ended the temp basal record and wrote the 0 U/h record. Back in
+  range, the settings were imported (with "Replace the pump settings too") and Refresh was pressed. At that status
+  read the pod reported the temp basal; the driver ended the 0 U/h record at that moment (it had lasted 3
+  minutes), sent "temp basal out of sync" once, and cancelled the temp basal on the pod, which the pod confirmed
+  (`BASAL_ACTIVE`). No temp basal record was added. AAPS counts basal again from that status read; for the 3
+  minutes from the discard to it AAPS counted no basal while the pod gave 0.50 U/h, about 0.025 U. Right after the
+  cancel the driver gave a basal correction of 0.05 U: the pod had given one pulse since the temp basal started
+  and 0.083 U was expected, and the driver gives one pulse when that difference is between 0.025 U and 0.1 U
+  (`needsBasalCorrection`). That is the existing drift correction, not part of this fix.
 
 ## Found in the Omnipod 5 driver
 
