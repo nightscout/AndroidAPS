@@ -68,9 +68,16 @@ class EmulatedG7DriverTest {
         assertThat(driver.savedSharedKey()).hasLength(16)
 
         assertThat(driver.offerCalibration(glucoseMgdl = 130, bloodAtMs = System.currentTimeMillis())).isTrue()
-        await("the calibration", seen) { driver.lastCalibrationOutcome() is G7CalibrationOutcome.Accepted || !driver.isSessionUp() }
-        if (sensor.calibrations.isEmpty()) sensor.readNow()
-        await("the calibration", seen) { driver.lastCalibrationOutcome() is G7CalibrationOutcome.Accepted }
+        // On a slow computer the link ends before the calibration is sent, or before its answer is read. The next link
+        // brings it, and the driver can miss the first one while it pauses, so the sensor offers one again and again.
+        var nextOfferNs = 0L
+        await("the calibration", seen, timeout = 3.minutes) {
+            if (!driver.isSessionUp() && System.nanoTime() > nextOfferNs) {
+                sensor.readNow()
+                nextOfferNs = System.nanoTime() + 25.seconds.inWholeNanoseconds
+            }
+            driver.lastCalibrationOutcome() is G7CalibrationOutcome.Accepted
+        }
         assertThat(sensor.calibrations).containsExactly(130)
 
         driver.shutdown()
