@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Every line of the sensor start screen that takes arguments.
+ * Every line of the sensor start wizard that takes arguments.
  *
  * A wrong **id** cannot happen - `DexcomG7Strings` is generated from `strings.xml`, so it would not
  * compile. A wrong argument **count or order** compiles perfectly and is only seen by the person

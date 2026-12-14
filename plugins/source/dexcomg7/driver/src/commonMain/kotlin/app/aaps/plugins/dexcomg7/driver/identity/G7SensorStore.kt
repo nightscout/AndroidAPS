@@ -41,25 +41,19 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
     }
 
     fun saveIdentity(identity: G7SensorIdentity) {
-        // A new sensor restarts its EGV sequence counter from a low value, so the persisted ingest
-        // high-water mark (last sequence/timestamp) MUST be reset — otherwise the new sensor's early
-        // readings would be wrongly rejected as "already seen". Reset only on an actual serial change.
-        val serialChanged = identity.serial != null && identity.serial != prefs.getString(KEY_SERIAL)
         prefs.edit {
             putString(KEY_PIN, identity.pin)
             putString(KEY_SERIAL, identity.serial)
             putString(KEY_GTIN, identity.gtin)
             putString(KEY_RAW_GS1, identity.rawGs1)
         }
-        // The session start is NOT cleared here. It is owned solely by [startSessionForSensor], which
-        // decides from the MAC whether this is the same sensor. Clearing it here made the write order
+        // The session start and the ingest high-water mark are NOT cleared here. They are owned solely by
+        // [startSessionForSensor], which decides from the MAC whether this is the same sensor: a typed
+        // pairing code has no serial to tell it by. Clearing the start here made the write order
         // matter: the staging start recorded the session start first, then saveIdentity wiped it
         // milliseconds later, so the soak clock restarted from the first reading instead of from the
         // moment the sensor was applied.
-        if (serialChanged) clearLastIngest()
-        G7Log.i(
-            "${G7LogMarkers.SESSION}: sensor identity saved serial=${maskSerial(identity.serial)} serialChanged=$serialChanged",
-        )
+        G7Log.i("${G7LogMarkers.SESSION}: sensor identity saved serial=${maskSerial(identity.serial)}")
     }
 
     /**
@@ -79,13 +73,6 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
 
     /** Last ingested reading timestamp (ms), or 0 when none recorded. */
     fun loadLastIngestTimestamp(): Long = prefs.getLong(KEY_LAST_TS, 0L)
-
-    private fun clearLastIngest() {
-        prefs.edit {
-            remove(KEY_LAST_SEQ)
-            remove(KEY_LAST_TS)
-        }
-    }
 
     /**
      * Persist the slot's collect-only progress so it survives a process restart. Used by the STAGING
@@ -139,7 +126,8 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
      * be known from that moment instead of only from the first reading (~30 min later, after warm-up).
      *
      * Re-connecting the **same** sensor keeps the stored start — re-pairing a running sensor must not
-     * rejuvenate its age. Another sensor restarts the clock. The owning MAC is kept in its own key,
+     * rejuvenate its age. Another sensor restarts the clock, and drops the ingest high-water mark: it
+     * counts its readings from a low number, and they would be refused as "already seen". The owning MAC is kept in its own key,
      * so this does not depend on the order in which [saveLastMac] / [saveIdentity] are called
      * around it; see [startsNewSession] for the decision itself.
      *
@@ -165,6 +153,8 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
         prefs.edit {
             putLong(KEY_SESSION_START, epochMs)
             putString(KEY_SESSION_START_MAC, address)
+            remove(KEY_LAST_SEQ)
+            remove(KEY_LAST_TS)
         }
         G7Log.i(
             "${G7LogMarkers.SESSION}: sensor session start recorded startMs=$epochMs",

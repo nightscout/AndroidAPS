@@ -43,6 +43,8 @@ import org.mockito.kotlin.whenever
  * is removed again), the start is never moved back to an earlier event, only
  * the plugin's own event is moved when the sensor reports its start, and a missing event is put
  * back once per session.
+ *
+ * And what a start does to the count of the readings: another sensor counts from the beginning.
  */
 class DexcomG7SensorAgeRepairTest : TestBase() {
 
@@ -96,6 +98,39 @@ class DexcomG7SensorAgeRepairTest : TestBase() {
 
         verify(persistenceLayer, after(500L).never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
         assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(auto)
+    }
+
+    /** Seen on a test phone on 2026-12-14: every live reading of the new sensor was refused as "already seen". */
+    @Test
+    fun `another sensor gets its readings although the old one counted higher`() = runTest {
+        oldSensorCountedTo(53L)
+
+        // A typed code: nothing but the address says that this is another sensor.
+        plugin.onSensorSessionStarted(OTHER_MAC, previousMac = MAC)
+
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = READING_MS + 5 * MINUTE_MS, sequence = 2L))).isTrue()
+        assertThat(G7SensorStore(context).loadLastIngestSequence()).isEqualTo(-1L)
+    }
+
+    @Test
+    fun `another sensor does not add readings beside those of the old one`() = runTest {
+        oldSensorCountedTo(53L)
+
+        plugin.onSensorSessionStarted(OTHER_MAC, previousMac = MAC)
+
+        // Its first connection brings the last three hours, which have no number.
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 155.0, timestampMs = READING_MS + 30_000L))).isFalse()
+    }
+
+    @Test
+    fun `the same sensor connected again does not count from the beginning`() = runTest {
+        oldSensorCountedTo(53L)
+
+        plugin.onSensorSessionStarted(MAC, previousMac = MAC)
+
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = READING_MS + 5 * MINUTE_MS, sequence = 53L))).isFalse()
+        assertThat(DexcomG7Ingest.shouldAccept(G7GlucoseSample(mgdl = 120.0, timestampMs = READING_MS + 5 * MINUTE_MS, sequence = 54L))).isTrue()
+        assertThat(G7SensorStore(context).loadLastIngestSequence()).isEqualTo(53L)
     }
 
     @Test
@@ -278,6 +313,13 @@ class DexcomG7SensorAgeRepairTest : TestBase() {
     }
 
     /** What a glucose message of the sensor does: it carries the time since the sensor was started. */
+    /** [MAC] is in use, its last reading had this number, and the app was started again since. */
+    private fun oldSensorCountedTo(sequence: Long) {
+        plugin.onSensorSessionStarted(MAC, previousMac = null)
+        G7SensorStore(context).saveLastIngest(sequence, READING_MS)
+        DexcomG7Ingest.seed(sequence, listOf(READING_MS))
+    }
+
     private fun sensorReportsStart(reportedStartMs: Long) {
         DexcomG7Plugin::class.java.getDeclaredMethod("adoptSensorReportedStart", java.lang.Long.TYPE)
             .apply { isAccessible = true }
@@ -314,6 +356,10 @@ class DexcomG7SensorAgeRepairTest : TestBase() {
         private const val HOUR_MS = 60L * 60L * 1000L
         private const val MINUTE_MS = 60L * 1000L
         private const val MAC = "AA:BB:CC:DD:EE:01"
+        private const val OTHER_MAC = "AA:BB:CC:DD:EE:02"
+
+        /** When the old sensor sent its last reading. */
+        private const val READING_MS = 10_000_000L
         private const val PRODUCTION_PREFS = "dexcom_oneplus_sensor"
         private const val KEY_SESSION_START = "session_start_ms"
     }

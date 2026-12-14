@@ -37,8 +37,8 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * The 4-digit pairing code plays no part on this path. It is the KEKS password and is checked at
  * Connect only. It is not carried in the advertisement, so the scan can narrow the list down to the
- * G7/ONE+ family and rank it, and no further: telling two ONE+ apart is the user's call — see
- * [autoSelectSingle].
+ * G7/ONE+ family and rank it, and no further: telling two ONE+ apart is the user's call, or that of
+ * the scanned serial, see [G7ScanSelection].
  *
  * ⚠️ ASYNC IMPACT: [G7ScanListener.onDevice] on binder thread — hop to main for Compose.
  */
@@ -485,18 +485,6 @@ class G7BleScannerAndroid(
         }
 
         fun nameMatches(name: String?): Boolean = G7AdvCandidate.nameMatchesSoft(name)
-
-        /** Unchanged behaviour, kept here so the Android call sites and their tests still read the same. */
-        fun autoSelectSingle(devices: List<G7ScanResult>): G7ScanResult? =
-            G7ScanSelection.autoSelectSingle(devices)
-
-        /**
-         * Unchanged behaviour - see [G7ScanSelection.autoSelect] for the rule itself.
-         *
-         * The rule is in shared code. This stays as the name Android already called.
-         */
-        fun autoSelect(devices: List<G7ScanResult>, hint: G7StoredSession?): G7ScanResult? =
-            G7ScanSelection.autoSelect(devices, hint)
 
         internal fun normalizeTargetAddress(address: String): String = address.uppercase()
 

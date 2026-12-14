@@ -39,7 +39,7 @@ object G7CgmDrivers {
 
     /**
      * Sensor-store namespace of a slot — the ONE definition, shared by the drivers and by any UI that
-     * opens a store (Start screen). null = production's original single-sensor file (non-breaking).
+     * opens a store (the start wizard). null = production's original single-sensor file (non-breaking).
      *
      * Using the production store for the staging slot is what made a pre-soak silently adopt the
      * sensor already in use: same stored MAC, same PIN, same KEKS key, so no second sensor was ever

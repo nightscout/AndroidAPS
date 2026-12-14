@@ -232,7 +232,7 @@ class G7CgmDriverCalibrationTest {
         production.sensorStore()?.saveLastMac("AA:BB:CC:DD:EE:01")
         production.sensorStore()?.saveCalibration(G7SentCalibration.written(glucoseMgdl = 171, bloodAtMs = now, dexTimeSeconds = 9_970))
 
-        // The start screen writes the new sensor's address straight into the store.
+        // The start wizard writes the new sensor's address straight into the store.
         production.sensorStore()?.saveLastMac("AA:BB:CC:DD:EE:02")
 
         assertThat(production.lastSentCalibration()).isNull()

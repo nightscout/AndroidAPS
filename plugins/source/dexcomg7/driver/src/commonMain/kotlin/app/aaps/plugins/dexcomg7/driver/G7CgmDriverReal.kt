@@ -226,7 +226,7 @@ class G7CgmDriverReal(
 
     /**
      * The last value written to the sensor of this slot. Read from the slot store on every call,
-     * never kept here: the store ties it to the sensor's MAC, and the start screen and a promotion
+     * never kept here: the store ties it to the sensor's MAC, and the start wizard and a promotion
      * change that sensor without telling this instance.
      */
     private fun sentCalibration(): G7SentCalibration? = runCatching { sensorStore?.loadCalibration() }.getOrNull()
@@ -381,7 +381,7 @@ class G7CgmDriverReal(
     }
 
     fun saveIdentity(identity: G7SensorIdentity) {
-        // Only the start screen calls this, right before a new connect: a new sensor or a new code.
+        // Only the start wizard calls this, right before a new connect: a new sensor or a new code.
         dropPendingCalibration("new sensor identity")
         lastReading = null
         sensorStore?.saveIdentity(identity)
@@ -907,7 +907,7 @@ class G7CgmDriverReal(
         if (scanMs <= 0L) return G7ConnectPrep(advFresh = false)
         // UI Connect just selected this ADV → don't hard-fail if re-scan misses briefly.
         //
-        // A name alone is not enough. The start screen may pre-select a sensor it has only ever read
+        // A name alone is not enough. The start wizard may pre-select a sensor it has only ever read
         // from the store, and that entry carries the stored ADV name with no sighting behind it. Such
         // an entry used to claim "the UI just selected this", which switched off
         // [OemDeviceProfile.requireAdvBeforeConnect] — the one guard that stops a blind connect. The

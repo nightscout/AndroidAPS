@@ -197,7 +197,7 @@ class DexcomG7Plugin @Inject constructor(
      * The driver has its own ladder of retries and it is the one that should do the work. This is
      * the net for the case where that ladder itself stops, whatever the reason: as long as a sensor
      * is stored and the session is down, the plugin asks for a connection again. Without it the
-     * only way back was to open the Start screen and connect by hand.
+     * only way back was to open the start wizard and connect by hand.
      */
     private var reconnectWatchdog: Job? = null
 
@@ -208,7 +208,7 @@ class DexcomG7Plugin @Inject constructor(
     private val stagingWatchdogLock = AapsLock()
 
     /**
-     * Recomputes the pre-soak card as time passes. The state used to be written only when a reading
+     * Recomputes the state of the pre-soak as time passes. The state used to be written only when a reading
      * arrived, so a sensor that went quiet before the twelve hours were up stayed on "Settling"
      * with no promote button after the soak had in fact ended.
      */
@@ -553,7 +553,7 @@ class DexcomG7Plugin @Inject constructor(
             aapsLogger.error(LTag.BGSOURCE, "DEXCOM_G7_BG: ingest seed query failed: ${t.message}", t)
             emptyList()
         }
-        DexcomG7Ingest.seed(sensorStore.loadLastIngestSequence(), recentTs, sensorStore.load()?.identity?.serial)
+        DexcomG7Ingest.seed(sensorStore.loadLastIngestSequence(), recentTs)
         refreshProductionLifecycle()
         // Before either slot resumes: an install that hit the cross-slot collision was left with the
         // same MAC in both stores, and the two resumes below would recreate it on every start.
@@ -640,7 +640,7 @@ class DexcomG7Plugin @Inject constructor(
 
     /**
      * Make sure this plugin watches the production driver and that the driver has its platform.
-     * Safe to call from the Start screen before connect.
+     * Safe to call from the start wizard before connect.
      */
     fun syncDriverFromPrefs() {
         host.attachPlatform(host.attachProductionDriver(watcher = this))
@@ -858,8 +858,6 @@ class DexcomG7Plugin @Inject constructor(
      * mark to [store].
      */
     private fun ingestToLoop(sample: G7GlucoseSample, store: G7SensorStore) {
-        // A sensor paired on the start screen is not a promotion: the sequence floor follows the serial
-        DexcomG7Ingest.useSensor(store.load()?.identity?.serial)
         if (!DexcomG7Ingest.shouldAccept(sample)) {
             aapsLogger.debug(
                 LTag.BGSOURCE,
@@ -892,7 +890,7 @@ class DexcomG7Plugin @Inject constructor(
     }
 
     /**
-     * The user explicitly started [deviceAddress] from the Start screen: anchor the sensor age on
+     * The user explicitly started [deviceAddress] from the start wizard: anchor the sensor age on
      * that moment. The `SENSOR_CHANGE` therapy event is not written here: it waits for the first
      * glucose message, which says when the sensor really started (see [sensorChangeWaitsForStartMs]).
      * That message comes during the warm-up too, so the wait is short.
@@ -922,6 +920,8 @@ class DexcomG7Plugin @Inject constructor(
         // on an earlier SENSOR_CHANGE any more: it picked up the previous sensor's event when a sensor
         // was replaced within a day, and moving it later removed that event.
         if (!sensorStore.startSessionForSensor(deviceAddress, startMs, previousMac)) return
+        // Another sensor, known by its address: a typed code has no serial to tell it by.
+        DexcomG7Ingest.onSensorChanged()
         // The sensor change waits for the sensor, so the repair that the lifecycle refresh starts
         // must not write it now either.
         healedSensorChangeStartMs = startMs
@@ -1277,7 +1277,7 @@ class DexcomG7Plugin @Inject constructor(
             stagingStore.saveSlotProgress(present = true, validEgvCount = 0, newestEgvMs = 0L)
             stagingStore.saveSlotWarmupDone(false)
         } else {
-            // Same sensor started again (one extra tap on the Start screen is enough). The store keeps
+            // Same sensor started again (one extra tap on the start wizard is enough). The store keeps
             // its soak clock, so its progress must be kept too: resetting it sent a settled slot back
             // to warm-up and hid the promote button for another ~30 min for nothing.
             stagingWarmupDone = stagingStore.loadSlotWarmupDone()
@@ -1313,7 +1313,7 @@ class DexcomG7Plugin @Inject constructor(
             // Nothing is running for this slot, so it must not be shown as a warming sensor — that
             // was the "stuck in warm-up forever" state. The store is kept intact (clearing it would
             // reset session_start and let a re-start skip the soak), so the user can simply re-run
-            // the staging start from the Start screen.
+            // the staging start from the start wizard.
             runCatching { stagingDriver.removeWatcher(stagingWatcher) }
             stagingPresent = false
             stagingLastWarmup = null
@@ -1865,7 +1865,7 @@ class DexcomG7Plugin @Inject constructor(
         /** How long the session may stay down before the plugin asks for a connection again. */
         private const val RECONNECT_WATCHDOG_MS = 5L * 60L * 1000L
 
-        /** How often the pre-soak card is recomputed from the clock while a sensor is soaking. */
+        /** How often the state of the pre-soak is recomputed from the clock while a sensor is soaking. */
         private const val STAGING_CLOCK_MS = 60L * 1000L
     }
 }

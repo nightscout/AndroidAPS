@@ -32,7 +32,7 @@ class EmulatedG7Platform(private val phone: G7Platform, private val clock: G7Emu
 
     override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = scanner()
 
-    /** A scanner for the start screen, which has no slot. */
+    /** A scanner for the start wizard, which has no slot. */
     fun scanner(): G7BleScanner = EmulatedG7Scanner(sensors, clock)
 
     override fun gattClient(profile: OemDeviceProfile): G7GattClient = EmulatedG7GattClient(sensors, profile, clock)

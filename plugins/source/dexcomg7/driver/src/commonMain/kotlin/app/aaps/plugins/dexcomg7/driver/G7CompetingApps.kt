@@ -24,7 +24,7 @@ fun interface G7InstalledApps {
  *
  * A sensor talks to one phone app at a time. When the Dexcom app, xDrip+ or Juggluco is on the phone
  * as well, it may take the sensor's phone slot, and then the sensor refuses us. The user should know
- * before they start, so the start screen lists the ones that are installed, and the list is logged.
+ * before they start, so the start wizard lists the ones that are installed, and the list is logged.
  *
  * The package names are the ones nightscout/AndroidAPS PR 5397 checks (`G7PairingViewModel`).
  */

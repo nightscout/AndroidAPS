@@ -24,7 +24,7 @@ import app.aaps.core.interfaces.concurrent.withLock
  * and the budget deferring its own scans for 54 % of the wait. Keep any future window/delay change
  * consistent with the arithmetic above.
  *
- * This budget keeps one slot free for the UI discovery scan, so opening the Start screen can never
+ * This budget keeps one slot free for the UI discovery scan, so opening the start wizard can never
  * be starved by the background waits either.
  *
  * ⚠️ ASYNC IMPACT: [waitMsFor] / [record] take [lock] and are non-blocking; the *caller* decides

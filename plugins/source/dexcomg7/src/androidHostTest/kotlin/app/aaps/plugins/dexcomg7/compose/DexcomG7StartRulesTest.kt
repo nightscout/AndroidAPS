@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The sensor start screen's own decisions.
+ * The sensor start wizard's own decisions.
  *
  * What a scan row draws, and which sensor is offered first.
  */

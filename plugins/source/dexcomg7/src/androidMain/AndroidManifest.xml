@@ -3,7 +3,7 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
-    <!-- The start screen reads the applicator barcode. Typing the code still works without it. -->
+    <!-- The start wizard reads the applicator barcode. Typing the code still works without it. -->
     <uses-feature
         android:name="android.hardware.camera.any"
         android:required="false" />

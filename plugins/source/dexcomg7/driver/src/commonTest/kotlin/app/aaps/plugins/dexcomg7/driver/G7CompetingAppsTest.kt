@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Which installed apps the start screen warns about. */
+/** Which installed apps the start wizard warns about. */
 class G7CompetingAppsTest {
 
     @Test

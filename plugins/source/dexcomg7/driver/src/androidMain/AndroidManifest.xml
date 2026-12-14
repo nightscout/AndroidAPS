@@ -9,7 +9,7 @@
         android:usesPermissionFlags="neverForLocation" />
 
     <!-- Apps that connect to a G7 / ONE+ themselves (G7CompetingApps.KNOWN). Declared so the
-         start screen can warn when one is installed: from Android 11 other packages are hidden. -->
+         start wizard can warn when one is installed: from Android 11 other packages are hidden. -->
     <queries>
         <package android:name="com.dexcom.g7" />
         <package android:name="com.dexcom.dexcomone" />

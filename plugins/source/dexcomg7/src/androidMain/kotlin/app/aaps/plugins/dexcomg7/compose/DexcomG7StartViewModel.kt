@@ -389,7 +389,6 @@ class DexcomG7StartViewModel(
             store.saveIdentity(sensor)
             store.saveLastMac(target.address)
             target.name?.let { store.saveLastDeviceName(it) }
-            // After saveIdentity, which drops the stored start when the serial shows another sensor.
             plugin.onSensorSessionStarted(target.address, previous)
             plugin.syncDriverFromPrefs()
             host.productionDriver()
