@@ -650,7 +650,7 @@ class DexcomG7Plugin @Inject constructor(
         refreshAlerts()
     }
 
-    /** One sensor start check at a time: a reading arrives every 5 minutes, two must not both write. */
+    /** One writer of the sensor change at a time: each looks first whether there is one, so two at once wrote two. */
     private val reportedStartGate = Mutex()
 
     /**
@@ -921,7 +921,7 @@ class DexcomG7Plugin @Inject constructor(
      * here, so this plugin does not read it.
      */
     private fun logSensorChange(startMs: Long) {
-        ioScope()?.launch { writeSensorChangeIfNoneNear(startMs) }
+        ioScope()?.launch { reportedStartGate.withLock { writeSensorChangeIfNoneNear(startMs) } }
     }
 
     /**
@@ -1733,7 +1733,7 @@ class DexcomG7Plugin @Inject constructor(
         // The sensor age limits follow it on every phone. Written only when it changes: it syncs out.
         val lifetimeHours = sensorLifetimeHours
         if (lifetimeHours > 0 && preferences.get(IntNonKey.SensorLifetimeHours) != lifetimeHours) preferences.put(IntNonKey.SensorLifetimeHours, lifetimeHours)
-        if (startMs > 0L) ioScope()?.launch { healMissingSensorChange(startMs) }
+        if (startMs > 0L) ioScope()?.launch { reportedStartGate.withLock { healMissingSensorChange() } }
     }
 
     /**
@@ -1748,9 +1748,13 @@ class DexcomG7Plugin @Inject constructor(
      *
      * A fix-up, not a choice, so there is no setting for it. An occupied timestamp is stepped by
      * [DexcomG7SensorStartCorrection.freeTimestamp].
+     *
+     * Call it under [reportedStartGate], and the start is read here: while it waited for the gate, the sensor can have
+     * reported its own start, and the event for it was written then.
      */
-    private suspend fun healMissingSensorChange(startMs: Long) {
-        if (healedSensorChangeStartMs == startMs) return
+    private suspend fun healMissingSensorChange() {
+        val startMs = sensorStore.loadSessionStart()
+        if (startMs <= 0L || healedSensorChangeStartMs == startMs) return
         val last = persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)?.timestamp
         // A valid event at or after this session's start means the age is already right.
         if (last != null && last >= startMs - SENSOR_CHANGE_MATCH_TOLERANCE_MS) {

@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
+import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
 import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
@@ -35,6 +36,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The sensor start and its SENSOR_CHANGE, with no settings: the event is written once, when the
@@ -144,6 +148,35 @@ class DexcomG7SensorAgeRepairTest : TestBase() {
         verify(persistenceLayer, never()).insertCgmSourceData(any(), any(), any(), eq(auto))
         verify(persistenceLayer, never()).invalidateTherapyEvent(any(), any(), any(), anyOrNull(), any())
         assertThat(prefs.getLong(KEY_SESSION_START, 0L)).isEqualTo(reported)
+    }
+
+    /** Found by the scenario tests on 2026-12-15: the repair ran while the event was being written, found none, and wrote a second one. */
+    @Test
+    fun `a reading stored while the sensor change is written does not add a second one`() = runTest {
+        val reported = System.currentTimeMillis() - 70 * HOUR_MS
+        val written = CopyOnWriteArrayList<Long>()
+        val writing = CountDownLatch(1)
+        val mayEnd = CountDownLatch(1)
+        whenever(persistenceLayer.insertCgmSourceData(any(), any(), any(), anyOrNull())).thenAnswer { invocation ->
+            val result = PersistenceLayer.TransactionResult<GV>()
+            (invocation.arguments[3] as Long?)?.let { stamp ->
+                written += stamp
+                writing.countDown()
+                mayEnd.await(5, TimeUnit.SECONDS)
+                result.sensorInsertionsInserted.add(sensorChange(stamp))
+            }
+            result
+        }
+        plugin.onSensorSessionStarted(MAC, previousMac = null)
+        plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY, sensorStartEpochMs = reported))
+        assertThat(writing.await(5, TimeUnit.SECONDS)).isTrue()
+
+        ingest(G7GlucoseSample(mgdl = 120.0, timestampMs = System.currentTimeMillis(), sequence = 5L))
+        Thread.sleep(500)
+        mayEnd.countDown()
+        Thread.sleep(500)
+
+        assertThat(written).containsExactly(reported)
     }
 
     @Test
