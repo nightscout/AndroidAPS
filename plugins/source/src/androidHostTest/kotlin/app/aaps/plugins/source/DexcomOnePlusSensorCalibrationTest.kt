@@ -63,7 +63,7 @@ class DexcomOnePlusSensorCalibrationTest : TestBase() {
         whenever(rh.gs(any<TextRef>())).thenReturn("not sent")
         plugin = DexcomOnePlusPlugin(
             rh, aapsLogger, preferences, config, notificationManager, DexcomOnePlusAndroidHost(context) { error("the log is not read here") }, persistenceLayer,
-            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>(),
+            activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>(),
         )
     }
 

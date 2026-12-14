@@ -40,7 +40,7 @@ class DexcomOnePlusPluginVisibilityTest : TestBase() {
     fun setup() {
         plugin = DexcomOnePlusPlugin(
             rh, aapsLogger, preferences, config, notificationManager, DexcomOnePlusAndroidHost(context) { error("the log is not read here") }, persistenceLayer,
-            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>()
+            activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>()
         )
     }
 

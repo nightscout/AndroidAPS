@@ -1620,7 +1620,7 @@ class OnePlusBleSessionSkeleton(
 
             // One state per whole minute (and immediately when the stale-MAC suspicion appears):
             // enough for the UI / ongoing notification to show progress, rare enough not to churn
-            // the notification or the warm-up basal guard every 8 s.
+            // the notification every 8 s.
             if (silenceMinutes != lastEmittedMinute || staleMacReportedThisSilence != lastEmittedStale) {
                 lastEmittedMinute = silenceMinutes
                 lastEmittedStale = staleMacReportedThisSilence

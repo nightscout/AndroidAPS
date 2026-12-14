@@ -84,7 +84,7 @@ class DexcomOnePlusPromotionOrderTest : TestBase() {
             .thenReturn(PersistenceLayer.TransactionResult())
         plugin = DexcomOnePlusPlugin(
             rh, logger, preferences, config, notificationManager, DexcomOnePlusAndroidHost(context) { error("the log is not read here") }, persistenceLayer,
-            mock<DexcomOnePlusWarmupBasalGuard>(), activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>(),
+            activePlugin, rxBus, mock<DexcomOnePlusAlertRaiser>(),
         )
         plugin.promotionAlerter = { alerts += it }
     }
