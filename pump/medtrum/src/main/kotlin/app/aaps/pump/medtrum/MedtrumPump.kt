@@ -67,6 +67,10 @@ class MedtrumPump(
 
         // The patch gives rates in steps of 0.05 U/h. Less than half a step is the same rate.
         private const val RATE_TOLERANCE = 0.01
+
+        // The longest time a new connect waits for the end of a disconnect. Android usually closes the link
+        // in less than 1 s. The limit is for a link that never reports its end: the connect then goes on.
+        private const val DISCONNECT_WAIT_MS = 5000L
     }
 
     // Connection state flow
@@ -77,6 +81,25 @@ class MedtrumPump(
         set(value) {
             _connectionState.value = value
         }
+
+    // The time when the last disconnect started
+    private var disconnectStartTime = 0L
+
+    /** Sets the state to DISCONNECTING and keeps the time, for [disconnectInProgress]. */
+    fun startDisconnect() {
+        disconnectStartTime = dateUtil.now()
+        connectionState = ConnectionState.DISCONNECTING
+    }
+
+    /**
+     * True when a disconnect started less than 5 s ago and the link did not report its end yet.
+     *
+     * A connect must then wait. The end of the old link comes later and sets the state to DISCONNECTED and
+     * IDLE: if a new connect already started, it loses the track of it. Also Android can give back the old
+     * link that is still open, and the setup of the connection on it does not complete.
+     */
+    fun disconnectInProgress(): Boolean =
+        connectionState == ConnectionState.DISCONNECTING && dateUtil.now() - disconnectStartTime < DISCONNECT_WAIT_MS
 
     // Pump state flow
     private val _pumpState = MutableStateFlow(MedtrumPumpState.NONE)

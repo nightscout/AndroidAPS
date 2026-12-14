@@ -227,6 +227,10 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                 if (isConnected) {
                     aapsLogger.debug(LTag.PUMP, "connect: already connected")
                     true
+                } else if (medtrumPump.disconnectInProgress()) {
+                    // The queue calls connect again 1 s later, after the end of the old link
+                    aapsLogger.debug(LTag.PUMP, "connect: the old link is still closing, connect later")
+                    false
                 } else {
                     aapsLogger.debug(LTag.PUMP, "connect: not connected, resetting state and trying to connect")
                     toState(IdleState())
@@ -278,7 +282,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
     }
 
     fun disconnect(from: String) {
-        medtrumPump.connectionState = ConnectionState.DISCONNECTING
+        medtrumPump.startDisconnect()
         bleTransport.disconnect(from)
     }
 

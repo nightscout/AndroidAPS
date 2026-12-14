@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.objects.extensions.pureProfileFromJson
 import app.aaps.core.objects.profile.ProfileSealed
+import app.aaps.pump.medtrum.code.ConnectionState
 import app.aaps.pump.medtrum.comm.enums.BasalType
 import app.aaps.pump.medtrum.comm.enums.ModelType
 import com.google.common.truth.Truth.assertThat
@@ -333,6 +334,41 @@ class MedtrumPumpTest : MedtrumTestBase() {
         medtrumPump.bolusAmountDelivered = 0.0
 
         assertThat(medtrumPump.stoppedBolusGaveNothing()).isFalse()
+    }
+
+    // The queue closes the link and a new command comes some ms later. The case these pin: the connect
+    // started at once, and the late end of the old link then set the new connect back to idle.
+
+    @Test fun aConnectWaitsWhileTheOldLinkIsClosing() {
+        whenever(dateUtil.now()).thenReturn(now)
+        medtrumPump.startDisconnect()
+
+        whenever(dateUtil.now()).thenReturn(now + 100)
+        assertThat(medtrumPump.connectionState).isEqualTo(ConnectionState.DISCONNECTING)
+        assertThat(medtrumPump.disconnectInProgress()).isTrue()
+    }
+
+    @Test fun aConnectGoesOnWhenTheOldLinkIsClosed() {
+        whenever(dateUtil.now()).thenReturn(now)
+        medtrumPump.startDisconnect()
+        medtrumPump.connectionState = ConnectionState.DISCONNECTED // the end of the old link
+
+        whenever(dateUtil.now()).thenReturn(now + 100)
+        assertThat(medtrumPump.disconnectInProgress()).isFalse()
+    }
+
+    @Test fun aConnectGoesOnWhenTheEndOfTheOldLinkNeverCame() {
+        whenever(dateUtil.now()).thenReturn(now)
+        medtrumPump.startDisconnect()
+
+        whenever(dateUtil.now()).thenReturn(now + T.secs(5).msecs())
+        assertThat(medtrumPump.disconnectInProgress()).isFalse()
+    }
+
+    @Test fun withNoDisconnectAConnectDoesNotWait() {
+        medtrumPump.connectionState = ConnectionState.DISCONNECTED
+
+        assertThat(medtrumPump.disconnectInProgress()).isFalse()
     }
 
     // At local midnight the patch ends its running basal record and starts a new one, with the same
