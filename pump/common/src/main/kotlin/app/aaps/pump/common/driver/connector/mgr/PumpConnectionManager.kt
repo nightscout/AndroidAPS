@@ -149,9 +149,8 @@ abstract class PumpConnectionManager constructor(
         //checkAdditionalResponseData(PumpCommandType.SetBasalProfile, responseData)
 
         if (responseData.isSuccess) {
-            
-        }
 
+        }
 
         return responseData
     }

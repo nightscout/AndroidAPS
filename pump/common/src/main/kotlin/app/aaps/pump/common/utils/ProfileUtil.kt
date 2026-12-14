@@ -97,7 +97,7 @@ object ProfileUtil {
 
         val stringBuilder = StringBuilder()
         for (value in data) {
-            stringBuilder.append(String.format("%.3f", value))
+            stringBuilder.append(String.format(Locale.ENGLISH, "%.3f", value))
             stringBuilder.append(" ")
         }
         return stringBuilder.trim().toString()
