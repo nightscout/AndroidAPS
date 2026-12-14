@@ -52,7 +52,7 @@ internal class O5PodActivationTest {
 
     private val sut = O5PodActivation(
         bleManager, podStateManager, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(),
-        { enactResult }, mock<AAPSLogger>()
+        { enactResult }, mock<AAPSLogger>(), TestO5Clock()
     )
 
     @Test
@@ -143,7 +143,7 @@ internal class O5PodActivationTest {
             it.activationProgress = ActivationProgress.PHASE_1_COMPLETED
         }
         val activation = O5PodActivation(
-            bleManager, state, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(), { enactResult }, mock<AAPSLogger>()
+            bleManager, state, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(), { enactResult }, mock<AAPSLogger>(), TestO5Clock()
         )
         whenever(bleManager.sendCommand(any(), any())).thenAnswer {
             if (it.getArgument<Command>(0) is ProgramBasalCommand) Observable.empty<PodEvent>()

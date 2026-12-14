@@ -200,7 +200,7 @@ class O5PumpPlugin @Inject constructor(
     private val config: Config,
     private val o5HistoryDatabase: O5HistoryDatabase,
     private val omnipodAlerts: OmnipodAlerts,
-    private val bolusClock: O5BolusClock
+    private val clock: O5Clock
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -223,7 +223,7 @@ class O5PumpPlugin @Inject constructor(
 ), Pump, OwnDatabasePlugin, PluginConstraints {
 
     private val podActivation = O5PodActivation(
-        bleManager, podStateManager, preferences, rh, history, pumpSync, notificationManager, pumpEnactResultProvider, aapsLogger
+        bleManager, podStateManager, preferences, rh, history, pumpSync, notificationManager, pumpEnactResultProvider, aapsLogger, clock
     )
 
     @Volatile private var bolusCanceled = false
@@ -231,7 +231,6 @@ class O5PumpPlugin @Inject constructor(
     @Volatile private var stopConnecting: CountDownLatch? = null
     private val doseMutex = Mutex()
     private val timeChangeHandler = OmnipodTimeChange()
-
 
     private var statusChecker: Runnable
     private var housekeepingChecker: Runnable
@@ -1388,7 +1387,7 @@ class O5PumpPlugin @Inject constructor(
                     .doOnNext { rememberBolusAcceptance(startedAt, it) }
                     .filter { it.isCommandSent() }
                     .doOnNext {
-                        commandSentAt = bolusClock.markNow()
+                        commandSentAt = clock.markNow()
                         commandMayHaveBeenSent = true
                         markBolusRecordExpected(startedAt)
                     }
@@ -1531,7 +1530,7 @@ class O5PumpPlugin @Inject constructor(
 
             val remainingMs = confirmationTimeMs - elapsedMs
             if (remainingMs <= 0L) break
-            bolusClock.sleep(minOf(1000L, remainingMs))
+            clock.sleep(minOf(1000L, remainingMs))
         }
 
         repeat(BOLUS_RETRIES) {
@@ -1553,14 +1552,14 @@ class O5PumpPlugin @Inject constructor(
                         return@defer Single.just(BolusCompletion(deliveredPulses * PodConstants.POD_PULSE_BOLUS_UNITS))
                     }
                 }
-                bolusClock.sleep(BOLUS_RETRY_INTERVAL_MS)
+                clock.sleep(BOLUS_RETRY_INTERVAL_MS)
                 return@repeat
             }
             val bolusActive = podStateManager.deliveryStatus?.bolusDeliveringActive() == true
             if (bolusActive) {
                 val remainingPulses = podStateManager.bolusPulsesRemaining
                 if (remainingPulses == null) {
-                    bolusClock.sleep(BOLUS_RETRY_INTERVAL_MS)
+                    clock.sleep(BOLUS_RETRY_INTERVAL_MS)
                     return@repeat
                 }
                 val remainingUnits = remainingPulses.toInt() * PodConstants.POD_PULSE_BOLUS_UNITS
@@ -1569,7 +1568,7 @@ class O5PumpPlugin @Inject constructor(
                 bolusProgressData.updateProgress(percent.toInt().coerceIn(0, 99))
                 val sleepSeconds = if (bolusCanceled) BOLUS_RETRY_INTERVAL_MS / 1000
                 else ceil(remainingUnits / PodConstants.POD_PULSE_BOLUS_UNITS).toLong() * 2 + 3
-                bolusClock.sleep(sleepSeconds * 1000)
+                clock.sleep(sleepSeconds * 1000)
             } else {
                 val deliveredPulses = podStateManager.pendingDoseCommand?.deliveredBolusPulses(
                     podStateManager.sequenceNumberOfLastProgrammingCommand,
@@ -2359,7 +2358,7 @@ class O5PumpPlugin @Inject constructor(
                 .doOnNext { rememberBolusAcceptance(startedAt, it) }
                 .filter { it.isCommandSent() }
                 .doOnNext {
-                    commandSentAt = bolusClock.markNow()
+                    commandSentAt = clock.markNow()
                     commandMayHaveBeenSent = true
                     markBolusRecordExpected(startedAt)
                 }

@@ -119,7 +119,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     private lateinit var state: O5PodStateManager
     private lateinit var plugin: O5PumpPlugin
     private val alerts = RecordingAlerts()
-    private val bolusClock = TestO5BolusClock()
+    private val bolusClock = TestO5Clock()
 
     @BeforeEach
     fun setup() {

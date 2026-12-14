@@ -62,7 +62,8 @@ internal class O5PodActivation(
     private val pumpSync: PumpSync,
     private val notificationManager: NotificationManager,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
-    private val aapsLogger: AAPSLogger
+    private val aapsLogger: AAPSLogger,
+    private val clock: O5Clock
 ) {
 
     private fun requirePodId(): Int =
@@ -177,7 +178,7 @@ internal class O5PodActivation(
             if (podStateManager.activationProgress == ActivationProgress.PRIMING) {
                 val pulses = podStateManager.firstPrimeBolusVolume ?: 0
                 val pulseRateEighthSeconds = podStateManager.primePulseRate ?: 8
-                Thread.sleep(pulses.toLong() * pulseRateEighthSeconds.toLong() * 1000 / 8)
+                clock.sleep(pulses.toLong() * pulseRateEighthSeconds.toLong() * 1000 / 8)
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PRIME_COMPLETED)) {
@@ -266,7 +267,7 @@ internal class O5PodActivation(
             if (podStateManager.activationProgress == ActivationProgress.INSERTING_CANNULA) {
                 val pulses = podStateManager.secondPrimeBolusVolume ?: 0
                 val pulseRateEighthSeconds = podStateManager.primePulseRate ?: 8
-                Thread.sleep(pulses.toLong() * pulseRateEighthSeconds.toLong() * 1000 / 8)
+                clock.sleep(pulses.toLong() * pulseRateEighthSeconds.toLong() * 1000 / 8)
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.CANNULA_INSERTED)) {
