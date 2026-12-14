@@ -86,8 +86,9 @@ class DexcomG7UiTest {
         ActivityScenario.launch(ComposeMainActivity::class.java).use {
             screen.waitForOverview()
             screen.openVia("Expand", expect = "Pre-soak sensor")
-            screen.waitForExactOrThrow("Warming up", ScreenDriver.COMMAND_TIMEOUT)
-            screen.waitForExactOrThrow("Readings: 0")
+            // The state and the count are a line under the name, which is below the bottom bar on a small screen.
+            swipeTo("Readings: 0")
+            screen.waitForExactOrThrow("Warming up")
         }
         // The readings of the pre-soak never go to the loop, and its start is no sensor change.
         assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
@@ -107,13 +108,13 @@ class DexcomG7UiTest {
         }
     }
 
-    /** Down the list in small steps. On the CI emulators' small screen [ScreenDriver] turns back before the last sensor. */
-    private fun swipeTo(name: String) {
+    /** Down the screen in small steps. On the CI emulators' small screen [ScreenDriver] turns back before the last sensor. */
+    private fun swipeTo(text: String) {
         repeat(SWIPES) {
-            if (screen.waitForExact(name, SWIPE_WAIT_MS)) return
+            if (screen.waitForExact(text, SWIPE_WAIT_MS)) return
             device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 4 / 10, SWIPE_STEPS)
         }
-        error("$name is not in the list")
+        error("$text is not on the screen")
     }
 
     private fun lastReadingAgeMs(): Long =

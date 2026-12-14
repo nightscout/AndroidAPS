@@ -11,13 +11,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.ActiveSceneState
@@ -101,130 +106,140 @@ fun OverviewScreenStacked(
     // in a short window everything scrolls together. Measured outside the padding, so showing and hiding
     // the top bar does not switch it. Above them the version has its own line, so it is not drawn over BG.
     // With the compact header (a large font) everything scrolls too: that header is tall, and pinned it
-    // left the graphs only a strip.
+    // left the graphs only a strip. The same while the status card is open and does not fit: pinned, its last
+    // rows were under the bottom bar, and nothing scrolled to them.
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val layout = headerLayout(maxWidth, insulinNow, tempTargetText, sensitivityUiState)
         val compact = layout == HeaderLayout.UNDER_BG
         // The pinned part grows with the font, the window does not
-        val pinned = !compact && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val scrollState = rememberScrollState()
-        ScrollToTopOnStart(scrollState, enabled = !pinned)
-        val graphs: @Composable () -> Unit = {
-            GraphsSection(
-                graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.spokenText(),
-                overlaidBarsHeight = overlaidBarsHeight
-            )
-        }
+        val fontScale = LocalDensity.current.fontScale
+        // Kept until the card is closed or the window changes. The top bar hides while the overview scrolls: without
+        // this the room it leaves could pin the card again under the finger.
+        var openCardTooTall by remember(statusExpanded, maxWidth, maxHeight, fontScale) { mutableStateOf(false) }
+        val pinned = !compact && !openCardTooTall && maxHeight >= PINNED_LAYOUT_MIN_HEIGHT * fontScale.coerceAtLeast(1f)
+        // New on each change, so the whole overview starts at its top
+        val wholeScroll = key(pinned) { rememberScrollState() }
+        val graphsScroll = rememberScrollState()
+        ScrollToTopOnStart(wholeScroll, enabled = !pinned)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .then(if (pinned) Modifier else Modifier.verticalScroll(scrollState))
+                .then(if (pinned) Modifier else Modifier.verticalScroll(wholeScroll))
         ) {
-            // The version above the content, in its own line, so it is not drawn over BG
-            Box(modifier = Modifier.fillMaxWidth()) {
-                VersionOverlay(modifier = Modifier.align(Alignment.CenterEnd))
-            }
-            ActiveSceneBanner(
-                activeState = activeSceneState,
-                expired = sceneExpired,
-                chainTargetName = activeSceneChainTargetName,
-                onEndClick = onEndScene,
-            onClick = onOpenScenes,
-                onDismiss = onDismissScene,
-                endEnabled = endSceneEnabled,
-                formatDuration = formatDuration
-            )
-            eatReminderBanner()
-            // Right under the version line: the pill, then BG, the first thing looked at
-            OverviewHeader(
-                layout = layout,
-                runningMode = runningMode,
-                runningModeText = runningModeText,
-                runningModeRemaining = runningModeRemaining,
-                runningModeSceneManaged = runningModeSceneManaged,
-                smbState = smbState,
-                profileName = profileName,
-                isProfileModified = isProfileModified,
-                profileProgress = profileProgress,
-                sceneRunning = sceneRunning,
-                tempTargetText = tempTargetText,
-                tempTargetState = tempTargetState,
-                tempTargetProgress = tempTargetProgress,
-                tempTargetReason = tempTargetReason,
-                onOpenScenes = onOpenScenes,
-                insulinNow = insulinNow,
-                iobUiState = iobUiState,
-                cobUiState = cobUiState,
-                sensitivityUiState = sensitivityUiState,
-                onNavigate = onNavigate,
-                onTbrChipClick = onTbrChipClick,
-                onIobChipClick = onIobChipClick,
-                commandsAllowed = commandsAllowed,
-                updateProgress = updateProgressOf(calcProgress),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 8.dp),
-                horizontalPadding = 8.dp,
-                compactTopBar = compactTopBar,
-                bg = {
-                    BgInfoSection(
-                        bgInfo = bgInfoState.bgInfo,
-                        timeAgoText = bgInfoState.timeAgoText,
-                        updateProgress = updateProgressOf(calcProgress),
-                        ringArc = bgRingArc(runningMode)
+            // Only while the card is open. With the card closed this part keeps its place and size in every case
+            Column(modifier = if (pinned && statusExpanded) Modifier.atFullHeight(onTooTall = { openCardTooTall = true }) else Modifier) {
+                // The version above the content, in its own line, so it is not drawn over BG
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    VersionOverlay(modifier = Modifier.align(Alignment.CenterEnd))
+                }
+                ActiveSceneBanner(
+                    activeState = activeSceneState,
+                    expired = sceneExpired,
+                    chainTargetName = activeSceneChainTargetName,
+                    onEndClick = onEndScene,
+                    onClick = onOpenScenes,
+                    onDismiss = onDismissScene,
+                    endEnabled = endSceneEnabled,
+                    formatDuration = formatDuration
+                )
+                eatReminderBanner()
+                // Right under the version line: the pill, then BG, the first thing looked at
+                OverviewHeader(
+                    layout = layout,
+                    runningMode = runningMode,
+                    runningModeText = runningModeText,
+                    runningModeRemaining = runningModeRemaining,
+                    runningModeSceneManaged = runningModeSceneManaged,
+                    smbState = smbState,
+                    profileName = profileName,
+                    isProfileModified = isProfileModified,
+                    profileProgress = profileProgress,
+                    sceneRunning = sceneRunning,
+                    tempTargetText = tempTargetText,
+                    tempTargetState = tempTargetState,
+                    tempTargetProgress = tempTargetProgress,
+                    tempTargetReason = tempTargetReason,
+                    onOpenScenes = onOpenScenes,
+                    insulinNow = insulinNow,
+                    iobUiState = iobUiState,
+                    cobUiState = cobUiState,
+                    sensitivityUiState = sensitivityUiState,
+                    onNavigate = onNavigate,
+                    onTbrChipClick = onTbrChipClick,
+                    onIobChipClick = onIobChipClick,
+                    commandsAllowed = commandsAllowed,
+                    updateProgress = updateProgressOf(calcProgress),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, bottom = 8.dp),
+                    horizontalPadding = 8.dp,
+                    compactTopBar = compactTopBar,
+                    bg = {
+                        BgInfoSection(
+                            bgInfo = bgInfoState.bgInfo,
+                            timeAgoText = bgInfoState.timeAgoText,
+                            updateProgress = updateProgressOf(calcProgress),
+                            ringArc = bgRingArc(runningMode)
+                        )
+                    }
+                )
+
+                // On a client, the client status card comes before the status lights
+                if (config.AAPSCLIENT) {
+                    val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
+                    val flavorTint = when {
+                        config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
+                        config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
+                        else               -> AapsTheme.generalColors.flavorClient1Tint
+                    }
+                    AapsClientStatusCard(
+                        statusData = nsClientStatus,
+                        flavorTint = flavorTint
                     )
                 }
-            )
 
-            // On a client, the client status card comes before the status lights
-            if (config.AAPSCLIENT) {
-                val nsClientStatus by graphViewModel.nsClientStatusFlow.collectAsStateWithLifecycle()
-                val flavorTint = when {
-                    config.AAPSCLIENT3 -> AapsTheme.generalColors.flavorClient3Tint
-                    config.AAPSCLIENT2 -> AapsTheme.generalColors.flavorClient2Tint
-                    else               -> AapsTheme.generalColors.flavorClient1Tint
-                }
-                AapsClientStatusCard(
-                    statusData = nsClientStatus,
-                    flavorTint = flavorTint
+                OverviewStatusSection(
+                    sensorStatus = statusState.sensorStatus,
+                    insulinStatus = statusState.insulinStatus,
+                    cannulaStatus = statusState.cannulaStatus,
+                    batteryStatus = statusState.batteryStatus,
+                    warmUpStatus = statusState.warmUpStatus,
+                    secondSensorStatus = statusState.secondSensorStatus,
+                    canPromoteSecondSensor = statusState.canPromoteSecondSensor,
+                    onPromoteSecondSensor = { statusViewModel.promoteSecondSensor() },
+                    promotionMessage = statusState.promotionMessage,
+                    onDismissPromotionMessage = { statusViewModel.clearPromotionMessage() },
+                    showFill = statusState.showFill,
+                    showPumpBatteryChange = statusState.showPumpBatteryChange,
+                    commandsAllowed = commandsAllowed,
+                    onNavigate = onNavigate,
+                    statusLightsDef = statusLightsDef,
+                    expanded = statusExpanded,
+                    onExpandedChange = { statusExpanded = it }
                 )
             }
 
-            OverviewStatusSection(
-                sensorStatus = statusState.sensorStatus,
-                insulinStatus = statusState.insulinStatus,
-                cannulaStatus = statusState.cannulaStatus,
-                batteryStatus = statusState.batteryStatus,
-                warmUpStatus = statusState.warmUpStatus,
-                secondSensorStatus = statusState.secondSensorStatus,
-                canPromoteSecondSensor = statusState.canPromoteSecondSensor,
-                onPromoteSecondSensor = { statusViewModel.promoteSecondSensor() },
-                promotionMessage = statusState.promotionMessage,
-                onDismissPromotionMessage = { statusViewModel.clearPromotionMessage() },
-                showFill = statusState.showFill,
-                showPumpBatteryChange = statusState.showPumpBatteryChange,
-                commandsAllowed = commandsAllowed,
-                onNavigate = onNavigate,
-                statusLightsDef = statusLightsDef,
-                expanded = statusExpanded,
-                onExpandedChange = { statusExpanded = it }
-            )
-
-            if (pinned) {
-                // Only the graphs scroll
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                ) {
-                    graphs()
-                }
-            } else {
-                graphs()
+            // Pinned, only the graphs scroll. One call for both cases: in two places the graphs were built again when the
+            // card opened, and forgot their zoom and the time they were scrolled to.
+            Column(modifier = if (pinned) Modifier.weight(1f).verticalScroll(graphsScroll) else Modifier) {
+                GraphsSection(
+                    graphViewModel = graphViewModel, isSimpleMode = isSimpleMode, iobText = iobUiState.text, cobText = cobUiState.spokenText(),
+                    overlaidBarsHeight = overlaidBarsHeight
+                )
             }
         }
     }
+}
+
+/**
+ * Lays the content out at the height it wants, also where the parent has less, and calls [onTooTall] then. A column gives
+ * its last child only the room that is left, so without this nobody can see that something is cut.
+ */
+private fun Modifier.atFullHeight(onTooTall: () -> Unit): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
+    if (placeable.height > constraints.maxHeight) onTooTall()
+    layout(placeable.width, constraints.constrainHeight(placeable.height)) { placeable.place(0, 0) }
 }
 
 /**
