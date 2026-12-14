@@ -22,9 +22,9 @@ import jamorham.keks.crypto.KeksSecurityException
  * - Success only when Ob1 would enter GET_DATA (`aNext` length==1)
  *
  * Juggluco recovery (ChallengeReply): if AuthStatus `authenticated != 1`, wipe persisted key
- * ([AuthResult.invalidateSharedKey]) and clear the in-memory [jamorham.keks.Context.savedKey] and
- * the singleton, so the next attempt runs full J-PAKE. Soft recovery: do **not** [G7GattClient.removeBond] on the
- * first short-auth reject (preload path) — forced unbond correlated with ADV blackout on Samsung.
+ * ([AuthResult.invalidateSharedKey]), so the next attempt runs full J-PAKE. Soft recovery: do **not**
+ * [G7GattClient.removeBond] on the first short-auth reject (preload path) — forced unbond correlated with ADV
+ * blackout on Samsung.
  * Unbond only after a full J-PAKE AuthStatus reject while still OS-bonded, or on bond=3.
  *
  * ## Shared code
@@ -62,12 +62,10 @@ class G7SessionAuthKeks(
         if (!gatt.isConnected()) {
             return AuthResult(ok = false, message = "G7_AUTH: GATT not connected")
         }
-        // Drop singleton KEKS state left by a prior ChallengeReply / getPersistence —
-        // otherwise RoundStart still sees context.savedKey and short-auths (auth=2) even when
-        // AAPS preload=false (seen on Samsung after reconnect).
-        forceFreshKeksInstance(pairingCode)
-        val plugin = Plugin.getInstance(pairingCode)
-        plugin.context.reset()
+        // Its own object for every login, not `Plugin.getInstance`: that one is shared by all logins with the same
+        // code, so a second sensor with this code would wipe this login half way. A new object also has no key and no
+        // round of an earlier login, which RoundStart would take for a saved key (auth=2, seen on Samsung).
+        val plugin = Plugin(pairingCode)
         plugin.authSlotOverride = displaySlot.authSlotOverride
         installPairingCerts(plugin)
 
@@ -82,7 +80,7 @@ class G7SessionAuthKeks(
         } else {
             G7Log.i(
                 "${G7LogMarkers.SESSION}: KEKS full J-PAKE path " +
-                    "(no preload, in-memory key cleared) bonded=${gatt.isBonded()}",
+                    "(no preload) bonded=${gatt.isBonded()}",
             )
         }
 
@@ -93,44 +91,35 @@ class G7SessionAuthKeks(
         )
 
         // Ob1: first doNext after Auth CCCD setup (connect already enabled CCCDs).
-        emitANext(plugin)?.let { return finalizeAuthResult(it, plugin) }
+        emitANext(plugin)?.let { return it }
 
         var sawSharedKey = false
         repeat(maxSteps) { step ->
             if (!gatt.isConnected()) {
-                return finalizeAuthResult(
-                    AuthResult(ok = false, message = "G7_AUTH: GATT disconnected"),
-                    plugin,
-                )
+                return AuthResult(ok = false, message = "G7_AUTH: GATT disconnected")
             }
 
             val notify = gatt.awaitKeksNotify(stepTimeoutMs)
-                ?: return finalizeAuthResult(
-                    AuthResult(ok = false, message = "G7_AUTH: notify timeout step=$step"),
-                    plugin,
-                )
+                ?: return AuthResult(ok = false, message = "G7_AUTH: notify timeout step=$step")
 
             if (plugin.bondNow(notify.payload)) {
                 val bondOk = requestAndroidBond()
                 if (!bondOk) {
-                    return finalizeAuthResult(
-                        AuthResult(
-                            ok = false,
-                            message = "G7_AUTH: Android bond required / timed out — accept pairing prompt",
-                        ),
-                        plugin,
+                    return AuthResult(
+                        ok = false,
+                        message = "G7_AUTH: Android bond required / timed out — accept pairing prompt",
                     )
                 }
                 // TIME_EXTENDED is the bond trigger and leaves libkeks in GET_DATA. It is not a
                 // response consumed by receivedResponse(GET_DATA), so advance immediately instead
                 // of waiting for a notification the transmitter will never send.
-                emitANext(plugin)?.let { return finalizeAuthResult(it, plugin) }
+                emitANext(plugin)?.let { return it }
                 return@repeat
             }
 
             if (notify.source == G7KeksNotifySource.AUTHENTICATION) {
                 evaluateAuthStatus(notify.payload, usedShortAuthPreload)?.let {
-                    return finalizeAuthResult(it, plugin)
+                    return it
                 }
             }
 
@@ -143,31 +132,25 @@ class G7SessionAuthKeks(
                 // libkeks throws this only for "Mismatch": the sensor's answer to our challenge does
                 // not match our key, so the code (or the saved key) is not this sensor's. That is a
                 // refusal for the lockout count.
-                return finalizeAuthResult(
-                    AuthResult(
-                        ok = false,
-                        message = "G7_AUTH: ${se.message}",
-                        refusedBySensor = true,
-                        refusedSavedKey = usedShortAuthPreload,
-                    ),
-                    plugin,
+                return AuthResult(
+                    ok = false,
+                    message = "G7_AUTH: ${se.message}",
+                    refusedBySensor = true,
+                    refusedSavedKey = usedShortAuthPreload,
                 )
             } catch (ipe: KeksInvalidParameterException) {
                 // "Missing QR code": the sensor accepted our code, has no bond with this phone, and the
                 // certificate parts are not there.
                 val certsMissing = ipe.message?.contains("Missing QR", ignoreCase = true) == true
-                return finalizeAuthResult(
-                    AuthResult(
-                        ok = false,
-                        message = if (certsMissing) {
-                            "${G7PairingCerts.MESSAGE_MISSING}: the sensor asks for the pairing certificates and the app has none"
-                        } else {
-                            "G7_AUTH: ${ipe.message}"
-                        },
-                        invalidateSharedKey = certsMissing,
-                        certsMissing = certsMissing,
-                    ),
-                    plugin,
+                return AuthResult(
+                    ok = false,
+                    message = if (certsMissing) {
+                        "${G7PairingCerts.MESSAGE_MISSING}: the sensor asks for the pairing certificates and the app has none"
+                    } else {
+                        "G7_AUTH: ${ipe.message}"
+                    },
+                    invalidateSharedKey = certsMissing,
+                    certsMissing = certsMissing,
                 )
             } catch (aioobe: KeksArrayIndexOutOfBoundsException) {
                 // libkeks `Calc.challenger` copies 16 bytes from offset 2 with no length check, so a
@@ -175,32 +158,23 @@ class G7SessionAuthKeks(
                 // field log of 2026-08-25 hit this with a 3-byte AuthStatus arriving mid-handshake.
                 // Upstream is vendored third party and stays untouched: the wrapper turns it into an
                 // auth failure so the session retry machinery takes over.
-                return finalizeAuthResult(
-                    AuthResult(
-                        ok = false,
-                        message = "G7_AUTH: KEKS short packet ${aioobe.message} (out-of-step handshake)",
-                    ),
-                    plugin,
+                return AuthResult(
+                    ok = false,
+                    message = "G7_AUTH: KEKS short packet ${aioobe.message} (out-of-step handshake)",
                 )
             } catch (ise: IllegalStateException) {
                 // "Invalid result" from validateZeroKnowledgeProof: the round-1 packet did not
                 // decode to a point on the curve. BouncyCastle raised this on Android and the
                 // shared `KeksP256.multiply` keeps the same check and the same message. Same root
                 // cause as above — bytes from another handshake — and same treatment.
-                return finalizeAuthResult(
-                    AuthResult(
-                        ok = false,
-                        message = "G7_AUTH: KEKS proof rejected ${ise.message} (out-of-step handshake)",
-                    ),
-                    plugin,
+                return AuthResult(
+                    ok = false,
+                    message = "G7_AUTH: KEKS proof rejected ${ise.message} (out-of-step handshake)",
                 )
             } catch (npe: NullPointerException) {
-                return finalizeAuthResult(
-                    AuthResult(
-                        ok = false,
-                        message = "G7_AUTH: KEKS NPE ${npe.message} (incomplete round state)",
-                    ),
-                    plugin,
+                return AuthResult(
+                    ok = false,
+                    message = "G7_AUTH: KEKS NPE ${npe.message} (incomplete round state)",
                 )
             }
 
@@ -209,7 +183,7 @@ class G7SessionAuthKeks(
                     "${G7LogMarkers.SESSION}: KEKS emit after ${notify.source} " +
                         "${notify.payload.size}b step=$step",
                 )
-                emitANext(plugin)?.let { return finalizeAuthResult(it, plugin) }
+                emitANext(plugin)?.let { return it }
             }
 
             // Only probe persistence after auth is progressing — getPersistence(1) can *create*
@@ -223,13 +197,10 @@ class G7SessionAuthKeks(
             }
         }
 
-        return finalizeAuthResult(
-            AuthResult(
-                ok = false,
-                message = "G7_AUTH: KEKS handshake incomplete after $maxSteps steps " +
-                    "(sharedKey=$sawSharedKey; need AuthStatus→GET_DATA)",
-            ),
-            plugin,
+        return AuthResult(
+            ok = false,
+            message = "G7_AUTH: KEKS handshake incomplete after $maxSteps steps " +
+                "(sharedKey=$sawSharedKey; need AuthStatus→GET_DATA)",
         )
     }
 
@@ -248,31 +219,6 @@ class G7SessionAuthKeks(
             plugin.setPersistence(10, certs.partC)
         }
         G7Log.i("${G7LogMarkers.SESSION}: pairing certificates ${certs ?: "not there"}")
-    }
-
-    /**
-     * libkeks [Plugin.setPersistence] channel 3/4 nulls the singleton so the next
-     * [Plugin.getInstance] allocates a clean Context (no leftover savedKey / Round3).
-     */
-    private fun forceFreshKeksInstance(pairingCode: String) {
-        try {
-            val stale = Plugin.getInstance(pairingCode)
-            stale.context.reset()
-            stale.setPersistence(3, ByteArray(0))
-        } catch (_: Throwable) {
-            // Best-effort — getInstance below still runs.
-        }
-    }
-
-    /** On failure, wipe in-memory KEKS key so the next attempt cannot short-auth on garbage. */
-    private fun finalizeAuthResult(result: AuthResult, plugin: Plugin): AuthResult {
-        if (!result.ok) {
-            try {
-                plugin.context.reset()
-            } catch (_: Throwable) {
-            }
-        }
-        return result
     }
 
     /**

@@ -63,17 +63,12 @@ class G7PairingCertsTest {
     /** The key exchange library asks for all three parts with more than 100 bytes each. */
     @Test
     fun `the key exchange library takes the parts as complete`() {
-        val plugin = Plugin.getInstance("0000")
-        try {
-            plugin.setPersistence(8, certs.partA)
-            plugin.setPersistence(9, certs.partB)
-            assertFalse(plugin.context.validateParts())
-            plugin.setPersistence(10, certs.partC)
-            assertTrue(plugin.context.validateParts())
-        } finally {
-            // The library keeps one instance per code. Channel 3 drops it, as the driver does.
-            plugin.setPersistence(3, ByteArray(0))
-        }
+        val plugin = Plugin("0000")
+        plugin.setPersistence(8, certs.partA)
+        plugin.setPersistence(9, certs.partB)
+        assertFalse(plugin.context.validateParts())
+        plugin.setPersistence(10, certs.partC)
+        assertTrue(plugin.context.validateParts())
     }
 
     @Test

@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7.emulator
 
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
+import app.aaps.plugins.dexcomg7.driver.gatt.G7KeksNotify
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
@@ -8,6 +9,7 @@ import app.aaps.plugins.dexcomg7.driver.parse.G7EGlucoseTx
 import app.aaps.plugins.dexcomg7.driver.session.AuthResult
 import app.aaps.plugins.dexcomg7.driver.session.G7SessionAuthKeks
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.time.Duration.Companion.minutes
@@ -22,9 +24,24 @@ class EmulatedG7LoginTest {
     private val client = platform.gattClient(DeviceProfileRegistry.GenericFallback)
     private val certs = G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE)).load()
 
-    private fun login(key: ByteArray? = null, code: String = sensor.code, certs: G7PairingCerts? = this.certs): AuthResult {
+    /** @param onAnswer called after each answer of the sensor, before the login reads it */
+    private fun login(
+        key: ByteArray? = null,
+        code: String = sensor.code,
+        certs: G7PairingCerts? = this.certs,
+        onAnswer: () -> Unit = {},
+    ): AuthResult {
         client.connect(sensor.address, autoConnect = false)
-        return G7SessionAuthKeks(client) { certs }.authenticate(code, key)
+        val link = object : G7GattClient by client {
+            override fun awaitKeksNotify(timeoutMs: Long): G7KeksNotify? = client.awaitKeksNotify(timeoutMs)?.also { onAnswer() }
+        }
+        return G7SessionAuthKeks(link) { certs }.authenticate(code, key)
+    }
+
+    /** A full login of a sensor that may be paired already. */
+    private fun loginAgain(): AuthResult {
+        if (sensor.paired) nextReading()
+        return login()
     }
 
     /** The sensor is on the air again with a new reading. */
@@ -78,6 +95,37 @@ class EmulatedG7LoginTest {
 
         client.disconnect()
         assertThat(login().ok).isTrue()
+    }
+
+    @Test
+    fun `a second sensor with the same code does not disturb a first pairing`() {
+        val second = EmulatedG7LoginTest()
+        assertThat(second.sensor.code).isEqualTo(sensor.code)
+        var step = 0
+
+        while (true) {
+            val first = EmulatedG7LoginTest()
+            var steps = 0
+            val result = first.login(onAnswer = { if (steps++ == step) assertThat(second.loginAgain().ok).isTrue() })
+
+            assertWithMessage("the second login came in after answer $step: ${result.message}").that(result.ok).isTrue()
+            if (++step >= steps) break
+        }
+        assertThat(step).isGreaterThan(10)
+    }
+
+    @Test
+    fun `a second sensor with the same code does not cost the first one its saved key`() {
+        val second = EmulatedG7LoginTest()
+        val key = login().sharedKey
+        nextReading()
+        var steps = 0
+
+        val result = login(key, onAnswer = { if (steps++ == 0) assertThat(second.login().ok).isTrue() })
+
+        assertThat(result.message).isEqualTo("keks_ok")
+        assertThat(result.refusedSavedKey).isFalse()
+        assertThat(result.sharedKey).isEqualTo(key)
     }
 
     @Test
