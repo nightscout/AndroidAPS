@@ -140,6 +140,13 @@ class G7CgmDriverReal(
     private var operationGeneration = 0L
     private var resumeQueued = false
 
+    /**
+     * A sensor the user started waits for its turn on [bleExecutor]: the session before it needs up to half a minute to
+     * end. There is no session in that time, but the driver is not idle.
+     */
+    @Volatile
+    private var connectQueued = false
+
     @Volatile
     private var bleExecutor: G7BleExecutor = g7BleExecutor()
 
@@ -500,6 +507,7 @@ class G7CgmDriverReal(
             val previous = session
             session = null
             resumeQueued = false
+            connectQueued = true
             Triple(previous, newGeneration, bleExecutor)
         }
         previousSession?.stop("superseded")
@@ -537,6 +545,7 @@ class G7CgmDriverReal(
                 executor.execute {
                     val created = lifecycleLock.withLock {
                         if (generation != operationGeneration) return@execute
+                        connectQueued = false
                         createSession(
                             deviceAddress = deviceAddress,
                             requestNewSensorStart = true,
@@ -562,6 +571,9 @@ class G7CgmDriverReal(
                 }
             }
         } catch (t: Throwable) {
+            lifecycleLock.withLock {
+                if (generation == operationGeneration) connectQueued = false
+            }
             G7Log.e(
                 "${G7LogMarkers.ERROR}: [$slot] connect queue ${t.message}",
                 t,
@@ -604,7 +616,8 @@ class G7CgmDriverReal(
         val pairingCode = stored.identity.pin
         // One result from the lock, see connect(): `withLock` declares no callsInPlace contract.
         val (generation, executor) = lifecycleLock.withLock {
-            if (resumeQueued || session != null) {
+            // A queued connect is the sensor the user has just started: a resume must not take its place.
+            if (resumeQueued || connectQueued || session != null) {
                 G7Log.i(
                     "${G7LogMarkers.SESSION}: [$slot] auto-resume already active",
                 )
@@ -691,6 +704,7 @@ class G7CgmDriverReal(
         val previousSession = lifecycleLock.withLock {
             operationGeneration++
             resumeQueued = false
+            connectQueued = false
             session.also { session = null }
         }
         previousSession?.stop("disconnect")
@@ -707,6 +721,7 @@ class G7CgmDriverReal(
         val (previousSession, previousExecutor) = lifecycleLock.withLock {
             operationGeneration++
             resumeQueued = false
+            connectQueued = false
             val previous = session
             session = null
             val oldExecutor = bleExecutor
@@ -730,6 +745,7 @@ class G7CgmDriverReal(
      */
     override fun warmupState(): G7WarmupState {
         session?.let { return it.warmupState() }
+        if (connectQueued) return G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
         // A status read must never throw: a store that cannot be read only hides the refusal note.
         // The count names its own sensor, and a Connect to another sensor clears it, so the stored
         // session does not have to be read here.

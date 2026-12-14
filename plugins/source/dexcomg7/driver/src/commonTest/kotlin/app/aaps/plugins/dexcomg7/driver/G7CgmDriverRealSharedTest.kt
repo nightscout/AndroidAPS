@@ -178,7 +178,7 @@ class G7CgmDriverRealSharedTest {
     private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
     /** A host with a store and a scanner, and nothing that needs a radio. */
-    private class FakePlatform : G7Platform {
+    internal class FakePlatform : G7Platform {
 
         val prefsAsked = mutableListOf<String>()
         val scanner = G7BleScannerStub()
