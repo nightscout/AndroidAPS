@@ -13,6 +13,8 @@ import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.awaitInitialized
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -49,7 +51,9 @@ class PumpSyncImplementation(
     private val profileFunction: ProfileFunction,
     private val persistenceLayer: PersistenceLayer,
     private val activePlugin: ActivePlugin,
-    private val config: Config
+    private val config: Config,
+    // A provider, as in CommandQueueImplementation: the alert core reaches PumpSync
+    private val alerts: () -> Alerts
 ) : PumpSync {
 
     /**
@@ -89,6 +93,11 @@ class PumpSyncImplementation(
                 val kept = persistenceLayer.confirmTemporaryIds()
                 if (kept > 0) aapsLogger.debug(LTag.PUMP, "Pump change: $kept records kept with their temporary id as pump id")
             }
+            // "Profile not set in the pump" was about the pump that is gone. It ends only when a profile write works, and
+            // the new pump may get its basal another way (a pod during its activation) or never fail at all (the virtual
+            // pump), so it stayed and rang after each silence. The new pump gets its profile when it is set up; if that
+            // write fails, the alert comes again. A pump switch in the configuration also comes here.
+            CoreAlert.PROFILE_UPDATE_FAILED.resolve(alerts())
         }
         preferences.remove(StringNonKey.ActivePumpType)
         preferences.remove(StringNonKey.ActivePumpSerialNumber)

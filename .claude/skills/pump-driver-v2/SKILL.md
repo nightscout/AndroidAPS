@@ -183,6 +183,17 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   error. The Equil detach set its "Connection error" first and then moved, so the user never saw that the pump was not
   reached (`EquilWizardViewModel.startUnpairDetach`, 2026-12-13). Test each failure path for the error on the next
   step.
+- **Store the address before the first command that does not carry one.** A wizard step talks to a pump that the
+  state does not hold yet, so the first commands carry the address themselves (the Equil's `CmdDevicesOldGet` and
+  `CmdPair` do). The command after them does not, and the driver reads the address from the state: it must be stored
+  before that command is sent, not after it has succeeded. **Android hides this**, because the command queue holds
+  the link of the step before for 5 s (`defaultDisconnectWaitSeconds`) and the command goes out on the open link
+  without an address. On iOS the wait is 0, the link closes at once, and the command has to connect again: with no
+  address the Equil connected to nothing and failed only when the connect timeout ran out, which the user saw as
+  "pairing error" (a real Equil on a real iPhone, 2026-12-13, `EquilWizardViewModel.pumpSettings`). So **run the
+  wizard of every moved driver on an iPhone with the real pump**, not on Android alone: the order of the steps is
+  shared code, and only the iOS timing shows an order that is wrong. A driver that cannot connect because it has no
+  address says so in the log and fails at once (`EquilBLE.writeCmd`); it does not wait for the timeout.
 
 ## Step 4: the driver's link
 
