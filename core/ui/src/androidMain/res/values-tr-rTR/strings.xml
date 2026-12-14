@@ -438,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Ana birim uzaktan kumandayı devre dışı bıraktı. Ana birimde tekrar etkinleştirildiğinde senaryo kontrolleri devam edecektir.</string>
     <string name="master_offline_banner">Ana birime ulaşılamıyor. Bağlantı yeniden sağlanana kadar düzenleme devre dışı bırakılmıştır.</string>
     <string name="master_control_disabled_banner">Ana birim uzaktan kumandayı devre dışı bıraktı. Ana birimde tekrar etkinleştirilene kadar düzenleme devre dışıdır.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Basit mod açık, bu nedenle bazı ayarlar gizli. %1$s kısmından bu modu kapatabilirsiniz.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Salt okunur</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Yemekler</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Bakıcı</string>
