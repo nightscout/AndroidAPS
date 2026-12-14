@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Vytvoriť oznámenie z výstrahy požadovaných sacharidov</string>
     <string name="pref_title_ns_slow_sync">Použiť pomalú synchronizáciu</string>
     <string name="pref_title_ns_allow_client_control">Povoliť ovládanie klientom</string>
+    <string name="pref_summary_ns_allow_client_control">Povoľte spárovaným klientom odosielať podpísané príkazy cez Nightscout. Vypnutím tejto možnosti im zabránite v odosielaní príkazov bez toho, aby ste ich museli odstrániť. Kým je táto možnosť zapnutá, telefón udržiava otvorené pripojenie WebSocket k Nightscoutu, čo zvyšuje spotrebu batérie.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Iba WiFi</string>
     <string name="pref_title_openhumans_charging_only">Iba pri nabíjaní</string>
