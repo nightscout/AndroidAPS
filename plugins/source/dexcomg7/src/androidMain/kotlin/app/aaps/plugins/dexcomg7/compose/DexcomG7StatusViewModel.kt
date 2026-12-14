@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -75,9 +76,7 @@ class DexcomG7StatusViewModel(
         val nowMs: Long,
         val sensor: DexcomG7SensorFacts,
         val bluetoothOff: Boolean,
-        val stagingWarmupEndsAtMs: Long?,
-        val stagingConnecting: Boolean,
-        val stagingSensor: G7WarmupState?,
+        val presoak: DexcomG7PresoakInput,
     )
 
     init {
@@ -101,9 +100,13 @@ class DexcomG7StatusViewModel(
                     nowMs = dateUtil.now(),
                     sensor = plugin.sensorFacts(),
                     bluetoothOff = !host.bluetoothOn(),
-                    stagingWarmupEndsAtMs = plugin.stagingWarmupEndsAtMs(),
-                    stagingConnecting = plugin.stagingConnecting(),
-                    stagingSensor = plugin.stagingSensor(),
+                    presoak = DexcomG7PresoakInput(
+                        state = plugin.stagingState.value,
+                        warmupEndsAtMs = plugin.stagingWarmupEndsAtMs(),
+                        connecting = plugin.stagingConnecting(),
+                        driver = plugin.stagingSensor(),
+                        sensor = plugin.stagingFacts(),
+                    ),
                 ),
             )
             delay(DRIVER_REFRESH_MILLIS)
@@ -132,8 +135,7 @@ class DexcomG7StatusViewModel(
             calibrationOutcome = driver.calibrationOutcome,
             calibrationWaiting = driver.calibrationWaiting,
             sentCalibration = driver.sentCalibration,
-            stagingState = stagingState,
-            stagingEvidence = stagingEvidence,
+            presoak = driver.presoak.copy(state = stagingState, evidence = stagingEvidence).takeIf { stagingState != StagingState.ABSENT },
             nowMs = driver.nowMs,
             sensor = driver.sensor,
             warmupEndsAtMs = driver.state.endsAtEpochMs,
@@ -141,11 +143,13 @@ class DexcomG7StatusViewModel(
             staleMacSuspected = driver.state.staleMacSuspected,
             sensorStateCode = driver.state.sensorStateCode,
             bluetoothOff = driver.bluetoothOff,
-            stagingWarmupEndsAtMs = driver.stagingWarmupEndsAtMs,
-            stagingConnecting = driver.stagingConnecting,
-            stagingSensor = driver.stagingSensor,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
+
+    /** True while there is a pre-soak sensor: then it has a tab. */
+    val hasPresoak: StateFlow<Boolean> = plugin.stagingState
+        .map { it != StagingState.ABSENT }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, plugin.stagingState.value != StagingState.ABSENT)
 
     private val _promoteResult = MutableStateFlow<TextRef?>(null)
 

@@ -5,10 +5,8 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmStagingEvidence
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.CoreUiStrings
@@ -44,8 +42,8 @@ data class DexcomG7StatusInput(
     val calibrationWaiting: Boolean,
     /** The last value written to the sensor in use, or null when none was. */
     val sentCalibration: G7SentCalibration? = null,
-    val stagingState: StagingState,
-    val stagingEvidence: CgmStagingEvidence?,
+    /** The pre-soak sensor, or null while there is none. */
+    val presoak: DexcomG7PresoakInput? = null,
     val nowMs: Long,
     /** What is stored about the sensor in use, or null when the screen has not read it yet. */
     val sensor: DexcomG7SensorFacts? = null,
@@ -60,17 +58,11 @@ data class DexcomG7StatusInput(
     val staleMacSuspected: Boolean = false,
     /** The phone's Bluetooth is switched off, so nothing the driver says about the sensor counts. */
     val bluetoothOff: Boolean = false,
-    /** End of the warm-up of the pre-soak sensor, or null when it is not warming up or has not said yet. */
-    val stagingWarmupEndsAtMs: Long? = null,
-    /** The phone still tries to reach the pre-soak sensor, which has not answered yet. */
-    val stagingConnecting: Boolean = false,
     /** The state byte the sensor sent with [driverMessage], or null when the line is not a sensor state. */
     val sensorStateCode: Int? = null,
-    /** The last line of the pre-soak driver, or null: no pre-soak sensor, or it has said nothing yet. */
-    val stagingSensor: G7WarmupState? = null,
 )
 
-/** What the plugin knows about the sensor in use. Plain data, read from the slot store. */
+/** What the plugin knows about one sensor. Plain data, read from the store of its slot. */
 data class DexcomG7SensorFacts(
     /** The Bluetooth name of the sensor, for example `DXCMxx`. */
     val deviceName: String?,
@@ -102,21 +94,10 @@ class DexcomG7StatusActions(
     val onOpenPresoak: () -> Unit,
     /** Try the stored sensor again after the driver gave up. */
     val onRetry: () -> Unit,
+    /** Open the tab of the pre-soak sensor. */
+    val onShowPresoak: () -> Unit,
     val onOpenLog: () -> Unit,
 )
-
-/** Which promote button the pre-soak card shows. */
-enum class DexcomG7PromoteOffer {
-
-    /** No button: the sensor is not ready and cannot be promoted early either. */
-    NONE,
-
-    /** The normal promote button: the pre-soak is over. */
-    NORMAL,
-
-    /** The early way out, with its own warning: the sensor is proving itself right now. */
-    EARLY,
-}
 
 /** The finger prick card. */
 data class DexcomG7CalibrationCard(
@@ -132,56 +113,20 @@ data class DexcomG7CalibrationCard(
     val lastSent: String? = null,
 )
 
-/** The pre-soak card: the second sensor slot. */
-data class DexcomG7StagingCard(
-    val state: StagingState,
-    val validCount: Int,
-    val lastValueMgdl: Double?,
-    val lastValueAtMs: Long?,
-    val promote: DexcomG7PromoteOffer,
-    /**
-     * The last reading is too old to promote. The card says the sensor has to connect again.
-     * The time of that reading is [lastValueAtMs].
-     */
-    val needsReconnect: Boolean = false,
-    /** When the warm-up ends. Set only while [state] is [StagingState.WARMUP] and the sensor has said it. */
-    val warmupEndsAtMs: Long? = null,
-    /**
-     * The sensor has not answered yet, so the card says "Connecting" and not "Warming up": the
-     * warm-up is not known before the first answer. Set only while [state] is [StagingState.WARMUP].
-     */
-    val connecting: Boolean = false,
-    /**
-     * What the pre-soak sensor says is wrong, with its state number, or null when it reports
-     * nothing wrong. The same text as for the sensor in use.
-     */
-    val sensorProblem: TextRef? = null,
-    /**
-     * The pre-soak sensor has failed or its session is over, so it cannot come back. No switch is
-     * offered then. False for a problem the sensor can come back from.
-     */
-    val sensorOver: Boolean = false,
-)
-
 /**
  * What the status screen draws.
  *
  * [overview] is the shared pump overview: the banner, the facts of the sensor that feeds the loop,
- * and the buttons. The rest are the cards that follow it, in this order: calibration, end of life,
- * pre-soak. Keeping the pre-soak in its own card is on purpose: a reading must belong to a visible
- * subject, and the promote button is the one action here that changes the loop's glucose source.
+ * and the buttons. The rest are the cards that follow it. The pre-soak sensor has a tab of its own,
+ * see [DexcomG7PresoakView]: here it is only one line, when it can take over.
  */
 data class DexcomG7StatusView(
     val overview: PumpOverviewUiState,
     /** Null while no finger prick value was entered for this sensor and the sensor asks for none. */
     val calibration: DexcomG7CalibrationCard?,
     val endOfLifePrompt: Boolean,
-    val staging: DexcomG7StagingCard,
-    /**
-     * False while no sensor feeds the loop and the pre-soak slot is empty: a second sensor only makes
-     * sense when there is a first one, so the pre-soak card is not shown.
-     */
-    val stagingOffered: Boolean,
+    /** The pre-soak sensor can take over: opens its tab. Null when there is nothing to do with it yet. */
+    val presoakLine: TextRef?,
     /**
      * Keep the phone's screen on: a sensor that was just started has not answered yet. That is when Android can ask
      * to pair, and with the screen off the question is only a notification that is easy to miss.
@@ -215,12 +160,17 @@ object DexcomG7StatusState {
             calibration = calibrationCard(input, format),
             // Offer a pre-soak exactly when it is useful: the sensor in use is near its end and no
             // replacement is warming up yet.
-            endOfLifePrompt = input.lifecycle?.endOfLife == true && input.stagingState == StagingState.ABSENT,
-            staging = stagingCard(input),
-            stagingOffered = input.lifecycle != null || input.stagingState != StagingState.ABSENT,
+            endOfLifePrompt = input.lifecycle?.endOfLife == true && input.presoak == null,
+            presoakLine = input.presoak?.let { presoakLine(DexcomG7PresoakState.offer(it, input.nowMs), sensorInUseStopped = isStopped(input)) },
             keepScreenOn = !input.bluetoothOff && firstReadingWait(input) == FirstReadingWait.CONNECTING,
         )
     }
+
+    /** No glucose comes from the sensor in use any more: it has failed or ended, or the driver does not run or gave up. */
+    private fun isStopped(input: DexcomG7StatusInput): Boolean =
+        input.phase == G7WarmupState.Phase.FAILED || input.phase == G7WarmupState.Phase.IDLE ||
+            sensorState(input.driverMessage, input.sensorStateCode, input.phase)?.failed() == true ||
+            sessionEndMs(input.sensor)?.let { input.nowMs >= it } == true
 
     /**
      * "Try connecting again" is for a failure of the phone's own (no pairing, refused). A sensor that says itself that
@@ -364,23 +314,18 @@ object DexcomG7StatusState {
     }
 
     /** End of the nominal life (10 or 15 days), before the grace period. Null when the start is unknown. */
-    private fun nominalEndMs(input: DexcomG7StatusInput): Long? {
-        val start = input.sensor?.startedAtMs ?: return null
-        return start + DexcomG7Staging.sessionLengthMs(input.sensor.sessionLengthMs) - DexcomG7Staging.SENSOR_GRACE_MS
-    }
+    private fun nominalEndMs(sensor: DexcomG7SensorFacts?): Long? = sessionEndMs(sensor)?.let { it - DexcomG7Staging.SENSOR_GRACE_MS }
 
     /** End of the session, grace period included. Null when the start is unknown. */
-    private fun sessionEndMs(input: DexcomG7StatusInput): Long? {
-        val start = input.sensor?.startedAtMs ?: return null
-        return start + DexcomG7Staging.sessionLengthMs(input.sensor.sessionLengthMs)
-    }
+    private fun sessionEndMs(sensor: DexcomG7SensorFacts?): Long? =
+        sensor?.startedAtMs?.let { it + DexcomG7Staging.sessionLengthMs(sensor.sessionLengthMs) }
 
     private fun banner(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): StatusBanner {
         val rh = format.rh
         val age = readingAgeMs(input)
         val level = bannerLevel(input.phase, input.sessionUp, age)
-        val nominalEnd = nominalEndMs(input)
-        val sessionEnd = sessionEndMs(input)
+        val nominalEnd = nominalEndMs(input.sensor)
+        val sessionEnd = sessionEndMs(input.sensor)
         val left = nominalEnd?.let { it - input.nowMs }?.takeIf { it > 0L }?.let { format.age(it) }
         val inGrace = nominalEnd != null && sessionEnd != null && input.nowMs >= nominalEnd && input.nowMs < sessionEnd
         // The cause the user can do something about, before anything the driver concluded without a radio.
@@ -473,7 +418,7 @@ object DexcomG7StatusState {
         if (ms < 60_000L) rh.gs(DexcomG7Strings.dexcom_g7_just_now)
         else rh.gs(DexcomG7Strings.dexcom_g7_time_ago, minutesText(rh, ms))
 
-    private fun minutesText(rh: TextResolver, ms: Long, roundUp: Boolean = false): String {
+    internal fun minutesText(rh: TextResolver, ms: Long, roundUp: Boolean = false): String {
         val minutes = if (roundUp) (ms + 59_999L) / 60_000L else ms / 60_000L
         return rh.gs(CoreUiStrings.format_mins, minutes.toInt())
     }
@@ -539,21 +484,9 @@ object DexcomG7StatusState {
                 value = agoText(rh, (input.nowMs - at).coerceAtLeast(0L)),
             )
         }
-        rows += sensorRows(input, format)
-        // From the start and the clock: the age in the lifecycle is renewed only with a reading.
-        startedAtMs(input)?.let { started ->
-            rows += PumpInfoRow(
-                label = rh.gs(DexcomG7Strings.dexcom_g7_row_sensor_age),
-                value = format.age((input.nowMs - started).coerceAtLeast(0L)),
-                level = if (input.lifecycle?.endOfLife == true) StatusLevel.WARNING else StatusLevel.UNSPECIFIED,
-            )
-        }
-        input.sensor?.serial?.takeIf { it.isNotBlank() }?.let { serial ->
-            rows += PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_serial), value = serial)
-        }
-        input.sensor?.pairingCode?.takeIf { it.isNotBlank() }?.let { code ->
-            rows += PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_pairing_code), value = code)
-        }
+        input.sensor?.let { rows += sensorRows(it, input.nowMs, format) }
+        val ageLevel = if (input.lifecycle?.endOfLife == true) StatusLevel.WARNING else StatusLevel.UNSPECIFIED
+        rows += identityRows(input.sensor, input.nowMs, format, startedAtMs(input), ageLevel)
         // The sensor's own state when the driver line holds one, else the last driver message.
         // No row at all when the driver has said nothing, or only that a normal round goes on, and
         // none for a warm-up: the banner says it.
@@ -577,10 +510,32 @@ object DexcomG7StatusState {
         return rows
     }
 
-    /** Name, start, end and grace end of the sensor in use. The end of the warm-up is in the banner. */
-    private fun sensorRows(input: DexcomG7StatusInput, format: DexcomG7StatusFormat): List<PumpInfoRow> {
+    /** Age, serial number and pairing code. */
+    internal fun identityRows(
+        sensor: DexcomG7SensorFacts?,
+        nowMs: Long,
+        format: DexcomG7StatusFormat,
+        startedAtMs: Long? = sensor?.startedAtMs,
+        ageLevel: StatusLevel = StatusLevel.UNSPECIFIED,
+    ): List<PumpInfoRow> {
         val rh = format.rh
-        val sensor = input.sensor ?: return emptyList()
+        return listOfNotNull(
+            // From the start and the clock: the age in the lifecycle is renewed only with a reading.
+            startedAtMs?.let { started ->
+                PumpInfoRow(
+                    label = rh.gs(DexcomG7Strings.dexcom_g7_row_sensor_age),
+                    value = format.age((nowMs - started).coerceAtLeast(0L)),
+                    level = ageLevel,
+                )
+            },
+            sensor?.serial?.takeIf { it.isNotBlank() }?.let { PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_serial), value = it) },
+            sensor?.pairingCode?.takeIf { it.isNotBlank() }?.let { PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_pairing_code), value = it) },
+        )
+    }
+
+    /** Name, start, end and grace end of a sensor. The end of the warm-up is in the banner. */
+    internal fun sensorRows(sensor: DexcomG7SensorFacts, nowMs: Long, format: DexcomG7StatusFormat): List<PumpInfoRow> {
+        val rh = format.rh
         val rows = mutableListOf<PumpInfoRow>()
         sensor.deviceName?.takeIf { it.isNotBlank() }?.let { name ->
             val days = sensor.sessionLengthMs?.let { ((it - DexcomG7Staging.SENSOR_GRACE_MS + DAY_MS / 2) / DAY_MS).toInt() }
@@ -596,10 +551,10 @@ object DexcomG7StatusState {
         sensor.startedAtMs?.let { start ->
             rows += PumpInfoRow(label = rh.gs(DexcomG7Strings.dexcom_g7_row_started), value = format.dateTime(start))
         }
-        val nominalEnd = nominalEndMs(input)
-        val sessionEnd = sessionEndMs(input)
+        val nominalEnd = nominalEndMs(sensor)
+        val sessionEnd = sessionEndMs(sensor)
         if (nominalEnd != null && sessionEnd != null) {
-            val left = nominalEnd - input.nowMs
+            val left = nominalEnd - nowMs
             rows += PumpInfoRow(
                 label = rh.gs(DexcomG7Strings.dexcom_g7_row_ends),
                 value = if (left > 0L) rh.gs(DexcomG7Strings.dexcom_g7_ends_in, format.dateTime(nominalEnd), format.age(left))
@@ -705,7 +660,7 @@ object DexcomG7StatusState {
                 if (phase == G7WarmupState.Phase.FAILED) kept.failed() else saysSomethingIsWrong(kept)
             }
 
-    private fun sensorStateLevel(driverMessage: String?, stateCode: Int?, phase: G7WarmupState.Phase?): StatusLevel {
+    internal fun sensorStateLevel(driverMessage: String?, stateCode: Int?, phase: G7WarmupState.Phase?): StatusLevel {
         val state = sensorState(driverMessage, stateCode, phase) ?: return StatusLevel.UNSPECIFIED
         return when {
             state == G7CalibrationState.Ok -> StatusLevel.NORMAL
@@ -777,48 +732,6 @@ object DexcomG7StatusState {
             G7CalibrationState.CalibrationSent        -> DexcomG7Strings.dexcom_g7_calibration_state_sent
             else                                      -> null
         }
-    }
-
-    private fun stagingCard(input: DexcomG7StatusInput): DexcomG7StagingCard {
-        val evidence = input.stagingEvidence
-        val fresh = DexcomG7Staging.readingFreshForPromotion(evidence?.lastValueAtEpochMs, input.nowMs)
-        val sensor = input.stagingSensor.takeIf { input.stagingState != StagingState.ABSENT }
-        val sensorProblem = sensor?.let { sensorProblemRef(it.message, it.sensorStateCode, it.phase) }
-        // The same rule as the plugin uses to refuse the switch.
-        val sensorOver = sensor?.let { G7CalibrationState.of(it) }?.failed() == true
-        val promote = when {
-            input.stagingState == StagingState.ABSENT -> DexcomG7PromoteOffer.NONE
-            // A sensor that has failed or ended cannot come back. For up to thirty minutes after the
-            // failure its last reading is still fresh, so the checks below would still offer it.
-            sensorOver                                -> DexcomG7PromoteOffer.NONE
-            // A silent sensor must not be offered: promoting it would drop the one that feeds the loop.
-            input.stagingState == StagingState.READY && fresh -> DexcomG7PromoteOffer.NORMAL
-            // The way out when the production sensor stops before the soak ends - see canPromoteEarly.
-            input.stagingState != StagingState.READY && DexcomG7Staging.canPromoteEarly(
-                validEgvCount = evidence?.validCount ?: 0,
-                lastValueAtEpochMs = evidence?.lastValueAtEpochMs,
-                nowMs = input.nowMs,
-            )    -> DexcomG7PromoteOffer.EARLY
-            else -> DexcomG7PromoteOffer.NONE
-        }
-        val needsReconnect = input.stagingState != StagingState.ABSENT &&
-            input.stagingState != StagingState.WARMUP &&
-            !fresh &&
-            // A sensor that is over will not connect again; the card says what it reported.
-            !sensorOver
-        val connecting = input.stagingConnecting && input.stagingState == StagingState.WARMUP
-        return DexcomG7StagingCard(
-            state = input.stagingState,
-            validCount = evidence?.validCount ?: 0,
-            lastValueMgdl = evidence?.lastValueMgdl,
-            lastValueAtMs = evidence?.lastValueAtEpochMs,
-            promote = promote,
-            needsReconnect = needsReconnect,
-            warmupEndsAtMs = input.stagingWarmupEndsAtMs.takeIf { input.stagingState == StagingState.WARMUP && !connecting },
-            connecting = connecting,
-            sensorProblem = sensorProblem,
-            sensorOver = sensorOver,
-        )
     }
 
     /**

@@ -2,22 +2,24 @@ package app.aaps.plugins.dexcomg7.compose
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
@@ -31,8 +33,8 @@ import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
  * It is the shared pump overview: a banner with what the sensor does now (also its warm-up), the
  * facts of the sensor that feeds the loop, and the buttons to start a sensor, try a failed one
  * again and read the driver log. Below the facts come the cards: a broken phone link with its
- * Repair button, direct to watch, calibration, end of life, and the pre-soak sensor with its
- * switch button.
+ * Repair button, direct to watch, calibration and end of life. The pre-soak sensor has a tab of its
+ * own ([DexcomG7PresoakTab]); here it is one line, when it can take over.
  *
  * No frame of its own: the plugin tab gives it the toolbar, and the status Activity wraps it in
  * `CgmScaffold`.
@@ -51,7 +53,6 @@ fun DexcomG7StatusOverview(
     val promoteResult by viewModel.promoteResult.collectAsState()
     val current = input ?: return
     val view = remember(current, actions) { DexcomG7StatusState.build(current, viewModel.format, actions) }
-    var promoteAsked by remember { mutableStateOf<Boolean?>(null) }
 
     if (view.keepScreenOn) KeepScreenOnEffect()
 
@@ -60,6 +61,7 @@ fun DexcomG7StatusOverview(
         modifier = modifier,
         customContent = {
             Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
+                view.presoakLine?.let { PresoakLine(text = stringResource(it), onClick = actions.onShowPresoak) }
                 // A stale Android bond: first, it is why the phone gets no glucose of its own.
                 val bondRepair by viewModel.bondRepair.collectAsState()
                 if (bondRepair != G7BondRepairState.NONE) {
@@ -83,67 +85,39 @@ fun DexcomG7StatusOverview(
                 }
                 view.calibration?.let { SensorCalibrationCard(it) }
                 if (view.endOfLifePrompt) EndOfLifeCard(onOpenStart = actions.onOpenPresoak)
-                if (view.stagingOffered) {
-                    StagingCard(
-                        card = view.staging,
-                        formatGlucose = viewModel.format.glucose,
-                        formatTime = viewModel.format.time,
-                        onPromoteClick = { early -> promoteAsked = early },
-                        onCancelStaging = { viewModel.cancelStaging() },
-                        onOpenStart = actions.onOpenPresoak,
-                    )
-                }
-                promoteResult?.let { message ->
-                    Text(
-                        text = stringResource(message),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                promoteResult?.let { PromoteResult(it) }
             }
         },
     )
+}
 
-    promoteAsked?.let { early ->
-        PromoteConfirmDialog(
-            early = early,
-            onConfirm = {
-                promoteAsked = null
-                viewModel.promote(early)
-            },
-            onDismiss = { promoteAsked = null },
-        )
+/** The pre-soak sensor can take over. Opens its tab, where the switch is. */
+@Composable
+private fun PresoakLine(text: String, onClick: () -> Unit) {
+    AapsCard(onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AapsSpacing.extraLarge),
+            horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
     }
 }
 
+/** What the last switch to the pre-soak sensor did, or why it was refused. */
 @Composable
-private fun PromoteConfirmDialog(early: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (early) DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_title
-                    else DexcomG7Strings.dexcom_g7_staging_promote_confirm_title,
-                ),
-            )
-        },
-        text = {
-            Text(
-                stringResource(
-                    if (early) DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_message
-                    else DexcomG7Strings.dexcom_g7_staging_promote_confirm_message,
-                ),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(DexcomG7Strings.dexcom_g7_staging_promote_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(DexcomG7Strings.dexcom_g7_staging_promote_dismiss)) }
-        },
+internal fun PromoteResult(message: TextRef) {
+    Text(
+        text = stringResource(message),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
+
 
 /**
  * A stale Android bond, see `G7BondRepair`. The button shows only while the bond is broken:
@@ -213,161 +187,5 @@ private fun SensorCalibrationCard(card: DexcomG7CalibrationCard) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-/**
- * The collect-only second sensor.
- *
- * Promotion stays the only full width button in the card it belongs to, so it does not compete with
- * the buttons of the screen at the same visual weight.
- */
-@Composable
-private fun StagingCard(
-    card: DexcomG7StagingCard,
-    formatGlucose: (Double) -> String,
-    formatTime: (Long) -> String,
-    onPromoteClick: (Boolean) -> Unit,
-    onCancelStaging: () -> Unit,
-    onOpenStart: () -> Unit,
-) {
-    val stateLabel = stringResource(
-        // What the sensor reports comes first: a failed sensor is not "Settling" or "Ready to switch".
-        if (card.sensorProblem != null) DexcomG7Strings.dexcom_g7_phase_sensor_problem
-        // Before the first answer of the sensor nothing is known about its warm-up.
-        else if (card.connecting) DexcomG7Strings.dexcom_g7_staging_state_connecting
-        else when (card.state) {
-            StagingState.ABSENT   -> DexcomG7Strings.dexcom_g7_staging_state_absent
-            StagingState.WARMUP   -> DexcomG7Strings.dexcom_g7_staging_state_warmup
-            StagingState.SETTLING -> DexcomG7Strings.dexcom_g7_staging_state_settling
-            StagingState.READY    -> DexcomG7Strings.dexcom_g7_staging_state_ready
-        },
-    )
-    CgmCard {
-        CgmCardHeader(stringResource(DexcomG7Strings.dexcom_g7_staging_heading_short)) {
-            CgmStateChip(
-                state = when {
-                    card.sensorOver -> CgmUiState.Failed
-                    card.connecting -> CgmUiState.Waiting
-                    else            -> card.state.toUiState()
-                },
-                label = stateLabel,
-            )
-        }
-        if (card.state == StagingState.ABSENT) {
-            // An empty state that explains what the slot is for and offers the way in, instead of
-            // just reporting "None".
-            Text(
-                text = stringResource(DexcomG7Strings.dexcom_g7_staging_none_short),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(onClick = onOpenStart) {
-                Text(stringResource(DexcomG7Strings.dexcom_g7_start_presoak))
-            }
-        } else {
-            StagingDetails(card, formatGlucose, formatTime, onPromoteClick, onCancelStaging)
-        }
-    }
-}
-
-/** The pre-soak card while a sensor is in the slot: progress, evidence, promote and cancel. */
-@Composable
-private fun ColumnScope.StagingDetails(
-    card: DexcomG7StagingCard,
-    formatGlucose: (Double) -> String,
-    formatTime: (Long) -> String,
-    onPromoteClick: (Boolean) -> Unit,
-    onCancelStaging: () -> Unit,
-) {
-    CgmStepTimeline(
-        labels = listOf(
-            stringResource(DexcomG7Strings.dexcom_g7_staging_state_warmup),
-            stringResource(DexcomG7Strings.dexcom_g7_staging_state_settling),
-            stringResource(DexcomG7Strings.dexcom_g7_staging_state_ready),
-        ),
-        // No step is reached for a sensor that is over: it will not get to "Ready to switch".
-        reached = if (card.connecting || card.sensorOver) -1 else when (card.state) {
-            StagingState.ABSENT   -> -1
-            StagingState.WARMUP   -> 0
-            StagingState.SETTLING -> 1
-            StagingState.READY    -> 2
-        },
-    )
-    // What the sensor reports, with its state number, as on the banner for the sensor in use.
-    card.sensorProblem?.let { problem ->
-        Text(
-            text = stringResource(problem),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (card.sensorOver) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
-    }
-    // The same row as for the sensor in use. A time of day, not a countdown: the pre-soak sensor is
-    // connected for a few seconds every five minutes, and a countdown would stand still in between.
-    card.warmupEndsAtMs?.let { end ->
-        CgmKeyValueRow(
-            label = stringResource(DexcomG7Strings.dexcom_g7_row_warmup_ends),
-            value = formatTime(end),
-        )
-    }
-    // Evidence the staging sensor is really alive: without it the user only sees a state label
-    // and cannot tell "settling with data" from "settling with a dead radio".
-    CgmKeyValueRow(
-        label = stringResource(DexcomG7Strings.dexcom_g7_staging_readings_label),
-        value = card.validCount.toString(),
-    )
-    val lastValue = card.lastValueMgdl
-    val lastAt = card.lastValueAtMs
-    if (lastValue != null && lastAt != null) {
-        CgmKeyValueRow(
-            label = stringResource(DexcomG7Strings.dexcom_g7_staging_last_label),
-            value = stringResource(DexcomG7Strings.dexcom_g7_reading_at, formatGlucose(lastValue), formatTime(lastAt)),
-        )
-    } else if (!card.sensorOver) {
-        // Not for a sensor that is over: "still warming up" would speak against the line above.
-        Text(
-            text = stringResource(
-                if (card.connecting) DexcomG7Strings.dexcom_g7_staging_connecting
-                else DexcomG7Strings.dexcom_g7_staging_no_reading_yet,
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (card.needsReconnect) {
-        Text(
-            text = stringResource(DexcomG7Strings.dexcom_g7_staging_needs_reconnect),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    when (card.promote) {
-        DexcomG7PromoteOffer.NORMAL -> Button(
-            onClick = { onPromoteClick(false) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(DexcomG7Strings.dexcom_g7_staging_promote))
-        }
-
-        // Deliberately an outlined button with its own warning dialog: it gives up sensor
-        // quality, so it must never look like the normal path.
-        DexcomG7PromoteOffer.EARLY  -> Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
-            OutlinedButton(
-                onClick = { onPromoteClick(true) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(DexcomG7Strings.dexcom_g7_staging_promote_early))
-            }
-            Text(
-                text = stringResource(DexcomG7Strings.dexcom_g7_staging_promote_early_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        DexcomG7PromoteOffer.NONE   -> Unit
-    }
-    TextButton(onClick = onCancelStaging, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(DexcomG7Strings.dexcom_g7_staging_cancel))
     }
 }

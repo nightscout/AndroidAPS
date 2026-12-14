@@ -49,6 +49,7 @@ class DexcomG7StatusActivity : MetroAppCompatActivity() {
                             onOpenStart = { startActivity(DexcomG7StartActivity.intent(this, SensorSlot.PRODUCTION)) },
                             onOpenPresoak = { startActivity(DexcomG7StartActivity.intent(this, SensorSlot.STAGING)) },
                             onRetry = viewModel::retryConnect,
+                            onShowPresoak = ::finish,
                             // The full driver log window, as before.
                             onOpenLog = { startActivity(CgmDriverLogActivity.intent(this, setOf(G7LogMarkers.TAG))) },
                         )

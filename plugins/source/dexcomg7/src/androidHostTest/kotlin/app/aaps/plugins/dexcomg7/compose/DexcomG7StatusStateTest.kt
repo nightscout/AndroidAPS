@@ -53,6 +53,7 @@ class DexcomG7StatusStateTest {
         onOpenStart = { opened = "start" },
         onOpenPresoak = { opened = "presoak" },
         onRetry = { opened = "retry" },
+        onShowPresoak = { opened = "presoak tab" },
         onOpenLog = { opened = "log" },
     )
 
@@ -64,17 +65,13 @@ class DexcomG7StatusStateTest {
         calibrationOutcome: G7CalibrationOutcome? = null,
         calibrationWaiting: Boolean = false,
         sentCalibration: G7SentCalibration? = null,
-        stagingState: StagingState = StagingState.ABSENT,
-        stagingEvidence: CgmStagingEvidence? = null,
+        presoak: DexcomG7PresoakInput? = null,
         driverMessage: String? = null,
         sensor: DexcomG7SensorFacts? = null,
         warmupEndsAtMs: Long? = null,
         advSilenceMinutes: Long? = null,
         staleMacSuspected: Boolean = false,
-        stagingWarmupEndsAtMs: Long? = null,
-        stagingConnecting: Boolean = false,
         sensorStateCode: Int? = null,
-        stagingSensor: G7WarmupState? = null,
     ) = DexcomG7StatusInput(
         phase = phase,
         driverMessage = driverMessage,
@@ -84,17 +81,13 @@ class DexcomG7StatusStateTest {
         calibrationOutcome = calibrationOutcome,
         calibrationWaiting = calibrationWaiting,
         sentCalibration = sentCalibration,
-        stagingState = stagingState,
-        stagingEvidence = stagingEvidence,
+        presoak = presoak,
         nowMs = NOW,
         sensor = sensor,
         warmupEndsAtMs = warmupEndsAtMs,
         advSilenceMinutes = advSilenceMinutes,
         staleMacSuspected = staleMacSuspected,
-        stagingWarmupEndsAtMs = stagingWarmupEndsAtMs,
-        stagingConnecting = stagingConnecting,
         sensorStateCode = sensorStateCode,
-        stagingSensor = stagingSensor,
     )
 
     private fun facts(
@@ -395,7 +388,7 @@ class DexcomG7StatusStateTest {
     @Test
     fun theWarmupHasNoRowOfItsOwn() {
         val warming = rows(warmup(G7WarmupState.Phase.WARMING).copy(driverMessage = "WarmingUp", sensorStateCode = 0x02))
-        assertTrue(warming.none { it.label in listOf("dexcom_g7_row_sensor_state", "dexcom_g7_row_message", "dexcom_g7_row_warmup_ends") })
+        assertTrue(warming.none { it.label in listOf("dexcom_g7_row_sensor_state", "dexcom_g7_row_message") })
     }
 
     @Test
@@ -731,153 +724,26 @@ class DexcomG7StatusStateTest {
         assertFalse(DexcomG7StatusState.build(input(lifecycle = lifecycle()), format, actions).endOfLifePrompt)
         assertFalse(
             DexcomG7StatusState.build(
-                input(lifecycle = lifecycle(endOfLife = true), stagingState = StagingState.WARMUP),
+                input(lifecycle = lifecycle(endOfLife = true), presoak = DexcomG7PresoakInput(StagingState.WARMUP)),
                 format,
                 actions,
             ).endOfLifePrompt,
         )
     }
 
+    /** One line about the pre-soak sensor, and only when the user can do something with it. */
     @Test
-    fun promoteOfferFollowsTheSlotState() {
-        fun offer(state: StagingState, evidence: CgmStagingEvidence? = null) =
-            DexcomG7StatusState.build(input(stagingState = state, stagingEvidence = evidence), format, actions).staging
+    fun statusTellsWhenThePresoakSensorCanTakeOver() {
+        val reads = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - MINUTE)
+        fun line(state: StagingState, phase: G7WarmupState.Phase = G7WarmupState.Phase.READY, message: String? = null) =
+            DexcomG7StatusState.build(input(phase = phase, driverMessage = message, sensor = facts(), presoak = DexcomG7PresoakInput(state, reads)), format, actions).presoakLine
 
-        assertEquals(DexcomG7PromoteOffer.NONE, offer(StagingState.ABSENT).promote)
-        val fresh = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - 60_000L)
-        val ready = offer(StagingState.READY, fresh)
-        assertEquals(DexcomG7PromoteOffer.NORMAL, ready.promote)
-        assertEquals(false, ready.needsReconnect)
-        assertEquals(DexcomG7PromoteOffer.NONE, offer(StagingState.SETTLING).promote)
-        assertEquals(DexcomG7PromoteOffer.EARLY, offer(StagingState.SETTLING, fresh).promote)
-        val silent = fresh.copy(lastValueAtEpochMs = NOW - 2 * HOUR)
-        val settlingSilent = offer(StagingState.SETTLING, silent)
-        assertEquals(DexcomG7PromoteOffer.NONE, settlingSilent.promote)
-        assertEquals(true, settlingSilent.needsReconnect)
-        val readySilent = offer(StagingState.READY, silent)
-        assertEquals(DexcomG7PromoteOffer.NONE, readySilent.promote)
-        assertEquals(true, readySilent.needsReconnect)
-    }
-
-    /**
-     * A pre-soak sensor that has failed keeps a fresh reading for up to thirty minutes. The card
-     * must say that it failed, with the state number, and must not offer the switch.
-     */
-    @Test
-    fun presoakCardShowsAFailedSensorAndOffersNoSwitch() {
-        val fresh = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - 60_000L)
-        fun card(state: StagingState, sensor: G7WarmupState?, evidence: CgmStagingEvidence = fresh) =
-            DexcomG7StatusState.build(
-                input(stagingState = state, stagingEvidence = evidence, stagingSensor = sensor),
-                format,
-                actions,
-            ).staging
-
-        val failedNow = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
-        val ready = card(StagingState.READY, failedNow)
-        assertEquals(DexcomG7PromoteOffer.NONE, ready.promote)
-        assertTrue(ready.sensorOver)
-        assertEquals("dexcom_g7_sensor_state_failed_code(25)", ready.sensorProblem?.let { NameResolver.gs(it) })
-        // The early way out is closed too.
-        assertEquals(DexcomG7PromoteOffer.NONE, card(StagingState.SETTLING, failedNow).promote)
-
-        // Between two radio windows the driver line is about the link; the kept state byte holds.
-        val failedBetweenRounds = G7WarmupState(
-            phase = G7WarmupState.Phase.RECONNECTING,
-            message = "waiting_for_next_adv",
-            sensorStateCode = 25,
-        )
-        val betweenRounds = card(StagingState.READY, failedBetweenRounds)
-        assertEquals(DexcomG7PromoteOffer.NONE, betweenRounds.promote)
-        assertTrue(betweenRounds.sensorOver)
-
-        // A sensor that is over will not connect again, so the card does not ask for that.
-        val silent = fresh.copy(lastValueAtEpochMs = NOW - 2 * HOUR)
-        assertFalse(card(StagingState.READY, failedNow, silent).needsReconnect)
-
-        // A session that is over counts the same.
-        val ended = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorExpired", sensorStateCode = 24)
-        assertTrue(card(StagingState.READY, ended).sensorOver)
-    }
-
-    /** A problem the sensor can come back from is shown, but it does not close the switch. */
-    @Test
-    fun presoakCardShowsATemporaryProblemAndKeepsTheSwitch() {
-        val fresh = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - 60_000L)
-        val temporary = G7WarmupState(phase = G7WarmupState.Phase.WARMING, message = "Errors", sensorStateCode = 18)
-        val card = DexcomG7StatusState.build(
-            input(stagingState = StagingState.READY, stagingEvidence = fresh, stagingSensor = temporary),
-            format,
-            actions,
-        ).staging
-
-        assertEquals("dexcom_g7_sensor_state_temporary_code(18)", card.sensorProblem?.let { NameResolver.gs(it) })
-        assertFalse(card.sensorOver)
-        assertEquals(DexcomG7PromoteOffer.NORMAL, card.promote)
-    }
-
-    /** A healthy pre-soak sensor, and an empty slot, show no sensor problem. */
-    @Test
-    fun presoakCardShowsNoProblemForAHealthySensor() {
-        val ok = G7WarmupState(phase = G7WarmupState.Phase.READY, message = "Ok", sensorStateCode = 6)
-        val healthy = DexcomG7StatusState.build(input(stagingState = StagingState.READY, stagingSensor = ok), format, actions).staging
-        assertNull(healthy.sensorProblem)
-        assertFalse(healthy.sensorOver)
-
-        val failed = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
-        val empty = DexcomG7StatusState.build(input(stagingState = StagingState.ABSENT, stagingSensor = failed), format, actions).staging
-        assertNull(empty.sensorProblem)
-        assertFalse(empty.sensorOver)
-    }
-
-    /** The pre-soak card says when the warm-up ends, and only while the sensor warms up. */
-    @Test
-    fun presoakCardShowsTheEndOfTheWarmupOnlyWhileWarmingUp() {
-        val end = NOW + 20 * 60_000L
-        fun card(state: StagingState, endsAt: Long? = end) =
-            DexcomG7StatusState.build(input(stagingState = state, stagingWarmupEndsAtMs = endsAt), format, actions).staging
-
-        assertEquals(end, card(StagingState.WARMUP).warmupEndsAtMs)
-        // The sensor has not said how long it needs yet.
-        assertEquals(null, card(StagingState.WARMUP, endsAt = null).warmupEndsAtMs)
-        // A value left over from the warm-up must not show once the sensor has left it.
-        assertEquals(null, card(StagingState.SETTLING).warmupEndsAtMs)
-        assertEquals(null, card(StagingState.READY).warmupEndsAtMs)
-        assertEquals(null, card(StagingState.ABSENT).warmupEndsAtMs)
-    }
-
-    /** Before the first answer of the pre-soak sensor the card says it connects, not that it warms up. */
-    @Test
-    fun presoakCardSaysConnectingUntilTheSensorAnswers() {
-        val end = NOW + 20 * 60_000L
-        fun card(state: StagingState, connecting: Boolean) = DexcomG7StatusState.build(
-            input(stagingState = state, stagingWarmupEndsAtMs = end, stagingConnecting = connecting),
-            format,
-            actions,
-        ).staging
-
-        val waiting = card(StagingState.WARMUP, connecting = true)
-        assertEquals(true, waiting.connecting)
-        // No end of the warm-up next to "Connecting": the sensor has not said anything yet.
-        assertEquals(null, waiting.warmupEndsAtMs)
-
-        val answered = card(StagingState.WARMUP, connecting = false)
-        assertEquals(false, answered.connecting)
-        assertEquals(end, answered.warmupEndsAtMs)
-
-        // A sensor that has left the warm-up has its own text for a lost link.
-        assertEquals(false, card(StagingState.SETTLING, connecting = true).connecting)
-        assertEquals(false, card(StagingState.READY, connecting = true).connecting)
-        assertEquals(false, card(StagingState.ABSENT, connecting = true).connecting)
-    }
-
-    /** A second sensor only makes sense when there is a first one. */
-    @Test
-    fun presoakIsNotOfferedWithoutASensor() {
-        assertEquals(false, DexcomG7StatusState.build(input(), format, actions).stagingOffered)
-        assertEquals(true, DexcomG7StatusState.build(input(lifecycle = lifecycle()), format, actions).stagingOffered)
-        // A pre-soak already running stays visible, so it can be followed, promoted or cancelled.
-        assertEquals(true, DexcomG7StatusState.build(input(stagingState = StagingState.WARMUP), format, actions).stagingOffered)
+        assertNull(DexcomG7StatusState.build(input(), format, actions).presoakLine)
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_ready_line, line(StagingState.READY))
+        // A sensor that still settles is offered only when the one in use gives no glucose any more.
+        assertNull(line(StagingState.SETTLING))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(StagingState.SETTLING, G7WarmupState.Phase.FAILED))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(StagingState.SETTLING, message = "SensorExpired"))
     }
 
     @Test

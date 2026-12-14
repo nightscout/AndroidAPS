@@ -93,7 +93,6 @@
     <string name="dexcom_g7_sensor_name_g7_days" comment="%1$s=Bluetooth name of the sensor, %2$d=number of days, always 15 or more. Only a Dexcom G7 runs that long, so the name says G7. Example: DXCM1A, G7 15-day sensor">%1$s, G7 %2$d-day sensor</string>
     <string name="dexcom_g7_sensor_name_days" comment="%1$s=Bluetooth name of the sensor, %2$d=number of days. Example: DXCM1A, 15-day sensor">%1$s, %2$d-day sensor</string>
     <string name="dexcom_g7_row_started">Started</string>
-    <string name="dexcom_g7_row_warmup_ends">Warm-up ends</string>
     <string name="dexcom_g7_row_ends" comment="Label: when the sensor reaches the end of its normal life">Ends</string>
     <string name="dexcom_g7_ends_in" comment="%1$s=date and time, %2$s=time left with units. Example: 12/11 14:32 (in 6 days, 4 hours)">%1$s (in %2$s)</string>
     <string name="dexcom_g7_row_grace_ends">Grace period ends</string>
@@ -118,7 +117,6 @@
     <string name="dexcom_g7_phase_warming">Warming up</string>
     <string name="dexcom_g7_phase_ready">Active</string>
     <string name="dexcom_g7_phase_failed">Failed</string>
-    <string name="dexcom_g7_phase_sensor_problem">Sensor problem</string>
     <string name="dexcom_g7_warmup_connecting_note">Keep the app open and the phone close to the sensor. If your phone asks to pair, accept it. This can take up to 5 minutes.</string>
     <string name="dexcom_g7_warmup_no_loop_bg">No loop glucose yet — wait until warm-up finishes.</string>
     <string name="dexcom_g7_msg_pairing">Pairing with sensor…</string>
@@ -153,13 +151,16 @@
     <string name="dexcom_g7_slot_hint">The main sensor feeds the loop after warm-up. A pre-soak sensor is a second sensor that warms up next to the sensor in use. It only collects readings, and never feeds the loop until you switch to it from the status screen.</string>
     <string name="dexcom_g7_staging_connect">Start pre-soak sensor</string>
     <string name="dexcom_g7_staging_return_note">The pre-soak sensor collects readings in the background and does not feed the loop. Go back to the overview, and switch to it later, from the overview or the G7 / ONE+ status screen, when it is ready.</string>
-    <string name="dexcom_g7_staging_state_absent">None</string>
-    <string name="dexcom_g7_staging_state_connecting">Connecting</string>
-    <string name="dexcom_g7_staging_connecting">Connecting to the sensor. If your phone asks to pair, accept it.</string>
     <string name="dexcom_g7_staging_state_warmup">Warming up</string>
     <string name="dexcom_g7_staging_state_settling">Settling</string>
     <string name="dexcom_g7_staging_state_ready">Ready to switch</string>
-    <string name="dexcom_g7_staging_no_reading_yet">No reading yet. The pre-soak sensor is still warming up or out of range.</string>
+    <string name="dexcom_g7_presoak_not_in_loop">The loop does not use this sensor yet.</string>
+    <string name="dexcom_g7_presoak_settling_until" comment="%1$s=time of day, %2$s=time left with units. Example: Settling until 22:40, 8 hours left">Settling until %1$s, %2$s left</string>
+    <string name="dexcom_g7_presoak_settling_readings">Settling. A few more readings are needed.</string>
+    <string name="dexcom_g7_presoak_ready_line">The pre-soak sensor is ready to switch</string>
+    <string name="dexcom_g7_presoak_early_line">The pre-soak sensor already reads and can replace this one now. It has not settled yet.</string>
+    <string name="dexcom_g7_presoak_cancel_title">Cancel the pre-soak?</string>
+    <string name="dexcom_g7_presoak_cancel_message">AAPS forgets this sensor and the readings it has collected. To use the sensor later, start it again with its code.</string>
     <string name="dexcom_g7_staging_cancel">Cancel pre-soak</string>
     <string name="dexcom_g7_staging_promote">Switch to this sensor</string>
     <string name="dexcom_g7_staging_promote_confirm_title">Switch to the pre-soak sensor?</string>
@@ -196,10 +197,8 @@
     <string name="dexcom_g7_scan_empty">No sensor found yet. Press Search and keep the phone right next to the sensor.</string>
     <string name="dexcom_g7_connect_target" comment="%1$s=sensor name or Bluetooth address. Example: Selected sensor: DX02ABCD">Selected sensor: %1$s</string>
     <string name="dexcom_g7_warmup_retry">Try connecting again</string>
-    <string name="dexcom_g7_staging_heading_short">Pre-soak sensor</string>
     <string name="dexcom_g7_production_no_reading">No reading received yet.</string>
     <string name="dexcom_g7_row_last_reading">Last reading</string>
-    <string name="dexcom_g7_reading_at" comment="%1$s=glucose value with unit, %2$s=time. Example: 5.6 mmol/l at 14:32">%1$s at %2$s</string>
     <string name="dexcom_g7_reading_at_ago" comment="%1$s=glucose value with unit, %2$s=time, %3$s=minutes with unit. Example: 5.6 mmol/l at 14:32 (3 min ago)">%1$s at %2$s (%3$s ago)</string>
     <string name="dexcom_g7_reading_trend_at_ago" comment="%1$s=glucose value with unit, %2$s=trend in words, %3$s=time, %4$s=minutes with unit. Example: 5.6 mmol/l, rising slowly, at 14:32 (3 min ago)">%1$s, %2$s, at %3$s (%4$s ago)</string>
     <string name="dexcom_g7_row_sensor_age">Sensor age</string>
@@ -220,7 +219,6 @@
     <string name="dexcom_g7_applicator_scan_torch_on">Turn flashlight on</string>
     <string name="dexcom_g7_applicator_scan_torch_off">Turn flashlight off</string>
     <string name="dexcom_g7_staging_readings_label">Readings collected</string>
-    <string name="dexcom_g7_staging_last_label">Last reading</string>
     <string name="dexcom_g7_end_of_life_title">Sensor is near its end</string>
     <string name="dexcom_g7_end_of_life_text">Starting a pre-soak sensor now means the next one is already warm when this one stops.</string>
     <string name="dexcom_g7_bond_title">Phone link to the sensor is broken</string>
@@ -228,14 +226,13 @@
     <string name="dexcom_g7_bond_repairing_text">Repair started. In the next minutes Android asks to pair with the sensor: accept it at once, it only waits a few seconds. It can take a few sensor cycles.</string>
     <string name="dexcom_g7_bond_repair">Repair</string>
     <string name="dexcom_g7_start_presoak">Start a pre-soak sensor</string>
-    <string name="dexcom_g7_staging_none_short">A pre-soak sensor collects readings alongside the one in use. It never feeds the loop until you switch to it here.</string>
 
     <!-- The pre-soak sensor switches by itself -->
     <string name="staging_auto_promote_title">Switch to the pre-soak sensor automatically</string>
     <string name="staging_auto_promote_summary">When the pre-soak sensor has been on the body for the set number of hours, it feeds the loop if its recent readings are good. The sensor in use is stopped. You can still switch by hand before that.</string>
     <string name="staging_auto_promote_hours_title">Hours before the automatic switch</string>
     <string name="staging_auto_promote_done" comment="%1$s=hours since the pre-soak sensor was applied, with unit. Example: The pre-soak sensor now feeds the loop. Automatic switch after 10 h.">The pre-soak sensor now feeds the loop. Automatic switch after %1$s.</string>
-    <string name="dexcom_g7_staging_needs_reconnect">No recent reading. This sensor has to connect again before it can replace the one in use. The time of the last reading is shown above.</string>
+    <string name="dexcom_g7_staging_needs_reconnect">No recent reading. This sensor has to connect again before it can replace the one in use.</string>
 
     <!-- Direct-to-watch: a Wear OS watch also reads the G7 / ONE+ sensor itself (Android only) -->
     <string name="dexcom_g7_watch_direct">Direct to watch</string>

@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.ui.compose.AapsSpacing
 
 /**
@@ -39,14 +38,6 @@ enum class CgmUiState {
 
     /** Stopped and needs the user. */
     Failed,
-}
-
-/** Maps a staging slot state to what it means for the user. */
-fun StagingState.toUiState(): CgmUiState = when (this) {
-    StagingState.ABSENT   -> CgmUiState.Waiting
-    StagingState.WARMUP,
-    StagingState.SETTLING -> CgmUiState.Working
-    StagingState.READY    -> CgmUiState.Ready
 }
 
 /**

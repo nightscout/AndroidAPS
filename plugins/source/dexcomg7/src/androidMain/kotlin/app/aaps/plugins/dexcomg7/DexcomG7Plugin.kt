@@ -1605,7 +1605,7 @@ class DexcomG7Plugin @Inject constructor(
 
     /**
      * The last line of the pre-soak driver, or null: no pre-soak sensor, or it has said nothing yet.
-     * The pre-soak card reads the state of the sensor from it, as the status screen does for the
+     * The Pre-soak tab reads the state of the sensor from it, as the Status tab does for the
      * sensor in use.
      */
     fun stagingSensor(): G7WarmupState? = stagingLastWarmup.takeIf { stagingPresent }
@@ -1720,15 +1720,20 @@ class DexcomG7Plugin @Inject constructor(
     }
 
     /** What the status screen shows about the sensor in use. Only reads. */
-    fun sensorFacts(): DexcomG7SensorFacts {
-        val stored = runCatching { sensorStore.load() }.getOrNull()
+    fun sensorFacts(): DexcomG7SensorFacts = factsOf(sensorStore, lastConnectAtMs = lastSessionUpAtMs.takeIf { it > 0L })
+
+    /** What the Pre-soak tab shows about the pre-soak sensor. Only reads. */
+    fun stagingFacts(): DexcomG7SensorFacts = factsOf(stagingStore, lastConnectAtMs = null)
+
+    private fun factsOf(store: G7SensorStore, lastConnectAtMs: Long?): DexcomG7SensorFacts {
+        val stored = runCatching { store.load() }.getOrNull()
         return DexcomG7SensorFacts(
             deviceName = stored?.lastDeviceName,
             serial = stored?.identity?.serial,
             pairingCode = stored?.identity?.pin,
-            startedAtMs = runCatching { sensorStore.loadSessionStart() }.getOrDefault(0L).takeIf { it > 0L },
-            sessionLengthMs = sensorSessionLengthMs(sensorStore),
-            lastConnectAtMs = lastSessionUpAtMs.takeIf { it > 0L },
+            startedAtMs = runCatching { store.loadSessionStart() }.getOrDefault(0L).takeIf { it > 0L },
+            sessionLengthMs = sensorSessionLengthMs(store),
+            lastConnectAtMs = lastConnectAtMs,
         )
     }
 
