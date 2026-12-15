@@ -1,6 +1,7 @@
 package app.aaps.pump.medtrum.comm.packets
 
 import app.aaps.core.interfaces.di.MetroMemberInjector
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.pump.medtrum.MedtrumPump
@@ -15,7 +16,14 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
 import kotlin.math.round
 
-class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: ByteArray) : MedtrumPacket(injector) {
+/**
+ * Activates a new patch.
+ *
+ * @param basalProfile the basal profile, see `MedtrumPump.buildMedtrumProfileArray`
+ * @param concentration the concentration of the insulin in the new patch. The patch counts insulin in its
+ * own units: one patch unit is [concentration] × U.
+ */
+class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: ByteArray, private val concentration: Double) : MedtrumPacket(injector) {
 
     @Inject lateinit var medtrumPump: MedtrumPump
     @Inject lateinit var tddCalculator: TddCalculator
@@ -74,7 +82,10 @@ class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: By
 
         val hourlyMaxInsulin: Int = round(medtrumPump.desiredHourlyMaxInsulin / 0.05).toInt()
         val dailyMaxInsulin: Int = round(medtrumPump.desiredDailyMaxInsulin / 0.05).toInt()
-        val currentTDD: Double = runBlocking { tddCalculator.calculateToday() }?.totalAmount?.div(0.05) ?: 0.0
+        // The TDD of today is in U, the patch adds to it in patch units and compares it with its daily maximum.
+        // In U with U200 the patch counted twice the insulin of today, and could stop at once.
+        // Round, as for the maximums: 12.35 / 0.05 is 246.99999999999997, and toInt() made it 246
+        val currentTDD: Double = round((runBlocking { tddCalculator.calculateToday() }?.totalAmount ?: 0.0) / concentration / 0.05)
 
         return byteArrayOf(opCode) + autoSuspendEnable + autoSuspendTime + patchExpiration + alarmSetting + lowSuspend + predictiveLowSuspend + predictiveLowSuspendRange + hourlyMaxInsulin.toByteArray(
             2
@@ -93,7 +104,13 @@ class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: By
             val basalStartTime = medtrumTimeUtil.convertPumpTimeToSystemTimeMillis(data.copyOfRange(RESP_BASAL_START_TIME_START, RESP_BASAL_START_TIME_END).toLong())
 
             medtrumPump.lastTimeReceivedFromPump = time
-            medtrumPump.handleNewPatch(patchId, basalSequence, System.currentTimeMillis())
+            // Use the time of the patch, not of the phone. The answer comes in some BLE frames, so the phone time
+            // was a few seconds after the start of the patch. The site change and the insulin change then did not
+            // have the time that the patch gives later as its start time.
+            // A notification can register the new patch with that start time before this answer is complete.
+            // Then do not register it again: with another time, the two changes were stored twice.
+            if (medtrumPump.patchId != patchId) medtrumPump.handleNewPatch(patchId, basalSequence, time)
+            else aapsLogger.debug(LTag.PUMPCOMM, "ActivatePacket: patch $patchId is already registered")
 
             // Update the actual basal profile
             medtrumPump.actualBasalProfile = basalProfile
