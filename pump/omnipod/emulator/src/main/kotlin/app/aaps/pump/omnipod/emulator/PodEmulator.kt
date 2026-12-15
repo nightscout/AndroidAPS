@@ -76,8 +76,11 @@ class PodEmulator(
      * fault from then on. A low reservoir is only an alert bit in the status. A pod reports no battery, and it cannot be
      * "stopped too long" without the controller.
      *
-     * UNVERIFIED: the bytes of a fault answer other than the alarm type, the pod status and the counters. The layout is
-     * that of the real answer in `AlarmStatusResponseTest`, which is of a pod without a fault.
+     * The fault answer was compared with that of a real Dash pod which stopped at its 80 hours (firmware 4.10.0,
+     * 2026-12-12, in `RealDashPodResponseTest`): for the same state, the first 21 bytes are the same. NOT AS A REAL POD,
+     * the last three bytes: the real pod had 00 in byte 21 and 09 22 in bytes 22 and 23; here byte 21 repeats the pod
+     * status at the alarm and the last two are 0. UNVERIFIED: the bytes of a blockage and of an empty reservoir, which
+     * are the two faults raised here, and every fault answer of an Omnipod 5 pod.
      */
     @Synchronized fun raise(alarm: EmulatedAlarm): Boolean {
         settle()
@@ -257,7 +260,7 @@ class PodEmulator(
         // A real Dash pod moved its last programming sequence for an alert setting and a test beep (firmware 4.10.0,
         // 2026-12-09) and for a silence of alerts (2026-12-11, all in RealDashPodResponseTest), as the insulin
         // commands, the stop and the deactivation do. A real Omnipod 5 pod did so for an alert setting and a test beep
-        // (firmware 9.0.3, 2026-12-11). UNVERIFIED for CMD_SILENCE_ALERTS on Omnipod 5: no real pod has shown it yet.
+        // (firmware 9.0.3, 2026-12-11) and for a silence of alerts (the same pod, 2026-12-13, seen by nl-ruud).
         // The drivers do not depend on the answer: both send none of these commands while a dose command waits for
         // its confirmation.
         s.lastProgrammingSequence = sequence
@@ -459,8 +462,8 @@ class PodEmulator(
                 settleBasal(at)
                 fault(ALARM_OCCLUDED, at)
             } else {
-                // NOT AS A REAL POD: observed counts after priming were 45/55 on O5 and 46/56 on Dash,
-                // not 52/62 as here. The count varies, and we do not know which steps are counted.
+                // NOT AS A REAL POD: real pods counted 45 or 46 pulses after the first priming step and 55 or 56 after
+                // the cannula step, not 52 and 62 as here. See `endBolus`.
                 give(due - bolus.givenPulses)
                 bolus.givenPulses = due
                 if (due >= bolus.pulses && !s.faulted) endBolus(bolus)
@@ -474,8 +477,17 @@ class PodEmulator(
     }
 
     /**
-     * The basal and the temp basal from the last settle until [until]. UNVERIFIED: the times of the single pulses. A
-     * real pod spreads the pulses of a half hour over it; here the rate is summed up and each whole pulse is given.
+     * The basal and the temp basal from the last settle until [until]. UNVERIFIED: the times of the single pulses of
+     * the basal program. A real pod spreads the pulses of a half hour over it; here the rate is summed up and each
+     * whole pulse is given.
+     *
+     * NOT AS A REAL POD, for a temp basal: on real pods each temp basal started its own row of pulses. The first pulse
+     * came one whole interval after the command, and the part of a pulse that was left at the end of the temp basal
+     * was dropped: every status answer during a temp basal had floor(time since its start / time between two pulses)
+     * pulses of it (163 temp basals on real Dash and Omnipod 5 pods, 2026-12-08 to 2026-12-13). Here the part
+     * of a pulse is kept for what runs next, so the emulated pod gives a little more than a real one: two temp basals
+     * of 1.40 U/h for 25 minutes each gave 11 pulses each on a real Omnipod 5 pod (9.0.4, 2026-12-13); the rate times
+     * the time, as counted here, gives 23 for the two.
      */
     private fun settleBasal(until: Long) {
         val s = state
@@ -519,9 +531,10 @@ class PodEmulator(
         s.bolus = null
         if (bolus.priming) {
             // Not as a real pod: here all 52 pulses of the first priming step are counted in the total. A real pod
-            // counted fewer: 46 on a Dash pod (firmware 4.10.0, 2026-12-08, see `RealDashPodResponseTest`) and 45 on an
-            // Omnipod 5 pod (firmware 12.0.2, 2026-11-27). The 10 pulses of the cannula step were all counted.
-            // UNVERIFIED: why, and if the number is the same on every pod.
+            // counted fewer, and the number does not follow the kind of pod: 46 on a Dash pod (firmware 4.10.0,
+            // 2026-12-08, see `RealDashPodResponseTest`) and on an Omnipod 5 pod (9.0.4, 2026-12-12); 45 on a Dash
+            // pod (11.7.0, 2026-12-12) and on two Omnipod 5 pods (12.0.2, 2026-11-27, and 7.5.1, 2026-12-13). The 10
+            // pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME

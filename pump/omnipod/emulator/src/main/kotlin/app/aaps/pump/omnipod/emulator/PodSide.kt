@@ -167,7 +167,12 @@ internal class PodSide(
 
     /**
      * One of the "AID setup" commands of an Omnipod 5 activation: plain text keys with no command envelope. The
-     * driver checks only the prefix of each answer. UNVERIFIED: what a real pod puts after the prefix.
+     * driver checks only the prefix of each answer, and only the prefix is sent here.
+     *
+     * NOT AS A REAL POD: two real Omnipod 5 pods (firmware 9.0.4 on 2026-12-12 and 7.5.1 on 2026-12-13) put a value
+     * after the prefix, the same on both. A set command of the kind "SE" was answered with the text 0 (`ES255.2=0`,
+     * `ES2.1=0`). A set with a get was answered with the value that was set (`3.9=8`, `3.7=3670015`, and `3.2=`
+     * followed by the bytes 00 03 00 0e 00 of the command).
      */
     private fun aidSetup(session: PodEnDecrypt, message: MessagePacket, payload: ByteArray): MessagePacket? {
         val answerPrefix = AID_ANSWERS.firstOrNull { payload.startsWith(it.first) }?.second ?: return null
