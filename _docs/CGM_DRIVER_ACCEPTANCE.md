@@ -206,8 +206,12 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:l
 - **D6:** the Bluetooth scan finds the sensor by its name, which holds the serial. The advertised service UUID is not
   checked against a recorded sensor, so the scan does not use it.
 - **D7:** the driver makes no bond, so there is no bond to remove.
-- **T1:** no real frames recorded. The decoding is the native port of Juggluco's `libre2_imp`, and its own tests are
-  not in this repo. The emulator has a format of its own, so it does not check the decoding.
+- **T1, changed:** the real bytes are not in the repo. A recording of a real sensor holds the sensor's uid and the
+  glucose values of the person who wears it, so it is health data. `Libre2Recorder` (option file `record_libre2`)
+  records the bytes, and `Libre2RecordingReplayTest` (instrumented, because the decoding is native) decodes each line
+  again and compares it with the recording. Without a recording on the device the test is skipped, so CI does not run
+  it. First pass: 2026-12-15, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC scans, Bluetooth frames and the unlock.
+  The emulator has a format of its own, so it does not check the decoding.
 - **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
   in for that client and the sensor together (`EmulatedLibre2Link`), so the link rules of `Libre2BleManager` (back-off,
   the 2 refusals before "pairing lost") have only their JVM tests. S4 `bluetoothOffAndOn` is not built.
@@ -224,4 +228,5 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:l
   CircleCI.
 - **U1-U6 and C2:** `Libre2ViewModelTest` covers the sensor pages, the history and the scan. There is no screen test
   class per this list.
-- **R1-R10:** not run since the driver moved to the alerts of the core.
+- **R1-R10:** on 2026-12-15 the driver ran with a real FreeStyle Libre 2 Plus (EU) sensor: scan, pairing and Bluetooth
+  values. The R items were not checked one by one, so each one is still open.

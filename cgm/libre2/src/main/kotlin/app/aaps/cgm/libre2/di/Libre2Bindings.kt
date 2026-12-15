@@ -14,6 +14,8 @@ import app.aaps.cgm.libre2.nfc.Libre2Nfc
 import app.aaps.cgm.libre2.ports.Libre2Algorithm
 import app.aaps.cgm.libre2.ports.Libre2LinkFactory
 import app.aaps.cgm.libre2.ports.Libre2SensorReader
+import app.aaps.cgm.libre2.recording.Libre2Recorder
+import app.aaps.cgm.libre2.recording.RecordingLibre2Algorithm
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
@@ -31,6 +33,9 @@ import java.io.File
  * [PumpEmulators]: a driver reload in a test finds the same sensor.
  */
 class Libre2EmulatorHost(val emulator: Libre2Emulator?)
+
+/** The recorder of a real sensor's bytes (option file `record_libre2`), or null. Never with the emulator. */
+class Libre2RecorderHost(val recorder: Libre2Recorder?)
 
 /**
  * The ports of the Libre 2 driver: NFC, Bluetooth and the native decoding of a real sensor, or the emulator when the
@@ -54,8 +59,19 @@ object Libre2Bindings {
         return Libre2EmulatorHost(emulator)
     }
 
+    /** The recorder of a real sensor's bytes, when the `record_libre2` option file is there; null otherwise. */
     @Provides
-    fun reader(host: Libre2EmulatorHost): Libre2SensorReader = host.emulator?.let(::EmulatedLibre2Reader) ?: Libre2Nfc()
+    @SingleIn(AppScope::class)
+    fun recorderHost(config: Config, context: Context, emulatorHost: Libre2EmulatorHost): Libre2RecorderHost {
+        if (emulatorHost.emulator != null || !config.isEnabled(ExternalOptions.RECORD_LIBRE2)) return Libre2RecorderHost(null)
+        val file = File(context.filesDir, Libre2Recorder.FILE_NAME)
+        Libre2Log.i("$SESSION: Libre 2 recording active, file=${file.name}")
+        return Libre2RecorderHost(Libre2Recorder(file))
+    }
+
+    @Provides
+    fun reader(host: Libre2EmulatorHost, recorderHost: Libre2RecorderHost): Libre2SensorReader =
+        host.emulator?.let(::EmulatedLibre2Reader) ?: Libre2Nfc(recorderHost.recorder?.let { it::rawFram })
 
     @Provides
     fun linkFactory(host: Libre2EmulatorHost, context: Context): Libre2LinkFactory {
@@ -65,7 +81,10 @@ object Libre2Bindings {
     }
 
     @Provides
-    fun algorithm(host: Libre2EmulatorHost): Libre2Algorithm = host.emulator?.let(::EmulatedLibre2Algorithm) ?: NativeLibre2Algorithm
+    fun algorithm(host: Libre2EmulatorHost, recorderHost: Libre2RecorderHost): Libre2Algorithm {
+        host.emulator?.let { return EmulatedLibre2Algorithm(it) }
+        return recorderHost.recorder?.let { RecordingLibre2Algorithm(NativeLibre2Algorithm, it) } ?: NativeLibre2Algorithm
+    }
 
     /** Its kinds of alert, for the alert settings (`_docs/ALARMS.md`, section 6). */
     @Provides

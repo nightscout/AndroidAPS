@@ -54,3 +54,6 @@ ios/app/Version.xcconfig
 
 .cxx/
 *.pyc
+
+# Libre 2 recordings of a real sensor are health data (Libre2Recorder). Never commit them.
+libre2-recording*.jsonl

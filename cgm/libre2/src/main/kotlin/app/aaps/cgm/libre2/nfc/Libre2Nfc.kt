@@ -46,7 +46,10 @@ sealed class NfcFailure(message: String) : Exception(message) {
  * Reads a Libre 2 / Libre 2 Plus sensor over NFC. Port of Juggluco AlgNfcV.java and Gen2.java.
  * All calls block and must run off the main thread, while the tag is still in the field.
  */
-class Libre2Nfc : Libre2SensorReader {
+class Libre2Nfc(
+    /** Gets the FRAM as the sensor sent it, before the decryption. For `Libre2Recorder` only. */
+    private val onRawFram: ((uid: ByteArray, info: ByteArray, raw: ByteArray) -> Unit)? = null
+) : Libre2SensorReader {
 
     /**
      * Reads the sensor. Activates it when it is new. Enables Bluetooth streaming when
@@ -112,6 +115,7 @@ class Libre2Nfc : Libre2SensorReader {
             readFramGen2(nfc, uid) ?: readFailed("FRAM", generation)
         } else {
             val raw = readBlocks(nfc) ?: readFailed("FRAM", generation)
+            onRawFram?.invoke(uid, info, raw)
             Libre2Native.decryptFram(uid, info, raw) ?: readFailed("FRAM checksum", generation)
         }
 
