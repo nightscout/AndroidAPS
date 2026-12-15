@@ -257,8 +257,8 @@ abstract class AbstractCgmScenarioTest {
         assumeTrue("Needs two runs with -e ${AppScenario.KILL_RESTART_ARGUMENT} 1 and 2", part != null)
         if (part == 1) {
             scenario.bringUp(restartable = true)
-            scenario.pair()
-            scenario.awaitNewReading()
+            // Run 1 ends before the first live reading. After it, run 2 would wait 4 minutes for a new one.
+            scenario.pair(nextReadingIn = BEFORE_THE_READING)
             scenario.checkNoGap()
             scenario.saveForKill()
         } else {

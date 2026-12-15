@@ -29,8 +29,8 @@ part_seconds() {
   case "${1##*.}" in
     # Measured on CircleCI 42463 (2026-11-12): 709 and 584 s.
     DiaconnScenarioTest) echo 650 ;;
-    # Measured on a local emulator (2026-12-15): 981 s for the whole class. Replace it with the CircleCI time.
-    DexcomG7ScenarioTest) echo 490 ;;
+    # Measured on CircleCI 43097 (2026-12-15): 795 and 771 s.
+    DexcomG7ScenarioTest) echo 780 ;;
     EquilScenarioTest) echo 470 ;;
     DanaRv2ScenarioTest) echo 445 ;;
     DanaRScenarioTest) echo 410 ;;
