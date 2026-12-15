@@ -91,6 +91,16 @@ class TreatmentsViewModel(
         )
     }
 
+    val bgViewModel: BgViewModel by lazy {
+        BgViewModel(
+            persistenceLayer = persistenceLayer,
+            profileUtil = profileUtil,
+            rh = rh,
+            dateUtil = dateUtil,
+            aapsLogger = aapsLogger
+        )
+    }
+
     val tempBasalViewModel: TempBasalViewModel by lazy {
         TempBasalViewModel(
             persistenceLayer = persistenceLayer,
