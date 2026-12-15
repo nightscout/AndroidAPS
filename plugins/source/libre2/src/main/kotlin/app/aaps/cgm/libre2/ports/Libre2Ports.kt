@@ -67,6 +67,9 @@ fun interface Libre2LinkFactory {
  */
 interface Libre2Algorithm {
 
+    /** False when the decoding cannot run on this phone, for example when the native library is missing. */
+    val available: Boolean get() = true
+
     fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result?
 
     fun processStream(uid: ByteArray, info: ByteArray, frame: ByteArray, state: ByteArray?, nowMillis: Long, plaintext: Boolean): Libre2Result?

@@ -8,6 +8,7 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.plugin.EnforcedState
 import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
@@ -51,6 +52,8 @@ class Libre2SourcePlugin(
         .icon(IcGenericCgm)
         .pluginName(TextRef.AndroidRes(R.string.libre2_name))
         .preferencesVisibleInSimpleMode(false)
+        // Without the native decoding the driver could not read a value. It must be visibly off, not on and dead.
+        .enforce(EnforcedState.Disabled, TextRef.AndroidRes(R.string.libre2_native_missing)) { !manager.driverAvailable }
         .description(TextRef.AndroidRes(R.string.libre2_description)),
     ownPreferences = Libre2IntKey.entries,
     aapsLogger = aapsLogger, rh = rh, preferences = preferences, notificationManager = notificationManager

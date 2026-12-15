@@ -84,6 +84,8 @@ class Libre2Recorder(
 /** The decoding of [delegate], with each call and its result written to [recorder]. */
 class RecordingLibre2Algorithm(private val delegate: Libre2Algorithm, private val recorder: Libre2Recorder) : Libre2Algorithm {
 
+    override val available: Boolean get() = delegate.available
+
     override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? =
         delegate.processScan(info, fram, state, nowMillis, knownStart).also { recorder.scan(info, fram, state, nowMillis, knownStart, it) }
 

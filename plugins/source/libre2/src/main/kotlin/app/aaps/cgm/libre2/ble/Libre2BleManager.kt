@@ -244,7 +244,13 @@ class Libre2BleManager(
     private fun connectGatt(device: BluetoothDevice, autoConnect: Boolean) {
         Libre2Log.i("$SESSION: $tag connectGatt addr=${maskAddress(device.address)} autoConnect=$autoConnect")
         _state.value = Libre2ConnectionState.CONNECTING
-        gatt = device.connectGatt(context, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        gatt = try {
+            device.connectGatt(context, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        } catch (e: SecurityException) {
+            // The Bluetooth permission was taken away while AAPS runs. The pre-check asks for it again on the screen.
+            Libre2Log.e("$ERROR: $tag connectGatt refused, no Bluetooth permission", e)
+            null
+        }
         if (gatt == null) {
             Libre2Log.e("$ERROR: $tag connectGatt returned null")
             retryLater(RECONNECT_DELAY)

@@ -5,6 +5,8 @@ import app.aaps.cgm.libre2.ports.Libre2Algorithm
 /** The real decoding, in the native library. */
 object NativeLibre2Algorithm : Libre2Algorithm {
 
+    override val available: Boolean get() = Libre2Native.available
+
     override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? =
         Libre2Result.parse(Libre2Native.processScan(info, fram, state, Libre2Native.algorithmNow(nowMillis), knownStart))
 

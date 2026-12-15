@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="libre2_name">Libre 2 direct</string>
+    <string name="libre2_native_missing">This build has no Libre 2 decoding for the CPU of this phone.</string>
     <string name="libre2_description">Read glucose values directly from a FreeStyle Libre 2 or Libre 2 Plus sensor, over NFC and Bluetooth. No other app is needed.</string>
     <string name="libre2_reading_interval_title">Reading interval</string>
     <string name="libre2_reading_interval_summary">How often a glucose value is stored. At 1 minute every value from the sensor is stored. At 2 to 5 minutes only one value is stored in that time, and the trend arrow is made from the change over the last 15 minutes.</string>

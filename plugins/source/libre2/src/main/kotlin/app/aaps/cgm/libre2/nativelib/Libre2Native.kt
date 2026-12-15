@@ -1,5 +1,8 @@
 package app.aaps.cgm.libre2.nativelib
 
+import app.aaps.cgm.libre2.Libre2Log
+import app.aaps.cgm.libre2.Libre2LogMarkers.ERROR
+
 /**
  * Bridge to the native Libre 2 code in `libaapslibre2.so` (ported from Juggluco, GPL-3.0).
  *
@@ -11,8 +14,20 @@ object Libre2Native {
     /** 2010-01-01 00:00:00 UTC. The sensor algorithm counts seconds from here. */
     const val BASE_SECS = 1262304000L
 
-    init {
+    /**
+     * False when the library could not be loaded, for example in a build without it for this phone's CPU. Then every
+     * `external` call would throw an error that nothing catches, so the plugin cannot be enabled (see
+     * `Libre2SourcePlugin`).
+     */
+    val available: Boolean = try {
         System.loadLibrary("aapslibre2")
+        true
+    } catch (e: UnsatisfiedLinkError) {
+        Libre2Log.e("$ERROR: the Libre 2 native library is missing", e)
+        false
+    } catch (e: SecurityException) {
+        Libre2Log.e("$ERROR: the Libre 2 native library may not be loaded", e)
+        false
     }
 
     fun algorithmNow(nowMillis: Long): Int = (nowMillis / 1000 - BASE_SECS).toInt()

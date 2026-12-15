@@ -130,6 +130,21 @@ libre2_gen2::LegacyProtocol &protocol() {
 
 #define FUNC(name) Java_app_aaps_cgm_libre2_nativelib_Libre2Native_##name
 
+namespace {
+/**
+ * Runs [body] and gives [none] when it throws. A C++ exception must not leave a JNI call: that ends the app. For the
+ * caller "no result" is a normal answer already, so a bad frame or scan is dropped instead.
+ */
+template <typename R, typename F>
+R guarded(R none, F &&body) noexcept {
+    try {
+        return body();
+    } catch (...) {
+        return none;
+    }
+}
+} // namespace
+
 extern "C" {
 
 JNIEXPORT jint JNICALL FUNC(securityGeneration)(JNIEnv *env, jobject, jbyteArray info) {
@@ -183,8 +198,7 @@ JNIEXPORT jint JNICALL FUNC(framAge)(JNIEnv *env, jobject, jbyteArray plainFram)
  * Process a plain FRAM. [state] may be null. [knownStart] is 0 when unknown.
  * Same logic as Juggluco's libre2_imp::scan.
  */
-JNIEXPORT jbyteArray JNICALL FUNC(processScan)(JNIEnv *env, jobject, jbyteArray info, jbyteArray plainFram,
-                                               jbyteArray stateIn, jint now, jint knownStartIn) {
+static jbyteArray process_scan(JNIEnv *env, jbyteArray info, jbyteArray plainFram, jbyteArray stateIn, jint now, jint knownStartIn) {
     ar::PatchInfo p{};
     ar::Fram plain{};
     if (!read_array(env, info, p) || !read_array(env, plainFram, plain)) return nullptr;
@@ -223,8 +237,8 @@ JNIEXPORT jbyteArray JNICALL FUNC(processScan)(JNIEnv *env, jobject, jbyteArray 
  * Process one 46 byte BLE packet. For a gen 2 sensor pass the frame already decrypted
  * by the gen 2 session and [plaintext] = true. Same logic as Juggluco's libre2_imp::stream.
  */
-JNIEXPORT jbyteArray JNICALL FUNC(processStream)(JNIEnv *env, jobject, jbyteArray uid, jbyteArray info, jbyteArray packet,
-                                                 jbyteArray stateIn, jint now, jboolean plaintext) {
+static jbyteArray process_stream(JNIEnv *env, jbyteArray uid, jbyteArray info, jbyteArray packet, jbyteArray stateIn, jint now,
+                                 jboolean plaintext) {
     ar::SensorUid u{};
     ar::PatchInfo p{};
     std::array<std::uint8_t, 46> frame{};
@@ -242,6 +256,16 @@ JNIEXPORT jbyteArray JNICALL FUNC(processStream)(JNIEnv *env, jobject, jbyteArra
                            : ar::process_active_ble_plain(frame, state, std::uint32_t(now));
     if (!processed.accepted) return nullptr;
     return result(env, 0, state_start(processed.state), processed.state, false);
+}
+
+JNIEXPORT jbyteArray JNICALL FUNC(processScan)(JNIEnv *env, jobject, jbyteArray info, jbyteArray plainFram,
+                                               jbyteArray stateIn, jint now, jint knownStartIn) {
+    return guarded<jbyteArray>(nullptr, [&] { return process_scan(env, info, plainFram, stateIn, now, knownStartIn); });
+}
+
+JNIEXPORT jbyteArray JNICALL FUNC(processStream)(JNIEnv *env, jobject, jbyteArray uid, jbyteArray info, jbyteArray packet,
+                                                 jbyteArray stateIn, jint now, jboolean plaintext) {
+    return guarded<jbyteArray>(nullptr, [&] { return process_stream(env, uid, info, packet, stateIn, now, plaintext); });
 }
 
 JNIEXPORT jbyteArray JNICALL FUNC(activationPayload)(JNIEnv *env, jobject, jbyteArray uid, jbyteArray info) {

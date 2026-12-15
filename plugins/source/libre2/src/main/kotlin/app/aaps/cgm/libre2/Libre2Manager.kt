@@ -37,6 +37,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,7 +121,13 @@ class Libre2Manager(
     private val algorithm: Libre2Algorithm
 ) : Libre2BleListener {
 
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    /**
+     * The last guard: an error that a job did not catch is logged, and the app keeps running. Without this handler such
+     * an error would end the app, and with it the loop.
+     */
+    private val scope = CoroutineScope(
+        Dispatchers.Default + SupervisorJob() + CoroutineExceptionHandler { _, e -> Libre2Log.e("$ERROR: uncaught error in the Libre 2 driver: ${e.message}", e) }
+    )
     private val mutex = Mutex()
     private data class Link(val ble: Libre2Link, val observer: Job, val endWatch: Job)
     private val links = mutableMapOf<String, Link>()
@@ -179,6 +186,9 @@ class Libre2Manager(
     fun clearPendingTag() {
         _pendingTag.value = null
     }
+
+    /** False when the decoding cannot run on this phone. Then the plugin cannot be enabled. */
+    val driverAvailable: Boolean get() = algorithm.available
 
     /** Called by the plugin. When active, values go to the database and Bluetooth runs. */
     fun setActive(value: Boolean) {
