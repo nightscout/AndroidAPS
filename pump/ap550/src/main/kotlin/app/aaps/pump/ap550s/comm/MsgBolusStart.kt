@@ -39,6 +39,7 @@ class MsgBolusStart(
             aapsLogger.debug(LTag.PUMPBTCOMM, "Messsage response: $errorCode OK")
             rxBus.send(EventBolusStart(true))   // 大剂量注射开始
             ap550Pump.lastBolusStartTimestamp = dateUtil.now()
+            ap550Pump.bolusProgressLastTimeStamp = dateUtil.now()
         }
         ap550Pump.bolusStartErrorCode = errorCode
     }
