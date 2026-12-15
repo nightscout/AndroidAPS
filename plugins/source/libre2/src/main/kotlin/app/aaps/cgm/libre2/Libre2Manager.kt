@@ -15,6 +15,7 @@ import app.aaps.cgm.libre2.ble.Libre2BleListener
 import app.aaps.cgm.libre2.ble.Libre2ConnectionState
 import app.aaps.cgm.libre2.keys.Libre2IntKey
 import app.aaps.cgm.libre2.nativelib.Libre2Result
+import app.aaps.cgm.libre2.nfc.NfcFailure
 import app.aaps.cgm.libre2.ports.Libre2Algorithm
 import app.aaps.cgm.libre2.ports.Libre2Link
 import app.aaps.cgm.libre2.ports.Libre2LinkFactory
@@ -34,6 +35,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +61,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Result of one NFC scan, for the UI. */
 sealed class Libre2ScanOutcome {
     data class Success(val serial: String, val activated: Boolean, val streaming: Boolean, val readings: Int) : Libre2ScanOutcome()
-    data class Failure(val reason: String) : Libre2ScanOutcome()
+
+    /**
+     * Nothing was written to the sensor and nothing was stored. To [activate] a new sensor, or to [pair] it with this
+     * phone, the user must agree first: pairing ends the Bluetooth link of any other phone or app to this sensor.
+     */
+    data class NeedsConsent(val serial: String, val activate: Boolean, val pair: Boolean) : Libre2ScanOutcome()
+
+    data class Failure(val reason: Libre2ScanFailure) : Libre2ScanOutcome()
+}
+
+enum class Libre2ScanFailure {
+
+    /** Libre 2 is not the BG source. */
+    NOT_ACTIVE,
+    NOT_LIBRE,
+    UNSUPPORTED,
+
+    /** The phone moved away from the sensor, or the sensor did not answer. */
+    READ_FAILED,
+    OTHER
 }
 
 data class Libre2SensorStatus(
@@ -120,6 +141,15 @@ class Libre2Manager(
     /** What only the user can fix, for `Libre2SourcePlugin.attention`: see [libre2Attention]. */
     val attention: StateFlow<CgmAttention?> by lazy { sensors.map(::libre2Attention).stateIn(scope, SharingStarted.Eagerly, libre2Attention(sensors.value)) }
 
+    // Lazy, so building the DI graph does not read the disk.
+    private val kept by lazy { store.loadLinks() }
+
+    /** The one sensor whose values are stored. Only used under [mutex]. */
+    private val storing by lazy { Libre2StoringSensor(kept.storing, kept.lastGood, dateUtil.now()) }
+
+    /** The phone time of the last Bluetooth frame of each sensor, kept over a restart for the alerts. Under [mutex]. */
+    private val lastFrames by lazy { kept.lastFrame.toMutableMap() }
+
     private val _statuses = MutableStateFlow<Map<String, Libre2SensorStatus>>(emptyMap())
     val statuses: StateFlow<Map<String, Libre2SensorStatus>> = _statuses.asStateFlow()
 
@@ -136,8 +166,14 @@ class Libre2Manager(
     /** A tag the system gave to the app while it was opened by NFC. The Libre 2 screen reads it once. */
     val pendingTag: StateFlow<Tag?> = _pendingTag.asStateFlow()
 
-    fun offerTag(tag: Tag) {
+    /**
+     * Keeps [tag] for the Libre 2 screen, which reads it once without consent (see [scan]). False when Libre 2 is not the
+     * BG source: then the tag is not used, because NFC-V matches many tags that are not a Libre sensor.
+     */
+    fun offerTag(tag: Tag): Boolean {
+        if (!active) return false
         _pendingTag.value = tag
+        return true
     }
 
     fun clearPendingTag() {
@@ -312,6 +348,9 @@ class Libre2Manager(
                 closeLink(serial)
                 signalChecks -= serial
                 filters -= serial
+                storing.forget(serial)
+                lastFrames -= serial
+                saveLinks()
                 _statuses.update { it - serial }
             }
         }
@@ -319,28 +358,54 @@ class Libre2Manager(
 
     // ---- NFC ----
 
-    /** Reads the sensor in [tag]. Blocks; call from a background thread while the tag is near. */
-    suspend fun scan(tag: Libre2Tag): Libre2ScanOutcome = withContext(Dispatchers.IO) {
+    /**
+     * Reads the sensor in [tag]. Blocks; call from a background thread while the tag is near.
+     *
+     * Without [consent] nothing is written to the sensor: a new sensor is not activated and no sensor is paired. Then
+     * the result is [Libre2ScanOutcome.NeedsConsent] when one of these is needed. A scan of a sensor that this phone
+     * streams from already needs no consent.
+     */
+    suspend fun scan(tag: Libre2Tag, consent: Boolean): Libre2ScanOutcome = withContext(Dispatchers.IO) {
         mutex.withLock {
+            if (!active) {
+                Libre2Log.i("$NFC: scan refused, Libre 2 is not the BG source")
+                return@withLock Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_ACTIVE)
+            }
             try {
-                scanSensor(tag)
+                scanSensor(tag, consent)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Libre2Log.e("$ERROR: NFC scan failed: ${e.message}", e)
-                Libre2ScanOutcome.Failure(e.message ?: "NFC")
+                Libre2ScanOutcome.Failure(
+                    when (e) {
+                        is NfcFailure.NotLibre    -> Libre2ScanFailure.NOT_LIBRE
+                        is NfcFailure.Unsupported -> Libre2ScanFailure.UNSUPPORTED
+                        is NfcFailure.ReadFailed,
+                        is IOException            -> Libre2ScanFailure.READ_FAILED
+                        else                      -> Libre2ScanFailure.OTHER
+                    }
+                )
             }
         }
     }
 
-    private suspend fun scanSensor(tag: Libre2Tag): Libre2ScanOutcome {
+    private suspend fun scanSensor(tag: Libre2Tag, consent: Boolean): Libre2ScanOutcome {
         val now = dateUtil.now()
         val known = _sensors.value.find { it.sameSensor(tag.id) }
         // A sensor that is not streaming may have lost its pairing (for example another phone scanned it), so pair again.
         val notStreaming = known != null && _statuses.value[known.serial]?.connection != Libre2ConnectionState.STREAMING
-        val enableStreaming = known == null || !known.streamingEnabled || notStreaming
-        Libre2Log.i("$NFC: scan start known=${known != null} [${maskSerial(known?.serial)}] enableStreaming=$enableStreaming")
-        val scan = reader.scan(tag, enableStreaming = enableStreaming, nowMillis = now)
+        val wantsPairing = known == null || !known.streamingEnabled || notStreaming
+        Libre2Log.i("$NFC: scan start known=${known != null} [${maskSerial(known?.serial)}] wantsPairing=$wantsPairing consent=$consent")
+        val scan = reader.scan(tag, enableStreaming = wantsPairing && consent, allowActivation = consent, nowMillis = now)
+        // Without consent a sensor that this phone is paired with is only read, also when its link is down just now.
+        // A lost pairing clears the address (see onPairingLost), so then the user is asked.
+        val ownPairing = known?.streamingEnabled == true
+        val pair = wantsPairing && !ownPairing && (scan.needsActivation || scan.sensorState in 1..3)
+        if (!consent && (scan.needsActivation || pair)) {
+            Libre2Log.i("$NFC: [${maskSerial(scan.serial)}] nothing written, consent needed activate=${scan.needsActivation} pair=$pair")
+            return Libre2ScanOutcome.NeedsConsent(scan.serial, activate = scan.needsActivation, pair = pair)
+        }
         Libre2Log.i(
             "$SESSION: [${maskSerial(scan.serial)}] sensor info gen=${scan.generation} state=${scan.sensorState} " +
                 "warmup=${scan.warmupMinutes}min wear=${scan.wearMinutes}min activated=${scan.activated} " +
@@ -382,6 +447,7 @@ class Libre2Manager(
         }
         saveSensor(updated)
         result?.let { updateReadingError(updated, it, fromScan = true, now) }
+        if (result?.hasGlucose == true) storing.onGoodValue(updated.serial, now)
 
         val readings = result?.let { Libre2Readings.from(it, now, withHistory = true) } ?: emptyList()
         if (streaming != null) closeLink(updated.serial)
@@ -454,6 +520,8 @@ class Libre2Manager(
                 }
                 logResult(current, result, "ble")
                 store.saveState(current, result.state)
+                lastFrames[current.serial] = now
+                if (result.hasGlucose) storing.onGoodValue(current.serial, now)
                 val next = current.copy(
                     start = result.start.takeIf { it > 0 } ?: current.start,
                     sensorState = if (result.hasGlucose && current.sensorState in 1..2) 3 else current.sensorState
@@ -468,7 +536,17 @@ class Libre2Manager(
                 val readings = Libre2Readings.from(result, now, withHistory = true)
                 val newest = readings.lastOrNull()?.takeIf { result.hasGlucose }
                 storeReadings(next, if (newest != null) readings.dropLast(1) else readings, newest, null)
+                saveLinks()
             }
+        }
+    }
+
+    /** Call under [mutex]. Keeps [storing] and [lastFrames] for the next app start. A failed write is only logged. */
+    private fun saveLinks() {
+        try {
+            store.saveLinks(Libre2Links(storing.serial, storing.lastGoodValues, lastFrames.toMap()))
+        } catch (e: Exception) {
+            Libre2Log.e("$ERROR: saving the link state failed: ${e.message}", e)
         }
     }
 
@@ -550,13 +628,37 @@ class Libre2Manager(
         }
         if (!active || (history.isEmpty() && newest == null && sensorInsertionTime == null)) return 0
         try {
-            val all = history + listOfNotNull(newest)
+            var toStore = history
+            var newestToStore = newest
+            var insertion = sensorInsertionTime
+            when (val decision = storing.decide(sensor, _sensors.value, dateUtil.now())) {
+                is Libre2StoringSensor.Decision.NotStoring -> {
+                    Libre2Log.d("$BG: [${maskSerial(sensor.serial)}] values not stored, sensor [${maskSerial(decision.storing)}] stores")
+                    return 0
+                }
+
+                is Libre2StoringSensor.Decision.Switch     -> {
+                    Libre2Log.i("$SESSION: [${maskSerial(sensor.serial)}] now stores the values, before [${maskSerial(decision.previous)}]")
+                    saveLinks()
+                    if (decision.previous != null) {
+                        // The values of the sensor before stay. Older values of this one would come between them.
+                        val cut = (persistenceLayer.getLastGlucoseValue()?.timestamp ?: 0L) + Libre2Readings.MIN_SPACING_MS
+                        toStore = toStore.filter { it.timestamp > cut }
+                        newestToStore = newestToStore?.takeIf { it.timestamp > cut }
+                    }
+                    // The sensor change is recorded when the new sensor takes over (acceptance B5).
+                    insertion = insertion ?: Libre2Readings.insertionMillis(sensor.start, dateUtil.now())
+                }
+
+                Libre2StoringSensor.Decision.Store         -> Unit
+            }
+            val all = toStore + listOfNotNull(newestToStore)
             val existing = if (all.isEmpty()) emptyList() else persistenceLayer.getBgReadingsDataFromTimeToTime(
                 all.minOf { it.timestamp } - Libre2IntervalFilter.MAX_BACKFILL_GAP_MS,
                 all.maxOf { it.timestamp } + Libre2IntervalFilter.MAX_BACKFILL_GAP_MS,
                 true
             ).map { it.timestamp }
-            val readings = filter.backfill(history, existing + listOfNotNull(newest?.timestamp), interval) + listOfNotNull(newest)
+            val readings = filter.backfill(toStore, existing + listOfNotNull(newestToStore?.timestamp), interval) + listOfNotNull(newestToStore)
             val spaced = Libre2Readings.spaced(readings, existing)
             if (spaced.size != readings.size)
                 Libre2Log.i("$BG: [${maskSerial(sensor.serial)}] skipped ${readings.size - spaced.size} duplicate or closely spaced values")
@@ -566,15 +668,19 @@ class Libre2Manager(
                     noise = null, sourceSensor = SourceSensor.LIBRE_2
                 )
             }
-            persistenceLayer.insertCgmSourceData(Sources.BG, values, emptyList(), sensorInsertionTime)
+            persistenceLayer.insertCgmSourceData(Sources.BG, values, emptyList(), insertion)
+            // Only now: the value is in the database (stored now, or already there), so the interval starts from it.
+            newestToStore?.let { filter.knownStored(it.timestamp) }
             spaced.forEach { Libre2Log.i("$BG: [${maskSerial(sensor.serial)}] stored mgdl=${it.mgdl} ts=${it.timestamp} trend=${it.trend.name}") }
-            if (sensorInsertionTime != null) Libre2Log.d("$SESSION: [${maskSerial(sensor.serial)}] sensor insertion time=$sensorInsertionTime")
+            if (insertion != null) Libre2Log.d("$SESSION: [${maskSerial(sensor.serial)}] sensor insertion time=$insertion")
             return spaced.size
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // Not thrown: nothing would catch it in [scope], and the app would stop. The next frame comes in a minute,
+            // and its history fills what is missing now (acceptance D5).
             Libre2Log.e("$ERROR: [${maskSerial(sensor.serial)}] saving values failed: ${e.message}", e)
-            throw e
+            return 0
         }
     }
 

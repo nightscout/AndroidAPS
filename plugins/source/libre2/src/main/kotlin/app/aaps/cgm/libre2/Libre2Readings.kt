@@ -16,9 +16,13 @@ object Libre2Readings {
     /** Same value as `Libre2Native.BASE_SECS`, kept here so tests do not load the native library. */
     const val BASE_SECS = 1262304000L
 
-    /** Lowest and highest value the sensor reports, in mg/dL. */
-    const val MIN_MGDL = 39
-    const val MAX_MGDL = 501
+    /**
+     * The sensor's range in mg/dL. The native code gives 39 for a value under it and 501 for a value over it. Those are
+     * not readings (acceptance B2): they are dropped, never stored as a real 39 or 501. As the Dexcom G7 driver does:
+     * reject, do not coerce.
+     */
+    const val MIN_MGDL = 40
+    const val MAX_MGDL = 500
     /** A time this far ahead of the phone is still accepted (acceptance B1 allows 2 minutes). */
     const val MAX_FUTURE_MS = 60_000L
     /** The loop's doubled-value guard rejects gaps of 20 seconds or less. */
@@ -78,11 +82,13 @@ object Libre2Readings {
             result.history
                 .filter { it.isValid && it.minute < result.minute }
                 .sortedBy { it.minute }
-                .forEach { readings += Libre2Reading(timeOf(it.minute), clamp(it.glucose), TrendArrow.NONE) }
+                .filter { inRange(it.glucose) }
+                .forEach { readings += Libre2Reading(timeOf(it.minute), it.glucose, TrendArrow.NONE) }
         }
-        if (result.hasGlucose) readings += Libre2Reading(timeOf(result.minute), clamp(result.glucose), trend(result.trend))
+        if (result.hasGlucose && inRange(result.glucose)) readings += Libre2Reading(timeOf(result.minute), result.glucose, trend(result.trend))
         return readings.filter { it.timestamp <= nowMillis + MAX_FUTURE_MS }.distinctBy { it.timestamp }
     }
 
-    private fun clamp(mgdl: Int): Int = mgdl.coerceIn(MIN_MGDL, MAX_MGDL)
+    /** True for a value in the sensor's range. A value out of it is not a reading (B2). */
+    fun inRange(mgdl: Int): Boolean = mgdl in MIN_MGDL..MAX_MGDL
 }

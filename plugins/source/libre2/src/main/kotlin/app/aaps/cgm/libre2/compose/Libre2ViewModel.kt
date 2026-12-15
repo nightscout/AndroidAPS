@@ -160,21 +160,25 @@ class Libre2ViewModel(
             manager.pendingTag.collect { tag ->
                 if (tag != null) {
                     manager.clearPendingTag()
-                    onTag(tag)
+                    // The system gave the tag when the phone touched the sensor: only read it, ask before any write.
+                    onTag(tag, consent = false)
                 }
             }
         }
     }
 
-    fun onTag(tag: Tag) = onTag(AndroidLibre2Tag(tag))
+    fun onTag(tag: Tag, consent: Boolean) = onTag(AndroidLibre2Tag(tag), consent)
 
-    /** Reads the sensor in [tag]: a real one from Android, or an emulated one. */
-    fun onTag(tag: Libre2Tag) {
+    /**
+     * Reads the sensor in [tag]: a real one from Android, or an emulated one. [consent] is true only after the user
+     * agreed to start or pair this sensor (see [Libre2Manager.scan]).
+     */
+    fun onTag(tag: Libre2Tag, consent: Boolean) {
         if (_scanning.value) return
         _scanning.value = true
         viewModelScope.launch {
             try {
-                val outcome = manager.scan(tag)
+                val outcome = manager.scan(tag, consent)
                 if (outcome is Libre2ScanOutcome.Success) selectSensor(outcome.serial)
                 _events.emit(Libre2Event.ScanDone(outcome))
             } finally {

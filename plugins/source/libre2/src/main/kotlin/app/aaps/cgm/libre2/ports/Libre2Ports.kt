@@ -33,10 +33,11 @@ class AndroidLibre2Tag(val tag: Tag) : Libre2Tag {
 interface Libre2SensorReader {
 
     /**
-     * Reads the sensor. Activates it when it is new. Enables Bluetooth streaming when [enableStreaming] is true and the
-     * sensor is not ended.
+     * Reads the sensor. Activates it when it is new and [allowActivation] is true. Enables Bluetooth streaming when
+     * [enableStreaming] is true and the sensor is not ended. A new sensor that may not be activated is only read, and
+     * [NfcScan.needsActivation] is true.
      */
-    fun scan(tag: Libre2Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan
+    fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan
 }
 
 /** The Bluetooth link to one sensor. */

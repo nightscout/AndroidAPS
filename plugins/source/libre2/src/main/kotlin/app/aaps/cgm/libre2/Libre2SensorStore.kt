@@ -82,6 +82,20 @@ data class Libre2Sensor(
 }
 
 /**
+ * What the driver keeps between app starts besides the sensors.
+ *
+ * @property storing the serial of the sensor whose values are stored (see [Libre2StoringSensor]).
+ * @property lastGood the phone time of the last good value of each sensor.
+ * @property lastFrame the phone time of the last Bluetooth frame of each sensor, so the alerts after a restart know which
+ *   sensor still sends.
+ */
+data class Libre2Links(
+    val storing: String? = null,
+    val lastGood: Map<String, Long> = emptyMap(),
+    val lastFrame: Map<String, Long> = emptyMap()
+)
+
+/**
  * Saves each sensor and its native algorithm state on this phone only, in private files.
  *
  * Not in `Preferences` on purpose: the uid, the enable code and the provisioning data unlock the
@@ -171,6 +185,28 @@ class Libre2SensorStore(private val context: Context, private val config: Config
         }
     }
 
+    /** What the driver keeps between app starts besides the sensors: see [Libre2Links]. */
+    @Synchronized
+    fun loadLinks(): Libre2Links {
+        val file = File(dir, LINKS_FILE)
+        if (!file.exists()) return Libre2Links()
+        val p = Properties().apply { runCatching { file.inputStream().use { load(it) } } }
+        fun times(prefix: String) = p.stringPropertyNames().filter { it.startsWith(prefix) }
+            .mapNotNull { key -> p.getProperty(key).toLongOrNull()?.let { key.removePrefix(prefix) to it } }.toMap()
+        return Libre2Links(storing = p.getProperty("storing"), lastGood = times("lastGood."), lastFrame = times("lastFrame."))
+    }
+
+    @Synchronized
+    fun saveLinks(links: Libre2Links) {
+        val p = Properties()
+        links.storing?.let { p.setProperty("storing", it) }
+        links.lastGood.forEach { (serial, time) -> p.setProperty("lastGood.$serial", time.toString()) }
+        links.lastFrame.forEach { (serial, time) -> p.setProperty("lastFrame.$serial", time.toString()) }
+        val out = ByteArrayOutputStream()
+        p.store(out, null)
+        writeSafely(File(dir, LINKS_FILE), out.toByteArray())
+    }
+
     private fun key(sensor: Libre2Sensor): String = sensor.uid.joinToString("") { "%02x".format(it) }
     private fun sensorFile(sensor: Libre2Sensor) = File(dir, "${key(sensor)}.properties")
     private fun stateFile(sensor: Libre2Sensor) = File(dir, "${key(sensor)}.bin")
@@ -192,6 +228,7 @@ class Libre2SensorStore(private val context: Context, private val config: Config
 
     private companion object {
 
+        const val LINKS_FILE = "links.properties"
         const val UID = "uid"
         const val INFO = "info"
         const val GENERATION = "generation"

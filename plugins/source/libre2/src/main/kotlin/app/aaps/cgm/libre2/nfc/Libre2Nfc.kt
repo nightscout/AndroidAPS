@@ -27,7 +27,9 @@ class NfcScan(
     /** Plain FRAM, 344 bytes. */
     val fram: ByteArray,
     val activated: Boolean,
-    val streaming: StreamingInfo?
+    val streaming: StreamingInfo?,
+    /** True when the sensor is new and was not activated, because the user did not agree yet. */
+    val needsActivation: Boolean = false
 ) {
 
     val sensorState: Int get() = fram[4].toInt() and 0xff
@@ -51,18 +53,15 @@ class Libre2Nfc(
     private val onRawFram: ((uid: ByteArray, info: ByteArray, raw: ByteArray) -> Unit)? = null
 ) : Libre2SensorReader {
 
-    /**
-     * Reads the sensor. Activates it when it is new. Enables Bluetooth streaming when
-     * [enableStreaming] is true and the sensor is not ended.
-     */
+    /** See [Libre2SensorReader.scan]. */
     @Throws(NfcFailure::class, IOException::class)
-    override fun scan(tag: Libre2Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
+    override fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan {
         val androidTag = (tag as? AndroidLibre2Tag)?.tag ?: throw NfcFailure.NotLibre()
-        return scan(androidTag, enableStreaming, nowMillis)
+        return scan(androidTag, enableStreaming, allowActivation, nowMillis)
     }
 
     @Throws(NfcFailure::class, IOException::class)
-    private fun scan(tag: Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
+    private fun scan(tag: Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan {
         val nfc = NfcV.get(tag) ?: run {
             Libre2Log.e("$ERROR: NFC tag is not NfcV, not a Libre sensor")
             throw NfcFailure.NotLibre()
@@ -86,6 +85,10 @@ class Libre2Nfc(
             var fram = readFram(nfc, uid, info, generation)
             Libre2Log.i("$NFC: FRAM read ${fram.size}b state=${fram[4].toInt() and 0xff}")
             var activated = false
+            if (Libre2Native.needsActivation(fram) && !allowActivation) {
+                Libre2Log.i("$NFC: new sensor, not activated: the user must agree first")
+                return NfcScan(uid, info, generation, meta[0], meta[1], meta[2], meta[3], fram, activated = false, streaming = null, needsActivation = true)
+            }
             if (Libre2Native.needsActivation(fram)) {
                 Libre2Log.i("$NFC: new sensor, activating")
                 val ok = if (generation == 2) activateGen2(nfc, uid) else activateGen1(nfc, uid, info, meta[1])

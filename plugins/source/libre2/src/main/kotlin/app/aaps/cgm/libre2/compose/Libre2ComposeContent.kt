@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.cgm.libre2.Libre2ScanFailure
 import app.aaps.cgm.libre2.Libre2ScanOutcome
 import app.aaps.cgm.libre2.R
 import app.aaps.core.interfaces.pump.BlePreCheck
@@ -75,6 +76,8 @@ class Libre2ComposeContent(
         var logReloads by remember { mutableIntStateOf(0) }
         var logLines by remember { mutableStateOf(emptyList<String>()) }
         var showScan by remember { mutableStateOf(false) }
+        // True for the scan after the user agreed to start or pair the sensor. Only that scan writes to the sensor.
+        var consentScan by remember { mutableStateOf(false) }
         var removeSerial by remember { mutableStateOf<String?>(null) }
         var result by remember { mutableStateOf<Libre2ScanOutcome?>(null) }
 
@@ -121,6 +124,7 @@ class Libre2ComposeContent(
                 when (event) {
                     is Libre2Event.ScanDone -> {
                         showScan = false
+                        consentScan = false
                         result = event.outcome
                     }
                 }
@@ -157,7 +161,14 @@ class Libre2ComposeContent(
             onRemove = { removeSerial = it }
         )
 
-        if (showScan) NfcScanDialog(scanning = scanning, onTag = viewModel::onTag, onDismiss = { showScan = false })
+        if (showScan) NfcScanDialog(
+            scanning = scanning,
+            onTag = { viewModel.onTag(it, consentScan) },
+            onDismiss = {
+                showScan = false
+                consentScan = false
+            }
+        )
 
         removeSerial?.let { serial ->
             OkCancelDialog(
@@ -181,8 +192,32 @@ class Libre2ComposeContent(
                 OkDialog(title = stringResource(R.string.libre2_scan_ok_title), message = lines.joinToString("\n"), onDismiss = { result = null })
             }
 
-            is Libre2ScanOutcome.Failure -> OkDialog(title = stringResource(R.string.libre2_scan_failed_title), message = outcome.reason, onDismiss = { result = null })
-            null                         -> Unit
+            is Libre2ScanOutcome.NeedsConsent -> OkCancelDialog(
+                title = stringResource(if (outcome.activate) R.string.libre2_consent_activate_title else R.string.libre2_consent_pair_title),
+                message = stringResource(if (outcome.activate) R.string.libre2_consent_activate else R.string.libre2_consent_pair, outcome.serial),
+                onConfirm = {
+                    result = null
+                    consentScan = true
+                    showScan = true
+                },
+                onDismiss = { result = null }
+            )
+
+            is Libre2ScanOutcome.Failure      -> OkDialog(
+                title = stringResource(R.string.libre2_scan_failed_title),
+                message = stringResource(
+                    when (outcome.reason) {
+                        Libre2ScanFailure.NOT_ACTIVE  -> R.string.libre2_scan_failed_not_active
+                        Libre2ScanFailure.NOT_LIBRE   -> R.string.libre2_scan_failed_not_libre
+                        Libre2ScanFailure.UNSUPPORTED -> R.string.libre2_scan_failed_unsupported
+                        Libre2ScanFailure.READ_FAILED -> R.string.libre2_scan_failed_read
+                        Libre2ScanFailure.OTHER       -> R.string.libre2_scan_failed_other
+                    }
+                ),
+                onDismiss = { result = null }
+            )
+
+            null                              -> Unit
         }
     }
 }

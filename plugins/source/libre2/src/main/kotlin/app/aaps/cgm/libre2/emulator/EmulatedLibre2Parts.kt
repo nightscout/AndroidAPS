@@ -87,8 +87,8 @@ internal object EmulatedLibre2Format {
 /** The NFC reader of the emulator: a scan of the emulated sensor, if [Libre2Tag.id] is its uid. */
 class EmulatedLibre2Reader(private val emulator: Libre2Emulator) : Libre2SensorReader {
 
-    override fun scan(tag: Libre2Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
-        val answer = emulator.scan(tag.id, enableStreaming) ?: throw NfcFailure.NotLibre()
+    override fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan {
+        val answer = emulator.scan(tag.id, enableStreaming, allowActivation) ?: throw NfcFailure.NotLibre()
         return NfcScan(
             uid = answer.uid,
             info = EmulatedLibre2Format.INFO,
@@ -99,6 +99,7 @@ class EmulatedLibre2Reader(private val emulator: Libre2Emulator) : Libre2SensorR
             wearMinutes = Libre2Emulator.WEAR_MINUTES,
             fram = EmulatedLibre2Format.fram(answer.uid, answer.minute, answer.state),
             activated = answer.activated,
+            needsActivation = answer.needsActivation,
             streaming = answer.enableCode?.let { StreamingInfo(answer.address, it, null) }
         )
     }

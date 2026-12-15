@@ -136,10 +136,13 @@ private class Libre2UnderTest : CgmUnderTest {
     /** The driver raises its alert after 3 bad values in a row, with no other wait. `checkAlert` waits for those. */
     override fun endAlertDelay(scenario: CgmScenario) = Unit
 
-    /** The user holds the phone to the sensor on the Libre 2 screen, and the scan ends. */
+    /**
+     * The user holds the phone to the sensor on the Libre 2 screen, and the scan ends. With consent, as after the user
+     * agreed to start or pair the sensor: the scenarios test what the driver does with the sensor, not that question.
+     */
     private fun scan(scenario: CgmScenario) =
         scenario.withViewModel(Libre2ViewModel::class.java) { screen ->
-            scenario.onMain { screen.onTag(EmulatedLibre2Tag(emulator().tagId())) }
+            scenario.onMain { screen.onTag(EmulatedLibre2Tag(emulator().tagId()), consent = true) }
             scenario.awaitTrue("the scan has ended", SCAN_TIMEOUT) { !screen.scanning.value }
         }
 

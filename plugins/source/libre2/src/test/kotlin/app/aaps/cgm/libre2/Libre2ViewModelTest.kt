@@ -109,10 +109,10 @@ class Libre2ViewModelTest {
     @Test
     fun scanningSelectsTheNewSensorPage() = runTest {
         val tag = EmulatedLibre2Tag(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
-        whenever(manager.scan(tag)).thenReturn(Libre2ScanOutcome.Success(second.serial, true, true, 0))
+        whenever(manager.scan(tag, true)).thenReturn(Libre2ScanOutcome.Success(second.serial, true, true, 0))
         viewModel.selectSensor(first.serial)
 
-        viewModel.onTag(tag)
+        viewModel.onTag(tag, consent = true)
         runCurrent()
 
         assertThat(viewModel.selectedSerial.value).isEqualTo(second.serial)

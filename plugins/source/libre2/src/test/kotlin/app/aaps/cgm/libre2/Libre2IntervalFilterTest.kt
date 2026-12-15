@@ -9,26 +9,30 @@ class Libre2IntervalFilterTest {
     private val minute = 60_000L
     private val t0 = 1_800_000_000_000L
 
+    /** Offers [reading] and, when the filter gives it, marks it as written, as the manager does after the write. */
+    private fun Libre2IntervalFilter.store(reading: Libre2Reading, intervalMinutes: Int): Libre2Reading? =
+        offer(reading, intervalMinutes)?.also { knownStored(it.timestamp) }
+
     private fun reading(minutes: Int, mgdl: Int, trend: TrendArrow = TrendArrow.FLAT) = Libre2Reading(t0 + minutes * minute, mgdl, trend)
 
     @Test
     fun oneMinuteStoresEveryValueWithNativeTrend() {
         val filter = Libre2IntervalFilter()
         val values = (0..20).map { reading(it, 100 + it * 5, TrendArrow.SINGLE_UP) }
-        val stored = values.mapNotNull { filter.offer(it, 1) }
+        val stored = values.mapNotNull { filter.store(it, 1) }
         assertThat(stored).containsExactlyElementsIn(values).inOrder()
     }
 
     @Test
     fun firstValueIsStoredWithNativeTrend() {
         val filter = Libre2IntervalFilter()
-        assertThat(filter.offer(reading(0, 100, TrendArrow.SINGLE_UP), 5)).isEqualTo(reading(0, 100, TrendArrow.SINGLE_UP))
+        assertThat(filter.store(reading(0, 100, TrendArrow.SINGLE_UP), 5)).isEqualTo(reading(0, 100, TrendArrow.SINGLE_UP))
     }
 
     @Test
     fun oneValueEveryFiveMinutes() {
         val filter = Libre2IntervalFilter()
-        val stored = (0..20).mapNotNull { filter.offer(reading(it, 100), 5) }.map { (it.timestamp - t0) / minute }
+        val stored = (0..20).mapNotNull { filter.store(reading(it, 100), 5) }.map { (it.timestamp - t0) / minute }
         assertThat(stored).containsExactly(0L, 5L, 10L, 15L, 20L).inOrder()
     }
 
@@ -36,7 +40,7 @@ class Libre2IntervalFilterTest {
     fun everyIntervalFromOneToFive() {
         for (interval in 1..5) {
             val filter = Libre2IntervalFilter()
-            val stored = (0..20).mapNotNull { filter.offer(reading(it, 100), interval) }.map { (it.timestamp - t0) / minute }
+            val stored = (0..20).mapNotNull { filter.store(reading(it, 100), interval) }.map { (it.timestamp - t0) / minute }
             assertThat(stored).containsExactlyElementsIn((0L..20L step interval.toLong()).toList()).inOrder()
         }
     }
@@ -44,25 +48,25 @@ class Libre2IntervalFilterTest {
     @Test
     fun changingTheIntervalUsesTheLastStoredValue() {
         val filter = Libre2IntervalFilter()
-        (0..3).forEach { filter.offer(reading(it, 100), 1) }
+        (0..3).forEach { filter.store(reading(it, 100), 1) }
         // Last stored at minute 3, so with 5 minutes the next one is at minute 8.
-        val stored = (4..10).mapNotNull { filter.offer(reading(it, 100), 5) }.map { (it.timestamp - t0) / minute }
+        val stored = (4..10).mapNotNull { filter.store(reading(it, 100), 5) }.map { (it.timestamp - t0) / minute }
         assertThat(stored).containsExactly(8L)
     }
 
     @Test
     fun valueIsNotSmoothedAgain() {
         val filter = Libre2IntervalFilter()
-        filter.offer(reading(0, 100), 5)
-        listOf(110, 120, 130, 140).forEachIndexed { i, mgdl -> filter.offer(reading(i + 1, mgdl), 5) }
-        assertThat(filter.offer(reading(5, 150), 5)?.mgdl).isEqualTo(150)
+        filter.store(reading(0, 100), 5)
+        listOf(110, 120, 130, 140).forEachIndexed { i, mgdl -> filter.store(reading(i + 1, mgdl), 5) }
+        assertThat(filter.store(reading(5, 150), 5)?.mgdl).isEqualTo(150)
     }
 
     @Test
     fun trendComesFromValueAbout15MinutesBefore() {
         val filter = Libre2IntervalFilter()
         // Rising 3 mg/dL every 2 minutes. The stored values at minute 15 and 20 compare with minute 0 and 5.
-        val stored = (0..20).mapNotNull { filter.offer(reading(it, 100 + it * 3 / 2, TrendArrow.NONE), 5) }
+        val stored = (0..20).mapNotNull { filter.store(reading(it, 100 + it * 3 / 2, TrendArrow.NONE), 5) }
         // minute 15: (122 - 100) / 15 = 1.47 per minute, minute 20: (130 - 107) / 15 = 1.53 per minute
         assertThat(stored.filter { it.timestamp >= t0 + 15 * minute }.map { it.trend })
             .containsExactly(TrendArrow.FORTY_FIVE_UP, TrendArrow.FORTY_FIVE_UP).inOrder()
@@ -73,21 +77,21 @@ class Libre2IntervalFilterTest {
         val filter = Libre2IntervalFilter()
         filter.knownStored(t0 + 19 * minute)
         // A big drop at minute 0 that is no longer in the window at minute 24
-        filter.offer(reading(0, 300, TrendArrow.NONE), 5)
+        filter.store(reading(0, 300, TrendArrow.NONE), 5)
         // falling 2.5 mg/dL per minute from minute 9
-        (9..23).forEach { filter.offer(reading(it, 200 - (it - 9) * 5 / 2, TrendArrow.NONE), 5) }
+        (9..23).forEach { filter.store(reading(it, 200 - (it - 9) * 5 / 2, TrendArrow.NONE), 5) }
         // minute 24 compares with minute 9: (162 - 200) / 15 = -2.53 per minute
-        assertThat(filter.offer(reading(24, 162, TrendArrow.NONE), 5)?.trend).isEqualTo(TrendArrow.SINGLE_DOWN)
+        assertThat(filter.store(reading(24, 162, TrendArrow.NONE), 5)?.trend).isEqualTo(TrendArrow.SINGLE_DOWN)
     }
 
     @Test
     fun nativeTrendIsKeptWithoutEnoughHistory() {
         val filter = Libre2IntervalFilter()
         filter.knownStored(t0)
-        filter.offer(reading(3, 100, TrendArrow.NONE), 5)
+        filter.store(reading(3, 100, TrendArrow.NONE), 5)
         // only 4.5 minutes of history: less than 5 minutes
-        assertThat(filter.offer(reading(4, 160, TrendArrow.FORTY_FIVE_UP), 5)).isNull()
-        assertThat(filter.offer(reading(5, 160, TrendArrow.FORTY_FIVE_UP), 5)?.trend).isEqualTo(TrendArrow.FORTY_FIVE_UP)
+        assertThat(filter.store(reading(4, 160, TrendArrow.FORTY_FIVE_UP), 5)).isNull()
+        assertThat(filter.store(reading(5, 160, TrendArrow.FORTY_FIVE_UP), 5)?.trend).isEqualTo(TrendArrow.FORTY_FIVE_UP)
     }
 
     @Test
@@ -109,17 +113,17 @@ class Libre2IntervalFilterTest {
     fun valueFromDatabaseDelaysNextStore() {
         val filter = Libre2IntervalFilter()
         filter.knownStored(t0)
-        assertThat(filter.offer(reading(2, 100), 5)).isNull()
-        assertThat(filter.offer(reading(5, 100), 5)).isNotNull()
+        assertThat(filter.store(reading(2, 100), 5)).isNull()
+        assertThat(filter.store(reading(5, 100), 5)).isNotNull()
     }
 
     @Test
-    fun resetForgetsEverything() {
+    fun aValueThatWasNotWrittenDoesNotDelayTheNext() {
         val filter = Libre2IntervalFilter()
-        filter.offer(reading(0, 100), 5)
-        filter.reset()
+        // The write failed, or the driver was not active: knownStored is not called.
+        assertThat(filter.offer(reading(0, 100), 5)).isNotNull()
         assertThat(filter.lastStored).isEqualTo(0L)
-        assertThat(filter.offer(reading(1, 200), 5)).isEqualTo(reading(1, 200))
+        assertThat(filter.offer(reading(1, 200), 5)).isNotNull()
     }
 
     @Test

@@ -75,6 +75,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.source.NfcTagHandler
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.SnackbarHostPresence
@@ -92,8 +93,6 @@ import app.aaps.core.ui.compose.FallbackViewModelFactory
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
 import app.aaps.core.ui.compose.navigation.NavigationRequest
-import app.aaps.cgm.libre2.Libre2Manager
-import app.aaps.cgm.libre2.Libre2SourcePlugin
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
@@ -183,7 +182,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Inject lateinit var graphViewModelFactory: GraphViewModel.Factory
     @Inject lateinit var chipsViewModelFactory: ChipsViewModel.Factory
     @Inject lateinit var overviewDataCache: OverviewDataCache
-    @Inject lateinit var libre2Manager: Libre2Manager
+    @Inject lateinit var nfcTagHandlers: Set<NfcTagHandler>
 
     private var accessTree: ActivityResultLauncher<Uri?>? = null
     private var requestMultiplePermissions: ActivityResultLauncher<Array<String>>? = null
@@ -239,7 +238,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     }
     private var navController: NavHostController? = null
     private val _autoShowNotifications = mutableStateOf(false)
-    private val _openLibre2 = mutableStateOf(false)
+    /** The simple class name of the plugin to open for an NFC tag, see [NfcTagHandler]. */
+    private val _openForNfc = mutableStateOf<String?>(null)
     private val disposable = CompositeDisposable()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -363,11 +363,11 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         LaunchedEffect(Unit) { refreshOnResume() }
 
         // A Libre sensor held to the phone: open the Libre 2 screen, which reads the waiting tag.
-        val openLibre2 by _openLibre2
-        LaunchedEffect(openLibre2) {
-            if (openLibre2) {
-                handleNavigationRequest(NavigationRequest.Plugin(Libre2SourcePlugin::class.simpleName!!), navController)
-                _openLibre2.value = false
+        val openForNfc by _openForNfc
+        LaunchedEffect(openForNfc) {
+            openForNfc?.let { plugin ->
+                handleNavigationRequest(NavigationRequest.Plugin(plugin), navController)
+                _openForNfc.value = null
             }
         }
 
@@ -664,8 +664,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         if (intent?.action == NfcAdapter.ACTION_TECH_DISCOVERED) {
             @Suppress("DEPRECATION")
             val tag = intent.getParcelableExtra<Tag>(NfcAdapter.EXTRA_TAG) ?: return
-            libre2Manager.offerTag(tag)
-            _openLibre2.value = true
+            // The first handler that takes the tag gets it. A tag that no active driver takes is ignored.
+            nfcTagHandlers.firstNotNullOfOrNull { it.offerTag(tag) }?.let { _openForNfc.value = it }
         }
     }
 

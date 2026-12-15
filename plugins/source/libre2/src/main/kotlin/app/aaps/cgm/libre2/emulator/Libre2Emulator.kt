@@ -102,10 +102,14 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     /** The sensor with [uid], when it is the one on the body now. */
     internal fun sensorFor(uid: ByteArray): Sensor? = synchronized(lock) { sensor.takeIf { it.uid.contentEquals(uid) } }
 
-    /** An NFC scan of the sensor on the body. Activates it when it is new; pairs the phone when [enableStreaming]. */
-    internal fun scan(uid: ByteArray, enableStreaming: Boolean): ScanAnswer? = synchronized(lock) {
+    /**
+     * An NFC scan of the sensor on the body. Activates it when it is new and [allowActivation]. Pairs the phone when
+     * [enableStreaming]. A new sensor that may not be activated is only read: nothing changes on it.
+     */
+    internal fun scan(uid: ByteArray, enableStreaming: Boolean, allowActivation: Boolean): ScanAnswer? = synchronized(lock) {
         val s = sensor.takeIf { it.uid.contentEquals(uid) } ?: return null
         val now = clock()
+        if (!s.activated && !allowActivation) return ScanAnswer(s.uid.copyOf(), 0, 1, false, null, address(s), needsActivation = true)
         val activatedNow = !s.activated
         if (activatedNow) s.startMs = now / 1000 * 1000
         val minute = minuteOf(s, now)
@@ -337,7 +341,15 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     }
 
     /** What a scan gives. [enableCode] is set when the scan paired the phone. */
-    internal class ScanAnswer(val uid: ByteArray, val minute: Int, val state: Int, val activated: Boolean, val enableCode: Int?, val address: String)
+    internal class ScanAnswer(
+        val uid: ByteArray,
+        val minute: Int,
+        val state: Int,
+        val activated: Boolean,
+        val enableCode: Int?,
+        val address: String,
+        val needsActivation: Boolean = false
+    )
 
     /** A frame for [minute]. [bytes] is null when it is lost on the way. */
     internal class Frame(val minute: Int, val bytes: ByteArray?)

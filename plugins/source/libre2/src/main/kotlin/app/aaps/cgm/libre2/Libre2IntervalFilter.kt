@@ -31,13 +31,11 @@ class Libre2IntervalFilter {
     var lastStored: Long = 0L
         private set
 
-    /** Forget everything, for example when the sensor changes. */
-    fun reset() {
-        recent.clear()
-        lastStored = 0L
-    }
-
-    /** Sets the time of the last stored value when it is newer, for example from the database after a restart. */
+    /**
+     * Sets the time of the last stored value when it is newer: from the database after a restart, and after each write
+     * of a value that [offer] gave. [offer] does not set it, so a failed write, or a driver that is not active, does not
+     * make the next value wait.
+     */
     fun knownStored(timestamp: Long) {
         if (timestamp > lastStored) lastStored = timestamp
     }
@@ -51,7 +49,6 @@ class Libre2IntervalFilter {
         // Keep only the window that the trend needs.
         recent.removeAll { it.timestamp < reading.timestamp - TREND_WINDOW_MS || it.timestamp > reading.timestamp }
         if (reading.timestamp - lastStored < minIntervalMs(intervalMinutes)) return null
-        lastStored = reading.timestamp
         return if (intervalMinutes <= 1) reading else reading.copy(trend = trendFor(reading))
     }
 

@@ -135,9 +135,20 @@ class Libre2ReadingsTest {
     }
 
     @Test
-    fun valuesAreLimitedToSensorRange() {
+    fun valuesOutOfTheSensorRangeAreNotReadings() {
         val now = startMs + 100 * 60_000L
-        assertThat(Libre2Readings.from(result(glucose = 700), now, false).single().mgdl).isEqualTo(Libre2Readings.MAX_MGDL)
-        assertThat(Libre2Readings.from(result(glucose = 20), now, false).single().mgdl).isEqualTo(Libre2Readings.MIN_MGDL)
+        // The native code gives 39 for "under 40" and 501 for "over 500". Neither is a real value (B2).
+        assertThat(Libre2Readings.from(result(glucose = 39), now, false)).isEmpty()
+        assertThat(Libre2Readings.from(result(glucose = 501), now, false)).isEmpty()
+        assertThat(Libre2Readings.from(result(glucose = 40), now, false).single().mgdl).isEqualTo(40)
+        assertThat(Libre2Readings.from(result(glucose = 500), now, false).single().mgdl).isEqualTo(500)
+    }
+
+    @Test
+    fun historyPointsOutOfTheSensorRangeAreNotReadings() {
+        val now = startMs + 100 * 60_000L
+        val history = listOf(HistoryPoint(70, 0, 39), HistoryPoint(80, 0, 501), HistoryPoint(90, 0, 120))
+        val readings = Libre2Readings.from(result(history = history), now, withHistory = true)
+        assertThat(readings.map { it.mgdl }).containsExactly(120, 120).inOrder()
     }
 }

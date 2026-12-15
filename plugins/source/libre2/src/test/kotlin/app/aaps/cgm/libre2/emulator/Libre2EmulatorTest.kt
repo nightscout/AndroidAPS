@@ -20,7 +20,7 @@ class Libre2EmulatorTest {
 
     private fun emulator(file: File? = File(dir, "save")) = Libre2Emulator(file) { now }
 
-    private fun Libre2Emulator.pair() = EmulatedLibre2Reader(this).scan(EmulatedLibre2Tag(tagId()), enableStreaming = true, nowMillis = now)
+    private fun Libre2Emulator.pair() = EmulatedLibre2Reader(this).scan(EmulatedLibre2Tag(tagId()), enableStreaming = true, allowActivation = true, nowMillis = now)
 
     private fun Libre2Emulator.unlockPayload(enableCode: Int, count: Int) =
         checkNotNull(EmulatedLibre2Format.readUnlock(EmulatedLibre2Algorithm(this).streamingUnlockPayload(tagId(), ByteArray(6), enableCode, count)))
@@ -36,15 +36,28 @@ class Libre2EmulatorTest {
         assertThat(emulator.control.state().pairings).isEqualTo(1)
         assertThat(emulator.control.state().insertedAtMs).isEqualTo(emulator.timeOfMinute(0))
 
-        val again = EmulatedLibre2Reader(emulator).scan(EmulatedLibre2Tag(emulator.tagId()), enableStreaming = false, nowMillis = now)
+        val again = EmulatedLibre2Reader(emulator).scan(EmulatedLibre2Tag(emulator.tagId()), enableStreaming = false, allowActivation = true, nowMillis = now)
         assertThat(again.streaming).isNull()
         assertThat(emulator.control.state().pairings).isEqualTo(1)
     }
 
     @Test
+    fun aNewSensorIsNotStartedWithoutConsent() {
+        val emulator = emulator()
+        emulator.newSensor()
+        val scan = EmulatedLibre2Reader(emulator).scan(EmulatedLibre2Tag(emulator.tagId()), enableStreaming = false, allowActivation = false, nowMillis = now)
+
+        assertThat(scan.needsActivation).isTrue()
+        assertThat(scan.activated).isFalse()
+        assertThat(scan.streaming).isNull()
+        assertThat(emulator.control.state().insertedAtMs).isEqualTo(0L)
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
+    }
+
+    @Test
     fun anotherTagIsNotALibre() {
         assertThrows<NfcFailure.NotLibre> {
-            EmulatedLibre2Reader(emulator()).scan(EmulatedLibre2Tag(ByteArray(8)), enableStreaming = true, nowMillis = now)
+            EmulatedLibre2Reader(emulator()).scan(EmulatedLibre2Tag(ByteArray(8)), enableStreaming = true, allowActivation = true, nowMillis = now)
         }
     }
 
@@ -179,7 +192,7 @@ class Libre2EmulatorTest {
         assertThat(emulator.control.raise(EmulatedCgmAlarm.SENSOR_FAILED)).isTrue()
         assertThat(emulator.control.drop(EmulatedCgmAlarm.SENSOR_FAILED)).isFalse()
         now += minute
-        val scan = EmulatedLibre2Reader(emulator).scan(EmulatedLibre2Tag(emulator.tagId()), enableStreaming = false, nowMillis = now)
+        val scan = EmulatedLibre2Reader(emulator).scan(EmulatedLibre2Tag(emulator.tagId()), enableStreaming = false, allowActivation = true, nowMillis = now)
         assertThat(scan.sensorState).isEqualTo(6)
     }
 

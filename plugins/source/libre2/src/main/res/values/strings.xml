@@ -16,7 +16,7 @@
     <string name="libre2_remove_confirm" comment="%1$s=serial number of the sensor to remove.">AAPS will forget sensor %1$s and stop reading it. Other linked sensors will stay connected.</string>
 
     <string name="libre2_scan_title">Scan sensor</string>
-    <string name="libre2_scan_hold">Hold the top of the phone against the sensor until it vibrates.</string>
+    <string name="libre2_scan_hold">Hold the top of the phone against the sensor. Keep it there until the scan ends.</string>
     <string name="libre2_scan_reading">Reading the sensor. Do not move the phone.</string>
     <string name="libre2_nfc_missing">This phone has no NFC.</string>
     <string name="libre2_nfc_off">NFC is turned off. Turn it on in the Android settings.</string>
@@ -26,6 +26,15 @@
     <string name="libre2_scan_started">The sensor was started. It needs 60 minutes to warm up.</string>
     <string name="libre2_scan_streaming">Bluetooth was enabled on the sensor.</string>
     <string name="libre2_scan_failed_title">Scan failed</string>
+    <string name="libre2_scan_failed_not_active">Libre 2 is not the BG source. Select it in the Config Builder first.</string>
+    <string name="libre2_scan_failed_not_libre">This is not a Libre 2 or Libre 2 Plus sensor.</string>
+    <string name="libre2_scan_failed_unsupported">This sensor type is not supported.</string>
+    <string name="libre2_scan_failed_read">The sensor did not answer. Hold the phone still against the sensor and try again.</string>
+    <string name="libre2_scan_failed_other">The scan failed. The log has the details.</string>
+    <string name="libre2_consent_activate_title">Start the sensor?</string>
+    <string name="libre2_consent_activate" comment="%1$s=sensor serial number. Example: 0M0123ABCD">Sensor %1$s is new. AAPS can start it and connect to it by Bluetooth. The warm-up starts at once and cannot be stopped. To start the sensor, select OK and then scan it again.</string>
+    <string name="libre2_consent_pair_title">Connect to the sensor?</string>
+    <string name="libre2_consent_pair" comment="%1$s=sensor serial number. Example: 0M0123ABCD">AAPS can connect to sensor %1$s by Bluetooth. Then the Libre app, a reader or another phone loses its Bluetooth link to this sensor. To connect, select OK and then scan the sensor again.</string>
 
     <string name="libre2_header_no_value">No recent value</string>
     <string name="libre2_minutes_ago" comment="%1$d=number of minutes. Example: 3 min ago">%1$d min ago</string>
