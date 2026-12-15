@@ -52,24 +52,25 @@ class MsgStatusTempBasalAbsolute(
 
         val isManual = intFromBuff(bytes, 9, 1)
 
-        val profile = runBlocking { profileFunction.getProfile() } ?: return
-
-//        val constrainTempBasal = constraintChecker.applyBasalConstraints(    // 对绝对基础率进行限制
-//            ConstraintObject<Double>(ap550Pump.tempBasalAbsolute, aapsLogger),
-//            profile).value()
-//        if (ap550Pump.tempBasalAbsolute > constrainTempBasal) {//泵上的临时基础率 大于 AAPS上的限制值
-//            val tempBasalAbsoluteConstraintErrorstring = context.getString(R.string.tempBasal_absolute_constraint, ap550Pump.tempBasalAbsolute, constrainTempBasal)
-//            ToastUtils.errorToast(context, tempBasalAbsoluteConstraintErrorstring)
-//            pumpSync.insertAnnouncement(tempBasalAbsoluteConstraintErrorstring, null, ap550Pump.pumpType(), ap550Pump.serialNumber)
-//            ap550Pump.tempBasalAbsolute = constrainTempBasal //AAPS上限制为设置的最大值，并提示
-//        }
-
-        if (isManual == 1) {
+        if (isManual == 1) {    // 泵主动打临时基础率
             ap550Pump.isManual = 1
-            // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here
-            // would deadlock the whole GATT client (the reply queues behind this handler).
-            scope.launch {
-                commandQueue.tempBasalAbsolute(ap550Pump.tempBasalAbsolute, tempBasalTotalMin, true, profile, PumpSync.TemporaryBasalType.NORMAL)
+            if (isTempBasalInProgress) {
+                // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here
+                // would deadlock the whole GATT client (the reply queues behind this handler).
+                // Only record what the pump does; the driver must never send insulin commands on its own.
+                scope.launch {
+                    pumpSync.syncTemporaryBasalWithPumpId(
+                        tempBasalStart,
+                        PumpRate(tempBasalAbsolute),
+                        T.mins(tempBasalTotalMin.toLong()).msecs(),
+                        true,
+                        PumpSync.TemporaryBasalType.NORMAL,
+                        tempBasalStart,
+                        PumpType.AP550S,
+                        ap550Pump.serialNumber
+                    )
+                    ap550Pump.setIsManual(0)
+                }
             }
         }else{
             ap550Pump.isManual = 0

@@ -1,16 +1,13 @@
 package app.aaps.pump.ap550s.comm
 
-import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.pump.ap550s.keys.Ap550BooleanKey
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.pump.ap550s.R
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.objects.constraints.ConstraintObject
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -50,9 +47,6 @@ class MsgStatusTempBasal(
             maxPercent = 300
         }
 
-        // 表明此时是百分比模式临时基础率
-        ap550PumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.PERCENT
-
         if (tempBasalPercent > maxPercent) {
             aapsLogger.debug(LTag.PUMPCOMM, "Temp basal percent limit: $tempBasalPercent")
             tempBasalPercent = maxPercent
@@ -75,31 +69,26 @@ class MsgStatusTempBasal(
         }
 
         aapsLogger.debug(LTag.PUMPCOMM, "临时基础率状态-ap550Pump.tempBasalPercent = ${ap550Pump.tempBasalPercent}")
-        val profile = runBlocking { profileFunction.getProfile() } ?: return
-        var percent = constraintChecker.applyBasalPercentConstraints(    // 限制临时基础率
-            ConstraintObject<Int>(
-                ap550Pump.tempBasalPercent,
-                aapsLogger
-            ), profile
-        ).value()
-
-        // 约束应用完成以后恢复到原本设置的模式
-        val sp550BasalIsPercent = preferences.get(Ap550BooleanKey.BasalIsPercent)
-        ap550PumpPlugin.pumpDescription.tempBasalStyle = if (sp550BasalIsPercent) PumpDescription.PERCENT else PumpDescription.ABSOLUTE
-
-        aapsLogger.debug(LTag.PUMPCOMM, "临时基础率状态-percentAfterConstraintChecker = $percent")
-        if(abs(percent-ap550Pump.tempBasalPercent)<10){     // AAPS上的临时基础率的刻度为10，泵上为5
-            percent = ap550Pump.tempBasalPercent
-        }
-        ap550Pump.tempBasalPercent = percent  // 限制临时基础率，防止在其它地方出现问题
-        aapsLogger.debug(LTag.PUMPCOMM, "临时基础率状态-ap550Pump.tempBasalPercent = ${ap550Pump.tempBasalPercent}")
 
         if (isManual == 1) {    // 泵主动打临时基础率
             ap550Pump.isManual = 1
-            // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here
-            // would deadlock the whole GATT client (the reply queues behind this handler).
-            scope.launch {
-                commandQueue.tempBasalPercent(percent, tempBasalTotalMin, true, profile, PumpSync.TemporaryBasalType.NORMAL)
+            if (isTempBasalInProgress) {
+                // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here
+                // would deadlock the whole GATT client (the reply queues behind this handler).
+                // Only record what the pump does; the driver must never send insulin commands on its own.
+                scope.launch {
+                    pumpSync.syncTemporaryBasalWithPumpId(
+                        tempBasalStart,
+                        PumpRate(tempBasalPercent.toDouble()),
+                        T.mins(tempBasalTotalMin.toLong()).msecs(),
+                        false,
+                        PumpSync.TemporaryBasalType.NORMAL,
+                        tempBasalStart,
+                        PumpType.AP550S,
+                        ap550Pump.serialNumber
+                    )
+                    ap550Pump.setIsManual(0)
+                }
             }
         }else{                  // AAPS拉取泵上临时基础率
             ap550Pump.isManual = 0
@@ -107,7 +96,7 @@ class MsgStatusTempBasal(
 runBlocking {
                     pumpSync.syncTemporaryBasalWithPumpId(
                                         ap550Pump.tempBasalStart,
-                                        PumpRate(percent.toDouble()),
+                                        PumpRate(ap550Pump.tempBasalPercent.toDouble()),
                                         ap550Pump.tempBasalDuration,
                                         false,
                                         PumpSync.TemporaryBasalType.NORMAL,
