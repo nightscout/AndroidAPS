@@ -36,8 +36,6 @@
     <string name="pref_summary_alert_override_dnd">On: alarms ring even when the phone is silent or in Do Not Disturb. Off: alarms do not ring then. In Do Not Disturb they only vibrate.</string>
 
     <!-- BG Source preferences -->
-    <string name="pref_title_bg_source_export_to_health_connect">Export to Health Connect</string>
-    <string name="pref_summary_bg_source_export_to_health_connect">Send glucose readings to Health Connect.</string>
     <string name="pref_title_bg_source_create_sensor_change">Log sensor change</string>
     <string name="pref_summary_bg_source_create_sensor_change">Create sensor change therapy event when sensor is inserted.</string>
 

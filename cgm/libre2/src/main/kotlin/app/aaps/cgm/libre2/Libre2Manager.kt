@@ -79,7 +79,7 @@ data class Libre2SensorStatus(
  *
  * Each sensor sends a value every minute. By default every one-minute value is stored, with the
  * trend arrow of the sensor. [Libre2IntKey.ReadingInterval] can store only one value every 2 to 5
- * minutes instead (see [Libre2IntervalFilter]). The database, Nightscout, Health Connect and the
+ * minutes instead (see [Libre2IntervalFilter]). The database, Nightscout and the
  * screen all get the stored values.
  *
  * While active, it raises the Libre 2 alerts through [Alerts]: a sensor error, a lost Bluetooth pairing, and the end of
@@ -93,7 +93,6 @@ class Libre2Manager(
     private val preferences: Preferences,
     private val persistenceLayer: PersistenceLayer,
     private val store: Libre2SensorStore,
-    private val healthConnect: Libre2HealthConnect,
     private val alerts: Alerts,
     private val reader: Libre2SensorReader,
     private val linkFactory: Libre2LinkFactory,
@@ -568,7 +567,6 @@ class Libre2Manager(
                 )
             }
             persistenceLayer.insertCgmSourceData(Sources.BG, values, emptyList(), sensorInsertionTime)
-            healthConnect.write(spaced)
             spaced.forEach { Libre2Log.i("$BG: [${maskSerial(sensor.serial)}] stored mgdl=${it.mgdl} ts=${it.timestamp} trend=${it.trend.name}") }
             if (sensorInsertionTime != null) Libre2Log.d("$SESSION: [${maskSerial(sensor.serial)}] sensor insertion time=$sensorInsertionTime")
             return spaced.size

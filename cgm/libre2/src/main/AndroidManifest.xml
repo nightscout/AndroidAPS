@@ -7,8 +7,6 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
 
-    <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
-
     <application>
         <!-- Holding the sensor to the phone opens the app on the Libre 2 screen. -->
         <activity

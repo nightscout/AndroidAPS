@@ -17,7 +17,7 @@ import kotlin.math.abs
  * The filter sees every value, also at 1 minute, so it has the trend history and the time of the last
  * stored value when the interval is changed.
  *
- * Nightscout, Health Connect, the loop and the screen all read the stored values, so all of them get
+ * Nightscout, the loop and the screen all read the stored values, so all of them get
  * the same values.
  *
  * Pure Kotlin and not thread safe: the caller must hold its own lock.

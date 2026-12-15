@@ -225,7 +225,6 @@
     <string name="show_invalidated">Show invalidated</string>
     <string name="hide_invalidated">Hide invalidated</string>
     <string name="careportal_remove_started_events">Remove AAPS started entries</string>
-    <string name="treatments_bg" comment="Short tab title in the treatments history. The tab lists the blood glucose values.">BG</string>
     <string name="user_entry">User entry</string>
     <string name="clone_label">Clone</string>
     <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Glucose graph. Recent values %1$s. %2$s. %3$s</string>

@@ -81,12 +81,6 @@ enum class BooleanKey(
     AlertIncreaseVolume("gradually_increase_notification_volume", true, KeysStrings.pref_title_alert_increase_volume),
     AlertOverrideDoNotDisturb("alert_override_dnd", true, KeysStrings.pref_title_alert_override_dnd, KeysStrings.pref_summary_alert_override_dnd, defaultedBySM = true),
 
-    BgSourceExportToHealthConnect(
-        key = "bg_source_export_to_health_connect", defaultValue = false,
-        title = KeysStrings.pref_title_bg_source_export_to_health_connect,
-        summary = KeysStrings.pref_summary_bg_source_export_to_health_connect,
-        platforms = AppPlatform.ANDROID_ONLY
-    ),
     BgSourceCreateSensorChange("dexcom_lognssensorchange", true, KeysStrings.pref_title_bg_source_create_sensor_change, KeysStrings.pref_summary_bg_source_create_sensor_change, defaultedBySM = true),
     BgSourceRandomBgRandomize("randombg_randomize", true, KeysStrings.pref_title_random_bg_randomize, KeysStrings.pref_summary_random_bg_randomize, defaultedBySM = true),
 

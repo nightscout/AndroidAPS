@@ -2,9 +2,6 @@ package app.aaps.cgm.libre2
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import app.aaps.cgm.libre2.compose.Libre2ComposeContent
 import app.aaps.cgm.libre2.keys.Libre2IntKey
 import app.aaps.core.data.plugin.PluginType
@@ -19,12 +16,8 @@ import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.keys.interfaces.withChangeGuard
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.activities.HealthConnectPermissionActivity
 import app.aaps.core.ui.compose.icons.IcGenericCgm
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import dev.zacsweers.metro.AppScope
@@ -50,9 +43,7 @@ class Libre2SourcePlugin(
     preferences: Preferences,
     notificationManager: NotificationManager,
     blePreCheck: BlePreCheck,
-    private val manager: Libre2Manager,
-    private val context: Context,
-    private val healthConnect: Libre2HealthConnect
+    private val manager: Libre2Manager
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -101,22 +92,7 @@ class Libre2SourcePlugin(
         key = "bg_source_settings",
         title = pluginDescription.pluginName!!,
         items = listOf(
-            Libre2IntKey.ReadingInterval,
-            BooleanKey.BgSourceExportToHealthConnect.withChangeGuard { enabled ->
-                when {
-                    !enabled -> null
-                    !healthConnect.isAvailable() -> rh.gs(CoreUiStrings.health_connect_unavailable)
-                    else -> try {
-                        context.startActivity(
-                            Intent(context, HealthConnectPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                        null
-                    } catch (e: ActivityNotFoundException) {
-                        Libre2Log.e("${Libre2LogMarkers.ERROR}: opening Health Connect permission failed: ${e.message}", e)
-                        rh.gs(CoreUiStrings.health_connect_permission_failed)
-                    }
-                }
-            }
+            Libre2IntKey.ReadingInterval
         ),
         icon = pluginDescription.icon
     )
