@@ -13,9 +13,13 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.ConfigPluginUiModel
 import app.aaps.core.ui.compose.pluginCategoryTitle
+import app.aaps.ui.UiStrings
 import app.aaps.ui.plugin.HardwarePumpConfirmation
 import app.aaps.ui.plugin.PluginSwitchConfirmation
 import app.aaps.ui.plugin.PluginSwitchDialogs
@@ -143,7 +147,9 @@ class ConfigurationViewModel(
             val isMultiSelect = isMultiSelect(type)
             // The pump and BG source lists are long and were in the order the plugins are built in. Alphabetical, an
             // item is easy to find.
-            val ordered = if (type in alphabeticalTypes) plugins.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }) else plugins
+            val byName = if (type in alphabeticalTypes) plugins.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }) else plugins
+            // BG sources in their groups. sortedBy is stable, so each group keeps the order by name.
+            val ordered = if (type == PluginType.BGSOURCE) byName.sortedBy { sourceGroup(it) } else byName
 
             val pluginModels = ordered.map { plugin ->
                 val id = plugin::class.simpleName.orEmpty()
@@ -174,6 +180,7 @@ class ConfigurationViewModel(
                     type = type,
                     titleRes = titleRes,
                     plugins = pluginModels,
+                    headings = if (type == PluginType.BGSOURCE) bgSourceHeadings(ordered) else emptyMap(),
                     isMultiSelect = isMultiSelect,
                     enabledRow = enabledPluginsRow(pluginModels),
                     categoryIcon = singleEnabled?.composeIcon ?: defaultIcon,
@@ -209,6 +216,24 @@ class ConfigurationViewModel(
 
         /** Categories listed by name. The others keep their plugin order. */
         private val alphabeticalTypes = setOf(PluginType.PUMP, PluginType.BGSOURCE)
+
+        private fun sourceGroup(plugin: PluginBase): BgSourceGroup = (plugin as? BgSource)?.sourceGroup ?: BgSourceGroup.THROUGH_APP
+
+        /**
+         * A heading above the first source of each group of [sources], which are in their groups already. None when all
+         * sources are in one group: a heading would then only take space.
+         */
+        private fun bgSourceHeadings(sources: List<PluginBase>): Map<Int, TextRef> {
+            val firstOfGroup = sources.indices.groupBy { sourceGroup(sources[it]) }.mapValues { it.value.first() }
+            if (firstOfGroup.size < 2) return emptyMap()
+            return firstOfGroup.entries.associate { (group, index) ->
+                index to when (group) {
+                    BgSourceGroup.DIRECT      -> UiStrings.configuration_bg_source_direct
+                    BgSourceGroup.THROUGH_APP -> UiStrings.configuration_bg_source_through_app
+                    BgSourceGroup.TESTING     -> UiStrings.configuration_bg_source_testing
+                }
+            }
+        }
 
         private fun isMultiSelect(type: PluginType): Boolean = !type.singleSelect
     }

@@ -20,6 +20,7 @@ import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
@@ -465,6 +466,9 @@ class DexcomG7Plugin @Inject constructor(
 
     /** A finger prick value goes to the sensor, which corrects its own readings with it, as with the Dexcom app. */
     override val calibrationMode = CalibrationMode.SOURCE
+
+    /** The plugin talks to the sensor itself. */
+    override val sourceGroup = BgSourceGroup.DIRECT
 
     override val calibrationRangeMgdl: ClosedFloatingPointRange<Double> =
         G7CalibrateTx.MIN_GLUCOSE_MGDL.toDouble()..G7CalibrateTx.MAX_GLUCOSE_MGDL.toDouble()

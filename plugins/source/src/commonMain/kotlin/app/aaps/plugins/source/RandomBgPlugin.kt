@@ -22,6 +22,7 @@ import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -104,6 +105,8 @@ class RandomBgPlugin(
     config = config,
     notificationManager = notificationManager
 ), BgSource {
+
+    override val sourceGroup = BgSourceGroup.TESTING
 
     /** The refresh loop while the plugin runs, null while it is stopped. */
     @VisibleForTesting

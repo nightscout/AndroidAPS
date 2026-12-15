@@ -397,6 +397,9 @@
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
     <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">Change %1$s</string>
+    <string name="configuration_bg_source_direct" comment="Heading in the list of BG sources in Configuration, above the sources that connect to the sensor themselves, with no other app">AAPS connects to the sensor</string>
+    <string name="configuration_bg_source_through_app" comment="Heading in the list of BG sources in Configuration, above the sources that get the values from another app, such as xDrip+ or the Dexcom app, or from Nightscout">Through another app</string>
+    <string name="configuration_bg_source_testing" comment="Heading in the list of BG sources in Configuration, above a source that makes up values for tests. It is not for therapy.">For testing only</string>
     <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">None</string>
 
 <string name="eversense_calibration_in_progress" comment="%1$s=countdown timer, e.g. 14:32. Example: Calibration in progress (14:32)">Calibration in progress (%1$s)</string>
