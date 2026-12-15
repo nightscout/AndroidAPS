@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.metro)
     id("android-module-dependencies")
     id("test-module-dependencies")
+    // Robolectric and the Compose test artifacts, for the tests of the certificate screens on the JVM.
+    id("compose-test-module-dependencies")
     id("jacoco-module-dependencies")
 }
 
