@@ -45,7 +45,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 | T2. Bluetooth version 2 | MET (olorinmaia, 2026-12-13): written on 2026-12-11, passes on the emulator; all planned real-pod tests passed on 2026-12-11, 2026-12-12 and 2026-12-13 on two pods (the link, a new pairing, R6, R8, R10, R13, a deactivation). Of two small changes of 2026-12-12, the text of a failed connect is seen in the log of a real pod; one more connect try for a deactivation shows only on a pod that has stopped, and was not seen: the second pod was deactivated before it stopped (2026-12-13). On the merged build the second pod passed a pump switch away and back, Bluetooth off during an open link, R13 on a running pod and a normal deactivation | MET (olorinmaia, 2026-12-13): written on 2026-12-12, passes on the emulator; on a real pod (9.0.4) the update kept the pairing and R2, R3, R4, R6, R8, R10 (both ways), R11 and R12 passed; on 2026-12-13 R13, a normal deactivation and a new pairing (a second pod, firmware 7.5.1) passed |
 | T1, T3. JVM tests | PARTLY | PARTLY |
 | R. Real pod | R1-R4, R6 and R10-R12 passed on 2026-12-08, R8 on 2026-12-09, R14 and R15 on 2026-12-11, R13 on 2026-12-12 (on a pod that had stopped already) | R1-R4, R6 and R10-R12 passed on 2026-12-11; R8 passed on 2026-12-12; R13, R14 and R15 passed on 2026-12-13 |
-| C. CI | C1 PARTLY, C3 UNKNOWN | the same |
+| C. CI | C1 and C2 MET, C3 NOT MET on `o5` (Dash 79.86 %, this branch not measured) | C1 and C2 MET, C3 NOT MET on `o5` (72.39 %, this branch not measured) |
 
 ## 0. Before anything else: the branch must build and its tests must run
 
@@ -53,7 +53,7 @@ emulator on 2026-12-08. Nothing was run on a real pod.
 |---|---|---|---|
 | 0.1 | `O5ScenarioTest.aProfileWriteBetweenTheActivationStepsDoesNotReachThePod` did not compile: `checkNoAlarm` takes an `AlertKind` now. It checks `CoreAlert.PROFILE_UPDATE_FAILED` with `checkNoAlarm`, and the two cards with `checkNoCard`. | olorinmaia | done, the test passes (0.6) |
 | 0.2 | `anOcclusionIsARingingAlert` (new, A1) would fail for `DashScenarioTest` and `O5ScenarioTest`. Both have an `@Ignore` with the reason until the alarms move (step 1). | olorinmaia | done |
-| 0.3 | `part_seconds` in `.circleci/scenario-worker.sh` has no line for `DashScenarioTest` and `O5ScenarioTest` (C1). | | open |
+| 0.3 | `part_seconds` in `.circleci/scenario-worker.sh` has no line for `DashScenarioTest` and `O5ScenarioTest` (C1). | olorinmaia | done, 2026-12-15: 1500 s for `O5ScenarioTest` and 1165 s for `DashScenarioTest`, from CircleCI 42484 (`o5`, 2026-12-14), where the two parts took 1476 and 1526 s, and 1131 and 1201 s. Each class got two scenarios more after that run (0.12). |
 | 0.4 | Build the app and the instrumented tests (`:app:assembleFullDebug`, `:app:assembleFullDebugAndroidTest`). | olorinmaia | passed, 2026-12-07 |
 | 0.5 | The CI unit suite, with the Omnipod modules in it. | olorinmaia | 2026-12-07: the Omnipod modules passed. Three tests failed in other modules, none in code this branch changes: `NumberFormatParityTest` (fails on a PC with a Norwegian locale), and one test each of `BlePreCheckHostTest` and `TidepoolUploaderTest`, which both pass when the class runs alone. |
 | 0.6 | Both scenario classes and both screen tests on an emulator (API 36). | olorinmaia | passed, 2026-12-08: `O5ScenarioTest` 26 tests, `DashScenarioTest` 24 tests, the two restart runs of each, `O5UiTest` 3 tests, `DashUiTest` 3 tests. The screen tests also passed on an emulator made as CI does (API 31, 320 x 640, 160 dpi). |
@@ -345,7 +345,7 @@ in the Omnipod 5 driver".
 | Req | Dash | Omnipod 5 | What was seen | Who |
 |---|---|---|---|---|
 | U1 | exists | exists | `OmnipodScreens.pair` goes through the activation wizard. | |
-| U2 | PARTLY | PARTLY | The history screen is opened and shows the activation records. There is no Refresh step. A pod has no history to read: is this an exception? | |
+| U2 | PARTLY | PARTLY | The history screen is opened and shows the activation records. There is no Refresh step. A pod has no history to read: the Refresh is asked as an exception, see "Exceptions asked for a pod" and question 9. | |
 | U3 | exists | exists | AAPS offers only the start: `aStoppedPodIsResumedFromTheScreens`. | |
 | U4 | exists | exists | The low reservoir setting, checked on the emulator. | |
 | U5 | exists | exists | Back on the history screen and on the settings screen. | |
@@ -418,9 +418,9 @@ on these two pods, not a documented format. What was seen on one type only:
 
 | Req | Status | What was seen | Who |
 |---|---|---|---|
-| C1 | PARTLY | Both scenario classes get `@ShardD` from the base class. The `part_seconds` lines are missing (0.3). | |
+| C1 | MET | Both scenario classes get `@ShardD` from the base class, and both ran in the work list of CircleCI 42484 (`o5`, 2026-12-14): two parts and the restart pair of each ended with rc=0. The `part_seconds` lines are written (0.3). Confirmed as MET by olorinmaia on 2026-12-15. | olorinmaia |
 | C2 | MET | The screen tests have no shard annotation, so they run in shard C. | |
-| C3 | UNKNOWN | `codecov.yml` has no target per module. The Codecov numbers for `pump/omnipod/*` settle it. | |
+| C3 | NOT MET on `o5`, this branch not measured | `codecov.yml` has no target per module. Codecov, line coverage with the instrumented results, for `o5` at `4e740c2bcb` (read on 2026-12-15): `pump/omnipod/dash` 79.86 % (1674 of 2096 lines, 3 lines under 80 %), `pump/omnipod/omnipod5` 72.39 % (3079 of 4253 lines, about 324 lines under 80 %), `pump/omnipod/common` 78.87 %, `pump/omnipod/emulator` 86.11 %. Codecov has no numbers for this pull request (its CircleCI job fails, as for other pull requests from a fork), so the numbers of this branch come with its first run on `o5`. The branch adds tests to both drivers after that commit of `o5`. Where the lines of Omnipod 5 are missing: the credential screens and their storage (`O5CredentialListScreen`, `O5CredentialWebViewScreen`, `O5CredentialManualImportScreen`, `O5CredentialImportWebViewScreen`, `O5CertificateStoreScreen`, `SecureO5RegistrationStorage`; about 320 lines with nearly no test), three helpers with no test on `o5` (`LotDecode`, `PodTypeAwarePodScanner`, `PodAdvertisement`; 170 lines), and parts of `O5PumpPlugin` and `O5OverviewViewModel`. On this branch the three helpers are done: `PodTypeAwarePodScanner` is gone with Bluetooth version 2, `PodAdvertisement` is in `pump/omnipod/common` and has `PodAdvertisementTest`, and `LotDecode` has `LotDecodeTest` (2026-12-15). An estimate from the `o5` numbers, not a measurement: with only these three changes Omnipod 5 is at about 75.8 % (3145 of 4149 lines), so about 174 lines are still missing. `LotDecode` has no caller in the driver, and its product table has four codes fewer than `LotDecode.swift` in OmnipodKit has now (`Ai`, `Aj`, `R2`, `R5`): for premnirmal, use it or remove it. For Dash: `OmnipodDashPumpPlugin` (76 %) and `DashOverviewViewModel` (75 %). | olorinmaia |
 
 ## Order of work
 
