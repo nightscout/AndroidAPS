@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slot names in the watch face editor. The editor ignores a literal displayName on a
+     customizable slot, so they must be string resources. -->
+<resources>
+    <string name="side_left">Left of the circle</string>
+    <string name="side_right">Right of the circle</string>
+</resources>

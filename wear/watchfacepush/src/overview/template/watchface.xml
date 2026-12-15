@@ -1,0 +1,302 @@
+<WatchFace clipShape="CIRCLE" height="450" width="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+
+    <!-- The overview face. Written by wear/watchfacepush/tools/overview/gen_watchface_xml.py: change the
+         layout there, see the README. Black, with as little as possible and large text. -->
+
+    <Scene backgroundColor="#ff000000">
+
+        <!-- Time, also in ambient mode -->
+        <DigitalClock x="75" y="12" width="300" height="58">
+            <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+                x="0" y="0" width="300" height="58">
+                <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
+            </TimeText>
+        </DigitalClock>
+
+        <!-- Ambient ring, at the radius of the ring in the picture -->
+        <PartDraw x="95" y="62" width="260" height="260" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Ellipse x="28" y="28" width="205" height="205">
+                <Stroke color="#ff5f8f63" thickness="3" />
+            </Ellipse>
+        </PartDraw>
+
+        <!-- The circle picture. Tapping it opens the BG graph. -->
+        <ComplicationSlot
+            name="GlucoseCircle"
+            slotId="0"
+            displayName="Glucose circle"
+            isCustomizable="FALSE"
+            supportedTypes="SMALL_IMAGE EMPTY"
+            x="95" y="62" width="260" height="260">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.circle.GlucoseCircleComplication"
+                primaryProviderType="SMALL_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="260" height="260" />
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="0" y="0" width="260" height="260">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- The ambient reading. Invisible while awake, but it gets the taps on the circle. -->
+        <ComplicationSlot
+            name="GlucoseCircleAmbient"
+            slotId="1"
+            displayName="Glucose circle always-on"
+            isCustomizable="FALSE"
+            supportedTypes="SHORT_TEXT EMPTY"
+            alpha="0"
+            x="95" y="62" width="260" height="260">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.circle.GlucoseCircleAmbientComplication"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="260" height="260" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="30" y="82" width="200" height="76">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="62" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="40" y="160" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" slant="NORMAL" color="#ffbdbdbd">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- The running-mode arrow opens the running mode, as a tap on it does on the phone. Invisible: the arrow
+             is in the circle picture. After the circle's slots, so it gets the tap there. -->
+        <ComplicationSlot
+            name="RunningMode"
+            slotId="8"
+            displayName="Running mode"
+            isCustomizable="FALSE"
+            supportedTypes="MONOCHROMATIC_IMAGE EMPTY"
+            alpha="0"
+            x="104" y="122" width="58" height="152">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.RunningModeComplication"
+                primaryProviderType="MONOCHROMATIC_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="58" height="152" />
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="0" y="0" width="58" height="58">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- IOB -->
+        <PartText x="70" y="306" width="150" height="24">
+            <Variant mode="AMBIENT" target="alpha" value="165" />
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ff64b5f6">IOB</Font>
+            </Text>
+        </PartText>
+        <ComplicationSlot
+            name="IOB"
+            slotId="2"
+            displayName="IOB"
+            isCustomizable="FALSE"
+            supportedTypes="SHORT_TEXT EMPTY"
+            x="70" y="330" width="150" height="44">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.IobIconComplication"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="150" height="44" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="150" height="44">
+                    <Variant mode="AMBIENT" target="alpha" value="165" />
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- COB -->
+        <PartText x="230" y="306" width="150" height="24">
+            <Variant mode="AMBIENT" target="alpha" value="165" />
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
+            </Text>
+        </PartText>
+        <ComplicationSlot
+            name="COB"
+            slotId="3"
+            displayName="COB"
+            isCustomizable="FALSE"
+            supportedTypes="SHORT_TEXT EMPTY"
+            x="230" y="330" width="150" height="44">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.CobIconComplication"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="150" height="44" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="150" height="44">
+                    <Variant mode="AMBIENT" target="alpha" value="165" />
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- Insulin now, or why the loop gives none: the line of the overview's insulin-now chip, as a centred
+             picture the wear app draws, with the SMB in the insulin colour; Watch Face Format cannot centre an icon
+             with a text, nor give a text two colours. In ambient mode the wear app draws it dimmer. One picture for
+             both: a face has 8 slots at most. -->
+        <ComplicationSlot
+            name="InsulinNow"
+            slotId="4"
+            displayName="Insulin now"
+            isCustomizable="FALSE"
+            supportedTypes="SMALL_IMAGE EMPTY"
+            x="80" y="385" width="290" height="36">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.InsulinNowComplication"
+                primaryProviderType="SMALL_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="290" height="36" />
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="0" y="0" width="290" height="36">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- Optional: the reservoir on the left, the phone battery on the right -->
+        <ComplicationSlot
+            name="SideLeft"
+            slotId="5"
+            displayName="@string/side_left"
+            isCustomizable="TRUE"
+            supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY"
+            x="10" y="155" width="84" height="74">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="84" height="74" />
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="34" width="84" height="36">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="34" width="84" height="36">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <ComplicationSlot
+            name="SideRight"
+            slotId="6"
+            displayName="@string/side_right"
+            isCustomizable="TRUE"
+            supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY"
+            x="356" y="155" width="84" height="74">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="84" height="74" />
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="34" width="84" height="36">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="34" width="84" height="36">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+    </Scene>
+</WatchFace>

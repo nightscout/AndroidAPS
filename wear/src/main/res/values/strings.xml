@@ -339,6 +339,17 @@
     <string name="complication_bg_graph">BG Graph</string>
     <string name="complication_cwf_image">Custom Watchface</string>
     <string name="complication_cwf_ambient_bg">Custom Watchface ambient glucose</string>
+    <string name="complication_glucose_circle">Glucose circle</string>
+    <string name="complication_glucose_circle_ambient">Glucose circle ambient glucose</string>
+    <string name="glucose_circle_min_ago" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$d = minutes. Example: 4m ago">%1$dm ago</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_mode_time_left" comment="Overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended. ^1 = the time left, which the watch counts down itself; keep ^1 as it is. Example: Pump suspended 25m">%1$s ^1</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_minutes_left" comment="Overview watchface, while the loop does not run: the mode and the minutes left. %1$s = the mode, for example Pump suspended, %2$d = minutes. Example: Pump suspended 25 min">%1$s %2$d min</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">Loop adds insulin: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">Loop removes insulin: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">No change to insulin: %1$s</string>
+    <string name="complication_insulin_now">Insulin now</string>
     <string name="complication_cwf_ambient_status">Custom Watchface ambient status</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">Custom Watchface background</string>
@@ -356,6 +367,8 @@
     <string name="complication_iob_icon">IoB Icon</string>
     <string name="complication_iob_detailed">IoB Detailed</string>
     <string name="complication_uploader_phone_battery">Uploader/Phone Battery</string>
+    <string name="complication_reservoir">Reservoir</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">Reservoir %1$s</string>
     <string name="running_mode_resume">Resume loop</string>
     <string name="running_mode_reconnect">Reconnect pump</string>
     <string name="key_running_mode_data" translatable="false">loop_states</string>
