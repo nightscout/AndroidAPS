@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CompetingApps
@@ -116,6 +117,9 @@ interface DexcomG7Host {
      * True by default: a host that cannot tell must not hide the driver's own message.
      */
     fun bluetoothOn(): Boolean = true
+
+    /** The test hooks of the emulated sensors, or null: the sensors are real. */
+    val emulatorControl: CgmEmulatorControl? get() = null
 
     /** False when the user has to allow Bluetooth before a sensor can be searched for. */
     fun bluetoothAllowed(): Boolean = true

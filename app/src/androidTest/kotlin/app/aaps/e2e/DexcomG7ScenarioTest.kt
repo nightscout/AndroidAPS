@@ -1,0 +1,93 @@
+package app.aaps.e2e
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.source.SensorSlot
+import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
+import app.aaps.di.testGraphs
+import app.aaps.e2e.scenario.AbstractCgmScenarioTest
+import app.aaps.e2e.scenario.CgmScenario
+import app.aaps.e2e.scenario.CgmUnderTest
+import app.aaps.plugins.dexcomg7.DexcomG7AlertKind
+import app.aaps.plugins.dexcomg7.DexcomG7AlertRaiser
+import app.aaps.plugins.dexcomg7.DexcomG7Strings
+import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel
+import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusActions
+import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
+import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusViewModel
+import app.aaps.plugins.dexcomg7.di.DexcomG7Accessors
+import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.runner.RunWith
+
+/** The CGM scenarios with the emulated Dexcom G7 / ONE+. A sensor is one piece with its transmitter. */
+@RunWith(AndroidJUnit4::class)
+class DexcomG7ScenarioTest : AbstractCgmScenarioTest() {
+
+    override fun cgmUnderTest(): CgmUnderTest = DexcomG7UnderTest()
+}
+
+private class DexcomG7UnderTest : CgmUnderTest {
+
+    override val emulatorOption = ExternalOptions.EMULATE_DEXCOM_G7
+    override val pluginName = "DexcomG7Plugin"
+    override val alertSource = DexcomG7AlertKind.SOURCE
+
+    override fun control(): CgmEmulatorControl =
+        checkNotNull((testGraphs.rootGraph as DexcomG7Accessors).dexcomG7Host.emulatorControl) { "The G7 emulator is not active" }
+
+    override fun pair(scenario: CgmScenario) = start(scenario, serial = "EMULATEDR1", code = "2001")
+
+    override fun startNewSensor(scenario: CgmScenario) = start(scenario, serial = "EMULATEDN1", code = "1001")
+
+    /** The start wizard, with the code of the applicator scanned: it searches this sensor, and only asks to connect. */
+    private fun start(scenario: CgmScenario, serial: String, code: String) =
+        scenario.withViewModel(DexcomG7StartViewModel::class.java) { wizard ->
+            scenario.onMain {
+                wizard.open(SensorSlot.PRODUCTION)
+                // Only with another Dexcom app on the phone.
+                if (wizard.state.value?.step == DexcomG7StartViewModel.Step.PREPARE) wizard.next()
+                wizard.scannedCode("01${GTIN}21$serial${GS}240$code")
+            }
+            scenario.awaitTrue("the wizard has found the sensor $serial") { wizard.state.value?.step == DexcomG7StartViewModel.Step.CHECK }
+            scenario.onMain { wizard.connect() }
+            // It closes by itself when the sensor has answered.
+            scenario.awaitTrue("the sensor $serial has answered", ANSWER_TIMEOUT) { wizard.state.value == null }
+        }
+
+    override fun repairPairing(scenario: CgmScenario) =
+        scenario.withViewModel(DexcomG7StatusViewModel::class.java) { status -> scenario.onMain { status.repairBond() } }
+
+    override fun tellsCalibrationRefused(scenario: CgmScenario): Boolean {
+        var refused = false
+        scenario.withViewModel(DexcomG7StatusViewModel::class.java) { status ->
+            val input = runBlocking { withTimeoutOrNull(STATUS_TIMEOUT) { status.input.first { it != null } } }
+            refused = input?.let { DexcomG7StatusState.build(it, status.format, NO_ACTIONS).calibration?.outcome } == DexcomG7Strings.dexcom_g7_calibration_refused
+        }
+        return refused
+    }
+
+    /** [DexcomG7AlertRaiser] waits until the problem is old enough. The time it began is kept in the settings. */
+    override fun endAlertDelay(scenario: CgmScenario) {
+        val preferences = testGraphs.preferences
+        scenario.awaitTrue("the driver has seen the problem", READING_TIMEOUT) { preferences.get(DexcomG7LongKey.SensorIssueSince) > 0L }
+        preferences.put(DexcomG7LongKey.SensorIssueSince, System.currentTimeMillis() - DexcomG7AlertRaiser.ISSUE_DELAY_MS)
+    }
+
+    private companion object {
+
+        /** The code on the applicator: the product (01), the serial number (21, up to the separator) and the pairing code (240). */
+        const val GTIN = "00386270000000"
+        const val GS = '\u001D'
+
+        const val ANSWER_TIMEOUT = 90_000L
+        const val READING_TIMEOUT = 420_000L
+        const val STATUS_TIMEOUT = 5_000L
+
+        val NO_ACTIONS = DexcomG7StatusActions(
+            onOpenStart = {}, onOpenPresoak = {}, onChangeCode = {}, onRetry = {}, onShowPresoak = {}, onOpenLog = {}
+        )
+    }
+}

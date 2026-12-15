@@ -222,24 +222,19 @@ See the `kmp-module-flip` skill.
 - The readings are stored, used by the loop and uploaded as real ones. Use them only on a test phone with an emulated
   or virtual pump.
 
-### What is missing (design, not built)
+### The scenario tests (built in December 2026, with the Dexcom G7 as the first driver)
 
 - **`CgmEmulatorControl`** in `:core:interfaces`, as `PumpEmulatorControl` is for pumps. A hook the transmitter cannot
-  do returns false, so a missing hook never looks like a passed test. The hooks:
-  - lose the next answer;
-  - out of range and back;
-  - the transmitter forgets the phone;
-  - raise and drop an alarm;
-  - no readings for a time, for a gap;
-  - the clock off;
-  - the next reading now;
-  - save and restore the state, for the app restart test.
+  do returns false, so a missing hook never looks like a passed test. There is no hook yet for a transmitter clock that
+  is off: the first transmitter that sends times brings it.
 - **`AbstractCgmScenarioTest`** in the app's instrumented tests: the driver against its emulator, through the plugin
   and the database, checked on what AAPS stored. A pump scenario goes through the command queue; a CGM scenario goes
-  through `insertCgmSourceData`, the sensor change and the calibration dialog. It runs on a temporary emulator, as the
-  pump scenarios do.
+  through the start wizard's view model, `insertCgmSourceData`, the sensor change and the calibration of the dialog. It
+  runs on a temporary emulator, as the pump scenarios do. What differs between CGMs is in `CgmUnderTest`.
 - **Speed.** Readings come every 5 minutes. A JVM test runs in virtual time. An instrumented test asks for the next
-  reading with a hook, and does not make the clock faster: the transmitter clock is the phone clock.
+  reading with a hook, and does not make the clock faster: the transmitter clock is the phone clock. A reading asked
+  for too early is not stored, as a driver drops two that are close. So a scenario first sets the age of the last
+  reading: the next one then comes half a minute after the pairing.
 
 ## 8. Order of work
 
@@ -247,8 +242,8 @@ See the `kmp-module-flip` skill.
 2. The alert core for CGM: the announcement without a pump (section 5), then Eversense moves its device alarms to
    alerts, with a test on a real transmitter. Its glucose alarms stop only when the core BG alarms exist (`ALARMS.md`,
    section 6, order of work).
-3. `CgmEmulatorControl` and the Eversense hooks.
-4. `AbstractCgmScenarioTest`, the Eversense class, and its CI shard.
+3. The Eversense hooks of `CgmEmulatorControl`.
+4. The Eversense class of `AbstractCgmScenarioTest`.
 5. Real frames recorded from a transmitter with a sensor: parsing tests with the real bytes, and the emulator
    checked against them (`UNVERIFIED` removed where they match).
 6. The real-device list of the acceptance file, on an E3 and on a 365.

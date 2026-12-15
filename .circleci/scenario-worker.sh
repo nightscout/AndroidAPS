@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs items of the pump scenario work list on one emulator until the list is empty.
+# Runs items of the scenario work list on one emulator until the list is empty.
 #
-# The pump emulator scenarios (@ShardD) mostly wait: for a driver timeout, a lost answer, a link that does not come.
+# The scenarios of the pumps and CGMs with an emulator (@ShardD) mostly wait: for a driver timeout, a lost answer, a link that does not come.
 # So they are spread over every emulator that has nothing else to do. The list is made once by
 # `scenario-worker.sh --make-list <emulator>`, and each emulator then takes the next item under a lock. An item is
 # one part of one scenario class (the runner's own numShards/shardIndex), or the two app restart runs of a class,
@@ -11,7 +11,7 @@
 #   scenario-worker.sh <emulator>               take items until the list is empty
 #
 # Each item writes its result to $Q/rc/<item> (0 passed, 1 failed) and one line to $Q/summary. The Collect step
-# waits until there is a result for every item. A new pump scenario class needs no change here.
+# waits until there is a result for every item. A new scenario class needs no change here.
 #
 # An emulator whose system dies takes no more items, and the item it ran goes back to the list for another one.
 # So an emulator with an empty list waits while items still run elsewhere.
@@ -29,6 +29,8 @@ part_seconds() {
   case "${1##*.}" in
     # Measured on CircleCI 42463 (2026-11-12): 709 and 584 s.
     DiaconnScenarioTest) echo 650 ;;
+    # Measured on a local emulator (2026-12-15): 981 s for the whole class. Replace it with the CircleCI time.
+    DexcomG7ScenarioTest) echo 490 ;;
     EquilScenarioTest) echo 470 ;;
     DanaRv2ScenarioTest) echo 445 ;;
     DanaRScenarioTest) echo 410 ;;
@@ -127,7 +129,7 @@ dump_failed_tests() {
     # Only BLEComm's: the history records the driver reads are logged from a processMessage too, and they are the cause.
     adb -s "$DEV" logcat -d -v time \
       | sed -n "/TestRunner.*started: $t(/,/TestRunner.*finished: $t(/p" \
-      | grep -E "PUMP|DATABASE|TestRunner|AndroidRuntime| E " \
+      | grep -E "PUMP|BGSOURCE|DEXCOM_G7|DATABASE|TestRunner|AndroidRuntime| E " \
       | grep -vE "BLEComm.processMessage|no wait needed|notifyAll|handleMessage done|writeCharacteristic|onCharacteristic|>>>>> |<<<<< " \
       | tail -n 400 || true
   done
@@ -166,20 +168,22 @@ run_part() {
   return $rc
 }
 
-# The app restart of a class: run 1 ends with its process, run 2 is a new one on the same emulator.
+# The app restart of a class, its one test with @AppRestart: run 1 ends with its process, run 2 is a new one on the same
+# emulator.
 # See .claude/skills/pump-emulator-scenarios/SKILL.md. The restart runs collect no coverage. 2 when the emulator is lost.
 run_restart() {
   local cls=$1 id=$2
   for part in 1 2; do
     adb -s "$DEV" logcat -c || true
     run_with_heartbeat "$Q/out-$id-$part.txt" "$id run $part" \
-      adb -s "$DEV" shell am instrument -w -r -e killRestart $part -e class "$cls#appKilledDuringABolus" $RUNNER
+      adb -s "$DEV" shell am instrument -w -r -e killRestart $part -e class "$cls" \
+      -e annotation app.aaps.testcategories.AppRestart $RUNNER
     echo "--- $cls app restart, run $part on $DEV ---"
     tail -n 40 "$Q/out-$id-$part.txt"
     alive || return 2
     if ! grep -q "^OK (1 test)" "$Q/out-$id-$part.txt"; then
       echo "app restart run $part of $cls FAILED"
-      adb -s "$DEV" logcat -d -v time | grep -E "RetryRule: |E2E_|PUMPCOMM|PUMPQUEUE" | tail -n 120 || true
+      adb -s "$DEV" logcat -d -v time | grep -E "RetryRule: |E2E_|PUMPCOMM|PUMPQUEUE|BGSOURCE" | tail -n 120 || true
       return 1
     fi
   done

@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.LoggerUtils
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
+import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
@@ -78,6 +79,8 @@ class DexcomG7AndroidHost(
         } catch (_: SecurityException) {
             true
         }
+
+    override val emulatorControl: CgmEmulatorControl? get() = emulated?.control
 
     /** Emulated sensors use no radio, so they need no permission. */
     override fun bluetoothAllowed(): Boolean = emulated != null || G7BlePermissions.granted(appContext)

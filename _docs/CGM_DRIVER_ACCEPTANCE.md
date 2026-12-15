@@ -105,18 +105,21 @@ How the core shows, rings and silences an alert is in `PUMP_DESIGN.md`, section 
 A class `<Cgm>ScenarioTest : AbstractCgmScenarioTest()` runs all of these. A scenario the transmitter cannot do is
 `@Ignore`d in that class, with the reason.
 
-- **S1** `fullRun`: pairing, readings every 5 minutes stored and shown on the overview, a calibration, the status read,
-  unpairing. No alarm where there is nothing to alarm about.
-- **S2** Readings: `aGapIsFilledFromTheHistory`, `aReadingIsStoredOnce`, `aReadingFromTheFutureIsNotStored`,
-  `aTransmitterClockOffIsSet`.
-- **S3** The sensor: `aNewSensorIsRecordedOnce`, `noSensorRecordsNoSensorChange`.
-- **S4** The link: `aLostAnswerKeepsTheLink`, `outOfRangeAndBack`, `bluetoothOffAndOn`,
-  `aTransmitterThatForgotThePhoneIsPairedAgain`.
+Each scenario also checks that AAPS stored only what the transmitter gave out: the value, the time, and each reading once.
+
+- **S1** `fullRun`: nothing is stored before the first sensor. Then the pairing, the readings that the transmitter had
+  before it, the sensor change, a calibration that reaches the transmitter, and the next reading. A transmitter that
+  can be unpaired ends with the unpairing. No alarm where there is nothing to alarm about.
+- **S2** Readings: `outOfRangeAndBackFillsTheGap`. Not built: `aReadingFromTheFutureIsNotStored` and
+  `aTransmitterClockOffIsSet`, for a transmitter that sends times. The first one that does (Eversense) brings them.
+- **S3** The sensor: `aFailedSensorAlertsUntilTheNextOne` (the new sensor is recorded once, at its insertion time).
+- **S4** The link: `aLostAnswerKeepsTheLink`, `aTransmitterThatForgotThePhoneIsPairedAgain`. Not built:
+  `bluetoothOffAndOn`, which needs a driver on `BleCentral` (T2).
 - **S5** The driver itself: `aDriverReloadKeepsTheTransmitter`, `aSourceSwitchedAwayAndBackKeepsTheTransmitter`.
-- **S6** Alarms: `aSensorFaultRaisesAnAlert`, `aDroppedAlarmIsResolved`, `aStopResolvesAllAlarms`, and
+- **S6** Alarms: `aFailedSensorAlertsUntilTheNextOne`, `aDroppedAlarmIsResolved`, `aStopResolvesAllAlarms`, and
   `aLowGlucoseIsTheCoresAlarm` (a low reading rings once, from the core's BG alarm, not from the driver).
-- **S7** Calibration: `aCalibrationReachesTheTransmitter`, `aRefusedCalibrationIsReportedAndKeepsTheLink`.
-- **S8** App restart: the app killed and started again keeps the transmitter and stores no reading twice.
+- **S7** Calibration: `aRefusedCalibrationIsReportedAndKeepsTheLink`, `aCalibrationWhoseAnswerIsLostIsNotSentAgain`.
+- **S8** App restart: `appKilledAndStartedAgain` keeps the transmitter and stores no reading twice.
 - **S9** Transmitter-specific behaviour has a scenario of its own (Eversense: the placement guide, the 365
   registration with the vendor server).
 
@@ -162,7 +165,8 @@ firmware.
 
 ## C. CI and coverage
 
-- **C1** The scenario class runs in a CircleCI shard.
+- **C1** The scenario class runs in CircleCI shard D (it gets there by `@ShardD` on the base class), and has its time in
+  `part_seconds` of `.circleci/scenario-worker.sh`.
 - **C2** The screens test runs in a CircleCI shard.
 - **C3** The driver's module has at least 80 % line coverage on Codecov, with the instrumented results.
 
@@ -183,23 +187,24 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
   time. Decided: one check in storage for every source (`CGM_DESIGN.md`, section 3), not built yet.
 - **Eversense, E1 and E4:** the emulator has no `CgmEmulatorControl` and no saved state. E2: it is built from the
   driver's code, so all of it is `UNVERIFIED`.
-- **Eversense, S1-S9 and C1:** there is no `AbstractCgmScenarioTest` yet. The host tests cover part of S2, S4, S6 and
-  S7 against the emulator, without the database.
+- **Eversense, S1-S9 and C1:** there is no `EversenseScenarioTest` yet, it needs E1 first. The host tests cover part of
+  S2, S4, S6 and S7 against the emulator, without the database.
 - **Eversense, U1-U6 and C2:** screen tests exist for the navigation and the status, not one class per this list.
 - **Eversense, T1:** no real frames recorded yet. The golden tests pin the output of the first driver, which proves
   "same as before", not "right".
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
 
-Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-14 (`:plugins:source:dexcomg7:driver`, branch `dexcom`):
+Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-15 (`:plugins:source:dexcomg7:driver`, branch `dexcom`):
 
 - **T2 and D2:** it has its own scanner and GATT client. It does not use `BleCentral` yet.
 - **K1-K3:** Android only. The session code is in commonMain, but no iOS target builds it.
-- **E1:** the emulator (`:plugins:source:dexcomg7:emulator`) has no `CgmEmulatorControl`. Its hooks are the functions of
-  `G7EmulatedSensor`. E2: it is built from the driver's code and the field logs in its comments. Nothing was recorded
-  for it, so all of it is `UNVERIFIED`.
-- **S1-S9 and C1:** there is no `AbstractCgmScenarioTest` yet. `EmulatedG7DriverTest` and `EmulatedG7LoginTest` cover part
-  of S2, S4, S7 and S8 on the JVM, without the database. They run on the real clock, not in virtual time (T3).
+- **E2:** the emulator (`:plugins:source:dexcomg7:emulator`) is built from the driver's code and the field logs in its
+  comments. Nothing was recorded for it, so all of it is `UNVERIFIED`.
+- **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S4:**
+  no `bluetoothOffAndOn` before T2. **S9:** the pre-soak has no scenario. Its switch needs 6 readings (about 30
+  minutes), too long for CI; `DexcomG7UiTest` covers the start of a pre-soak.
+- **T3:** `EmulatedG7DriverTest` and `EmulatedG7LoginTest` run on the real clock, not in virtual time.
 - **U1-U6 and C2:** `DexcomG7UiTest` covers U1 with two sensors, and what the overview shows of them. U2-U6 have no test.
 - **A1b:** the watch raises a low alarm of its own with direct-to-watch, only while the phone has sent nothing for 15
   minutes.
