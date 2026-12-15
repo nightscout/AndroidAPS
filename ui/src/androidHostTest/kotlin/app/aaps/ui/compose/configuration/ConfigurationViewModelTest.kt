@@ -160,6 +160,21 @@ internal class ConfigurationViewModelTest {
         assertThat(namesIn(PluginType.GENERAL)).containsExactly("Wear", "Automation", "Food").inOrder()
     }
 
+    @Test
+    fun `a master lists the BG source and the pump first, then the other categories`() {
+        // Built before the stubbing below: mocks stubbed inside another whenever() leave it unfinished.
+        val plugins = plugins("A plugin")
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(plugins)
+        whenever(config.APS).thenReturn(true)
+
+        sut.dismissHardwarePumpDialog()
+
+        assertThat(sut.uiState.value.categories.map { it.type }).containsExactly(
+            PluginType.BGSOURCE, PluginType.PUMP, PluginType.SMOOTHING, PluginType.CALIBRATION, PluginType.SENSITIVITY,
+            PluginType.APS, PluginType.LOOP, PluginType.CONSTRAINTS, PluginType.SYNC, PluginType.GENERAL
+        ).inOrder()
+    }
+
     /** The rules of the row are in `EnabledPluginsRowTest`. This only checks that the categories carry it. */
     @Test
     fun `a category row lists the enabled plugin and what a tap on it opens`() {
