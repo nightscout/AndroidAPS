@@ -81,6 +81,13 @@ struct NumericResult {
 inline NumericResult evaluate_numeric(std::span<const std::uint16_t,80>trend,
         std::span<const std::uint16_t,160>history,const NumericParameters&p,const NumericState&previous){
     NumericResult r{};r.reference=p.reference;std::copy(trend.begin(),trend.end(),r.trend_raw.begin());
+    // From JugglucoNG #937 (942e26c632, 1fe8392e5d). The trend preprocessor fills a flagged record from its
+    // neighbours' mean, so the newest record keeps its own flags: a minute without a usable measurement is no
+    // reading. Its own ADC must also lie above the baseline: the baseline check below runs on the smoothed signal,
+    // which valid neighbours can lift.
+    std::uint16_t current_record_status=trend[5*p.current_trend_index+4];
+    if(!(float(std::int16_t(trend[5*p.current_trend_index]))>float(p.calibration.adc_lower)))
+        current_record_status|=0x8000;
     r.history_count=std::uint16_t(std::min(31u,p.history_last_valid_index>1?unsigned(p.history_last_valid_index-1):0u));
     std::copy(history.begin(),history.end(),r.history_raw.begin());
     calibrate_raw_records(16,3,r.trend_temperature.data(),r.trend_raw.data(),r.trend_glucose.data(),p.calibration);
@@ -122,7 +129,10 @@ inline NumericResult evaluate_numeric(std::span<const std::uint16_t,80>trend,
         p.age,p.current_trend_index,p.current_history_index,eligible.last>eligible.first);
     r.quality=quality.glucose_status;
     if(!(r.current.filtered_glucose>0.f))r.quality|=0x8000;
-    r.quality|=tq[p.current_trend_index];
+    r.quality|=tq[p.current_trend_index]|current_record_status;
+    // From JugglucoNG #937 (1fe8392e5d): the glucose curve can turn a small positive input negative. That is no
+    // reading, not a clipped low of 39 mg/dL.
+    if(!r.quality&&!(scan_curve(r.current.filtered_glucose)>0.f))r.quality|=0x8000;
     r.rate_quality=quality.rate_disagreement;
     // Exactly 8000 means this optional trend estimate is unavailable. Native
     // aggregation skips it; source faults carrying other bits still propagate.

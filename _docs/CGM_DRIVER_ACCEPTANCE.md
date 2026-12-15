@@ -197,8 +197,8 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
 
 Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:libre2`):
 
-- **B2:** a value under 40 or over 500 mg/dL is stored as 39 or 501, not marked as out of range. Open: the owner has not
-  decided yet.
+- **B2:** a value under 40 or over 500 mg/dL is stored as 39 or 501, not marked as out of range. The owner decided to
+  keep it (2026-12-15).
 - **B3:** the driver has no 5-minute grid. It stores every minute, or one value each 2 to 5 minutes, as the user sets it
   (`Libre2IntKey.ReadingInterval`).
 - **B8:** `CalibrationMode.AAPS`. A Libre 2 is calibrated in the factory, so S7 does not apply (both tests are
@@ -217,9 +217,10 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:l
   the 2 refusals before "pairing lost") have only their JVM tests. S4 `bluetoothOffAndOn` is not built.
 - **K1-K3:** Android only: NFC, the GATT client and the JNI library have no iOS side.
 - **E2:** the emulator (`app.aaps.cgm.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
-  NFC and Bluetooth layouts that xDrip+ and Juggluco document. Nothing was recorded for it, so all of it is
-  `UNVERIFIED`, also which minutes a Bluetooth frame carries (2, 4, 6, 7, 12 and 15 minutes back, and the last
-  3 quarter hours).
+  NFC and Bluetooth layouts that xDrip+ and Juggluco document. On 2026-12-15 all of it was checked against a real
+  FreeStyle Libre 2 Plus (EU) sensor and matched: the reading each minute and the warm-up, what an NFC scan gives, which
+  minutes a Bluetooth frame carries (2, 4, 6, 7, 12 and 15 minutes back, and the last 3 quarter hours), the unlock, and
+  a failed sensor.
 - **S2 and S4, changed:** a Libre 2 keeps only a short history, so a minute counts as given out only when it was in a
   frame or a scan. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own versions: the missed
   minutes come in the trend of later frames. A Libre 2 does not answer a request, so there is no lost history answer.
@@ -228,5 +229,5 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:l
   CircleCI.
 - **U1-U6 and C2:** `Libre2ViewModelTest` covers the sensor pages, the history and the scan. There is no screen test
   class per this list.
-- **R1-R10:** on 2026-12-15 the driver ran with a real FreeStyle Libre 2 Plus (EU) sensor: scan, pairing and Bluetooth
-  values. The R items were not checked one by one, so each one is still open.
+- **R1-R10:** done on 2026-12-15 with a real FreeStyle Libre 2 Plus (EU) sensor, except R4: a Libre 2 takes no
+  calibration, so R4 does not apply.

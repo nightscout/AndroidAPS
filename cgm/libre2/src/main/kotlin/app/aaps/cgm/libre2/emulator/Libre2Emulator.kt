@@ -25,8 +25,8 @@ import kotlin.math.sin
  * rules of the driver - what is stored, once, when; the sensor change; the pairing; the alerts - not the decoding.
  *
  * What it copies of a real sensor, from the Juggluco sources the native code is ported from (2026-11) and the Libre 2
- * NFC and BLE layouts that xDrip+ and Juggluco document. None of it was checked against a recorded sensor, so all of it
- * is `UNVERIFIED`:
+ * NFC and BLE layouts that xDrip+ and Juggluco document. All of it was checked against a real FreeStyle Libre 2 Plus (EU)
+ * sensor on 2026-12-15 and matched (`_docs/CGM_DRIVER_ACCEPTANCE.md`, E2):
  * - one reading each minute, at the sensor start plus the sensor minute; no readings in the 60 minute warm-up;
  * - an NFC scan gives the 16 newest minutes and a point each 15 minutes for 8 hours (FRAM trend and history);
  * - a Bluetooth frame gives the newest minute, 6 older minutes (2, 4, 6, 7, 12 and 15 minutes back) and the last 3
@@ -362,7 +362,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
 
         private const val CURVE_PERIOD_MS = 4 * 60 * 60 * 1000L
 
-        /** Minutes back of the older values in a Bluetooth frame. UNVERIFIED, see the class KDoc. */
+        /** Minutes back of the older values in a Bluetooth frame. Checked against a real sensor, see the class KDoc. */
         private val FRAME_TREND_BACK = listOf(2, 4, 6, 7, 12, 15)
 
         /** The older minutes an NFC scan at [minute] gives: the last 15 minutes and the quarter hours of 8 hours. */

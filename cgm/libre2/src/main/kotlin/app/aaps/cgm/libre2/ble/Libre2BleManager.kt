@@ -16,6 +16,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import app.aaps.cgm.libre2.Libre2Log
 import app.aaps.cgm.libre2.Libre2LogMarkers.ERROR
 import app.aaps.cgm.libre2.Libre2LogMarkers.RECONNECT
@@ -88,6 +89,7 @@ class Libre2BleManager(
     private var unlockFailures = 0
     /** Wait before the next connect, longer for each link that brings no data. */
     private val backoff = Libre2Backoff()
+    private val relinkWait = Libre2RelinkWait(SystemClock::elapsedRealtime)
 
     /** Set by [close] at once, not on the handler thread. A closed link does not call the listener any more. */
     @Volatile private var closed = false
@@ -138,6 +140,7 @@ class Libre2BleManager(
         stopScan()
         closeSession()
         gatt?.let {
+            relinkWait.onOwnClose()
             runCatching { it.disconnect() }
             runCatching { it.close() }
         }
@@ -149,6 +152,14 @@ class Libre2BleManager(
 
     private fun startScan() {
         val target = sensor ?: return
+        val wait = relinkWait.waitMs()
+        if (wait > 0) {
+            // This app closed a link that was up: a connect now could land on the old radio link.
+            Libre2Log.i("$RECONNECT: $tag own link closed, wait ${wait}ms before the next link")
+            _state.value = Libre2ConnectionState.WAITING
+            handler.postDelayed({ if (gatt == null && !scanning) startScan() }, wait)
+            return
+        }
         // A known sensor only advertises for a moment each minute. A background connect catches it, a scan can miss it.
         val known = target.address?.let { runCatching { bluetoothManager?.adapter?.getRemoteDevice(it) }.getOrNull() }
         if (known != null && bluetoothManager?.adapter?.isEnabled == true) {
@@ -251,6 +262,7 @@ class Libre2BleManager(
 
     private fun dropConnection(reason: String) {
         Libre2Log.w("$SESSION: $tag drop connection: $reason phase=$phase")
+        if (gatt != null) relinkWait.onOwnClose()
         gatt?.disconnect()
     }
 
@@ -263,6 +275,7 @@ class Libre2BleManager(
                 if (g != gatt) return@post
                 Libre2Log.i("$SESSION: $tag connection state=${stateName(newState)} status=$status phase=$phase")
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    relinkWait.onLinkUp()
                     _state.value = Libre2ConnectionState.AUTHENTICATING
                     val asked = g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED)
                     Libre2Log.i("$SESSION: $tag link priority BALANCED asked=$asked")
@@ -277,6 +290,7 @@ class Libre2BleManager(
                     runCatching { g.close() }
                     gatt = null
                     phase = Phase.NONE
+                    relinkWait.onLinkDown()
                     handler.removeCallbacks(watchdog)
                     if (pairingLost) {
                         justEnabledData = false
@@ -502,6 +516,7 @@ class Libre2BleManager(
     private val watchdog = Runnable {
         val g = gatt ?: return@Runnable
         Libre2Log.w("$RECONNECT: $tag no frame for ${WATCHDOG_TIMEOUT / 1000}s, the link is dead, connect again")
+        relinkWait.onOwnClose()
         closeSession()
         runCatching { g.disconnect() }
         runCatching { g.close() }
