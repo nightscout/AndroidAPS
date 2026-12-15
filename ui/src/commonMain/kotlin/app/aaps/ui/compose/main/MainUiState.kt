@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
-import app.aaps.ui.compose.overview.SmbState
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 
 /**

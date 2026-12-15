@@ -28,7 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.interfaces.overview.graph.TbrState
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.core.interfaces.overview.insulinDirection
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
@@ -38,8 +39,6 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.UiStrings
 
-/** Which way the last loop run moves insulin against the profile, see [InsulinNowChip]. */
-enum class InsulinDirection { MORE, LESS, NONE }
 
 /**
  * What [InsulinNowChip] shows.
@@ -53,21 +52,6 @@ data class InsulinNowUiState(
     val rateText: String = "",
     val smbText: String = ""
 )
-
-/**
- * Which way the loop moves insulin now. The loop's insulin required says only "more": the algorithm sets it when
- * the loop wants more insulin than the profile gives and leaves it at 0 otherwise, never below. So more comes from
- * it or from an SMB of the last loop run, also when the temp basal is 0 % at the same time; otherwise the temp
- * basal tells: below the profile less, above it more, none no change.
- *
- * @param insulinReq the last loop run's insulin required, null when there is no recent run or it has none
- */
-internal fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrState): InsulinDirection = when {
-    smbGiven || (insulinReq ?: 0.0) > 0.0 -> InsulinDirection.MORE
-    tbr == TbrState.LOW                  -> InsulinDirection.LESS
-    tbr == TbrState.HIGH                 -> InsulinDirection.MORE
-    else                                 -> InsulinDirection.NONE
-}
 
 /**
  * What the loop does with insulin now: an icon, the temp basal running and the SMB the last loop run gave.

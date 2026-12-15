@@ -2,6 +2,8 @@ package app.aaps.core.interfaces.rx.weardata
 
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.data.model.CarbsType
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.events.Event
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -458,7 +460,14 @@ sealed class EventData : Event() {
         // The "time to eat" timer: when it was started and when it rings. Null when none runs, or from an older sender.
         // The watch draws the end in its BG graph and rings itself at that time.
         val eatReminderStartedAt: Long? = null,
-        val eatReminderEndsAt: Long? = null
+        val eatReminderEndsAt: Long? = null,
+        // SMB and what the loop does with insulin now, as the overview shows them (InsulinNowProvider), for the
+        // overview watchface. The texts are formatted by the phone. Defaults = an older sender: no SMB triangle,
+        // no insulin-now line.
+        val smbState: SmbState = SmbState.OFF,
+        val insulinDirection: InsulinDirection = InsulinDirection.NONE,
+        val insulinRateText: String = "",
+        val insulinSmbText: String = ""
     ) : EventData(), EventDataSet
 
     @Serializable
