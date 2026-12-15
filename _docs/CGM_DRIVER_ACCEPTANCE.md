@@ -195,7 +195,7 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
 
-Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:libre2`):
+Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:plugins:source:libre2`):
 
 - **B2:** a value under 40 or over 500 mg/dL is stored as 39 or 501, not marked as out of range. The owner decided to
   keep it (2026-12-15).
