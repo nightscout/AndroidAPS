@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.readsSensorItself
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.LongNonKey
@@ -45,6 +46,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -98,11 +100,14 @@ class RunningConfigurationImpl(
             // Computed from cold settings (the autosens and dynamic ISF switches, the APS plugin), so it goes in the cold
             // doc, which is sent when they change. The hot doc is sent only when the scene changes.
             put("usedAutosensOnMainPhone", constraintsChecker.isAutosensModeEnabled().value())
+            // A client has the urgent low alarm only when this is true. A switch of the BG source sends the cold doc again.
+            put("readsSensorItself", activePlugin.readsSensorItself())
             put("version", config.VERSION_NAME)
         }
     }
 
-    // called in AAPS mode only — the small "hot" doc: the active scene and the "time to eat" timer, if any.
+    // called in AAPS mode only — the small "hot" doc: the active scene, the "time to eat" timer, if any, and the BG
+    // alarm silences given for every phone (step 2f).
     override fun hotConfiguration(): JsonObject = buildJsonObject {
         activeSceneSync.activeSceneSnapshot()?.let { snapshot ->
             // Serialize from the wire DTO so the field set stays in lockstep with
@@ -128,6 +133,10 @@ class RunningConfigurationImpl(
             val wire = NSEatReminder(startedAt = it.startedAt, endsAt = it.endsAt, durationMs = it.durationMs)
             put("eatReminder", wireJson.encodeToJsonElement(NSEatReminder.serializer(), wire))
         }
+        // As the master keeps them, the master's own and the ones its clients sent; a client checks each one again
+        (runCatching { Json.parseToJsonElement(preferences.get(StringNonKey.AlertSharedSilences)) }.getOrNull() as? JsonArray)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { put("alertSilences", it) }
     }
 
     // All cold-synced values (plugin selection, plugin settings, scene/quick-wizard/automation/insulin
@@ -187,7 +196,7 @@ class RunningConfigurationImpl(
     }
 
     // Runtime state — published to the separate "hot" doc, not the cold config doc.
-    override fun hotKeys(): List<NonPreferenceKey> = listOf(StringNonKey.ActiveScene, StringNonKey.EatReminder)
+    override fun hotKeys(): List<NonPreferenceKey> = listOf(StringNonKey.ActiveScene, StringNonKey.EatReminder, StringNonKey.AlertSharedSilences)
 
     /**
      * Warns when this client runs another AAPS version than the master. The master's settings doc comes with every
@@ -241,6 +250,8 @@ class RunningConfigurationImpl(
         // activePumpInternal (the real plugin) — NOT activePump, which is a PumpWithConcentration wrapper that isn't a VirtualPump.
         configuration.isFakingTempsByExtendedBoluses?.let { (activePlugin.activePumpInternal as? VirtualPump)?.fakeDataDetected = it }
         configuration.usedAutosensOnMainPhone?.let { preferences.put(BooleanNonKey.AutosensUsedOnMainPhone, it) }
+        // Nothing in the doc is false, and not "keep the last one": a master that does not send it has no CGM driver
+        preferences.put(BooleanNonKey.MasterReadsSensor, configuration.readsSensorItself == true)
     }
 
     // called in NSClient mode only — apply the hot doc (the active scene and the "time to eat" timer).
@@ -255,6 +266,8 @@ class RunningConfigurationImpl(
         activeSceneSync.applyActiveScene(configuration.activeScene?.toSnapshot())
         // Same for the timer: null means none (or an older master that does not send it).
         eatReminder.applyRemote(configuration.eatReminder?.let { EatReminderState(startedAt = it.startedAt, endsAt = it.endsAt, durationMs = it.durationMs) })
+        // The master's BG alarm silences given for every phone; the BG alarms apply each new one (null: none)
+        preferences.put(StringNonKey.AlertSharedSilences, configuration.alertSilences?.toString() ?: "[]")
     }
 
     private fun NSActiveScene.toSnapshot() =

@@ -187,6 +187,26 @@ class PersistenceLayerImpl(
         DatabaseMaintenanceInfo(raw.dbSizeBytes, raw.availableBytes, raw.totalRows, raw.deletableRows, raw.changeRows, raw.report)
     }
 
+    override suspend fun migrateProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int = withContext(aapsIoDispatcher) {
+        repository.bulkMigrateProfileSwitchInsulinConfig(label, end, peak, concentration)
+    }
+
+    override suspend fun migrateEffectiveProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int = withContext(aapsIoDispatcher) {
+        repository.bulkMigrateEffectiveProfileSwitchInsulinConfig(label, end, peak, concentration)
+    }
+
+    override suspend fun migrateBolusInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int = withContext(aapsIoDispatcher) {
+        repository.bulkMigrateBolusInsulinConfig(label, end, peak, concentration)
+    }
+
+    override suspend fun fillMissingProfileSwitchInsulinPeak(label: String, peak: Long): Int = withContext(aapsIoDispatcher) {
+        repository.fillMissingProfileSwitchInsulinPeak(label, peak)
+    }
+
+    override suspend fun fillMissingEffectiveProfileSwitchInsulinPeak(label: String, peak: Long): Int = withContext(aapsIoDispatcher) {
+        repository.fillMissingEffectiveProfileSwitchInsulinPeak(label, peak)
+    }
+
     // Flow-based change observation
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> observeChanges(type: KClass<T>): Flow<List<T>> {
@@ -1066,7 +1086,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
+    override suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(SyncPumpCancelExtendedBolusIfAnyTransaction(timestamp, endPumpId, pumpType.toDb(), pumpSerial))
             val transactionResult = PersistenceLayer.TransactionResult<EB>()
@@ -1753,7 +1773,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
+    override suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(SyncPumpCancelTemporaryBasalIfAnyTransaction(timestamp, endPumpId, pumpType.toDb(), pumpSerial))
             val transactionResult = PersistenceLayer.TransactionResult<TB>()

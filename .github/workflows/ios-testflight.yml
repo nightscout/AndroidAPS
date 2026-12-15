@@ -13,9 +13,15 @@
 #
 # ## What has to exist before this can work
 #
-#  - the identifiers `app.aaps.client` and `app.aaps.client2`, registered to the team
-#  - an app record in App Store Connect for `app.aaps.client`
-#  - an Internal Testing group with the testers in it
+#  - the identifiers `app.aaps.client`, `app.aaps.client2` and `app.aaps.client3`, registered to
+#    the team. Nobody registers these by hand: `-allowProvisioningUpdates` creates one on the first
+#    archive, which is why they are named "XC app aaps client" in the portal.
+#  - an app record in App Store Connect for each of them. Only a person can create those, and the
+#    New App dialog offers a bundle id only once it is registered - so the first archive of a new
+#    client necessarily runs before its app record exists, and its upload fails. That is expected.
+#  - an Internal Testing group with the testers in it, in every app record. The groups are per app
+#    and have nothing to do with Users and Access: only group membership makes a build show up in
+#    a tester's TestFlight.
 #  - the four values below, in an environment called `testflight`
 #
 # The API key needs the **App Manager** role. A Developer role key uploads but may not create
@@ -48,7 +54,7 @@ jobs:
     timeout-minutes: 90
 
     strategy:
-      # Both clients, because a tester running two of them needs both updated together - an old
+      # Every client, because a tester running more than one needs them updated together - an old
       # AAPSClient2 against a new AAPSClient is a combination nobody built or tried.
       #
       # `fail-fast: false` so a failure on one still uploads the other: they are separate apps in App
@@ -64,6 +70,8 @@ jobs:
             bundle: app.aaps.client
           - scheme: AAPSClient2
             bundle: app.aaps.client2
+          - scheme: AAPSClient3
+            bundle: app.aaps.client3
 
     # Holds the four secrets. Give it required reviewers and restrict it to the `ios` branch: in a
     # public repository that approval is the thing standing between a workflow edit and the signing
@@ -151,10 +159,16 @@ jobs:
       - name: Generate the version numbers
         run: ./gradlew --console=plain --no-daemon :ios:shell:generateIosVersionXcconfig
 
+      # The second line keeps the published apps on their own identifiers, app.aaps.client and
+      # app.aaps.client2. Without it a client takes the team id the way a self-built one does, and
+      # -allowProvisioningUpdates below would quietly register a new App ID that App Store Connect
+      # has no app for. See ios/app/Signing.xcconfig.
       - name: Provide the team id
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: echo "DEVELOPMENT_TEAM = $APPLE_TEAM_ID" > ios/app/Signing.local.xcconfig
+        run: |
+          echo "DEVELOPMENT_TEAM = $APPLE_TEAM_ID" > ios/app/Signing.local.xcconfig
+          echo "AAPS_CLIENT_ID_PREFIX = app.aaps" >> ios/app/Signing.local.xcconfig
 
       - name: Write the App Store Connect API key
         env:

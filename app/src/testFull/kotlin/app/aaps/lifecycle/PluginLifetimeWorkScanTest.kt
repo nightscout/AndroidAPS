@@ -47,8 +47,7 @@ class PluginLifetimeWorkScanTest {
         "GlunovoPlugin#onStart" to "same handler, torn down in onStop",
         "IntelligoPlugin#contentUri" to "the refreshLoop it posts is removed in onStop",
         "IntelligoPlugin#onStart" to "same handler, torn down in onStop",
-        "RandomBgPlugin#interval" to "the refreshLoop it posts is removed in onStop",
-        "RandomBgPlugin#onStart" to "same handler, torn down in onStop",
+        "RandomBgPlugin#onStart" to "the refresh loop is one job on appScope; onStop cancels it and releases the wake lock (stopLoop), and a second onStart stops the first loop before it starts another",
         "SignatureVerifierPlugin#onStart" to "onStop removes the callbacks, quits the looper and nulls the handler",
         "OmnipodDashPumpPlugin#scope" to "onStop cancels the scope and tears the handler down",
         "OmnipodDashPumpPlugin#onStart" to "onStop cancels the scope and tears the handler down",
@@ -266,9 +265,11 @@ class PluginLifetimeWorkScanTest {
             "readStatus(reason). Same shape and same reasoning as DanaRSPlugin#changePump. SAFE to abandon."
         ),
         "EquilPumpPlugin.kt#getPumpStatus" to Site(
-            2,
+            3,
             "customCommand(CmdModeAndHistoryGet) and customCommand(CmdDevicesGet) - two launches on adjacent " +
-                "lines. Both are reads. SAFE to abandon; neither writes to the pump."
+                "lines. Both are reads. SAFE to abandon; neither writes to the pump. " +
+                "customCommand(CmdTimeSet) when the advertised pump clock is off: sets the clock, no dosing. " +
+                "Abandoned, the clock stays off until a later status read sets it. SAFE to abandon."
         ),
         "InsightPlugin.kt#onPumpPaired" to Site(
             1,

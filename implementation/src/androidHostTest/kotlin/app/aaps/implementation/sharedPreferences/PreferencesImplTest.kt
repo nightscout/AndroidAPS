@@ -104,13 +104,13 @@ class PreferencesImplTest {
 
     /**
      * A screen can show a key through a wrapper (`withNote`, `withChangeGuard`, `withEntries`). A key with a calculated
-     * default must give that default through the wrapper too. The NSClient alarms screen shows
+     * default must give that default through the wrapper too. The NSClient alarms screen showed
      * `NsClientNotificationsFromAlarms` and `NsClientNotificationsFromAnnouncements` with a note, and the app crashed
      * with "Unsupported default value calculation" when the screen opened.
      */
     @Test
     fun `a calculated default is the same through a wrapper`() {
-        for (key in listOf(BooleanKey.NsClientNotificationsFromAlarms, BooleanKey.NsClientNotificationsFromAnnouncements))
+        for (key in listOf(BooleanKey.NsClientNotificationsFromAnnouncements, BooleanKey.OverviewKeepScreenOn))
             for (client in listOf(false, true)) {
                 val prefs = preferences(client)
                 assertThat(prefs.get(key.withNote { "note" })).isEqualTo(client)

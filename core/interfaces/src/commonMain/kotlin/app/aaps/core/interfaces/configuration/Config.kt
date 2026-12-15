@@ -82,6 +82,8 @@ enum class ExternalOptions(val filename: String) {
     // Advisory tier — resolves to the ALERT-severity cause of the same condition, a plain user-clearable alarm.
     EMULATE_CARELEVO_LOW_BATTERY_ALERT("emulate_carelevo_low_battery_alert"),
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
+    // An emulated Eversense transmitter instead of the phone's Bluetooth, for the Eversense driver only
+    EMULATE_EVERSENSE("emulate_eversense"),
     // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
     FULL_SYNC_ALL("full_sync_all"),

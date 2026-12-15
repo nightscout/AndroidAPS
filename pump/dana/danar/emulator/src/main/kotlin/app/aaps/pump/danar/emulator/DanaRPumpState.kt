@@ -1,7 +1,7 @@
 package app.aaps.pump.danar.emulator
 
 import app.aaps.pump.dana.emulator.HistoryEventStore
-import java.io.Serializable
+import kotlinx.serialization.Serializable
 
 enum class DanaRVariant(val hwModel: Int, val protocol: Int) {
     DANA_R(hwModel = 0x03, protocol = 0x00),
@@ -14,7 +14,8 @@ enum class DanaRVariant(val hwModel: Int, val protocol: Int) {
  * Inspectable from tests for assertions. Serializable: a test that kills the app saves it and starts a new process
  * with the pump as it was.
  */
-class DanaRPumpState(val variant: DanaRVariant = DanaRVariant.DANA_R_V2) : Serializable {
+@Serializable
+class DanaRPumpState(val variant: DanaRVariant = DanaRVariant.DANA_R_V2) {
 
     /** Every bolus the pump gave, oldest first, with the amount it really gave. */
     val givenBoluses: MutableList<Double> = mutableListOf()
@@ -110,7 +111,8 @@ class DanaRPumpState(val variant: DanaRVariant = DanaRVariant.DANA_R_V2) : Seria
 }
 
 /** A bolus the pump gives: [hundredths] asked, [given] hundredths given until now. */
-class RunningBolus(val hundredths: Int) : Serializable {
+@Serializable
+class RunningBolus(val hundredths: Int) {
 
     @Volatile var given = 0
     @Volatile var stopped = false

@@ -9,6 +9,7 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSLock
 import platform.Foundation.NSISO8601DateFormatter
 import platform.Foundation.NSLog
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
@@ -35,6 +36,14 @@ import platform.Foundation.writeData
  * `os_log` would be the better console sink, but it is a C macro rather than a function, so
  * Kotlin/Native exposes `os_log_create` and `OS_LOG_DEFAULT` with nothing to call them with.
  * `NSLog` ends up in the same unified log.
+ *
+ * ## One writer at a time
+ *
+ * Every line is written under [fileLock], one lock for the whole app. Without it two threads that log at the same
+ * moment both jump to the end of the file and then write, so the second line lands on top of the first: a line came
+ * out as only `ence ends: bg/low`, and a line of the same length can vanish with no trace. On the phone that was about
+ * 20 broken lines in 9.5 hours. The rotation below has the same race. The lock is not per logger, because the crash
+ * handler in `AapsAppHost` builds a logger of its own that writes to the same file.
  *
  * ## What this does not do yet
  *
@@ -152,6 +161,16 @@ class AAPSLoggerIos(
 
     private fun appendToFile(line: String) {
         val path = logPath() ?: return
+        fileLock.lock()
+        try {
+            appendLocked(path, line)
+        } finally {
+            fileLock.unlock()
+        }
+    }
+
+    /** Only with [fileLock] held: the end of the file is read and written in one step. */
+    private fun appendLocked(path: String, line: String) {
         val manager = NSFileManager.defaultManager
         rotateIfNeeded(manager, path)
         if (!manager.fileExistsAtPath(path)) {
@@ -189,3 +208,6 @@ class AAPSLoggerIos(
     /** Where the log file is, so the app can offer it for sharing once there is a way to. */
     fun logFileUrl(): NSURL? = logPath()?.let { NSURL.fileURLWithPath(it) }
 }
+
+/** The one lock every [AAPSLoggerIos] writes the log file under. Top level, so the crash handler's logger shares it. */
+private val fileLock = NSLock()

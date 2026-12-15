@@ -21,6 +21,8 @@ import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
@@ -35,7 +37,9 @@ import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -209,6 +213,35 @@ internal class RunningConfigurationImplTest {
         verify(eatReminder).applyRemote(eq(EatReminderState(startedAt = 1_000L, endsAt = 1_201_000L, durationMs = 1_200_000L)))
     }
 
+    // -- the BG alarm silences given for every phone (ALARMS.md, step 2f) -------------------------------
+
+    private val silences = """[{"source":"bg","key":"low","raisedAt":1,"until":2,"sentAt":1}]"""
+
+    /** The master's list of shared silences rides the hot doc, and a change of it publishes the doc. */
+    @Test
+    fun theHotDocCarriesTheSharedSilences() {
+        whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenReturn(silences)
+
+        assertEquals(Json.parseToJsonElement(silences), sut.hotConfiguration()["alertSilences"])
+        assertTrue(StringNonKey.AlertSharedSilences in sut.hotKeys())
+    }
+
+    @Test
+    fun theHotDocHasNoSilencesWhenThereAreNone() {
+        whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenReturn("[]")
+
+        assertNull(sut.hotConfiguration()["alertSilences"])
+    }
+
+    /** A client keeps the master's list as it is; the BG alarms check each silence again. None in the doc: none. */
+    @Test
+    fun applyHotKeepsTheMastersSilences() {
+        sut.applyHot(NSRunningConfiguration(alertSilences = Json.parseToJsonElement(silences).jsonArray))
+        verify(preferences).put(StringNonKey.AlertSharedSilences, Json.parseToJsonElement(silences).toString())
+
+        sut.applyHot(NSRunningConfiguration())
+        verify(preferences).put(StringNonKey.AlertSharedSilences, "[]")
+    }
     /** No timer in the hot doc ends the client's copy: the master stopped it, or an older master has none. */
     @Test
     fun applyHotWithoutATimerEndsTheCopy() {
@@ -259,6 +292,30 @@ internal class RunningConfigurationImplTest {
     fun applyColdPutsWhetherAutosensIsUsedOnTheMaster() {
         sut.applyCold(NSRunningConfiguration(usedAutosensOnMainPhone = false))
         verify(preferences).put(eq(BooleanNonKey.AutosensUsedOnMainPhone), eq(false))
+    }
+
+    /**
+     * A client has no BG source of its own, so the master tells it whether AAPS reads the sensor itself. It is sent also
+     * while the pump is not initialized: a pod change must not take the urgent low alarm from a client.
+     */
+    @Test
+    fun theColdDocTellsWhetherTheMasterReadsTheSensorItself() {
+        pumpThatIsInitialized(false)
+        whenever(activePlugin.activeBgSource).thenReturn(mock<CgmDriver>())
+        assertEquals(JsonPrimitive(true), sut.configuration()["readsSensorItself"])
+
+        whenever(activePlugin.activeBgSource).thenReturn(mock<BgSource>())
+        assertEquals(JsonPrimitive(false), sut.configuration()["readsSensorItself"])
+    }
+
+    /** An older master sends nothing: it has no CGM driver, so a true of an earlier doc must not stay. */
+    @Test
+    fun applyColdPutsWhetherTheMasterReadsTheSensorItself() {
+        sut.applyCold(NSRunningConfiguration(readsSensorItself = true))
+        verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(true))
+
+        sut.applyCold(NSRunningConfiguration())
+        verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(false))
     }
 
     /** The hot doc applies a present scene snapshot. */

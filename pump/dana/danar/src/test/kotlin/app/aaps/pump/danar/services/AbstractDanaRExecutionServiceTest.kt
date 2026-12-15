@@ -125,7 +125,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         `when`(rh.gs(anyInt(), any())).thenReturn("test string")
         `when`(danaRPlugin.pumpDescription).thenReturn(PumpDescription())
 
-        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter, profileStoreProvider)
+        danaPump = DanaPump(aapsLogger, preferences, dateUtil, decimalFormatter)
         testService = TestDanaRExecutionService()
         testService.aapsLogger = aapsLogger
         testService.rxBus = rxBus

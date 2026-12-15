@@ -108,6 +108,22 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         assertThat(running.interfaceIDs.endId).isEqualTo(200L)
     }
 
+    /** A pump change: the pump did not stop it, so a start record of the same pump can put back its length. */
+    @Test
+    fun `a stop without a pump end id ends the running one and leaves no end id`() = runTest {
+        val running = createTemporaryBasal(timestamp = 1000L, duration = 60_000L, endId = null)
+        whenever(temporaryBasalDao.getTemporaryBasalActiveAt(31_000L)).thenReturn(running)
+
+        val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(31_000L, null, InterfaceIDs.PumpType.DANA_I, "ABC123")
+        transaction.database = database
+        val result = transaction.run()
+
+        assertThat(result.updated).hasSize(1)
+        assertThat(running.end).isEqualTo(31_000L)
+        assertThat(running.interfaceIDs.endId).isNull()
+        verify(temporaryBasalDao, never()).findByPumpEndIds(any(), any(), any())
+    }
+
     private fun createTemporaryBasal(
         timestamp: Long,
         duration: Long,

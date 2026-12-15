@@ -5,7 +5,7 @@ import app.aaps.pump.dana.database.DanaHistoryRecord
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import java.util.GregorianCalendar
 
 class MsgHistoryBolusTest : DanaRTestBase() {
@@ -13,7 +13,7 @@ class MsgHistoryBolusTest : DanaRTestBase() {
     private fun stored(packet: ByteArray): DanaHistoryRecord {
         MsgHistoryBolus(injector).handleMessage(packet)
         val record = argumentCaptor<DanaHistoryRecord>()
-        verify(danaHistoryRecordDao).createOrUpdate(record.capture())
+        verifyBlocking(danaHistoryRecordDao) { createOrUpdate(record.capture()) }
         return record.firstValue
     }
 

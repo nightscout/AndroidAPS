@@ -1,5 +1,6 @@
 package app.aaps.e2e.scenario
 
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -185,7 +186,7 @@ abstract class AbstractPumpScenarioTest {
         // A status read compares what the pump runs with what AAPS has.
         assertWithMessage("status read").that(scenario.readStatus().success).isTrue()
         scenario.checkTempBasal()
-        scenario.checkNoAlarm(NotificationId.UNSUPPORTED_ACTION_IN_PUMP)
+        scenario.checkNoCard(NotificationId.UNSUPPORTED_ACTION_IN_PUMP)
     }
 
     /** The pump runs the bolus and its answer is lost. AAPS must count the insulin, at the latest after a status read. */
@@ -201,6 +202,23 @@ abstract class AbstractPumpScenarioTest {
 
         assertWithMessage("the pump gave the bolus").that(scenario.control.state().boluses).hasSize(1)
         scenario.checkBolusRecords()
+    }
+
+    /**
+     * A prime as the Fill dialog gives it (#5617, #5694). The pump gives it once, and AAPS stores it as priming, not as a
+     * bolus: a priming record adds no IOB.
+     */
+    @Test
+    fun aPrimeIsStoredAsPrimingAndNotAsABolus() {
+        scenario.bringUp()
+        assumeTrue("AAPS offers no Prime/Fill for the pump", scenario.canPrime)
+        scenario.pair()
+
+        assertWithMessage("prime").that(scenario.prime(PRIME)).isTrue()
+        scenario.readStatus()
+
+        assertWithMessage("the pump gave the prime").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkPrimeRecords()
     }
 
     /** The start never reached the pump. AAPS must not count insulin that was not given. */
@@ -287,6 +305,37 @@ abstract class AbstractPumpScenarioTest {
         assertWithMessage("status read after the switch back").that(scenario.readStatus().success).isTrue()
         scenario.checkTempBasal()
         if (scenario.canGiveExtendedBolus) scenario.checkExtendedBolus()
+        scenario.checkNoBurst()
+    }
+
+    /**
+     * The user unpairs the pump while it runs a temp basal and an extended bolus, and pairs the same pump again. The
+     * unpair ends both in AAPS, as the pump may never come back, but the pump goes on with them. After the new pairing
+     * AAPS must count them again. A Dana screen offers the pairing only after an unpair, so this is how a Dana is paired
+     * again. Found on a real Dana-i (2026-12-09): after a new pairing AAPS showed no temp basal, the pump ran 160 %.
+     *
+     * A low temp: a DanaR gives a high one as an extended bolus, and the pump would run no temp basal at all.
+     */
+    @Test
+    open fun aPumpPairedAgainKeepsWhatItRuns() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("temp basal").that(scenario.tempBasal(LOW_TEMP_BASAL_RATE, TEMP_BASAL_MINUTES).success).isTrue()
+        if (scenario.canGiveExtendedBolus) {
+            assertWithMessage("extended bolus").that(scenario.extendedBolus(EXTENDED_BOLUS, EXTENDED_MINUTES).success).isTrue()
+        }
+        scenario.checkTempBasal()
+
+        scenario.unpair()
+        assertWithMessage("the pump still runs the temp basal").that(scenario.control.state().tempBasal).isNotNull()
+        // As a real user, who takes minutes: AAPS takes the last minute before a registration as the new pump's anyway,
+        // so a temp basal set just before would not test the case.
+        SystemClock.sleep(PAIRED_AGAIN_AFTER_MS)
+        scenario.pair()
+
+        assertWithMessage("status read after the new pairing").that(scenario.readStatus().success).isTrue()
+        scenario.checkTempBasal()
+        scenario.checkExtendedBolus()
         scenario.checkNoBurst()
     }
 
@@ -570,14 +619,24 @@ abstract class AbstractPumpScenarioTest {
     @Test
     open fun anEmptyReservoirRaisesAnAlarm() = pumpAlarmRaisesAnAlarm(EmulatedAlarm.EMPTY_RESERVOIR)
 
-    private fun pumpAlarmRaisesAnAlarm(alarm: EmulatedAlarm) {
+    /**
+     * Acceptance A1: the occlusion is a pump alert of the core (`Alerts`), a critical card that rings - not an alarm
+     * the driver raises in its own way. A driver not on pump alerts yet skips this with the reason, so the gap stays
+     * visible until it moves.
+     */
+    @Test
+    open fun anOcclusionIsARingingAlert() = pumpAlarmRaisesAnAlarm(EmulatedAlarm.OCCLUSION, asAlert = true)
+
+    private fun pumpAlarmRaisesAnAlarm(alarm: EmulatedAlarm, asAlert: Boolean = false) {
         scenario.bringUp()
         scenario.pair()
-        val raisedAt = System.currentTimeMillis()
+        // A pump that logs its alarms in its own clock (Equil) gives the alert the pump's time, which is behind the phone,
+        // see PUMP_CLOCK_BEHIND_MS.
+        val raisedAt = System.currentTimeMillis() - PUMP_CLOCK_BEHIND_MS
         assertWithMessage("the pump raises $alarm").that(scenario.control.raise(alarm)).isTrue()
         // AAPS learns of it at the latest at its next connection to the pump.
         scenario.readStatusOnNewLink()
-        scenario.checkUrgentAlarmSince(raisedAt)
+        if (asAlert) scenario.checkAlertSince(raisedAt) else scenario.checkUrgentAlarmSince(raisedAt)
         // The alarm screen or its notification would stay into the next test.
         testGraphs.uiInteraction.stopAlarm("scenario end")
     }
@@ -624,7 +683,14 @@ abstract class AbstractPumpScenarioTest {
 
         const val KILL_RESTART_ARGUMENT = "killRestart"
 
+        /**
+         * How far a pump clock can be behind the phone: AAPS sets it in whole seconds (up to 1 s lost), the command takes a
+         * moment to reach the pump, and the pump logs in whole seconds (up to 1 s more). Seen on the Equil emulator: 2.1 s.
+         */
+        const val PUMP_CLOCK_BEHIND_MS = 3_000L
+
         const val BOLUS = 0.5
+        const val PRIME = 0.5
         const val STOPPED_BOLUS = 2.0
         const val STOP_AFTER = 0.2
         const val PUMP_STOPS_AT = 0.5
@@ -643,6 +709,8 @@ abstract class AbstractPumpScenarioTest {
         const val PUMP_CLOCK_OFFSET_MS = 600_000L
         const val EXTENDED_BOLUS = 1.0
         const val EXTENDED_MINUTES = 30
+        /** More than the minute before a registration that AAPS takes as the new pump's anyway. */
+        const val PAIRED_AGAIN_AFTER_MS = 70_000L
 
         /**
          * Amounts that a cut to hundredths changes: 1.15 * 100 and 0.57 * 100 are a little less than 115 and 57. The bolus

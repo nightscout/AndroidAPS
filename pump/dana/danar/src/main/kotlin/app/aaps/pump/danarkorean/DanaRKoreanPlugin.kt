@@ -32,6 +32,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.danar.AbstractDanaRPlugin
@@ -76,7 +77,8 @@ class DanaRKoreanPlugin(
     decimalFormatter: DecimalFormatter,
     private val bolusProgressData: BolusProgressData,
     private val bolusInProgress: BolusInProgress,
-    pumpEnactResultProvider: () -> PumpEnactResult
+    pumpEnactResultProvider: () -> PumpEnactResult,
+    danaAlerts: DanaAlerts
 ) : AbstractDanaRPlugin(
     danaPump,
     aapsLogger,
@@ -91,7 +93,8 @@ class DanaRKoreanPlugin(
     notificationManager,
     danaHistoryDatabase,
     decimalFormatter,
-    pumpEnactResultProvider
+    pumpEnactResultProvider,
+    danaAlerts
 ) {
 
     private var scope: CoroutineScope? = null
