@@ -165,6 +165,51 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
         scenario.checkAlarm()
     }
 
+    /**
+     * The pod gives only 4 bits of the sequence number of the last programming command it took. After some status
+     * reads the next command has that same number. A bolus start with that number that never reaches the pod would
+     * look taken, because the status of the pod gives the number. It must be reported as not given.
+     */
+    @Test
+    fun aBolusStartThatIsLostWithTheNumberOfTheLastCommandIsReportedAsNotGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("first bolus").that(scenario.bolus(BOLUS).success).isTrue()
+        scenario.checkBolusRecords()
+        pump.readStatusUntilTheNextNumberIsTheLastProgrammingNumber(scenario)
+        assertWithMessage("fault").that(scenario.control.loseCommand(EmulatedCommand.BOLUS_START)).isTrue()
+
+        val lost = scenario.bolus(BOLUS)
+        assertWithMessage("result: success=${lost.success} enacted=${lost.enacted} bolusDelivered=${lost.bolusDelivered}")
+            .that(lost.success).isFalse()
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave only the first bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
+    }
+
+    /**
+     * The next command has the number of the last programming command the pod took, so the driver reads the status
+     * before it. The pod then takes the bolus and its answer is lost. That status read came before the bolus and says
+     * nothing about it: the bolus is counted and reported as given.
+     */
+    @Test
+    fun aBolusWhoseAnswerIsLostWithTheNumberOfTheLastCommandIsReportedAsGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        pump.readStatusUntilTheNextNumberIsTheLastProgrammingNumber(scenario)
+        assertWithMessage("fault").that(scenario.control.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+
+        val result = scenario.bolus(BOLUS)
+        scenario.awaitTrue("the pod ended the bolus", PumpScenario.BOLUS_TIMEOUT) { !scenario.control.state().bolusRunning }
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave the bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords()
+        assertWithMessage("result: success=${result.success} enacted=${result.enacted} bolusDelivered=${result.bolusDelivered}")
+            .that(result.success).isTrue()
+    }
+
     private companion object {
 
         const val BOLUS = 0.5

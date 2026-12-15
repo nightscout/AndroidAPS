@@ -124,6 +124,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, blePreCheck, config, historyDatabase,
             OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), TestO5Clock()
         )
+        // No status read yet. A mock would give 0, the number of the next command, and each dose command would read the
+        // status first (avoidSequenceClash). The tests that need the number set it.
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
         whenever(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
         whenever(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
         whenever(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
@@ -1906,7 +1909,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             pending = it.getArgument(0)
             null
         }.whenever(podStateManager).pendingDoseCommand = anyOrNull()
-        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(0)
+        // As a real pod: an older number before the bolus, and the number of the bolus (0 in this mock) after it.
+        var bolusSent = false
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenAnswer { if (bolusSent) 0.toShort() else 9.toShort() }
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
         whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
@@ -1923,6 +1928,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
                 pending = pending?.copy(confirmedByStatus = true)
+                bolusSent = true
             }
             plugin.stopBolusDelivering()
             Observable.just<PodEvent>(PodEvent.CommandSent(command))

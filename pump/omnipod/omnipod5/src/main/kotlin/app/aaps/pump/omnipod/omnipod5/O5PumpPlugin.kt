@@ -149,6 +149,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToLong
 import kotlin.time.TimeMark
 import app.aaps.pump.omnipod.omnipod5.R as O5R
+import app.aaps.core.ui.R as CoreUiR
 
 private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
 
@@ -669,6 +670,25 @@ class O5PumpPlugin @Inject constructor(
         .andThen(Completable.defer { fetchTriggeredAlertsIfNeeded() })
 
     /**
+     * Comes before a dose command is built. It makes sure that the command does not get the sequence number of the last
+     * programming command the pod took.
+     *
+     * The pod gives only 4 bits of that number, and each message moves the number of the phone by one. If the next
+     * command had the number of the last one the pod took, and the pod did not get it, the status after it would give
+     * the same number, and the lost command would look taken ([settlePendingDose]). A status read first moves the
+     * number of the phone by two, so the command gets another number than the pod gives. That is true also if a status
+     * read moves the number of the pod: it then gives the number of the read.
+     *
+     * Throws when the status read fails. Nothing of the dose command is sent or stored then.
+     */
+    private fun avoidSequenceClash() {
+        val last = podStateManager.sequenceNumberOfLastProgrammingCommand ?: return
+        if ((podStateManager.msgSequenceNumber.toInt() and 0x0f) != (last.toInt() and 0x0f)) return
+        aapsLogger.info(LTag.PUMP, "O5 the next command would have the sequence number $last of the last programming command: a status read first")
+        fetchStatus().blockingAwait()
+    }
+
+    /**
      * Status pages 5/1 carry diagnostic data only relevant once something's actually
      * wrong or alerting - fetched conditionally, on top of the default status poll
      * above, rather than on every 15s poll. State is populated as a side effect of
@@ -1166,6 +1186,7 @@ class O5PumpPlugin @Inject constructor(
             // This write has one history entry for both commands. It is kept here, not by the suspend.
             if (podStateManager.deliveryStatus?.suspended() != true) suspendDeliveryLocked(historyId = null)
 
+            avoidSequenceClash()
             val currentTime = Date()
             podStateManager.pendingDoseCommand = O5PodStateManager.PendingDoseCommand(
                 type = O5PodStateManager.PendingDoseType.BASAL_PROGRAM,
@@ -1345,6 +1366,15 @@ class O5PumpPlugin @Inject constructor(
                     .comment(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress))
             }
 
+            try {
+                avoidSequenceClash()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.PUMP, "O5 the status read before the bolus failed, the bolus is not sent", e)
+                return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
+                    .comment(reportPodFault() ?: rh.gs(CoreUiR.string.pump_unreachable))
+            }
             val bolusBeepsKey = if (detailedBolusInfo.bolusType == BS.Type.SMB) OmnipodBooleanPreferenceKey.SmbBeepsEnabled
             else OmnipodBooleanPreferenceKey.BolusBeepsEnabled
             val bolusBeeps = preferences.get(bolusBeepsKey)
@@ -1707,6 +1737,7 @@ class O5PumpPlugin @Inject constructor(
             if (podStateManager.deliveryStatus?.tempBasalActive() == true) {
                 cancelActiveTempBasal()
             }
+            avoidSequenceClash()
             val tempBasalBeeps = preferences.get(OmnipodBooleanPreferenceKey.TbrBeepsEnabled)
             // Built before anything is stored: a command that cannot be built must leave no record behind.
             val cmd = ProgramTempBasalCommand.Builder()
@@ -1792,6 +1823,7 @@ class O5PumpPlugin @Inject constructor(
     }
 
     private suspend fun cancelActiveTempBasal() {
+        avoidSequenceClash()
         val startedAt = System.currentTimeMillis()
         val historyId = history.createRecord(
             commandType = OmnipodCommandType.CANCEL_TEMPORARY_BASAL,
@@ -2016,6 +2048,7 @@ class O5PumpPlugin @Inject constructor(
      * write has one entry for both commands, and its caller keeps it.
      */
     private suspend fun suspendDeliveryLocked(historyId: Long?) {
+        avoidSequenceClash()
         val sequenceNumber = podStateManager.msgSequenceNumber.toShort()
         val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
         val cmd = SuspendDeliveryCommand.Builder()

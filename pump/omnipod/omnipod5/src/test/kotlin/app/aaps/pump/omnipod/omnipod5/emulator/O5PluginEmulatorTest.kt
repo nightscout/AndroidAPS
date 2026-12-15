@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
@@ -21,6 +22,7 @@ import app.aaps.pump.omnipod.emulator.EmulatedPodState
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 import app.aaps.pump.omnipod.omnipod5.TestO5Clock
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
@@ -44,6 +46,8 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
@@ -180,7 +184,39 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
     }
 
+    /**
+     * The pod gives only 4 bits of the sequence number of the last programming command it took, and each message moves
+     * the number by one. After some status reads the next command has the number of the last one the pod took. If the
+     * pod then does not get that command, its status still gives the number, and the lost command looked taken.
+     */
+    @Test
+    fun `a lost command with the number of the last programming command is not taken as done`() = runBlocking<Unit> {
+        activate()
+        readUntilTheNextNumberIsTheLastProgrammingNumber()
+        assertThat(pod.loseCommand(EmulatedCommand.TEMP_BASAL_START)).isTrue()
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal might have failed")
+
+        val result = plugin.setTempBasalAbsolute(1.5, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(pod.state().tempBasal).isNull()
+        assertThat(result.success).isFalse()
+        verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+    }
+
+    private suspend fun readUntilTheNextNumberIsTheLastProgrammingNumber() {
+        repeat(SEQUENCE_NUMBERS) {
+            val last = checkNotNull(podState.sequenceNumberOfLastProgrammingCommand).toInt() and 0x0f
+            if ((podState.msgSequenceNumber.toInt() and 0x0f) == last) return
+            plugin.getPumpStatus("test")
+        }
+        error("The next number never was the number of the last programming command")
+    }
+
     private companion object {
+
+        /** The pod gives 4 bits of a sequence number. */
+        const val SEQUENCE_NUMBERS = 16
+
 
         /** The activation with real waits takes over a minute. With the test clock it takes a few seconds. */
         const val REAL_SECONDS_LIMIT = 30L
