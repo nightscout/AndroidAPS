@@ -37,18 +37,23 @@ internal object Libre2Expiry {
     fun notices(sensors: List<Libre2Sensor>, lastFrames: Map<String, Long>, now: Long): Notices {
         val ends = sensors.mapNotNull { sensor -> endMillis(sensor)?.let { sensor.serial to it } }
 
-        fun otherSensorSends(serial: String): Boolean = ends.any { (other, end) ->
-            other != serial && now < end && now - (lastFrames[other] ?: 0L) < RECENT_FRAME_MS
-        }
+        fun othersSend(serial: String): Boolean = otherSensorSends(sensors, lastFrames, serial, now)
 
         val expiring = ends
-            .filter { (serial, end) -> now >= end - WARN_BEFORE_MS && now < end && !otherSensorSends(serial) }
+            .filter { (serial, end) -> now >= end - WARN_BEFORE_MS && now < end && !othersSend(serial) }
             .minByOrNull { it.second }
         val expired = ends
-            .filter { (serial, end) -> now >= end && now < end + EXPIRED_NOTICE_MS && !otherSensorSends(serial) }
+            .filter { (serial, end) -> now >= end && now < end + EXPIRED_NOTICE_MS && !othersSend(serial) }
             .maxByOrNull { it.second }
         return Notices(expiring?.let { Expiring(it.first, it.second) }, expired?.first)
     }
+
+    /** True when a linked sensor other than [serial], not ended, sent a value in the last [RECENT_FRAME_MS]. */
+    fun otherSensorSends(sensors: List<Libre2Sensor>, lastFrames: Map<String, Long>, serial: String, now: Long): Boolean =
+        sensors.any { other ->
+            val end = endMillis(other)
+            other.serial != serial && end != null && now < end && now - (lastFrames[other.serial] ?: 0L) < RECENT_FRAME_MS
+        }
 
     /**
      * Milliseconds until the result of [notices] can change only because time goes on. At least 1

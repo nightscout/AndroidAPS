@@ -19,6 +19,8 @@ object Libre2Readings {
     /** Lowest and highest value the sensor reports, in mg/dL. */
     const val MIN_MGDL = 39
     const val MAX_MGDL = 501
+    /** A time this far ahead of the phone is still accepted (acceptance B1 allows 2 minutes). */
+    const val MAX_FUTURE_MS = 60_000L
     /** The loop's doubled-value guard rejects gaps of 20 seconds or less. */
     const val MIN_SPACING_MS = 20_000L
 
@@ -49,6 +51,14 @@ object Libre2Readings {
     fun startMillis(startAlgorithmSecs: Long): Long = (startAlgorithmSecs + BASE_SECS) * 1000
 
     /**
+     * The sensor insertion time to record, or null to record nothing (acceptance B5).
+     * A start of 0 is "no start". A start in the future, more than [MAX_FUTURE_MS] ahead of the
+     * phone, is a wrong clock or a bad scan: recording it would give a wrong sensor age.
+     */
+    fun insertionMillis(startAlgorithmSecs: Long, nowMillis: Long): Long? =
+        startAlgorithmSecs.takeIf { it > 0 }?.let { startMillis(it) }?.takeIf { it <= nowMillis + MAX_FUTURE_MS }
+
+    /**
      * The current reading and the valid history points, oldest first.
      *
      * Times come from the sensor start plus the sensor minute. That gives the same time for the
@@ -71,7 +81,7 @@ object Libre2Readings {
                 .forEach { readings += Libre2Reading(timeOf(it.minute), clamp(it.glucose), TrendArrow.NONE) }
         }
         if (result.hasGlucose) readings += Libre2Reading(timeOf(result.minute), clamp(result.glucose), trend(result.trend))
-        return readings.filter { it.timestamp <= nowMillis + 60_000L }.distinctBy { it.timestamp }
+        return readings.filter { it.timestamp <= nowMillis + MAX_FUTURE_MS }.distinctBy { it.timestamp }
     }
 
     private fun clamp(mgdl: Int): Int = mgdl.coerceIn(MIN_MGDL, MAX_MGDL)

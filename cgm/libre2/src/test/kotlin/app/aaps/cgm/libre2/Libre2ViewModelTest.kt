@@ -1,6 +1,6 @@
 package app.aaps.cgm.libre2
 
-import android.nfc.Tag
+import app.aaps.cgm.libre2.emulator.EmulatedLibre2Tag
 import androidx.lifecycle.viewModelScope
 import app.aaps.cgm.libre2.ble.Libre2ConnectionState
 import app.aaps.cgm.libre2.compose.Libre2ViewModel
@@ -108,7 +108,7 @@ class Libre2ViewModelTest {
 
     @Test
     fun scanningSelectsTheNewSensorPage() = runTest {
-        val tag: Tag = mock()
+        val tag = EmulatedLibre2Tag(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
         whenever(manager.scan(tag)).thenReturn(Libre2ScanOutcome.Success(second.serial, true, true, 0))
         viewModel.selectSensor(first.serial)
 

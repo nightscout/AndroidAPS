@@ -10,11 +10,14 @@ import app.aaps.cgm.libre2.nativelib.Libre2Result
  * [BAD_IN_ROW] bad frames in a row. An NFC scan is a single reading the user asked for, so a bad
  * scan sets the error at once. Any good value clears it.
  */
-class Libre2SignalCheck {
+class Libre2SignalCheck(
+    /** True for a sensor that had the error when the app stopped: then only a good value clears it. */
+    startWithError: Boolean = false
+) {
 
     private var badInRow = 0
 
-    var hasError: Boolean = false
+    var hasError: Boolean = startWithError
         private set
 
     /** Updates the state from a result the algorithm accepted. Returns [hasError]. */

@@ -10,6 +10,9 @@ import app.aaps.cgm.libre2.Libre2LogMarkers.maskAddress
 import app.aaps.cgm.libre2.Libre2Serial
 import app.aaps.cgm.libre2.nativelib.Libre2Gen2
 import app.aaps.cgm.libre2.nativelib.Libre2Native
+import app.aaps.cgm.libre2.ports.AndroidLibre2Tag
+import app.aaps.cgm.libre2.ports.Libre2SensorReader
+import app.aaps.cgm.libre2.ports.Libre2Tag
 import java.io.IOException
 
 /** Data read from the sensor in one NFC scan. */
@@ -43,14 +46,20 @@ sealed class NfcFailure(message: String) : Exception(message) {
  * Reads a Libre 2 / Libre 2 Plus sensor over NFC. Port of Juggluco AlgNfcV.java and Gen2.java.
  * All calls block and must run off the main thread, while the tag is still in the field.
  */
-class Libre2Nfc {
+class Libre2Nfc : Libre2SensorReader {
 
     /**
      * Reads the sensor. Activates it when it is new. Enables Bluetooth streaming when
      * [enableStreaming] is true and the sensor is not ended.
      */
     @Throws(NfcFailure::class, IOException::class)
-    fun scan(tag: Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
+    override fun scan(tag: Libre2Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
+        val androidTag = (tag as? AndroidLibre2Tag)?.tag ?: throw NfcFailure.NotLibre()
+        return scan(androidTag, enableStreaming, nowMillis)
+    }
+
+    @Throws(NfcFailure::class, IOException::class)
+    private fun scan(tag: Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
         val nfc = NfcV.get(tag) ?: run {
             Libre2Log.e("$ERROR: NFC tag is not NfcV, not a Libre sensor")
             throw NfcFailure.NotLibre()

@@ -17,7 +17,8 @@ import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmAttention
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -32,6 +33,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * BG source that reads a FreeStyle Libre 2 / Libre 2 Plus sensor directly: NFC to start the
@@ -61,7 +63,10 @@ class Libre2SourcePlugin(
         .description(TextRef.AndroidRes(R.string.libre2_description)),
     ownPreferences = Libre2IntKey.entries,
     aapsLogger = aapsLogger, rh = rh, preferences = preferences, notificationManager = notificationManager
-), BgSource {
+), CgmDriver {
+
+    /** AAPS reads the sensor itself, so urgent low exists (`_docs/ALARMS.md`, decision 20). */
+    override val attention: StateFlow<CgmAttention?> get() = manager.attention
 
     override suspend fun onStart() {
         manager.setActive(true)
@@ -73,8 +78,15 @@ class Libre2SourcePlugin(
 
     override fun hasSensorError(): Boolean = manager.sensors.value.let { sensors ->
         val statuses = manager.statuses.value
-        sensors.isNotEmpty() && sensors.all { it.sensorState == SENSOR_FAILURE || statuses[it.serial]?.readingError == true }
+        sensors.isNotEmpty() && sensors.all { it.sensorState == SENSOR_FAILURE || it.errorSince > 0 || statuses[it.serial]?.readingError == true }
     }
+
+    /**
+     * The wear time of the newest sensor that streams, so the sensor age limits follow it (acceptance B7: the source
+     * reports it, core decides). 0 while no sensor is known.
+     */
+    override val sensorLifetimeHours: Int
+        get() = manager.sensors.value.filter { it.streamingEnabled && it.start > 0 }.maxByOrNull { it.start }?.wearMinutes?.div(60) ?: 0
 
     @SuppressLint("InlinedApi")
     override fun requiredPermissions(): List<PermissionGroup> = listOf(

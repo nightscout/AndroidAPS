@@ -1,6 +1,8 @@
 package app.aaps.cgm.libre2
 
 import android.content.Context
+import app.aaps.cgm.libre2.di.libre2StoreDir
+import app.aaps.core.interfaces.configuration.Config
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -30,7 +32,14 @@ data class Libre2Sensor(
     /** Gen 2: streaming provisioning data from the NFC enable command (12 bytes). */
     val provisioning: ByteArray? = null,
     /** Last FRAM sensor state byte: 1 not active, 2 warm-up, 3 ready, 4/5 ended, 6 failure. */
-    val sensorState: Int = 0
+    val sensorState: Int = 0,
+    /**
+     * Phone time when the sensor began to give no usable value, 0 while it gives good values. Kept, so the alert has
+     * the same start after an app restart (acceptance A4).
+     */
+    val errorSince: Long = 0,
+    /** Phone time when the sensor refused the Bluetooth link, 0 while it is paired. Cleared by the next NFC pairing. */
+    val pairingLostAt: Long = 0
 ) {
 
     val streamingEnabled: Boolean get() = address != null && (generation != 2 || provisioning?.size == 12)
@@ -56,7 +65,8 @@ data class Libre2Sensor(
         other is Libre2Sensor && uid.contentEquals(other.uid) && info.contentEquals(other.info) && generation == other.generation &&
             serial == other.serial && start == other.start && warmupMinutes == other.warmupMinutes && wearMinutes == other.wearMinutes &&
             address == other.address && enableCode == other.enableCode && unlockCount == other.unlockCount &&
-            (provisioning?.contentEquals(other.provisioning) ?: (other.provisioning == null)) && sensorState == other.sensorState
+            (provisioning?.contentEquals(other.provisioning) ?: (other.provisioning == null)) && sensorState == other.sensorState &&
+            errorSince == other.errorSince && pairingLostAt == other.pairingLostAt
 
     override fun hashCode(): Int = uid.contentHashCode() * 31 + start.hashCode()
 
@@ -80,10 +90,10 @@ data class Libre2Sensor(
  */
 @SingleIn(AppScope::class)
 @Inject
-class Libre2SensorStore(private val context: Context) {
+class Libre2SensorStore(private val context: Context, private val config: Config) {
 
     // Lazy, so building the DI graph does no disk work (and works in JVM tests).
-    private val dir by lazy { File(context.filesDir, "libre2") }
+    private val dir by lazy { File(context.filesDir, libre2StoreDir(config)) }
 
     @Synchronized
     fun loadAll(): List<Libre2Sensor> {
@@ -121,7 +131,9 @@ class Libre2SensorStore(private val context: Context) {
             enableCode = p.int(ENABLE_CODE, 0),
             unlockCount = p.int(UNLOCK_COUNT, 0),
             provisioning = p.getProperty(PROVISIONING)?.decode(),
-            sensorState = p.int(SENSOR_STATE, 0)
+            sensorState = p.int(SENSOR_STATE, 0),
+            errorSince = p.getProperty(ERROR_SINCE)?.toLongOrNull() ?: 0,
+            pairingLostAt = p.getProperty(PAIRING_LOST_AT)?.toLongOrNull() ?: 0
         )
     }
 
@@ -140,6 +152,8 @@ class Libre2SensorStore(private val context: Context) {
         p.setProperty(UNLOCK_COUNT, sensor.unlockCount.toString())
         sensor.provisioning?.let { p.setProperty(PROVISIONING, it.encode()) }
         p.setProperty(SENSOR_STATE, sensor.sensorState.toString())
+        p.setProperty(ERROR_SINCE, sensor.errorSince.toString())
+        p.setProperty(PAIRING_LOST_AT, sensor.pairingLostAt.toString())
         val bytes = ByteArrayOutputStream().also { p.store(it, null) }.toByteArray()
         writeSafely(sensorFile(sensor), bytes)
     }
@@ -190,5 +204,7 @@ class Libre2SensorStore(private val context: Context) {
         const val UNLOCK_COUNT = "unlock_count"
         const val PROVISIONING = "provisioning"
         const val SENSOR_STATE = "sensor_state"
+        const val ERROR_SINCE = "error_since"
+        const val PAIRING_LOST_AT = "pairing_lost_at"
     }
 }

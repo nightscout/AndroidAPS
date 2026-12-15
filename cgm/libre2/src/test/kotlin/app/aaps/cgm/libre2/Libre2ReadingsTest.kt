@@ -37,6 +37,26 @@ class Libre2ReadingsTest {
         assertThat(Libre2Readings.spaced(second, first + second.map { it.timestamp })).isEmpty()
     }
 
+    @Test
+    fun insertionTimeIsTheSensorStart() {
+        val startSecs = 500_000_000L
+        val startMs = Libre2Readings.startMillis(startSecs)
+        assertThat(Libre2Readings.insertionMillis(startSecs, startMs + 3_600_000L)).isEqualTo(startMs)
+    }
+
+    @Test
+    fun noInsertionTimeForAStartOfZero() {
+        assertThat(Libre2Readings.insertionMillis(0L, 2_000_000_000_000L)).isNull()
+    }
+
+    @Test
+    fun noInsertionTimeForAStartInTheFuture() {
+        val startSecs = 500_000_000L
+        val startMs = Libre2Readings.startMillis(startSecs)
+        assertThat(Libre2Readings.insertionMillis(startSecs, startMs - Libre2Readings.MAX_FUTURE_MS)).isEqualTo(startMs)
+        assertThat(Libre2Readings.insertionMillis(startSecs, startMs - Libre2Readings.MAX_FUTURE_MS - 1)).isNull()
+    }
+
     private val start = 500_000_000L
     private val startMs = Libre2Readings.startMillis(start)
 

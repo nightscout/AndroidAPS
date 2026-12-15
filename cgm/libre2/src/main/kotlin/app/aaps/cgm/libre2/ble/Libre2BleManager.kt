@@ -25,6 +25,7 @@ import app.aaps.cgm.libre2.Libre2LogMarkers.maskAddress
 import app.aaps.cgm.libre2.Libre2LogMarkers.maskSerial
 import app.aaps.cgm.libre2.Libre2Sensor
 import app.aaps.cgm.libre2.nativelib.Libre2Gen2
+import app.aaps.cgm.libre2.ports.Libre2Link
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,7 @@ interface Libre2BleListener {
      * refused the unlock twice. Its pairing is probably lost. [link] is the link that reports it and
      * [sensor] is the pairing that link used. Both can be old when an NFC scan paired the sensor again.
      */
-    fun onPairingLost(link: Libre2BleManager, sensor: Libre2Sensor)
+    fun onPairingLost(link: Libre2Link, sensor: Libre2Sensor)
 }
 
 /**
@@ -62,14 +63,14 @@ interface Libre2BleListener {
 class Libre2BleManager(
     private val context: Context,
     private val listener: Libre2BleListener
-) {
+) : Libre2Link {
 
     private val _state = MutableStateFlow(Libre2ConnectionState.IDLE)
-    val state: StateFlow<Libre2ConnectionState> = _state.asStateFlow()
+    override val state: StateFlow<Libre2ConnectionState> = _state.asStateFlow()
 
     /** Last time a frame came in, 0 when none. */
     private val _lastFrameTime = MutableStateFlow(0L)
-    val lastFrameTime: StateFlow<Long> = _lastFrameTime.asStateFlow()
+    override val lastFrameTime: StateFlow<Long> = _lastFrameTime.asStateFlow()
 
     private val thread = HandlerThread("Libre2Ble").apply { start() }
     private val handler = Handler(thread.looper)
@@ -85,6 +86,8 @@ class Libre2BleManager(
     /** Juggluco's `justenablednotification`: set when data is switched on, cleared by the first data notification. Kept across reconnects. */
     private var justEnabledData = false
     private var unlockFailures = 0
+    /** Wait before the next connect, longer for each link that brings no data. */
+    private val backoff = Libre2Backoff()
 
     /** Set by [close] at once, not on the handler thread. A closed link does not call the listener any more. */
     @Volatile private var closed = false
@@ -99,11 +102,16 @@ class Libre2BleManager(
 
     private enum class Phase { NONE, GEN2_NOTIFY_LOGIN, GEN2_CHALLENGE, GEN2_RESPONSE, GEN1_UNLOCK, NOTIFY_DATA, STREAMING }
 
-    /** Starts (or restarts) the link to [newSensor]. */
-    fun connect(newSensor: Libre2Sensor) = handler.post {
+    /** Starts (or restarts) the link to [sensor]. */
+    override fun connect(sensor: Libre2Sensor) {
+        handler.post { connectInternal(sensor) }
+    }
+
+    private fun connectInternal(newSensor: Libre2Sensor) {
         stopInternal()
         unlockFailures = 0
         justEnabledData = false
+        backoff.reset()
         sensor = newSensor
         Libre2Log.i(
             "$SESSION: $tag connect addr=${maskAddress(newSensor.address)} gen=${newSensor.generation} " +
@@ -112,7 +120,7 @@ class Libre2BleManager(
         startScan()
     }
 
-    fun close() {
+    override fun close() {
         Libre2Log.i("$SESSION: [${maskSerial(sensor?.serial)}] close")
         closed = true
         handler.post(::closeInternal)
@@ -232,9 +240,11 @@ class Libre2BleManager(
         }
     }
 
-    private fun retryLater(delay: Long) {
+    /** Connects again after at least [minimum] ms, or later when the last links brought no data. */
+    private fun retryLater(minimum: Long) {
         if (sensor == null) return
-        Libre2Log.i("$RECONNECT: $tag next try in ${delay}ms")
+        val delay = backoff.nextDelay(minimum)
+        Libre2Log.i("$RECONNECT: $tag next try in ${delay}ms triesWithoutData=${backoff.failures}")
         _state.value = Libre2ConnectionState.WAITING
         handler.postDelayed({ if (gatt == null && !scanning) startScan() }, delay)
     }
@@ -275,8 +285,9 @@ class Libre2BleManager(
                         if (!closed) sensor?.let { listener.onPairingLost(this@Libre2BleManager, it) }
                         return@post
                     }
-                    // The sensor advertises only for a short time, so connect again at once.
-                    Libre2Log.i("$RECONNECT: $tag link down, connect again at once")
+                    // The sensor advertises only for a short time, so connect again at once, unless
+                    // the last links brought no data (then the back-off waits).
+                    Libre2Log.i("$RECONNECT: $tag link down, connect again")
                     retryLater(0)
                 }
             }
@@ -473,6 +484,7 @@ class Libre2BleManager(
         }
         Libre2Log.d("$SESSION: $tag frame ${raw.size}b gen=${target.generation} lastFrameAgoMs=${lastFrameAgo()}")
         _lastFrameTime.value = System.currentTimeMillis()
+        backoff.onData()
         armWatchdog()
         try {
             listener.onFrame(target, plain, gen2)

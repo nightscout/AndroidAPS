@@ -1,6 +1,8 @@
 package app.aaps.cgm.libre2.compose
 
 import android.nfc.Tag
+import app.aaps.cgm.libre2.ports.AndroidLibre2Tag
+import app.aaps.cgm.libre2.ports.Libre2Tag
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -164,7 +166,10 @@ class Libre2ViewModel(
         }
     }
 
-    fun onTag(tag: Tag) {
+    fun onTag(tag: Tag) = onTag(AndroidLibre2Tag(tag))
+
+    /** Reads the sensor in [tag]: a real one from Android, or an emulated one. */
+    fun onTag(tag: Libre2Tag) {
         if (_scanning.value) return
         _scanning.value = true
         viewModelScope.launch {

@@ -105,18 +105,21 @@ How the core shows, rings and silences an alert is in `PUMP_DESIGN.md`, section 
 A class `<Cgm>ScenarioTest : AbstractCgmScenarioTest()` runs all of these. A scenario the transmitter cannot do is
 `@Ignore`d in that class, with the reason.
 
-- **S1** `fullRun`: pairing, readings every 5 minutes stored and shown on the overview, a calibration, the status read,
-  unpairing. No alarm where there is nothing to alarm about.
-- **S2** Readings: `aGapIsFilledFromTheHistory`, `aReadingIsStoredOnce`, `aReadingFromTheFutureIsNotStored`,
-  `aTransmitterClockOffIsSet`.
-- **S3** The sensor: `aNewSensorIsRecordedOnce`, `noSensorRecordsNoSensorChange`.
-- **S4** The link: `aLostAnswerKeepsTheLink`, `outOfRangeAndBack`, `bluetoothOffAndOn`,
-  `aTransmitterThatForgotThePhoneIsPairedAgain`.
+Each scenario also checks that AAPS stored only what the transmitter gave out: the value, the time, and each reading once.
+
+- **S1** `fullRun`: nothing is stored before the first sensor. Then the pairing, the readings that the transmitter had
+  before it, the sensor change, a calibration that reaches the transmitter (if it takes one), and the next reading. A
+  transmitter that can be unpaired ends with the unpairing. No alarm where there is nothing to alarm about.
+- **S2** Readings: `outOfRangeAndBackFillsTheGap`. Not built: `aReadingFromTheFutureIsNotStored` and
+  `aTransmitterClockOffIsSet`, for a transmitter that sends times. The first one that does (Eversense) brings them.
+- **S3** The sensor: `aFailedSensorAlertsUntilTheNextOne` (the new sensor is recorded once, at its insertion time).
+- **S4** The link: `aLostAnswerKeepsTheLink`, `aTransmitterThatForgotThePhoneIsPairedAgain`. Not built:
+  `bluetoothOffAndOn`, which needs a driver on `BleCentral` (T2).
 - **S5** The driver itself: `aDriverReloadKeepsTheTransmitter`, `aSourceSwitchedAwayAndBackKeepsTheTransmitter`.
-- **S6** Alarms: `aSensorFaultRaisesAnAlert`, `aDroppedAlarmIsResolved`, `aStopResolvesAllAlarms`, and
+- **S6** Alarms: `aFailedSensorAlertsUntilTheNextOne`, `aDroppedAlarmIsResolved`, `aStopResolvesAllAlarms`, and
   `aLowGlucoseIsTheCoresAlarm` (a low reading rings once, from the core's BG alarm, not from the driver).
-- **S7** Calibration: `aCalibrationReachesTheTransmitter`, `aRefusedCalibrationIsReportedAndKeepsTheLink`.
-- **S8** App restart: the app killed and started again keeps the transmitter and stores no reading twice.
+- **S7** Calibration: `aRefusedCalibrationIsReportedAndKeepsTheLink`, `aCalibrationWhoseAnswerIsLostIsNotSentAgain`.
+- **S8** App restart: `appKilledAndStartedAgain` keeps the transmitter and stores no reading twice.
 - **S9** Transmitter-specific behaviour has a scenario of its own (Eversense: the placement guide, the 365
   registration with the vendor server).
 
@@ -162,7 +165,8 @@ firmware.
 
 ## C. CI and coverage
 
-- **C1** The scenario class runs in a CircleCI shard.
+- **C1** The scenario class runs in CircleCI shard D (it gets there by `@ShardD` on the base class), and has its time in
+  `part_seconds` of `.circleci/scenario-worker.sh`.
 - **C2** The screens test runs in a CircleCI shard.
 - **C3** The driver's module has at least 80 % line coverage on Codecov, with the instrumented results.
 
@@ -183,10 +187,41 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
   time. Decided: one check in storage for every source (`CGM_DESIGN.md`, section 3), not built yet.
 - **Eversense, E1 and E4:** the emulator has no `CgmEmulatorControl` and no saved state. E2: it is built from the
   driver's code, so all of it is `UNVERIFIED`.
-- **Eversense, S1-S9 and C1:** there is no `AbstractCgmScenarioTest` yet. The host tests cover part of S2, S4, S6 and
-  S7 against the emulator, without the database.
+- **Eversense, S1-S9 and C1:** there is no `EversenseScenarioTest` yet, it needs E1 first. The host tests cover part of
+  S2, S4, S6 and S7 against the emulator, without the database.
 - **Eversense, U1-U6 and C2:** screen tests exist for the navigation and the status, not one class per this list.
 - **Eversense, T1:** no real frames recorded yet. The golden tests pin the output of the first driver, which proves
   "same as before", not "right".
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
+
+Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:cgm:libre2`):
+
+- **B2:** a value under 40 or over 500 mg/dL is stored as 39 or 501, not marked as out of range. Open: the owner has not
+  decided yet.
+- **B3:** the driver has no 5-minute grid. It stores every minute, or one value each 2 to 5 minutes, as the user sets it
+  (`Libre2IntKey.ReadingInterval`).
+- **B8:** `CalibrationMode.AAPS`. A Libre 2 is calibrated in the factory, so S7 does not apply (both tests are
+  `@Ignore`d with that reason) and `fullRun` makes no calibration.
+- **D6:** the Bluetooth scan finds the sensor by its name, which holds the serial. The advertised service UUID is not
+  checked against a recorded sensor, so the scan does not use it.
+- **D7:** the driver makes no bond, so there is no bond to remove.
+- **T1:** no real frames recorded. The decoding is the native port of Juggluco's `libre2_imp`, and its own tests are
+  not in this repo. The emulator has a format of its own, so it does not check the decoding.
+- **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
+  in for that client and the sensor together (`EmulatedLibre2Link`), so the link rules of `Libre2BleManager` (back-off,
+  the 2 refusals before "pairing lost") have only their JVM tests. S4 `bluetoothOffAndOn` is not built.
+- **K1-K3:** Android only: NFC, the GATT client and the JNI library have no iOS side.
+- **E2:** the emulator (`app.aaps.cgm.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
+  NFC and Bluetooth layouts that xDrip+ and Juggluco document. Nothing was recorded for it, so all of it is
+  `UNVERIFIED`, also which minutes a Bluetooth frame carries (2, 4, 6, 7, 12 and 15 minutes back, and the last
+  3 quarter hours).
+- **S2 and S4, changed:** a Libre 2 keeps only a short history, so a minute counts as given out only when it was in a
+  frame or a scan. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own versions: the missed
+  minutes come in the trend of later frames. A Libre 2 does not answer a request, so there is no lost history answer.
+- **S6:** the driver raises its alert after 3 bad values in a row, with no other wait.
+- **C1:** `Libre2ScenarioTest` has no time in `part_seconds` yet. It counts as the longest until it has run once on
+  CircleCI.
+- **U1-U6 and C2:** `Libre2ViewModelTest` covers the sensor pages, the history and the scan. There is no screen test
+  class per this list.
+- **R1-R10:** not run since the driver moved to the alerts of the core.

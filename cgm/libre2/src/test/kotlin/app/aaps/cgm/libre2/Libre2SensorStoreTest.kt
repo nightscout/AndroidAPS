@@ -1,6 +1,7 @@
 package app.aaps.cgm.libre2
 
 import android.content.Context
+import app.aaps.core.interfaces.configuration.Config
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -12,7 +13,7 @@ class Libre2SensorStoreTest {
 
     @TempDir lateinit var dir: File
 
-    private fun store() = Libre2SensorStore(mock<Context> { on { filesDir } doReturn dir })
+    private fun store() = Libre2SensorStore(mock<Context> { on { filesDir } doReturn dir }, mock<Config>())
 
     @Test
     fun sensorSurvivesSaveAndLoad() {

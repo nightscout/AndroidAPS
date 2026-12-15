@@ -224,10 +224,5 @@ enum class NotificationId(
 
     // The transmitter's firmware version, once per version. Information, not an event: the transmitter's alarms are
     // alerts (`EversenseAlertKind`).
-    EVERSENSE_FIRMWARE(INFO, CGM),
-
-    // Libre 2: the sensor ends in about 1 hour, and the sensor has ended. Not URGENT: no therapy fails at once,
-    // and the "BG readings missed" alarm sounds when the values stop. Appended at the END for the same reason as above.
-    LIBRE2_SENSOR_EXPIRING(NORMAL, CGM),
-    LIBRE2_SENSOR_EXPIRED(IMPORTANT, CGM)
+    EVERSENSE_FIRMWARE(INFO, CGM)
 }

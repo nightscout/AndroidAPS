@@ -5,6 +5,7 @@ import app.aaps.appshell.start.AppStartSequence
 import app.aaps.appshell.start.PluginSource
 import app.aaps.appshell.start.mergePlugins
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlarms
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.autotune.Autotune
@@ -296,6 +297,9 @@ class MetroGraphs(
 
     /** The instrumented tests load their profile with it (`loadTestProfileStore`); nothing in the app does. */
     val hardLimits: HardLimits get() = root.hardLimits
+
+    /** The CGM scenarios start them, as the app start does; nothing in the app reads them here. */
+    val bgAlarms: BgAlarms get() = root.bgAlarms
     val configBuilder: ConfigBuilder get() = root.configBuilder
     val scenes: Scenes get() = root.scenes
 
