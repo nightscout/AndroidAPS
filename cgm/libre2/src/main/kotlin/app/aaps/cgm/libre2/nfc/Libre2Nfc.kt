@@ -3,11 +3,13 @@ package app.aaps.cgm.libre2.nfc
 import android.nfc.Tag
 import android.nfc.TagLostException
 import android.nfc.tech.NfcV
+import app.aaps.cgm.libre2.Libre2Log
+import app.aaps.cgm.libre2.Libre2LogMarkers.ERROR
+import app.aaps.cgm.libre2.Libre2LogMarkers.NFC
+import app.aaps.cgm.libre2.Libre2LogMarkers.maskAddress
 import app.aaps.cgm.libre2.Libre2Serial
 import app.aaps.cgm.libre2.nativelib.Libre2Gen2
 import app.aaps.cgm.libre2.nativelib.Libre2Native
-import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.LTag
 import java.io.IOException
 
 /** Data read from the sensor in one NFC scan. */
@@ -41,7 +43,7 @@ sealed class NfcFailure(message: String) : Exception(message) {
  * Reads a Libre 2 / Libre 2 Plus sensor over NFC. Port of Juggluco AlgNfcV.java and Gen2.java.
  * All calls block and must run off the main thread, while the tag is still in the field.
  */
-class Libre2Nfc(private val aapsLogger: AAPSLogger) {
+class Libre2Nfc {
 
     /**
      * Reads the sensor. Activates it when it is new. Enables Bluetooth streaming when
@@ -49,23 +51,37 @@ class Libre2Nfc(private val aapsLogger: AAPSLogger) {
      */
     @Throws(NfcFailure::class, IOException::class)
     fun scan(tag: Tag, enableStreaming: Boolean, nowMillis: Long): NfcScan {
-        val nfc = NfcV.get(tag) ?: throw NfcFailure.NotLibre()
+        val nfc = NfcV.get(tag) ?: run {
+            Libre2Log.e("$ERROR: NFC tag is not NfcV, not a Libre sensor")
+            throw NfcFailure.NotLibre()
+        }
         val uid = tag.id
-        if (uid.size != 8) throw NfcFailure.NotLibre()
+        if (uid.size != 8) {
+            Libre2Log.e("$ERROR: NFC uid has ${uid.size}b, not a Libre sensor")
+            throw NfcFailure.NotLibre()
+        }
         nfc.use {
             nfc.connect()
             val info = command(nfc, byteArrayOf(2, 0xA1.toByte(), 7))?.copyOfRange(1, 7) ?: throw NfcFailure.ReadFailed("patch info")
             val generation = Libre2Native.securityGeneration(info)
             val meta = Libre2Native.patchMetadata(info) ?: throw NfcFailure.Unsupported(generation)
-            aapsLogger.debug(LTag.BGSOURCE, "Libre2 NFC: generation=$generation family=${meta[0]}")
-            if (generation != 1 && generation != 2) throw NfcFailure.Unsupported(generation)
+            Libre2Log.i("$NFC: patch info gen=$generation family=${meta[0]} activationCommand=${meta[1]} warmup=${meta[2]}min wear=${meta[3]}min")
+            if (generation != 1 && generation != 2) {
+                Libre2Log.e("$ERROR: NFC sensor generation $generation is not supported")
+                throw NfcFailure.Unsupported(generation)
+            }
 
             var fram = readFram(nfc, uid, info, generation)
+            Libre2Log.i("$NFC: FRAM read ${fram.size}b state=${fram[4].toInt() and 0xff}")
             var activated = false
             if (Libre2Native.needsActivation(fram)) {
-                aapsLogger.debug(LTag.BGSOURCE, "Libre2 NFC: activating sensor")
+                Libre2Log.i("$NFC: new sensor, activating")
                 val ok = if (generation == 2) activateGen2(nfc, uid) else activateGen1(nfc, uid, info, meta[1])
-                if (!ok) throw NfcFailure.ReadFailed("activation")
+                if (!ok) {
+                    Libre2Log.e("$ERROR: NFC activation failed")
+                    throw NfcFailure.ReadFailed("activation")
+                }
+                Libre2Log.i("$NFC: sensor activated")
                 activated = true
                 fram = readFram(nfc, uid, info, generation)
             }
@@ -73,16 +89,21 @@ class Libre2Nfc(private val aapsLogger: AAPSLogger) {
             val streaming = if ((enableStreaming || activated) && state in 1..3) {
                 if (generation == 2) enableStreamingGen2(nfc, uid) else enableStreamingGen1(nfc, uid, info, nowMillis)
             } else null
+            when {
+                streaming != null                               -> Libre2Log.i("$NFC: streaming enabled addr=${maskAddress(streaming.address)} provisioning=${streaming.provisioning?.size ?: 0}b")
+                (enableStreaming || activated) && state in 1..3 -> Libre2Log.e("$ERROR: NFC enable streaming failed")
+                else                                            -> Libre2Log.i("$NFC: streaming not changed (asked=$enableStreaming state=$state)")
+            }
             return NfcScan(uid, info, generation, meta[0], meta[1], meta[2], meta[3], fram, activated, streaming)
         }
     }
 
     private fun readFram(nfc: NfcV, uid: ByteArray, info: ByteArray, generation: Int): ByteArray =
         if (generation == 2) {
-            readFramGen2(nfc, uid) ?: throw NfcFailure.ReadFailed("FRAM")
+            readFramGen2(nfc, uid) ?: readFailed("FRAM", generation)
         } else {
-            val raw = readBlocks(nfc) ?: throw NfcFailure.ReadFailed("FRAM")
-            Libre2Native.decryptFram(uid, info, raw) ?: throw NfcFailure.ReadFailed("FRAM checksum")
+            val raw = readBlocks(nfc) ?: readFailed("FRAM", generation)
+            Libre2Native.decryptFram(uid, info, raw) ?: readFailed("FRAM checksum", generation)
         }
 
     /** Plain block reads, at most 3 blocks per command. */
@@ -187,12 +208,19 @@ class Libre2Nfc(private val aapsLogger: AAPSLogger) {
         }
     }
 
+    private fun readFailed(step: String, generation: Int): Nothing {
+        Libre2Log.e("$ERROR: NFC $step read failed gen=$generation")
+        throw NfcFailure.ReadFailed(step)
+    }
+
     /** Sends a command and returns the full reply (status byte included), or null when it failed 5 times. */
     private fun command(nfc: NfcV, cmd: ByteArray): ByteArray? {
         repeat(RETRIES) {
             val reply = transceive(nfc, cmd)
             if (reply != null && reply.isNotEmpty() && (reply[0].toInt() and 1) == 0) return reply
+            if (reply != null) Libre2Log.d("$NFC: cmd=0x${(cmd.getOrNull(1)?.toInt() ?: 0).and(0xff).toString(16)} error reply ${reply.size}b attempt=$it")
         }
+        Libre2Log.w("$NFC: cmd=0x${(cmd.getOrNull(1)?.toInt() ?: 0).and(0xff).toString(16)} failed $RETRIES times")
         return null
     }
 
@@ -202,7 +230,7 @@ class Libre2Nfc(private val aapsLogger: AAPSLogger) {
         } catch (e: TagLostException) {
             throw IOException("Tag lost", e)
         } catch (e: IOException) {
-            aapsLogger.debug(LTag.BGSOURCE, "Libre2 NFC: transceive failed ${e.message}")
+            Libre2Log.w("$NFC: transceive failed cmd=0x${(cmd.getOrNull(1)?.toInt() ?: 0).and(0xff).toString(16)}: ${e.message}")
             null
         }
 

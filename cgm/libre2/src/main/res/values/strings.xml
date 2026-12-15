@@ -66,4 +66,13 @@
     <string name="libre2_bg_history_empty">No glucose values from the sensor in the last 24 hours.</string>
     <string name="libre2_sensor_expiring" comment="%1$s=sensor serial number, %2$s=time when the sensor ends. Example: Libre sensor 0M0123ABCD ends in about 1 hour, at 14:30.">Libre sensor %1$s ends in about 1 hour, at %2$s.</string>
     <string name="libre2_sensor_expired" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD has ended.">Libre sensor %1$s has ended. AAPS gets no more glucose values from it. Start a new sensor.</string>
+    <string name="libre2_log">Sensor log</string>
+    <string name="libre2_log_refresh">Refresh</string>
+    <string name="libre2_log_share">Share the log</string>
+    <string name="libre2_log_note">These are the lines of the Libre 2 driver in the app log file. They are kept when the app restarts.</string>
+    <string name="libre2_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
+    <plurals name="libre2_log_count" comment="%1$d=how many entries are shown. Example: 320 lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
 </resources>

@@ -7,8 +7,6 @@ import androidx.health.connect.client.records.BloodGlucoseRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.BloodGlucose
-import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
@@ -27,7 +25,6 @@ import java.time.ZoneId
 @Inject
 class Libre2HealthConnect(
     private val context: Context,
-    private val aapsLogger: AAPSLogger,
     private val preferences: Preferences
 ) {
 
@@ -48,7 +45,7 @@ class Libre2HealthConnect(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        aapsLogger.error(LTag.BGSOURCE, "Libre2: checking Health Connect permission failed", e)
+        Libre2Log.e("${Libre2LogMarkers.ERROR}: checking Health Connect permission failed: ${e.message}", e)
         false
     }
 
@@ -69,14 +66,15 @@ class Libre2HealthConnect(
                 )
             }
             HealthConnectClient.getOrCreate(context).insertRecords(records)
+            Libre2Log.d("${Libre2LogMarkers.BG}: ${records.size} values written to Health Connect")
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
             // Permission was taken away: check again before the next write.
             checkedAt = 0L
-            aapsLogger.error(LTag.BGSOURCE, "Libre2: Health Connect permission lost", e)
+            Libre2Log.e("${Libre2LogMarkers.ERROR}: Health Connect permission lost: ${e.message}", e)
         } catch (e: Exception) {
-            aapsLogger.error(LTag.BGSOURCE, "Libre2: Health Connect export failed", e)
+            Libre2Log.e("${Libre2LogMarkers.ERROR}: Health Connect export failed: ${e.message}", e)
         }
     }
 

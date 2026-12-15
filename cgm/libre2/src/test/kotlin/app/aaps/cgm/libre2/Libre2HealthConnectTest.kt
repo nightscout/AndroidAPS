@@ -2,7 +2,6 @@ package app.aaps.cgm.libre2
 
 import android.content.Context
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import kotlinx.coroutines.test.runTest
@@ -20,12 +19,11 @@ class Libre2HealthConnectTest {
 
     private val context: Context = mock()
     private val preferences: Preferences = mock()
-    private val logger: AAPSLogger = mock()
     private val readings = listOf(Libre2Reading(1_000L, 120, TrendArrow.FLAT))
 
     @Test
     fun exportOffDoesNotAccessHealthConnect() = runTest {
-        val healthConnect = spy(Libre2HealthConnect(context, logger, preferences))
+        val healthConnect = spy(Libre2HealthConnect(context, preferences))
         whenever(preferences.get(BooleanKey.BgSourceExportToHealthConnect)).thenReturn(false)
 
         healthConnect.write(readings)
@@ -36,7 +34,7 @@ class Libre2HealthConnectTest {
 
     @Test
     fun exportOnStillRequiresPermissionAndSwitchingOffTakesEffect() = runTest {
-        val healthConnect = spy(Libre2HealthConnect(context, logger, preferences))
+        val healthConnect = spy(Libre2HealthConnect(context, preferences))
         whenever(preferences.get(BooleanKey.BgSourceExportToHealthConnect)).thenReturn(true, false)
         doReturn(false).whenever(healthConnect).isGranted()
 
@@ -49,7 +47,7 @@ class Libre2HealthConnectTest {
 
     @Test
     fun permissionIsNotAskedForEveryValue() = runTest {
-        val healthConnect = spy(Libre2HealthConnect(context, logger, preferences))
+        val healthConnect = spy(Libre2HealthConnect(context, preferences))
         whenever(preferences.get(BooleanKey.BgSourceExportToHealthConnect)).thenReturn(true)
         doReturn(false).whenever(healthConnect).isGranted()
 

@@ -1,5 +1,6 @@
 package app.aaps.cgm.libre2.compose
 
+import android.content.Context
 import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,10 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.cgm.libre2.Libre2ScanOutcome
@@ -39,6 +44,12 @@ import app.aaps.core.ui.compose.dialogs.OkDialog
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.BlePreCheckHost
 import app.aaps.core.ui.R as CoreUiR
+
+/** How much text a share may carry, so a long log cannot break the send. */
+private const val MAX_SHARED_CHARACTERS = 200_000
+
+/** The screens that take the place of each other in the plugin tab. */
+private enum class Libre2Page { MAIN, HISTORY, LOG }
 
 class Libre2ComposeContent(
     private val pluginName: String,
@@ -56,28 +67,48 @@ class Libre2ComposeContent(
         val selectedSerial by viewModel.selectedSerial.collectAsStateWithLifecycle()
         val scanning by viewModel.scanning.collectAsStateWithLifecycle()
         val historyTitle = stringResource(R.string.libre2_bg_history)
+        val logTitle = stringResource(R.string.libre2_log)
         val readings by viewModel.readings.collectAsStateWithLifecycle()
+        val context = LocalContext.current
 
-        var showHistory by remember { mutableStateOf(false) }
+        var page by remember { mutableStateOf(Libre2Page.MAIN) }
+        var logReloads by remember { mutableIntStateOf(0) }
+        var logLines by remember { mutableStateOf(emptyList<String>()) }
         var showScan by remember { mutableStateOf(false) }
         var removeSerial by remember { mutableStateOf<String?>(null) }
         var result by remember { mutableStateOf<Libre2ScanOutcome?>(null) }
 
-        BackHandler(enabled = showHistory) { showHistory = false }
+        BackHandler(enabled = page != Libre2Page.MAIN) { page = Libre2Page.MAIN }
 
-        LaunchedEffect(showHistory) {
+        LaunchedEffect(page) {
             setToolbarConfig(
                 ToolbarConfig(
-                    title = if (showHistory) historyTitle else pluginName,
+                    title = when (page) {
+                        Libre2Page.MAIN    -> pluginName
+                        Libre2Page.HISTORY -> historyTitle
+                        Libre2Page.LOG     -> logTitle
+                    },
                     navigationIcon = {
-                        IconButton(onClick = { if (showHistory) showHistory = false else onNavigateBack() }) {
+                        IconButton(onClick = { if (page != Libre2Page.MAIN) page = Libre2Page.MAIN else onNavigateBack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiR.string.back))
                         }
                     },
                     actions = {
-                        onSettings?.let { action ->
-                            IconButton(onClick = action) {
-                                Icon(Icons.Filled.Settings, contentDescription = stringResource(CoreUiR.string.settings))
+                        if (page == Libre2Page.LOG) {
+                            IconButton(onClick = { logReloads++ }) {
+                                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.libre2_log_refresh))
+                            }
+                            IconButton(
+                                enabled = logLines.isNotEmpty(),
+                                onClick = { shareLog(context, logLines.joinToString("\n").takeLast(MAX_SHARED_CHARACTERS)) }
+                            ) {
+                                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.libre2_log_share))
+                            }
+                        } else {
+                            onSettings?.let { action ->
+                                IconButton(onClick = action) {
+                                    Icon(Icons.Filled.Settings, contentDescription = stringResource(CoreUiR.string.settings))
+                                }
                             }
                         }
                     }
@@ -99,9 +130,19 @@ class Libre2ComposeContent(
         // Asks to turn on Bluetooth and grant the permissions when needed.
         BlePreCheckHost(blePreCheck = blePreCheck)
 
-        if (showHistory) {
-            Libre2HistoryScreen(readings = readings, formatDate = viewModel::dateAndTime)
-            return
+        when (page) {
+            Libre2Page.MAIN    -> Unit
+
+            Libre2Page.HISTORY -> {
+                Libre2HistoryScreen(readings = readings, formatDate = viewModel::dateAndTime)
+                return
+            }
+
+            Libre2Page.LOG     -> {
+                val logViewModel: Libre2LogViewModel = metroViewModel()
+                Libre2LogScreen(viewModel = logViewModel, reloads = logReloads, onLinesChanged = { logLines = it })
+                return
+            }
         }
 
         Libre2SensorPager(
@@ -109,7 +150,8 @@ class Libre2ComposeContent(
             selectedSerial = selectedSerial,
             onSelectSensor = viewModel::selectSensor,
             formatDate = viewModel::dateAndTime,
-            onHistory = { showHistory = true },
+            onHistory = { page = Libre2Page.HISTORY },
+            onLog = { page = Libre2Page.LOG },
             onScan = { showScan = true },
             onReconnect = viewModel::reconnect,
             onRemove = { removeSerial = it }
@@ -143,6 +185,14 @@ class Libre2ComposeContent(
             null                         -> Unit
         }
     }
+}
+
+/** Opens the Android share sheet with the log as plain text. */
+private fun shareLog(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.libre2_log_share)))
 }
 
 /**

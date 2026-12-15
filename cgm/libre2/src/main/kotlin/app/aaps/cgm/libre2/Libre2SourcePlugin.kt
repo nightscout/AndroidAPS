@@ -10,7 +10,6 @@ import app.aaps.cgm.libre2.keys.Libre2IntKey
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginBase
@@ -101,7 +100,7 @@ class Libre2SourcePlugin(
                         )
                         null
                     } catch (e: ActivityNotFoundException) {
-                        aapsLogger.error(LTag.BGSOURCE, "Libre2: opening Health Connect permission failed", e)
+                        Libre2Log.e("${Libre2LogMarkers.ERROR}: opening Health Connect permission failed: ${e.message}", e)
                         rh.gs(CoreUiStrings.health_connect_permission_failed)
                     }
                 }

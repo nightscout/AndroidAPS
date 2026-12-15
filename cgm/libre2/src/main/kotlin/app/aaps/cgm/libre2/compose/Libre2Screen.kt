@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
@@ -53,13 +54,14 @@ fun Libre2SensorPager(
     onSelectSensor: (String) -> Unit,
     formatDate: (Long) -> String,
     onHistory: () -> Unit,
+    onLog: () -> Unit,
     onScan: () -> Unit,
     onReconnect: (String) -> Unit,
     onRemove: (String) -> Unit
 ) {
     if (states.isEmpty()) {
         Libre2Screen(
-            state = Libre2UiState(), formatDate = formatDate, onHistory = onHistory, onScan = onScan,
+            state = Libre2UiState(), formatDate = formatDate, onHistory = onHistory, onLog = onLog, onScan = onScan,
             onReconnect = {}, onRemove = {}
         )
         return
@@ -95,7 +97,7 @@ fun Libre2SensorPager(
         ) { page ->
             val state = states[page]
             Libre2Screen(
-                state = state, formatDate = formatDate, onHistory = onHistory, onScan = onScan,
+                state = state, formatDate = formatDate, onHistory = onHistory, onLog = onLog, onScan = onScan,
                 onReconnect = { onReconnect(state.serial) }, onRemove = { onRemove(state.serial) }
             )
         }
@@ -111,6 +113,7 @@ fun Libre2Screen(
     state: Libre2UiState,
     formatDate: (Long) -> String,
     onHistory: () -> Unit,
+    onLog: () -> Unit,
     onScan: () -> Unit,
     onReconnect: () -> Unit,
     onRemove: () -> Unit,
@@ -158,6 +161,10 @@ fun Libre2Screen(
         OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.History, contentDescription = null)
             Text(stringResource(R.string.libre2_bg_history), modifier = Modifier.padding(start = AapsSpacing.medium))
+        }
+        OutlinedButton(onClick = onLog, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.AutoMirrored.Filled.Article, contentDescription = null)
+            Text(stringResource(R.string.libre2_log), modifier = Modifier.padding(start = AapsSpacing.medium))
         }
         if (state.hasSensor) {
             TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) {
@@ -352,7 +359,7 @@ private fun Libre2ScreenPreview() {
                 glucose = "112 mg/dl", bgLevel = Libre2BgLevel.IN_RANGE, trend = TrendArrow.FLAT, minutesAgo = 0, sensorStart = 0,
                 ageMinutes = 4 * 24 * 60L, remainingMinutes = 11 * 24 * 60L, connection = Libre2ConnectionState.STREAMING, lastPacketMinutesAgo = 0
             ),
-            formatDate = { "01.01.2026 10:00" }, onHistory = {}, onScan = {}, onReconnect = {}, onRemove = {}
+            formatDate = { "01.01.2026 10:00" }, onHistory = {}, onLog = {}, onScan = {}, onReconnect = {}, onRemove = {}
         )
     }
 }
