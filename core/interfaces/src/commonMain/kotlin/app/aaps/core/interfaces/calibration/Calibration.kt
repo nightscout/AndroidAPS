@@ -7,6 +7,8 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.keys.StringNonKey
+import app.aaps.core.keys.interfaces.Preferences
 import kotlin.math.roundToInt
 
 interface Calibration {
@@ -62,6 +64,13 @@ interface Calibration {
  * hands it one must check this first, or the calibration is lost while it looks done.
  */
 fun ActivePlugin.isCalibrationPluginActive(): Boolean = (activeCalibration as? PluginBase)?.pluginDescription?.defaultPlugin == false
+
+/**
+ * On a client: how the master's BG source takes calibrations, as the master sends it in its running configuration.
+ * Null from an older master, which does not send it.
+ */
+fun Preferences.masterCalibrationMode(): CalibrationMode? =
+    get(StringNonKey.MasterCalibrationMode).let { name -> CalibrationMode.entries.firstOrNull { it.name == name } }
 
 /**
  * The finger-stick values a calibration may have, in these [units]: what the calibration dialog offers, and all the

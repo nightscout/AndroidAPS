@@ -22,6 +22,7 @@ import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
@@ -316,6 +317,30 @@ internal class RunningConfigurationImplTest {
 
         sut.applyCold(NSRunningConfiguration())
         verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(false))
+    }
+
+    /** A client offers Calibration from how the master's BG source takes calibrations. */
+    @Test
+    fun theColdDocTellsHowTheMasterTakesCalibrations() {
+        pumpThatIsInitialized(false)
+        val driver = mock<CgmDriver>()
+        whenever(driver.calibrationMode).thenReturn(CalibrationMode.SOURCE)
+        whenever(activePlugin.activeBgSource).thenReturn(driver)
+        assertEquals(JsonPrimitive("SOURCE"), sut.configuration()["calibrationMode"])
+
+        // No BG source yet: a calibration goes to AAPS, as on the master itself
+        whenever(activePlugin.activeBgSource).thenThrow(IllegalStateException("No bg source selected"))
+        assertEquals(JsonPrimitive("AAPS"), sut.configuration()["calibrationMode"])
+    }
+
+    /** An older master sends nothing: the mode of an earlier doc must not stay. */
+    @Test
+    fun applyColdPutsHowTheMasterTakesCalibrations() {
+        sut.applyCold(NSRunningConfiguration(calibrationMode = "SOURCE"))
+        verify(preferences).put(eq(StringNonKey.MasterCalibrationMode), eq("SOURCE"))
+
+        sut.applyCold(NSRunningConfiguration())
+        verify(preferences).put(eq(StringNonKey.MasterCalibrationMode), eq(""))
     }
 
     /** The hot doc applies a present scene snapshot. */

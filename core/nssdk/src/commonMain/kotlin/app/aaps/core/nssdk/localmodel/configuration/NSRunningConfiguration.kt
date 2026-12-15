@@ -37,6 +37,9 @@ data class NSRunningConfiguration(
     // Cold doc: whether AAPS on the master reads the sensor itself (a CGM driver), or takes the readings from another app.
     // A client needs it because its own BG source is always Nightscout. Null: an older master, the same as false.
     val readsSensorItself: Boolean? = null,
+    // Cold doc: how the BG source of the master takes calibrations, the name of a `CalibrationMode` (SOURCE, OWN_APP,
+    // PUMP, AAPS). A client offers Calibration from it. Null: an older master.
+    val calibrationMode: String? = null,
     val authorizedClients: NSAuthorizedClients? = null
 )
 
