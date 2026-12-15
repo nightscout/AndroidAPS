@@ -438,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Dispozitivul principal a dezactivat controlul la distanță. Controlul scenariilor va fi reluat când acesta va fi reactivat pe dispozitivul principal.</string>
     <string name="master_offline_banner">Dispozitivul principal nu este accesibil. Editarea este dezactivată până când conexiunea este restabilită.</string>
     <string name="master_control_disabled_banner">Dispozitivul principal a dezactivat controlul la distanță. Editarea este dezactivată până când acesta este reactivat pe dispozitivul principal.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Modul simplu este activat, astfel încât unele setări sunt ascunse. Îl puteți dezactiva în %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Doar citire</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Mese</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Îngrijitor</string>
