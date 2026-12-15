@@ -32,7 +32,6 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -42,8 +41,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * that answers as the driver expects. Nothing is a mock but the preferences, which are one text in memory.
  *
  * An activation waits 52 seconds for the priming and 10 seconds for the cannula, by the clock of the manager, and the
- * pod gives its pulses by its own clock. Both clocks are one test clock here, which runs about 500 times faster in steps of 5 ms, so
- * the waits are real waits in the code and take a moment in the test.
+ * pod gives its pulses by its own clock. Both read one test clock here, the time of the timers, which runs about 500
+ * times faster in steps of 5 ms, so the waits are real waits in the code and take a moment in the test.
  */
 class DashManagerEmulatorTest : TestBase() {
 
@@ -52,8 +51,11 @@ class DashManagerEmulatorTest : TestBase() {
     private val config: Config = mock()
     private var stored: String? = null
 
-    /** The time of the pod, and of every timer of the manager. */
-    private val clock = AtomicLong(1_800_000_000_000L)
+    /**
+     * The timers of the manager. Their time is also the time of the pod, so the two cannot differ. With a clock of its
+     * own, moved in a step of its own, the pod is one step behind for a command that comes between the two steps, and
+     * is then not done with its priming when the wait of the manager ends.
+     */
     private val timers = TestScheduler()
     @Volatile private var ticking = true
     private lateinit var ticker: Thread
@@ -73,7 +75,12 @@ class DashManagerEmulatorTest : TestBase() {
         whenever(preferences.getIfExists(DashStringNonPreferenceKey.PodState)).thenAnswer { stored }
 
         RxJavaPlugins.setComputationSchedulerHandler { timers }
-        emulator = PodEmulator(aapsLogger, now = { clock.get() })
+        emulator = PodEmulator(aapsLogger, now = { START_MS + timers.now(TimeUnit.MILLISECONDS) })
+        // A full pod. The pod of the emulator has exactly 50 U left after its priming, and it counts its basal from the
+        // basal program on. The test clock goes on while a command is on its way, so on a busy machine three minutes
+        // of the pod passed before the cannula check and the pod gave a basal pulse. It then reported "below 50 U",
+        // and the manager takes only "above 50 U" at that check.
+        emulator.state.reservoirPulses = FULL_POD_PULSES
         central = EmulatedBleCentral(aapsLogger)
         pod = PodEmulatorPeripheral(emulator, aapsLogger, config) { old ->
             central.remove(old)
@@ -90,7 +97,6 @@ class DashManagerEmulatorTest : TestBase() {
         manager = OmnipodDashManagerImpl(aapsLogger, podState, bleManager, TestAapsSchedulers())
         ticker = thread(name = "test clock") {
             while (ticking) {
-                clock.addAndGet(TICK_MS)
                 timers.advanceTimeBy(TICK_MS, TimeUnit.MILLISECONDS)
                 Thread.sleep(TICK_SLEEP_MS)
             }
@@ -182,6 +188,12 @@ class DashManagerEmulatorTest : TestBase() {
         /** How far the test clock moves in each step, and how long a step takes: about 500 times faster than real. */
         const val TICK_MS = 2_500L
         const val TICK_SLEEP_MS = 5L
+
+        /** The time of the pod when the test clock is at 0. */
+        const val START_MS = 1_800_000_000_000L
+
+        /** 200 U, as a pod that is filled to the top. */
+        const val FULL_POD_PULSES = 4_000
 
         /** 20 U, as the default of the low reservoir alert. */
         const val LOW_RESERVOIR_MICRO_LITERS: Short = 200
