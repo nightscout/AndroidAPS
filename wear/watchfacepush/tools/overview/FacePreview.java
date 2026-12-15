@@ -47,8 +47,8 @@ public class FacePreview {
         text(g, "COB", 230 + 75, 306 + 20, 19, Font.BOLD, COB);
         text(g, "0g", 230 + 75, 330 + 38, 38, Font.BOLD, Color.WHITE);
         insulinNow(g, 385);
-        side(g, 10, "50+U");
-        side(g, FACE - 10 - 84, "62%");
+        edgeBar(g, true, 0.25, "50+U");
+        edgeBar(g, false, 0.62, "62%");
 
         g.dispose();
         File out = new File(args[0]);
@@ -146,11 +146,41 @@ public class FacePreview {
         g.drawString(smb, (float) x, baseline);
     }
 
-    /** A side slot: a small grey mark for the icon, then the value. */
-    static void side(Graphics2D g, int x, String value) {
+    /**
+     * A side bar at the edge, as gen_watchface_xml.py draws it: a thick arc filled from the bottom up by [share],
+     * a mark for the icon over its top end and [value] along the edge under its bottom end, read from the bottom up.
+     */
+    static void edgeBar(Graphics2D g, boolean left, double share, String value) {
+        double r = 209, lo = left ? 256 : 66, span = 38;
+        double bottom = left ? 256 : 104, top = left ? 294 : 66;
+        g.setStroke(new BasicStroke(13, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(0x262626));
+        g.draw(edgeArc(r, lo, span));
+        g.setColor(new Color(0xBDBDBD));
+        if (left) g.draw(edgeArc(r, bottom, span * share));
+        else g.draw(edgeArc(r, bottom - span * share, span * share));
+        double iconAt = left ? top + 8.5 : top - 8.5;
+        double ix = 225 + 208 * Math.sin(Math.toRadians(iconAt)), iy = 225 - 208 * Math.cos(Math.toRadians(iconAt));
         g.setColor(GREY);
-        g.fill(new Ellipse2D.Double(x + 84 / 2.0 - 8, 155 + 8, 16, 16));
-        text(g, value, x + 42, 155 + 34 + 27, 26, Font.BOLD, Color.WHITE);
+        g.fill(new Ellipse2D.Double(ix - 8, iy - 8, 16, 16));
+        // The value, turned to run along the edge, from the bottom up
+        // Next to the bar: the text starts or ends where the bar ends
+        double textAt = left ? bottom - 5.5 - 6 : bottom + 5.5 + 6;
+        double tx = 225 + 200 * Math.sin(Math.toRadians(textAt)), ty = 225 - 200 * Math.cos(Math.toRadians(textAt));
+        Graphics2D tg = (Graphics2D) g.create();
+        tg.translate(tx, ty);
+        // Along the circle counter-clockwise, the letters' tops to the centre, as TextCircular draws it
+        tg.rotate(Math.toRadians(textAt - 180));
+        tg.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 21));
+        tg.setColor(new Color(0xB0B0B0));
+        FontMetrics m = tg.getFontMetrics();
+        tg.drawString(value, -m.stringWidth(value) / 2f, 14);
+        tg.dispose();
+    }
+
+    /** An arc around the face's centre, [start] and [sweep] clockwise from 12 o'clock as Watch Face Format counts. */
+    static Arc2D edgeArc(double radius, double start, double sweep) {
+        return new Arc2D.Double(225 - radius, 225 - radius, 2 * radius, 2 * radius, 90 - start, -sweep, Arc2D.OPEN);
     }
 
     static Arc2D arc(double radius, double start, double sweep) {

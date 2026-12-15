@@ -195,53 +195,90 @@
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-        <!-- Optional: the reservoir on the left, the phone battery on the right -->
+        <!-- Optional side bars: the reservoir on the left, the phone battery on the right -->
         <ComplicationSlot
             name="SideLeft"
             slotId="5"
             displayName="@string/side_left"
             isCustomizable="TRUE"
-            supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY"
-            x="10" y="155" width="84" height="74">
+            supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
+            x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingBox x="0" y="0" width="84" height="74" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="214.5" endAngle="311.0" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="294">
+                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="256">
+                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
+                        <Transform target="endAngle" value="256 + 38 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="38" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="250.5" endAngle="214.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="294">
+                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="256">
+                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
+                        <Transform target="endAngle" value="256 + 38 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="38" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="250.5" endAngle="214.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
+                        <PartImage x="38" y="101" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
-                <PartText x="0" y="34" width="84" height="36">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="250.5" endAngle="214.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
-                    </Text>
-                </PartText>
-            </Complication>
-            <Complication type="RANGED_VALUE">
-                <Condition>
-                    <Expressions>
-                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
-                    </Expressions>
-                    <Compare expression="hasIcon">
-                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
-                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                        </PartImage>
-                    </Compare>
-                </Condition>
-                <PartText x="0" y="34" width="84" height="36">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
-                        </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
             </Complication>
             <Complication type="EMPTY" />
@@ -252,47 +289,84 @@
             slotId="6"
             displayName="@string/side_right"
             isCustomizable="TRUE"
-            supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY"
-            x="356" y="155" width="84" height="74">
+            supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
+            x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingBox x="0" y="0" width="84" height="74" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="49.0" endAngle="145.5" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="66" endAngle="104">
+                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="104" endAngle="104">
+                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
+                        <Transform target="startAngle" value="104 - 38 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="388" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="145.5" endAngle="109.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="66" endAngle="104">
+                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="104" endAngle="104">
+                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
+                        <Transform target="startAngle" value="104 - 38 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="388" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="145.5" endAngle="109.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
             <Complication type="SHORT_TEXT">
                 <Condition>
                     <Expressions>
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
+                        <PartImage x="388" y="101" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
-                <PartText x="0" y="34" width="84" height="36">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="145.5" endAngle="109.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
-                    </Text>
-                </PartText>
-            </Complication>
-            <Complication type="RANGED_VALUE">
-                <Condition>
-                    <Expressions>
-                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
-                    </Expressions>
-                    <Compare expression="hasIcon">
-                        <PartImage x="29" y="4" width="26" height="26" tintColor="#ffa8a8a8">
-                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                        </PartImage>
-                    </Compare>
-                </Condition>
-                <PartText x="0" y="34" width="84" height="36">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" slant="NORMAL" color="#ffffffff">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
-                        </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
             </Complication>
             <Complication type="EMPTY" />

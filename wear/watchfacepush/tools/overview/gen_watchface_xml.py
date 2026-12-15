@@ -14,6 +14,7 @@ Layout on the 450 px face, from the design that was agreed:
 In ambient mode the picture is hidden (the wear app does not run then, so its age would stop) and a thin ring with
 the reading as text is shown, whose age the watch counts. IOB, COB and the insulin-now line stay, the side slots go.
 """
+import math
 import sys
 
 FACE = 450
@@ -35,9 +36,24 @@ IOB_X, COB_X, ROW_W = 70, 230, 150
 NOW_W, NOW_H = 290, 36          # InsulinNowRenderer.WIDTH, HEIGHT
 NOW_X, NOW_Y = (FACE - NOW_W) // 2, 385
 
-# The side slots
-SIDE_W, SIDE_H, SIDE_Y = 84, 74, CY - 37
-LEFT_X, RIGHT_X = 10, FACE - 10 - 84
+# The side bars, out at the edge as on Samsung's own faces: a thick arc filled from the bottom up, the icon just
+# above its top end and the value along the edge under its bottom end. Angles clockwise from 12 o'clock, as Watch
+# Face Format counts them. About as much of the edge as Samsung's faces take: the arc 38° long around 3 and
+# 9 o'clock (right 66° to 104°, left 256° to 294°), the icon and the value close to its ends.
+BAR_R, BAR_THICK = 209, 13
+RIGHT_BAR, LEFT_BAR = (66, 104), (256, 294)
+# The icon's outer side 220 px from the centre, 5 px inside the screen: further out a round screen cuts it
+BAR_ICON, BAR_ICON_R, BAR_ICON_GAP = 24, 208, 8.5
+BAR_TEXT_R, BAR_TEXT_SPAN, BAR_TEXT_GAP = 208, 36, 5.5
+# The tap area: a band along the edge from the icon to the end of the value, so it takes no taps from IOB and COB
+BAR_TAP_THICK = 56
+BAR_TRACK = "#ff262626"
+BAR_FILL = "#ffbdbdbd"
+# The side bar values are secondary: grey and lighter than IOB and COB
+BAR_TEXT = "#ffb0b0b0"
+RANGE = ("clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / "
+         "([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)")
+GOAL = "clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)"
 
 IOB_COLOR = "#ff64b5f6"     # GeneralColors.iobPrediction, dark
 COB_COLOR = "#ffffa74d"     # the carbs colour of the overview, dark
@@ -95,33 +111,92 @@ def value_slot(slot_id, name, provider, x, color):
         </ComplicationSlot>'''
 
 
-def side_slot(slot_id, name, display, x, policy):
-    """An optional slot beside the circle: an icon over one value. Hidden in ambient mode."""
+def polar(r, deg):
+    """The point [r] from the face's centre at [deg] clockwise from 12 o'clock."""
+    a = math.radians(deg)
+    return CX + r * math.sin(a), FACE // 2 - r * math.cos(a)
+
+
+def side_bar_arc(bottom, top, share):
+    """The edge arc: a dark track and the fill, from the bottom end up by [share] (an expression from 0 to 1)."""
+    lo, hi = min(bottom, top), max(bottom, top)
+    span = hi - lo
+    d = 2 * BAR_R
+    if bottom < top:
+        # Left side: the arc runs clockwise from the bottom, so the fill's end moves up
+        fill = f'''<Arc centerX="{CX}" centerY="{FACE // 2}" width="{d}" height="{d}" startAngle="{bottom}" endAngle="{bottom}">
+                        <Stroke color="{BAR_FILL}" thickness="{BAR_THICK}" cap="ROUND" />
+                        <Transform target="endAngle" value="{bottom} + {span} * {share}" />
+                    </Arc>'''
+    else:
+        # Right side: the arc ends at the bottom, so the fill's start moves up
+        fill = f'''<Arc centerX="{CX}" centerY="{FACE // 2}" width="{d}" height="{d}" startAngle="{bottom}" endAngle="{bottom}">
+                        <Stroke color="{BAR_FILL}" thickness="{BAR_THICK}" cap="ROUND" />
+                        <Transform target="startAngle" value="{bottom} - {span} * {share}" />
+                    </Arc>'''
+    return f'''                <PartDraw x="0" y="0" width="{FACE}" height="{FACE}">
+                    <Arc centerX="{CX}" centerY="{FACE // 2}" width="{d}" height="{d}" startAngle="{lo}" endAngle="{hi}">
+                        <Stroke color="{BAR_TRACK}" thickness="{BAR_THICK}" cap="ROUND" />
+                    </Arc>
+                    {fill}
+                </PartDraw>'''
+
+
+def side_slot(slot_id, name, display, bar, left, policy):
+    """A side bar at the edge: the arc for a value with a range, the icon over it, the value along the edge under it.
+    The slot covers the face, so the arc and the text can use the face's centre. Hidden in ambient mode."""
+    a0, a1 = bar
+    if left:
+        bottom, top = a0, a1
+        icon_at = top + BAR_ICON_GAP
+        # Counter-clockwise as text on the lower half of a circle, so the letters stand upright: read from the top
+        # down on this side. Clockwise would set them on their heads here.
+        text = f'startAngle="{bottom - BAR_TEXT_GAP}" endAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" direction="COUNTER_CLOCKWISE" align="START"'
+        tap = f'startAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" endAngle="{top + 2 * BAR_ICON_GAP}"'
+    else:
+        bottom, top = a1, a0
+        icon_at = top - BAR_ICON_GAP
+        # Read from the bottom up: counter-clockwise on the right side. The text runs toward the bar, so it is
+        # aligned to its end: a short value then stands right under the bar, not at the far end of its room.
+        text = f'startAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}" endAngle="{bottom + BAR_TEXT_GAP}" direction="COUNTER_CLOCKWISE" align="END"'
+        tap = f'startAngle="{top - 2 * BAR_ICON_GAP}" endAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}"'
+    ix, iy = polar(BAR_ICON_R, icon_at)
     body = f'''                <Condition>
                     <Expressions>
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="{SIDE_W // 2 - 13}" y="4" width="26" height="26" tintColor="{LABEL_GREY}">
+                        <PartImage x="{round(ix - BAR_ICON / 2)}" y="{round(iy - BAR_ICON / 2)}" width="{BAR_ICON}" height="{BAR_ICON}" tintColor="{LABEL_GREY}">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
-{text(0, 34, SIDE_W, 36, 26, TEXT, "[COMPLICATION.TEXT]", weight="SEMI_BOLD")}'''
+                <PartText x="0" y="0" width="{FACE}" height="{FACE}">
+                    <TextCircular centerX="{CX}" centerY="{FACE // 2}" width="{2 * BAR_TEXT_R}" height="{2 * BAR_TEXT_R}" {text} ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="{BAR_TEXT}">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>'''
     return f'''        <ComplicationSlot
             name="{name}"
             slotId="{slot_id}"
             displayName="@string/{display}"
             isCustomizable="TRUE"
-            supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY"
-            x="{x}" y="{SIDE_Y}" width="{SIDE_W}" height="{SIDE_H}">
+            supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
+            x="0" y="0" width="{FACE}" height="{FACE}">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy {policy} />
-            <BoundingBox x="0" y="0" width="{SIDE_W}" height="{SIDE_H}" />
-            <Complication type="SHORT_TEXT">
+            <BoundingArc centerX="{CX}" centerY="{FACE // 2}" width="{FACE}" height="{FACE}" thickness="{BAR_TAP_THICK}" {tap} />
+            <Complication type="RANGED_VALUE">
+{side_bar_arc(bottom, top, RANGE)}
 {body}
             </Complication>
-            <Complication type="RANGED_VALUE">
+            <Complication type="GOAL_PROGRESS">
+{side_bar_arc(bottom, top, GOAL)}
+{body}
+            </Complication>
+            <Complication type="SHORT_TEXT">
 {body}
             </Complication>
             <Complication type="EMPTY" />
@@ -252,10 +327,10 @@ def face():
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-        <!-- Optional: the reservoir on the left, the phone battery on the right -->
-{side_slot(5, "SideLeft", "side_left", LEFT_X, f'primaryProvider="{PROVIDER}ReservoirComplication" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
+        <!-- Optional side bars: the reservoir on the left, the phone battery on the right -->
+{side_slot(5, "SideLeft", "side_left", LEFT_BAR, True, f'primaryProvider="{PROVIDER}ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
 
-{side_slot(6, "SideRight", "side_right", RIGHT_X, f'primaryProvider="{PROVIDER}UploaderBatteryComplication" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
+{side_slot(6, "SideRight", "side_right", RIGHT_BAR, False, f'primaryProvider="{PROVIDER}UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
 
     </Scene>
 </WatchFace>
