@@ -3,6 +3,7 @@ package app.aaps.core.interfaces.calibration
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.source.BgSource
@@ -71,6 +72,12 @@ fun ActivePlugin.isCalibrationPluginActive(): Boolean = (activeCalibration as? P
  */
 fun Preferences.masterCalibrationMode(): CalibrationMode? =
     get(StringNonKey.MasterCalibrationMode).let { name -> CalibrationMode.entries.firstOrNull { it.name == name } }
+
+/**
+ * True on a client whose master's BG source takes calibrations itself. The client then shows the calibration button,
+ * and the master asks its source, not the calibration plugin of the client. One rule for the button and the dialog.
+ */
+fun Preferences.masterSourceCalibrates(config: Config): Boolean = config.AAPSCLIENT && masterCalibrationMode() == CalibrationMode.SOURCE
 
 /**
  * The finger-stick values a calibration may have, in these [units]: what the calibration dialog offers, and all the

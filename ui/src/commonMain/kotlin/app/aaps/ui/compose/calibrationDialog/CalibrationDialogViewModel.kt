@@ -12,7 +12,7 @@ import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.calibration.AddEntryResult
 import app.aaps.core.interfaces.calibration.calibrationRange
-import app.aaps.core.interfaces.calibration.masterCalibrationMode
+import app.aaps.core.interfaces.calibration.masterSourceCalibrates
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
@@ -98,7 +98,7 @@ class CalibrationDialogViewModel(
     val confirmation: StateFlow<Confirmation?> = _confirmation.asStateFlow()
 
     /** On a client: the master's BG source takes the calibration itself, as the master sent it. */
-    private val masterSourceCalibrates = config.AAPSCLIENT && preferences.masterCalibrationMode() == CalibrationMode.SOURCE
+    private val masterSourceCalibrates = preferences.masterSourceCalibrates(config)
 
     init {
         val units = profileUtil.units

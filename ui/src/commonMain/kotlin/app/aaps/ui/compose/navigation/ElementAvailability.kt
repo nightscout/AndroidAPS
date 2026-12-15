@@ -2,6 +2,7 @@ package app.aaps.ui.compose.navigation
 
 import app.aaps.core.interfaces.calibration.isCalibrationPluginActive
 import app.aaps.core.interfaces.calibration.masterCalibrationMode
+import app.aaps.core.interfaces.calibration.masterSourceCalibrates
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -79,7 +80,7 @@ class ElementAvailability(
      * treatment sheet, as [isCalibrationOverrideActive] does: the "show calibration button" setting is not shown on a
      * client, so the user could not turn the button on.
      */
-    fun isCalibrationByMasterSource(): Boolean = config.AAPSCLIENT && preferences.masterCalibrationMode() == CalibrationMode.SOURCE
+    fun isCalibrationByMasterSource(): Boolean = preferences.masterSourceCalibrates(config)
 
     /**
      * True when the active calibration plugin is a real (non-default) override.
