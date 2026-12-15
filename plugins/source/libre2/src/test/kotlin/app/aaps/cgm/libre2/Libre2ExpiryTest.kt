@@ -34,13 +34,21 @@ class Libre2ExpiryTest {
 
     @Test
     fun hasEndedReplacesEndsSoon() {
-        assertThat(Libre2Expiry.notices(listOf(old), emptyMap(), end)).isEqualTo(Libre2Expiry.Notices(expired = "OLD"))
-        assertThat(Libre2Expiry.notices(listOf(old), emptyMap(), end + Libre2Expiry.EXPIRED_NOTICE_MS - 1)).isEqualTo(Libre2Expiry.Notices(expired = "OLD"))
+        assertThat(Libre2Expiry.notices(listOf(old), emptyMap(), end)).isEqualTo(Libre2Expiry.Notices(expired = Libre2Expiry.Expiring("OLD", end)))
     }
 
     @Test
-    fun noNoticeLongAfterTheEnd() {
-        assertThat(Libre2Expiry.notices(listOf(old), emptyMap(), end + Libre2Expiry.EXPIRED_NOTICE_MS)).isEqualTo(Libre2Expiry.Notices())
+    fun hasEndedStaysWhileNoOtherSensorIsThere() {
+        // No reading all that time: the alert must not go away by itself (acceptance A6).
+        assertThat(Libre2Expiry.notices(listOf(old), emptyMap(), end + 3 * 24 * hour)).isEqualTo(Libre2Expiry.Notices(expired = Libre2Expiry.Expiring("OLD", end)))
+    }
+
+    @Test
+    fun noNoticeForAnOldSensorWhenANewerOneIsKnown() {
+        // After an app restart no frame of the new sensor is known yet. The old sensor must not raise "ended" again.
+        val new = sensor("NEW", start = 1_000L + 10 * 24 * 3600)
+        assertThat(Libre2Expiry.notices(listOf(old, new), emptyMap(), end + hour)).isEqualTo(Libre2Expiry.Notices())
+        assertThat(Libre2Expiry.notices(listOf(old, new), emptyMap(), end - 30 * minute)).isEqualTo(Libre2Expiry.Notices())
     }
 
     @Test
@@ -57,10 +65,11 @@ class Libre2ExpiryTest {
     }
 
     @Test
-    fun noticeWhenTheOtherSensorIsSilent() {
-        val new = sensor("NEW", start = 1_000L + 10 * 24 * 3600)
+    fun noticeForTheNewestSensorWhenAnOlderOneIsSilent() {
+        // An older sensor that has not ended yet does not hide the notice of the newest one.
+        val older = sensor("OLDER", start = 1_000L - 2 * 24 * 3600, wearMinutes = 20 * 24 * 60)
         val now = end - 30 * minute
-        assertThat(Libre2Expiry.notices(listOf(old, new), mapOf("NEW" to now - Libre2Expiry.RECENT_FRAME_MS), now))
+        assertThat(Libre2Expiry.notices(listOf(older, old), mapOf("OLDER" to now - Libre2Expiry.RECENT_FRAME_MS), now))
             .isEqualTo(Libre2Expiry.Notices(expiring = Libre2Expiry.Expiring("OLD", end)))
     }
 

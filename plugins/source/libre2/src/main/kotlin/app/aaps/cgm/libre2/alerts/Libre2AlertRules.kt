@@ -7,8 +7,8 @@ import app.aaps.cgm.libre2.Libre2Sensor
  * Decides which Libre 2 alerts are active. It has no clock and no Android parts, so it can be tested alone.
  * `Libre2Manager` raises and resolves the result.
  *
- * - [Libre2AlertKind.SENSOR_ERROR]: the sensor gives no usable value ([Libre2Sensor.errorSince]) or its state is
- *   "failure", until it gives a good value or is removed.
+ * - [Libre2AlertKind.SENSOR_ERROR]: the sensor gives no usable value or its state is "failure"
+ *   ([Libre2Sensor.errorSince]), until it gives good values again or is removed.
  * - [Libre2AlertKind.PAIRING_LOST]: the sensor refused the Bluetooth link ([Libre2Sensor.pairingLostAt]), until an NFC
  *   scan pairs it again.
  * - [Libre2AlertKind.SENSOR_ENDING] and [Libre2AlertKind.SENSOR_ENDED]: the times of [Libre2Expiry].
@@ -30,15 +30,13 @@ internal object Libre2AlertRules {
         val notices = Libre2Expiry.notices(sensors, lastFrames, now)
         val result = mutableListOf<Wanted>()
         notices.expiring?.let { result += Wanted(Libre2AlertKind.SENSOR_ENDING, it.serial, it.endMillis - Libre2Expiry.WARN_BEFORE_MS, it.endMillis) }
-        notices.expired?.let { serial ->
-            val end = sensors.firstOrNull { it.serial == serial }?.let(Libre2Expiry::endMillis) ?: now
-            result += Wanted(Libre2AlertKind.SENSOR_ENDED, serial, end)
-        }
+        notices.expired?.let { expired -> result += Wanted(Libre2AlertKind.SENSOR_ENDED, expired.serial, expired.endMillis) }
         for (sensor in sensors) {
             val ended = Libre2Expiry.endMillis(sensor)?.let { now >= it } == true
             if (ended || Libre2Expiry.otherSensorSends(sensors, lastFrames, sensor.serial, now)) continue
-            val error = sensor.errorSince > 0 || sensor.sensorState == SENSOR_FAILURE
-            if (error) result += Wanted(Libre2AlertKind.SENSOR_ERROR, sensor.serial, sensor.errorSince.takeIf { it > 0 } ?: now)
+            // A failed sensor always has an error start: see Libre2Sensor.withErrorStart. So the start comes from the
+            // store, never from the time of this call, and stays the same after a restart (acceptance A4).
+            if (sensor.errorSince > 0) result += Wanted(Libre2AlertKind.SENSOR_ERROR, sensor.serial, sensor.errorSince)
             if (sensor.pairingLostAt > 0) result += Wanted(Libre2AlertKind.PAIRING_LOST, sensor.serial, sensor.pairingLostAt)
         }
         return result

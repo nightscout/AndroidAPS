@@ -1,6 +1,7 @@
 package app.aaps.cgm.libre2
 
 import android.content.Context
+import app.aaps.cgm.libre2.alerts.Libre2AlertRules
 import app.aaps.cgm.libre2.di.libre2StoreDir
 import app.aaps.core.interfaces.configuration.Config
 import dev.zacsweers.metro.AppScope
@@ -45,6 +46,13 @@ data class Libre2Sensor(
     val streamingEnabled: Boolean get() = address != null && (generation != 2 || provisioning?.size == 12)
 
     fun sameSensor(otherUid: ByteArray): Boolean = uid.contentEquals(otherUid)
+
+    /**
+     * Gives a failed sensor an error start of [now] when it has none, so its alert has a start that is kept (acceptance
+     * A4). Use it on every sensor before it is saved or loaded.
+     */
+    fun withErrorStart(now: Long): Libre2Sensor =
+        if (sensorState == Libre2AlertRules.SENSOR_FAILURE && errorSince == 0L) copy(errorSince = now) else this
 
     /**
      * Time after which the Bluetooth link is stopped: the end of wear plus [LINK_END_MARGIN_MS].

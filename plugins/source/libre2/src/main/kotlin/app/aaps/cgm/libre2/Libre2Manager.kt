@@ -142,7 +142,7 @@ class Libre2Manager(
     private val filters = mutableMapOf<String, Libre2IntervalFilter>()
 
     // Lazy, so building the DI graph does not read the disk.
-    private val _sensors by lazy { MutableStateFlow(store.loadAll()) }
+    private val _sensors by lazy { MutableStateFlow(store.loadAll().map { it.withErrorStart(dateUtil.now()) }) }
     val sensors: StateFlow<List<Libre2Sensor>> by lazy { _sensors.asStateFlow() }
 
     /** What only the user can fix, for `Libre2SourcePlugin.attention`: see [libre2Attention]. */
@@ -273,9 +273,11 @@ class Libre2Manager(
         while (true) {
             val now = dateUtil.now()
             val all = _sensors.value
-            val lastFrames = _statuses.value.mapValues { it.value.lastFrameTime }
-            applyAlerts(Libre2AlertRules.wanted(all, lastFrames, now))
-            withTimeoutOrNull(Libre2Expiry.nextCheckIn(all, lastFrames, now)) { wake.receive() }
+            // The frame times kept from before the app start, then the ones of this run. Without the kept ones an old
+            // sensor would raise "ended" again after a restart until the new sensor's first frame.
+            val frames = kept.lastFrame + _statuses.value.mapValues { it.value.lastFrameTime }.filterValues { it > 0 }
+            applyAlerts(Libre2AlertRules.wanted(all, frames, now))
+            withTimeoutOrNull(Libre2Expiry.nextCheckIn(all, frames, now)) { wake.receive() }
         }
     }
 
@@ -296,7 +298,8 @@ class Libre2Manager(
                     title = alert.kind.title,
                     text = textOf(alert),
                     raisedAt = alert.raisedAt,
-                    lifetime = AlertLifetime.CONDITION
+                    // "Ends soon" is a message to read: the sensor never says that it has ended (acceptance A9).
+                    lifetime = if (alert.kind == Libre2AlertKind.SENSOR_ENDING) AlertLifetime.EVENT else AlertLifetime.CONDITION
                 )
             )
         }
@@ -330,7 +333,8 @@ class Libre2Manager(
         }
     }
 
-    private fun saveSensor(sensor: Libre2Sensor) = synchronized(sensorLock) {
+    private fun saveSensor(given: Libre2Sensor) = synchronized(sensorLock) {
+        val sensor = given.withErrorStart(dateUtil.now())
         val current = _sensors.value.find { it.sameSensor(sensor.uid) }
         val updated = if (current != null && current.enableCode == sensor.enableCode && current.address == sensor.address)
             sensor.copy(unlockCount = maxOf(current.unlockCount, sensor.unlockCount))

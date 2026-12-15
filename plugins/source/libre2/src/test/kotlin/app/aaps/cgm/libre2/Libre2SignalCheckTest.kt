@@ -20,14 +20,34 @@ class Libre2SignalCheckTest {
     }
 
     @Test
-    fun goodValueBreaksTheRowAndClearsTheError() {
+    fun goodValueBreaksTheRowOfBadOnes() {
         check.onResult(bad(), warmup, fromScan = false)
         check.onResult(bad(), warmup, fromScan = false)
         check.onResult(good(), warmup, fromScan = false)
         assertThat(check.onResult(bad(), warmup, fromScan = false)).isFalse()
+    }
 
+    @Test
+    fun streamNeedsThreeGoodFramesInRowToClear() {
         check.onResult(bad(), warmup, fromScan = true)
+        assertThat(check.onResult(good(), warmup, fromScan = false)).isTrue()
+        assertThat(check.onResult(good(), warmup, fromScan = false)).isTrue()
         assertThat(check.onResult(good(), warmup, fromScan = false)).isFalse()
+    }
+
+    @Test
+    fun aFlappingSensorKeepsOneError() {
+        check.onResult(bad(), warmup, fromScan = true)
+        repeat(10) {
+            assertThat(check.onResult(good(), warmup, fromScan = false)).isTrue()
+            assertThat(check.onResult(bad(), warmup, fromScan = false)).isTrue()
+        }
+    }
+
+    @Test
+    fun goodScanClearsAtOnce() {
+        check.onResult(bad(), warmup, fromScan = true)
+        assertThat(check.onResult(good(), warmup, fromScan = true)).isFalse()
     }
 
     @Test
@@ -39,12 +59,5 @@ class Libre2SignalCheckTest {
     fun badValuesDuringWarmupAreIgnored() {
         repeat(5) { check.onResult(bad(minute = 30), warmup, fromScan = false) }
         assertThat(check.onResult(bad(minute = 30), warmup, fromScan = true)).isFalse()
-    }
-
-    @Test
-    fun resetClearsError() {
-        check.onResult(bad(), warmup, fromScan = true)
-        check.reset()
-        assertThat(check.hasError).isFalse()
     }
 }

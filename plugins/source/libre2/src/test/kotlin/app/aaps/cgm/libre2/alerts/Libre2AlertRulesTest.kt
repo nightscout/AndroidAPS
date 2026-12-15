@@ -38,7 +38,12 @@ class Libre2AlertRulesTest {
 
     @Test
     fun aFailedSensorGivesASensorError() {
-        assertThat(kinds(listOf(sensor("A", state = Libre2AlertRules.SENSOR_FAILURE)))).containsExactly(Libre2AlertKind.SENSOR_ERROR to "A")
+        // The manager gives a failed sensor its error start (Libre2Sensor.withErrorStart), so the start is kept.
+        val failed = sensor("A", state = Libre2AlertRules.SENSOR_FAILURE).withErrorStart(now - hour)
+        assertThat(kinds(listOf(failed))).containsExactly(Libre2AlertKind.SENSOR_ERROR to "A")
+        assertThat(Libre2AlertRules.wanted(listOf(failed), emptyMap(), now + hour).single().raisedAt).isEqualTo(now - hour)
+        // A start that is there already is kept.
+        assertThat(failed.withErrorStart(now).errorSince).isEqualTo(now - hour)
     }
 
     @Test

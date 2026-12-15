@@ -7,8 +7,10 @@ import app.aaps.cgm.libre2.nativelib.Libre2Result
  * of range and so on).
  *
  * A Bluetooth frame comes every minute and one bad value is normal, so the error is only set after
- * [BAD_IN_ROW] bad frames in a row. An NFC scan is a single reading the user asked for, so a bad
- * scan sets the error at once. Any good value clears it.
+ * [BAD_IN_ROW] bad frames in a row. In the same way it is only cleared after [GOOD_IN_ROW] good frames
+ * in a row: a sensor that changes between good and bad keeps one error with one start, and does not
+ * raise a new alarm each time. An NFC scan is a single reading the user asked for, so a scan sets or
+ * clears the error at once.
  */
 class Libre2SignalCheck(
     /** True for a sensor that had the error when the app stopped: then only a good value clears it. */
@@ -16,6 +18,7 @@ class Libre2SignalCheck(
 ) {
 
     private var badInRow = 0
+    private var goodInRow = 0
 
     var hasError: Boolean = startWithError
         private set
@@ -25,21 +28,19 @@ class Libre2SignalCheck(
         if (result.status != 0 || result.minute < warmupMinutes) return hasError
         if (result.hasGlucose) {
             badInRow = 0
-            hasError = false
+            goodInRow = if (fromScan) GOOD_IN_ROW else goodInRow + 1
+            if (goodInRow >= GOOD_IN_ROW) hasError = false
         } else {
+            goodInRow = 0
             badInRow = if (fromScan) BAD_IN_ROW else badInRow + 1
             if (badInRow >= BAD_IN_ROW) hasError = true
         }
         return hasError
     }
 
-    fun reset() {
-        badInRow = 0
-        hasError = false
-    }
-
     companion object {
 
         const val BAD_IN_ROW = 3
+        const val GOOD_IN_ROW = 3
     }
 }

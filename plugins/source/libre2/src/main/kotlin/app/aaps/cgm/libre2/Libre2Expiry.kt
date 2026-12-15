@@ -5,23 +5,20 @@ package app.aaps.cgm.libre2
  * Android parts, so it can be tested alone. `Libre2Manager` shows the result.
  *
  * - From [WARN_BEFORE_MS] before the end of wear until the end: "ends soon".
- * - From the end of wear for [EXPIRED_NOTICE_MS]: "has ended". After that the sensor screen still
- *   shows "Ended", but no notice is made again (for example after a restart of the app).
- * - No notice for a sensor while another linked sensor sends values. Then the user has already
- *   changed the sensor, and a notice would only be noise.
+ * - From the end of wear: "has ended", until the user removes the sensor or a newer sensor takes over.
+ *   AAPS has no reading in that time, so the alert stays (acceptance A6).
+ * - No notice for a sensor while another linked sensor sends values, or when a newer sensor that has not
+ *   ended is known. Then the user has already changed the sensor, and a notice would only be noise.
  */
 internal object Libre2Expiry {
 
     data class Expiring(val serial: String, val endMillis: Long)
 
-    /** [expired] is the serial of the sensor that has ended. */
-    data class Notices(val expiring: Expiring? = null, val expired: String? = null)
+    /** [expired] is the sensor that has ended. */
+    data class Notices(val expiring: Expiring? = null, val expired: Expiring? = null)
 
     /** How long before the end of wear the "ends soon" notice comes. */
     const val WARN_BEFORE_MS = 60 * 60 * 1000L
-
-    /** How long the "has ended" notice is made. The same time as the Bluetooth link waits. */
-    const val EXPIRED_NOTICE_MS = Libre2Sensor.LINK_END_MARGIN_MS
 
     /** A sensor whose last value is newer than this sends values. Values come every minute. */
     const val RECENT_FRAME_MS = 5 * 60 * 1000L
@@ -37,15 +34,16 @@ internal object Libre2Expiry {
     fun notices(sensors: List<Libre2Sensor>, lastFrames: Map<String, Long>, now: Long): Notices {
         val ends = sensors.mapNotNull { sensor -> endMillis(sensor)?.let { sensor.serial to it } }
 
-        fun othersSend(serial: String): Boolean = otherSensorSends(sensors, lastFrames, serial, now)
+        fun replaced(serial: String, end: Long): Boolean =
+            otherSensorSends(sensors, lastFrames, serial, now) || ends.any { (other, otherEnd) -> other != serial && otherEnd > end && now < otherEnd }
 
         val expiring = ends
-            .filter { (serial, end) -> now >= end - WARN_BEFORE_MS && now < end && !othersSend(serial) }
+            .filter { (serial, end) -> now >= end - WARN_BEFORE_MS && now < end && !replaced(serial, end) }
             .minByOrNull { it.second }
         val expired = ends
-            .filter { (serial, end) -> now >= end && now < end + EXPIRED_NOTICE_MS && !othersSend(serial) }
+            .filter { (serial, end) -> now >= end && !replaced(serial, end) }
             .maxByOrNull { it.second }
-        return Notices(expiring?.let { Expiring(it.first, it.second) }, expired?.first)
+        return Notices(expiring?.let { Expiring(it.first, it.second) }, expired?.let { Expiring(it.first, it.second) })
     }
 
     /** True when a linked sensor other than [serial], not ended, sent a value in the last [RECENT_FRAME_MS]. */
@@ -60,7 +58,7 @@ internal object Libre2Expiry {
      * second, at most [MAX_WAIT_MS], so a change of the phone clock is seen.
      */
     fun nextCheckIn(sensors: List<Libre2Sensor>, lastFrames: Map<String, Long>, now: Long): Long {
-        val times = sensors.mapNotNull(::endMillis).flatMap { listOf(it - WARN_BEFORE_MS, it, it + EXPIRED_NOTICE_MS) } +
+        val times = sensors.mapNotNull(::endMillis).flatMap { listOf(it - WARN_BEFORE_MS, it) } +
             lastFrames.values.filter { it > 0 }.map { it + RECENT_FRAME_MS }
         val next = times.filter { it > now }.minOrNull() ?: return MAX_WAIT_MS
         return (next - now).coerceIn(1000L, MAX_WAIT_MS)
