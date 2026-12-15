@@ -8,6 +8,15 @@ import kotlin.math.abs
 data class Libre2Reading(val timestamp: Long, val mgdl: Int, val trend: TrendArrow)
 
 /**
+ * The readings of one result: the history points, oldest first, and the current value. [current] is null when the
+ * result has no current value. A history point never takes its place.
+ */
+data class Libre2ReadingSet(val history: List<Libre2Reading>, val current: Libre2Reading?) {
+
+    val all: List<Libre2Reading> get() = history + listOfNotNull(current)
+}
+
+/**
  * Turns a native result into readings with real times. Pure Kotlin, so it can be unit tested
  * without the native library.
  */
@@ -70,23 +79,25 @@ object Libre2Readings {
      * not fit the phone clock, the current reading is put at [nowMillis] and history is counted back
      * from it.
      */
-    fun from(result: Libre2Result, nowMillis: Long, withHistory: Boolean): List<Libre2Reading> {
-        if (result.status != 0) return emptyList()
+    fun from(result: Libre2Result, nowMillis: Long, withHistory: Boolean): Libre2ReadingSet {
+        if (result.status != 0) return Libre2ReadingSet(emptyList(), null)
         val fromStart = result.start > 0 && abs(startMillis(result.start) + result.minute * 60_000L - nowMillis) <= MAX_CLOCK_DIFF
         fun timeOf(minute: Int): Long =
             if (fromStart) startMillis(result.start) + minute * 60_000L
             else nowMillis - (result.minute - minute) * 60_000L
 
-        val readings = mutableListOf<Libre2Reading>()
-        if (withHistory) {
-            result.history
-                .filter { it.isValid && it.minute < result.minute }
-                .sortedBy { it.minute }
-                .filter { inRange(it.glucose) }
-                .forEach { readings += Libre2Reading(timeOf(it.minute), it.glucose, TrendArrow.NONE) }
-        }
-        if (result.hasGlucose && inRange(result.glucose)) readings += Libre2Reading(timeOf(result.minute), result.glucose, trend(result.trend))
-        return readings.filter { it.timestamp <= nowMillis + MAX_FUTURE_MS }.distinctBy { it.timestamp }
+        fun notAhead(reading: Libre2Reading) = reading.timestamp <= nowMillis + MAX_FUTURE_MS
+        // A current value whose time is too far ahead is dropped. The newest history point must not take its place:
+        // it is older, and it has no trend.
+        val current = Libre2Reading(timeOf(result.minute), result.glucose, trend(result.trend))
+            .takeIf { result.hasGlucose && inRange(result.glucose) && notAhead(it) }
+        val history = if (!withHistory) emptyList() else result.history
+            .filter { it.isValid && it.minute < result.minute && inRange(it.glucose) }
+            .sortedBy { it.minute }
+            .map { Libre2Reading(timeOf(it.minute), it.glucose, TrendArrow.NONE) }
+            .filter { notAhead(it) }
+            .distinctBy { it.timestamp }
+        return Libre2ReadingSet(history, current)
     }
 
     /** True for a value in the sensor's range. A value out of it is not a reading (B2). */

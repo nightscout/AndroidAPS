@@ -58,15 +58,21 @@ int LegacyProtocol::remember_key(KeyEntry entry) {
     auto free_entry = std::find_if(keys_.begin(), keys_.end(),
                                    [](const auto &key) { return key.handle == 0; });
     if (free_entry == keys_.end()) {
-        // Abbott evicts the highest handle when all ten entries are occupied.
-        free_entry = std::max_element(keys_.begin(), keys_.end(),
-                [](const auto &a, const auto &b) { return a.handle < b.handle; });
+        // All entries are used. Drop a cached sensor key that no open session uses: it is made again when needed.
+        // A key of an open session must stay, or that session would fail. The first entry is reserved.
+        free_entry = std::find_if(keys_.begin() + 1, keys_.end(), [this](const auto &key) {
+            return key.sensor_key && std::none_of(sessions_.begin(), sessions_.end(), [&key](const auto &session) {
+                return session.sensor_key_handle == key.handle || session.data_key_handle == key.handle;
+            });
+        });
+        if (free_entry == keys_.end()) return 0;
         free_entry->handle = 0;
+        free_entry->identity.clear();
     }
-    if (!find_key(last_key_)) {
-        entry.handle = last_key_;
-        *free_entry = std::move(entry);
-    }
+    // A handle that is still used after the numbers wrapped is skipped, so a handle never names two keys.
+    while (find_key(last_key_)) last_key_ = next_handle(last_key_);
+    entry.handle = last_key_;
+    *free_entry = std::move(entry);
     return last_key_;
 }
 
@@ -96,6 +102,7 @@ int LegacyProtocol::open_session(int requested_root, View uid) {
         derived.identity.assign(identity);
         derived.sensor_key = true;
         sensor_key_handle = remember_key(std::move(derived));
+        if (!sensor_key_handle) return L2G2_AUTHENTICATION_FAILED;
     }
 
     last_session_ = next_handle(last_session_);
@@ -120,7 +127,11 @@ int LegacyProtocol::accept_authentication(int handle, View parameters, View resp
             session ? session->root_slot : 0, parameters[0], response.data(), response.size(),
             derived.key.data());
     if (status != L2G2_OK) return status;
+    if (!session) return L2G2_AUTHENTICATION_FAILED;
+    // A second authentication of the same session replaces its data key: the old one must not stay in the table.
+    forget_key(session->data_key_handle);
     session->data_key_handle = remember_key(std::move(derived));
+    if (!session->data_key_handle) return L2G2_AUTHENTICATION_FAILED;
     l2g2_make_data_nonce(&session->exchange, parameters[0], session->data_nonce.data());
     return L2G2_OK;
 }

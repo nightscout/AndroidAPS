@@ -49,6 +49,8 @@ jbyteArray to_java(JNIEnv *env, const std::uint8_t *data, std::size_t size) {
 template<std::size_t N>
 jbyteArray to_java(JNIEnv *env, const std::array<std::uint8_t, N> &a) { return to_java(env, a.data(), N); }
 
+// The state holds no UID, so this does not check that the state belongs to the sensor. Kotlin makes sure of that:
+// Libre2SensorStore keeps one state file per sensor, named by its UID, and only loads that file for that sensor.
 bool compatible_state(View state, unsigned nominal_wear) {
     if (state.size() != ar::state_size || !ar::valid_state(state)) return false;
     const auto *config = state.data() + ar::state_header_size;
@@ -185,13 +187,6 @@ JNIEXPORT jboolean JNICALL FUNC(needsActivation)(JNIEnv *env, jobject, jbyteArra
     if (!read_array(env, plainFram, plain) || plain[4] != 1) return JNI_FALSE;
     const auto decoded = ar::decode_nfc_payload(plain);
     return decoded.checksums_valid && decoded.pointers_valid && decoded.fram_age == 0;
-}
-
-/** Sensor age in minutes from a plain FRAM. */
-JNIEXPORT jint JNICALL FUNC(framAge)(JNIEnv *env, jobject, jbyteArray plainFram) {
-    ar::Fram plain{};
-    if (!read_array(env, plainFram, plain)) return -1;
-    return ar::decode_nfc_payload(plain).fram_age;
 }
 
 /**

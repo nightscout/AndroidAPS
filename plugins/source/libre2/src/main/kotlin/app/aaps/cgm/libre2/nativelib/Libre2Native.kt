@@ -43,9 +43,6 @@ object Libre2Native {
 
     external fun needsActivation(plainFram: ByteArray): Boolean
 
-    /** Sensor age in minutes, or -1. */
-    external fun framAge(plainFram: ByteArray): Int
-
     /** See [Libre2Result] for the returned layout. */
     external fun processScan(info: ByteArray, plainFram: ByteArray, state: ByteArray?, now: Int, knownStart: Int): ByteArray?
 

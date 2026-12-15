@@ -35,6 +35,19 @@ class Libre2SensorStoreTest {
     }
 
     @Test
+    fun linksSurviveSaveAndLoad() {
+        assertThat(store().loadLinks()).isEqualTo(Libre2Links())
+        val links = Libre2Links(
+            storing = "0M0001",
+            lastGood = mapOf("0M0001" to 1_000L, "0M0002" to 2_000L),
+            lastFrame = mapOf("0M0001" to 3_000L),
+            removedStarts = mapOf("0M0003" to 500_000_000L)
+        )
+        store().saveLinks(links)
+        assertThat(store().loadLinks()).isEqualTo(links)
+    }
+
+    @Test
     fun savingTheSameSensorAgainUpdatesItWithoutAddingADuplicate() {
         val sensor = Libre2Sensor(
             uid = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8),

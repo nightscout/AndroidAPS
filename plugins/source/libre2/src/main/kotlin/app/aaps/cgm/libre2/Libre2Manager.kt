@@ -157,6 +157,9 @@ class Libre2Manager(
     /** The phone time of the last Bluetooth frame of each sensor, kept over a restart for the alerts. Under [mutex]. */
     private val lastFrames by lazy { kept.lastFrame.toMutableMap() }
 
+    /** The start of each removed sensor, see [Libre2Links.removedStarts]. Under [mutex]. */
+    private val removedStarts by lazy { LinkedHashMap(kept.removedStarts) }
+
     private val _statuses = MutableStateFlow<Map<String, Libre2SensorStatus>>(emptyMap())
     val statuses: StateFlow<Map<String, Libre2SensorStatus>> = _statuses.asStateFlow()
 
@@ -353,17 +356,23 @@ class Libre2Manager(
     fun removeSensor(serial: String) {
         scope.launch {
             mutex.withLock {
-                synchronized(sensorLock) {
-                    val sensor = _sensors.value.find { it.serial == serial } ?: return@synchronized
+                val removedSensor = synchronized(sensorLock) {
+                    val sensor = _sensors.value.find { it.serial == serial } ?: return@synchronized null
                     Libre2Log.i("$SESSION: [${maskSerial(serial)}] sensor removed by the user")
                     store.remove(sensor)
                     _sensors.value = _sensors.value.filterNot { it.sameSensor(sensor.uid) }
+                    sensor
                 }
                 closeLink(serial)
                 signalChecks -= serial
                 filters -= serial
                 storing.forget(serial)
                 lastFrames -= serial
+                removedSensor?.start?.takeIf { it > 0 }?.let { start ->
+                    removedStarts -= serial
+                    removedStarts[serial] = start
+                    while (removedStarts.size > MAX_REMOVED_STARTS) removedStarts.remove(removedStarts.keys.first())
+                }
                 saveLinks()
                 _statuses.update { it - serial }
             }
@@ -433,7 +442,8 @@ class Libre2Manager(
             info = scan.info,
             generation = scan.generation,
             serial = scan.serial,
-            start = old?.start ?: 0,
+            // A sensor scanned again after the user removed it keeps its start: see Libre2Links.removedStarts.
+            start = old?.start ?: removedStarts[scan.serial] ?: 0,
             warmupMinutes = scan.warmupMinutes,
             wearMinutes = scan.wearMinutes,
             address = streaming?.address ?: old?.address,
@@ -463,16 +473,14 @@ class Libre2Manager(
         result?.let { updateReadingError(updated, it, fromScan = true, now) }
         if (result?.hasGlucose == true) storing.onGoodValue(updated.serial, now)
 
-        val readings = result?.let { Libre2Readings.from(it, now, withHistory = true) } ?: emptyList()
+        val readings = result?.let { Libre2Readings.from(it, now, withHistory = true) } ?: Libre2ReadingSet(emptyList(), null)
         if (streaming != null) closeLink(updated.serial)
         if (active) startBle()
 
         val insertionTime = Libre2Readings.insertionMillis(updated.start, now)
-        val current = readings.lastOrNull()?.takeIf { result?.hasGlucose == true }
-        val history = if (current != null) readings.dropLast(1) else readings
-        val saved = storeReadings(updated, history, current, insertionTime)
+        val saved = storeReadings(updated, readings.history, readings.current, insertionTime)
         result?.let { logResult(updated, it, "scan") }
-        Libre2Log.i("$BG: [${maskSerial(updated.serial)}] scan readings=${readings.size} history=${history.size} stored=$saved")
+        Libre2Log.i("$BG: [${maskSerial(updated.serial)}] scan readings=${readings.all.size} history=${readings.history.size} stored=$saved")
 
         return Libre2ScanOutcome.Success(updated.serial, scan.activated, streaming != null, saved)
     }
@@ -548,8 +556,7 @@ class Libre2Manager(
                 // filter decides what is stored. The history of the frame fills a gap after the link was
                 // lost (acceptance D5). Values that are stored already are skipped.
                 val readings = Libre2Readings.from(result, now, withHistory = true)
-                val newest = readings.lastOrNull()?.takeIf { result.hasGlucose }
-                storeReadings(next, if (newest != null) readings.dropLast(1) else readings, newest, null)
+                storeReadings(next, readings.history, readings.current, null)
                 saveLinks()
             }
         }
@@ -558,7 +565,7 @@ class Libre2Manager(
     /** Call under [mutex]. Keeps [storing] and [lastFrames] for the next app start. A failed write is only logged. */
     private fun saveLinks() {
         try {
-            store.saveLinks(Libre2Links(storing.serial, storing.lastGoodValues, lastFrames.toMap()))
+            store.saveLinks(Libre2Links(storing.serial, storing.lastGoodValues, lastFrames.toMap(), removedStarts.toMap()))
         } catch (e: Exception) {
             Libre2Log.e("$ERROR: saving the link state failed: ${e.message}", e)
         }
@@ -699,6 +706,9 @@ class Libre2Manager(
     }
 
     companion object {
+
+        /** How many starts of removed sensors are kept. */
+        private const val MAX_REMOVED_STARTS = 10
 
         /** Longest single wait of the wear-end watch. */
         private const val END_RECHECK_MS = 60 * 60 * 1000L

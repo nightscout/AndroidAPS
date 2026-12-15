@@ -44,7 +44,6 @@ enum class Libre2BgLevel { NONE, LOW, IN_RANGE, HIGH }
 data class Libre2UiState(
     val hasSensor: Boolean = false,
     val serial: String = "",
-    val generation: Int = 0,
     /** Full wear time read from the sensor. Libre 2 Plus lasts 15 days, Libre 2 lasts 14. */
     val wearMinutes: Int = 0,
     val phase: Libre2Phase = Libre2Phase.NONE,
@@ -133,7 +132,6 @@ class Libre2ViewModel(
         return Libre2UiState(
             hasSensor = true,
             serial = sensor.serial,
-            generation = sensor.generation,
             wearMinutes = sensor.wearMinutes,
             phase = phase,
             streamingEnabled = sensor.streamingEnabled,

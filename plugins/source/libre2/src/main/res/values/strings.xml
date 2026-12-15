@@ -40,6 +40,7 @@
     <string name="libre2_header_no_value">No recent value</string>
     <string name="libre2_minutes_ago" comment="%1$d=number of minutes. Example: 3 min ago">%1$d min ago</string>
     <string name="libre2_now">Now</string>
+    <string name="libre2_value_with_trend" comment="%1$s=glucose value with unit, %2$s=trend arrow. Example: 120 mg/dL →">%1$s %2$s</string>
 
     <string name="libre2_phase_not_started">Not started</string>
     <string name="libre2_phase_warmup">Warming up</string>
@@ -53,7 +54,6 @@
     <string name="libre2_section_connection">Connection</string>
     <string name="libre2_serial">Serial number</string>
     <string name="libre2_type">Type</string>
-    <string name="libre2_type_libre1">Libre 1</string>
     <string name="libre2_type_libre2">Libre 2</string>
     <string name="libre2_type_libre2plus">Libre 2 Plus</string>
     <string name="libre2_status">Status</string>

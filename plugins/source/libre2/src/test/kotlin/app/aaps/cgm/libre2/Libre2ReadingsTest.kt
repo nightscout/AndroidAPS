@@ -95,7 +95,7 @@ class Libre2ReadingsTest {
             HistoryPoint(80, 0, 0),   // no value
             HistoryPoint(100, 0, 120) // same minute as current
         )
-        val readings = Libre2Readings.from(result(history = history), now, withHistory = true)
+        val readings = Libre2Readings.from(result(history = history), now, withHistory = true).all
 
         assertThat(readings).containsExactly(
             Libre2Reading(startMs + 85 * 60_000L, 100, TrendArrow.NONE),
@@ -106,15 +106,15 @@ class Libre2ReadingsTest {
 
     @Test
     fun sameReadingGetsSameTimeOnEveryScan() {
-        val first = Libre2Readings.from(result(), startMs + 100 * 60_000L, withHistory = false)
-        val second = Libre2Readings.from(result(), startMs + 100 * 60_000L + 50_000L, withHistory = false)
+        val first = Libre2Readings.from(result(), startMs + 100 * 60_000L, withHistory = false).all
+        val second = Libre2Readings.from(result(), startMs + 100 * 60_000L + 50_000L, withHistory = false).all
         assertThat(first.single().timestamp).isEqualTo(second.single().timestamp)
     }
 
     @Test
     fun usesPhoneClockWhenSensorTimeDoesNotFit() {
         val now = startMs + 100 * 60_000L + 24 * 3600_000L
-        val readings = Libre2Readings.from(result(history = listOf(HistoryPoint(85, 0, 100))), now, withHistory = true)
+        val readings = Libre2Readings.from(result(history = listOf(HistoryPoint(85, 0, 100))), now, withHistory = true).all
 
         assertThat(readings.map { it.timestamp }).containsExactly(now - 15 * 60_000L, now).inOrder()
     }
@@ -122,33 +122,42 @@ class Libre2ReadingsTest {
     @Test
     fun historyIsSkippedWhenNotWanted() {
         val now = startMs + 100 * 60_000L
-        val readings = Libre2Readings.from(result(history = listOf(HistoryPoint(85, 0, 100))), now, withHistory = false)
+        val readings = Libre2Readings.from(result(history = listOf(HistoryPoint(85, 0, 100))), now, withHistory = false).all
         assertThat(readings).hasSize(1)
     }
 
     @Test
     fun noReadingsWhenStatusOrQualityIsBad() {
         val now = startMs + 100 * 60_000L
-        assertThat(Libre2Readings.from(result(status = 1), now, withHistory = true)).isEmpty()
-        assertThat(Libre2Readings.from(result(quality = 4), now, withHistory = true)).isEmpty()
-        assertThat(Libre2Readings.from(result(glucose = 0), now, withHistory = true)).isEmpty()
+        assertThat(Libre2Readings.from(result(status = 1), now, withHistory = true).all).isEmpty()
+        assertThat(Libre2Readings.from(result(quality = 4), now, withHistory = true).all).isEmpty()
+        assertThat(Libre2Readings.from(result(glucose = 0), now, withHistory = true).all).isEmpty()
+    }
+
+    @Test
+    fun aHistoryPointNeverTakesThePlaceOfACurrentValueThatIsAhead() {
+        // The sensor time is 5 minutes ahead of the phone: more than MAX_FUTURE_MS, less than MAX_CLOCK_DIFF.
+        val now = startMs + 100 * 60_000L - 5 * 60_000L
+        val set = Libre2Readings.from(result(history = listOf(HistoryPoint(90, 0, 110))), now, withHistory = true)
+        assertThat(set.current).isNull()
+        assertThat(set.history.map { it.mgdl }).containsExactly(110)
     }
 
     @Test
     fun valuesOutOfTheSensorRangeAreNotReadings() {
         val now = startMs + 100 * 60_000L
         // The native code gives 39 for "under 40" and 501 for "over 500". Neither is a real value (B2).
-        assertThat(Libre2Readings.from(result(glucose = 39), now, false)).isEmpty()
-        assertThat(Libre2Readings.from(result(glucose = 501), now, false)).isEmpty()
-        assertThat(Libre2Readings.from(result(glucose = 40), now, false).single().mgdl).isEqualTo(40)
-        assertThat(Libre2Readings.from(result(glucose = 500), now, false).single().mgdl).isEqualTo(500)
+        assertThat(Libre2Readings.from(result(glucose = 39), now, false).all).isEmpty()
+        assertThat(Libre2Readings.from(result(glucose = 501), now, false).all).isEmpty()
+        assertThat(Libre2Readings.from(result(glucose = 40), now, false).all.single().mgdl).isEqualTo(40)
+        assertThat(Libre2Readings.from(result(glucose = 500), now, false).all.single().mgdl).isEqualTo(500)
     }
 
     @Test
     fun historyPointsOutOfTheSensorRangeAreNotReadings() {
         val now = startMs + 100 * 60_000L
         val history = listOf(HistoryPoint(70, 0, 39), HistoryPoint(80, 0, 501), HistoryPoint(90, 0, 120))
-        val readings = Libre2Readings.from(result(history = history), now, withHistory = true)
+        val readings = Libre2Readings.from(result(history = history), now, withHistory = true).all
         assertThat(readings.map { it.mgdl }).containsExactly(120, 120).inOrder()
     }
 }

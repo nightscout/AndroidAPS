@@ -2,6 +2,7 @@ package app.aaps.cgm.libre2
 
 import android.Manifest
 import android.annotation.SuppressLint
+import app.aaps.cgm.libre2.alerts.Libre2AlertRules
 import app.aaps.cgm.libre2.compose.Libre2ComposeContent
 import app.aaps.cgm.libre2.keys.Libre2IntKey
 import app.aaps.core.data.plugin.PluginType
@@ -72,7 +73,7 @@ class Libre2SourcePlugin(
 
     override fun hasSensorError(): Boolean = manager.sensors.value.let { sensors ->
         val statuses = manager.statuses.value
-        sensors.isNotEmpty() && sensors.all { it.sensorState == SENSOR_FAILURE || it.errorSince > 0 || statuses[it.serial]?.readingError == true }
+        sensors.isNotEmpty() && sensors.all { it.sensorState == Libre2AlertRules.SENSOR_FAILURE || it.errorSince > 0 || statuses[it.serial]?.readingError == true }
     }
 
     /**
@@ -99,9 +100,4 @@ class Libre2SourcePlugin(
         ),
         icon = pluginDescription.icon
     )
-
-    private companion object {
-
-        const val SENSOR_FAILURE = 6
-    }
 }
