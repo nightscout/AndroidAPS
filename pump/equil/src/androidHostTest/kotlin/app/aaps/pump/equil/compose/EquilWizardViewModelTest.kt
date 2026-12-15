@@ -12,8 +12,11 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpInsulin
+import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
+import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -22,6 +25,7 @@ import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
@@ -32,7 +36,10 @@ import app.aaps.pump.equil.emulator.EquilPumpState
 import app.aaps.pump.equil.emulator.HistoryEvent
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdInsulinChange
+import app.aaps.pump.equil.manager.command.CmdDevicesOldGet
 import app.aaps.pump.equil.manager.command.CmdStepSet
+import app.aaps.pump.equil.manager.command.CmdPair
+import app.aaps.pump.equil.manager.command.CmdSettingSet
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,6 +55,7 @@ import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -263,6 +271,54 @@ internal class EquilWizardViewModelTest {
         assertThat(sut.errorMessage.value).isEqualTo("not supported")
         assertThat(sut.autoFilling.value).isFalse()
         verifyNoInteractions(commandQueue)
+    }
+
+    /**
+     * The pairing stores the address of the pump before it sends the settings, not after.
+     *
+     * CmdSettingSet does not carry an address of its own: the driver reads it from the state to open the link. On
+     * Android the link of the pair step before it was still open, so the empty address was never used. On iOS the
+     * command queue closes the link at once, this command had to connect again, found no address, connected to
+     * nothing and failed after the full connect timeout (a real pump on a real iPhone, 2026-12-13).
+     */
+    @Test
+    fun `the pairing stores the address before it sends the settings`() {
+        val events = mutableListOf<String>()
+        doAnswer { events += "address=${it.getArgument<String>(0)}"; Unit }.whenever(equilManager).setAddress(any())
+        doAnswer { events += "serial=${it.getArgument<String>(0)}"; Unit }.whenever(equilManager).setSerialNumber(any())
+        whenever(hardLimits.maxBasal()).thenReturn(10.0)
+        whenever(constraintsChecker.getMaxBolusAllowed()).thenReturn(ConstraintObject(3.0, aapsLogger))
+        whenever(ch.toPump(any<Double>())).thenAnswer { PumpInsulin(it.getArgument<Double>(0)) }
+        whenever(ch.toPumpRate(any())).thenAnswer { PumpRate(it.getArgument<Double>(0)) }
+        runBlocking {
+            whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "A12345"))
+            whenever(commandQueue.customCommand(any())).thenAnswer { invocation ->
+                when (val cmd = invocation.arguments[0]) {
+                    // The pump answers with firmware 5.4, which AAPS supports for a serial that starts with "A".
+                    is CmdDevicesOldGet -> {
+                        events += "version"
+                        cmd.decodeConfirmData(ByteArray(20).also { it[18] = 5; it[19] = 4 })
+                    }
+
+                    is CmdPair          -> events += "pair"
+                    is CmdSettingSet    -> events += "settings"
+                }
+                mock<PumpEnactResult> {
+                    on { success } doReturn true
+                    on { enacted } doReturn true
+                }
+            }
+        }
+
+        sut.onDeviceSelected(ScannedDevice(name = "Equil - A12345", address = "AA:BB:CC:DD:EE:FF", rssi = -50))
+        sut.startPairing("1234")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(events).containsExactly(
+            "address=", "serial=", "version", "pair", "address=AA:BB:CC:DD:EE:FF", "serial=Equil - A12345", "settings"
+        ).inOrder()
+        assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.FILL)
+        assertThat(sut.scanError.value).isNull()
     }
 
     /** The fill commands the queue got, in order: "rewind", "step" or "read". */

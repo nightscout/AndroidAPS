@@ -224,14 +224,23 @@ Known exceptions in drivers that are in the tree now:
 - **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
-  2026-12-13, and iOS registers it (`EquilIosRegistration`), but it has not run with a real pump on an iPhone. Its
-  pairing wizard ran on a real iPhone without a pump (2026-12-13): the screens and their animations show. On the
+  2026-12-13, and iOS registers it (`EquilIosRegistration`). **The pairing with a real Equil on an iPhone passed on
+  2026-12-14.** The status read of R1 and the other real-pump tests (R2-R15) have no result on an iPhone yet. Before
+  that, the pairing failed twice on the iPhone (firmware 5.4, 2026-12-13), at the step after the pairing itself: the
+  wizard stored the pump address only after that step had succeeded, so the step had no address to connect to. On
+  Android the same order works, because the command queue holds the link of the step before for 5 s and the step
+  needs no address; on iOS that wait is 0. The wizard now stores the address before the step
+  (`EquilWizardViewModel.pumpSettings`, with `EquilWizardViewModelTest`), and a command with no address fails at once
+  with a log line in place of a silent timeout (`EquilBLE.writeCmd`). On the
   iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs its 24 shared test
   classes, 236 tests: in the protocol the packet codec, the CRC, the AES and crypto golden tests, the answers and the
   command model; in the driver the alert kinds, the advertisement, the pump events, the uncertain bolus and extended
   bolus, the wizard flow, the bolus profile, the basal schedule, the state enums and the keys; in the emulator its
   Bluetooth peripheral. The others use Mockito, a JVM reference (Gson, `BigDecimal`, the old code in the parity tests)
-  or the emulator with real waits, and run on the JVM only.
+  or the emulator with real waits, and run on the JVM only. One of these is `EquilWizardViewModelTest`: the wizard's
+  view model takes 17 dependencies, about 520 members, and a fake of each was not worth it (decided 2026-12-13). So
+  the wizard's logic is shared code with no test on iOS. That includes the fill, which after a failed step moves the
+  pin back and counts again from 0. On Android this fill was tested on a real Equil (2026-12-13).
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
