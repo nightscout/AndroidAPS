@@ -19,6 +19,8 @@ import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.source.readsSensorItself
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
@@ -102,6 +104,8 @@ class RunningConfigurationImpl(
             put("usedAutosensOnMainPhone", constraintsChecker.isAutosensModeEnabled().value())
             // A client has the urgent low alarm only when this is true. A switch of the BG source sends the cold doc again.
             put("readsSensorItself", activePlugin.readsSensorItself())
+            // A client offers Calibration from it. Without a BG source a calibration goes to AAPS, as on this phone.
+            put("calibrationMode", (activePlugin.activeBgSourceOrNull()?.calibrationMode ?: CalibrationMode.AAPS).name)
             put("version", config.VERSION_NAME)
         }
     }
@@ -252,6 +256,8 @@ class RunningConfigurationImpl(
         configuration.usedAutosensOnMainPhone?.let { preferences.put(BooleanNonKey.AutosensUsedOnMainPhone, it) }
         // Nothing in the doc is false, and not "keep the last one": a master that does not send it has no CGM driver
         preferences.put(BooleanNonKey.MasterReadsSensor, configuration.readsSensorItself == true)
+        // Empty from an older master: the client then offers Calibration only with the calibration plugin, as before
+        preferences.put(StringNonKey.MasterCalibrationMode, configuration.calibrationMode.orEmpty())
     }
 
     // called in NSClient mode only — apply the hot doc (the active scene and the "time to eat" timer).

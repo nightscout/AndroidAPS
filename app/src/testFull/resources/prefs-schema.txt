@@ -297,6 +297,7 @@ low_temptarget_lowers_sensitivity|BooleanKey|true
 lower_ISFrange_weight|DoubleKey|true
 maintenance_logs_amount|IntKey|true
 maintenance_logs_email|StringKey|true
+master_calibration_mode|StringNonKey|false
 master_password|StringKey|true
 master_reads_sensor|BooleanNonKey|false
 medtronic_first_pump_use|MedtronicLongNonKey|true

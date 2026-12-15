@@ -61,6 +61,12 @@ enum class StringNonKey(
      * so the timer survives a restart, published on the hot channel so clients show it, never exported.
      */
     EatReminder(key = "eat_reminder", defaultValue = "", exportable = false),
+    /**
+     * On a client: how the master's BG source takes calibrations, the name of a `CalibrationMode`, or empty from an
+     * older master. Sent by the master in the cold running configuration, so the client offers Calibration when the
+     * master would take it. Never exported: it belongs to the master.
+     */
+    MasterCalibrationMode(key = "master_calibration_mode", defaultValue = "", exportable = false),
 
     // Whole local profile list as one JSON document: {"lastChange": <ms>, "profiles": [ … ]}.
     // One key means one atomic apply and one last-writer-wins unit, which is what makes the profile

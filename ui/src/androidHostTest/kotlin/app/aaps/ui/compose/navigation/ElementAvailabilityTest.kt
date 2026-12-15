@@ -11,6 +11,8 @@ import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.keys.StringNonKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -24,7 +26,8 @@ import org.mockito.kotlin.whenever
  * button is rendered at all. The contract is:
  *  - CGM → when the active BG source is a CGM driver (its screen) or reads a vendor app (opens it); never on a client
  *  - CALIBRATION → by the source's calibration mode: SOURCE always, OWN_APP with a known app, PUMP never, AAPS only
- *    with a non-default calibration plugin. On a client only with a non-default calibration plugin.
+ *    with a non-default calibration plugin. On a client by the mode the master sends: SOURCE always, OWN_APP and PUMP
+ *    never, AAPS (or an older master that sends none) only with a non-default calibration plugin.
  *  - FILL → only when the pump can be refilled (not on patch pumps)
  *  - BATTERY_CHANGE → when the pump battery is replaceable OR battery change logging is enabled
  *  - everything else → always available
@@ -33,12 +36,20 @@ class ElementAvailabilityTest : TestBase() {
 
     @Mock lateinit var activePlugin: ActivePlugin
     @Mock lateinit var config: Config
+    @Mock lateinit var preferences: Preferences
 
     private lateinit var elementAvailability: ElementAvailability
 
     @BeforeEach
     fun setUp() {
-        elementAvailability = ElementAvailability(activePlugin, config)
+        // An older master, which does not send its calibration mode
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn("")
+        elementAvailability = ElementAvailability(activePlugin, config, preferences)
+    }
+
+    /** What the master sent: how its BG source takes calibrations. */
+    private fun masterMode(mode: CalibrationMode) {
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(mode.name)
     }
 
     /** The active BG source, with what the buttons look at. A Mockito mock does not run interface defaults. */
@@ -149,7 +160,7 @@ class ElementAvailabilityTest : TestBase() {
         assertThat(elementAvailability.isAvailable(ElementType.CGM)).isFalse()
     }
 
-    /** A client calibrates only through the calibration plugin it syncs from the master. */
+    /** With an older master, a client calibrates only through the calibration plugin it syncs from the master. */
     @Test
     fun calibration_isAvailable_onAClient_withTheCalibrationPlugin() {
         whenever(config.AAPSCLIENT).thenReturn(true)
@@ -158,7 +169,7 @@ class ElementAvailabilityTest : TestBase() {
         assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isTrue()
     }
 
-    /** A source of its own on the client does not count: the client does not know how the master's CGM calibrates. */
+    /** A source of its own on the client does not count: an older master does not say how its CGM calibrates. */
     @Test
     fun calibration_isUnavailable_onAClient_withoutTheCalibrationPlugin() {
         whenever(config.AAPSCLIENT).thenReturn(true)
@@ -166,6 +177,56 @@ class ElementAvailabilityTest : TestBase() {
         source(CalibrationMode.SOURCE)
         whenever(activePlugin.activeCalibration).thenReturn(plugin)
         assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isFalse()
+    }
+
+    /** A master whose source takes calibrations itself (the Dexcom G7 driver) takes one from a client too. */
+    @Test
+    fun calibration_isAvailable_onAClient_whenTheMastersSourceTakesCalibrations() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        val plugin = realCalibrationPlugin(defaultPlugin = true)
+        whenever(activePlugin.activeCalibration).thenReturn(plugin)
+        masterMode(CalibrationMode.SOURCE)
+        assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isTrue()
+    }
+
+    /** Calibrated in the vendor app or on the pump: the master takes none from AAPS, also not with the plugin. */
+    @Test
+    fun calibration_isUnavailable_onAClient_whenTheMasterTakesNoneFromAaps() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        val plugin = realCalibrationPlugin(defaultPlugin = false)
+        whenever(activePlugin.activeCalibration).thenReturn(plugin)
+        masterMode(CalibrationMode.OWN_APP)
+        assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isFalse()
+        masterMode(CalibrationMode.PUMP)
+        assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isFalse()
+    }
+
+    /** The master calibrates in AAPS: the calibration plugin it syncs decides, as with an older master. */
+    @Test
+    fun calibration_onAClient_followsTheCalibrationPlugin_whenTheMasterCalibratesInAaps() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        masterMode(CalibrationMode.AAPS)
+        val off = realCalibrationPlugin(defaultPlugin = true)
+        whenever(activePlugin.activeCalibration).thenReturn(off)
+        assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isFalse()
+        val on = realCalibrationPlugin(defaultPlugin = false)
+        whenever(activePlugin.activeCalibration).thenReturn(on)
+        assertThat(elementAvailability.isAvailable(ElementType.CALIBRATION)).isTrue()
+    }
+
+    // -------- isCalibrationByMasterSource() --------
+
+    /** Only on a client, and only when the master's source takes the calibration itself. */
+    @Test
+    fun isCalibrationByMasterSource_onlyOnAClientWithASourceThatCalibrates() {
+        masterMode(CalibrationMode.SOURCE)
+        assertThat(elementAvailability.isCalibrationByMasterSource()).isFalse()
+
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        assertThat(elementAvailability.isCalibrationByMasterSource()).isTrue()
+
+        masterMode(CalibrationMode.AAPS)
+        assertThat(elementAvailability.isCalibrationByMasterSource()).isFalse()
     }
 
     // -------- isCalibrationOverrideActive() --------
