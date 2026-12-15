@@ -40,9 +40,6 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
 
     val control: CgmEmulatorControl get() = cgm.control()
 
-    /** Whether this CGM takes a calibration, see [CgmUnderTest.takesCalibrations]. */
-    val takesCalibrations: Boolean get() = cgm.takesCalibrations
-
     private val plugin: PluginBase get() = testGraphs.pluginStore.plugins.first { it.javaClass.simpleName == cgm.pluginName }
 
     /** A skipped test never started the app, so there is no driver to stop. */
@@ -223,24 +220,19 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
         assertWithMessage("readings stored, each once").that(taken).containsNoDuplicates()
     }
 
-    /**
-     * AAPS has every reading the transmitter gave out in the last hours. Also those AAPS got no link for: the transmitter
-     * gives them again from its history. What a transmitter gives out is its emulator's `EmulatedCgmState.readings`:
-     * each reading for one that keeps them all (G7), the quarter hours and the last minutes for one that keeps less
-     * (Libre 2).
-     */
+    /** AAPS has every reading the transmitter took in the last hours that its history covers. Also those AAPS got no link for. */
     fun checkNoGap() {
-        val from = System.currentTimeMillis() - HISTORY.inWholeMilliseconds
-        fun newest(): Long = storedReadings().lastOrNull()?.timestamp ?: 0L
-        fun given(): List<EmulatedReading> = control.state().readings.filter { it.atMs in from..newest() }
         fun missing(): List<EmulatedReading> {
             val stored = storedReadings()
-            return given().filter { given -> stored.none { matches(it, given) } }
+            val newest = stored.lastOrNull()?.timestamp ?: 0L
+            val from = System.currentTimeMillis() - HISTORY.inWholeMilliseconds
+            return control.state().readings.filter { given -> given.atMs in from..newest && stored.none { matches(it, given) } }
         }
+        val enough = cgm.readingsIn(HISTORY)
         // Right after a pairing the history is still coming, and what came so far has no gap.
-        awaitValue(STEP_TIMEOUT) { (missing().isEmpty() && given().size >= MIN_GIVEN).takeIf { it } }
+        awaitValue(STEP_TIMEOUT) { (missing().isEmpty() && storedReadings().size >= enough).takeIf { it } }
         assertWithMessage("readings of the transmitter that AAPS does not have").that(missing()).isEmpty()
-        assertWithMessage("readings of the last hours in AAPS").that(given().size).isAtLeast(MIN_GIVEN)
+        assertWithMessage("readings of the last hours in AAPS").that(storedReadings().size).isAtLeast(enough)
     }
 
     /** AAPS has no reading and no sensor change: nothing was started yet. */
@@ -306,9 +298,6 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
 
         /** Any other source. This one does nothing without a Nightscout server. */
         const val OTHER_SOURCE = "NSClientSourcePlugin"
-
-        /** The history of every transmitter so far has more than this in the last [HISTORY] (Libre 2: 10 quarter hours). */
-        const val MIN_GIVEN = 8
 
         /** Time enough for the pairing to end, and no more: the test waits for it. */
         val NEXT_READING_IN = 0.5.minutes

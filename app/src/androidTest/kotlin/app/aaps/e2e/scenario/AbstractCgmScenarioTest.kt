@@ -47,10 +47,7 @@ abstract class AbstractCgmScenarioTest {
         scenario.tearDown()
     }
 
-    /**
-     * From an app without a sensor to readings that come by themselves, with a calibration if the CGM takes one. Nothing to
-     * alarm about.
-     */
+    /** From an app without a sensor to readings that come by themselves, with a calibration. Nothing to alarm about. */
     @Test
     open fun fullRun() {
         scenario.bringUp()
@@ -62,13 +59,10 @@ abstract class AbstractCgmScenarioTest {
         scenario.checkNoGap()
         scenario.checkSensorChanges(1)
 
-        // A CGM calibrated in the factory takes none. AAPS keeps such a BG check, see CalibrationMode.
-        if (scenario.takesCalibrations) {
-            val calibration = first.value.toInt() + CALIBRATION_STEP
-            assertWithMessage("refusal of the calibration").that(scenario.calibrate(calibration)).isNull()
-            scenario.awaitNewReading()
-            scenario.checkCalibrations(listOf(calibration))
-        }
+        val calibration = first.value.toInt() + CALIBRATION_STEP
+        assertWithMessage("refusal of the calibration").that(scenario.calibrate(calibration)).isNull()
+        scenario.awaitNewReading()
+        scenario.checkCalibrations(listOf(calibration))
 
         scenario.checkReadings()
         scenario.checkSensorChanges(1)
@@ -258,13 +252,13 @@ abstract class AbstractCgmScenarioTest {
      */
     @Test
     @AppRestart
-    fun appKilledAndStartedAgain() {
+    open fun appKilledAndStartedAgain() {
         val part = AppScenario.killRestartPart()
         assumeTrue("Needs two runs with -e ${AppScenario.KILL_RESTART_ARGUMENT} 1 and 2", part != null)
         if (part == 1) {
             scenario.bringUp(restartable = true)
-            scenario.pair()
-            scenario.awaitNewReading()
+            // Run 1 ends before the first live reading. After it, run 2 would wait 4 minutes for a new one.
+            scenario.pair(nextReadingIn = BEFORE_THE_READING)
             scenario.checkNoGap()
             scenario.saveForKill()
         } else {

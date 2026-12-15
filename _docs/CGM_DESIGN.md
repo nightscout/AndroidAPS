@@ -39,7 +39,7 @@ A CGM driver also has, as a pump driver does:
 |---|---|
 | Its screen | `ComposablePluginContent`: the status in the pumps' layout (`PumpOverviewScreen`: banner, value rows, picture, buttons at the bottom), the pairing wizard and its other steps (Eversense: the placement guide) as routes of the same screen. No Activity of its own. |
 | Its registration | A binding container per platform that has the ports (Eversense: `EversenseAndroidRegistration`, `EversenseIosRegistration`). The desktop has none. |
-| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`). A driver without `BleCentral` has it behind its own ports (Libre 2: `emulate_libre2`). Section 7. |
+| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). A driver without `BleCentral` has it behind its own ports (Libre 2: `emulate_libre2`). Section 7. |
 
 ### What a source uses
 
@@ -208,6 +208,22 @@ See the `kmp-module-flip` skill.
 - Tests run the real driver against the emulator in virtual time, on every platform, and a first 365 registration
   runs against a fake vendor server.
 
+### What exists (Dexcom G7)
+
+- Emulated sensors behind the driver's own `G7Platform`, as the driver does not use `BleCentral` yet. Several run at the
+  same time, so the pre-soak can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
+- One unpaired sensor of each kind is always near. The pairing code is the last 4 digits of the name. `DX021001` (code
+  1001) is new and warms up for 27 minutes. `DX022001` (code 2001) has run for 3 days and gives readings at once. After a
+  pairing the next number comes: `DX021002`, `DX022002`. The code step of the start wizard has a button for each
+  unpaired one. It gives the code of its applicator as the camera would, with the serial number, so the wizard finds the
+  sensor by itself. The scenario tests start their sensors with it.
+- As a pre-soak, a new sensor settles for 12 hours. `DX022002` has been worn for 3 days, so it is ready after 6 readings
+  (about 30 minutes), and the overview then shows "Switch".
+- They have files of their own, so the real sensor's code and key stay as they are. They have made-up certificates, and
+  no watch link.
+- The readings are stored, used by the loop and uploaded as real ones. Use them only on a test phone with an emulated
+  or virtual pump.
+
 ### What exists (Libre 2)
 
 - An emulated sensor behind the driver's three ports (`Libre2SensorReader` for NFC, `Libre2LinkFactory` for
@@ -217,23 +233,24 @@ See the `kmp-module-flip` skill.
   its first scan and warms up for 60 minutes.
 - It has a store folder of its own (`libre2-emulated`), so a real sensor's state stays as it is. Its uid and address are
   made up.
+- `EmulatedLibre2Link` copies the link rules of `Libre2BleManager` (wait, unlock, pairing lost). The scenarios do not
+  run `Libre2BleManager` itself.
 - The readings are stored, used by the loop and uploaded as real ones. Use it only on a test phone with an emulated
   or virtual pump.
 
-### The scenario tests (built in December 2026, from the Dexcom G7 work)
+### The scenario tests (built in December 2026, with the Dexcom G7 as the first driver)
 
 - **`CgmEmulatorControl`** in `:core:interfaces`, as `PumpEmulatorControl` is for pumps. A hook the transmitter cannot
   do returns false, so a missing hook never looks like a passed test. There is no hook yet for a transmitter clock that
   is off: the first transmitter that sends times brings it.
 - **`AbstractCgmScenarioTest`** in the app's instrumented tests: the driver against its emulator, through the plugin
   and the database, checked on what AAPS stored. A pump scenario goes through the command queue; a CGM scenario goes
-  through the start screen's view model, `insertCgmSourceData`, the sensor change and the calibration of the dialog. It
-  runs on a temporary emulator, as the pump scenarios do. What differs between CGMs is in `CgmUnderTest`: also the
-  reading interval and whether the transmitter takes a calibration.
-- **Speed.** Readings come every 5 minutes (Libre 2: each minute). A JVM test runs in virtual time. An instrumented test
-  asks for the next reading with a hook, and does not make the clock faster: the transmitter clock is the phone clock.
-  A reading asked for too early is not stored, as a driver drops two that are close. So a scenario first sets the age of
-  the last reading: the next one then comes half a minute after the pairing.
+  through the start wizard's view model, `insertCgmSourceData`, the sensor change and the calibration of the dialog. It
+  runs on a temporary emulator, as the pump scenarios do. What differs between CGMs is in `CgmUnderTest`.
+- **Speed.** Readings come every 5 minutes. A JVM test runs in virtual time. An instrumented test asks for the next
+  reading with a hook, and does not make the clock faster: the transmitter clock is the phone clock. A reading asked
+  for too early is not stored, as a driver drops two that are close. So a scenario first sets the age of the last
+  reading: the next one then comes half a minute after the pairing.
 
 ## 8. Order of work
 

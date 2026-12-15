@@ -12,9 +12,12 @@ import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractCgmScenarioTest
+import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.CgmScenario
 import app.aaps.e2e.scenario.CgmUnderTest
+import app.aaps.testcategories.AppRestart
 import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +36,46 @@ import kotlin.time.Duration.Companion.minutes
 class Libre2ScenarioTest : AbstractCgmScenarioTest() {
 
     override fun cgmUnderTest(): CgmUnderTest = Libre2UnderTest()
+
+    /** As the shared run, without the calibration: a Libre 2 is calibrated in the factory and takes none (B8). */
+    @Test
+    override fun fullRun() {
+        scenario.bringUp()
+        scenario.checkNothingStored()
+
+        scenario.pair()
+        scenario.awaitNewReading()
+        // The sensor had readings before the phone knew it.
+        scenario.checkNoGap()
+        scenario.checkReadings()
+        scenario.checkSensorChanges(1)
+        scenario.checkNoAlert()
+    }
+
+    /**
+     * As the shared test, but run 1 waits for the first frame. A Libre 2 sends a value each minute, so the shared "end
+     * before the first live reading" leaves no time for that step. Run 2 waits at most a minute for the next frame.
+     */
+    @Test
+    @AppRestart
+    override fun appKilledAndStartedAgain() {
+        val part = AppScenario.killRestartPart()
+        assumeTrue("Needs two runs with -e ${AppScenario.KILL_RESTART_ARGUMENT} 1 and 2", part != null)
+        if (part == 1) {
+            scenario.bringUp(restartable = true)
+            scenario.pair()
+            scenario.awaitNewReading()
+            scenario.checkNoGap()
+            scenario.saveForKill()
+        } else {
+            scenario.resumeAfterKill()
+            scenario.awaitNewReadingOnRequest()
+            scenario.checkReadings()
+            scenario.checkSensorChanges(1)
+            scenario.checkNoAlert()
+            assertWithMessage("pairings after the restart").that(scenario.control.state().pairings).isEqualTo(0)
+        }
+    }
 
     /**
      * The phone is away for two minutes. No frame was sent for them, but the frames after it have them in their trend
@@ -113,7 +156,12 @@ private class Libre2UnderTest : CgmUnderTest {
     override val pluginName = "Libre2SourcePlugin"
     override val alertSource = Libre2AlertKind.SOURCE
     override val readingInterval: Duration = 1.minutes
-    override val takesCalibrations = false
+
+    /**
+     * A Libre 2 keeps the last 15 minutes and the quarter hours. AAPS gets every minute the sensor gave out, but there
+     * are not one per minute in the history. The last hours always have more than 8 quarter hours.
+     */
+    override fun readingsIn(history: Duration): Int = 8
 
     override fun control(): CgmEmulatorControl = emulator().control
 

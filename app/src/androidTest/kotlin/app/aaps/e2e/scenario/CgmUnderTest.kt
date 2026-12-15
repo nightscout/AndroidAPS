@@ -25,8 +25,11 @@ interface CgmUnderTest {
     /** How often the transmitter takes a reading. */
     val readingInterval: Duration get() = 5.minutes
 
-    /** Whether the transmitter takes a calibration. One calibrated in the factory (Libre 2) does not: AAPS keeps it. */
-    val takesCalibrations: Boolean get() = true
+    /**
+     * How many readings of the last [history] AAPS has at least, after a pairing: one per [readingInterval] for a
+     * transmitter that keeps every reading. One that keeps less in its history says so here.
+     */
+    fun readingsIn(history: Duration): Int = (history / readingInterval).toInt()
 
     /** The test hooks of the emulator in the graph now. After an app restart this is a new object for the same transmitter. */
     fun control(): CgmEmulatorControl
