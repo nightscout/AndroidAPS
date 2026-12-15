@@ -18,13 +18,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
+import app.aaps.core.ui.compose.pump.PumpPicture
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
+import app.aaps.plugins.dexcomg7.R
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 
 /**
@@ -34,7 +37,8 @@ import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
  * facts of the sensor that feeds the loop, and the buttons to start a sensor, try a failed one
  * again and read the driver log. Below the facts come the cards: a broken phone link with its
  * Repair button, direct to watch, calibration and end of life. The pre-soak sensor has a tab of its
- * own ([DexcomG7PresoakTab]); here it is one line, when it can take over.
+ * own ([DexcomG7PresoakTab]); here it is one line, when it can take over. Last comes the picture of the
+ * sensor, as the pumps show theirs: after the cards, so that they stay next to the facts.
  *
  * The idea follows the status screen of the G7 plugin tab in nightscout/AndroidAPS pull request
  * 5397 (Dexcom G7 direct, by t1dude, commit `bec1b16ba20`), written again on this driver. See the
@@ -83,6 +87,7 @@ fun DexcomG7StatusOverview(
                 view.calibration?.let { SensorCalibrationCard(it) }
                 if (view.endOfLifePrompt) EndOfLifeCard(onOpenStart = actions.onOpenPresoak)
                 promoteResult?.let { PromoteResult(it) }
+                PumpPicture(painterResource(R.drawable.ic_dexcom_g7_128))
             }
         },
     )
