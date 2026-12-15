@@ -4,6 +4,7 @@ import android.content.Context
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
+import app.aaps.plugins.dexcomg7.driver.identity.G7Gs1ApplicatorParser
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.shared.tests.SharedPreferencesMock
 import app.aaps.shared.tests.TestBase
@@ -46,6 +47,18 @@ class DexcomG7EmulatorHostTest : TestBase() {
         assertThat(host.bluetoothOn()).isTrue()
     }
 
+    /** In place of an applicator: the start wizard offers one of each kind. */
+    @Test
+    fun `one emulated sensor of each kind can be started, with the code of its applicator`() {
+        whenever(config.isEnabled(ExternalOptions.EMULATE_DEXCOM_G7)).thenReturn(true)
+
+        val sensors = host().emulatedSensors()
+
+        assertThat(sensors.map { it.isNew }).containsExactly(true, false).inOrder()
+        assertThat(sensors.map { it.name }).containsExactly("DX021001", "DX022001").inOrder()
+        assertThat(sensors.map { G7Gs1ApplicatorParser.parse(it.applicatorCode)?.pin }).containsExactly("1001", "2001").inOrder()
+    }
+
     @Test
     fun `without the option file the host uses the phone`() {
         val host = host()
@@ -55,5 +68,6 @@ class DexcomG7EmulatorHostTest : TestBase() {
         assertThat(host.pairingCertsStore().load()).isNull()
         assertThat(files.keys.filter { it.startsWith("emulated_") }).isEmpty()
         assertThat(host.watchTransport(rxBus)).isNotNull()
+        assertThat(host.emulatedSensors()).isEmpty()
     }
 }

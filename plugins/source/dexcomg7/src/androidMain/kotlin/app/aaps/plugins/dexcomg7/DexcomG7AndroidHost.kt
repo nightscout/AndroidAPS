@@ -25,6 +25,7 @@ import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.emulator.EmulatedG7Platform
 import app.aaps.plugins.dexcomg7.emulator.G7EmulatorClock
+import app.aaps.plugins.dexcomg7.emulator.G7SensorKind
 import app.aaps.plugins.dexcomg7.logs.DriverLogReader
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -81,6 +82,12 @@ class DexcomG7AndroidHost(
         }
 
     override val emulatorControl: CgmEmulatorControl? get() = emulated?.control
+
+    override fun emulatedSensors(): List<DexcomG7Host.EmulatedSensor> {
+        val sensors = emulated?.sensors?.all ?: return emptyList()
+        return G7SensorKind.entries.mapNotNull { kind -> sensors.firstOrNull { it.kind == kind && !it.paired } }
+            .map { DexcomG7Host.EmulatedSensor(name = it.name, isNew = it.kind == G7SensorKind.NEW, applicatorCode = it.applicatorCode) }
+    }
 
     /** Emulated sensors use no radio, so they need no permission. */
     override fun bluetoothAllowed(): Boolean = emulated != null || G7BlePermissions.granted(appContext)

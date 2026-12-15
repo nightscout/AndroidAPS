@@ -1,5 +1,7 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
+import app.aaps.plugins.dexcomg7.driver.identity.G7Gs1ApplicatorParser
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateRx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationBoundsRx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
@@ -43,6 +45,18 @@ class G7EmulatedSensorsTest {
         assertThat(sensors.all.map { it.address }.toSet()).hasSize(3)
         // The code is read from the list of sensors
         sensors.all.forEach { assertThat(it.name).endsWith(it.code) }
+    }
+
+    /** The start wizard reads it as a scanned applicator, and finds the sensor by the serial number in it. */
+    @Test
+    fun `the applicator code holds the code and the serial number the sensor advertises`() {
+        sensors.all.forEach { sensor ->
+            val identity = requireNotNull(G7Gs1ApplicatorParser.parse(sensor.applicatorCode)) { sensor.applicatorCode }
+            assertThat(identity.pin).isEqualTo(sensor.code)
+            assertThat(identity.serial).isEqualTo(sensor.serial)
+            val heard = sensors.advertisements().single { it.address == sensor.address }
+            assertThat(G7AdvSlot.matchesSerialCrc(heard.serialCrc16, identity.serial)).isTrue()
+        }
     }
 
     @Test

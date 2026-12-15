@@ -121,6 +121,20 @@ interface DexcomG7Host {
     /** The test hooks of the emulated sensors, or null: the sensors are real. */
     val emulatorControl: CgmEmulatorControl? get() = null
 
+    /**
+     * An emulated sensor that no phone has paired with yet.
+     *
+     * @param isNew it was just applied and warms up first. Else it has run for days and has readings at once.
+     * @param applicatorCode what the camera would read from its applicator: the code and the serial number
+     */
+    data class EmulatedSensor(val name: String, val isNew: Boolean, val applicatorCode: String)
+
+    /**
+     * The emulated sensors that can be started, one of each kind, in place of an applicator to scan. Empty when the
+     * sensors are real.
+     */
+    fun emulatedSensors(): List<EmulatedSensor> = emptyList()
+
     /** False when the user has to allow Bluetooth before a sensor can be searched for. */
     fun bluetoothAllowed(): Boolean = true
 

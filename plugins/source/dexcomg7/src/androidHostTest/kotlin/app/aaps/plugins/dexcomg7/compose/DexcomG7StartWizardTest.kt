@@ -308,6 +308,8 @@ class DexcomG7StartWizardTest {
         open(FakeHost().withMain())
         chooseMain()
         assertEquals("", viewModel.state.value?.code)
+        // Nor is the sensor before offered: a user who starts a new one took it for the new one.
+        compose.onNodeWithText(MAIN_NAME, substring = true).assertDoesNotExist()
         compose.onNodeWithText(coreText("next")).assertIsNotEnabled()
         viewModel.typeCode("840")
         compose.waitForIdle()
@@ -318,17 +320,35 @@ class DexcomG7StartWizardTest {
         assertEquals(Step.FIND, step)
     }
 
+    /** An emulated sensor has no applicator to scan, and its code is in its name, which only the search shows. */
     @Test
-    fun `the same sensor again needs no typing and no search`() {
-        open(FakeHost().withMain())
+    fun `an emulated sensor is started like a scanned applicator`() {
+        open(FakeHost(emulated = EMULATED))
         chooseMain()
-        tap(text("dexcom_g7_start_same_sensor", MAIN_NAME, MAIN_CODE))
+        compose.onNodeWithText(text("dexcom_g7_emulated_new_sensor", "DX021001")).assertExists()
+        tap(text("dexcom_g7_emulated_running_sensor", "DX022001"))
+        assertEquals(Step.FIND, step)
+        compose.onNodeWithText(text("dexcom_g7_start_find_scanned")).assertIsDisplayed()
+        hear(EMULATED_ADDRESS, "DX022001", crc = G7AdvSlot.expectedSerialCrc16("EMULATEDR1"))
         assertEquals(Step.CHECK, step)
-        compose.onNodeWithText(MAIN_NAME).assertExists()
         press(text("dexcom_g7_start_connect_main"))
-        assertEquals(listOf(MAIN to MAIN_CODE), main.connects)
-        assertEquals(0, scanner.startCount)
-        assertEquals(MAIN_NAME, host.store(SensorSlot.PRODUCTION).load()?.lastDeviceName)
+        assertEquals(listOf(EMULATED_ADDRESS to "2001"), main.connects)
+    }
+
+    @Test
+    fun `real sensors offer no emulated sensor`() {
+        open()
+        chooseMain()
+        assertEquals(Step.CODE, step)
+        compose.onNodeWithText("DX02", substring = true).assertDoesNotExist()
+    }
+
+    /** The code is asked for one sensor, which has refused the one before: another sensor is no answer to that. */
+    @Test
+    fun `a new code for one sensor offers no emulated sensor`() {
+        open(FakeHost(emulated = EMULATED).withMain()) { openForNewCode(SensorSlot.PRODUCTION) }
+        compose.onNodeWithText(text("dexcom_g7_start_code_for", MAIN_NAME)).assertIsDisplayed()
+        compose.onNodeWithText("DX02", substring = true).assertDoesNotExist()
     }
 
     // ------------ find, check, connect ------------
@@ -693,6 +713,7 @@ class DexcomG7StartWizardTest {
     private inner class FakeHost(
         certs: G7PairingCerts? = MADE_UP_CERTS,
         override val installedApps: G7InstalledApps? = null,
+        private val emulated: List<DexcomG7Host.EmulatedSensor> = emptyList(),
     ) : DexcomG7Host {
 
         val certsStore = G7PairingCertsStore(MemoryPrefs()).also { store -> certs?.let { store.save(it) } }
@@ -726,6 +747,7 @@ class DexcomG7StartWizardTest {
         override fun promoteStagingInstance(): G7CgmDriverReal? = null
         override fun setSessionServiceWanted(wanted: Boolean) = Unit
         override fun screenScanner(): G7BleScanner = scanner
+        override fun emulatedSensors(): List<DexcomG7Host.EmulatedSensor> = emulated
         override suspend fun driverLog(): DexcomG7Host.DriverLog =
             DexcomG7Host.DriverLog(emptyList(), DexcomG7Strings.dexcom_g7_log_note_file)
 
@@ -744,6 +766,12 @@ class DexcomG7StartWizardTest {
         /** An applicator code with [SERIAL] and the code 8408. */
         const val GS1 = "\u001d010038627000488821${SERIAL}\u001d2408408"
         val CRC = requireNotNull(G7AdvSlot.expectedSerialCrc16(SERIAL))
+
+        const val EMULATED_ADDRESS = "E5:00:00:00:02:01"
+        val EMULATED = listOf(
+            DexcomG7Host.EmulatedSensor("DX021001", isNew = true, applicatorCode = "\u001d0100386270000000" + "21EMULATEDN1\u001d2401001"),
+            DexcomG7Host.EmulatedSensor("DX022001", isNew = false, applicatorCode = "\u001d0100386270000000" + "21EMULATEDR1\u001d2402001"),
+        )
 
         /** The right shape and no meaning. Never put real parts in a test. */
         private fun part(size: Int): ByteArray {

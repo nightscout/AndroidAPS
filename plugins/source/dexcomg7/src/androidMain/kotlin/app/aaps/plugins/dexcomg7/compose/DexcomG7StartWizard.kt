@@ -277,10 +277,15 @@ private fun CodeStep(state: State, viewModel: DexcomG7StartViewModel, applicator
             isError = state.error != null,
         )
         state.error?.let { Problem(stringResource(it)) }
-        val known = state.storedSensor
-        if (state.target == null && known?.code != null) {
-            OutlinedButton(onClick = viewModel::sameSensorAgain, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(DexcomG7Strings.dexcom_g7_start_same_sensor, known.name, known.code))
+        // Not when a new code is asked for one sensor: these are other sensors.
+        if (state.target == null) state.emulatedSensors.forEach { sensor ->
+            OutlinedButton(onClick = { viewModel.scannedCode(sensor.applicatorCode) }, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(
+                        if (sensor.isNew) DexcomG7Strings.dexcom_g7_emulated_new_sensor else DexcomG7Strings.dexcom_g7_emulated_running_sensor,
+                        sensor.name,
+                    )
+                )
             }
         }
     }

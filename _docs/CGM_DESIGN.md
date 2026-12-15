@@ -214,7 +214,9 @@ See the `kmp-module-flip` skill.
   same time, so the pre-soak can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
 - One unpaired sensor of each kind is always near. The pairing code is the last 4 digits of the name. `DX021001` (code
   1001) is new and warms up for 27 minutes. `DX022001` (code 2001) has run for 3 days and gives readings at once. After a
-  pairing the next number comes: `DX021002`, `DX022002`.
+  pairing the next number comes: `DX021002`, `DX022002`. The code step of the start wizard has a button for each
+  unpaired one. It gives the code of its applicator as the camera would, with the serial number, so the wizard finds the
+  sensor by itself. The scenario tests start their sensors with it.
 - As a pre-soak, a new sensor settles for 12 hours. `DX022002` has been worn for 3 days, so it is ready after 6 readings
   (about 30 minutes), and the overview then shows "Switch".
 - They have files of their own, so the real sensor's code and key stay as they are. They have made-up certificates, and

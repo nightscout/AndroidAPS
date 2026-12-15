@@ -83,7 +83,7 @@ class DexcomG7UiTest {
             assertThat((sensorAge()!! - 3.days).absoluteValue).isLessThan(1.hours)
 
             waitForTheTabs()
-            startSensor(kind = "Pre-soak", name = "DX021001", code = "1001", button = "Connect as pre-soak")
+            startEmulatedSensor(kind = "Pre-soak", sensor = "Emulated new sensor DX021001", button = "Connect as pre-soak")
             // The wizard closes by itself when the sensor has answered, and the tab of the pre-soak is under it.
             swipeTo("Cancel pre-soak")
         }
@@ -128,18 +128,32 @@ class DexcomG7UiTest {
 
     private fun waitForTheTabs() = screen.waitForExactOrThrow("Readings", ScreenDriver.COMMAND_TIMEOUT)
 
-    private fun startSensor(kind: String, name: String, code: String, button: String) {
+    private fun openTheCodeStep(kind: String) {
         swipeTo("Start new sensor")
         screen.clickButton("Start new sensor")
         screen.waitForExactOrThrow("Which sensor do you start?")
         screen.click(kind)
         screen.waitForExactOrThrow("Sensor code")
+    }
+
+    /** With a typed code: the user picks the sensor from the list. */
+    private fun startSensor(kind: String, name: String, code: String, button: String) {
+        openTheCodeStep(kind)
         screen.typeIntoTheField(code)
         screen.clickButton("Next")
         swipeTo(name)
         // A tap on a list that still moves only stops it, so again until a sensor is picked.
         val picked = By.text("Check and connect")
         repeat(TAPS) { if (!device.hasObject(picked)) screen.click(name).also { device.wait(Until.hasObject(picked), PICK_WAIT_MS) } }
+        screen.clickButton(button)
+    }
+
+    /** With the button of an emulated sensor on the code step. It acts as a scanned applicator: the wizard finds the sensor itself. */
+    private fun startEmulatedSensor(kind: String, sensor: String, button: String) {
+        openTheCodeStep(kind)
+        swipeTo(sensor)
+        screen.clickButton(sensor)
+        screen.waitForExactOrThrow("Check and connect", ScreenDriver.COMMAND_TIMEOUT)
         screen.clickButton(button)
     }
 

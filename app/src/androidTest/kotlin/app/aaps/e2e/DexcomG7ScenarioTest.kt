@@ -38,23 +38,30 @@ private class DexcomG7UnderTest : CgmUnderTest {
     override fun control(): CgmEmulatorControl =
         checkNotNull((testGraphs.rootGraph as DexcomG7Accessors).dexcomG7Host.emulatorControl) { "The G7 emulator is not active" }
 
-    override fun pair(scenario: CgmScenario) = start(scenario, serial = "EMULATEDR1", code = "2001")
+    override fun pair(scenario: CgmScenario) = start(scenario, new = false)
 
-    override fun startNewSensor(scenario: CgmScenario) = start(scenario, serial = "EMULATEDN1", code = "1001")
+    override fun startNewSensor(scenario: CgmScenario) = start(scenario, new = true)
 
-    /** The start wizard, with the code of the applicator scanned: it searches this sensor, and only asks to connect. */
-    private fun start(scenario: CgmScenario, serial: String, code: String) =
+    /**
+     * The start wizard, with the button of an emulated sensor on its code step. It gives the code of the applicator as the
+     * camera would: the wizard searches this sensor, and only asks to connect.
+     */
+    private fun start(scenario: CgmScenario, new: Boolean) =
         scenario.withViewModel(DexcomG7StartViewModel::class.java) { wizard ->
+            var name = ""
             scenario.onMain {
                 wizard.open(SensorSlot.PRODUCTION)
                 // Only with another Dexcom app on the phone.
                 if (wizard.state.value?.step == DexcomG7StartViewModel.Step.PREPARE) wizard.next()
-                wizard.scannedCode("01${GTIN}21$serial${GS}240$code")
+                val sensor = wizard.state.value?.emulatedSensors?.singleOrNull { it.isNew == new }
+                checkNotNull(sensor) { "the code step offers no emulated sensor with isNew=$new" }
+                name = sensor.name
+                wizard.scannedCode(sensor.applicatorCode)
             }
-            scenario.awaitTrue("the wizard has found the sensor $serial") { wizard.state.value?.step == DexcomG7StartViewModel.Step.CHECK }
+            scenario.awaitTrue("the wizard has found the sensor $name") { wizard.state.value?.step == DexcomG7StartViewModel.Step.CHECK }
             scenario.onMain { wizard.connect() }
             // It closes by itself when the sensor has answered.
-            scenario.awaitTrue("the sensor $serial has answered", ANSWER_TIMEOUT) { wizard.state.value == null }
+            scenario.awaitTrue("the sensor $name has answered", ANSWER_TIMEOUT) { wizard.state.value == null }
         }
 
     override fun repairPairing(scenario: CgmScenario) =
@@ -77,10 +84,6 @@ private class DexcomG7UnderTest : CgmUnderTest {
     }
 
     private companion object {
-
-        /** The code on the applicator: the product (01), the serial number (21, up to the separator) and the pairing code (240). */
-        const val GTIN = "00386270000000"
-        const val GS = '\u001D'
 
         const val ANSWER_TIMEOUT = 90_000L
         const val READING_TIMEOUT = 420_000L

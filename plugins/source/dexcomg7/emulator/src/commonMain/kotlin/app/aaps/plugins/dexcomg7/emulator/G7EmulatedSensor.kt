@@ -57,6 +57,12 @@ class G7EmulatedSensor internal constructor(
     /** The serial number of the applicator. Made up. */
     val serial: String = "EMULATED${saved.kind.letter}${saved.number}"
 
+    /**
+     * What the camera reads from the code printed on its applicator, in the GS1 form of a real one: the product number
+     * (01), the [serial] (21, up to the separator) and the [code] (240).
+     */
+    val applicatorCode: String = "01${PRODUCT_NUMBER}21$serial${GS}240$code"
+
     /** A phone has paired with it. */
     val paired: Boolean get() = lock.withLock { saved.insertedAtMs > 0L }
 
@@ -292,6 +298,12 @@ class G7EmulatedSensor internal constructor(
         /** What a 10-day sensor says about itself, see [G7SensorMessages.SENSOR_INFO]: 27 minutes and 10.5 days. */
         const val WARMUP_SECONDS = 1_620
         const val SESSION_SECONDS = 907_200
+
+        /** Made up, 14 digits as a real one. */
+        private const val PRODUCT_NUMBER = "00386270000000"
+
+        /** Ends a field of a variable length in a GS1 code. */
+        private const val GS = '\u001D'
 
         /** The sensor gives no number below 40 or above 400. */
         private const val MIN_GLUCOSE = 40

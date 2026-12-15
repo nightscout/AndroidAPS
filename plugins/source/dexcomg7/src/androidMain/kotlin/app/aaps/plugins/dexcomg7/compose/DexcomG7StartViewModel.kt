@@ -102,6 +102,8 @@ class DexcomG7StartViewModel(
         val conflict: G7ScanResult? = null,
         val error: TextRef? = null,
         val connection: Connection? = null,
+        /** In place of an applicator to scan, when the sensors are emulated. */
+        val emulatedSensors: List<DexcomG7Host.EmulatedSensor> = emptyList(),
     ) {
 
         /** The sensor the chosen slot holds now. */
@@ -248,12 +250,7 @@ class DexcomG7StartViewModel(
         stopScan()
         // The sensor is chosen again after these steps. A code for another sensor must not go to this one.
         change { it.copy(step = previous, target = null, error = null) }
-        when (previous) {
-            // The identity is the one of the field again: "same sensor again" had put the stored one there.
-            Step.CODE -> typeCode(_state.value?.code.orEmpty())
-            Step.FIND -> startScan()
-            else      -> Unit
-        }
+        if (previous == Step.FIND) startScan()
     }
 
     /** Something that was ready is missing now. The code and the sensor are kept. */
@@ -270,7 +267,13 @@ class DexcomG7StartViewModel(
         // "Connecting" is not a step to go back to: the connection is on its way.
         if (step != current.step && current.step != Step.CONNECT) history.addLast(current.step)
         // Read again: the automatic switch can make the pre-soak sensor the main one while the wizard is open.
-        change { it.copy(step = step, error = null, mainSensor = known(SensorSlot.PRODUCTION), presoakSensor = known(SensorSlot.STAGING)) }
+        // And the emulated sensors: a pairing makes the next one of its kind appear.
+        change {
+            it.copy(
+                step = step, error = null, mainSensor = known(SensorSlot.PRODUCTION), presoakSensor = known(SensorSlot.STAGING),
+                emulatedSensors = host.emulatedSensors(),
+            )
+        }
         if (step == Step.FIND) startScan()
     }
 
@@ -288,15 +291,6 @@ class DexcomG7StartViewModel(
         // The code says which sensor it belongs to, and that need not be the one a new code was asked for.
         if (_state.value?.searchesScanned == true) change { it.copy(target = null) }
         next()
-    }
-
-    /** The sensor of this slot again, with the code it has: nothing to type and nothing to search. */
-    fun sameSensorAgain() {
-        val current = _state.value ?: return
-        val sensor = current.storedSensor ?: return
-        val identity = stored?.identity ?: return
-        change { it.copy(code = "", identity = identity, target = sensor.asTarget()) }
-        go(Step.CHECK)
     }
 
     private fun startScan() {

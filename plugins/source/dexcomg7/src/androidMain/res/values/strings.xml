@@ -36,7 +36,6 @@
     <string name="dexcom_g7_start_code">Sensor code</string>
     <string name="dexcom_g7_start_code_for" comment="%1$s=sensor name. The sensor has refused the code it got before. Example: New code for DX02AB">New code for %1$s</string>
     <string name="dexcom_g7_start_serial" comment="%1$s=serial number read from the applicator code. Example: Serial number 123456789012">Serial number %1$s</string>
-    <string name="dexcom_g7_start_same_sensor" comment="Button. %1$s=sensor name, %2$s=its 4-digit code. Example: Same sensor again: DX02AB, code 1234">Same sensor again: %1$s, code %2$s</string>
     <string name="dexcom_g7_start_find">Find the sensor</string>
     <string name="dexcom_g7_start_find_scanned">AAPS looks for the sensor you have scanned. This can take up to 5 minutes. You do not have to tap anything.</string>
     <string name="dexcom_g7_start_find_pick">Tap the sensor you have just applied. It can take up to 5 minutes until it is in the list.</string>
@@ -48,6 +47,8 @@
     <string name="dexcom_g7_start_replaces_presoak" comment="%1$s=sensor name. Example: DX01CD">AAPS stops reading %1$s, your pre-soak sensor now, and deletes what it has collected.</string>
     <string name="dexcom_g7_start_old_code" comment="%1$s=name of the sensor used before. Example: DX01CD">This is the code of %1$s. Each sensor has its own code: check the code on the new applicator.</string>
     <string name="dexcom_g7_start_change_code">Change code</string>
+    <string name="dexcom_g7_emulated_new_sensor" comment="Button, only when the sensors are emulated for tests. %1$s=name of an emulated sensor that was just applied and warms up first. Example: Emulated new sensor DX021002">Emulated new sensor %1$s</string>
+    <string name="dexcom_g7_emulated_running_sensor" comment="Button, only when the sensors are emulated for tests. %1$s=name of an emulated sensor that already runs and has readings at once. Example: Emulated running sensor DX022002">Emulated running sensor %1$s</string>
     <string name="dexcom_g7_start_in_background">Continue in the background</string>
     <string name="dexcom_g7_start_background_note">Keep the phone close to the sensor. If the phone asks to pair, accept it. This can take up to 5 minutes.\n\nYou can leave this screen, AAPS goes on connecting.</string>
     <string name="dexcom_g7_pairing_code_label">4-digit code</string>

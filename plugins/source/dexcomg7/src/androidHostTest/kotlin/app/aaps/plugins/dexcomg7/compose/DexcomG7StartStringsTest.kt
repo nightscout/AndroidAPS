@@ -51,7 +51,8 @@ class DexcomG7StartStringsTest {
             DexcomG7Strings.dexcom_g7_start_code_for,
         ).forEach { allArgumentsLand(it, "DX02AB") }
         allArgumentsLand(DexcomG7Strings.dexcom_g7_start_serial, "123456789012")
-        allArgumentsLand(DexcomG7Strings.dexcom_g7_start_same_sensor, "DX02AB", "1234")
+        allArgumentsLand(DexcomG7Strings.dexcom_g7_emulated_new_sensor, "DX021001")
+        allArgumentsLand(DexcomG7Strings.dexcom_g7_emulated_running_sensor, "DX022001")
         allArgumentsLand(DexcomG7Strings.dexcom_g7_scan_signal, -67)
         allArgumentsLand(DexcomG7Strings.dexcom_g7_state_no_signal, 7)
     }
@@ -117,7 +118,7 @@ class DexcomG7StartStringsTest {
     @Test
     fun `a template filled with one argument too few keeps its placeholder`() {
         // The test of the test. Without this a passing suite would prove nothing about the check.
-        val text = formatTemplate(template(DexcomG7Strings.dexcom_g7_start_same_sensor), listOf("DX02AB"))
+        val text = formatTemplate(template(DexcomG7Strings.dexcom_g7_calibration_last_sent), listOf("9.5 mmol/L"))
         assertTrue(text.contains('%'), "the unfilled check has no teeth: $text")
     }
 }
