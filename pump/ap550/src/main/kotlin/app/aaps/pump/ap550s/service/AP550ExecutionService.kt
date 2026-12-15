@@ -2216,9 +2216,19 @@ class AP550ExecutionService : MetroService() {
         ap550Pump!!.bolusStopForced = true
         if (isConnected) {
             sendMessage(stop)
-            while (!ap550Pump!!.bolusStopped) {
+            // Bound the retries: re-check the connection each iteration and cap at 10s so a lost stop
+            // ack or a link drop mid-stop can't spin this thread forever.
+            val giveUpAt = System.currentTimeMillis() + 10 * 1000L
+            while (!ap550Pump!!.bolusStopped && isConnected && System.currentTimeMillis() < giveUpAt) {
                 sendMessage(stop)
                 SystemClock.sleep(200)
+            }
+            if (!ap550Pump!!.bolusStopped) {
+                aapsLogger!!.warn(
+                    LTag.PUMP,
+                    "bolusStop: no stop confirmation (connected=$isConnected) — forcing stopped after timeout"
+                )
+                ap550Pump!!.bolusStopped = true
             }
         } else {
             ap550Pump!!.bolusStopped = true
