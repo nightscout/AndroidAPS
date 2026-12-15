@@ -302,3 +302,12 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
   answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
   before the new pairing.
+- A driver rule that compares times (`SystemClock.elapsedRealtime()`) cannot be tested on the JVM: the Android stub
+  gives 0 there, so every time is the same and a `<=` is always true. The Dash driver takes a status answer that came
+  after a command was made as the answer about that command. A status read put between "made" and "sent" broke that
+  rule, and every JVM test passed. A scenario on the emulator has the real clock: test such a rule there, with a lost
+  command and with a lost answer.
+- A pod driver reads the status before a command whose sequence number the pod already gives as its last one (the pod
+  gives 4 bits). A scenario that needs this reads the status until the numbers meet
+  (`readStatusUntilTheNextNumberIsTheLastProgrammingNumber`). Check in the log that the read came: "a status read
+  first".

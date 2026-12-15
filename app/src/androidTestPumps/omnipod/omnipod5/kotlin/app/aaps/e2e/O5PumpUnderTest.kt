@@ -29,6 +29,10 @@ class O5PumpUnderTest : AbstractOmnipodPumpUnderTest<O5OmnipodWizardViewModel>(O
 
     override fun activationProgress(): ActivationProgress = accessors.o5PodStateManager.activationProgress
 
+    override fun nextNumberIsTheLastProgrammingNumber(): Boolean = accessors.o5PodStateManager.let { state ->
+        state.sequenceNumberOfLastProgrammingCommand?.let { (state.msgSequenceNumber.toInt() and 0x0f) == (it.toInt() and 0x0f) } == true
+    }
+
     override fun restoreEmulator(saved: ByteArray, emulators: PumpEmulators) {
         emulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) { PodEmulator.restore(saved, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) }
     }

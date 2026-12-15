@@ -560,7 +560,10 @@ class OmnipodDashPodStateManagerImpl(
             if (activeCommand == null) {
                 val command = OmnipodDashPodStateManager.ActiveCommand(
                     podState.messageSequenceNumber,
-                    createdRealtime = SystemClock.elapsedRealtime(),
+                    // Always later than the last status answer: that answer came before this command, so it says
+                    // nothing about it, also when both fall in the same millisecond. A status read can come right
+                    // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
+                    createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
                     historyId = historyId,
                     sendError = null,
                     basalProgram = basalProgram,

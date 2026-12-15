@@ -1468,7 +1468,9 @@ class OmnipodDashPumpPlugin(
         val ret = executeProgrammingCommand(
             historyEntry = history.createRecord(OmnipodCommandType.DEACTIVATE_POD),
             command = omnipodManager.deactivatePod().ignoreElements(),
-            checkNoActiveCommand = false
+            checkNoActiveCommand = false,
+            // No status read first: a pod with a fault answers it with its alarm, and the deactivation must still go out.
+            avoidSequenceClash = false
         ).doOnComplete {
             if (podStateManager.activeCommand != null) {
                 success = false
@@ -1723,7 +1725,8 @@ class OmnipodDashPumpPlugin(
             { historyId -> podStateManager.createActiveCommand(historyId) },
         command: Completable,
         post: Completable = Completable.complete(),
-        checkNoActiveCommand: Boolean = true
+        checkNoActiveCommand: Boolean = true,
+        avoidSequenceClash: Boolean = true
     ): Completable {
         return Completable.concat(
             listOf(
@@ -1732,6 +1735,7 @@ class OmnipodDashPumpPlugin(
                     podStateManager.observeNoActiveCommand()
                 else
                     Completable.complete(),
+                if (avoidSequenceClash) avoidSequenceClash() else Completable.complete(),
                 historyEntry
                     .flatMap { activeCommandEntry(it) }
                     .ignoreElement(),
@@ -1749,6 +1753,28 @@ class OmnipodDashPumpPlugin(
                 post,
             )
         )
+    }
+
+    /**
+     * Reads the status first when the next command would have the sequence number of the last programming command
+     * the pod took.
+     *
+     * The pod gives only 4 bits of that number, and each message and each answer moves the number of the driver by
+     * one. So after some status reads the next command has the number the pod already gives. If the pod then does not
+     * get that command, its status still gives the number, and the lost command looks taken. A status read moves
+     * the number of the driver by two, so the command gets another number.
+     *
+     * The read comes before the command is made (`createActiveCommand`): a status answer that comes after that
+     * moment counts as the answer about the command, see `getCommandConfirmationFromState`.
+     */
+    private fun avoidSequenceClash(): Completable = Completable.defer {
+        val last = podStateManager.sequenceNumberOfLastProgrammingCommand
+        if (last == null || (podStateManager.messageSequenceNumber.toInt() and 0x0f) != (last.toInt() and 0x0f)) {
+            Completable.complete()
+        } else {
+            aapsLogger.info(LTag.PUMPCOMM, "The next command would have the sequence number $last of the last programming command: a status read first")
+            omnipodManager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).ignoreElements()
+        }
     }
 
     /**

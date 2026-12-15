@@ -63,6 +63,8 @@ class OmnipodDashCommandConfirmationTest {
     @BeforeEach
     fun setUp() {
         podStateManager = mock()
+        // A mock would give 0 for this and for the next number, so every command would read the status first.
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
         history = mock()
         pumpSync = mock()
         commandQueue = mock()

@@ -68,6 +68,16 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     /** True: a confirmation comes while the command that sent it still runs. False: a later status read brings it. */
     private var insideItsCommand = true
 
+    /** The 4-bit number of the last programming command the pod took, as its status gives it. Null: no status yet. */
+    private var lastProgrammingNumber: Short? = null
+
+    /** The number the next message of the driver gets. */
+    private var nextNumber: Short = 0
+    private var statusReadAnswers = true
+
+    /** What the plugin did, in its order. */
+    private val steps = mutableListOf<String>()
+
     private fun podAnswer(): Observable<PodEvent> = Observable.defer {
         if (podAnswers) Observable.empty() else Observable.error(IllegalStateException("no answer"))
     }
@@ -83,6 +93,20 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)).thenReturn("resume unconfirmed")
         whenever(queue.isCustomCommandRunning(any())).thenAnswer { insideItsCommand }
         whenever(state.isPodRunning).thenReturn(true)
+        // A mock would give 0 for both numbers, and they would clash before every command.
+        whenever(state.sequenceNumberOfLastProgrammingCommand).thenAnswer { lastProgrammingNumber }
+        whenever(state.messageSequenceNumber).thenAnswer { nextNumber }
+        whenever(manager.getStatus(any())).thenAnswer {
+            Observable.defer<PodEvent> {
+                steps += "status read"
+                if (statusReadAnswers) {
+                    nextNumber = (nextNumber + 2).toShort()
+                    Observable.empty()
+                } else {
+                    Observable.error(IllegalStateException("no answer to the status read"))
+                }
+            }
+        }
         whenever(state.isActivationCompleted).thenReturn(true)
         whenever(state.deliveryStatus).thenAnswer { delivery }
         whenever(state.isSuspended).thenAnswer { delivery.suspended() }
@@ -96,6 +120,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(state.createActiveCommand(any(), anyOrNull(), anyOrNull(), anyOrNull())).thenAnswer {
             val id = it.getArgument<Long>(0)
             Single.fromCallable {
+                steps += "command made"
                 OmnipodDashPodStateManager.ActiveCommand(
                     1, 0, historyId = id, sendError = null,
                     basalProgram = null, tempBasal = null, requestedBolus = null
@@ -132,7 +157,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(sync.expectedPumpState()).thenAnswer { PumpSync.PumpState(expectedTemp, null, null, profile, "12345") }
         whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { expectedTemp = null; true }
         whenever(manager.stopTempBasal(any())).thenAnswer {
-            podAnswer().doOnComplete { delivery = DeliveryStatus.BASAL_ACTIVE }
+            podAnswer().doOnSubscribe { steps += "command sent" }.doOnComplete { delivery = DeliveryStatus.BASAL_ACTIVE }
         }
         whenever(manager.silenceAlerts(any())).thenAnswer { podAnswer() }
         whenever(manager.programAlerts(any())).thenAnswer { podAnswer() }
@@ -169,6 +194,62 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         assertThat(result.enacted).isFalse()
         assertThat(result.comment).isEqualTo("cancel uncertain")
         assertThat(active).isNotNull()
+        assertThat(expectedTemp).isNotNull()
+        verify(sync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
+    }
+
+    /**
+     * The pod gives 4 bits of the number of the last programming command it took. A command with that same number,
+     * lost on its way, would look taken at the next status read. So a status read comes first and moves the number.
+     * It comes before the command is made: a status answer after that moment counts as the answer about the command.
+     */
+    @Test
+    fun `a command that would get the number of the last programming command waits for a status read`() = runBlocking<Unit> {
+        aTempBasalRuns()
+        lastProgrammingNumber = 5
+        nextNumber = 5
+
+        val result = plugin.cancelTempBasal(true)
+
+        assertThat(result.success).isTrue()
+        assertThat(steps).containsExactly("status read", "command made", "command sent").inOrder()
+    }
+
+    @Test
+    fun `a command with another number than the last programming command is sent with no status read`() = runBlocking<Unit> {
+        aTempBasalRuns()
+        lastProgrammingNumber = 5
+        nextNumber = 7
+
+        val result = plugin.cancelTempBasal(true)
+
+        assertThat(result.success).isTrue()
+        assertThat(steps).containsExactly("command made", "command sent").inOrder()
+    }
+
+    @Test
+    fun `a pod with no status yet gets its command with no status read`() = runBlocking<Unit> {
+        aTempBasalRuns()
+        lastProgrammingNumber = null
+
+        plugin.cancelTempBasal(true)
+
+        assertThat(steps).containsExactly("command made", "command sent").inOrder()
+    }
+
+    @Test
+    fun `a command is not made and not sent when the status read before it fails`() = runBlocking<Unit> {
+        aTempBasalRuns()
+        lastProgrammingNumber = 5
+        nextNumber = 5
+        statusReadAnswers = false
+
+        val result = plugin.cancelTempBasal(true)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(steps).containsExactly("status read")
+        assertThat(active).isNull()
         assertThat(expectedTemp).isNotNull()
         verify(sync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
     }

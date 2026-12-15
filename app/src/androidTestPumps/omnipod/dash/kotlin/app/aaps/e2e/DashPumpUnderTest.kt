@@ -29,6 +29,10 @@ class DashPumpUnderTest : AbstractOmnipodPumpUnderTest<DashOmnipodWizardViewMode
 
     override fun activationProgress(): ActivationProgress = accessors.dashPodStateManager.activationProgress
 
+    override fun nextNumberIsTheLastProgrammingNumber(): Boolean = accessors.dashPodStateManager.let { state ->
+        state.sequenceNumberOfLastProgrammingCommand?.let { (state.messageSequenceNumber.toInt() and 0x0f) == (it.toInt() and 0x0f) } == true
+    }
+
     override fun restoreEmulator(saved: ByteArray, emulators: PumpEmulators) {
         emulators.getOrCreate(PodEmulator.KEY) { PodEmulator.restore(saved) }
     }

@@ -39,6 +39,24 @@ abstract class AbstractOmnipodPumpUnderTest<W : OmnipodWizardViewModel>(private 
     /** How far the driver's pod state says the activation is. NOT_STARTED when no pod is paired. */
     protected abstract fun activationProgress(): ActivationProgress
 
+    /**
+     * True when the next command of the driver would have the sequence number of the last programming command the pod
+     * took, in the 4 bits the pod gives of it.
+     */
+    protected abstract fun nextNumberIsTheLastProgrammingNumber(): Boolean
+
+    /**
+     * Reads the status until the next command would have the number of the last programming command the pod took. A
+     * status read moves the number of the driver by two and leaves the number of the pod.
+     */
+    fun readStatusUntilTheNextNumberIsTheLastProgrammingNumber(scenario: PumpScenario) {
+        repeat(SEQUENCE_NUMBERS) {
+            if (nextNumberIsTheLastProgrammingNumber()) return
+            scenario.readStatus()
+        }
+        throw AssertionError("After $SEQUENCE_NUMBERS status reads the next number never was the number of the last programming command")
+    }
+
     /** The driver reads its pod state when it is first used, so there is nothing to wait for. */
     override fun awaitStarted(scenario: PumpScenario) = Unit
 
@@ -118,6 +136,9 @@ abstract class AbstractOmnipodPumpUnderTest<W : OmnipodWizardViewModel>(private 
 
         /** The driver waits one second for each of the 52 priming pulses, after the scan, the pairing and four commands. */
         const val ACTIVATION_STEP_TIMEOUT = 150_000L
+
+        /** The pod gives 4 bits of a sequence number. */
+        const val SEQUENCE_NUMBERS = 16
 
         /** A pod that cannot be reached: the queue gives up on the link first, then the wizard offers the discard. */
         const val DEACTIVATION_TIMEOUT = 180_000L
