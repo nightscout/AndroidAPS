@@ -24,8 +24,19 @@ class OverviewIobComplication : ModernBaseComplicationProviderService() {
         type: ComplicationType,
         data: ComplicationStore,
         complicationPendingIntent: PendingIntent
-    ): ComplicationData? {
-        val iob = data.statusData.iobSum
+    ): ComplicationData? = build(type, data.statusData.iobSum, complicationPendingIntent)
+
+    /**
+     * No data from the phone for some time: IOB goes on changing, so the last number is not true any more, and
+     * the face shows "--" in its place. The insulin now line and the running-mode arrow go at the same time.
+     */
+    override fun buildNoSyncComplicationData(
+        type: ComplicationType,
+        data: ComplicationStore,
+        complicationPendingIntent: PendingIntent
+    ): ComplicationData? = build(type, UNKNOWN, complicationPendingIntent)
+
+    private fun build(type: ComplicationType, iob: String, complicationPendingIntent: PendingIntent): ComplicationData? {
         val unit = getString(R.string.insulin_unit_short)
 
         return when (type) {
@@ -48,4 +59,10 @@ class OverviewIobComplication : ModernBaseComplicationProviderService() {
 
     override fun getProviderCanonicalName(): String = OverviewIobComplication::class.java.canonicalName!!
     override fun getComplicationAction(): ComplicationAction = ComplicationAction.BOLUS
+
+    companion object {
+
+        /** In the place of a number that is not known, as the phone writes an unknown COB */
+        internal const val UNKNOWN = "--"
+    }
 }

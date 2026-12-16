@@ -59,7 +59,12 @@ class GlucoseCircleAmbientComplication : CwfAmbientBgComplication() {
         }
         val reading = super.buildComplicationData(ComplicationType.SHORT_TEXT, data, complicationPendingIntent) as? ShortTextComplicationData ?: return null
         val sizePx = GlucoseCircleComplication.pictureSizePx(resources.displayMetrics.widthPixels)
-        val ring = GlucoseCircleRenderer.renderRing(sizePx, GlucoseCircleComplication.ringInput(data, modeKnown))
+        // The face writes the reading itself; an old one gets its line through it from the picture
+        val input = GlucoseCircleComplication.ringInput(data, modeKnown).copy(
+            bgText = data.bgData.sgvString,
+            strikeThrough = GlucoseCircleComplication.isOld(data.bgData.timeStamp, System.currentTimeMillis())
+        )
+        val ring = GlucoseCircleRenderer.renderRing(sizePx, input)
         return LongTextComplicationData.Builder(
             text = PlainComplicationText.Builder(text = data.bgData.sgvString).build(),
             contentDescription = reading.contentDescription ?: ComplicationText.EMPTY

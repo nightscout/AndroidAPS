@@ -14,6 +14,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
+import app.aaps.wear.complications.OverviewFace
 import app.aaps.wear.interaction.actions.InsulinBlue
 import app.aaps.wear.interaction.actions.LoopClosedColor
 import app.aaps.wear.interaction.actions.LoopDisabledColor
@@ -100,6 +101,11 @@ object GlucoseCircleRenderer {
     /** Dark theme onSurfaceVariant, as on the phone. */
     @ColorInt const val MUTED = 0xFFCAC4D0.toInt()
 
+    /** The reading on the always-on screen is white; the line through an old one has its colour */
+    @ColorInt private const val AMBIENT_READING = 0xFFFFFFFF.toInt()
+    private const val AMBIENT_STRIKE_WIDTH = 4f
+    private const val AMBIENT_STRIKE_OVERHANG = 5f
+
     fun render(sizePx: Int, input: GlucoseCircleInput): Bitmap {
         val bitmap = createBitmap(sizePx, sizePx)
         val canvas = Canvas(bitmap)
@@ -116,12 +122,39 @@ object GlucoseCircleRenderer {
      * Only the ring of [render], with the trend mark, the running-mode arrow and the SMB mark: the same size and
      * places, and no text. For the always-on screen, where the face writes the reading and its age itself, because
      * the wear app does not run there and an age in a picture would stop.
+     *
+     * An old reading ([GlucoseCircleInput.strikeThrough]) gets a line through it, as in the awake circle. The face
+     * cannot change how it writes the reading, so the line is in this picture, at the place of [GlucoseCircleInput.bgText]
+     * in the face.
      */
     fun renderRing(sizePx: Int, input: GlucoseCircleInput): Bitmap {
         val bitmap = createBitmap(sizePx, sizePx)
-        if (input.hasBg) drawRing(Canvas(bitmap), sizePx / 2f, sizePx / (CIRCLE_DP + 2 * MARGIN_DP), input)
+        if (!input.hasBg) return bitmap
+        val canvas = Canvas(bitmap)
+        drawRing(canvas, sizePx / 2f, sizePx / (CIRCLE_DP + 2 * MARGIN_DP), input)
+        if (input.strikeThrough) drawAmbientStrike(canvas, sizePx, input.bgText)
         return bitmap
     }
+
+    /** The line through the reading the face writes on the always-on screen, see [OverviewFace] for its place. */
+    private fun drawAmbientStrike(canvas: Canvas, sizePx: Int, reading: String) {
+        // One unit of the face, which is [OverviewFace.WIDTH] wide: the circle slot is SLOT_WIDTH of them
+        val unit = sizePx / GlucoseCircleComplication.SLOT_WIDTH
+        val text = textPaint(ambientReadingSize(reading) * unit, AMBIENT_READING, bold = true)
+        val half = text.measureText(reading) / 2f + AMBIENT_STRIKE_OVERHANG * unit
+        val y = OverviewFace.AMBIENT_READING_MIDDLE_Y * unit
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AMBIENT_READING
+            strokeWidth = AMBIENT_STRIKE_WIDTH * unit
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawLine(sizePx / 2f - half, y, sizePx / 2f + half, y, line)
+    }
+
+    /** The font size the face uses for [reading] on the always-on screen, in units of the face */
+    internal fun ambientReadingSize(reading: String): Float =
+        if (reading.length <= OverviewFace.AMBIENT_READING_SHORT_MAX_LENGTH) OverviewFace.AMBIENT_READING_SHORT_SIZE
+        else OverviewFace.AMBIENT_READING_LONG_SIZE
 
     private fun drawRing(canvas: Canvas, centre: Float, unit: Float, input: GlucoseCircleInput) {
         val stroke = RING_DP * unit

@@ -5,6 +5,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
+import app.aaps.wear.complications.OverviewFace
 import app.aaps.wear.data.ComplicationData as ComplicationStore
 import app.aaps.wear.interaction.activities.BgHighColor
 import com.google.common.truth.Truth.assertThat
@@ -126,6 +127,23 @@ class GlucoseCircleTest {
 
         assertThat(ring.mode).isEqualTo(LoopStatusData.LoopMode.UNKNOWN)
         assertThat(ring.smbState).isEqualTo(SmbState.OFF)
+    }
+
+    @Test
+    fun `a reading older than 12 minutes is old, awake and on the always-on screen`() {
+        val taken = 1_000_000_000L
+
+        assertThat(GlucoseCircleComplication.isOld(taken, now = taken + 12 * 60_000L)).isFalse()
+        assertThat(GlucoseCircleComplication.isOld(taken, now = taken + 12 * 60_000L + 1)).isTrue()
+        // No reading yet is not an old reading
+        assertThat(GlucoseCircleComplication.isOld(0L, now = taken)).isFalse()
+    }
+
+    @Test
+    fun `the line through an old reading is for the size the face writes that reading in`() {
+        assertThat(GlucoseCircleRenderer.ambientReadingSize("6.6")).isEqualTo(OverviewFace.AMBIENT_READING_SHORT_SIZE)
+        assertThat(GlucoseCircleRenderer.ambientReadingSize("120")).isEqualTo(OverviewFace.AMBIENT_READING_SHORT_SIZE)
+        assertThat(GlucoseCircleRenderer.ambientReadingSize("10.6")).isEqualTo(OverviewFace.AMBIENT_READING_LONG_SIZE)
     }
 
     @Test

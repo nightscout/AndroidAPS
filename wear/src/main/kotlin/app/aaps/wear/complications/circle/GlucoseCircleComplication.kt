@@ -47,6 +47,9 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         /** The size in pixels of the circle picture on a screen [screenWidthPx] wide */
         internal fun pictureSizePx(screenWidthPx: Int): Int = (screenWidthPx * SLOT_FRACTION).toInt()
 
+        /** A reading older than this is not actual: it gets a line through it, awake and on the always-on screen */
+        internal fun isOld(timeStamp: Long, now: Long): Boolean = timeStamp != 0L && now - timeStamp > Constants.STALE_MS
+
         /**
          * What the ring shows, without the texts: the colour of the reading, its trend, the running mode and the
          * SMB mark. [modeKnown] is false without data from the phone for some time, see [shownMode].
@@ -117,7 +120,7 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         val age = System.currentTimeMillis() - bg.timeStamp
         return ring.copy(
             bgText = bg.sgvString,
-            strikeThrough = ring.hasBg && age > Constants.STALE_MS,
+            strikeThrough = isOld(bg.timeStamp, System.currentTimeMillis()),
             deltaText = bg.delta,
             timeAgoText = if (!ring.hasBg) ""
             else if (age < Constants.HOUR_IN_MS) getString(R.string.glucose_circle_min_ago, (age / Constants.MINUTE_IN_MS).toInt().coerceAtLeast(0))
