@@ -17,9 +17,11 @@ import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusViewModel
 import app.aaps.plugins.dexcomg7.di.DexcomG7Accessors
 import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Test
 import org.junit.runner.RunWith
 
 /** The CGM scenarios with the emulated Dexcom G7 / ONE+. A sensor is one piece with its transmitter. */
@@ -27,6 +29,43 @@ import org.junit.runner.RunWith
 class DexcomG7ScenarioTest : AbstractCgmScenarioTest() {
 
     override fun cgmUnderTest(): CgmUnderTest = DexcomG7UnderTest()
+
+    /**
+     * A running 10-day sensor says how long it lasts. It closes the link about 3 s after the backfill and does not
+     * answer 0x52 after it, so the driver must ask before the backfill.
+     */
+    @Test
+    fun aRunningSensorSaysHowLongItLasts() {
+        scenario.bringUp()
+        scenario.pair()
+        assertThat(awaitSessionLengthSeconds()).isEqualTo(TEN_DAY_SESSION_SECONDS)
+    }
+
+    /** A new G7 15-day sensor says how long it lasts while it warms up. Field log of 2026-12-16: it was kept as a 10-day one. */
+    @Test
+    fun aNew15DaySensorSaysHowLongItLasts() {
+        scenario.bringUp()
+        scenario.startNewSensor()
+        assertThat(awaitSessionLengthSeconds()).isEqualTo(FIFTEEN_DAY_SESSION_SECONDS)
+    }
+
+    /** What the sensor in use said about its session (0x52), grace period included, as the status screen has it. */
+    private fun awaitSessionLengthSeconds(): Long? {
+        var lengthMs: Long? = null
+        scenario.withViewModel(DexcomG7StatusViewModel::class.java) { status ->
+            lengthMs = runBlocking { withTimeoutOrNull(SESSION_LENGTH_TIMEOUT) { status.input.first { it?.sensor?.sessionLengthMs != null } } }?.sensor?.sessionLengthMs
+        }
+        return lengthMs?.div(1000L)
+    }
+
+    private companion object {
+
+        const val SESSION_LENGTH_TIMEOUT = 90_000L
+
+        /** 10.5 and 15.5 days: the real answers of the two sensors, see the driver's `G7ExtendedVersionRx`. */
+        const val TEN_DAY_SESSION_SECONDS = 907_200L
+        const val FIFTEEN_DAY_SESSION_SECONDS = 1_339_200L
+    }
 }
 
 private class DexcomG7UnderTest : CgmUnderTest {

@@ -88,6 +88,35 @@ class EmulatedG7DriverTest {
         await("a reading after the restart", seenAfter) { seenAfter.readings.isNotEmpty() }
     }
 
+    /**
+     * The sensor closes the link soon after the backfill and does not answer 0x52 after it. The driver must ask before the
+     * backfill, or it keeps the 10-day default. Field log of 2026-12-16: a 15-day sensor was shown as a 10-day one.
+     */
+    @Test
+    fun `a running sensor says how long it lasts before it closes the link after the backfill`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.RUNNING)
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        await("the history", seen) { seen.readings.size > 30 }
+        await("the session length", seen) { driver.sensorStore()?.loadSensorInfo() != null }
+        assertThat(driver.sensorStore()!!.loadSensorInfo()!!.sessionLengthSeconds).isEqualTo(G7SensorKind.RUNNING.sessionSeconds.toLong())
+    }
+
+    /** During the warm-up there is no backfill and the link stays open: that is the time to ask. */
+    @Test
+    fun `a new 15-day sensor says how long it lasts while it warms up`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.NEW)
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        await("the session length", seen) { driver.sensorStore()?.loadSensorInfo() != null }
+        val info = driver.sensorStore()!!.loadSensorInfo()!!
+        assertThat(info.sessionLengthSeconds).isEqualTo(G7SensorKind.NEW.sessionSeconds.toLong())
+        assertThat(info.warmupSeconds).isEqualTo(G7SensorKind.NEW.warmupSeconds)
+        assertThat(seen.readings).isEmpty()
+    }
+
     @Test
     fun `a new sensor and a running one are read at the same time`() {
         val running = platform.sensors.unpaired(G7SensorKind.RUNNING)

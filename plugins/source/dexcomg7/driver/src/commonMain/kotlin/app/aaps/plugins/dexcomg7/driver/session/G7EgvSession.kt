@@ -95,10 +95,18 @@ class G7EgvSession(
      * driver answers from the slot store, which also caps the number of tries per sensor.
      */
     private val askSensorInfo: () -> Boolean = { false },
-    /** Called right before 0x52 is written, so the driver can count the try. */
+    /**
+     * Called after a 0x52 try that got no answer while the link stayed up, so the driver can count
+     * it. A try cut short by a dropped link does not count: the sensor never had a chance to answer.
+     */
     private val onSensorInfoAsked: () -> Unit = {},
     /** The sensor's own session and warm-up length (0x52 answer). */
     private val onSensorInfo: (G7ExtendedVersionRx) -> Unit = {},
+    /**
+     * A reading showed a warm-up only a 15-day sensor has, see [G7ExtendedVersionRx.fromWarmup].
+     * The driver keeps it when the sensor has not given its own answer.
+     */
+    private val onLongWarmup: (G7ExtendedVersionRx) -> Unit = {},
     /** Warm-up length of this sensor: from its 0x52 answer once known, else the default. */
     private val warmupMs: () -> Long = { G7WarmupClock.DEFAULT_WARMUP_MS },
 ) {
@@ -617,6 +625,7 @@ class G7EgvSession(
             stateCode = parsed.stateCode,
         ).copy(sensorStartEpochMs = G7SensorStart.fromEgv(parsed.opcode, parsed.sessionAgeSeconds, egvNowMs))
         onWarmup(warmup)
+        G7ExtendedVersionRx.fromWarmup(parsed.calibration, parsed.sessionAgeSeconds)?.let(onLongWarmup)
 
         val sample = parsed.sample
         if (parsed.usable && sample != null) {
@@ -630,14 +639,18 @@ class G7EgvSession(
             // Sent after it, the write met a link that was already closing and the value was lost.
             sendPendingCalibration(shouldContinue)
             followCalibration(shouldContinue)
-            maybeBackfillAfterEgv(shouldContinue)
+            // Before the backfill: the sensor closes the link about 3 s after it and answers
+            // nothing more (field log 2026-12-16, a 15-day sensor kept as a 10-day one).
             maybeAskSensorInfo(shouldContinue)
+            maybeBackfillAfterEgv(shouldContinue)
         } else {
             G7Log.d(
                 "${G7LogMarkers.WARMUP}: egv cal=${parsed.calibration.name} state=${stateHex(parsed)} usable=false " +
                     "displayOnly=${parsed.glucoseIsDisplayOnly} flags=${flagsHex(parsed)} " +
                     "age=${parsed.ageSeconds} sessionAge=${parsed.sessionAgeSeconds}",
             )
+            // A warming sensor has no backfill to send and keeps the link open: a good time to ask.
+            maybeAskSensorInfo(shouldContinue)
         }
     }
 
@@ -658,7 +671,8 @@ class G7EgvSession(
 
     /**
      * Ask the sensor how long its session and its warm-up last (0x52), once per connection, after a
-     * good reading and after the backfill: then the link is known to work and the reading is safe.
+     * reading: then the link is known to work and the reading is safe. A good reading asks before
+     * the backfill, a warm-up reading asks at once.
      *
      * A G7 15-day sensor lasts 15 days, not 10, so without this its end and its expiry alarm come
      * 5 days early. A sensor that does not answer changes nothing; the driver caps the tries per
@@ -670,7 +684,6 @@ class G7EgvSession(
         if (!askSensorInfo()) return
         sensorInfoAsked = true
         if (!shouldContinue() || !gatt.isConnected()) return
-        onSensorInfoAsked()
         try {
             gatt.writeControl(G7ExtendedVersionRx.request())
             G7Log.i("${G7LogMarkers.SESSION}: wrote ExtendedVersionTx opcode=0x52")
@@ -689,7 +702,9 @@ class G7EgvSession(
             reportSensorInfo(info)
             return
         }
-        G7Log.i("${G7LogMarkers.SESSION}: no sensor info answer")
+        val linkUp = gatt.isConnected()
+        if (linkUp) onSensorInfoAsked()
+        G7Log.i("${G7LogMarkers.SESSION}: no sensor info answer linkUp=$linkUp")
     }
 
     private fun reportSensorInfo(info: G7ExtendedVersionRx) {

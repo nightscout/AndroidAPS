@@ -77,7 +77,7 @@ class G7EmulatedSensorsTest {
     }
 
     @Test
-    fun `a new sensor warms up for 27 minutes and then gives readings`() {
+    fun `a new sensor warms up for 62 minutes and then gives readings`() {
         val sensor = sensors.unpaired(G7SensorKind.NEW)
         pair(sensor)
 
@@ -86,7 +86,9 @@ class G7EmulatedSensorsTest {
         assertThat(warming.sample).isNull()
         assertThat(warming.sessionAgeSeconds).isEqualTo(60)
 
-        pass(27.minutes.inWholeMilliseconds)
+        pass(60.minutes.inWholeMilliseconds)
+        assertThat(G7GlucoseParser.parseControlPacket(G7SensorMessages.glucose(sensor), time.nowMs)!!.calibration).isEqualTo(G7CalibrationState.WarmingUp)
+        pass(1.minutes.inWholeMilliseconds)
         val running = G7GlucoseParser.parseControlPacket(G7SensorMessages.glucose(sensor), time.nowMs)!!
         assertThat(running.calibration).isEqualTo(G7CalibrationState.Ok)
         assertThat(running.sample!!.mgdl).isIn(Range.closed(70.0, 170.0))
@@ -162,9 +164,11 @@ class G7EmulatedSensorsTest {
     fun `the driver can read the answers without a state of their own`() {
         assertThat(G7CalibrateRx.parse(G7SensorMessages.calibration(taken = true))!!.outcome()).isEqualTo(G7CalibrateRx.Outcome.ACCEPTED)
         assertThat(G7CalibrateRx.parse(G7SensorMessages.calibration(taken = false))!!.outcome()).isEqualTo(G7CalibrateRx.Outcome.REFUSED)
-        val info = G7ExtendedVersionRx.parse(G7SensorMessages.SENSOR_INFO)!!
-        assertThat(info.sessionLengthSeconds).isEqualTo(G7EmulatedSensor.SESSION_SECONDS)
-        assertThat(info.warmupSeconds).isEqualTo(G7EmulatedSensor.WARMUP_SECONDS)
+        for (kind in G7SensorKind.entries) {
+            val info = G7ExtendedVersionRx.parse(G7SensorMessages.sensorInfo(kind))!!
+            assertThat(info.sessionLengthSeconds).isEqualTo(kind.sessionSeconds.toLong())
+            assertThat(info.warmupSeconds).isEqualTo(kind.warmupSeconds)
+        }
     }
 
     @Test

@@ -53,6 +53,15 @@ class G7ExtendedVersionRxTest {
     }
 
     @Test
+    fun `only a warm-up longer than a 10-day sensor has means a 15-day sensor`() {
+        // Field log of 2026-12-16: a 15-day sensor still warmed up at 3481 s.
+        assertEquals(G7ExtendedVersionRx.FIFTEEN_DAY, G7ExtendedVersionRx.fromWarmup(G7CalibrationState.WarmingUp, 3_481))
+        assertNull(G7ExtendedVersionRx.fromWarmup(G7CalibrationState.WarmingUp, 1_620))
+        assertNull(G7ExtendedVersionRx.fromWarmup(G7CalibrationState.WarmingUp, null))
+        assertNull(G7ExtendedVersionRx.fromWarmup(G7CalibrationState.Ok, 3_481))
+    }
+
+    @Test
     fun `the request is the opcode alone`() {
         assertEquals(listOf<Byte>(0x52), G7ExtendedVersionRx.request().toList())
     }

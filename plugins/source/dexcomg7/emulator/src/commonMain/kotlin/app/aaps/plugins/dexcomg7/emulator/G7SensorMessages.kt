@@ -13,8 +13,11 @@ internal object G7SensorMessages {
     const val BACKFILL = 0x59
     const val SESSION_INFO = 0x52
 
-    /** Seen on a real 10-day sensor, see the driver's `G7ExtendedVersionRx`. */
-    val SENSOR_INFO: ByteArray = bytes(0x52, 0x00, 0xC0, 0xD7, 0x0D, 0x00, 0x54, 0x06, 0x00, 0x02, 0x04, 0x04, 0xFF, 0x0C, 0x00)
+    /** The session and warm-up length of the sensor. The bytes were seen on real sensors, see the driver's `G7ExtendedVersionRx`. */
+    fun sensorInfo(kind: G7SensorKind): ByteArray = when (kind) {
+        G7SensorKind.NEW     -> bytes(0x52, 0x00, 0x40, 0x6F, 0x14, 0x00, 0x88, 0x0E, 0x00, 0x01, 0x0A, 0x04, 0xFF, 0x11, 0x00)
+        G7SensorKind.RUNNING -> bytes(0x52, 0x00, 0xC0, 0xD7, 0x0D, 0x00, 0x54, 0x06, 0x00, 0x02, 0x04, 0x04, 0xFF, 0x0C, 0x00)
+    }
 
     /** The current reading. A sensor that has none to give sends the state alone. */
     fun glucose(sensor: G7EmulatedSensor): ByteArray {

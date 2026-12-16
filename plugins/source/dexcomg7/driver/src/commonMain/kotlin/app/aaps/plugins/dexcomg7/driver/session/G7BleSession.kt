@@ -544,6 +544,7 @@ class G7BleSessionSkeleton(
     private val askSensorInfo: () -> Boolean = { false },
     private val onSensorInfoAsked: () -> Unit = {},
     private val onSensorInfo: (G7ExtendedVersionRx) -> Unit = {},
+    private val onLongWarmup: (G7ExtendedVersionRx) -> Unit = {},
     /** Warm-up length of this slot's sensor. */
     private val warmupMs: () -> Long = { G7WarmupClock.DEFAULT_WARMUP_MS },
     /**
@@ -1297,6 +1298,7 @@ class G7BleSessionSkeleton(
                 askSensorInfo = askSensorInfo,
                 onSensorInfoAsked = onSensorInfoAsked,
                 onSensorInfo = onSensorInfo,
+                onLongWarmup = onLongWarmup,
                 warmupMs = warmupMs,
             )
             try {

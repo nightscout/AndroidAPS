@@ -37,6 +37,9 @@ internal class G7SensorLink(
     private var lastTrafficMs = clock.elapsedMs()
     private var servedReadingMs: Long? = null
 
+    /** When the backfill was sent, or null before. The sensor closes the link soon after it. */
+    private var backfillSentMs: Long? = null
+
     /** The status Android gives for the end of this link, or null while it is up. */
     var downStatus: Int? = null
         private set
@@ -46,6 +49,7 @@ internal class G7SensorLink(
             downStatus != null                                -> Unit
             !sensor.inRange                                   -> end(STATUS_TIMEOUT)
             clock.elapsedMs() - lastTrafficMs >= IDLE_CLOSE_MS -> end(STATUS_CLOSED_BY_SENSOR)
+            backfillSentMs?.let { clock.elapsedMs() - it >= CLOSE_AFTER_BACKFILL_MS } == true -> end(STATUS_CLOSED_BY_SENSOR)
         }
         return downStatus == null
     }
@@ -102,7 +106,8 @@ internal class G7SensorLink(
             }
 
             CALIBRATION_STATE -> sendControl(G7SensorMessages.calibrationState(sensor))
-            SESSION_INFO      -> sendControl(G7SensorMessages.SENSOR_INFO)
+            // UNVERIFIED whether the sensor ignores other requests after the backfill too, so it still answers them.
+            SESSION_INFO      -> if (backfillSentMs == null) sendControl(G7SensorMessages.sensorInfo(sensor.kind))
 
             BACKFILL          -> {
                 val from = read(payload, at = 1, size = 4) ?: return
@@ -110,6 +115,7 @@ internal class G7SensorLink(
                 answer(EmulatedCgmRequest.HISTORY) {
                     sendControl(G7SensorMessages.BACKFILL_STARTS)
                     if (backfillOn) sensor.history(from, to).forEach { phone.onBackfill(G7SensorMessages.backfill(sensor, it)) }
+                    backfillSentMs = clock.elapsedMs()
                 }
             }
         }
@@ -137,6 +143,12 @@ internal class G7SensorLink(
          * UNVERIFIED: how long exactly.
          */
         private const val IDLE_CLOSE_MS = 4_000L
+
+        /**
+         * Seen on a real G7 15-day sensor on 2026-12-16, three times: it closed the link 3.27 s after its last backfill
+         * packet, and a 0x52 request sent 3.1 s after that packet got no answer and did not keep the link open.
+         */
+        private const val CLOSE_AFTER_BACKFILL_MS = 3_270L
 
         /** What Android reports for the end of a link. Both seen in field logs of real sensors. */
         private const val STATUS_CLOSED_BY_SENSOR = 19

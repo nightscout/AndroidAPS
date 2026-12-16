@@ -843,6 +843,16 @@ class G7CgmDriverReal(
                     runCatching { sensorStore?.saveSensorInfo(info) }
                 }
             },
+            onLongWarmup = { info ->
+                ifCurrentOperation(generation) {
+                    runCatching {
+                        val store = sensorStore ?: return@runCatching
+                        if (store.loadSensorInfo() != null) return@runCatching
+                        store.saveSensorInfo(info)
+                        G7Log.i("${G7LogMarkers.SESSION}: long warm-up, kept as a 15-day sensor sessionLength=${info.sessionLengthSeconds}s")
+                    }
+                }
+            },
             warmupMs = { sensorWarmupMs() },
             // A phone scans for the sensor between two readings. A watch has no battery for that.
             standingConnectWait = watchMode,
