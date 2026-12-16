@@ -69,8 +69,6 @@
     <string name="ap550_visualize_extended_as_percentage_title" translatable="false">Visualize extended bolus as %%</string>
     <string name="key_ap550_visualize_extended_as_percentage" translatable="false">Visualize_extended_bolus_as</string>
     <string name="ap550_basal_is_percent_title" translatable="false">Visualize basal as percentage</string>
-    <string name="ap550_use_hypoglycemia_risk_inform_title" translatable="false">Hypoglycemia risk alert</string>
-    <string name="key_ap550_use_hypoglycemia_risk_inform" translatable="false">use_hypoglycemia_risk_inform</string>
     <string name="ap550_bluetooth_status" translatable="false">Bluetooth status</string>
     <string name="pump_serial_title" translatable="false">Pump serial number</string>
     <string name="ap550_iob_label" translatable="false">Pump IOB</string>
@@ -208,7 +206,6 @@
     <string name="aaps_pump_connected" translatable="false">24 AAPS connect pump</string>
     <string name="aaps_pump_disconnected" translatable="false">22 AAPS disconnect pump</string>
     <string name="phone_low_battery">28 Phone low battery</string>
-    <string name="hypoglycemia_risk_inform">Hypoglycemia risk inform</string>
     <string name="pump_fixed_vent_record">Pump fixed vent: %1$.1fU</string>
     <string name="pump_reset_vent_record" >Pump Reset and Filling</string>
     <string name="pump_vent_without_reset_record" >Pump vent without reset</string>
@@ -359,10 +356,5 @@
     <!-- Connect status / history activities -->
     <string name="ap550_do_not_refresh_frequently" translatable="false">Please do not refresh too frequently</string>
     <string name="ap550_refreshed" translatable="false">Refreshed</string>
-
-    <!-- Hypoglycemia risk levels -->
-    <string name="ap550_risk_no_risk" translatable="false">No risk</string>
-    <string name="ap550_risk_low_risk" translatable="false">Hypoglycemia risk</string>
-    <string name="ap550_risk_high_risk" translatable="false">High hypoglycemia risk</string>
 
 </resources>

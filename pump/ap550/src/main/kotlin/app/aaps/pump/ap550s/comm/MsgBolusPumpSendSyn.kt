@@ -2,7 +2,6 @@ package app.aaps.pump.ap550s.comm
 
 import app.aaps.core.interfaces.logging.LTag
 import kotlinx.coroutines.launch
-import app.aaps.pump.ap550s.events.EventHypoglycemiaAlertCheck
 import app.aaps.pump.ap550s.events.EventBolusChange
 
 class MsgBolusPumpSendSyn(
@@ -19,7 +18,6 @@ class MsgBolusPumpSendSyn(
         ap550Pump.lastBolusTime = dateUtil.now()
         ap550Pump.lastBolusAmount = deliveredInsulin
         rxBus.send(EventBolusChange())
-        rxBus.send(EventHypoglycemiaAlertCheck())   // 泵上打完大剂量后触发低血糖风险检查，确保要在存储大剂量数据之前
         if (deliveredInsulin > 0) {
             // 通过发送拉取泵上大剂量命令的方式获取泵上大剂量
             // handleMessage 在 BLE 回调线程上执行，getBolusRecord 内部 sendMessage 会阻塞等待锁和泵回复，

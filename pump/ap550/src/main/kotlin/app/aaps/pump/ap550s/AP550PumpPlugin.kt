@@ -67,7 +67,6 @@ import app.aaps.pump.ap550s.comm.RecordTypes
 import app.aaps.pump.ap550s.compose.Ap550ComposeContent
 import app.aaps.pump.ap550s.database.Ap550HistoryDatabase
 import app.aaps.pump.ap550s.events.EventBolusStart
-import app.aaps.pump.ap550s.events.EventHypoglycemiaAlertCheck
 import app.aaps.pump.ap550s.events.EventProfileSwitchChangedSuccess
 import app.aaps.pump.ap550s.events.EventPumpSuspendedChange
 import app.aaps.pump.ap550s.keys.Ap550BooleanKey
@@ -824,9 +823,6 @@ class AP550PumpPlugin @Inject constructor(
     }
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
-        // This is the CommandBolus path: calling it always triggers the hypoglycemia alert check
-        rxBus.send(EventHypoglycemiaAlertCheck())
-
         if (detailedBolusInfo.insulin == 0.0 || detailedBolusInfo.carbs > 0) {
             throw IllegalArgumentException(detailedBolusInfo.toString(), Exception())
         }

@@ -22,14 +22,12 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
-import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.pump.defs.BasalUpdateResult
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
@@ -43,7 +41,6 @@ import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
-import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -77,12 +74,10 @@ import app.aaps.pump.ap550s.events.EventCurrentBasalChange
 import app.aaps.pump.ap550s.events.EventGetCfgChangeRecord
 import app.aaps.pump.ap550s.events.EventGetOtherLog
 import app.aaps.pump.ap550s.events.EventGetResetVentRecord
-import app.aaps.pump.ap550s.events.EventHypoglycemiaAlertCheck
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.pump.ap550s.events.EventUISPumpStatusChanged
-import app.aaps.pump.ap550s.keys.Ap550BooleanKey
 import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
 import app.aaps.pump.ap550s.keys.Ap550IntNonKey
 import app.aaps.pump.ap550s.keys.Ap550LongNonKey
@@ -92,9 +87,6 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.objects.extensions.round
-import app.aaps.core.data.time.SystemTimeZone
-import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.utils.notify
 import app.aaps.core.utils.waitMillis
 import app.aaps.core.objects.workflow.MetroService
@@ -252,7 +244,6 @@ class AP550ExecutionService : MetroService() {
     @Inject lateinit var persistenceLayer: PersistenceLayer
     @Inject lateinit var pumpEnactResultProvider: Provider<PumpEnactResult>
     @Inject lateinit var processedTbrEbData: ProcessedTbrEbData
-    @Inject lateinit var iobCobCalculator: IobCobCalculator
     @Inject lateinit var ap550HistoryRecordDao: Ap550HistoryRecordDao
 
 
@@ -479,14 +470,6 @@ class AP550ExecutionService : MetroService() {
                     handleQueryPumpStatus()
                 }
 
-                // Near 22:00, add one hypoglycemia risk check
-                val nowFromMidnight = MidnightTime.secondsFromMidnight(dateUtil.now(), SystemTimeZone.current())
-                val clockTime = 22 * 60 * 60
-                aapsLogger.debug(LTag.PUMP, "hypoglycemia")
-                if (abs(clockTime - nowFromMidnight) <= 15) {    // Around 22:00, a 30 s window
-                    handleHypoglycemiaAlertCheck()
-                }
-
                 // Daily pump TDD pull, triggered at the day rollover. Rate-limited, so the pump does not crash;
                 val today = LocalDate.now(ZoneId.systemDefault())
                 val lastSyncDate = preferences.get(Ap550StringNonKey.LastPumpTddSyncDate)
@@ -557,12 +540,6 @@ class AP550ExecutionService : MetroService() {
             .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { event ->
                 sendMessage(MsgCfgChangeRecordSync(messageDeps, event.recordIndex))
                 aapsLogger.debug(LTag.PUMP, "receive EventGetCfgChangeRecord: recordIndex=${event.recordIndex}")
-            }
-
-        // Hypoglycemia alert check
-        rxBus.toFlow(EventHypoglycemiaAlertCheck::class)
-            .collectResilient(scope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) {
-                handleHypoglycemiaAlertCheck()
             }
 
         val macAddress = preferences.get(Ap550StringNonKey.MacAddress)
@@ -666,113 +643,6 @@ class AP550ExecutionService : MetroService() {
     ) = runBlocking {
         pumpSync.insertTherapyEventIfNewWithTimestamp(timestamp, type, note, pumpId, pumpType, pumpSerial)
     }
-
-    private suspend fun handleHypoglycemiaAlertCheck() {
-        val useHypoglycemiaRiskInform = preferences.get(Ap550BooleanKey.UseHypoglycemiaRiskInform)
-        if (!useHypoglycemiaRiskInform) {
-            aapsLogger!!.debug(LTag.PUMP, "Hypoglycemia risk inform - the feature switch is off")
-            return
-        }
-        // Thresholds (mmol/L)
-        val highBgThreshold = 10.0      // Start of high glucose
-        val midBgThreshold = 5.0        // Lower bound of mid glucose
-        val lowRiskThreshold = 3.9      // Low alert line (70 mg/dL)
-        val veryLowRiskThreshold = 1.0  // Very low risk
-        val highRiskLowThreshold = 3.0  // Threshold of a high risk low
-
-        // Latest glucose value (AAPS keeps it in mg/dL)
-        val lastBg = persistenceLayer.getLastGlucoseValue() ?: return
-        val currentBg = lastBg.value * Constants.MGDL_TO_MMOLL // to mmol/L
-
-        // Total IOB (U)
-        val bolusIob = iobCobCalculator.calculateIobFromBolus().round()
-        val basalIob = iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended().round()
-        val totalIob = bolusIob.iob + basalIob.basaliob
-
-        // ISF (to mmol/L per U)
-        val isfMgdl = profileFunction?.getProfile()?.getIsfMgdlTimeFromMidnight(
-            MidnightTime.secondsFromMidnight(SystemTimeZone.current())
-        ) ?: return
-        val isf = isfMgdl * Constants.MGDL_TO_MMOLL
-
-        // Predicted glucose (mmol/L)
-        val forwardBg = currentBg - totalIob * isf
-
-        // Is the trend falling ?
-        val isDescendingTrend = lastBg.trendArrow in listOf(
-            TrendArrow.FORTY_FIVE_DOWN,
-            TrendArrow.SINGLE_DOWN,
-            TrendArrow.DOUBLE_DOWN,
-            TrendArrow.TRIPLE_DOWN
-        )
-
-        aapsLogger?.debug(LTag.PUMP,
-            "Hypoglycemia risk inform - current glucose: ${"%.1f".format(currentBg)} mmol/L, " +
-                    "trend: ${lastBg.trendArrow}, " +
-                    "IOB: ${"%.2f".format(totalIob)} U, " +
-                    "ISF: ${"%.1f".format(isf)} mmol/U, " +
-                    "predicted glucose: ${"%.1f".format(forwardBg)} mmol/L"
-        )
-
-        // Risk level
-        val riskLevel = when {
-            // Case 1: high glucose (> 10)
-            currentBg >= highBgThreshold -> {
-                // Glucose is falling
-                if (isDescendingTrend) {
-                    when {
-                        forwardBg <= 0 -> RiskLevel.HIGH_RISK
-                        forwardBg <= lowRiskThreshold -> RiskLevel.LOW_RISK
-                        else -> RiskLevel.NO_RISK
-                    }
-                } else {
-                    RiskLevel.NO_RISK
-                }
-            }
-            // Case 2: mid glucose (5.0 ~ 10.0)
-            currentBg >= midBgThreshold -> {
-                when {
-                    forwardBg <= veryLowRiskThreshold -> RiskLevel.HIGH_RISK
-                    forwardBg <= lowRiskThreshold -> RiskLevel.LOW_RISK
-                    else -> RiskLevel.NO_RISK
-                }
-            }
-
-            // Case 3: already low (< 5.0)
-            else -> {
-                when {
-                    forwardBg <= highRiskLowThreshold -> RiskLevel.HIGH_RISK
-                    forwardBg <= lowRiskThreshold -> RiskLevel.LOW_RISK
-                    else -> RiskLevel.NO_RISK
-                }
-            }
-        }
-
-        // One place for the notification, so it is not posted twice
-        when (riskLevel) {
-            RiskLevel.HIGH_RISK, RiskLevel.LOW_RISK -> {
-                val description = rh!!.gs(riskLevel.descriptionResId)
-                val level = if (riskLevel == RiskLevel.HIGH_RISK) NotificationLevel.URGENT else NotificationLevel.NORMAL
-                notificationManager.post(
-                    NotificationId.HYPOGLYCEMIA_RISK,
-                    description,
-                    level,
-                    sound = AlarmSound.ALARM
-                )
-                pumpSync?.insertAnnouncement(
-                    rh!!.gs(R.string.hypoglycemia_risk_inform) + ":" + description,
-                    null,
-                    ap550Pump!!.pumpType(),
-                    ap550Pump!!.serialNumber
-                )
-            } else -> {
-                // Risk is normal, so drop the alert
-                notificationManager.dismiss(NotificationId.HYPOGLYCEMIA_RISK)
-            }
-        }
-        aapsLogger?.debug(LTag.PUMP, "Hypoglycemia risk inform - risk level: ${rh!!.gs(riskLevel.descriptionResId)}")
-    }
-
 
     private fun updatePumpData() {
         if (timer == null) {
@@ -2585,11 +2455,5 @@ class AP550ExecutionService : MetroService() {
             return m.invoke(dev, *args)
         }
 
-        // Risk level enum
-        enum class RiskLevel(val level: Int, @StringRes val descriptionResId: Int) {
-            NO_RISK(0, R.string.ap550_risk_no_risk),
-            LOW_RISK(1, R.string.ap550_risk_low_risk),
-            HIGH_RISK(2, R.string.ap550_risk_high_risk)
-        }
     }
 }

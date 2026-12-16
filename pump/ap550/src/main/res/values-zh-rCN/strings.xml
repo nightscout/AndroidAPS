@@ -86,7 +86,6 @@
     <string name="aaps_pump_connected" translatable="false">24 AAPS与泵已连接</string>
     <string name="aaps_pump_disconnected" translatable="false">22 AAPS与泵断开连接</string>
     <string name="phone_low_battery">28 手机电量低</string>
-    <string name="hypoglycemia_risk_inform">低血糖风险提醒</string>
     <string name="pump_fixed_vent_record">定量充盈: %1$.1fU</string>
     <string name="pump_reset_vent_record" >复位充盈</string>
     <string name="pump_vent_without_reset_record" >仅充盈</string>
@@ -127,8 +126,6 @@
 
     <string name="ap550_bt_name_title" translatable="false">蓝牙设备</string>
     <string name="ap550_basal_is_percent_title" translatable="false">设置临时基础率是否为百分比</string>
-    <string name="ap550_use_hypoglycemia_risk_inform_title" translatable="false">低血糖风险提醒</string>
-    <string name="key_ap550_use_hypoglycemia_risk_inform" translatable="false">use_hypoglycemia_risk_inform</string>
 
     <!-- ============================================================
          Chinese wording moved out of values/strings.xml and Kotlin
@@ -246,10 +243,5 @@
     <!-- Connect status / history activities -->
     <string name="ap550_do_not_refresh_frequently" translatable="false">请勿频繁刷新</string>
     <string name="ap550_refreshed" translatable="false">已刷新</string>
-
-    <!-- Hypoglycemia risk levels -->
-    <string name="ap550_risk_no_risk" translatable="false">无需关注</string>
-    <string name="ap550_risk_low_risk" translatable="false">有低血糖风险</string>
-    <string name="ap550_risk_high_risk" translatable="false">低血糖风险较高</string>
 
 </resources>
