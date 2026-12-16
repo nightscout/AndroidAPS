@@ -377,8 +377,8 @@
                 android:value="${applicationId}.watchfacepush.wfs,${applicationId}.watchfacepush.cwf,${applicationId}.watchfacepush.overview" />
         </service>
 
-        <!-- Insulin now, as the overview's chip: the overview face's line under IOB and COB. Also
-             offered to other faces: it says what the loop does in one short line. -->
+        <!-- Insulin now, as the overview's chip: the overview face's line under IOB and COB. A picture
+             in the size of that face's slot, so it is HIDDEN: only that face names it. -->
         <service
             android:name=".complications.InsulinNowComplication"
             android:exported="true"
@@ -391,13 +391,16 @@
 
             <meta-data
                 android:name="android.support.wearable.complications.SUPPORTED_TYPES"
-                android:value="SMALL_IMAGE,SHORT_TEXT" />
+                android:value="SMALL_IMAGE" />
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="60" />
             <meta-data
                 android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
                 android:value="${applicationId}.watchfacepush.wfs,${applicationId}.watchfacepush.cwf,${applicationId}.watchfacepush.overview" />
+            <meta-data
+                android:name="android.support.wearable.complications.HIDDEN"
+                android:value="true" />
         </service>
 
         <!-- IOB for the overview face: the number and the unit apart, so the face can show the unit

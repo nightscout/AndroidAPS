@@ -11,16 +11,10 @@ import androidx.core.content.ContextCompat
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationText
 import androidx.wear.watchface.complications.data.ComplicationType
-import androidx.wear.watchface.complications.data.CountDownTimeReference
-import androidx.wear.watchface.complications.data.MonochromaticImage
-import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
-import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.data.SmallImage
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageType
-import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
-import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.overview.InsulinDirection
 import app.aaps.core.interfaces.rx.weardata.EventData
@@ -29,7 +23,6 @@ import app.aaps.wear.R
 import app.aaps.wear.complications.circle.arrow
 import app.aaps.wear.interaction.actions.formatDurationMinutes
 import app.aaps.wear.interaction.utils.Constants
-import java.time.Instant
 import app.aaps.wear.data.ComplicationData as ComplicationStore
 
 /**
@@ -43,13 +36,13 @@ import app.aaps.wear.data.ComplicationData as ComplicationStore
  *
  * The phone formats the texts (`InsulinNowProvider`). From an older phone there are none: then the slot is empty.
  *
- * Two types:
- * - SMALL_IMAGE: the line drawn as a centred picture ([InsulinNowRenderer]), with the SMB in the insulin colour as
- *   on the phone. The overview face shows it awake and in ambient mode, and dims it itself there: the picture is
- *   the same in both, so it dims and lights up together with IOB and COB. `GlucoseCircleUpdater` asks for a new
- *   one each minute while awake, so the time left of a stopped loop goes on, and when the watch wakes. The SMB
- *   goes with the next loop run, as a new status draws the picture again also in ambient mode.
- * - SHORT_TEXT: the line as text, for other faces. Its title is the same line without the SMB.
+ * The line is a centred picture ([InsulinNowRenderer]), with the SMB in the insulin colour as on the phone. It
+ * is made for the overview face, in the size of its slot, so it is HIDDEN in the manifest: only that face names
+ * it, the chooser does not offer it to other faces. The face shows it awake and in ambient mode, and dims it
+ * itself there: the picture is the same in both, so it dims and lights up together with IOB and COB.
+ * `GlucoseCircleUpdater` asks for a new one each minute while awake, so the time left of a stopped loop goes on,
+ * and when the watch wakes. The SMB goes with the next loop run, as a new status draws the picture again also in
+ * ambient mode.
  */
 class InsulinNowComplication : ModernBaseComplicationProviderService() {
 
@@ -68,39 +61,11 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
         data: ComplicationStore,
         complicationPendingIntent: PendingIntent
     ): ComplicationData? {
-        val status = data.statusData
-        if (type == ComplicationType.SMALL_IMAGE) return pictureData(status, complicationPendingIntent)
-        if (type != ComplicationType.SHORT_TEXT) {
+        if (type != ComplicationType.SMALL_IMAGE) {
             aapsLogger.warn(LTag.WEAR, "InsulinNowComplication unexpected type: $type")
             return null
         }
-        stoppedMode(status.loopMode)?.let { stopped -> return stoppedData(stopped, status, complicationPendingIntent) }
-        if (status.insulinRateText.isEmpty()) return null
-        val text = fullLine(status)
-        return ShortTextComplicationData.Builder(
-            text = PlainComplicationText.Builder(text = text).build(),
-            contentDescription = PlainComplicationText.Builder(text = getString(status.insulinDirection.description(), text)).build()
-        )
-            .setTitle(PlainComplicationText.Builder(text = status.insulinRateText).build())
-            .setMonochromaticImage(MonochromaticImage.Builder(image = Icon.createWithResource(this, status.insulinDirection.icon())).build())
-            .setTapAction(complicationPendingIntent)
-            .build()
-    }
-
-    /** The mode's name and, for one that ends, the time left, counted down by the watch. */
-    private fun stoppedData(stopped: ModeAppearance, status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData {
-        val name = getString(stopped.fullLabelRes)
-        val end = status.modeEndTime
-        val text =
-            if (end == null) PlainComplicationText.Builder(text = name).build()
-            else TimeDifferenceComplicationText.Builder(TimeDifferenceStyle.SHORT_SINGLE_UNIT, CountDownTimeReference(Instant.ofEpochMilli(end)))
-                .setText(getString(R.string.insulin_now_mode_time_left, name))
-                .build()
-        return ShortTextComplicationData.Builder(text = text, contentDescription = PlainComplicationText.Builder(text = name).build())
-            .setTitle(text)
-            .setMonochromaticImage(MonochromaticImage.Builder(image = Icon.createWithResource(this, stopped.iconRes)).build())
-            .setTapAction(complicationPendingIntent)
-            .build()
+        return pictureData(data.statusData, complicationPendingIntent)
     }
 
     /** The line as a centred picture, with the SMB in its own colour. */
@@ -163,13 +128,11 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
         type: ComplicationType,
         data: ComplicationStore,
         complicationPendingIntent: PendingIntent
-    ): ComplicationData? = when (type) {
+    ): ComplicationData? =
         // A picture with nothing in it: a face shows a slot without data in its own way, or keeps the last picture
-        ComplicationType.SMALL_IMAGE ->
+        if (type == ComplicationType.SMALL_IMAGE)
             picture(InsulinNowRenderer.empty(resources.displayMetrics.widthPixels), ComplicationText.EMPTY, complicationPendingIntent)
-
-        else                         -> NoDataComplicationData()
-    }
+        else null
 
     /** The temp basal and, if there is one, the SMB of the last loop run: "0% +0.40 U" */
     private fun fullLine(status: EventData.Status): String =
