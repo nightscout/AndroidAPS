@@ -2143,15 +2143,38 @@ class AP550ExecutionService : MetroService() {
         }
         if (ap550Pump!!.isTempBasalInProgress) {
             rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_temp_basal)))
-            sendMessage(MsgSetTempBasalStop(messageDeps))
-            SystemClock.sleep(500)
+            val stop = MsgSetTempBasalStop(messageDeps)
+            sendMessage(stop)
+            if (!stop.isReceived || stop.failed) {
+                aapsLogger!!.warn(LTag.PUMP, "tempBasal: stop failed (received=${stop.isReceived}, failed=${stop.failed})")
+                return false
+            }
+            // Confirm the old temp basal is really gone instead of blindly sleeping 500 ms.
+            val afterStop = MsgStatusTempBasal(messageDeps)
+            sendMessage(afterStop)
+            if (ap550Pump!!.isTempBasalInProgress) {
+                aapsLogger!!.warn(
+                    LTag.PUMP,
+                    "tempBasal: stop not confirmed (received=${afterStop.isReceived}, failed=${afterStop.failed}, inProgress=${ap550Pump!!.isTempBasalInProgress})"
+                )
+                return false
+            }
         }
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.setting_temp_basal)))
 
-        sendMessage(MsgSetTempBasalStart(messageDeps, percent, durationInHours))
-        sendMessage(MsgStatusTempBasal(messageDeps))
+        val start = MsgSetTempBasalStart(messageDeps, percent, durationInHours)
+        sendMessage(start)
+        val status = MsgStatusTempBasal(messageDeps)
+        sendMessage(status)
+        if (!start.isReceived || start.failed) {
+            aapsLogger!!.warn(
+                LTag.PUMP,
+                "tempBasal: start failed (received=${start.isReceived}, failed=${start.failed}, err=${ap550Pump!!.basalStartErrorCode})"
+            )
+            return false
+        }
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
-        return true
+        return status.isReceived && !status.failed
     }
 
     fun tempBasalAbsolute(absoluteRate: Double, durationInHours: Int): Boolean {
@@ -2161,14 +2184,39 @@ class AP550ExecutionService : MetroService() {
         }
         if (ap550Pump!!.isTempBasalInProgress) {
             rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_temp_basal)))
-            sendMessage(MsgSetTempBasalStop(messageDeps))
-            SystemClock.sleep(500)
+            val stop = MsgSetTempBasalStop(messageDeps)
+            sendMessage(stop)
+            if (!stop.isReceived || stop.failed) {
+                aapsLogger!!.warn(LTag.PUMP, "tempBasalAbsolute: stop failed (received=${stop.isReceived}, failed=${stop.failed})")
+                return false
+            }
+            // Confirm the old temp basal is really gone instead of blindly sleeping 500 ms.
+            // Use the percent status query here: it replies regardless of whether the TBR running on
+            // the pump is percent- or absolute-style, and its first byte carries the in-progress bit.
+            val afterStop = MsgStatusTempBasal(messageDeps)
+            sendMessage(afterStop)
+            if (ap550Pump!!.isTempBasalInProgress) {
+                aapsLogger!!.warn(
+                    LTag.PUMP,
+                    "tempBasalAbsolute: stop not confirmed (received=${afterStop.isReceived}, failed=${afterStop.failed}, inProgress=${ap550Pump!!.isTempBasalInProgress})"
+                )
+                return false
+            }
         }
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.setting_temp_basal)))
-        sendMessage(MsgSetTempBasalAbsoluteStart(messageDeps, absoluteRate, durationInHours))
-        sendMessage(MsgStatusTempBasalAbsolute(messageDeps))
+        val start = MsgSetTempBasalAbsoluteStart(messageDeps, absoluteRate, durationInHours)
+        sendMessage(start)
+        val status = MsgStatusTempBasalAbsolute(messageDeps)
+        sendMessage(status)
+        if (!start.isReceived || start.failed) {
+            aapsLogger!!.warn(
+                LTag.PUMP,
+                "tempBasalAbsolute: start failed (received=${start.isReceived}, failed=${start.failed}, err=${ap550Pump!!.basalStartErrorCode})"
+            )
+            return false
+        }
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
-        return true
+        return status.isReceived && !status.failed
     }
 
     fun tempBasalStop(): Boolean {
@@ -2192,19 +2240,38 @@ class AP550ExecutionService : MetroService() {
         if (!isConnected) return false
         bolusRecord("Before AAPS extended bolus")     // pull all bolus records from the pump (including square wave and dual wave) before sending an extended bolus
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.setting_extended_bolus)))
-        sendMessage(MsgSetExtendedBolusStart(messageDeps, insulin, (durationInHalfHours and 0xFF).toByte()))
-        sendMessage(MsgStatusBolusExtended(messageDeps))
+        val start = MsgSetExtendedBolusStart(messageDeps, insulin, (durationInHalfHours and 0xFF).toByte())
+        sendMessage(start)
+        val status = MsgStatusBolusExtended(messageDeps)
+        sendMessage(status)
+        if (!start.isReceived || start.failed) {
+            aapsLogger!!.warn(
+                LTag.PUMP,
+                "extendedBolus: start failed (received=${start.isReceived}, failed=${start.failed}, err=${ap550Pump!!.extendedBolusStartErrorCode})"
+            )
+            return false
+        }
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
-        return true
+        return status.isReceived && !status.failed
     }
 
     fun extendedBolusStop(): Boolean {
         if (!isConnected) return false
         rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.stopping_extended_bolus)))
-        sendMessage(MsgSetExtendedBolusStop(messageDeps))
-        sendMessage(MsgStatusBolusExtended(messageDeps))
+        val stop = MsgSetExtendedBolusStop(messageDeps)
+        sendMessage(stop)
+        val status = MsgStatusBolusExtended(messageDeps)
+        sendMessage(status)
+        if (!stop.isReceived || stop.failed) {
+            aapsLogger!!.warn(LTag.PUMP, "extendedBolusStop: stop failed (received=${stop.isReceived}, failed=${stop.failed})")
+            return false
+        }
+        if (!status.isReceived || status.failed) {
+            aapsLogger!!.warn(LTag.PUMP, "extendedBolusStop: status not received")
+            return false
+        }
         //rxBus.send(new EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING));
-        return true
+        return !ap550Pump!!.isExtendedInProgress
     }
 
     fun bolusStop() {
