@@ -135,7 +135,8 @@ class Libre2SensorStore(private val context: Context, private val config: Config
             check(legacySensor.delete()) { "Could not remove old Libre sensor" }
         }
         if (!dir.exists()) return emptyList()
-        return (dir.listFiles { file -> file.extension == "properties" } ?: throw IOException("Could not read Libre sensors"))
+        // Each sensor has its own properties file. The links file is in the same folder, but it is not a sensor.
+        return (dir.listFiles { file -> file.extension == "properties" && file.name != LINKS_FILE } ?: throw IOException("Could not read Libre sensors"))
             .sortedBy { it.name }
             .map(::readSensor)
     }

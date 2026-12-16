@@ -48,6 +48,15 @@ class Libre2SensorStoreTest {
     }
 
     @Test
+    fun theLinksFileIsNotLoadedAsASensor() {
+        val sensor = Libre2Sensor(uid = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8), info = byteArrayOf(9, 8, 7, 6, 5, 4), generation = 1, serial = "0M0001")
+        store().save(sensor)
+        store().saveLinks(Libre2Links(storing = "0M0001", lastFrame = mapOf("0M0001" to 3_000L)))
+
+        assertThat(store().loadAll()).containsExactly(sensor)
+    }
+
+    @Test
     fun savingTheSameSensorAgainUpdatesItWithoutAddingADuplicate() {
         val sensor = Libre2Sensor(
             uid = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8),
