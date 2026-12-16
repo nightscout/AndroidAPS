@@ -1,5 +1,6 @@
 package app.aaps.workflow
 
+import androidx.collection.LongSparseArray
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.GV
@@ -17,12 +18,14 @@ import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.ActivityGraphData
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
+import app.aaps.core.interfaces.overview.graph.BgiGraphData
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.TimeRange
 import app.aaps.core.interfaces.overview.liveGraphWindowEnd
 import app.aaps.core.interfaces.profiling.Profiler
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.core.interfaces.workflow.CalculationWorkflow.ProgressData
 import app.aaps.core.objects.workflow.WorkOutcome
@@ -107,6 +110,7 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
         whenever(dataAds.getLastAutosensData(any(), any(), any())).thenReturn(null)
         whenever(persistenceLayer.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenReturn(emptyList())
         whenever(persistenceLayer.getVariableSensitivities(any(), any())).thenReturn(emptyList())
+        whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(emptyList())
         whenever(persistenceLayer.getTemporaryTargetActiveAt(any())).thenReturn(null)
         whenever(dataIobCob.calculateIobArrayForSMB(any(), any(), any(), any())).thenReturn(emptyArray())
         whenever(dataIobCob.iobArrayToString(any())).thenReturn("")
@@ -152,6 +156,59 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
     @Test
     fun `an empty span yields nothing`() {
         assertThat(runner().carbsForBucket(emptyList(), T.mins(60).msecs())).isEmpty()
+    }
+
+    private fun autosensRow(time: Long, avgDeviation: Double): AutosensData = mock<AutosensData>().also {
+        whenever(it.time).thenReturn(time)
+        whenever(it.avgDeviation).thenReturn(avgDeviation)
+    }
+
+    private fun tableOf(vararg rows: AutosensData) = LongSparseArray<AutosensData>().also { table -> rows.forEach { table.put(it.time, it) } }
+
+    /**
+     * Crashlytics: a gap, a reading below 39 or a reading without a profile leaves fewer than 11 rows in the
+     * last hour. The read went past the end of the table, the IOB and COB pass failed and the loop did not run.
+     */
+    @Test
+    fun `the deviation slopes read only the rows of the last hour that are there`() {
+        val bgTime = T.hours(10).msecs()
+        val table = tableOf(
+            autosensRow(bgTime - T.mins(60).msecs(), 0.0), // the hour-ago row, not read
+            // then a gap, and only 3 of the 11 rows of the hour
+            autosensRow(bgTime - T.mins(15).msecs(), 2.0),
+            autosensRow(bgTime - T.mins(10).msecs(), -1.0),
+            autosensRow(bgTime - T.mins(5).msecs(), 1.0)
+        )
+
+        val slopes = runner().deviationSlopes(table, hourAgoIndex = 0, avgDeviation = 0.0, bgTime = bgTime)
+
+        // The highest deviation is 2.0, 15 minutes ago: 2.0 down to 0.0 in 3 steps of 5 minutes
+        assertThat(slopes.fromMaxDeviation).isWithin(1e-9).of(-2.0 / 3)
+        // The lowest is -1.0, 10 minutes ago: up to 0.0 in 2 steps
+        assertThat(slopes.fromMinDeviation).isWithin(1e-9).of(0.5)
+    }
+
+    @Test
+    fun `the deviation slopes read no more than 11 rows`() {
+        val bgTime = T.hours(10).msecs()
+        // The hour-ago row and 12 rows after it, one minute apart. Only the 12th has a deviation.
+        val rows = (0..12).map { autosensRow(bgTime - T.mins(13L - it).msecs(), if (it == 12) 3.0 else 0.0) }
+        val table = tableOf(*rows.toTypedArray())
+
+        val slopes = runner().deviationSlopes(table, hourAgoIndex = 0, avgDeviation = 0.0, bgTime = bgTime)
+
+        // Read, the 12th row would give a slope of -15 from the highest deviation
+        assertThat(slopes.fromMaxDeviation).isWithin(1e-9).of(0.0)
+        assertThat(slopes.fromMinDeviation).isWithin(1e-9).of(0.0)
+    }
+
+    @Test
+    fun `the deviation slopes have their default values when the hour-ago row is the last one`() {
+        val bgTime = T.hours(10).msecs()
+        val table = tableOf(autosensRow(bgTime - T.mins(60).msecs(), 0.0))
+
+        assertThat(runner().deviationSlopes(table, hourAgoIndex = 0, avgDeviation = 1.0, bgTime = bgTime))
+            .isEqualTo(PrepareGraphDataRunner.DeviationSlopes())
     }
 
     @Test
@@ -254,6 +311,63 @@ class PrepareGraphDataRunnerTest : TestBaseWithProfile() {
         verify(cache).updateActivityGraph(activity.capture())
         assertThat(activity.lastValue.activityPrediction.last().timestamp).isGreaterThan(toTime)
         assertThat(activity.lastValue.activityPrediction.last().timestamp).isAtMost(horizon)
+    }
+
+    /**
+     * Runs the prepare pass with a window that ends 30 minutes after now and a horizon 4 hours after that. The
+     * insulin activity is 0.01 at every time, and there is no autosens data.
+     *
+     * @return the horizon
+     */
+    private suspend fun runToTheHorizon(loopResults: List<PersistenceLayer.LoopSensitivity>): Long {
+        stubSuspendCalls()
+        whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(loopResults)
+        val toTime = now + T.mins(30).msecs()
+        val horizon = toTime + T.hours(4).msecs()
+        whenever(overviewData.toTime).thenReturn(toTime)
+        whenever(cache.timeRangeFlow).thenReturn(MutableStateFlow<TimeRange?>(TimeRange(fromTime = toTime - T.hours(24).msecs(), toTime = toTime, endTime = horizon)))
+        whenever(profileFunction.getProfile(any<Long>())).thenReturn(effectiveProfile)
+        whenever(dataIobCob.calculateFromTreatmentsAndTemps(any(), any())).thenAnswer { IobTotal(it.arguments[0] as Long, activity = 0.01) }
+        whenever(dataIobCob.calculateAbsoluteIobFromBaseBasals(any())).thenAnswer { IobTotal(it.arguments[0] as Long) }
+        whenever(workflowChainData.prepareFor(anyOrNull(), any())).thenReturn(buildData(bgDataReload = false, emitFinalProgress = false))
+        run()
+        return horizon
+    }
+
+    private fun capturedBgi(): BgiGraphData {
+        val bgi = argumentCaptor<BgiGraphData>()
+        verify(cache).updateBgiGraph(bgi.capture())
+        return bgi.lastValue
+    }
+
+    /** #5304: the graph built the future BGI only where autosens data exists, and a future time never has any. */
+    @Test
+    fun `the future BGI reaches the horizon with the profile ISF`() = runTest {
+        val horizon = runToTheHorizon(loopResults = emptyList())
+
+        val future = capturedBgi().bgiPrediction
+        assertThat(future.first().timestamp).isGreaterThan(now)
+        assertThat(future.last().timestamp).isGreaterThan(horizon - T.mins(5).msecs())
+        for (point in future) {
+            val profileIsf = effectiveProfile.getIsfMgdlTimeFromMidnight(MidnightTime.secondsFromMidnight(point.timestamp, SystemTimeZone.current()))
+            assertThat(point.value).isWithin(1e-9).of(0.01 * profileIsf * 5.0)
+        }
+    }
+
+    /** With dynamic ISF the past BGI uses the average of the stored loop results, so the future part uses it too. */
+    @Test
+    fun `the future BGI uses the ISF for carbs of now`() = runTest {
+        val loopResults = listOf(
+            PersistenceLayer.LoopSensitivity(now - T.mins(10).msecs(), 80.0),
+            PersistenceLayer.LoopSensitivity(now - T.mins(5).msecs(), 120.0)
+        )
+
+        runToTheHorizon(loopResults)
+
+        val future = capturedBgi().bgiPrediction
+        assertThat(future).isNotEmpty()
+        // The average of 80 and 120 mg/dL.
+        for (point in future) assertThat(point.value).isWithin(1e-9).of(0.01 * 100.0 * 5.0)
     }
 
     /**

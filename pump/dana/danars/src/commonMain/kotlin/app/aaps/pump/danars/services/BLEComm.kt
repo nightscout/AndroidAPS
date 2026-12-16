@@ -130,6 +130,9 @@ class BLEComm(
          */
         private val WRITE_DELAY = 50.milliseconds
 
+        /** How long the end of a link waits for what the pump sent before it ended, see `runLink`. */
+        private val READ_REST_LIMIT = 1.seconds
+
         /** A key the pair wizard stored in Base64. Android's encoder ended it with a line break, so it is trimmed. */
         internal fun decodeStoredKey(text: String): ByteArray = Base64.Default.decode(text.trim())
     }
@@ -300,8 +303,8 @@ class BLEComm(
             val up = current
             coroutineScope {
                 // What comes on an old link once a newer connection has started is not for that connection
-                launch { up.incoming.collect { if (it.characteristic == notify && linkJob === self) received(it.data) } }
-                launch {
+                val reader = launch { up.incoming.collect { if (it.characteristic == notify && linkJob === self) received(it.data) } }
+                val writer = launch {
                     for (piece in pieces) {
                         delay(WRITE_DELAY)
                         val result = up.write(write, piece, WriteType.WITHOUT_RESPONSE)
@@ -316,6 +319,10 @@ class BLEComm(
                     }
                 }
                 up.state.first { it != LinkState.Up }
+                // What the pump sent before the link ended is still read, as version 1 got the last answer before the
+                // "disconnected" callback. The data of a link ends with the link, so this wait is short.
+                writer.cancel()
+                withTimeoutOrNull(READ_REST_LIMIT) { reader.join() }
                 coroutineContext.cancelChildren()
             }
         } finally {

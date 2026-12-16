@@ -112,9 +112,9 @@ object EquilScreens : PumpScreens {
         screen.openVia("Next", expect = "attach the pump to the base")   // FILL → ATTACH
         screen.openVia("Next", expect = "purge the air")                 // ATTACH → AIR (equil_hint1 body)
 
-        // AIR: "Purge air" runs the air command; once it settles the "Next" enables and runs the alarm → basal → time →
-        // firmware tail into CONFIRM. Each attempt's wait outlasts the tail chain, so it never double-fires.
-        screen.click("Purge air")
+        // AIR: the purge is optional, so "Next" works without it (the emulator scenarios run the purge). "Next" runs
+        // the alarm → basal → time → firmware tail into CONFIRM. Each attempt's wait outlasts the tail chain, so it never
+        // double-fires.
         screen.openVia("Next", expect = "to your body", attempts = 6)    // AIR → CONFIRM
 
         // CONFIRM: "Finish" runs insulin → model → final settings → saveActivation, then the wizard closes back to the

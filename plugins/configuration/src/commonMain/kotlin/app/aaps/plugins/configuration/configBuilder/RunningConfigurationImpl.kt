@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.readsSensorItself
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.LongNonKey
@@ -99,6 +100,8 @@ class RunningConfigurationImpl(
             // Computed from cold settings (the autosens and dynamic ISF switches, the APS plugin), so it goes in the cold
             // doc, which is sent when they change. The hot doc is sent only when the scene changes.
             put("usedAutosensOnMainPhone", constraintsChecker.isAutosensModeEnabled().value())
+            // A client has the urgent low alarm only when this is true. A switch of the BG source sends the cold doc again.
+            put("readsSensorItself", activePlugin.readsSensorItself())
             put("version", config.VERSION_NAME)
         }
     }
@@ -247,6 +250,8 @@ class RunningConfigurationImpl(
         // activePumpInternal (the real plugin) — NOT activePump, which is a PumpWithConcentration wrapper that isn't a VirtualPump.
         configuration.isFakingTempsByExtendedBoluses?.let { (activePlugin.activePumpInternal as? VirtualPump)?.fakeDataDetected = it }
         configuration.usedAutosensOnMainPhone?.let { preferences.put(BooleanNonKey.AutosensUsedOnMainPhone, it) }
+        // Nothing in the doc is false, and not "keep the last one": a master that does not send it has no CGM driver
+        preferences.put(BooleanNonKey.MasterReadsSensor, configuration.readsSensorItself == true)
     }
 
     // called in NSClient mode only — apply the hot doc (the active scene and the "time to eat" timer).

@@ -265,9 +265,11 @@ class PluginLifetimeWorkScanTest {
             "readStatus(reason). Same shape and same reasoning as DanaRSPlugin#changePump. SAFE to abandon."
         ),
         "EquilPumpPlugin.kt#getPumpStatus" to Site(
-            2,
+            3,
             "customCommand(CmdModeAndHistoryGet) and customCommand(CmdDevicesGet) - two launches on adjacent " +
-                "lines. Both are reads. SAFE to abandon; neither writes to the pump."
+                "lines. Both are reads. SAFE to abandon; neither writes to the pump. " +
+                "customCommand(CmdTimeSet) when the advertised pump clock is off: sets the clock, no dosing. " +
+                "Abandoned, the clock stays off until a later status read sets it. SAFE to abandon."
         ),
         "InsightPlugin.kt#onPumpPaired" to Site(
             1,

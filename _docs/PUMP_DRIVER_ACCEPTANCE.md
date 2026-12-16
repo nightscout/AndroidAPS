@@ -201,24 +201,47 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
+- **Every driver but Diaconn G8 and Equil, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
   G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
   they move next.
 - **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
   own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo, Dana RS, Diaconn G8 and the virtual pump, K1-K3:** Android only. Each moves when it is
-  next reworked.
+- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
+  it is next reworked.
+- **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
+  2026-12-13, and iOS registers it (`EquilIosRegistration`). **The pairing with a real Equil on an iPhone passed on
+  2026-12-14.** The status read of R1 and the other real-pump tests (R2-R15) have no result on an iPhone yet. Before
+  that, the pairing failed twice on the iPhone (firmware 5.4, 2026-12-13), at the step after the pairing itself: the
+  wizard stored the pump address only after that step had succeeded, so the step had no address to connect to. On
+  Android the same order works, because the command queue holds the link of the step before for 5 s and the step
+  needs no address; on iOS that wait is 0. The wizard now stores the address before the step
+  (`EquilWizardViewModel.pumpSettings`, with `EquilWizardViewModelTest`), and a command with no address fails at once
+  with a log line in place of a silent timeout (`EquilBLE.writeCmd`). On the
+  iOS simulator, the iOS CI opens its history database (`EquilHistoryIosBindingsTest`) and runs its 24 shared test
+  classes, 236 tests: in the protocol the packet codec, the CRC, the AES and crypto golden tests, the answers and the
+  command model; in the driver the alert kinds, the advertisement, the pump events, the uncertain bolus and extended
+  bolus, the wizard flow, the bolus profile, the basal schedule, the state enums and the keys; in the emulator its
+  Bluetooth peripheral. The others use Mockito, a JVM reference (Gson, `BigDecimal`, the old code in the parity tests)
+  or the emulator with real waits, and run on the JVM only. One of these is `EquilWizardViewModelTest`: the wizard's
+  view model takes 17 dependencies, about 520 members, and a fake of each was not worth it (decided 2026-12-13). So
+  the wizard's logic is shared code with no test on iOS. That includes the fill, which after a failed step moves the
+  pin back and counts again from 0. On Android this fill was tested on a real Equil (2026-12-13).
 - **Diaconn G8, K2 and K3:** its code, its emulator, its history database and its cloud client are shared code since
   2026-12-07, and iOS registers it (`DiaconnIosRegistration`), but it has not run with a real pump on an iPhone, and
   its cloud client (`DiaconnHttpCloud`, Ktor, the same on every platform) has not reached the real Diaconn cloud from
-  one. On the iOS simulator, the iOS CI opens its history database (`DiaconnHistoryIosBindingsTest`) and runs its 31
-  shared tests (alert kinds, log ranges, amounts, the pump log helpers, the cloud client); the others use Mockito or a
-  JVM reference and run on the JVM only.
+  one. On the iOS simulator, the iOS CI opens its history database (`DiaconnHistoryIosBindingsTest`) and runs its 100
+  shared test classes, 640 tests: the alert kinds, the log ranges, the amounts, the pump log helpers, the cloud client,
+  the parsers of every pump log record, 66 packet tests, and in the emulator its packets and its Bluetooth peripheral.
+  The packet tests that need Mockito, the Rx bus or the JVM time zone, and the tests against a JVM reference (joda,
+  Apache, `java.time`, `java.nio`, `String.format`) run on the JVM only.
 - **DanaR, DanaR Korean and DanaR v2, K1-K3:** they talk over classic Bluetooth (2.0), which an iPhone cannot reach, so
   they stay Android only. `:pump:dana:common`, which they share with Dana RS, is shared code since 2026-12-02 (its
   history database since 2026-12-03), and so are the Dana RS emulator and the Dana RS driver. iOS registers Dana RS
   since 2026-12-04, with its own Bluetooth check before pairing and its own file for the history database; it was not
-  run with a real pump on an iPhone yet.
+  run with a real pump on an iPhone yet. On the iOS simulator, the iOS CI runs its 8 shared test classes, 36 tests: the
+  CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times, the insulin amounts, and in the
+  Dana RS emulator its Bluetooth peripheral and its encryption. The packet
+  tests use the Mockito test base with the test profile, and run on the JVM only.
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
@@ -238,6 +261,35 @@ Known exceptions in drivers that are in the tree now:
   reservoir levels are conditions and keep their time over a restart.
 - **Equil, R14:** run on the emulator (`EquilUiTest.aPumpAlarmIsAnsweredOrMuted`); no alarm that does no harm could be
   made on the desk Equil. Not checked with a real Equil alarm yet.
+- **Equil, R7, R9 and R13:** the Equil has no buttons, so everything is done from the phone. No bolus can be given on
+  the pump: R7 is the history read only. The insulin is stopped and started only from AAPS: R9 is the suspend and the
+  resume on the driver's screen, and AAPS records both from the pump log. The pump cannot be switched off: R13 runs
+  with the pump out of range. On a real Equil (2026-12-13, firmware 5.4) the detach and the unpair both failed. AAPS
+  said that the unpair failed, removed the pump anyway and ended its temp basal. From the detach on, AAPS counts the
+  pump as stopped, because the user takes it off the base plate, also when the pump did not get the detach. The pump
+  kept its old pairing and took a new one through the wizard.
+- **Equil, R3:** the pump log has no amount. A bolus is a start entry with its speed and an end entry, both in whole
+  seconds of the pump clock, and the insulin left is in whole units. AAPS counts a stopped bolus from the phone's times
+  of the start and the stop, rounded up to 0.05 U, so it can count up to about 0.05 U more than was given, never less.
+  On a real pump (2026-12-12, firmware 5.4) a 1 U bolus stopped after 13 s counted 0.35 U, and the log shows 13 s at
+  0.025 U/s (0.325 U, but the whole seconds can be 1 s off). The log cannot tell it better, so this stays (decided
+  2026-12-12).
+- **Equil, R15:** the unpair detaches the pump first, and the detach stops it. So after the new pairing the pump runs
+  nothing that AAPS must count again. A real Equil (firmware 5.4) showed this two times:
+  - 2026-12-12, with a temp basal: AAPS ended it at the detach, and after the new pairing neither had one
+    (`EquilScenarioTest`, `aTempBasalEndsWithTheUnpairOnThePumpAndInAaps`).
+  - 2026-12-13, with a temp basal (0 U/h, 120 min) and an extended bolus (0.5 U, 30 min): a status read, then the
+    detach 4 s later. AAPS ended both at the detach and counted the pump as stopped until the new pairing, 11 minutes
+    later. The first pump record after the pairing has the base basal and no extended bolus, and a read 3 minutes
+    later found no temp basal.
+
+  The driver does not read the pump records between the detach and the pairing, because the new pairing starts at the
+  newest record. So it is still not known whether the detach or the pairing ends them on the pump. This changes
+  nothing that AAPS counts: from the detach to the new pairing, AAPS counts the pump as stopped.
+- **Equil, T1 for the pairing and the unpair:** their messages carry the keys of the pump, so the driver does not log
+  their content and they have no test with real bytes. `CmdPairTest` and `CmdUnPairTest` use keys made for the test,
+  and `EquilCryptoGoldenTest` checks the encryption against values made with Node's crypto. Every other message of a
+  real Equil (firmware 5.4, 2026-12-11 to 2026-12-13) is in `EquilRealPacketsTest`.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real

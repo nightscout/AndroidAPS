@@ -198,10 +198,20 @@ class Advertisement(
     val name: String?,
     val rssi: Int,
     val serviceUuids: List<BleUuid>,
-    /** By company id, as Medtrum's 18305. */
+    /** By company id, as Medtrum's 18305. One block per company: a device that sends two with one id, see [manufacturerBlocks]. */
     val manufacturerData: Map<Int, ByteArray>,
-    val serviceData: Map<BleUuid, ByteArray>
+    val serviceData: Map<BleUuid, ByteArray>,
+    /**
+     * Every manufacturer data block, in the order the device sent them. A device can send two with the same company id:
+     * a real Equil sends its state in the advertisement and its device info in the scan response, both as company 0x000D.
+     * Android gives every block. iOS joins the blocks of one company into one: an iPhone gave the Equil's state and device
+     * info as one 0x000D block, the state first (2026-12-12), and the first report of a scan held the state only.
+     */
+    val manufacturerBlocks: List<ManufacturerBlock> = manufacturerData.map { (companyId, data) -> ManufacturerBlock(companyId, data) }
 )
+
+/** One manufacturer data block of an [Advertisement]: the company id, and the bytes after it. */
+class ManufacturerBlock(val companyId: Int, val data: ByteArray)
 
 /**
  * Which devices a scan returns. Empty fields do not filter. All given fields must match; for [services] it is enough

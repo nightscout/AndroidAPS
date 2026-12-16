@@ -204,6 +204,23 @@ abstract class AbstractPumpScenarioTest {
         scenario.checkBolusRecords()
     }
 
+    /**
+     * A prime as the Fill dialog gives it (#5617, #5694). The pump gives it once, and AAPS stores it as priming, not as a
+     * bolus: a priming record adds no IOB.
+     */
+    @Test
+    fun aPrimeIsStoredAsPrimingAndNotAsABolus() {
+        scenario.bringUp()
+        assumeTrue("AAPS offers no Prime/Fill for the pump", scenario.canPrime)
+        scenario.pair()
+
+        assertWithMessage("prime").that(scenario.prime(PRIME)).isTrue()
+        scenario.readStatus()
+
+        assertWithMessage("the pump gave the prime").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkPrimeRecords()
+    }
+
     /** The start never reached the pump. AAPS must not count insulin that was not given. */
     @Test
     fun aBolusStartThatIsLostGivesNoRecord() {
@@ -679,6 +696,7 @@ abstract class AbstractPumpScenarioTest {
         const val PUMP_CLOCK_BEHIND_MS = 3_000L
 
         const val BOLUS = 0.5
+        const val PRIME = 0.5
         const val STOPPED_BOLUS = 2.0
         const val STOP_AFTER = 0.2
         const val PUMP_STOPS_AT = 0.5

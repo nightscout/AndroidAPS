@@ -223,7 +223,7 @@ class CommonNotificationManager(
      */
     override fun muteAllAlarms() = lock.withLock {
         val current = _notifications.value
-        val audible = current.filter { it.level == NotificationLevel.URGENT && it.sound != null }
+        val audible = current.filter { it.rings }
         if (audible.isNotEmpty()) {
             audible.forEach { cancelSystemNotification(it) }
             _notifications.value = current - audible.toSet()
@@ -268,9 +268,9 @@ class CommonNotificationManager(
     /**
      * Re-evaluate which alarm owns the sound.
      *
-     * The newest active URGENT notification carrying a sound owns it. Replacing a single "currently
-     * sounding" slot is what makes concurrent alarms hand off correctly: dismissing the audible one
-     * promotes the next remaining one instead of going silent.
+     * [soundingCard] says which one. Replacing a single "currently sounding" slot is what makes concurrent
+     * alarms hand off correctly: dismissing the audible one promotes the next remaining one instead of
+     * going silent.
      *
      * The watch follows the same slot: it is told of the alarm that takes the sound, and of silence. These alarms
      * cannot be muted from the watch: the phone has only Dismiss for them, and they come back by themselves while
@@ -279,9 +279,7 @@ class CommonNotificationManager(
      * Caller must hold [lock].
      */
     private fun refreshAlarmSound() {
-        val top = _notifications.value
-            .filter { it.level == NotificationLevel.URGENT && it.sound != null }
-            .maxByOrNull { it.date }
+        val top = _notifications.value.soundingCard()
         when {
             top == null                    ->
                 if (soundingKey != null) {

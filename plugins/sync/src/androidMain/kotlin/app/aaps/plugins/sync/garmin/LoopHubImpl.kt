@@ -161,14 +161,19 @@ class LoopHubImpl(
         }
     }
 
-    /** Stores hear rate readings that a taken and averaged of the given interval. */
+    /**
+     * Stores the average heart rate of the given interval.
+     *
+     * [HR.timestamp] is the end of the interval. The heart rate trigger only looks at rows that
+     * end in the last few minutes, so the start time here made it miss them. See issue #5731.
+     */
     override fun storeHeartRate(
         samplingStart: Instant, samplingEnd: Instant,
         avgHeartRate: Int,
         device: String?
     ) {
         val hr = HR(
-            timestamp = samplingStart.toEpochMilli(),
+            timestamp = samplingEnd.toEpochMilli(),
             duration = samplingEnd.toEpochMilli() - samplingStart.toEpochMilli(),
             dateCreated = clock.millis(),
             beatsPerMinute = avgHeartRate.toDouble(),

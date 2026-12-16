@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.alerts.NightscoutAlert
 import app.aaps.core.keys.interfaces.TextRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -94,6 +95,22 @@ class AlertSettingsSectionsTest {
         val rows = sections().of(AlertSection.BG).rows
 
         assertEquals(listOf(BgAlert.URGENT_LOW, AlertGroup.BG_LOWS, AlertGroup.BG_HIGHS, BgAlert.STALE), rows.map { it.setting })
+    }
+
+    /** With the readings of another app there is no urgent low: its catalogue leaves it out, and the rest stays. */
+    @Test
+    fun aKindThatIsNotInUseHasNoRow() {
+        val noUrgentLow = object : AlertKindCatalogue {
+            override val title: TextRef = TextRef.Literal("BG alarms")
+            override val kinds: List<AlertKind> = BgAlert.entries
+            override fun inUse(): Boolean = true
+            override fun kindsInUse(): List<AlertKind> = kinds - BgAlert.URGENT_LOW
+        }
+
+        val section = sections(catalogues = arrayOf(app, noUrgentLow)).of(AlertSection.BG)
+
+        assertEquals(listOf(AlertGroup.BG_LOWS, AlertGroup.BG_HIGHS, BgAlert.STALE), section.rows.map { it.setting })
+        assertFalse(BgAlert.URGENT_LOW.id in section.ids)
     }
 
     @Test

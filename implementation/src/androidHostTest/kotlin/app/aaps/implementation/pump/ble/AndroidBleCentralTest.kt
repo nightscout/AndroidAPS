@@ -346,6 +346,46 @@ class AndroidBleCentralTest {
         collector.cancel()
     }
 
+    /**
+     * A real Equil 5.4 (2026-12-11) sends two blocks of company 0x000D: its state in the advertisement, its device info in
+     * the scan response. Android's own map keeps only the last one; the blocks keep both, in order.
+     */
+    @Test
+    fun twoManufacturerBlocksOfOneCompanyAreBothKept() = runBlocking {
+        val found = CopyOnWriteArrayList<Advertisement>()
+        val collector = scope.launch { central.scan(ScanFilter(services = listOf(BleUuid.of("f000")))).collect { found += it } }
+        val scanner = shadowOf(adapter.bluetoothLeScanner)
+        await("the scan started") { scanner.scanCallbacks.isNotEmpty() }
+        val status = ByteArray(20) { it.toByte() }
+        val deviceInfo = byteArrayOf(0x0A, 0x00, 0x0B, 0x01, 0x0B, 0x0D)
+        val record = byteArrayOf(2, 0x01, 0x06) +                                            // flags
+            byteArrayOf(3, 0x02, 0x00, 0xf0.toByte()) +                                        // 16-bit service UUIDs: f000
+            byteArrayOf(23, 0xff.toByte(), 0x0D, 0x00) + status +                              // company 0x000D: the state
+            byteArrayOf(17, 0x09) + "Equil - A12345  ".toByteArray(Charsets.US_ASCII) +        // the name, as the pump pads it
+            byteArrayOf(2, 0x0A, 0x00) +                                                       // transmit power
+            byteArrayOf(9, 0xff.toByte(), 0x0D, 0x00) + deviceInfo                             // company 0x000D: the device info
+
+        @Suppress("DEPRECATION")
+        scanner.scanCallbacks.single().onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(remote, parse(record), -40, 0L))
+
+        await("the device found") { found.isNotEmpty() }
+        val advertisement = found.single()
+        assertThat(advertisement.manufacturerBlocks.map { it.companyId }).containsExactly(0x000D, 0x000D).inOrder()
+        assertThat(advertisement.manufacturerBlocks[0].data).isEqualTo(status)
+        assertThat(advertisement.manufacturerBlocks[1].data).isEqualTo(deviceInfo)
+        assertThat(advertisement.manufacturerData[0x000D]).isEqualTo(deviceInfo)
+        collector.cancel()
+    }
+
+    @Test
+    fun aRecordFilledUpWithZerosOrCutShortGivesTheBlocksBeforeIt() {
+        val block = byteArrayOf(5, 0xff.toByte(), 0x79, 0x47, 0x11, 0x22)
+
+        assertThat(manufacturerBlocksOf(block + ByteArray(10)).single().data).isEqualTo(byteArrayOf(0x11, 0x22))
+        assertThat(manufacturerBlocksOf(block + byteArrayOf(9, 0xff.toByte(), 0x0D)).single().companyId).isEqualTo(0x4779)
+        assertThat(manufacturerBlocksOf(ByteArray(0))).isEmpty()
+    }
+
     // ---- The adapter and the permissions -------------------------------------------------------------------------
 
     @Test

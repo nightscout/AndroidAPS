@@ -31,8 +31,8 @@ enum class BgRuleType {
 }
 
 /**
- * One of the user's own BG rules (`_docs/ALARMS.md`, steps 2a and 2c). Urgent low is not one of them: it is always there
- * and has only its threshold ([app.aaps.core.keys.UnitDoubleKey.AlertUrgentLow]).
+ * One of the user's own BG rules (`_docs/ALARMS.md`, steps 2a and 2c). Urgent low is not one of them: it depends
+ * on the BG source ([BgAlert.URGENT_LOW]) and has only its threshold ([app.aaps.core.keys.UnitDoubleKey.AlertUrgentLow]).
  *
  * @param id stable, so an edit keeps the rule's place and its alert
  * @param type what the rule looks at; a rule stored before there were types is a [BgRuleType.LEVEL] rule

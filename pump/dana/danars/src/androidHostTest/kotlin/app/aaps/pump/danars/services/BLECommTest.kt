@@ -378,6 +378,21 @@ class BLECommTest : TestBase() {
     }
 
     /**
+     * What the pump sent just before the link ended is still read, so its last answer reaches the message that waits
+     * for it. Version 1 got it before its "disconnected" callback. The reader and the end of the link are two
+     * coroutines, and a dispatcher can run the end first: here it does.
+     */
+    @Test
+    fun whatThePumpSentJustBeforeTheLinkEndedIsStillRead() {
+        whenever(bleEncryption.getDecryptedPacket(any())).thenReturn(null)
+        connect()
+
+        central.link.endsBeforeItsLastPacketIsRead(framedPacket())
+
+        verify(bleEncryption, times(1)).getDecryptedPacket(any())
+    }
+
+    /**
      * An error while a packet is handled is logged, and the link goes on with the next packet. With version 1 the
      * Bluetooth callback caught it; on the coroutine of the link it would end the app.
      */
@@ -733,6 +748,13 @@ class BLECommTest : TestBase() {
         /** The pump goes out of range. */
         fun drop() {
             state.value = LinkState.Lost(BleFailure(BleFailure.Kind.NO_LINK))
+            fromPump.close()
+        }
+
+        /** The pump goes out of range, and the end of the link is seen before the reader has its last packet. */
+        fun endsBeforeItsLastPacketIsRead(data: ByteArray) {
+            state.value = LinkState.Lost(BleFailure(BleFailure.Kind.NO_LINK))
+            fromPump.trySend(Incoming(NOTIFY, data))
             fromPump.close()
         }
 

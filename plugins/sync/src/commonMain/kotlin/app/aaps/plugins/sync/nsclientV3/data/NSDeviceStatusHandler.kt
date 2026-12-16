@@ -19,11 +19,11 @@ import app.aaps.core.nssdk.localmodel.devicestatus.NSDeviceStatus
 import app.aaps.core.utils.safeGetString
 import app.aaps.core.utils.safeGetStringAllowNull
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.max
@@ -99,7 +99,10 @@ class NSDeviceStatusHandler(
     private val nsClientV3Plugin: () -> NSClientV3Plugin,
     private val apsResultProvider: () -> APSResult,
     // Deferred: the calculation reaches the plugins, and this handler belongs to one of them
-    private val iobCobCalculator: () -> IobCobCalculator
+    private val iobCobCalculator: () -> IobCobCalculator,
+    // A device status that arrives on the websocket starts the two coroutines below. They are counted, so
+    // Android keeps the CPU awake until they end.
+    private val nsWorkCounter: NsWorkCounter
 ) {
 
     /** One batch is stored at a time, so the check for results already stored sees the batch before. */
@@ -147,8 +150,8 @@ class NSDeviceStatusHandler(
             // without a time that can be read is skipped, and there is never a fallback to now().)
             if (live && newestTime > 0L) nsClientV3Plugin().bumpDevicestatusHeartbeat(newestTime)
             // Once per batch, not once per document: the predictions are read from the newest data only (#5247)
-            appScope.launch { calculationWorkflow.runOnReceivedPredictions(overviewData) }
-            if (apsResults.isNotEmpty()) appScope.launch { storeApsResults(apsResults) }
+            nsWorkCounter.launch(appScope) { calculationWorkflow.runOnReceivedPredictions(overviewData) }
+            if (apsResults.isNotEmpty()) nsWorkCounter.launch(appScope) { storeApsResults(apsResults) }
             rxBus.send(EventNsClientStatusUpdated())
         }
     }

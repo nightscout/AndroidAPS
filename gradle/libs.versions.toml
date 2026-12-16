@@ -52,7 +52,7 @@ com-google-gms = { group = "com.google.gms", name = "google-services", version =
 
 
 com-google-firebase-gradle = { group = "com.google.firebase", name = "firebase-crashlytics-gradle", version = "3.0.8" }
-com-google-firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version = "35.2.0" }
+com-google-firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version = "35.3.0" }
 com-google-firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics" }
 com-google-firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 com-google-firebase-config = { group = "com.google.firebase", name = "firebase-config" }
@@ -166,7 +166,7 @@ io-ktor-client-darwin = { group = "io.ktor", name = "ktor-client-darwin", versio
 io-ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
 
 org-apache-commons-lang3 = { group = "org.apache.commons", name = "commons-lang3", version = "3.22.0" }
-org-mozilla-rhino = { group = "org.mozilla", name = "rhino", version = "1.9.2" }
+org-mozilla-rhino = { group = "org.mozilla", name = "rhino", version = "1.9.3" }
 
 org-mockito-android = { group = "org.mockito", name = "mockito-android", version.ref = "mockito" }
 org-mockito-junit-jupiter = { group = "org.mockito", name = "mockito-junit-jupiter", version.ref = "mockito" }
@@ -195,7 +195,6 @@ org-skyscreamer-jsonassert = { group = "org.skyscreamer", name = "jsonassert", v
 # pulls in, so Android module tests are measured against this too. Never use it in main source.
 org-json-android = { group = "com.vaadin.external.google", name = "android-json", version = "0.0.20131108.vaadin1" }
 com-eatthepath-java-otp = { group = "com.eatthepath", name = "java-otp", version = "1.0.0" }
-com-github-bumptech-glide-compose = { group = "com.github.bumptech.glide", name = "compose", version = "1.0.0-beta11" } # do not update to 4.xx
 com-github-kenglxn-qrgen-android = { group = "com.github.kenglxn.QRGen", name = "android", version = "3.0.1" }
 io-socket-client = { group = "io.socket", name = "socket.io-client", version = "2.1.2" }
 org-osmdroid = { group = "org.osmdroid", name = "osmdroid-android", version = "6.1.20" }

@@ -18,6 +18,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
@@ -132,10 +133,27 @@ class DanaRsPacketApsHistoryEventsTest : DanaRSTestBase() {
         verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(bolusTime * 1000L), any(), eq(BS.Type.SMB), any(), any(), any()) }
     }
 
-    @Test fun normalStepBolusCommandMarksTheBolusAsNormal() {
+    /** "Not the algorithm" can be a normal bolus or a prime, so the type is left to what AAPS stored (NORMAL when new). */
+    @Test fun normalStepBolusCommandLeavesTheTypeUnknown() {
         feedCommandAndBolus(commandType = 0)
 
-        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(bolusTime * 1000L), any(), eq(BS.Type.NORMAL), any(), any(), any()) }
+        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(bolusTime * 1000L), any(), isNull(), any(), any(), any()) }
+    }
+
+    /**
+     * The first read takes the type from the stored bolus info and uses it up. A later read of the same record must not
+     * make the prime a normal bolus, or it adds IOB.
+     */
+    @Test fun aPrimeReadAgainStaysAPrime() {
+        val prime = DetailedBolusInfo().also { it.bolusType = BS.Type.PRIMING }
+        whenever(detailedBolusInfoStorage.findDetailedBolusInfo(any(), any())).thenReturn(prime, null)
+
+        feedCommandAndBolus(commandType = 0)
+        feedCommandAndBolus(commandType = 0)
+
+        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(bolusTime * 1000L), any(), eq(BS.Type.PRIMING), any(), any(), any()) }
+        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(bolusTime * 1000L), any(), isNull(), any(), any(), any()) }
+        verifyBlocking(pumpSync, never()) { syncBolusWithPumpId(any(), any(), eq(BS.Type.NORMAL), any(), any(), any()) }
     }
 
     @Test fun bolusStoppedEarlyStillMatchesItsCommand() {
@@ -302,7 +320,8 @@ class DanaRsPacketApsHistoryEventsTest : DanaRSTestBase() {
 
     /**
      * Acceptance T1, AAPS log of 2026-12-04: a bolus of 2.00 U asked by hand at 11:33:46 and stopped by the user. The pump
-     * recorded the command and the 0.85 U it gave, and AAPS stores the 0.85 U as a normal bolus.
+     * recorded the command and the 0.85 U it gave. A command by hand does not tell a bolus from a prime, so the driver
+     * gives no type: AAPS stores the 0.85 U as a normal bolus when it is new, and keeps the type it stored before.
      */
     @Test fun aRealBolusStoppedByTheUser() {
         feed(
@@ -311,7 +330,7 @@ class DanaRsPacketApsHistoryEventsTest : DanaRSTestBase() {
         )
 
         verifyBlocking(pumpSync) {
-            syncBolusWithPumpId(eq(utc("2026-12-04T10:33:56Z")), argThat { abs(cU - 0.85) < 0.001 }, eq(BS.Type.NORMAL), any(), any(), any())
+            syncBolusWithPumpId(eq(utc("2026-12-04T10:33:56Z")), argThat { abs(cU - 0.85) < 0.001 }, isNull(), any(), any(), any())
         }
         verifyNoMoreInteractions(pumpSync)
     }

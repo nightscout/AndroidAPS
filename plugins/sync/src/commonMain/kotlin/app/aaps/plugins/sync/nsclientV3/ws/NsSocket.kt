@@ -8,7 +8,7 @@ package app.aaps.plugins.sync.nsclientV3.ws
  * uses org.json today, shared code will use kotlinx.
  *
  * Nothing here starts a thread. A socket is created, driven and closed by whoever owns it, which on
- * Android is the service holding the wake lock.
+ * Android is the NSClient service.
  */
 interface NsSocket {
 

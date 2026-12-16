@@ -239,6 +239,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   the driver's own result: keep the new basal close to the old one in such a test.
 - Both a stored profile switch and `EventProfileChangeRequested` make AAPS write the profile. `switchProfile` sends
   both and tries again until the pump has it; to see the result of one write, only store the switch.
+- `pair()` can return while a profile request of the pairing still waits in the queue's profile collector. A switch
+  stored right after it is then written twice: once for that request, once for its own. After a lost write the second
+  one goes through and PROFILE_SET_OK takes the place of the failure alarm. Check what a write did when it ends
+  (`profileWrittenOnce`), not after the queue is idle. A DanaR check of the alarm after `awaitQueueIdle` failed now
+  and then in CI (42918, 42920, 42983).
 - A temp basal at the base rate of the test profile (`PumpScenario.BASAL_RATE`) is no temp basal: a driver cancels
   instead and AAPS stores none. A pump-specific test that wants a temp basal asks a rate above it.
 - A driver may wait a fixed time after a write: the Diaconn G8 waits 30 s after a basal write. The pairing writes the
@@ -262,6 +267,10 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   the start of that basal; it took it at 30.5 s. Test a shorter wait on the real pump before the emulator copies it.
 - A percent pump turns the loop's rate into a percent of the base rate. A trap needs a base on which the rate is a
   float error away from a step and still under the limits (1 U/h, 200 %): the amount scenario switches to 80 %.
+- The queue keeps a link 5 s after its last command, also after an unpair. A test that pairs again at once sends the
+  first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
+  answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
+  before the new pairing.
 - A driver may keep its link open by design: the Tandem driver keeps its pumpX2 link. Its adapter sets
   `keepsLinkOpen = true`, and `checkLinkClosed` then checks nothing. Do not `@Ignore` the tests that check the link: seven
   shared tests call it (`fullRun` among them, which is not `open`), and they test much more than the link.

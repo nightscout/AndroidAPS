@@ -19,6 +19,7 @@ import app.aaps.di.newRxHelper
 import app.aaps.di.testGraphs
 import app.aaps.helpers.IntegrationWaits
 import app.aaps.helpers.RxHelper
+import app.aaps.helpers.loadTestProfileStore
 import app.aaps.implementation.profile.ProfileFunctionImpl
 import app.aaps.testcategories.ShardB
 import com.google.common.truth.Truth.assertThat
@@ -43,8 +44,6 @@ class CobExtendedCarbsTest : AapsInstrumentedTest() {
     private val persistenceLayer get() = testGraphs.persistenceLayer
     private val iobCobCalculator get() = testGraphs.iobCobCalculator
     private val profileFunction get() = testGraphs.profileFunction
-    private val nsIncomingDataProcessor get() = testGraphs.nsIncomingDataProcessor
-    private val profileRepository get() = testGraphs.profileRepository
     private val dateUtil get() = testGraphs.dateUtil
     private lateinit var rxHelper: RxHelper
     private lateinit var waits: IntegrationWaits
@@ -111,10 +110,7 @@ class CobExtendedCarbsTest : AapsInstrumentedTest() {
         objectivesPlugin.objectives[0].startedOn = 1
 
         (profileFunction as ProfileFunctionImpl).cache.clear()
-        nsIncomingDataProcessor.processProfile(Json.parseToJsonElement(profileData).jsonObject, true)
-        assertThat(profileRepository.profile.value).isNotNull()
-
-        val store = profileRepository.profile.value ?: error("No profile")
+        val store = loadTestProfileStore(Json.parseToJsonElement(profileData).jsonObject)
         val profileName = store.getDefaultProfileName() ?: error("No profile")
         val iCfg = store.getSpecificProfile(profileName)?.iCfg ?: ICfg("Insulin", peak = 75, dia = 5.0, concentration = 1.0)
 

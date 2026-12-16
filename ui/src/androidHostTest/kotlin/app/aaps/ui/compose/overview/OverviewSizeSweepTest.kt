@@ -13,9 +13,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.GlucoseUnit
@@ -108,17 +114,54 @@ class OverviewSizeSweepTest {
         assertNoProblems(sweep(expandStatus = true))
     }
 
+    /**
+     * The stacked layout keeps the status card at the top and scrolls only the graphs. On a short phone the open card is
+     * taller than the window, and its last rows were under the bottom bar with no way to scroll to them.
+     */
+    @Test
+    fun `every row of the open status card can be reached at any window size`() {
+        val rows = listOf(CoreUiR.string.cannula, CoreUiR.string.sensor_label, CoreUiR.string.pb_label).map { RuntimeEnvironment.getApplication().getString(it) }
+        assertNoProblems(sweep(expandStatus = true, bars = BARS) { where ->
+            compose.textProblems(where) + rows.mapNotNull { row -> reachProblem(row)?.let { "$where: $it" } }
+        })
+    }
+
+    /** Null when the row named [row] is, or can be scrolled, fully into the window. */
+    private fun reachProblem(row: String): String? {
+        val nodes = compose.onAllNodesWithText(row, useUnmergedTree = true)
+        // A row squeezed out of its column has no height, or is not laid out at all and so is no node
+        if (nodes.fetchSemanticsNodes().lastOrNull()?.size?.height.let { it == null || it == 0 }) return "\"$row\" has no room"
+        val node = nodes.onLast()
+        if (isInWindow(node)) return null
+        runCatching { node.performScrollTo() }.onFailure { return "\"$row\" is outside the window and nothing scrolls to it" }
+        compose.waitForIdle()
+        return if (isInWindow(node)) null else "\"$row\" is outside the window, also after scrolling to it"
+    }
+
+    private fun isInWindow(node: SemanticsNodeInteraction): Boolean {
+        val window = compose.onNodeWithTag(WINDOW_TAG).fetchSemanticsNode().boundsInRoot
+        val bottomBar = with(compose.density) { BARS.calculateBottomPadding().toPx() }
+        val semantics = node.fetchSemanticsNode()
+        val top = semantics.positionInRoot.y
+        // boundsInRoot is what the parents leave visible, size is the whole row name
+        return top >= window.top - 1 && top + semantics.size.height <= window.bottom - bottomBar + 1 && semantics.boundsInRoot.height >= semantics.size.height - 1
+    }
+
     private fun assertNoProblems(problems: List<String>) {
         if (problems.isNotEmpty()) throw AssertionError("${problems.size} problems:\n" + problems.joinToString("\n"))
     }
 
-    private fun sweep(expandStatus: Boolean): List<String> {
+    private fun sweep(
+        expandStatus: Boolean,
+        bars: PaddingValues = PaddingValues(0.dp),
+        check: (where: String) -> List<String> = { compose.textProblems(it) }
+    ): List<String> {
         val status = viewModels.awaitStatusItems()
         runBlocking { withTimeout(5_000) { status.uiState.first { it.cannulaStatus?.level != null } } }
         var window by mutableStateOf(Window(widthDp = 400, heightDp = 800, fontScale = 1f))
         compose.setContent {
             AtWindowSize(window) {
-                screen.Content { Overview(status = status) }
+                screen.Content { Overview(status = status, bars = bars) }
             }
         }
         val expandLabel = RuntimeEnvironment.getApplication().getString(CoreUiR.string.expand)
@@ -131,11 +174,14 @@ class OverviewSizeSweepTest {
                     compose.waitForIdle()
                     if (expandStatus) {
                         compose.onAllNodesWithContentDescription(expandLabel).fetchSemanticsNodes().forEach { _ ->
-                            compose.onAllNodesWithContentDescription(expandLabel)[0].performClick()
+                            val expand = compose.onAllNodesWithContentDescription(expandLabel)[0]
+                            // In a short window the card is below the visible part, where a click does nothing. No scroll: it is in view.
+                            runCatching { expand.performScrollTo() }
+                            expand.performClick()
                             compose.waitForIdle()
                         }
                     }
-                    problems += compose.textProblems("$width x $height dp, font $fontScale")
+                    problems += check("$width x $height dp, font $fontScale")
                 }
             }
         }
@@ -162,7 +208,7 @@ class OverviewSizeSweepTest {
     }
 
     @Composable
-    private fun Overview(status: StatusViewModel) {
+    private fun Overview(status: StatusViewModel, bars: PaddingValues) {
         OverviewScreen(
             profileName = PROFILE_NAME, isProfileModified = true, profileProgress = 0.3f,
             tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.Active,
@@ -176,7 +222,7 @@ class OverviewSizeSweepTest {
             onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
             notifications = emptyList(), onDismissNotification = {}, onNotificationActionClick = {},
             autoShowNotificationSheet = false, onAutoShowConsumed = {},
-            paddingValues = PaddingValues(0.dp)
+            paddingValues = bars
         )
     }
 
@@ -200,7 +246,7 @@ class OverviewSizeSweepTest {
             LocalConfiguration provides configuration,
             LocalDensity provides Density(density.density, window.fontScale)
         ) {
-            Box(Modifier.requiredSize(window.widthDp.dp, window.heightDp.dp)) { content() }
+            Box(Modifier.requiredSize(window.widthDp.dp, window.heightDp.dp).testTag(WINDOW_TAG)) { content() }
         }
     }
 
@@ -208,6 +254,11 @@ class OverviewSizeSweepTest {
 
         private const val DAY = 24 * 60 * 60 * 1000L
         private const val HOUR = 60 * 60 * 1000L
+
+        private const val WINDOW_TAG = "window"
+
+        /** The room the bars take on a phone: the status bar with the top bar, and the bottom bar with the navigation bar. */
+        private val BARS = PaddingValues(top = 88.dp, bottom = 104.dp)
 
         /** From a small phone to a big tablet. */
         private val WIDTHS = 320..1600 step 80
