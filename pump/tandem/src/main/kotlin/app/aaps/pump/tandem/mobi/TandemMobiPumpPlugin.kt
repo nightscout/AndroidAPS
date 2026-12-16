@@ -94,7 +94,6 @@ import app.aaps.pump.tandem.mobi.ui.TandemUiController
 import app.aaps.pump.tandem.mobi.ui.overview.MobiComposeContent
 import com.jwoglom.pumpx2.pump.messages.models.InsulinUnit
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
-import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -115,7 +114,6 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.times
 
 /**
  * Created by andy on 04.02.2025.
@@ -795,7 +793,7 @@ class TandemMobiPumpPlugin(
                     PumpDataRefreshType.Custom_2 -> {
                         aapsLogger.error(LTag.PUMP, "Refresh_Custom_2 - Set QuickBolus settings on pump")
 
-                        val [success, description] = setQuickBolus()
+                        val (success, description) = setQuickBolus()
                         if (success) {
                             tandemPumpUtil.sendNotification(notificationType = TandemNotificationType.TandemPumpSettingsUpdated,
                                                             description)
@@ -1157,7 +1155,7 @@ class TandemMobiPumpPlugin(
             val pumpGlobalsResponse = (pumpStatus.settings!![TandemPumpSettingType.QUICK_BOLUS]) as PumpGlobalsResponse
 
             if (isQuickBolusIncorrectlySet(pumpGlobalsResponse)) {
-                val [success, description] = setQuickBolus()
+                val (success, description) = setQuickBolus()
                 if (success) {
                     changedItems.add(description)
                 } else {
@@ -1352,7 +1350,7 @@ class TandemMobiPumpPlugin(
                     // came too late. The queue raises no alarm once stop was pressed, so the driver tells the user.
                     aapsLogger.error(TAG, "Bolus could not be stopped: ${detailedBolusInfo.insulin} U of $requestedInsulin U given")
                     val text = rh.gs(TextRef.AndroidRes(R.string.tandem_bolus_not_stopped), detailedBolusInfo.insulin, requestedInsulin)
-                    notificationManager.post(NotificationId.BOLUS_DELIVERY_FAILED, text, sound = AlarmSound.BOLUS_ERROR)
+                    notificationManager.post(NotificationId.TANDEM_BOLUS_DELIVERY_FAILED, text, sound = AlarmSound.BOLUS_ERROR)
                     pumpEnactResultProvider().success(false) //
                         .enacted(true) //
                         .bolusDelivered(detailedBolusInfo.insulin)
