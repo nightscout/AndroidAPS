@@ -41,4 +41,12 @@ internal class ReservoirComplicationTest {
         assertThat(ReservoirComplication.rangeMax(200f)).isEqualTo(200f)
         assertThat(ReservoirComplication.rangeMax(260f)).isEqualTo(300f)
     }
+
+    @Test
+    fun `a patch pump's bar is measured against what it can measure, so 50+ is full`() {
+        assertThat(ReservoirComplication.rangeMax(50f, measurable = 50f)).isEqualTo(50f)
+        assertThat(ReservoirComplication.rangeMax(20f, measurable = 50f)).isEqualTo(50f)
+        // Not known, as from an older phone: as before
+        assertThat(ReservoirComplication.rangeMax(50f, measurable = -1f)).isEqualTo(200f)
+    }
 }

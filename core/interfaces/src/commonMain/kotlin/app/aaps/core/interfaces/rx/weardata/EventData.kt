@@ -467,7 +467,12 @@ sealed class EventData : Event() {
         val smbState: SmbState = SmbState.OFF,
         val insulinDirection: InsulinDirection = InsulinDirection.NONE,
         val insulinRateText: String = "",
-        val insulinSmbText: String = ""
+        val insulinSmbText: String = "",
+        // The reservoir above what the pump can measure (a patch pump, as a pod over 50 U): reservoir is then that
+        // limit, and reservoirString reads "50+ U" as on the phone. reservoirRangeMax is the most the pump can
+        // measure, so the watch measures its bar against it; -1 = not known (not a patch pump, or an older sender).
+        val reservoirAboveRange: Boolean = false,
+        val reservoirRangeMax: Double = -1.0
     ) : EventData(), EventDataSet
 
     @Serializable

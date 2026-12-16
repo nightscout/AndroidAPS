@@ -1648,7 +1648,21 @@ class DataHandlerMobile(
                 pump.reservoirLevel.value?.iU(c)?.let { if (pump.pumpDescription.isPatchPump && it > maxReading) maxReading else it }
             }
         val reservoir = reservoirKnown ?: 0.0
-        val reservoirString = if (reservoir > 0) decimalFormatter.to0Decimal(reservoir, rh.gs(CoreUiStrings.insulin_unit_shortname)) else ""
+        // Above what the pump can measure: the phone's status lights show "50+ U", so does the watch. A client
+        // cannot know the master's pump: the master marks it with a display override (PumpStatusProviderImpl).
+        val reservoirAboveRange =
+            if (config.AAPSCLIENT) processedDeviceStatusData.pumpData?.reservoirDisplayOverride?.isNotEmpty() == true
+            else pump.pumpDescription.isPatchPump && reservoirKnown != null && reservoirKnown >= maxReading
+        val reservoirRangeMax = when {
+            config.AAPSCLIENT && reservoirAboveRange -> reservoir
+            !config.AAPSCLIENT && pump.pumpDescription.isPatchPump -> maxReading
+            else -> -1.0
+        }
+        val reservoirString = when {
+            reservoir <= 0      -> ""
+            reservoirAboveRange -> rh.gs(CoreUiStrings.value_with_unit, decimalFormatter.to0Decimal(reservoir) + "+", rh.gs(CoreUiStrings.insulin_unit_shortname))
+            else                -> decimalFormatter.to0Decimal(reservoir, rh.gs(CoreUiStrings.insulin_unit_shortname))
+        }
         val resUrgent = preferences.get(IntKey.OverviewResCritical)
         val resWarn = preferences.get(IntKey.OverviewResWarning)
         val reservoirLevel = when {
@@ -1697,7 +1711,9 @@ class DataHandlerMobile(
                 smbState = smbState,
                 insulinDirection = insulinNow.direction,
                 insulinRateText = insulinNow.rateText,
-                insulinSmbText = insulinNow.smbText
+                insulinSmbText = insulinNow.smbText,
+                reservoirAboveRange = reservoirAboveRange,
+                reservoirRangeMax = reservoirRangeMax
             )
         )
     }
