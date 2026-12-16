@@ -80,11 +80,16 @@ abstract class AbstractOmnipodPumpUnderTest<W : OmnipodWizardViewModel>(private 
         scenario.awaitTrue("the pod is active") { testGraphs.activePlugin.activePump.isInitialized() }
     }
 
+    /** True when the last [unpair] ended with "Discard Pod": the deactivation itself failed. */
+    var lastUnpairDiscarded = false
+        private set
+
     /**
      * As the user removes a pod: the deactivation wizard sends the deactivate command through the queue. When the pod
      * does not answer, the wizard offers "Discard Pod", and the user takes it.
      */
     override fun unpair(scenario: PumpScenario) {
+        lastUnpairDiscarded = false
         withWizard(scenario) { wizard ->
             scenario.onMain {
                 wizard.initializeDeactivation()
@@ -94,6 +99,7 @@ abstract class AbstractOmnipodPumpUnderTest<W : OmnipodWizardViewModel>(private 
             scenario.onMain { wizard.executeAction() }
             scenario.awaitTrue("the deactivation ended", DEACTIVATION_TIMEOUT) { wizard.actionState.value.let { it is ActionState.Success || it is ActionState.Error } }
             if (wizard.actionState.value is ActionState.Error) {
+                lastUnpairDiscarded = true
                 scenario.onMain {
                     wizard.discardPod()
                     wizard.moveToStep(OmnipodWizardStep.POD_DISCARDED)

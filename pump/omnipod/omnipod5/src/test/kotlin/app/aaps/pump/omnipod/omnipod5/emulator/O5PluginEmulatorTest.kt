@@ -7,9 +7,11 @@ import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
@@ -182,6 +184,28 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
 
         assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+    }
+
+    /**
+     * A pod with a fault answers the deactivation with its alarm status, which says "deactivated": seen on a real pod
+     * on 2026-12-16. The link reports every alarm status as an error, and the driver took that for a failed
+     * deactivation, so the wizard offered only "Discard Pod".
+     */
+    @Test
+    fun `a pod with a fault is deactivated`() = runBlocking<Unit> {
+        activate()
+        // The test base formats the text of a string id with its arguments.
+        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$s %2\$s")
+        whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
+        assertThat(pod.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        plugin.getPumpStatus("test")
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result.success).isTrue()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.NOT_STARTED)
     }
 
     /**

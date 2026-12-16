@@ -226,7 +226,8 @@ class PodEmulator(
                 STATUS_PAGE_ALARM   -> alarmStatus()
                 STATUS_PAGE_ALERTS  -> triggeredAlerts()
                 STATUS_PAGE_TIME    -> activationTime()
-                // UNVERIFIED: the Dash driver asks for no other page.
+                // A real Omnipod 5 pod (firmware 7.5.1) answered a status read for page 0xff with this NAK on
+                // 2026-12-16 and went on as before. UNVERIFIED for a Dash pod. The drivers ask for no other page.
                 else                -> nak(NAK_ILLEGAL_PARAM)
             }
 
@@ -234,7 +235,15 @@ class PodEmulator(
                 val program = blocks.getOrNull(1) ?: return nak(NAK_ILLEGAL_PARAM)
                 when (program.type) {
                     CMD_PROGRAM_BOLUS      -> if (!startBolus(program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
-                    CMD_PROGRAM_TEMP_BASAL -> if (!startTempBasal(first.body, program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
+                    CMD_PROGRAM_TEMP_BASAL -> {
+                        if (s.tempBasal != null && productId == PRODUCT_ID_OMNIPOD_5) {
+                            // See startTempBasal: the pod stops for good. The number of the last programming command
+                            // stays that of the command before.
+                            fault(ALARM_ILLEGAL_PUMP_STATE, now())
+                            return alarmStatus()
+                        }
+                        if (!startTempBasal(first.body, program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
+                    }
                     CMD_PROGRAM_BASAL      -> setBasal(first.body)
                     else                   -> return nak(NAK_ILLEGAL_PARAM)
                 }
@@ -254,7 +263,14 @@ class PodEmulator(
 
             CMD_PROGRAM_ALERTS -> programAlerts(first.body)
             CMD_PROGRAM_BEEPS  -> s.beepCommands++
-            CMD_DEACTIVATE     -> deactivate()
+            CMD_DEACTIVATE     -> {
+                val faultedOmnipod5 = s.faulted && productId == PRODUCT_ID_OMNIPOD_5
+                deactivate()
+                if (faultedOmnipod5) {
+                    s.lastProgrammingSequence = sequence
+                    return alarmStatus()
+                }
+            }
             else               -> return nak(NAK_ILLEGAL_PARAM)
         }
         // A real Dash pod moved its last programming sequence for an alert setting and a test beep (firmware 4.10.0,
@@ -376,8 +392,11 @@ class PodEmulator(
 
     /**
      * A temp basal. The duration is the slot count of the 0x1a block, the rate comes from the time between two tenth
-     * pulses of the 0x16 block. UNVERIFIED: that a pod which runs a temp basal refuses a new one. The driver always
-     * cancels first.
+     * pulses of the 0x16 block. The driver always cancels a running temp basal first.
+     *
+     * A real Omnipod 5 pod (firmware 7.5.1) that ran a temp basal did not refuse a new one, sent by a test build with
+     * no cancel first on 2026-12-16: it stopped for good with fault 0x31, and its answer was the alarm status. The
+     * caller does that for an Omnipod 5 pod. UNVERIFIED for a Dash pod: here it refuses the command with a NAK.
      */
     private fun startTempBasal(insulin: ByteArray, program: ByteArray): Boolean {
         val s = state
@@ -430,6 +449,10 @@ class PodEmulator(
     /**
      * A deactivated pod answers the deactivate command with a default status that says "deactivated" and
      * "suspended": seen on 2026-11-15 on a Dash pod (firmware 11.7.0) and an Omnipod 5 pod (firmware 9.0.4).
+     *
+     * A pod with a fault answers with its alarm status, which says "deactivated" and keeps the fault: seen on
+     * 2026-12-16 on an Omnipod 5 pod (firmware 7.5.1, fault 0x31). The caller does that for an Omnipod 5 pod.
+     * UNVERIFIED for a Dash pod with a fault: here it answers with the default status.
      */
     private fun deactivate() {
         val s = state
@@ -738,6 +761,7 @@ class PodEmulator(
         // `AlarmType`, `AlertType` and `NakErrorType` in the driver.
         private const val ALARM_OCCLUDED = 0x14
         private const val ALARM_EMPTY_RESERVOIR = 0x18
+        private const val ALARM_ILLEGAL_PUMP_STATE = 0x31
         private const val ALERT_LOW_RESERVOIR = 0x10
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
         private const val ALERT_EXPIRATION = 0x80

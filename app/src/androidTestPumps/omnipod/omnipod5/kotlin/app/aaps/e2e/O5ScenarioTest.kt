@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.di.testGraphs
@@ -12,6 +13,7 @@ import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.emulator.EmulatedPodRadio
+import app.aaps.pump.omnipod.emulator.EmulatedPodState
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Ignore
 import org.junit.Test
@@ -144,6 +146,27 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
         scenario.checkBolusRecords()
         scenario.checkNoAlarm()
         scenario.checkNoAlarm(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+    }
+
+    /**
+     * A pod with a fault answers the deactivation with its alarm status, which says "deactivated": seen on a real pod
+     * on 2026-12-16. The driver took that answer for a failed deactivation, so the wizard offered only "Discard Pod"
+     * for a pod that was deactivated.
+     */
+    @Test
+    fun aPodWithAFaultIsDeactivatedWithNoDiscard() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("the pod raises a fault").that(scenario.control.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        scenario.readStatusOnNewLink()
+        // The alarm screen or its notification would stay into the next test.
+        testGraphs.uiInteraction.stopAlarm("scenario")
+
+        scenario.unpair()
+
+        assertWithMessage("the deactivation failed and the pod was discarded").that(pump.lastUnpairDiscarded).isFalse()
+        assertWithMessage("the pod is deactivated")
+            .that((scenario.control as EmulatedPodRadio).emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
     }
 
     /** A bolus start that never reaches the pod, after an earlier bolus on the same pod, is reported as not given. */
