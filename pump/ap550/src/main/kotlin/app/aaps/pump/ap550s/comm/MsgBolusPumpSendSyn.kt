@@ -4,8 +4,6 @@ import app.aaps.core.interfaces.logging.LTag
 import kotlinx.coroutines.launch
 import app.aaps.pump.ap550s.events.EventHypoglycemiaAlertCheck
 import app.aaps.pump.ap550s.events.EventBolusChange
-import kotlin.math.abs
-import kotlin.math.min
 
 class MsgBolusPumpSendSyn(
     deps: Ap550MessageDeps
@@ -17,16 +15,7 @@ class MsgBolusPumpSendSyn(
     }
 
     override fun handleMessage(bytes: ByteArray) {
-        var deliveredInsulin = intFromBuff(bytes, 0, 2) / 1000.0
-        val maxBolusLimit = if(ap550Pump.maxBolus>0.5) {
-            min(ap550Pump.maxBolus, 25.0)
-        }else{
-            25.0
-        }
-        val constrainInsulin = min(deliveredInsulin, maxBolusLimit)
-        if(abs(deliveredInsulin - constrainInsulin)>0.05){
-            deliveredInsulin = constrainInsulin
-        }
+        val deliveredInsulin = intFromBuff(bytes, 0, 2) / 1000.0
         ap550Pump.lastBolusTime = dateUtil.now()
         ap550Pump.lastBolusAmount = deliveredInsulin
         rxBus.send(EventBolusChange())
