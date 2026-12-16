@@ -233,8 +233,9 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:plugi
   in for that client and the sensor together: `EmulatedLibre2Link` copies the link rules of `Libre2BleManager`
   (back-off, the wait before a new link, the 2 refusals before "pairing lost"). So the scenarios do not run
   `Libre2BleManager`, and its rules have only their JVM tests. S4 `bluetoothOffAndOn` is not built.
-- **T3:** no JVM test runs `Libre2Manager` against the emulator. The JVM tests cover its parts (readings, interval,
-  storing sensor, signal check, expiry, alert rules, store).
+- **T3:** `Libre2ManagerConsentTest` runs the real `Libre2Manager` against the emulator on the JVM, but only the NFC
+  part: the Bluetooth link is a stub. The JVM tests cover the other parts (readings, interval, storing sensor, signal
+  check, expiry, alert rules, store).
 - **K1-K3:** Android only, a plain Android library: NFC, the GATT client and the JNI library have no iOS side. Moving
   the logic to commonMain is later work.
 - **E2:** the emulator (`app.aaps.cgm.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
@@ -251,7 +252,8 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:plugi
 - **S7:** `CalibrationMode.AAPS`: a Libre 2 is calibrated in the factory and takes no calibration. Both tests are
   `@Ignore`d with that reason.
 - **S9:** what only a Libre 2 does has JVM tests only, no scenario: one sensor stores while two send
-  (`Libre2StoringSensorTest`), and no write to a sensor before the user agrees (`Libre2EmulatorTest`).
+  (`Libre2StoringSensorTest`), and no write to a sensor before the user agrees (`Libre2EmulatorTest`,
+  `Libre2ManagerConsentTest`).
 - **`appKilledAndStartedAgain`, changed:** run 1 waits for the first frame. A value comes each minute, so the shared
   "end before the first live reading" leaves no time for that step.
 - **U1-U6 and C2, not met:** there is no screen test. `Libre2ViewModelTest` covers the view model only (the sensor
