@@ -534,6 +534,38 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(podStateManager, never()).reset()
     }
 
+    /**
+     * Seen on a real pod with fault 0x31 (firmware 7.5.1) on 2026-12-16: it answered the deactivation with its alarm
+     * status, which said "deactivated". The link puts that answer into the pod state and then reports an error,
+     * because every alarm status is an error for it. The driver took the error as a failed deactivation, so the wizard
+     * offered only "Discard Pod" for a pod that was deactivated.
+     */
+    @Test
+    fun `a faulted pod that answers the deactivation with its alarm status is deactivated`() {
+        val alarm = AlarmType.ALARM_ILLEGAL_PUMP_STATE
+        var deactivated = false
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.podStatus).thenAnswer { if (deactivated) PodStatus.DEACTIVATED else PodStatus.ALARM }
+        whenever(podStateManager.alarmType).thenReturn(alarm)
+        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn("Pod Fault: 049 $alarm")
+        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            if (it.getArgument<Command>(0) is DeactivateCommand) {
+                deactivated = true
+                Observable.error<PodEvent>(MessageIOException("Could not read response: the pod reported a fault"))
+            } else {
+                Observable.empty<PodEvent>()
+            }
+        }
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result!!.success).isTrue()
+        verify(bleManager).removeBond()
+        verify(podStateManager).reset()
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["dose outcome uncertain", "suspended", "AAPS suspended", "faulted", "not running", "activation incomplete"])
     fun `deactivation skips cancel all unless the pod is ready`(condition: String) {

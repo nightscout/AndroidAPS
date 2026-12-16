@@ -1985,7 +1985,17 @@ class O5PumpPlugin @Inject constructor(
                 .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
                 .setNonce(FIXED_NONCE)
                 .build()
-            bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
+            try {
+                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A pod with a fault answers a deactivation with its alarm status, and the link reports every alarm
+                // status as an error (seen on a real pod with fault 0x31, firmware 7.5.1, on 2026-12-16). The pod
+                // state has that answer by then: when it says "deactivated", the deactivation is done.
+                if (podStateManager.podStatus != PodStatus.DEACTIVATED) throw e
+                aapsLogger.info(LTag.PUMP, "O5 the pod answered the deactivation with its alarm status: it is deactivated")
+            }
             val podSerial = serialNumber()
             bleManager.removeBond()
             podStateManager.reset()
