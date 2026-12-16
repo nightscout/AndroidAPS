@@ -8,9 +8,11 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.wear.watchface.complications.data.ComplicationData
+import androidx.wear.watchface.complications.data.ComplicationText
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.CountDownTimeReference
 import androidx.wear.watchface.complications.data.MonochromaticImage
+import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.data.SmallImage
@@ -24,6 +26,7 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
 import app.aaps.wear.complications.cwf.CwfFaceComplication
+import app.aaps.wear.interaction.actions.formatDurationMinutes
 import java.time.Instant
 import app.aaps.wear.data.ComplicationData as ComplicationStore
 
@@ -31,8 +34,10 @@ import app.aaps.wear.data.ComplicationData as ComplicationStore
  * What the loop does with insulin now, as the overview's insulin-now chip shows it: the IOB area with an arrow
  * and the temp basal as a share of the profile, with the SMB of the last loop run ("0% +0.40 U").
  *
- * When the loop does not run (suspended, disconnected, disabled) it says that instead, with the time left, which
- * the watch counts itself. Then there is no insulin from the loop to show, and this is what matters.
+ * When the loop does not run (suspended, disconnected, disabled) it says that instead: the time left, or the mode's
+ * name when it has no end. Then there is no insulin from the loop to show, and this is what matters.
+ *
+ * Without data from the phone for some time the line is empty: what the loop does is not known then.
  *
  * The phone formats the texts (`InsulinNowProvider`). From an older phone there are none: then the slot is empty.
  *
@@ -106,11 +111,9 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
         val ambient = CwfFaceComplication.isAmbient(this)
         val line = when {
             stopped != null                   -> {
-                val name = getString(stopped.label)
-                val end = status.modeEndTime
-                val text =
-                    if (end == null) name
-                    else getString(R.string.insulin_now_mode_minutes_left, name, ((end - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1).toInt())
+                // With a time left, only the time: the icon and the BG circle say which mode it is, and the name
+                // with the time did not go into the line ("Pump disconnected 120 min")
+                val text = minutesLeft(status)?.let { formatDurationMinutes(this, it) } ?: getString(stopped.label)
                 val color = if (ambient) AMBIENT_TEXT_COLOR else stopped.color
                 InsulinNowLine(drawable(stopped.icon), color, 255, text, color, "", 0)
             }
@@ -126,9 +129,12 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
                 extraColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR
             )
         }
-        val description =
-            if (stopped != null) line.mainText
-            else getString(status.insulinDirection.description(), fullLine(status))
+        val description = when {
+            stopped == null -> getString(status.insulinDirection.description(), fullLine(status))
+            else            -> getString(stopped.label).let { name ->
+                minutesLeft(status)?.let { getString(R.string.insulin_now_mode_minutes_left, name, it) } ?: name
+            }
+        }
         return SmallImageComplicationData.Builder(
             smallImage = SmallImage.Builder(
                 image = Icon.createWithBitmap(InsulinNowRenderer.render(resources.displayMetrics.widthPixels, line)),
@@ -138,6 +144,35 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
         )
             .setTapAction(complicationPendingIntent)
             .build()
+    }
+
+    /** The minutes left of a stopped mode that ends, at least 1; null for a mode without an end */
+    private fun minutesLeft(status: EventData.Status): Int? =
+        status.modeEndTime?.let { end -> ((end - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1).toInt() }
+
+    /**
+     * No data from the phone for some time: what the loop does now is not known any more, so the line goes. The
+     * phone's chip also drops an old SMB and a temp basal that ended; the watch has only the finished texts and
+     * showed "150% +0.40 U" for as long as the phone was away.
+     */
+    override fun buildNoSyncComplicationData(
+        type: ComplicationType,
+        data: ComplicationStore,
+        complicationPendingIntent: PendingIntent
+    ): ComplicationData? = when (type) {
+        // A picture with nothing in it: a face shows a slot without data in its own way, or keeps the last picture
+        ComplicationType.SMALL_IMAGE ->
+            SmallImageComplicationData.Builder(
+                smallImage = SmallImage.Builder(
+                    image = Icon.createWithBitmap(InsulinNowRenderer.empty(resources.displayMetrics.widthPixels)),
+                    type = SmallImageType.PHOTO
+                ).build(),
+                contentDescription = ComplicationText.EMPTY
+            )
+                .setTapAction(complicationPendingIntent)
+                .build()
+
+        else                         -> NoDataComplicationData()
     }
 
     /** The temp basal and, if there is one, the SMB of the last loop run: "0% +0.40 U" */

@@ -9,9 +9,12 @@ import androidx.wear.watchface.complications.data.SmallImage
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageType
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.overview.SmbState
+import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
 import app.aaps.wear.complications.ComplicationAction
 import app.aaps.wear.complications.ModernBaseComplicationProviderService
+import app.aaps.wear.complications.RunningModeComplication
 import app.aaps.wear.data.ComplicationData as ComplicationStore
 import app.aaps.wear.interaction.utils.Constants
 
@@ -41,6 +44,13 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         @Volatile var lastRequestMs = 0L
             private set
 
+        /** The running mode the ring shows: the phone's, or UNKNOWN when its data is too old to trust */
+        internal fun shownMode(mode: LoopStatusData.LoopMode, known: Boolean): LoopStatusData.LoopMode =
+            if (known) mode else LoopStatusData.LoopMode.UNKNOWN
+
+        /** The SMB mark the ring shows: the phone's, or none when its data is too old to trust */
+        internal fun shownSmbState(state: SmbState, known: Boolean): SmbState = if (known) state else SmbState.OFF
+
         /** When the age shown for a reading taken at [timeStamp] changes next, seen at [now] */
         internal fun nextAgeChangeMs(timeStamp: Long, now: Long): Long {
             val minutes = ((now - timeStamp) / Constants.MINUTE_IN_MS).coerceAtLeast(0)
@@ -52,13 +62,26 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         type: ComplicationType,
         data: ComplicationStore,
         complicationPendingIntent: PendingIntent
-    ): ComplicationData? {
+    ): ComplicationData? = build(type, data, complicationPendingIntent, modeKnown = true)
+
+    /**
+     * No data from the phone for some time: the running mode and the SMB state are not known any more, so the
+     * ring is drawn without the arrow and the SMB mark, as [RunningModeComplication] shows UNKNOWN then. The circle kept the last ones, and showed a running closed loop with SMB while the
+     * loop could be suspended on the phone. The reading stays, struck through once it is old.
+     */
+    override fun buildNoSyncComplicationData(
+        type: ComplicationType,
+        data: ComplicationStore,
+        complicationPendingIntent: PendingIntent
+    ): ComplicationData? = build(type, data, complicationPendingIntent, modeKnown = false)
+
+    private fun build(type: ComplicationType, data: ComplicationStore, complicationPendingIntent: PendingIntent, modeKnown: Boolean): ComplicationData? {
         lastRequestMs = System.currentTimeMillis()
         if (type != ComplicationType.SMALL_IMAGE) {
             aapsLogger.warn(LTag.WEAR, "GlucoseCircleComplication unexpected type: $type")
             return null
         }
-        val input = input(data)
+        val input = input(data, modeKnown)
         val sizePx = (resources.displayMetrics.widthPixels * SLOT_FRACTION).toInt()
         val description = listOf(input.bgText, input.deltaText, input.timeAgoText).filter { it.isNotEmpty() }.joinToString(", ")
         return SmallImageComplicationData.Builder(
@@ -72,7 +95,7 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
             .build()
     }
 
-    private fun input(data: ComplicationStore): GlucoseCircleInput {
+    private fun input(data: ComplicationStore, modeKnown: Boolean): GlucoseCircleInput {
         val bg = data.bgData
         val hasBg = bg.timeStamp != 0L
         val age = System.currentTimeMillis() - bg.timeStamp
@@ -86,8 +109,8 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
             timeAgoText = if (!hasBg) ""
             else if (age < Constants.HOUR_IN_MS) getString(R.string.glucose_circle_min_ago, (age / Constants.MINUTE_IN_MS).toInt().coerceAtLeast(0))
             else displayFormat.shortTimeSince(bg.timeStamp),
-            mode = data.statusData.loopMode,
-            smbState = data.statusData.smbState
+            mode = shownMode(data.statusData.loopMode, modeKnown),
+            smbState = shownSmbState(data.statusData.smbState, modeKnown)
         )
     }
 

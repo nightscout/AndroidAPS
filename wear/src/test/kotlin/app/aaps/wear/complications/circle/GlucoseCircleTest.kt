@@ -1,6 +1,7 @@
 package app.aaps.wear.complications.circle
 
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import com.google.common.truth.Truth.assertThat
@@ -91,6 +92,19 @@ class GlucoseCircleTest {
     fun `an unknown mode, as from an older phone, has no arrow and the ring stays whole`() {
         assertThat(LoopStatusData.LoopMode.UNKNOWN.arrow()).isNull()
         assertThat((null as LoopStatusData.LoopMode?).arrow()).isNull()
+    }
+
+    @Test
+    fun `with fresh data the ring shows the phone's mode and SMB mark`() {
+        assertThat(GlucoseCircleComplication.shownMode(LoopStatusData.LoopMode.CLOSED, known = true)).isEqualTo(LoopStatusData.LoopMode.CLOSED)
+        assertThat(GlucoseCircleComplication.shownSmbState(SmbState.ON, known = true)).isEqualTo(SmbState.ON)
+    }
+
+    @Test
+    fun `without data from the phone the ring shows no mode and no SMB mark`() {
+        // Before, the circle kept a running closed loop with SMB while the phone was out of reach
+        assertThat(GlucoseCircleComplication.shownMode(LoopStatusData.LoopMode.CLOSED, known = false)).isEqualTo(LoopStatusData.LoopMode.UNKNOWN)
+        assertThat(GlucoseCircleComplication.shownSmbState(SmbState.ON, known = false)).isEqualTo(SmbState.OFF)
     }
 
     @Test

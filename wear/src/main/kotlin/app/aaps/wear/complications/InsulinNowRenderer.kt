@@ -41,15 +41,19 @@ object InsulinNowRenderer {
     private const val ICON_GAP = 8f
     private const val EXTRA_GAP = 7f
 
-    /** Draws [line] centred into a picture for a face [faceWidthPx] wide; also the parts that do not fit are cut. */
+    /**
+     * Draws [line] centred into a picture for a face [faceWidthPx] wide. A line wider than the picture is drawn
+     * smaller, so nothing is cut: a long mode name in another language lost its icon and its first letters.
+     */
     fun render(faceWidthPx: Int, line: InsulinNowLine): Bitmap {
-        val unit = faceWidthPx / 450f
-        val bitmap = createBitmap((WIDTH * unit).toInt(), (HEIGHT * unit).toInt())
+        val bitmap = empty(faceWidthPx)
         val canvas = Canvas(bitmap)
+        val full = faceWidthPx / 450f
+        val unit = full * fitScale(measure(full, line), bitmap.width.toFloat())
         val main = paint(TEXT * unit, line.mainColor, bold = false)
         val extra = paint(TEXT * unit, line.extraColor, bold = true)
         val iconPx = ICON * unit
-        val total = lineWidth(iconPx, ICON_GAP * unit, main.measureText(line.mainText), EXTRA_GAP * unit, extra.measureText(line.extraText))
+        val total = measure(unit, line)
         var x = (bitmap.width - total) / 2f
         val iconTop = (bitmap.height - iconPx) / 2f
         line.icon.mutate().apply {
@@ -69,6 +73,26 @@ object InsulinNowRenderer {
         }
         return bitmap
     }
+
+    /** A picture with nothing in it, for when what the loop does is not known. */
+    fun empty(faceWidthPx: Int): Bitmap {
+        val unit = faceWidthPx / 450f
+        return createBitmap((WIDTH * unit).toInt(), (HEIGHT * unit).toInt())
+    }
+
+    /** The width of [line] drawn with [unit] pixels for one unit of a 450 wide face */
+    private fun measure(unit: Float, line: InsulinNowLine): Float =
+        lineWidth(
+            icon = ICON * unit,
+            iconGap = ICON_GAP * unit,
+            main = paint(TEXT * unit, line.mainColor, bold = false).measureText(line.mainText),
+            extraGap = EXTRA_GAP * unit,
+            extra = paint(TEXT * unit, line.extraColor, bold = true).measureText(line.extraText)
+        )
+
+    /** By how much a line [total] wide is made smaller to go into [width]: 1 when it fits. */
+    internal fun fitScale(total: Float, width: Float): Float =
+        if (total <= width || total <= 0f) 1f else width / total
 
     /** The width of the whole line: the icon, the main text and, if there is one, the extra text with its gap. */
     internal fun lineWidth(icon: Float, iconGap: Float, main: Float, extraGap: Float, extra: Float): Float =
