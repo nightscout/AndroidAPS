@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "app.aaps.cgm.libre2"
+    namespace = "app.aaps.plugins.source.libre2"
     ndkVersion = "27.1.12297006"
 
     externalNativeBuild {

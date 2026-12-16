@@ -244,7 +244,7 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   check, expiry, alert rules, store).
 - **K1-K3:** Android only, a plain Android library: NFC, the GATT client and the JNI library have no iOS side. Moving
   the logic to commonMain is later work.
-- **E2:** the emulator (`app.aaps.cgm.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
+- **E2:** the emulator (`app.aaps.plugins.source.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
   NFC and Bluetooth layouts that xDrip+ and Juggluco document. On 2026-12-15 all of it was checked against a real
   FreeStyle Libre 2 Plus (EU) sensor and matched: the reading each minute and the warm-up, what an NFC scan gives, which
   minutes a Bluetooth frame carries (2, 4, 6, 7, 12 and 15 minutes back, and the last 3 quarter hours), the unlock, and

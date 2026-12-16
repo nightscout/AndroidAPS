@@ -1,13 +1,13 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.aaps.cgm.libre2.Libre2Consent
-import app.aaps.cgm.libre2.alerts.Libre2AlertKind
-import app.aaps.cgm.libre2.compose.Libre2ViewModel
-import app.aaps.cgm.libre2.di.Libre2Accessors
-import app.aaps.cgm.libre2.emulator.EmulatedLibre2Tag
-import app.aaps.cgm.libre2.emulator.Libre2Emulator
-import app.aaps.cgm.libre2.keys.Libre2IntKey
+import app.aaps.plugins.source.libre2.Libre2Consent
+import app.aaps.plugins.source.libre2.alerts.Libre2AlertKind
+import app.aaps.plugins.source.libre2.compose.Libre2ViewModel
+import app.aaps.plugins.source.libre2.di.Libre2Accessors
+import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
+import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
+import app.aaps.plugins.source.libre2.keys.Libre2IntKey
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest

@@ -130,7 +130,7 @@ libre2_gen2::LegacyProtocol &protocol() {
 }
 } // namespace
 
-#define FUNC(name) Java_app_aaps_cgm_libre2_nativelib_Libre2Native_##name
+#define FUNC(name) Java_app_aaps_plugins_source_libre2_nativelib_Libre2Native_##name
 
 namespace {
 /**

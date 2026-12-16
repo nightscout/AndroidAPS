@@ -88,7 +88,7 @@ class GraphScopeStabilityTest {
 
     private companion object {
 
-        val DRIVER_PACKAGES = listOf("app.aaps.pump.", "info.nightscout.pump.", "app.aaps.plugins.dexcomg7.", "app.aaps.cgm.libre2.")
+        val DRIVER_PACKAGES = listOf("app.aaps.pump.", "info.nightscout.pump.", "app.aaps.plugins.dexcomg7.", "app.aaps.plugins.source.libre2.")
 
         /** Exactly one instance. A name leaving this list means something lost its scope. */
         val SINGLE_INSTANCE = setOf(

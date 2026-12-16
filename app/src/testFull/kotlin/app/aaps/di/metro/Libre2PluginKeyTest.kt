@@ -1,6 +1,6 @@
 package app.aaps.di.metro
 
-import app.aaps.cgm.libre2.Libre2SourcePlugin
+import app.aaps.plugins.source.libre2.Libre2SourcePlugin
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 

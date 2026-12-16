@@ -1,0 +1,47 @@
+package app.aaps.plugins.source.libre2.alerts
+
+import app.aaps.plugins.source.libre2.Libre2Expiry
+import app.aaps.plugins.source.libre2.Libre2Sensor
+
+/**
+ * Decides which Libre 2 alerts are active. It has no clock and no Android parts, so it can be tested alone.
+ * `Libre2Manager` raises and resolves the result.
+ *
+ * - [Libre2AlertKind.SENSOR_ERROR]: the sensor gives no usable value or its state is "failure"
+ *   ([Libre2Sensor.errorSince]), until it gives good values again or is removed.
+ * - [Libre2AlertKind.PAIRING_LOST]: the sensor refused the Bluetooth link ([Libre2Sensor.pairingLostAt]), until an NFC
+ *   scan pairs it again.
+ * - [Libre2AlertKind.SENSOR_ENDING] and [Libre2AlertKind.SENSOR_ENDED]: the times of [Libre2Expiry].
+ *
+ * No alert for a sensor while another linked sensor sends values: AAPS has readings then, so dosing is not affected.
+ * The error and the lost pairing of an ended sensor are not raised either: its "ended" alert says what to do.
+ */
+internal object Libre2AlertRules {
+
+    /** One active alert: its kind, the sensor it is about, and when it began. */
+    data class Wanted(val kind: Libre2AlertKind, val serial: String, val raisedAt: Long, val endMillis: Long? = null) {
+
+        /** The key of the alert, one per kind and sensor. */
+        val key: String get() = "${kind.id}:$serial"
+    }
+
+    /** [lastFrames] has the time of the last Bluetooth value per serial. */
+    fun wanted(sensors: List<Libre2Sensor>, lastFrames: Map<String, Long>, now: Long): List<Wanted> {
+        val notices = Libre2Expiry.notices(sensors, lastFrames, now)
+        val result = mutableListOf<Wanted>()
+        notices.expiring?.let { result += Wanted(Libre2AlertKind.SENSOR_ENDING, it.serial, it.endMillis - Libre2Expiry.WARN_BEFORE_MS, it.endMillis) }
+        notices.expired?.let { expired -> result += Wanted(Libre2AlertKind.SENSOR_ENDED, expired.serial, expired.endMillis) }
+        for (sensor in sensors) {
+            val ended = Libre2Expiry.endMillis(sensor)?.let { now >= it } == true
+            if (ended || Libre2Expiry.otherSensorSends(sensors, lastFrames, sensor.serial, now)) continue
+            // A failed sensor always has an error start: see Libre2Sensor.withErrorStart. So the start comes from the
+            // store, never from the time of this call, and stays the same after a restart (acceptance A4).
+            if (sensor.errorSince > 0) result += Wanted(Libre2AlertKind.SENSOR_ERROR, sensor.serial, sensor.errorSince)
+            if (sensor.pairingLostAt > 0) result += Wanted(Libre2AlertKind.PAIRING_LOST, sensor.serial, sensor.pairingLostAt)
+        }
+        return result
+    }
+
+    /** The FRAM state of a failed sensor. */
+    const val SENSOR_FAILURE = 6
+}
