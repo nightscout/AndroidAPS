@@ -1,0 +1,187 @@
+package app.aaps.cgm.libre2
+
+import android.content.Context
+import android.nfc.Tag
+import app.aaps.cgm.libre2.ble.Libre2ConnectionState
+import app.aaps.cgm.libre2.emulator.EmulatedLibre2Algorithm
+import app.aaps.cgm.libre2.emulator.EmulatedLibre2Reader
+import app.aaps.cgm.libre2.emulator.EmulatedLibre2Tag
+import app.aaps.cgm.libre2.emulator.Libre2Emulator
+import app.aaps.cgm.libre2.keys.Libre2IntKey
+import app.aaps.cgm.libre2.ports.Libre2Link
+import app.aaps.cgm.libre2.ports.Libre2LinkFactory
+import app.aaps.core.data.model.GV
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.Preferences
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verifyBlocking
+import java.io.File
+
+/**
+ * [Libre2Manager.scan] writes to a sensor only with the user's consent: no activation of a new sensor and no new
+ * pairing without it. The real manager runs against the emulated sensor. The Bluetooth link is a stub, so only the
+ * NFC part runs.
+ */
+class Libre2ManagerConsentTest {
+
+    @TempDir lateinit var dir: File
+
+    private val now = 1_800_000_000_000L
+    private val emulator = Libre2Emulator(null) { now }
+
+    private val persistenceLayer: PersistenceLayer = mock {
+        onBlocking { getBgReadingsDataFromTimeToTime(any(), any(), any()) } doReturn emptyList()
+        onBlocking { getLastGlucoseValue() } doReturn null
+        onBlocking { insertCgmSourceData(any(), any(), any(), anyOrNull()) } doReturn PersistenceLayer.TransactionResult<GV>()
+    }
+
+    /** The links the manager made, newest last. */
+    private val links = mutableListOf<Libre2Link>()
+
+    /** A link that never connects: these tests are about NFC only. */
+    private val linkFactory = Libre2LinkFactory {
+        object : Libre2Link {
+            override val state: StateFlow<Libre2ConnectionState> = MutableStateFlow(Libre2ConnectionState.IDLE)
+            override val lastFrameTime: StateFlow<Long> = MutableStateFlow(0L)
+            override fun connect(sensor: Libre2Sensor) = Unit
+            override fun close() = Unit
+        }.also { links += it }
+    }
+
+    private val manager by lazy {
+        Libre2Manager(
+            dateUtil = mock<DateUtil> { on { now() } doReturn now },
+            preferences = mock<Preferences> { on { get(Libre2IntKey.ReadingInterval) } doReturn 1 },
+            persistenceLayer = persistenceLayer,
+            store = Libre2SensorStore(mock<Context> { on { filesDir } doReturn dir }, mock<Config>()),
+            alerts = mock<Alerts>(),
+            reader = EmulatedLibre2Reader(emulator),
+            linkFactory = linkFactory,
+            algorithm = EmulatedLibre2Algorithm(emulator)
+        )
+    }
+
+    private fun scan(consent: Boolean, tag: ByteArray = emulator.tagId()) = runBlocking { manager.scan(EmulatedLibre2Tag(tag), consent) }
+
+    @AfterEach
+    fun stop() {
+        manager.setActive(false)
+    }
+
+    @Test
+    fun aNewSensorIsNotStartedOrPairedWithoutConsent() {
+        emulator.newSensor()
+        manager.setActive(true)
+
+        val outcome = scan(consent = false) as Libre2ScanOutcome.NeedsConsent
+
+        assertThat(outcome.activate).isTrue()
+        assertThat(outcome.pair).isTrue()
+        assertThat(emulator.control.state().insertedAtMs).isEqualTo(0L)
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
+        assertThat(manager.sensors.value).isEmpty()
+        verifyBlocking(persistenceLayer, never()) { insertCgmSourceData(any(), any(), any(), anyOrNull()) }
+    }
+
+    @Test
+    fun aNewSensorIsStartedAndPairedWithConsent() {
+        emulator.newSensor()
+        manager.setActive(true)
+
+        val outcome = scan(consent = true)
+
+        assertThat(outcome).isInstanceOf(Libre2ScanOutcome.Success::class.java)
+        outcome as Libre2ScanOutcome.Success
+        assertThat(outcome.activated).isTrue()
+        assertThat(outcome.streaming).isTrue()
+        assertThat(emulator.control.state().pairings).isEqualTo(1)
+        assertThat(manager.sensors.value.map { it.serial }).containsExactly(outcome.serial)
+        assertThat(manager.sensors.value.single().streamingEnabled).isTrue()
+    }
+
+    @Test
+    fun aRunningSensorIsNotPairedWithoutConsent() {
+        manager.setActive(true)
+
+        val outcome = scan(consent = false) as Libre2ScanOutcome.NeedsConsent
+
+        assertThat(outcome.activate).isFalse()
+        assertThat(outcome.pair).isTrue()
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
+        assertThat(manager.sensors.value).isEmpty()
+        verifyBlocking(persistenceLayer, never()) { insertCgmSourceData(any(), any(), any(), anyOrNull()) }
+    }
+
+    @Test
+    fun aSensorThisPhoneIsPairedWithIsReadWithoutConsentAndNotPairedAgain() {
+        manager.setActive(true)
+        assertThat(scan(consent = true)).isInstanceOf(Libre2ScanOutcome.Success::class.java)
+        assertThat(emulator.control.state().pairings).isEqualTo(1)
+
+        // The link is not up (the stub never connects), but the pairing is this phone's: only read the sensor.
+        val outcome = scan(consent = false)
+
+        assertThat(outcome).isInstanceOf(Libre2ScanOutcome.Success::class.java)
+        assertThat((outcome as Libre2ScanOutcome.Success).streaming).isFalse()
+        assertThat(emulator.control.state().pairings).isEqualTo(1)
+    }
+
+    @Test
+    fun aSensorWhosePairingWasLostIsNotPairedAgainWithoutConsent() {
+        manager.setActive(true)
+        scan(consent = true)
+        // Another phone or app took the sensor: the link reports the lost pairing.
+        val sensor = manager.sensors.value.single()
+        manager.onPairingLost(links.last(), sensor)
+        runBlocking { withTimeout(5_000) { while (manager.sensors.value.single().streamingEnabled) delay(10) } }
+
+        val outcome = scan(consent = false)
+
+        assertThat(outcome).isEqualTo(Libre2ScanOutcome.NeedsConsent(sensor.serial, activate = false, pair = true))
+        assertThat(emulator.control.state().pairings).isEqualTo(1)
+    }
+
+    @Test
+    fun noScanWhileLibre2IsNotTheBgSource() {
+        emulator.newSensor()
+
+        assertThat(scan(consent = true)).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_ACTIVE))
+        assertThat(emulator.control.state().insertedAtMs).isEqualTo(0L)
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
+    }
+
+    @Test
+    fun anotherTagIsNotALibre() {
+        manager.setActive(true)
+
+        assertThat(scan(consent = true, tag = ByteArray(8))).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_LIBRE))
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
+    }
+
+    @Test
+    fun aTagIsTakenOnlyWhileLibre2IsTheBgSource() {
+        val tag = mock<Tag>()
+        assertThat(manager.offerTag(tag)).isFalse()
+        assertThat(manager.pendingTag.value).isNull()
+
+        manager.setActive(true)
+        assertThat(manager.offerTag(tag)).isTrue()
+        assertThat(manager.pendingTag.value).isEqualTo(tag)
+    }
+}
