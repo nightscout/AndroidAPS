@@ -224,10 +224,10 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:plugi
   the glucose values of the person who wears it, so it is health data and is not in the repo. `Libre2Recorder`
   (option file `record_libre2`) records the bytes, and `Libre2RecordingReplayTest` (instrumented, because the
   decoding is native) decodes each line again and compares it with the recording. Without a recording on the device
-  the test is skipped, so CI does not run it. Last pass: 2026-12-15, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC
-  scans, Bluetooth frames and the unlock. Since then the native code is built with `-ffp-contract=off -fno-fast-math`.
-  With that build the same recording gives the same glucose, trend, rate and history, but a different algorithm state
-  in its last bits, so the replay fails until a new recording is made with this build. The NFC data gives the sensor type, not a firmware version, so the firmware
+  the test is skipped, so CI does not run it. Last pass: 2026-12-16, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC
+  scans, Bluetooth frames and the unlock, recorded with the native code built with `-ffp-contract=off -fno-fast-math`
+  and replayed on an arm64 emulator. A recording made before those flags gives the same glucose, trend, rate and
+  history, but a different algorithm state in its last bits, so it does not pass any more. The NFC data gives the sensor type, not a firmware version, so the firmware
   is not known. The emulator has a format of its own, so it does not check the decoding.
 - **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
   in for that client and the sensor together: `EmulatedLibre2Link` copies the link rules of `Libre2BleManager`
