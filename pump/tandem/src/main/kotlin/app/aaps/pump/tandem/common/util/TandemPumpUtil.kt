@@ -1,14 +1,13 @@
 package app.aaps.pump.tandem.common.util
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import androidx.annotation.RequiresPermission
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.BooleanPreferenceKey
@@ -32,6 +31,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
+
 @SingleIn(AppScope::class)
 @Inject
 class TandemPumpUtil(
@@ -40,6 +40,7 @@ class TandemPumpUtil(
     context: Context,
     resourceHelper: ResourceHelper,
     notificationManager: NotificationManager,
+    pumpSync: PumpSync,
     preferences: Preferences,
     var tandemPumpStatus: TandemPumpStatus,
 
@@ -298,8 +299,9 @@ class TandemPumpUtil(
 
         var PAIRING_CODE_TYPE = PairingCodeType.SHORT_6CHAR  // defaults to 6char for Mobi (if we would implement tslim, we could set this differently from main pumpPlugin class
 
-        const val TBR_PREFIX: Int = 100000000
-        const val BOLUS_PREFIX: Int = 500000000
+        const val TBR_PREFIX: Int =      100000000
+        const val BOLUS_PREFIX: Int =    500000000
+        const val SUSPEND_PREFIX: Int = 1500000000
     }
 
 

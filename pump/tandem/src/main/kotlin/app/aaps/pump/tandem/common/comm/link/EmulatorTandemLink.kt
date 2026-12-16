@@ -1,5 +1,7 @@
 package app.aaps.pump.tandem.common.comm.link
 
+import android.os.Handler
+import android.os.Looper
 import app.aaps.pump.tandem.emulator.TandemEmulatorTransport
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.response.qualifyingEvent.QualifyingEvent
@@ -13,12 +15,26 @@ class EmulatorTandemLink(
     private val listener: TandemLinkListener
 ) : TandemLink {
 
+    /**
+     * The real link gets the pump's messages from pumpX2's Bluetooth handler on the main thread, and the driver relies on
+     * it (`TandemUICommunication.onReceiveMessage` sets LiveData values). The emulator sends from its own thread, so its
+     * messages and events are handed over on the main thread too, in the same order. Before, every history read lost
+     * its first answer ("Cannot invoke setValue on a background thread") and ended after 30 s (emulator fault E2).
+     */
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     override fun start() {
         transport.connect(object : TandemEmulatorTransport.Listener {
             override fun onInitialConnection() = listener.onInitialConnection()
             override fun onConnected() = listener.onConnected()
-            override fun onMessage(message: Message) = listener.onMessage(message)
-            override fun onQualifyingEvents(events: Set<QualifyingEvent>) = listener.onQualifyingEvents(events)
+            override fun onMessage(message: Message) {
+                mainHandler.post { listener.onMessage(message) }
+            }
+
+            override fun onQualifyingEvents(events: Set<QualifyingEvent>) {
+                mainHandler.post { listener.onQualifyingEvents(events) }
+            }
+
             override fun onDisconnected(status: String?): Boolean = listener.onDisconnected(status)
         })
     }

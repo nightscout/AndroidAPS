@@ -12,6 +12,7 @@ import app.aaps.pump.tandem.common.data.defs.QualifyingEventsRange
 import app.aaps.pump.tandem.common.database.TandemPumpDatabase
 import app.aaps.pump.tandem.common.database.data.defs.DatabaseQueryParameters
 import app.aaps.pump.tandem.common.database.data.dto.TandemHistoryRecordDto
+import app.aaps.pump.tandem.common.database.data.entity.TandemHistoryRecordEntity
 import app.aaps.pump.tandem.common.database.data.entity.TandemQualifyingEventEntity
 import app.aaps.pump.tandem.common.database.data.entity.TandemSiteChangeEntity
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -40,6 +41,8 @@ class DbDataHandler(
 
     companion object {
         val TAG = LTag.PUMPCOMM
+
+        const val TEMP_RATE_ACTIVATED_TYPE_ID = 2
     }
 
 
@@ -119,6 +122,16 @@ class DbDataHandler(
     fun getMaxHistorySequenceId(): Long? {
         return tandemPumpDatabase.historyRecordDao()
             .getMaxSequenceIdBlocking(pumpStatus.serialNumber.toInt())
+    }
+
+    suspend fun getTbrStartRecord(temporalBasalId: Int): TandemHistoryRecordEntity? {
+        val list =  tandemPumpDatabase.historyRecordDao().findHistoryRecordsBySubIdBlocking(
+            pumpSerial = pumpStatus.serialNumber.toInt(),
+            entitySubId = temporalBasalId,
+            typeIds = listOf(TEMP_RATE_ACTIVATED_TYPE_ID))
+
+        // sorted by sequence number: the newest start with this id (an id can come again after it reached its max)
+        return list.lastOrNull()
     }
 
 

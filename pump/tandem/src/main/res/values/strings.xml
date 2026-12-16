@@ -310,6 +310,7 @@
 
     <string name="tandem_removed_not_reached" comment="%1$s=time when the temp basal ends. Example: 14:35">The pump could not be reached. It was removed from AAPS, but its temp basal may still run until %1$s. After that the pump gives its normal basal.</string>
     <string name="tandem_notification_bolus_not_confirmed">The pump did not confirm the last bolus. It is counted as given in full. Check the bolus on the pump.</string>
+    <string name="tandem_bolus_not_stopped" comment="%1$.2f=insulin given, %2$.2f=insulin asked. Example: The bolus could not be stopped: 2.00 U of 2.00 U given">The bolus could not be stopped: %1$.2f U of %2$.2f U given</string>
     <string name="tandem_bolus_stopped_by_pump" comment="%1$.2f=insulin given, %2$.2f=insulin asked. Example: The pump stopped the bolus: 1.20 U of 2.00 U given">The pump stopped the bolus: %1$.2f U of %2$.2f U given</string>
     <string name="tandem_pump_alarm_occlusion">Occlusion: check your site and tubing and restart delivery</string>
     <string name="tandem_pump_alarm_no_cartridge">Cartridge was removed. Replace and fill new cartridge</string>

@@ -26,6 +26,7 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LoadStatusRespons
 import app.aaps.pump.tandem.mobi.ui.actions.cartridge.CompletedCartridgeAction
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpAlertSnoozeResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ApiVersionResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpVersionResponse
@@ -89,6 +90,9 @@ class TandemUIDataStore : TandemUiState, TandemUiStateWriter {
     val loadStatus = MutableLiveData<LoadStatusResponse>()
     val insulinStatus = MutableLiveData<InsulinStatusResponse>()
     val mirrorBasalStatus = MutableLiveData<HomeScreenMirrorResponse.BasalStatusIcon>()
+
+    // TBR
+    val stopTempRateResponse = MutableLiveData<StopTempRateResponse>(null)
 
     // Mirror-derived ground truth for whether the pump is ACTUALLY delivering basal.
     // pumpRunningState above is set optimistically when commands are ACKed - observed

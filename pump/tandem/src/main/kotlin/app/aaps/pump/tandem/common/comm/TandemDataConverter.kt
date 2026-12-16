@@ -1,5 +1,6 @@
 package app.aaps.pump.tandem.common.comm
 
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateStatusResponse
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
@@ -103,6 +104,28 @@ class TandemDataConverter(
         tempBasal.isActive = message.active
 
         aapsLogger.info(TAG, "getTempBasalRate [${tempBasal}]")
+
+        return DataCommandResponse(
+            PumpCommandType.GetTemporaryBasal, true, null, if (message.active) tempBasal else null)
+    }
+
+
+    /**
+     * The running TBR with its `tempRateId`, the same id as in `SetTempRateResponse` and the history (seen on a real
+     * Mobi, 2026-12-15: 13404 in both). The duration is in seconds (1800 for 30 min), the start is pump time, as in
+     * the history records.
+     */
+    fun getTempBasalRate(message: TempRateStatusResponse): DataCommandResponse<TempBasalPair?> {
+
+        val tempBasal = TempBasalPair(insulinRate = message.percentage.toDouble(),
+                                      isPercent = true,
+                                      durationMinutes = (message.duration / 60.0).toInt(),
+                                      start = message.startTimeInstant.toEpochMilli())
+
+        tempBasal.isActive = message.active
+        tempBasal.id = message.tempRateId.toLong()
+
+        aapsLogger.info(TAG, "getTempBasalRate (status) [${tempBasal}, id=${tempBasal.id}]")
 
         return DataCommandResponse(
             PumpCommandType.GetTemporaryBasal, true, null, if (message.active) tempBasal else null)

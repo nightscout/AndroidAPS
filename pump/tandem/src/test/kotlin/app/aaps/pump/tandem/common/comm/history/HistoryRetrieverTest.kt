@@ -581,6 +581,36 @@ class HistoryRetrieverTest {
     }
 
 
+    /** One new record since the last read: it must be asked for, or it is never read. */
+    @Test
+    fun receivedStatus_NextRead_OneNewRecord() {
+        val historySummaryDto = createHistorySummaryAndSetToClass()
+        historySummaryDto.startRecord = 0
+        historySummaryDto.lastRecord = 9
+
+        unitToTest.receivedStatus(HistoryLogStatusResponse(11, 0, 10))
+
+        val newHistory = historySummaryDto.activeProcessing.filter { it.newHistory }
+        assertEquals(1, newHistory.size)
+        assertEquals(10L, newHistory[0].startSequence)
+        assertEquals(10L, newHistory[0].endSequence)
+    }
+
+    /** 201 new records: two chunks of 200 and 1, together every record from 10 to 210. */
+    @Test
+    fun receivedStatus_NextRead_RangeLeavesOneRecord() {
+        val historySummaryDto = createHistorySummaryAndSetToClass()
+        historySummaryDto.startRecord = 0
+        historySummaryDto.lastRecord = 9
+
+        unitToTest.receivedStatus(HistoryLogStatusResponse(211, 0, 210))
+
+        val newHistory = historySummaryDto.activeProcessing.filter { it.newHistory }
+        assertEquals(201, newHistory.sumOf { it.numberOfLogs })
+        assertEquals(10L, newHistory.minOf { it.startSequence })
+    }
+
+
     @Test
     fun addMissingItems_InChunk_All() {
         val historyRequestInfo = HistoryRequestInfo(

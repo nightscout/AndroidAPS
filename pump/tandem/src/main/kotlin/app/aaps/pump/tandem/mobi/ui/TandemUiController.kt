@@ -1,8 +1,10 @@
 package app.aaps.pump.tandem.mobi.ui
 
+import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.tandem.common.comm.ui.TandemUICommunication
 import app.aaps.pump.tandem.common.data.defs.RefreshData
@@ -13,6 +15,7 @@ import app.aaps.pump.tandem.common.database.data.dto.TandemQualifyingEventDto
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.connector.TandemPumpConnector
 import app.aaps.pump.tandem.common.driver.tandemUiDataStore
+import app.aaps.pump.tandem.common.events.EventTBRCancelled
 import app.aaps.pump.tandem.common.keys.TandemLongNonPreferenceKey
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 import com.jwoglom.pumpx2.pump.messages.Message
@@ -27,13 +30,15 @@ import dev.zacsweers.metro.SingleIn
 @Inject
 class TandemUiController(
     var aapsLogger: AAPSLogger,
+    var rxBus: RxBus,
     var tandemPumpStatus: TandemPumpStatus,
     var tandemPumpUtil: TandemPumpUtil,
     var preferences: Preferences,
     var uiInteraction: app.aaps.core.interfaces.ui.UiInteraction,
     var dbDataHandler: DbDataHandler,
     var notificationManager: NotificationManager,
-    var tandemPumpConnector: TandemPumpConnector
+    var tandemPumpConnector: TandemPumpConnector,
+    val config: Config
 )   {
 
     companion object {
@@ -131,10 +136,18 @@ class TandemUiController(
             RefreshData.SEMAPHORE_NOTIFICATIONS -> {
                 tandemPumpStatus.semaphoreNotifications = false
             }
-            RefreshData.PUMP_STATE_CHANGED,
             RefreshData.PUMP_SITE_CHANGED,
             RefreshData.PUMP_CANNULA_CHANGED -> {
                 setOfActions.add(refreshData)
+            }
+            RefreshData.PUMP_STATE_CHANGED -> {
+                setOfActions.add(refreshData)
+            }
+            RefreshData.TBR_STOPPED -> {
+                if (ds.stopTempRateResponse.value!=null) {
+                    rxBus.send(EventTBRCancelled(ds.stopTempRateResponse.value!!))
+                    ds.stopTempRateResponse.value=null
+                }
             }
             RefreshData.REMINDER_CHANGED -> {
 

@@ -133,7 +133,8 @@ fun DebugCommands(
                     !m.startsWith("historyLog.") &&
                     !m.contains("FactoryResetRequest") &&
                     !m.contains("FactoryResetBRequest") &&
-                    !m.contains("Nonexistent", ignoreCase = true)
+                    !m.contains("Nonexistent", ignoreCase = true) &&
+                    m.substringAfterLast('.') !in BLOCKED_REQUESTS
             }
             .sorted()
             .groupBy { it.substringBefore('.', missingDelimiterValue = "other") }
@@ -429,6 +430,21 @@ private fun formatDebugConstructorSignature(
     constructor: Constructor<out Message>,
 ): String =
     "${messageClass.simpleName}(" + constructor.parameterTypes.joinToString(", ") { it.simpleName } + ")"
+
+/**
+ * Requests the debug screen does not offer: they give insulin or start and stop a TBR past AAPS, which would then not
+ * know about them (no PumpSync record, no limits). Suspend and resume are left out too: the Actions screens have them.
+ * Everything else stays, so a stuck pump can still be helped.
+ */
+private val BLOCKED_REQUESTS = setOf(
+    "InitiateBolusRequest",
+    "AdditionalBolusRequest",
+    "CancelBolusRequest",
+    "SetTempRateRequest",
+    "StopTempRateRequest",
+    "SuspendPumpingRequest",
+    "ResumePumpingRequest"
+)
 
 private fun isSupportedDebugConstructorType(type: Class<*>): Boolean {
     if (type == ByteArray::class.java) return false

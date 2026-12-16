@@ -1,5 +1,9 @@
 package app.aaps.pump.tandem.emulator
 
+import java.nio.ByteOrder
+import java.nio.ByteBuffer
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateStatusResponse
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateStatusRequest
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -21,6 +25,7 @@ import com.jwoglom.pumpx2.pump.messages.request.control.ResumePumpingRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetIDPSegmentRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetMaxBasalLimitRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetMaxBolusLimitRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetQuickBolusSettingsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
@@ -58,6 +63,7 @@ import com.jwoglom.pumpx2.pump.messages.response.control.ResumePumpingResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSegmentResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetMaxBasalLimitResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetMaxBolusLimitResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetQuickBolusSettingsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
@@ -128,6 +134,15 @@ class TandemPumpEmulator(
     private val lostCommands = ArrayList<EmulatedCommand>()
     private val lostAnswers = ArrayList<EmulatedCommand>()
 
+    /** Until when (phone time) every answer to a request of this class is lost, see [loseAnswersTo]. */
+    private val lostAnswersUntil = HashMap<Class<out Message>, Long>()
+
+    /** How long after its end the next bolus shows as the last bolus, see [reportNextLastBolusLate]. */
+    private var nextLastBolusLateMs = 0L
+    /** The last bolus shown until [lastBolusShownFrom]; null: the last bolus is shown at once. */
+    private var olderLastBolus: TandemPumpState.EndedBolus? = null
+    private var lastBolusShownFrom = 0L
+
     /** Events made under the lock, sent after it. */
     private val outbox = ArrayList<Set<QualifyingEvent>>()
 
@@ -174,7 +189,10 @@ class TandemPumpEmulator(
             }
 
             else                        -> answer(request, now).let { answer ->
-                if (take(lostAnswers, command)) {
+                if (now < (lostAnswersUntil[request.javaClass] ?: 0L)) {
+                    log("lost answer to ${request.javaClass.simpleName} (for a while)")
+                    emptyList()
+                } else if (take(lostAnswers, command)) {
                     log("lost answer to ${request.javaClass.simpleName}")
                     emptyList()
                 } else answer
@@ -192,8 +210,9 @@ class TandemPumpEmulator(
         is InsulinStatusRequest          -> listOf(InsulinStatusResponse((state.reservoirMilliunits / 1000).toInt(), 0, LOW_INSULIN_UNITS))
         is CurrentBatteryV2Request       -> listOf(CurrentBatteryV2Response(state.batteryPercent, state.batteryPercent, 0, 0, 0, 0, 0))
         is TempRateRequest               -> listOf(tempRate(now))
+        is TempRateStatusRequest         -> listOf(tempRateStatus(now))
         is CurrentBolusStatusRequest     -> listOf(currentBolus(now))
-        is LastBolusStatusV2Request      -> listOf(lastBolus())
+        is LastBolusStatusV2Request      -> listOf(lastBolus(now))
         is TimeSinceResetRequest         -> listOf(TimeSinceResetResponse(pumpSeconds(now), (now - state.resetTimeMs) / 1000))
         is PumpVersionRequest            -> listOf(pumpVersion())
 
@@ -227,6 +246,18 @@ class TandemPumpEmulator(
             state.quickBolusIncrementUnits = request.incrementUnits
             state.quickBolusIncrementCarbs = request.incrementCarbs
             listOf(SetQuickBolusSettingsResponse(byteArrayOf(0)))
+        }
+
+        // Only the sounds in the change bitmask change, as the pumpX2 request names them. UNVERIFIED: the CGM sound is
+        // not kept, the emulator has no CGM.
+        is SetPumpSoundsRequest          -> {
+            val changed = SetPumpSoundsRequest.ChangeBitmask.fromBitmask(request.changeBitmaskRaw)
+            if (SetPumpSoundsRequest.ChangeBitmask.GENERAL in changed) state.soundGeneral = request.generalAnnunRaw
+            if (SetPumpSoundsRequest.ChangeBitmask.QUICK_BOLUS in changed) state.soundQuickBolus = request.quickBolusAnnunRaw
+            if (SetPumpSoundsRequest.ChangeBitmask.REMINDER in changed) state.soundReminder = request.reminderAnnunRaw
+            if (SetPumpSoundsRequest.ChangeBitmask.ALERT in changed) state.soundAlert = request.alertAnnunRaw
+            if (SetPumpSoundsRequest.ChangeBitmask.ALARM in changed) state.soundAlarm = request.alarmAnnunRaw
+            listOf(SetPumpSoundsResponse(0))
         }
 
         is ChangeTimeDateRequest         -> {
@@ -295,7 +326,7 @@ class TandemPumpEmulator(
         )
         state.tempRate = rate
         // pumpX2 tests: the duration is in ms (7200000 for 2 h).
-        recordBytes { pts, seq -> activatedAsParsed(TempRateActivatedHistoryLog(pts, seq, rate.percent.toFloat(), rate.durationMs.toFloat(), rate.id).cargo) }
+        recordBytes { pts, seq -> TempRateActivatedHistoryLog(pts, seq, rate.percent.toFloat(), rate.durationMs.toFloat(), rate.id).cargo }
         // Seen on the real pump after a temp basal: HOME_SCREEN_CHANGE and BASAL_CHANGE.
         events(QualifyingEvent.HOME_SCREEN_CHANGE, QualifyingEvent.BASAL_CHANGE)
         scheduleSettle(rate.endMs())
@@ -315,13 +346,33 @@ class TandemPumpEmulator(
         state.tempRate = null
         // pumpX2 tests: the time left is in ms (0 when it ran to its end, 900000 for 15 min stopped at once).
         val left = (rate.endMs() - now).coerceAtLeast(0)
-        recordBytes { pts, seq -> completedAsParsed(TempRateCompletedHistoryLog(pts, seq, rate.id, left).cargo) }
+        recordBytes { pts, seq -> TempRateCompletedHistoryLog(pts, seq, rate.id, left).cargo }
     }
 
     /** As captured: inactive is percentage 100, start 0, duration 0. UNVERIFIED: the duration of an active one is its whole length, in seconds. */
     private fun tempRate(now: Long): TempRateResponse {
         val rate = state.tempRate ?: return TempRateResponse(false, 100, 0, 0)
         return TempRateResponse(true, rate.percent, pumpSeconds(rate.startMs), rate.durationMs / 1000)
+    }
+
+    /**
+     * The running TBR with its id. Layout as a real Mobi sent it (2026-12-15, while a 125 % TBR of 30 min ran):
+     * {1, 92,52, 125, -27,-23,-89,35, -109,-53,7,0, 8,7,0,0}: active, id 13404, percent, start (pump time), seconds
+     * since the pump reset, duration in seconds; the id is the one of `SetTempRateResponse`. pumpX2 has no field
+     * constructor, so the bytes are built here. UNVERIFIED: the answer with no TBR (all 0, percent 100).
+     */
+    private fun tempRateStatus(now: Long): TempRateStatusResponse {
+        val rate = state.tempRate
+        val cargo = ByteBuffer.allocate(TEMP_RATE_STATUS_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+        if (rate == null) {
+            cargo.put(0).putShort(0).put(100.toByte()).putInt(0).putInt(0).putInt(0)
+        } else {
+            cargo.put(1).putShort(rate.id.toShort()).put(rate.percent.toByte())
+                .putInt(pumpSeconds(rate.startMs).toInt())
+                .putInt(((now - state.resetTimeMs) / 1000).toInt())
+                .putInt((rate.durationMs / 1000).toInt())
+        }
+        return TempRateStatusResponse(cargo.array())
     }
 
     // --- Bolus ---
@@ -386,8 +437,9 @@ class TandemPumpEmulator(
     }
 
     /** As captured: status 1, the time of the end, what it gave. UNVERIFIED: all 0 before the first bolus. */
-    private fun lastBolus(): LastBolusStatusV2Response {
-        val last = state.lastBolus ?: return LastBolusStatusV2Response(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    private fun lastBolus(now: Long): LastBolusStatusV2Response {
+        val shown = if (now < lastBolusShownFrom) olderLastBolus else state.lastBolus
+        val last = shown ?: return LastBolusStatusV2Response(0, 0, 0, 0, 0, 0, 0, 0, 0)
         return LastBolusStatusV2Response(
             1, last.id, pumpSeconds(last.endMs), last.deliveredMilliunits, last.statusId, last.sourceId, 0, 0, last.requestedMilliunits
         )
@@ -398,6 +450,11 @@ class TandemPumpEmulator(
         state.bolus = null
         state.reservoirMilliunits = (state.reservoirMilliunits - delivered).coerceAtLeast(0)
         state.deliveredBoluses.add(delivered / 1000.0)
+        if (nextLastBolusLateMs > 0) {
+            olderLastBolus = state.lastBolus
+            lastBolusShownFrom = at + nextLastBolusLateMs
+            nextLastBolusLateMs = 0
+        }
         state.lastBolus = TandemPumpState.EndedBolus(bolus.id, bolus.requestedMilliunits, delivered, bolus.sourceId, at, statusId)
         // UNVERIFIED: the completion status id in the log is the bolus status of LastBolusStatusV2.
         record(at) { pts, seq ->
@@ -525,28 +582,6 @@ class TandemPumpEmulator(
         state.history.add(TandemPumpState.HistoryRecord(seq, build(pumpSeconds(at), seq)))
     }
 
-    /**
-     * pumpX2 1.9.3 builds this record with the id at byte 18, but reads it at byte 20, as a real pump sends it. The
-     * driver reads, so the id is moved where it reads it. UNVERIFIED: what a real pump has at bytes 18 and 19 (0 here).
-     */
-    private fun activatedAsParsed(built: ByteArray): ByteArray = built.copyOf().also {
-        it[20] = built[18]
-        it[21] = built[19]
-        it[18] = 0
-        it[19] = 0
-    }
-
-    /**
-     * pumpX2 1.9.3 builds this record with the id at byte 10 and the time left at 12, but reads them at 12 and 14, as a
-     * real pump sends them. The pumpX2 tests show 0x0003 at bytes 10 and 11 of real records. UNVERIFIED: its byte order
-     * and meaning.
-     */
-    private fun completedAsParsed(built: ByteArray): ByteArray = built.copyOf().also {
-        built.copyInto(it, destinationOffset = 12, startIndex = 10, endIndex = 16)
-        it[10] = 3
-        it[11] = 0
-    }
-
     // --- Hooks for tests, see TandemEmulatorTransport ---
 
     fun loseCommand(command: EmulatedCommand): Boolean = synchronized(state) {
@@ -557,6 +592,26 @@ class TandemPumpEmulator(
     fun loseAnswer(command: EmulatedCommand): Boolean = synchronized(state) {
         if (command == EmulatedCommand.EXTENDED_BOLUS_START || command == EmulatedCommand.EXTENDED_BOLUS_STOP) return false
         lostAnswers.add(command)
+    }
+
+    /**
+     * Every answer to a request of [requestClass] is lost for the next [forMs] (0 ends it). Unlike [loseAnswer], which
+     * loses one answer, this is for a pump that does not answer for a while, for example during a bolus. Tandem only,
+     * not in `PumpEmulatorControl`. UNVERIFIED: not seen on a real Mobi; it stands for a bad link.
+     */
+    fun loseAnswersTo(requestClass: Class<out Message>, forMs: Long): Boolean = synchronized(state) {
+        lostAnswersUntil[requestClass] = System.currentTimeMillis() + forMs
+        true
+    }
+
+    /**
+     * The next bolus shows as the last bolus (`LastBolusStatusV2`) only [lateMs] after its end; until then the pump
+     * gives the bolus before it. Tandem only. UNVERIFIED: not seen on a real Mobi; it is the case the driver checks the
+     * bolus id for.
+     */
+    fun reportNextLastBolusLate(lateMs: Long): Boolean = synchronized(state) {
+        nextLastBolusLateMs = lateMs
+        true
     }
 
     /** Only the first fault can fire, so faults fire in the order the test set them. */
@@ -724,9 +779,15 @@ class TandemPumpEmulator(
     private fun pumpVersion(): PumpVersionResponse =
         PumpVersionResponse(3_628_697_757L, 0, 0, 0, state.serialNumber, 1_013_045L, "0", 0, "0", MOBI_MODEL_NUMBER)
 
-    /** UNVERIFIED: the quick bolus fields; the annunciations are 0. */
+    /**
+     * A Mobi reports its General sound in the bolus field (`bolusAnnun`), not in `buttonAnnun` (seen on a real Mobi by
+     * the user, 2026-12-15). UNVERIFIED: the quick bolus fields, and the button and fill tubing sounds as 0.
+     */
     private fun pumpGlobals(): PumpGlobalsResponse =
-        PumpGlobalsResponse(if (state.quickBolusEnabled) 1 else 0, state.quickBolusIncrementUnits, state.quickBolusIncrementCarbs, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        PumpGlobalsResponse(
+            if (state.quickBolusEnabled) 1 else 0, state.quickBolusIncrementUnits, state.quickBolusIncrementCarbs, 0, 0,
+            0, state.soundQuickBolus, state.soundGeneral, state.soundReminder, state.soundAlert, state.soundAlarm, 0
+        )
 
     private fun bits(ids: Set<Int>): BigInteger = ids.fold(BigInteger.ZERO) { acc, id -> acc.setBit(id) }
 
@@ -754,6 +815,7 @@ class TandemPumpEmulator(
 
         is HomeScreenMirrorRequest,
         is TempRateRequest,
+        is TempRateStatusRequest,
         is CurrentBolusStatusRequest,
         is LastBolusStatusV2Request,
         is InsulinStatusRequest,
@@ -782,6 +844,8 @@ class TandemPumpEmulator(
         }
 
         private const val MS_PER_MINUTE = 60_000L
+        /** Bytes of a `TempRateStatusResponse`. */
+        private const val TEMP_RATE_STATUS_SIZE = 16
 
         // Captured: the bolus status of pumpX2 CurrentBolusStatusResponse.
         private const val REQUESTING = 2

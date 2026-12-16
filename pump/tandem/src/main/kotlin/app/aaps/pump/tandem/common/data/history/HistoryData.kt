@@ -12,7 +12,7 @@ data class HistorySummaryDto(
 )
 
 
-data class HistoryRange(var start: Long, var end: Long) {
+data class HistoryRange(var start: Long, var end: Long, var newHistory: Boolean = false) {
 
     fun getItemAmount(): Int {
         return ((end - start) +1).toInt()
@@ -24,6 +24,7 @@ data class HistoryRange(var start: Long, var end: Long) {
 data class HistoryRequestInfo(
     val startSequence: Long,
     val endSequence: Long,
+    val newHistory: Boolean = false, // this means that this are new history records
     val numberOfLogs: Int = (endSequence - startSequence +1).toInt(),
     val downloadStatus: HistoryDownloadStatus = HistoryDownloadStatus.Initializing,
     val historyLogMap: MutableMap<Long, HistoryLog> = mutableMapOf()

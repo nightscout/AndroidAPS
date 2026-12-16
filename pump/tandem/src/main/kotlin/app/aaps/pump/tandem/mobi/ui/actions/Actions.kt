@@ -316,6 +316,24 @@ fun Actions(
                                                     withContext(Dispatchers.IO) {
                                                         Thread.sleep(250)
                                                     }
+
+                                                    var checkRunning = true
+                                                    val shouldStop = System.currentTimeMillis() + 10000
+
+                                                    while(checkRunning) {
+                                                        if (ds.stopTempRateResponse.value!=null) {
+                                                            checkRunning = false
+                                                        } else {
+                                                            if (shouldStop < System.currentTimeMillis()) {
+                                                                checkRunning = false
+                                                            } else {
+                                                                withContext(Dispatchers.IO) {
+                                                                    Thread.sleep(250)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    refreshMainAppData(RefreshData.TBR_STOPPED)
                                                     sendPumpCommands(listOf(TempRateRequest()))
                                                 }
                                             },

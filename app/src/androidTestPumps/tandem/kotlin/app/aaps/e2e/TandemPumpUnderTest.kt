@@ -50,6 +50,9 @@ class TandemPumpUnderTest : PumpUnderTest {
     /** What the emulated pump holds, for a Tandem test that sets or checks a value the shared control has not. */
     val pumpState: TandemPumpState get() = transport.pumpState
 
+    /** The emulated pump, for the Tandem-only faults (`loseAnswersTo`, `reportNextLastBolusLate`). */
+    val emulator: TandemPumpEmulator get() = transport.emulator
+
     /** The driver talks to the pump through its service, which Android binds a moment after the plugin start. */
     override fun awaitStarted(scenario: PumpScenario) {
         val service = TandemMobiPumpPlugin::class.java.getDeclaredField("tandemService").apply { isAccessible = true }

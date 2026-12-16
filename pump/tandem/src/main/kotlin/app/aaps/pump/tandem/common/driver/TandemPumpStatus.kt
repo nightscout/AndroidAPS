@@ -3,6 +3,7 @@ package app.aaps.pump.tandem.common.driver
 import androidx.compose.runtime.compositionLocalOf
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
@@ -201,6 +202,8 @@ class TandemPumpStatus(val rxBus: RxBus,
 
         currentTempBasalInternal = null
         preventQueueExecution = false
+        // No pump: the overview shows "not connected", not the old pump's state. The next status read sets it again.
+        pumpRunningState = PumpRunningState.Unknown
         clearSemaphore()
     }
 

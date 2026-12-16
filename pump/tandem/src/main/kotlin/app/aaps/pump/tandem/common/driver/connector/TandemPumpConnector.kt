@@ -1,5 +1,7 @@
 package app.aaps.pump.tandem.common.driver.connector
 
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateStatusResponse
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateStatusRequest
 import app.aaps.core.data.model.BS
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -522,7 +524,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                 CurrentBolusStatusResponse.CurrentBolusStatus.ALREADY_DELIVERED_OR_INVALID -> {
                     if (bolusSeen) {
                         val totalTimeSec = ((now - pollStartTime) / 1000).toInt()
-                        aapsLogger.error(TAG, "Bolus delivered: amount=$fullAmount, bolusId=$startedBolusId, totalTimeSec=$totalTimeSec")
+                        aapsLogger.info(TAG, "Bolus delivered: amount=$fullAmount, bolusId=$startedBolusId, totalTimeSec=$totalTimeSec")
                         return
                     }
 
@@ -557,7 +559,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                     if (deliveryStartTime==null) {
                         bolusProgressData.enableStopDelivery(enabled = true)
                         deliveryStartTime = now
-                        aapsLogger.error(TAG, "Bolus status: ${bolusStatusResponse.status.name}")
+                        aapsLogger.debug(TAG, "Bolus status: ${bolusStatusResponse.status.name}")
                     } else {
                         val bolusTimeSec = ((now - deliveryStartTime) / 1000).toInt()
                         val avgRateUnder10u = 28.745858684009523
@@ -570,17 +572,17 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                         val bolusAmount = (bolusTimeSec / rateForBolus)
 
                         if (bolusAmount > maxBolus) {
-                            aapsLogger.error(TAG, "Bolus Delivering: Max $maxBolus U")
+                            aapsLogger.debug(TAG, "Bolus Delivering: Max $maxBolus U")
                             sendBolusEvent(bolusEvent = TandemBolusEvent.Delivering, amountBolus = maxBolus, fullAmount = fullAmount)
                         } else {
-                            aapsLogger.error(TAG, "Bolus Delivering: $bolusAmount U")
+                            aapsLogger.debug(TAG, "Bolus Delivering: $bolusAmount U")
                             sendBolusEvent(bolusEvent = TandemBolusEvent.Delivering, amountBolus = bolusAmount, fullAmount = fullAmount)
                         }
                     }
                 }
 
                 else -> {
-                    aapsLogger.error(TAG, "Bolus status unknown: ${bolusStatusResponse.status.name}")
+                    aapsLogger.debug(TAG, "Bolus status unknown: ${bolusStatusResponse.status.name}")
                 }
             }
         }
@@ -792,6 +794,19 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     override fun retrieveTemporaryBasal(): DataCommandResponse<TempBasalPair?> {
 
         aapsLogger.info(LTag.PUMPCOMM, "retrieveTemporaryBasal")
+
+        // TempRateStatusRequest gives the TBR with its tempRateId (a real Mobi answers it, seen 2026-12-15).
+        val statusData: DataCommandResponse<TempBasalPair?> = sendAndReceivePumpData(
+            PumpCommandType.GetTemporaryBasal,
+            TempRateStatusRequest())
+        {  rawContent -> tandemDataConverter.getTempBasalRate(rawContent as TempRateStatusResponse) }
+
+        if (statusData.isSuccess) {
+            return statusData
+        }
+
+        // No answer: TempRateRequest gives the TBR without its id.
+        aapsLogger.warn(LTag.PUMPCOMM, "retrieveTemporaryBasal - no answer to TempRateStatusRequest, reading TempRateRequest")
 
         val responseData: DataCommandResponse<TempBasalPair?> = sendAndReceivePumpData(
             PumpCommandType.GetTemporaryBasal,

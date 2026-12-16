@@ -209,71 +209,71 @@ class HistoryRetriever(
     }
 
     // this is not used at the moment, but might be needed in the future
-    fun downloadHistoryRecentItems(): MutableList<HistoryLog> {
-
-        communication = TandemUICommunication(dataStore = tandemUiDataStore,
-                                              pumpStatus = pumpStatus,
-                                              aapsLogger= aapsLogger,
-                                              uiInteraction = uiInteraction,
-                                              preferences = preferences,
-                                              notificationManager = notificationManager)
-
-        communication.historyRetriever = this
-        this.communication.tandemPumpCommunicationManager = tandemPumpConnector.getCommunicationManager()
-
-        this.silentDownload = true
-        val startTime = System.currentTimeMillis()
-        resetProgress(1000)
-        downloadRunning = true
-        startDataRetrieval()
-
-        // Same progress watchdog as downloadHistory(): this loop previously had NO timeout at
-        // all, so a stalled silent download wedged the CommandExecutor indefinitely.
-        var lastMessageCount = -1
-        var lastProgressMs = System.currentTimeMillis()
-        var firstMessageAtMs = -1L
-        var loopCount = 0
-        aapsLogger.info(TAG, "${historyPrefix}silent download watchdog: ${WATCHDOG_TIMEOUT_MS / 1000}s without messages aborts")
-
-        while(downloadRunning) {
-            aapsLogger.debug("${historyPrefix}download running")
-            pumpUtil.sleepSeconds(5)
-            loopCount++
-
-            if (communication.messageCount != lastMessageCount) {
-                if (firstMessageAtMs < 0L) {
-                    firstMessageAtMs = System.currentTimeMillis()
-                    aapsLogger.info(TAG, "${historyPrefix}silent download first message after ${firstMessageAtMs - startTime}ms (count=${communication.messageCount})")
-                }
-                lastMessageCount = communication.messageCount
-                lastProgressMs = System.currentTimeMillis()
-                if (loopCount % 12 == 0) {
-                    aapsLogger.info(TAG, "${historyPrefix}silent download progress: messages=$lastMessageCount, elapsed=${System.currentTimeMillis() - startTime}ms")
-                }
-            } else if (System.currentTimeMillis() - lastProgressMs > WATCHDOG_TIMEOUT_MS) {
-                aapsLogger.error(TAG, "${historyPrefix}Silent download: no messages received for ${WATCHDOG_TIMEOUT_MS / 1000}s (messages=$lastMessageCount) - aborting.")
-                downloadRunning = false
-                this.communication.tandemPumpCommunicationManager = null
-                currentRequest = null
-                setSemaphore()
-                endProgress()
-                return mutableListOf()
-            }
-        }
-
-        this.communication.tandemPumpCommunicationManager = null
-
-        setSemaphore()
-        endProgress()
-
-        var diffTime = System.currentTimeMillis() - startTime
-        diffTime /= 1000
-
-        aapsLogger.info(TAG, "${historyPrefix}Short Download finished in $diffTime seconds.")
-
-
-        return listOfReturnedItems
-    }
+    // fun downloadHistoryRecentItems(): MutableList<HistoryLog> {
+    //
+    //     communication = TandemUICommunication(dataStore = tandemUiDataStore,
+    //                                           pumpStatus = pumpStatus,
+    //                                           aapsLogger= aapsLogger,
+    //                                           uiInteraction = uiInteraction,
+    //                                           preferences = preferences,
+    //                                           notificationManager = notificationManager)
+    //
+    //     communication.historyRetriever = this
+    //     this.communication.tandemPumpCommunicationManager = tandemPumpConnector.getCommunicationManager()
+    //
+    //     this.silentDownload = true
+    //     val startTime = System.currentTimeMillis()
+    //     resetProgress(1000)
+    //     downloadRunning = true
+    //     startDataRetrieval()
+    //
+    //     // Same progress watchdog as downloadHistory(): this loop previously had NO timeout at
+    //     // all, so a stalled silent download wedged the CommandExecutor indefinitely.
+    //     var lastMessageCount = -1
+    //     var lastProgressMs = System.currentTimeMillis()
+    //     var firstMessageAtMs = -1L
+    //     var loopCount = 0
+    //     aapsLogger.info(TAG, "${historyPrefix}silent download watchdog: ${WATCHDOG_TIMEOUT_MS / 1000}s without messages aborts")
+    //
+    //     while(downloadRunning) {
+    //         aapsLogger.debug("${historyPrefix}download running")
+    //         pumpUtil.sleepSeconds(5)
+    //         loopCount++
+    //
+    //         if (communication.messageCount != lastMessageCount) {
+    //             if (firstMessageAtMs < 0L) {
+    //                 firstMessageAtMs = System.currentTimeMillis()
+    //                 aapsLogger.info(TAG, "${historyPrefix}silent download first message after ${firstMessageAtMs - startTime}ms (count=${communication.messageCount})")
+    //             }
+    //             lastMessageCount = communication.messageCount
+    //             lastProgressMs = System.currentTimeMillis()
+    //             if (loopCount % 12 == 0) {
+    //                 aapsLogger.info(TAG, "${historyPrefix}silent download progress: messages=$lastMessageCount, elapsed=${System.currentTimeMillis() - startTime}ms")
+    //             }
+    //         } else if (System.currentTimeMillis() - lastProgressMs > WATCHDOG_TIMEOUT_MS) {
+    //             aapsLogger.error(TAG, "${historyPrefix}Silent download: no messages received for ${WATCHDOG_TIMEOUT_MS / 1000}s (messages=$lastMessageCount) - aborting.")
+    //             downloadRunning = false
+    //             this.communication.tandemPumpCommunicationManager = null
+    //             currentRequest = null
+    //             setSemaphore()
+    //             endProgress()
+    //             return mutableListOf()
+    //         }
+    //     }
+    //
+    //     this.communication.tandemPumpCommunicationManager = null
+    //
+    //     setSemaphore()
+    //     endProgress()
+    //
+    //     var diffTime = System.currentTimeMillis() - startTime
+    //     diffTime /= 1000
+    //
+    //     aapsLogger.info(TAG, "${historyPrefix}Short Download finished in $diffTime seconds.")
+    //
+    //
+    //     return listOfReturnedItems
+    // }
 
 
     private fun resetProgress(itemsToRetrive: Int?) {
@@ -358,7 +358,8 @@ class HistoryRetriever(
             }
 
             // get last 1000 records
-            listOfRequests.addAll(prepareChunks(firstRec, message.lastSequenceNum))
+            listOfRequests.addAll(prepareChunks(startRange = firstRec, endRange = message.lastSequenceNum,
+                                                newHistory = true))
 
             // - on first read we get min, max (HistoryLogStatusRequest) and create HistorySummary and save it
             // - we start retreiving data: we will retrieve 5 x 200 = 1000 records per reading
@@ -367,11 +368,12 @@ class HistoryRetriever(
 
         } else {
 
-            if (silentDownload) {
-                prepareForShortHistoryReading(message)
-            } else {
-                prepareForFullHistoryReading(message)
-            }
+            // if (silentDownload) {
+            //     prepareForShortHistoryReading(message)
+            // } else {
+            //     prepareForFullHistoryReading(message)
+            // }
+            prepareForFullHistoryReading(message)
 
             historySummaryDto!!.lastRecord = message.lastSequenceNum
 
@@ -413,8 +415,9 @@ class HistoryRetriever(
         } else if (diff<RECORDS_RETRIEVAL_AMOUNT) {
             aapsLogger.debug(TAG, "${historyPrefix}Non-First read: Less than $RECORDS_RETRIEVAL_AMOUNT new records.")
             // less than 1000 new records
-            listOfRequests.addAll(prepareChunks(historySummaryDto!!.lastRecord+1,
-                                                message.lastSequenceNum))
+            listOfRequests.addAll(prepareChunks(startRange = historySummaryDto!!.lastRecord+1,
+                                                endRange = message.lastSequenceNum,
+                                                newHistory = true))
 
             val howMuchToGet = RECORDS_RETRIEVAL_AMOUNT - diff
 
@@ -424,10 +427,10 @@ class HistoryRetriever(
         } else {
             aapsLogger.debug(TAG, "${historyPrefix}Non-First read: We have more than $RECORDS_RETRIEVAL_AMOUNT new records.")
             listOfRequests.addAll(prepareChunks(message.lastSequenceNum-RECORDS_RETRIEVAL_AMOUNT,
-                                                message.lastSequenceNum))
+                                                message.lastSequenceNum, true))
 
             val remainingRange = HistoryRange(historySummaryDto!!.lastRecord+1,
-                                              message.lastSequenceNum-RECORDS_RETRIEVAL_AMOUNT)
+                                              message.lastSequenceNum-RECORDS_RETRIEVAL_AMOUNT, true)
 
             // set remaining into missedRanges
             historySummaryDto!!.missedRanges.add(remainingRange)
@@ -435,32 +438,34 @@ class HistoryRetriever(
     }
 
 
-    private fun prepareForShortHistoryReading(message: HistoryLogStatusResponse) {
-
-        aapsLogger.debug(TAG, "${historyPrefix}Non-First read - Short Reading")
-
-        val diff = message.lastSequenceNum - historySummaryDto!!.lastRecord
-
-        if (diff==0L) {
-            aapsLogger.debug(TAG, "${historyPrefix}Non-First Short read: No new records.")
-            // no new records
-        } else if (diff<SHORT_RECORDS_RETRIEVAL_AMOUNT) {
-            aapsLogger.debug(TAG, "${historyPrefix}Non-First Short read: Less than $SHORT_RECORDS_RETRIEVAL_AMOUNT new records.")
-            // less than 1000 new records
-            listOfRequests.addAll(prepareChunks(historySummaryDto!!.lastRecord+1,
-                                                message.lastSequenceNum))
-        } else {
-            aapsLogger.debug(TAG, "${historyPrefix}Non-First Short read: We have more than $SHORT_RECORDS_RETRIEVAL_AMOUNT new records.")
-            listOfRequests.addAll(prepareChunks(message.lastSequenceNum-SHORT_RECORDS_RETRIEVAL_AMOUNT,
-                                                message.lastSequenceNum))
-
-            val remainingRange = HistoryRange(historySummaryDto!!.lastRecord+1,
-                                              message.lastSequenceNum-SHORT_RECORDS_RETRIEVAL_AMOUNT)
-
-            // set remaining into missedRanges
-            historySummaryDto!!.missedRanges.add(remainingRange)
-        }
-    }
+    // private fun prepareForShortHistoryReading(message: HistoryLogStatusResponse) {
+    //
+    //     aapsLogger.debug(TAG, "${historyPrefix}Non-First read - Short Reading")
+    //
+    //     val diff = message.lastSequenceNum - historySummaryDto!!.lastRecord
+    //
+    //     if (diff==0L) {
+    //         aapsLogger.debug(TAG, "${historyPrefix}Non-First Short read: No new records.")
+    //         // no new records
+    //     } else if (diff<SHORT_RECORDS_RETRIEVAL_AMOUNT) {
+    //         aapsLogger.debug(TAG, "${historyPrefix}Non-First Short read: Less than $SHORT_RECORDS_RETRIEVAL_AMOUNT new records.")
+    //         // less than 1000 new records
+    //         listOfRequests.addAll(prepareChunks(startRange = historySummaryDto!!.lastRecord+1,
+    //                                             endRange = message.lastSequenceNum,
+    //                                             newHistory = true))
+    //     } else {
+    //         aapsLogger.debug(TAG, "${historyPrefix}Non-First Short read: We have more than $SHORT_RECORDS_RETRIEVAL_AMOUNT new records.")
+    //         listOfRequests.addAll(prepareChunks(startRange = message.lastSequenceNum-SHORT_RECORDS_RETRIEVAL_AMOUNT,
+    //                                             endRange = message.lastSequenceNum,
+    //                                             newHistory = true))
+    //
+    //         val remainingRange = HistoryRange(historySummaryDto!!.lastRecord+1,
+    //                                           message.lastSequenceNum-SHORT_RECORDS_RETRIEVAL_AMOUNT, newHistory = true)
+    //
+    //         // set remaining into missedRanges
+    //         historySummaryDto!!.missedRanges.add(remainingRange)
+    //     }
+    // }
 
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
@@ -598,17 +603,20 @@ class HistoryRetriever(
 
 
     private fun prepareChunksFromRange(historyRange: HistoryRange): MutableList<HistoryRequestInfo> {
-        return prepareChunks(historyRange.start, historyRange.end)
+        return prepareChunks(startRange = historyRange.start,
+                             endRange = historyRange.end,
+                             newHistory = false)
     }
 
 
-    private fun prepareChunks(startRange: Long, endRange: Long): MutableList<HistoryRequestInfo> {
+    private fun prepareChunks(startRange: Long, endRange: Long, newHistory: Boolean): MutableList<HistoryRequestInfo> {
         aapsLogger.debug(TAG, "${historyPrefix}prepareChunks: Start range: $startRange and End range : $endRange")
 
         var currentEnd = endRange
         val chunksList: MutableList<HistoryRequestInfo> = mutableListOf()
 
-        while (currentEnd > startRange) {
+        // >= : a range of one record (start == end) is one chunk too, or that record is never read
+        while (currentEnd >= startRange) {
             var currentStart = currentEnd - CHUNK_SIZE +1
 
             if (currentStart<startRange) {
@@ -616,7 +624,8 @@ class HistoryRetriever(
             }
 
             chunksList.add(HistoryRequestInfo(startSequence=currentStart,
-                                              endSequence = currentEnd))
+                                              endSequence = currentEnd,
+                                              newHistory = newHistory))
 
             currentEnd -= CHUNK_SIZE
         }
@@ -672,6 +681,7 @@ class HistoryRetriever(
         }
 
         addToDatabase(this.currentRequest!!)
+        addForPostProcessing(this.currentRequest!!)
         removeFromActiveItems(this.currentRequest!!)
         saveSummary()
 
@@ -679,6 +689,7 @@ class HistoryRetriever(
         this.progressCurrentChunk = 0
 
         if (haveWeReachedHistoryLimit()) {
+            postProcessHistory()
             this.downloadRunning = false
             this.historySummaryDto!!.modifiedStartRecord = currentRequest!!.startSequence //we change modifiedStartRecord
             this.historySummaryDto!!.activeProcessing.clear()
@@ -697,6 +708,7 @@ class HistoryRetriever(
             } else {
                 aapsLogger.debug(TAG, "${historyPrefix}No more chunks to get... Exiting")
                 this.downloadRunning = false
+                postProcessHistory()
             }
         }
 
@@ -709,6 +721,38 @@ class HistoryRetriever(
 
     }
 
+    var listOfRequestInfo: MutableList<HistoryRequestInfo> = mutableListOf()
+
+    private fun addForPostProcessing(historyRequestInfo: HistoryRequestInfo) {
+        aapsLogger.error(TAG, "addForPostProcessing() - [newHistory=${historyRequestInfo.newHistory}]")
+
+        if (historyRequestInfo.newHistory) {
+            aapsLogger.error(TAG, "addForPostProcessing() - chunk ADDED for postprocessing [${historyRequestInfo.startSequence}-${historyRequestInfo.endSequence}]")
+            listOfRequestInfo.add(historyRequestInfo)
+        } else {
+            aapsLogger.error(TAG, "addForPostProcessing() - chunk IGNORED for post processing")
+        }
+
+    }
+
+    private fun postProcessHistory() {
+        val historyLogs: MutableList<HistoryLog> = mutableListOf()
+
+        if (listOfRequestInfo.isEmpty()) {
+            aapsLogger.error(TAG, "postProcessHistory() - postprocessing SKIPPED - no new History found")
+        }
+
+        for (requestInfo in listOfRequestInfo) {
+            historyLogs.addAll(requestInfo.historyLogMap.values)
+        }
+
+        listOfRequestInfo.clear()
+
+        if (historyLogs.isNotEmpty()) {
+            aapsLogger.error(TAG, "postProcessHistory() - post processing HISTORY")
+            historyPostProcessor.postProcessHistory(historyLogs)
+        }
+    }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal fun addMissingItemsInChunk(currentRequest: HistoryRequestInfo) {
@@ -757,8 +801,6 @@ class HistoryRetriever(
         val listOfRecords: MutableList<HistoryLog> = mutableListOf()
 
         var historyLog: HistoryLog? = null
-
-        historyPostProcessor.postProcessHistory(historyRequestInfo.historyLogMap.values)
 
         for (entry in historyRequestInfo.historyLogMap.values) {
             if (historyLog==null) {

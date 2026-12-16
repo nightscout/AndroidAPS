@@ -99,6 +99,9 @@ fun SoundConfiguration(innerPadding: PaddingValues = PaddingValues(),
 
     LaunchedEffect(pumpGlobalsResponse) {
         pumpGlobalsResponse?.let { response ->
+
+            aapsLogger.error(LTag.PUMPCOMM, "Pump Globals Response: $response")
+
             val settings = response.toSoundSettings()
 
             if (settings == null) {
@@ -649,7 +652,8 @@ data class SoundSettings(
 
 fun PumpGlobalsResponse.toSoundSettings(): SoundSettings? {
     return SoundSettings(
-        general = buttonAnnun ?: return null,
+        // Mobi reports the General sound setting through bolusAnnun, not buttonAnnun
+        general = bolusAnnun ?: return null,
         quickBolus = quickBolusAnnun ?: return null,
         reminder = reminderAnnun ?: return null,
         alert = alertAnnun ?: return null,

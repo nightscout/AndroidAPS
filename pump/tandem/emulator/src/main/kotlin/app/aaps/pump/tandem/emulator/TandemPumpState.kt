@@ -65,6 +65,16 @@ class TandemPumpState : Serializable {
     var quickBolusIncrementUnits = 500
     var quickBolusIncrementCarbs = 2_000
 
+    /**
+     * The pump's sounds, as pumpX2's `AnnunciationEnum` ids (0 audio high, 1 audio medium, 2 audio low, 3 vibrate).
+     * UNVERIFIED: a new pump at audio high for each.
+     */
+    var soundGeneral = 0
+    var soundQuickBolus = 0
+    var soundReminder = 0
+    var soundAlert = 0
+    var soundAlarm = 0
+
     /** Active alerts and alarms, by their pumpX2 ids. */
     val alerts = LinkedHashSet<Int>()
     val alarms = LinkedHashSet<Int>()

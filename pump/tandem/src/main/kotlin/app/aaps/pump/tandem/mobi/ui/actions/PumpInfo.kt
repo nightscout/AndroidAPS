@@ -33,7 +33,8 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpVersionRespon
 fun PumpInfo(innerPadding: PaddingValues = PaddingValues(),
              tandemPumpStatus: TandemPumpStatus? = null,
              resourceHelper: ResourceHelper,
-             navigateToDebugCommands: () -> Unit = {}
+             navigateToDebugCommands: () -> Unit = {},
+             showDebugCommands: Boolean = false
              ) {
 
     val pumpInfo = LocalTandemDataStore.current.pumpVersionResponse.value
@@ -100,7 +101,8 @@ fun PumpInfo(innerPadding: PaddingValues = PaddingValues(),
                 PumpInfoEmptyRow()
             }
 
-            item {
+            // Engineering mode only: the screen sends requests straight to the pump, past AAPS.
+            if (showDebugCommands) item {
                 PumpInfoRow(label= resourceHelper.gs(R.string.debug_commands_title),
                             value="",
                             modifier = Modifier.combinedClickable(

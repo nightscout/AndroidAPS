@@ -146,8 +146,13 @@ class ScreenDriver(private val device: UiDevice) {
     fun waitForOverview(timeout: Long = INIT_TIMEOUT) {
         val end = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < end) {
-            // Back, guarded by the find, see modalSheetIsUp
-            runCatching { if (device.modalSheetIsUp()) device.pressBack() }
+            // Back, not a scrim tap: the tap goes to the scrim node centre, which is ON the sheet once it is
+            // tall enough (see AbstractDanaEmulatorUiTest). The find guards it, so Back needs a sheet to be up.
+            // On a small screen (320 x 640, as on CI) a tall sheet covers the whole screen and has no "Close sheet"
+            // node; its "Drag handle" shows that it is up.
+            runCatching {
+                if (device.findObject(byDesc("Close sheet")) != null || device.findObject(byDesc("Drag handle")) != null) device.pressBack()
+            }
             if (device.findObject(byDesc("Open navigation")) != null) return
             device.waitForIdle(IDLE_MS)
         }

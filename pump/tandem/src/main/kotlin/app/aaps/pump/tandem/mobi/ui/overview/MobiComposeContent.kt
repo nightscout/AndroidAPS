@@ -1,5 +1,6 @@
 package app.aaps.pump.tandem.mobi.ui.overview
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -97,6 +98,36 @@ class MobiComposeContent(
         var currentScreen by remember { mutableStateOf(MobiScreen.OVERVIEW) }
 
         var currentWizardStep by remember { mutableIntStateOf(1) }
+
+        // The system Back (button or gesture) goes where the toolbar arrow goes. The arrows handle only a tap on them;
+        // without this, the system Back on a pump sub-screen sent the whole app to the background.
+        BackHandler(enabled = currentScreen != MobiScreen.OVERVIEW) {
+            currentScreen = when (currentScreen) {
+                MobiScreen.ACTIONS -> {
+                    tandemUiController.disposeTandemUiCommunication(TandemUiController.AdditionalConfigurationScreens.Actions)
+                    MobiScreen.OVERVIEW
+                }
+
+                MobiScreen.DATA -> {
+                    tandemUiController.disposeTandemUiCommunication(TandemUiController.AdditionalConfigurationScreens.Data)
+                    MobiScreen.OVERVIEW
+                }
+
+                MobiScreen.DATA_NOTIFICATIONS, MobiScreen.DATA_EVENTS, MobiScreen.DATA_HISTORY -> MobiScreen.DATA
+
+                MobiScreen.ACTIONS_CARTRIDGE_ACTIONS, MobiScreen.ACTIONS_PUMP_INFO,
+                MobiScreen.ACTIONS_SITE_REMINDER, MobiScreen.ACTIONS_SOUND_CONFIGURATION -> MobiScreen.ACTIONS
+
+                MobiScreen.ACTIONS_DEBUG_COMMANDS -> MobiScreen.ACTIONS_PUMP_INFO
+
+                // These have their own BackHandler (cancel or confirm), which comes first; this is only a fallback.
+                MobiScreen.ACTIONS_CHANGE_CARTRIDGE, MobiScreen.ACTIONS_FILL_TUBING,
+                MobiScreen.ACTIONS_FILL_CANNULA -> MobiScreen.ACTIONS_CARTRIDGE_ACTIONS
+
+                MobiScreen.PAIR_WIZARD -> MobiScreen.OVERVIEW
+                MobiScreen.OVERVIEW -> MobiScreen.OVERVIEW
+            }
+        }
 
 
         val overviewNavIcon: @Composable () -> Unit = {
@@ -379,10 +410,11 @@ class MobiComposeContent(
                     navigateToDebugCommands = {
                         currentScreen = MobiScreen.ACTIONS_DEBUG_COMMANDS
                     },
+                    showDebugCommands = tandemUiController.config.isEngineeringMode(),
                 )
             }
 
-            MobiScreen.ACTIONS_DEBUG_COMMANDS -> {
+            MobiScreen.ACTIONS_DEBUG_COMMANDS -> if (tandemUiController.config.isEngineeringMode()) {
                 DebugCommands(
                     sendPumpCommands = { messages -> tandemUiController.sendPumpCommands(messages) },
                     resourceHelper = resourceHelper,

@@ -1,5 +1,7 @@
 package app.aaps.pump.tandem.emulator
 
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateStatusResponse
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateStatusRequest
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import com.google.common.truth.Truth.assertThat
@@ -8,6 +10,7 @@ import com.jwoglom.pumpx2.pump.messages.helpers.Dates
 import com.jwoglom.pumpx2.pump.messages.request.control.BolusPermissionRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.CancelBolusRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.InitiateBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SuspendPumpingRequest
@@ -16,15 +19,18 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LastBolusStatusV2Request
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.PumpGlobalsRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.BolusPermissionResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.CancelBolusResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.InitiateBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBolusStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LastBolusStatusV2Response
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLogStreamResponse
@@ -67,6 +73,27 @@ class TandemPumpEmulatorTest {
         // Captured, temp basal and no CGM: cargo={0,-1,-56,-56,-56,2,-56,0,0}
         assertThat(emulator.handle(HomeScreenMirrorRequest()).messages.single().cargo)
             .isEqualTo(byteArrayOf(0, -1, -56, -56, -56, 2, -56, 0, 0))
+    }
+
+    @Test
+    fun `the temp rate status has the id of the start, in the layout a real Mobi sent`() {
+        // Captured 2026-12-15 on a real Mobi, while a 125 % TBR of 30 min ran; SetTempRateResponse gave id 13404 too.
+        val captured = TempRateStatusResponse(byteArrayOf(1, 92, 52, 125, -27, -23, -89, 35, -109, -53, 7, 0, 8, 7, 0, 0))
+        assertThat(captured.active).isTrue()
+        assertThat(captured.tempRateId).isEqualTo(13404)
+        assertThat(captured.percentage).isEqualTo(125)
+        assertThat(captured.duration).isEqualTo(1800)
+
+        val set = ask<SetTempRateResponse>(SetTempRateRequest(30, 125))
+        val status = ask<TempRateStatusResponse>(TempRateStatusRequest())
+        assertThat(status.active).isTrue()
+        assertThat(status.tempRateId).isEqualTo(set.tempRateId)
+        assertThat(status.percentage).isEqualTo(125)
+        assertThat(status.duration).isEqualTo(1800)
+        assertThat(status.startTimeRaw).isEqualTo(ask<TempRateResponse>(TempRateRequest()).startTimeRaw)
+
+        emulator.handle(StopTempRateRequest())
+        assertThat(ask<TempRateStatusResponse>(TempRateStatusRequest()).active).isFalse()
     }
 
     @Test
@@ -154,6 +181,21 @@ class TandemPumpEmulatorTest {
     }
 
     @Test
+    fun `a sound change keeps the sounds it does not name, and the pump reports it`() {
+        val vibrate = PumpGlobalsResponse.AnnunciationEnum.VIBRATE.id()
+        val low = PumpGlobalsResponse.AnnunciationEnum.AUDIO_LOW.id()
+        // Every sound is given, only the general one is named in the bitmask.
+        val change = SetPumpSoundsRequest(low, vibrate, low, low, low, 0, 0, SetPumpSoundsRequest.ChangeBitmask.GENERAL.id())
+        assertThat(ask<SetPumpSoundsResponse>(change).status).isEqualTo(0)
+
+        val globals = ask<PumpGlobalsResponse>(PumpGlobalsRequest())
+        // A Mobi reports its General sound in the bolus field.
+        assertThat(globals.bolusAnnun).isEqualTo(PumpGlobalsResponse.AnnunciationEnum.VIBRATE)
+        assertThat(globals.quickBolusAnnun).isEqualTo(PumpGlobalsResponse.AnnunciationEnum.AUDIO_HIGH)
+        assertThat(globals.alarmAnnun).isEqualTo(PumpGlobalsResponse.AnnunciationEnum.AUDIO_HIGH)
+    }
+
+    @Test
     fun `a stopped pump refuses the bolus permission as in pumpX2`() {
         emulator.handle(SuspendPumpingRequest())
         val permission = ask<BolusPermissionResponse>(BolusPermissionRequest())
@@ -194,6 +236,34 @@ class TandemPumpEmulatorTest {
         emulator.loseCommand(EmulatedCommand.TEMP_BASAL_START)
         assertThat(emulator.handle(SetTempRateRequest(30, 150)).messages).isEmpty()
         assertThat(emulator.snapshot(linkUp = true).tempBasal).isNull()
+    }
+
+    @Test
+    fun `answers to one request are lost for a while, others are not`() {
+        emulator.loseAnswersTo(LastBolusStatusV2Request::class.java, 60_000)
+
+        assertThat(emulator.handle(LastBolusStatusV2Request()).messages).isEmpty()
+        assertThat(emulator.handle(LastBolusStatusV2Request()).messages).isEmpty()
+        assertThat(emulator.handle(CurrentBolusStatusRequest()).messages).isNotEmpty()
+
+        emulator.loseAnswersTo(LastBolusStatusV2Request::class.java, 0)
+        assertThat(emulator.handle(LastBolusStatusV2Request()).messages).isNotEmpty()
+    }
+
+    @Test
+    fun `a late last bolus shows the bolus before it until its time`() {
+        val first = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        ask<InitiateBolusResponse>(InitiateBolusRequest(5000, first, 8, 0, 5000, 0, 0, 0))
+        ask<CancelBolusResponse>(CancelBolusRequest(first))
+
+        emulator.reportNextLastBolusLate(60_000)
+        val second = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        ask<InitiateBolusResponse>(InitiateBolusRequest(5000, second, 8, 0, 5000, 0, 0, 0))
+        ask<CancelBolusResponse>(CancelBolusRequest(second))
+
+        assertThat(ask<LastBolusStatusV2Response>(LastBolusStatusV2Request()).bolusId).isEqualTo(first)
+        // The history has the bolus at once.
+        assertThat(readHistory().filterIsInstance<BolusCompletedHistoryLog>().map { it.bolusId }).containsExactly(first, second)
     }
 
     @Test

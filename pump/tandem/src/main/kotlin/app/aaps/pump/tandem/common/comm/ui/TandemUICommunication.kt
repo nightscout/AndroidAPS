@@ -41,6 +41,7 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LoadStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.PumpGlobalsRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpAlertSnoozeResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HomeScreenMirrorResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.InsulinStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LoadStatusResponse
@@ -327,7 +328,7 @@ class TandemUICommunication(
                 }
             }
             is ResumePumpingResponse    -> {
-                aapsLogger.error(TAG, "ResumePumpingResponse received with status=${message.isStatusOK}")
+                aapsLogger.info(TAG, "ResumePumpingResponse received with status=${message.isStatusOK}")
                 dataStore.resumePumpingResult.postValue(ResumePumpingResult(message.isStatusOK, message.status))
                 if (message.isStatusOK) {
                     //dataStore.basalStatus.value = BasalStatus.ON
@@ -338,7 +339,7 @@ class TandemUICommunication(
                 }
             }
             is SuspendPumpingResponse   -> {
-                aapsLogger.error(TAG, "SuspendPumpingResponse received with status=${message.isStatusOK}")
+                aapsLogger.info(TAG, "SuspendPumpingResponse received with status=${message.isStatusOK}")
                 if (message.isStatusOK) {
                     dataStore.pumpRunningState.value = PumpRunningState.Suspended
                     pumpStatus.pumpRunningState = PumpRunningState.Suspended
@@ -346,7 +347,16 @@ class TandemUICommunication(
                     unsuccessfulAlert(message.messageName())
                 }
             }
-            is StatusMessage            -> {
+
+            is StopTempRateResponse -> {
+                if (message.isStatusOK) {
+                    dataStore.stopTempRateResponse.value = message
+                } else {
+                    unsuccessfulAlert(message.messageName())
+                }
+            }
+
+            is StatusMessage        -> {
                 aapsLogger.error(TAG, "Received StatusMessage which is not yet supported: ${message.javaClass.name}, success=${message.isStatusOK}")
                 if (!message.isStatusOK) unsuccessfulAlert(message.messageName())
             }
