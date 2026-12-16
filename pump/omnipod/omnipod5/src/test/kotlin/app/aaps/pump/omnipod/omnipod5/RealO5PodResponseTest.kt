@@ -1,9 +1,15 @@
 package app.aaps.pump.omnipod.omnipod5
 
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ResponseUtil
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.NakErrorType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
+import app.aaps.pump.omnipod.common.bledriver.pod.response.NakResponse
+import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlertsResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import com.google.common.truth.Truth.assertThat
@@ -17,7 +23,8 @@ import org.junit.jupiter.api.Test
  * Bluetooth link on `BleCentral`:
  *
  * - **Pod A:** firmware 9.0.4, Bluetooth firmware 4.0.2, in its last hours before it was deactivated.
- * - **Pod B:** firmware 7.5.1, Bluetooth firmware 2.0.3, during its activation.
+ * - **Pod B:** firmware 7.5.1, Bluetooth firmware 2.0.3, during its activation. The answers of its last day, with an
+ *   alert, a NAK and a fault, were taken from the phone log on 2026-12-16.
  *
  * Each string is the body of one answer: what the driver gives to `ResponseUtil.parseResponse`.
  *
@@ -26,7 +33,8 @@ import org.junit.jupiter.api.Test
  * reason the id at the end of the two activation answers is set to zero. The whole answers, with their pod ids, were
  * checked once on 2026-12-13 with this same test: each of the 20 answers had the CRC that `MessageUtil.createCrc`
  * gives over the bytes before it, as the driver checks it, and the sequence numbers went up by two from answer to
- * answer (7, 9, 11, 13, 15, 1, 3, ...), because a pod answers with the number of the command plus one.
+ * answer (7, 9, 11, 13, 15, 1, 3, ...), because a pod answers with the number of the command plus one. The answers of
+ * 2026-12-16 were not checked that way: the driver took each of them, and it checks the CRC before it parses.
  */
 class RealO5PodResponseTest {
 
@@ -170,6 +178,92 @@ class RealO5PodResponseTest {
         status("1d0800eac0000015abff").shows(DeliveryStatus.SUSPENDED, PodStatus.RUNNING_ABOVE_MIN_VOLUME, totalPulses = 469, lastProgrammingSequence = 8, minutes = 1386)
         // The answer to the deactivation.
         status("1d0f00ead0000015abff").shows(DeliveryStatus.SUSPENDED, PodStatus.DEACTIVATED, totalPulses = 469, lastProgrammingSequence = 10, minutes = 1386)
+    }
+
+    // ---- Pod B, firmware 7.5.1: its last day, 2026-12-16 -----------------------------------------------------------
+
+    @Test
+    fun `a status answer with an alert that rings`() {
+        // The first status read after the expiry reminder of the user went off. The pod is below 50 U, so it reports
+        // its reservoir.
+        val response = status("1d2901c440000440d7ab")
+
+        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
+        assertThat(response.podStatus).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
+        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(904)
+        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(8)
+        assertThat(response.bolusPulsesRemaining.toInt()).isEqualTo(0)
+        assertThat(response.activeAlerts).containsExactly(AlertType.USER_SET_EXPIRATION)
+        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4149)
+        assertThat(response.reservoirPulsesRemaining.toInt()).isEqualTo(939)
+    }
+
+    @Test
+    fun `the status page with the time each alert went off`() {
+        // The answer to a status read for page 1, which the driver sends when a status answer has an alert. Only the
+        // reminder has a time: 4139 minutes, which is 3 hours before the pod is 72 hours old, as the user had set it.
+        val response = ResponseUtil.parseResponse(bytes("0213010000000000000000102b0000000000000000")) as PodInfoTriggeredAlertsResponse
+
+        assertThat(response.messageLength.toInt()).isEqualTo(19)
+        assertThat(response.alertActivations[AlertType.USER_SET_EXPIRATION]?.toInt()).isEqualTo(4139)
+        assertThat(response.alertActivations.filterKeys { it != AlertType.USER_SET_EXPIRATION }.values.map { it.toInt() }.toSet()).containsExactly(0)
+    }
+
+    @Test
+    fun `a NAK to a status read for a page the pod does not have`() {
+        // The driver never asks for this page. A test build sent a status read for page 0xff to see a NAK of a real
+        // pod. The pod went on as before.
+        val response = ResponseUtil.parseResponse(bytes("0603070009")) as NakResponse
+
+        assertThat(response.messageLength.toInt()).isEqualTo(3)
+        assertThat(response.nakErrorType).isEqualTo(NakErrorType.ILLEGAL_PARAM)
+        assertThat(response.alarmType).isEqualTo(AlarmType.NONE)
+        assertThat(response.podStatus).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
+        assertThat(response.securityNakSyncCount.toInt()).isEqualTo(0)
+    }
+
+    @Test
+    fun `a temp basal sent while another one runs is a fault, not a NAK`() {
+        // The driver cancels a running temp basal before it sends a new one. A test build left the cancel out: the pod
+        // did not refuse the command, it stopped for good with fault 0x31. The last status answer before it:
+        val before = status("1d2901dc780004440b7b")
+        assertThat(before.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
+        assertThat(before.totalPulsesDelivered.toInt()).isEqualTo(952)
+        assertThat(before.minutesSinceActivation.toInt()).isEqualTo(4354)
+
+        // The answer to the second temp basal, 10 minutes later.
+        val fault = ResponseUtil.parseResponse(bytes("0216020d0000000903ba31110c0379110c0800090000fc8a")) as AlarmStatusResponse
+
+        assertThat(fault.messageLength.toInt()).isEqualTo(22)
+        assertThat(fault.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(fault.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
+        assertThat(fault.alarmType).isEqualTo(AlarmType.ALARM_ILLEGAL_PUMP_STATE)
+        assertThat(fault.alarmTime.toInt()).isEqualTo(4364)
+        assertThat(fault.minutesSinceActivation.toInt()).isEqualTo(4364)
+        assertThat(fault.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(9)
+        assertThat(fault.totalPulsesDelivered.toInt()).isEqualTo(954)
+        assertThat(fault.bolusPulsesRemaining.toInt()).isEqualTo(0)
+        assertThat(fault.reservoirPulsesRemaining.toInt()).isEqualTo(889)
+        assertThat(fault.activeAlerts).containsExactly(AlertType.USER_SET_EXPIRATION)
+        assertThat(fault.occlusionAlarm).isFalse()
+        assertThat(fault.podStatusWhenAlarmOccurred).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
+        // The reference the alarm screen showed for this fault.
+        assertThat(fault.pdmRef).isEqualTo("19-00972-04744-049")
+    }
+
+    @Test
+    fun `the deactivation of a faulted pod`() {
+        // A pod that runs answers a deactivation with a status answer, see the test of pod A. A pod with a fault
+        // answers with its alarm status, and that answer says the pod is deactivated.
+        val response = ResponseUtil.parseResponse(bytes("0216020f0000000103ba31110c037911190800090000fc8a")) as AlarmStatusResponse
+
+        assertThat(response.podStatus).isEqualTo(PodStatus.DEACTIVATED)
+        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
+        assertThat(response.alarmType).isEqualTo(AlarmType.ALARM_ILLEGAL_PUMP_STATE)
+        assertThat(response.alarmTime.toInt()).isEqualTo(4364)
+        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4377)
+        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(1)
+        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(954)
     }
 
     private companion object {
