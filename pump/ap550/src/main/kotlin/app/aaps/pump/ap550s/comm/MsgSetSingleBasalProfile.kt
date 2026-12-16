@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.pump.ap550s.events.EventBumpProfileSetOk
 import app.aaps.pump.ap550s.events.EventCurrentBasalChange
 import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
+import kotlin.math.roundToInt
 
 class MsgSetSingleBasalProfile(
     deps: Ap550MessageDeps,
@@ -18,7 +19,7 @@ class MsgSetSingleBasalProfile(
     init {
         setCommand(0x3302)
         for (i in 0..23) {
-            addParamInt((values[i] * 100).toInt())
+            addParamInt((values[i] * 100).roundToInt())
         }
         aapsLogger.debug(LTag.PUMPCOMM, "New message")
     }

@@ -1,6 +1,7 @@
 package app.aaps.pump.ap550s.comm
 
 import app.aaps.core.interfaces.logging.LTag
+import kotlin.math.roundToInt
 
 class MsgSetTempBasalAbsoluteStart(
     deps: Ap550MessageDeps,
@@ -13,7 +14,7 @@ class MsgSetTempBasalAbsoluteStart(
 
         if (durationInHours < 1) durationInHours = 1
         if (durationInHours > 24) durationInHours = 24
-        val absoluteRateInt = (absoluteRate * 1000).toInt()
+        val absoluteRateInt = (absoluteRate * 1000).roundToInt()
         addParamInt(absoluteRateInt)
         addParamByte((durationInHours and 255).toByte())
         addParamByte(0.toByte())   // 字节对齐，无意义

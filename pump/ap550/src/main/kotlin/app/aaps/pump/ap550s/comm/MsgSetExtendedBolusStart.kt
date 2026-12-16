@@ -3,6 +3,7 @@ package app.aaps.pump.ap550s.comm
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.pump.ap550s.R
+import kotlin.math.roundToInt
 
 class MsgSetExtendedBolusStart(
     deps: Ap550MessageDeps,
@@ -17,11 +18,15 @@ class MsgSetExtendedBolusStart(
         // HARDCODED LIMITS
         if (halfhours < 1) halfhours = 1
         if (halfhours > 16) halfhours = 16
-        addParamInt((amount * 100).toInt())
-        constraintChecker.applyBolusConstraints(ConstraintObject(amount, aapsLogger)).value()
+        // Amount already constrained in IU (queue) and at the cU boundary. Apply the final bolus limits
+        // here before sending, then round: a cut gave less, e.g. 1.15 * 100 = 114.99999999999999
+        // would otherwise be sent as 1.14 U.
+        amount = constraintChecker.applyBolusConstraints(ConstraintObject(amount, aapsLogger)).value()
+        val hundredths = (amount * 100).roundToInt()
+        addParamInt(hundredths)
         addParamByte(halfhours)
         addParamByte(0)  // 字节对齐，无意义
-        aapsLogger.debug(LTag.PUMPBTCOMM, "Set extended bolus start: " + (amount * 100).toInt() / 100.0 + "U halfhours: " + halfhours.toInt())
+        aapsLogger.debug(LTag.PUMPBTCOMM, "Set extended bolus start: " + hundredths / 100.0 + "U halfhours: " + halfhours.toInt())
     }
 
     override fun handleMessage(bytes: ByteArray) {
