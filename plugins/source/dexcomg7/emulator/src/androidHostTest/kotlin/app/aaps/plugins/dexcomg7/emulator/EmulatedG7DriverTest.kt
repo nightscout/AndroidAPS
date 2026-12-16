@@ -66,6 +66,9 @@ class EmulatedG7DriverTest {
         assertThat(seen.readings.map { it.mgdl }.all { it in 70.0..170.0 }).isTrue()
         assertThat(System.currentTimeMillis() - seen.readings.maxOf { it.timestampMs }).isLessThan(60_000)
         assertThat(driver.savedSharedKey()).hasLength(16)
+        // Asked before the backfill: the sensor closes the link soon after the backfill and does not answer 0x52 after
+        // it. Field log of 2026-12-16: a 15-day sensor was shown as a 10-day one.
+        assertThat(driver.sensorStore()!!.loadSensorInfo()!!.sessionLengthSeconds).isEqualTo(G7SensorKind.RUNNING.sessionSeconds.toLong())
 
         assertThat(driver.offerCalibration(glucoseMgdl = 130, bloodAtMs = System.currentTimeMillis())).isTrue()
         // On a slow computer the link ends before the calibration is sent, or before its answer is read. The next link
@@ -86,6 +89,45 @@ class EmulatedG7DriverTest {
         assertThat(restarted.resumeStoredSession()).isTrue()
         platform.sensors.all.first { it.address == sensor.address }.readNow()
         await("a reading after the restart", seenAfter) { seenAfter.readings.isNotEmpty() }
+    }
+
+    /** The 0x52 request comes before the backfill, so a sensor that does not answer it must not cost the backfill. */
+    @Test
+    fun `a sensor that does not answer 0x52 still gives its history`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.RUNNING)
+        sensor.ignoresSensorInfo = true
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        await("the history", seen) { seen.readings.size > 30 }
+        assertThat(driver.sensorStore()!!.loadSensorInfo()).isNull()
+    }
+
+    /** During the warm-up there is no backfill and the link stays open: that is the time to ask. */
+    @Test
+    fun `a new 15-day sensor says how long it lasts while it warms up`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.NEW)
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        await("the session length", seen) { driver.sensorStore()?.loadSensorInfo() != null }
+        val info = driver.sensorStore()!!.loadSensorInfo()!!
+        assertThat(info.sessionLengthSeconds).isEqualTo(G7SensorKind.NEW.sessionSeconds.toLong())
+        assertThat(info.warmupSeconds).isEqualTo(G7SensorKind.NEW.warmupSeconds)
+        assertThat(seen.readings).isEmpty()
+    }
+
+    /** A sensor that does not answer 0x52 and still warms up after 45 minutes can only be a 15-day sensor. */
+    @Test
+    fun `a sensor that does not answer 0x52 and warms up for long is kept as a 15-day sensor`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.NEW)
+        sensor.ignoresSensorInfo = true
+        sensor.ageOfLastReadingMs = 49.minutes.inWholeMilliseconds
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        await("the session length", seen) { driver.sensorStore()?.loadSensorInfo() != null }
+        assertThat(driver.sensorStore()!!.loadSensorInfo()!!.sessionLengthSeconds).isEqualTo(G7SensorKind.NEW.sessionSeconds.toLong())
     }
 
     @Test

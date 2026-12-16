@@ -38,6 +38,25 @@ data class G7ExtendedVersionRx(
         private const val MIN_WARMUP_SECONDS = 10 * 60
         private const val MAX_WARMUP_SECONDS = 3 * 3600
 
+        /** What a G7 15-day sensor says about itself (the 15-day answer above). */
+        val FIFTEEN_DAY = G7ExtendedVersionRx(sessionLengthSeconds = 1_339_200L, warmupSeconds = 3_720)
+
+        /**
+         * A 10-day sensor warms up for about 27 minutes, a 15-day sensor for about 62. A sensor that still warms up
+         * after this time is a 15-day sensor.
+         */
+        const val LONG_WARMUP_SECONDS = 45 * 60
+
+        /**
+         * [FIFTEEN_DAY] when a reading shows a warm-up longer than [LONG_WARMUP_SECONDS], else null. For a sensor
+         * that did not answer 0x52. Only an EGV2 reading (0x4e) gives the age of the session; in 0x4f the same field
+         * is the transmitter clock (see [G7SensorStart.fromEgv]).
+         */
+        fun fromWarmup(opcode: Int, calibration: G7CalibrationState, sessionAgeSeconds: Int?): G7ExtendedVersionRx? =
+            FIFTEEN_DAY.takeIf {
+                opcode == G7GlucoseParser.OPCODE_EGV2 && calibration.warmingUp() && (sessionAgeSeconds ?: 0) >= LONG_WARMUP_SECONDS
+            }
+
         /** The request is the opcode alone. */
         fun request(): ByteArray = byteArrayOf(OPCODE)
 

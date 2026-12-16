@@ -11,14 +11,17 @@ import kotlin.time.Duration.Companion.minutes
  * The pairing code of a sensor is [codeBase] plus its number. The name it advertises ends with that code, so nobody has to
  * remember it: `DX021001` has the code 1001, `DX022002` has the code 2002.
  *
+ * The warm-up and the session (grace period included) are what a real sensor of that length says about itself, see
+ * [G7SensorMessages.sensorInfo].
+ *
  * @param letter the kind in the serial number
  * @param ageAtPairing how long the sensor has been on the body when a phone pairs with it for the first time
  */
-enum class G7SensorKind(val letter: Char, val codeBase: Int, val ageAtPairing: Duration) {
+enum class G7SensorKind(val letter: Char, val codeBase: Int, val ageAtPairing: Duration, val warmupSeconds: Int, val sessionSeconds: Int) {
 
-    /** Just applied: it warms up first, as long as a real one (27 minutes). */
-    NEW(letter = 'N', codeBase = 1000, ageAtPairing = 1.minutes),
+    /** A G7 15-day sensor, just applied: it warms up first, as long as a real one (62 minutes). */
+    NEW(letter = 'N', codeBase = 1000, ageAtPairing = 1.minutes, warmupSeconds = 3_720, sessionSeconds = 1_339_200),
 
-    /** On the body for three days: it has readings at once, and three hours of them to fill a gap. */
-    RUNNING(letter = 'R', codeBase = 2000, ageAtPairing = 3.days),
+    /** A 10-day sensor, on the body for three days: it has readings at once, and three hours of them to fill a gap. */
+    RUNNING(letter = 'R', codeBase = 2000, ageAtPairing = 3.days, warmupSeconds = 1_620, sessionSeconds = 907_200),
 }

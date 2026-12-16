@@ -82,6 +82,11 @@ class G7EmulatedSensor internal constructor(
         get() = lock.withLock { field }
         set(value) = lock.withLock { field = value }
 
+    /** True makes the sensor give no answer to 0x52, so the driver keeps a default. UNVERIFIED: no real sensor seen to do it. */
+    internal var ignoresSensorInfo: Boolean = false
+        get() = lock.withLock { field }
+        set(value) = lock.withLock { field = value }
+
     /** The state the sensor reports in place of its own, with no value. Null when nothing is wrong with it. */
     internal var problem: G7CalibrationState? = null
         get() = lock.withLock { field }
@@ -104,7 +109,7 @@ class G7EmulatedSensor internal constructor(
         private set
 
     /** Every reading the sensor gives out, oldest first. */
-    internal val readings: List<Reading> get() = lock.withLock { history(fromAgeSeconds = 0, toAgeSeconds = SESSION_SECONDS) }
+    internal val readings: List<Reading> get() = lock.withLock { history(fromAgeSeconds = 0, toAgeSeconds = kind.sessionSeconds) }
 
     /** The readings from now on have this value, or the sensor's own again for null. */
     internal fun setGlucose(mgdl: Int?) = lock.withLock { change { it.copy(glucose = mgdl?.let { value -> SavedG7Glucose(value, clock.nowMs()) }) } }
@@ -219,13 +224,13 @@ class G7EmulatedSensor internal constructor(
 
     internal val phase: Phase
         get() = when (ageSeconds()) {
-            in 0 until WARMUP_SECONDS  -> Phase.WARMING
-            in 0 until SESSION_SECONDS -> Phase.RUNNING
+            in 0 until kind.warmupSeconds  -> Phase.WARMING
+            in 0 until kind.sessionSeconds -> Phase.RUNNING
             else                       -> Phase.EXPIRED
         }
 
     /** The session ended so long ago that the user has taken the sensor off. */
-    internal val removed: Boolean get() = saved.insertedAtMs > 0L && ageSeconds() > SESSION_SECONDS + REMOVED_AFTER_SECONDS
+    internal val removed: Boolean get() = saved.insertedAtMs > 0L && ageSeconds() > kind.sessionSeconds + REMOVED_AFTER_SECONDS
 
     /** The newest reading, also one of the warm-up, which the sensor does not give out. */
     internal fun lastReading(): Reading? = lastReadingMs()?.let { readingAt(it, sequence = readingTimes().size) }
@@ -234,7 +239,7 @@ class G7EmulatedSensor internal constructor(
     internal fun history(fromAgeSeconds: Int, toAgeSeconds: Int): List<Reading> =
         readingTimes().mapIndexedNotNull { index, time ->
             val age = ageSeconds(time)
-            if (age in fromAgeSeconds..toAgeSeconds && age in WARMUP_SECONDS until SESSION_SECONDS) readingAt(time, index + 1) else null
+            if (age in fromAgeSeconds..toAgeSeconds && age in kind.warmupSeconds until kind.sessionSeconds) readingAt(time, index + 1) else null
         }
 
     /** The scan asks for this many times a second, so it does not build the list of [readingTimes]. */
@@ -294,10 +299,6 @@ class G7EmulatedSensor internal constructor(
     }
 
     internal companion object {
-
-        /** What a 10-day sensor says about itself, see [G7SensorMessages.SENSOR_INFO]: 27 minutes and 10.5 days. */
-        const val WARMUP_SECONDS = 1_620
-        const val SESSION_SECONDS = 907_200
 
         /** Made up, 14 digits as a real one. */
         private const val PRODUCT_NUMBER = "00386270000000"
