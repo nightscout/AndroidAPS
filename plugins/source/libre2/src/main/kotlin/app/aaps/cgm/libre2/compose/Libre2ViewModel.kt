@@ -6,6 +6,7 @@ import app.aaps.cgm.libre2.ports.Libre2Tag
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.cgm.libre2.Libre2Consent
 import app.aaps.cgm.libre2.Libre2Manager
 import app.aaps.cgm.libre2.Libre2Readings
 import app.aaps.cgm.libre2.Libre2ScanOutcome
@@ -159,21 +160,21 @@ class Libre2ViewModel(
                 if (tag != null) {
                     manager.clearPendingTag()
                     // The system gave the tag when the phone touched the sensor: only read it, ask before any write.
-                    onTag(tag, consent = false)
+                    onTag(tag, consent = null)
                 }
             }
         }
     }
 
-    fun onTag(tag: Tag, consent: Boolean) = onTag(AndroidLibre2Tag(tag), consent)
+    fun onTag(tag: Tag, consent: Libre2Consent?) = onTag(AndroidLibre2Tag(tag), consent)
 
     /**
-     * Reads the sensor in [tag]: a real one from Android, or an emulated one. [consent] is true only after the user
-     * agreed to start or pair this sensor (see [Libre2Manager.scan]).
+     * Reads the sensor in [tag]: a real one from Android, or an emulated one. [consent] is set only after the user
+     * agreed to start or pair a sensor, and it is good only for that sensor (see [Libre2Manager.scan]).
      */
-    fun onTag(tag: Libre2Tag, consent: Boolean) {
-        if (_scanning.value) return
-        _scanning.value = true
+    fun onTag(tag: Libre2Tag, consent: Libre2Consent?) {
+        // One scan at a time. The check and the set are one step, so two tags that come at the same time do not both scan.
+        if (!_scanning.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
                 val outcome = manager.scan(tag, consent)

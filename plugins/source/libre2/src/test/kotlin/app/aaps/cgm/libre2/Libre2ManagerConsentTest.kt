@@ -77,7 +77,15 @@ class Libre2ManagerConsentTest {
         )
     }
 
-    private fun scan(consent: Boolean, tag: ByteArray = emulator.tagId()) = runBlocking { manager.scan(EmulatedLibre2Tag(tag), consent) }
+    private fun scan(consent: Libre2Consent?, tag: ByteArray = emulator.tagId()) = runBlocking { manager.scan(EmulatedLibre2Tag(tag), consent) }
+
+    /** As the user does: a scan, the question, a yes, and a second scan with that yes. */
+    private fun scanAndAgree(): Libre2ScanOutcome = when (val first = scan(consent = null)) {
+        is Libre2ScanOutcome.NeedsConsent -> scan(first.consent)
+        else                              -> first
+    }
+
+    private fun yesToAll(tag: ByteArray = emulator.tagId()) = Libre2Consent.forTag(tag, activate = true, pair = true)
 
     @AfterEach
     fun stop() {
@@ -89,7 +97,7 @@ class Libre2ManagerConsentTest {
         emulator.newSensor()
         manager.setActive(true)
 
-        val outcome = scan(consent = false) as Libre2ScanOutcome.NeedsConsent
+        val outcome = scan(consent = null) as Libre2ScanOutcome.NeedsConsent
 
         assertThat(outcome.activate).isTrue()
         assertThat(outcome.pair).isTrue()
@@ -104,7 +112,7 @@ class Libre2ManagerConsentTest {
         emulator.newSensor()
         manager.setActive(true)
 
-        val outcome = scan(consent = true)
+        val outcome = scanAndAgree()
 
         assertThat(outcome).isInstanceOf(Libre2ScanOutcome.Success::class.java)
         outcome as Libre2ScanOutcome.Success
@@ -119,7 +127,7 @@ class Libre2ManagerConsentTest {
     fun aRunningSensorIsNotPairedWithoutConsent() {
         manager.setActive(true)
 
-        val outcome = scan(consent = false) as Libre2ScanOutcome.NeedsConsent
+        val outcome = scan(consent = null) as Libre2ScanOutcome.NeedsConsent
 
         assertThat(outcome.activate).isFalse()
         assertThat(outcome.pair).isTrue()
@@ -131,11 +139,11 @@ class Libre2ManagerConsentTest {
     @Test
     fun aSensorThisPhoneIsPairedWithIsReadWithoutConsentAndNotPairedAgain() {
         manager.setActive(true)
-        assertThat(scan(consent = true)).isInstanceOf(Libre2ScanOutcome.Success::class.java)
+        assertThat(scanAndAgree()).isInstanceOf(Libre2ScanOutcome.Success::class.java)
         assertThat(emulator.control.state().pairings).isEqualTo(1)
 
         // The link is not up (the stub never connects), but the pairing is this phone's: only read the sensor.
-        val outcome = scan(consent = false)
+        val outcome = scan(consent = null)
 
         assertThat(outcome).isInstanceOf(Libre2ScanOutcome.Success::class.java)
         assertThat((outcome as Libre2ScanOutcome.Success).streaming).isFalse()
@@ -145,15 +153,19 @@ class Libre2ManagerConsentTest {
     @Test
     fun aSensorWhosePairingWasLostIsNotPairedAgainWithoutConsent() {
         manager.setActive(true)
-        scan(consent = true)
+        scanAndAgree()
         // Another phone or app took the sensor: the link reports the lost pairing.
         val sensor = manager.sensors.value.single()
         manager.onPairingLost(links.last(), sensor)
         runBlocking { withTimeout(5_000) { while (manager.sensors.value.single().streamingEnabled) delay(10) } }
 
-        val outcome = scan(consent = false)
+        val outcome = scan(consent = null)
 
-        assertThat(outcome).isEqualTo(Libre2ScanOutcome.NeedsConsent(sensor.serial, activate = false, pair = true))
+        assertThat(outcome).isInstanceOf(Libre2ScanOutcome.NeedsConsent::class.java)
+        outcome as Libre2ScanOutcome.NeedsConsent
+        assertThat(outcome.serial).isEqualTo(sensor.serial)
+        assertThat(outcome.activate).isFalse()
+        assertThat(outcome.pair).isTrue()
         assertThat(emulator.control.state().pairings).isEqualTo(1)
     }
 
@@ -161,7 +173,7 @@ class Libre2ManagerConsentTest {
     fun noScanWhileLibre2IsNotTheBgSource() {
         emulator.newSensor()
 
-        assertThat(scan(consent = true)).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_ACTIVE))
+        assertThat(scan(yesToAll())).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_ACTIVE))
         assertThat(emulator.control.state().insertedAtMs).isEqualTo(0L)
         assertThat(emulator.control.state().pairings).isEqualTo(0)
     }
@@ -170,7 +182,7 @@ class Libre2ManagerConsentTest {
     fun anotherTagIsNotALibre() {
         manager.setActive(true)
 
-        assertThat(scan(consent = true, tag = ByteArray(8))).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_LIBRE))
+        assertThat(scan(yesToAll(ByteArray(8)), tag = ByteArray(8))).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_LIBRE))
         assertThat(emulator.control.state().pairings).isEqualTo(0)
     }
 
@@ -183,5 +195,35 @@ class Libre2ManagerConsentTest {
         manager.setActive(true)
         assertThat(manager.offerTag(tag)).isTrue()
         assertThat(manager.pendingTag.value).isEqualTo(tag)
+    }
+
+    @Test
+    fun aYesForOneSensorDoesNotStartOrPairAnother() {
+        emulator.newSensor()
+        manager.setActive(true)
+        val asked = scan(consent = null) as Libre2ScanOutcome.NeedsConsent
+
+        // The user says yes, but then holds the phone to another new sensor.
+        emulator.newSensor()
+        val outcome = scan(asked.consent)
+
+        assertThat(outcome).isInstanceOf(Libre2ScanOutcome.NeedsConsent::class.java)
+        assertThat((outcome as Libre2ScanOutcome.NeedsConsent).serial).isNotEqualTo(asked.serial)
+        assertThat(emulator.control.state().insertedAtMs).isEqualTo(0L)
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
+        assertThat(manager.sensors.value).isEmpty()
+    }
+
+    @Test
+    fun aYesToPairDoesNotStartANewSensor() {
+        emulator.newSensor()
+        manager.setActive(true)
+
+        val outcome = scan(Libre2Consent.forTag(emulator.tagId(), activate = false, pair = true))
+
+        assertThat(outcome).isInstanceOf(Libre2ScanOutcome.NeedsConsent::class.java)
+        assertThat((outcome as Libre2ScanOutcome.NeedsConsent).activate).isTrue()
+        assertThat(emulator.control.state().insertedAtMs).isEqualTo(0L)
+        assertThat(emulator.control.state().pairings).isEqualTo(0)
     }
 }

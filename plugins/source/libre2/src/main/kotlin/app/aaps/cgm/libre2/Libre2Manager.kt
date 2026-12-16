@@ -66,10 +66,27 @@ sealed class Libre2ScanOutcome {
     /**
      * Nothing was written to the sensor and nothing was stored. To [activate] a new sensor, or to [pair] it with this
      * phone, the user must agree first: pairing ends the Bluetooth link of any other phone or app to this sensor.
+     * When the user agrees, the next scan gets [consent].
      */
-    data class NeedsConsent(val serial: String, val activate: Boolean, val pair: Boolean) : Libre2ScanOutcome()
+    data class NeedsConsent(val serial: String, val activate: Boolean, val pair: Boolean, private val tagId: String) : Libre2ScanOutcome() {
+
+        val consent: Libre2Consent get() = Libre2Consent(tagId, activate, pair)
+    }
 
     data class Failure(val reason: Libre2ScanFailure) : Libre2ScanOutcome()
+}
+
+/**
+ * The user's yes to a [Libre2ScanOutcome.NeedsConsent]. It is good only for the sensor with this tag id, and only
+ * for what the user was asked: a yes to pair a sensor does not allow to activate it.
+ */
+data class Libre2Consent(val tagId: String, val activate: Boolean, val pair: Boolean) {
+
+    companion object {
+
+        /** The consent for the sensor whose tag id is [id]. */
+        fun forTag(id: ByteArray, activate: Boolean, pair: Boolean) = Libre2Consent(id.toHex(), activate, pair)
+    }
 }
 
 enum class Libre2ScanFailure {
@@ -389,9 +406,9 @@ class Libre2Manager(
      *
      * Without [consent] nothing is written to the sensor: a new sensor is not activated and no sensor is paired. Then
      * the result is [Libre2ScanOutcome.NeedsConsent] when one of these is needed. A scan of a sensor that this phone
-     * streams from already needs no consent.
+     * streams from already needs no consent. A [consent] for another sensor counts as no consent.
      */
-    suspend fun scan(tag: Libre2Tag, consent: Boolean): Libre2ScanOutcome = withContext(Dispatchers.IO) {
+    suspend fun scan(tag: Libre2Tag, consent: Libre2Consent?): Libre2ScanOutcome = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!active) {
                 Libre2Log.i("$NFC: scan refused, Libre 2 is not the BG source")
@@ -416,21 +433,27 @@ class Libre2Manager(
         }
     }
 
-    private suspend fun scanSensor(tag: Libre2Tag, consent: Boolean): Libre2ScanOutcome {
+    private suspend fun scanSensor(tag: Libre2Tag, givenConsent: Libre2Consent?): Libre2ScanOutcome {
         val now = dateUtil.now()
+        val tagId = tag.id.toHex()
+        val consent = givenConsent?.takeIf { it.tagId == tagId }
+        if (givenConsent != null && consent == null) Libre2Log.i("$NFC: the consent was for another sensor, nothing is written")
         val known = _sensors.value.find { it.sameSensor(tag.id) }
         // A sensor that is not streaming may have lost its pairing (for example another phone scanned it), so pair again.
         val notStreaming = known != null && _statuses.value[known.serial]?.connection != Libre2ConnectionState.STREAMING
         val wantsPairing = known == null || !known.streamingEnabled || notStreaming
-        Libre2Log.i("$NFC: scan start known=${known != null} [${maskSerial(known?.serial)}] wantsPairing=$wantsPairing consent=$consent")
-        val scan = reader.scan(tag, enableStreaming = wantsPairing && consent, allowActivation = consent, nowMillis = now)
+        Libre2Log.i(
+            "$NFC: scan start known=${known != null} [${maskSerial(known?.serial)}] wantsPairing=$wantsPairing " +
+                "consentActivate=${consent?.activate == true} consentPair=${consent?.pair == true}"
+        )
+        val scan = reader.scan(tag, enableStreaming = wantsPairing && consent?.pair == true, allowActivation = consent?.activate == true, nowMillis = now)
         // Without consent a sensor that this phone is paired with is only read, also when its link is down just now.
         // A lost pairing clears the address (see onPairingLost), so then the user is asked.
         val ownPairing = known?.streamingEnabled == true
         val pair = wantsPairing && !ownPairing && (scan.needsActivation || scan.sensorState in 1..3)
-        if (!consent && (scan.needsActivation || pair)) {
+        if ((scan.needsActivation && consent?.activate != true) || (pair && consent?.pair != true)) {
             Libre2Log.i("$NFC: [${maskSerial(scan.serial)}] nothing written, consent needed activate=${scan.needsActivation} pair=$pair")
-            return Libre2ScanOutcome.NeedsConsent(scan.serial, activate = scan.needsActivation, pair = pair)
+            return Libre2ScanOutcome.NeedsConsent(scan.serial, activate = scan.needsActivation, pair = pair, tagId = tagId)
         }
         Libre2Log.i(
             "$SESSION: [${maskSerial(scan.serial)}] sensor info gen=${scan.generation} state=${scan.sensorState} " +
@@ -732,3 +755,5 @@ class Libre2Manager(
  */
 internal fun libre2Attention(sensors: List<Libre2Sensor>): CgmAttention? =
     if (sensors.any { it.streamingEnabled && it.sensorState in 1..3 }) null else CgmAttention.NOT_PAIRED
+
+private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

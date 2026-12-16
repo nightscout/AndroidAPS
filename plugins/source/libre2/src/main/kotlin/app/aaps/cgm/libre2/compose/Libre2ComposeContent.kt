@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.cgm.libre2.Libre2Consent
 import app.aaps.cgm.libre2.Libre2ScanFailure
 import app.aaps.cgm.libre2.Libre2ScanOutcome
 import app.aaps.cgm.libre2.R
@@ -76,8 +77,8 @@ class Libre2ComposeContent(
         var logReloads by remember { mutableIntStateOf(0) }
         var logLines by remember { mutableStateOf(emptyList<String>()) }
         var showScan by remember { mutableStateOf(false) }
-        // True for the scan after the user agreed to start or pair the sensor. Only that scan writes to the sensor.
-        var consentScan by remember { mutableStateOf(false) }
+        // Set for the scan after the user agreed to start or pair a sensor. Only that scan writes, and only to that sensor.
+        var consent by remember { mutableStateOf<Libre2Consent?>(null) }
         var removeSerial by remember { mutableStateOf<String?>(null) }
         var result by remember { mutableStateOf<Libre2ScanOutcome?>(null) }
 
@@ -124,7 +125,7 @@ class Libre2ComposeContent(
                 when (event) {
                     is Libre2Event.ScanDone -> {
                         showScan = false
-                        consentScan = false
+                        consent = null
                         result = event.outcome
                     }
                 }
@@ -163,10 +164,10 @@ class Libre2ComposeContent(
 
         if (showScan) NfcScanDialog(
             scanning = scanning,
-            onTag = { viewModel.onTag(it, consentScan) },
+            onTag = { viewModel.onTag(it, consent) },
             onDismiss = {
                 showScan = false
-                consentScan = false
+                consent = null
             }
         )
 
@@ -197,7 +198,7 @@ class Libre2ComposeContent(
                 message = stringResource(if (outcome.activate) R.string.libre2_consent_activate else R.string.libre2_consent_pair, outcome.serial),
                 onConfirm = {
                     result = null
-                    consentScan = true
+                    consent = outcome.consent
                     showScan = true
                 },
                 onDismiss = { result = null }

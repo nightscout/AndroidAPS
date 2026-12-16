@@ -1,6 +1,7 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.cgm.libre2.Libre2Consent
 import app.aaps.cgm.libre2.alerts.Libre2AlertKind
 import app.aaps.cgm.libre2.compose.Libre2ViewModel
 import app.aaps.cgm.libre2.di.Libre2Accessors
@@ -190,7 +191,8 @@ private class Libre2UnderTest : CgmUnderTest {
      */
     private fun scan(scenario: CgmScenario) =
         scenario.withViewModel(Libre2ViewModel::class.java) { screen ->
-            scenario.onMain { screen.onTag(EmulatedLibre2Tag(emulator().tagId()), consent = true) }
+            val id = emulator().tagId()
+            scenario.onMain { screen.onTag(EmulatedLibre2Tag(id), Libre2Consent.forTag(id, activate = true, pair = true)) }
             scenario.awaitTrue("the scan has ended", SCAN_TIMEOUT) { !screen.scanning.value }
         }
 
