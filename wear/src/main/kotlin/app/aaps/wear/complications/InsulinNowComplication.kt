@@ -27,7 +27,6 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
 import app.aaps.wear.complications.circle.arrow
-import app.aaps.wear.complications.cwf.CwfFaceComplication
 import app.aaps.wear.interaction.actions.formatDurationMinutes
 import app.aaps.wear.interaction.utils.Constants
 import java.time.Instant
@@ -46,10 +45,10 @@ import app.aaps.wear.data.ComplicationData as ComplicationStore
  *
  * Two types:
  * - SMALL_IMAGE: the line drawn as a centred picture ([InsulinNowRenderer]), with the SMB in the insulin colour as
- *   on the phone. The overview face shows it awake and in ambient mode; `GlucoseCircleUpdater` asks for a new one
- *   each minute while awake, so the time left of a stopped loop goes on, and when the mode changes. In ambient
- *   mode the whole line is drawn dimmer. The SMB goes with the next loop run, as a new status draws the picture
- *   again also in ambient mode.
+ *   on the phone. The overview face shows it awake and in ambient mode, and dims it itself there: the picture is
+ *   the same in both, so it dims and lights up together with IOB and COB. `GlucoseCircleUpdater` asks for a new
+ *   one each minute while awake, so the time left of a stopped loop goes on, and when the watch wakes. The SMB
+ *   goes with the next loop run, as a new status draws the picture again also in ambient mode.
  * - SHORT_TEXT: the line as text, for other faces. Its title is the same line without the SMB.
  */
 class InsulinNowComplication : ModernBaseComplicationProviderService() {
@@ -59,10 +58,6 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
         /** The IOB colour of the phone's dark theme (`GeneralColors.iobPrediction`), as the insulin-now chip */
         @ColorInt private const val IOB_COLOR = 0xFF64B5F6.toInt()
         @ColorInt private const val TEXT_COLOR = 0xFFE6E6E6.toInt()
-
-        /** Ambient mode: everything dimmer, the screen is on all the time */
-        @ColorInt private const val AMBIENT_ICON_COLOR = 0xFF7F9FB8.toInt()
-        @ColorInt private const val AMBIENT_TEXT_COLOR = 0xFFA6A6A6.toInt()
 
         /** The icon is faint when the loop changes nothing, as on the phone */
         private const val QUIET_ALPHA = 140
@@ -110,12 +105,11 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
 
     /** The line as a centred picture, with the SMB in its own colour. */
     private fun pictureData(status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData? {
-        val ambient = CwfFaceComplication.isAmbient(this)
         val stopped = stoppedMode(status.loopMode)
         val (line, description) = when {
-            stopped != null                  -> stoppedLine(stopped, status, ambient)
+            stopped != null                  -> stoppedLine(stopped, status)
             status.insulinRateText.isEmpty() -> return null
-            else                             -> runningLine(status, ambient)
+            else                             -> runningLine(status)
         }
         val bitmap = InsulinNowRenderer.render(resources.displayMetrics.widthPixels, line)
         return picture(bitmap, PlainComplicationText.Builder(text = description).build(), complicationPendingIntent)
@@ -126,24 +120,24 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
      * and the BG circle say which mode it is, and the name with the time did not go into the line ("Pump
      * disconnected 120 min"). The description has both.
      */
-    private fun stoppedLine(stopped: ModeAppearance, status: EventData.Status, ambient: Boolean): Pair<InsulinNowLine, String> {
+    private fun stoppedLine(stopped: ModeAppearance, status: EventData.Status): Pair<InsulinNowLine, String> {
         val name = getString(stopped.fullLabelRes)
         val timeLeft = minutesLeft(status)?.let { formatDurationMinutes(this, it) }
-        val color = if (ambient) AMBIENT_TEXT_COLOR else stopped.colorArgb
+        val color = stopped.colorArgb
         val line = InsulinNowLine(drawable(stopped.iconRes), color, 255, timeLeft ?: name, color, "", 0)
         return line to (timeLeft?.let { getString(R.string.insulin_now_mode_duration_left, name, it) } ?: name)
     }
 
     /** What the loop does with insulin, and what a screen reader says for it */
-    private fun runningLine(status: EventData.Status, ambient: Boolean): Pair<InsulinNowLine, String> {
+    private fun runningLine(status: EventData.Status): Pair<InsulinNowLine, String> {
         val line = InsulinNowLine(
             icon = drawable(status.insulinDirection.icon()),
-            iconColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR,
+            iconColor = IOB_COLOR,
             iconAlpha = if (status.insulinDirection == InsulinDirection.NONE) QUIET_ALPHA else 255,
             mainText = status.insulinRateText,
-            mainColor = if (ambient) AMBIENT_TEXT_COLOR else TEXT_COLOR,
+            mainColor = TEXT_COLOR,
             extraText = if (status.insulinSmbText.isEmpty()) "" else getString(R.string.insulin_now_smb, status.insulinSmbText),
-            extraColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR
+            extraColor = IOB_COLOR
         )
         return line to getString(status.insulinDirection.description(), fullLine(status))
     }

@@ -105,8 +105,7 @@ COB_SPLIT = split(f"{DIGIT_W} * {LENGTH}")
 IOB_UNIT = '%s<Parameter expression="[COMPLICATION.TITLE]" />'
 COB_UNIT = "g"
 
-# In ambient mode IOB and COB stay, but dimmer: the screen is on all the time. The insulin-now picture is dimmed by
-# the wear app, which draws it in other colours then.
+# In ambient mode IOB, COB and insulin now stay, but dimmer: the screen is on all the time
 AMBIENT_ALPHA = 165
 
 # What the always-on screen shows besides the time and the BG circle: two on/off switches in the watch face editor,
@@ -150,8 +149,8 @@ def value_with_unit(unit, split):
                 </PartText>'''
 
 
-def aod_choice(config, name, x, y, w, h, inner, on_alpha=AMBIENT_ALPHA):
-    """[inner] as it is while awake, and in ambient mode as the wearer chose: dimmer ([on_alpha]) or hidden.
+def aod_choice(config, name, x, y, w, h, inner):
+    """[inner] as it is while awake, and in ambient mode as the wearer chose: dimmer ([AMBIENT_ALPHA]) or hidden.
     Watch Face Format has no expression for a choice, so the parts are there twice, once in each option. The group
     is at [x], [y]; the options inside it at 0, 0, as a group's place counts from its parent."""
     def option(value, alpha):
@@ -164,7 +163,7 @@ def aod_choice(config, name, x, y, w, h, inner, on_alpha=AMBIENT_ALPHA):
     # In a group: a complication may hold a group, but not a choice itself
     return f'''                <Group name="{name}" x="{x}" y="{y}" width="{w}" height="{h}">
                 <BooleanConfiguration id="{config[0]}">
-                {option("TRUE", on_alpha)}
+                {option("TRUE", AMBIENT_ALPHA)}
                 {option("FALSE", 0)}
                 </BooleanConfiguration>
                 </Group>'''
@@ -455,8 +454,9 @@ def face():
 
         <!-- Insulin now, or why the loop gives none: the line of the overview's insulin-now chip, as a centred
              picture the wear app draws, with the SMB in the insulin colour; Watch Face Format cannot centre an icon
-             with a text, nor give a text two colours. In ambient mode the wear app draws it dimmer. One picture for
-             both: a face has 8 slots at most. -->
+             with a text, nor give a text two colours. In ambient mode the face dims it, as IOB and COB: a picture
+             that the wear app drew again in dimmer colours came a moment after the other parts had dimmed. One
+             picture for both modes: a face has 8 slots at most. -->
         <ComplicationSlot
             name="InsulinNow"
             slotId="4"
@@ -473,7 +473,7 @@ def face():
             <Complication type="SMALL_IMAGE">
 {aod_choice(AOD_INSULIN_NOW, "InsulinNow", 0, 0, NOW_W, NOW_H, f'''                <PartImage x="0" y="0" width="{NOW_W}" height="{NOW_H}">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
-                </PartImage>''', on_alpha=255)}
+                </PartImage>''')}
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>

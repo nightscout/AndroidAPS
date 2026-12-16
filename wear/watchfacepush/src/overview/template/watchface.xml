@@ -352,8 +352,9 @@
 
         <!-- Insulin now, or why the loop gives none: the line of the overview's insulin-now chip, as a centred
              picture the wear app draws, with the SMB in the insulin colour; Watch Face Format cannot centre an icon
-             with a text, nor give a text two colours. In ambient mode the wear app draws it dimmer. One picture for
-             both: a face has 8 slots at most. -->
+             with a text, nor give a text two colours. In ambient mode the face dims it, as IOB and COB: a picture
+             that the wear app drew again in dimmer colours came a moment after the other parts had dimmed. One
+             picture for both modes: a face has 8 slots at most. -->
         <ComplicationSlot
             name="InsulinNow"
             slotId="4"
@@ -372,7 +373,7 @@
                 <BooleanConfiguration id="aodInsulinNow">
                 <BooleanOption id="TRUE">
                     <Group name="InsulinNowTrue" x="0" y="0" width="290" height="36">
-                        <Variant mode="AMBIENT" target="alpha" value="255" />
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
                 <PartImage x="0" y="0" width="290" height="36">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>

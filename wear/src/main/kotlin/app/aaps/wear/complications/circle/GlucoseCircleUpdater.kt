@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
  * stopped loop goes on by the minute too.
  *
  * Also asks for new pictures when the watch wakes, and for new ambient text on every mode change,
- * because the tap action of that text depends on the mode.
+ * because the tap action of that text depends on the mode. The pictures are not asked for when the
+ * watch dims: the face hides the circle and dims the insulin now line itself, at once.
  *
  * Does nothing unless a face asked for the picture in the last ten minutes.
  */
@@ -84,9 +85,13 @@ class GlucoseCircleUpdater(
             aapsLogger.debug(LTag.WEAR, "GlucoseCircleUpdater: ambient=$dozing")
             // Not when the watch dims: the picture is hidden then, and on a Galaxy Watch a new picture
             // that arrived just after dimming stayed visible in ambient mode.
-            if (!dozing) circle.requestUpdateAll()
+            if (!dozing) {
+                circle.requestUpdateAll()
+                // The same picture in both modes, the face dims it: a new one only at wake, for the time left of
+                // a stopped loop, which did not go on while the watch slept
+                insulinNow.requestUpdateAll()
+            }
             ambient.requestUpdateAll()
-            insulinNow.requestUpdateAll()
             // The current wait was computed before the mode changed
             startTicks()
         }
