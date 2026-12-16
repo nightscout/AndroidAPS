@@ -38,8 +38,8 @@ internal fun WearMainContentPreview() {
 internal fun WearMainContentComplicationsFacePreview() {
     MaterialTheme {
         WearMainContent(
-            // The complications face chosen while the watch still holds the custom one: the chosen
-            // row carries the "Installing…" note, and its picture shows under the choice
+            // The complications face chosen while the watch still holds the custom one: its card is
+            // centred and outlined and carries the "Installing…" note; the zip card is hidden
             uiState = WearUiState(
                 connectedDevice = "Galaxy Watch 8 (c3d4)",
                 isDeviceConnected = true,
