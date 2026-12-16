@@ -191,8 +191,14 @@ class WearViewModel(
         }
     }
 
+    /**
+     * Sends everything to the watch again, and a ping, which the watch always answers with its Watch Face Push
+     * status. Without the ping the face choice could stay hidden: after the wear app started, its first status can
+     * be lost before its message service runs, and later it reports only a status that changed, so it stays silent.
+     */
     fun resendData() {
         rxBus.send(EventData.ActionResendData("WearScreen"))
+        rxBus.send(EventMobileToWear(EventData.ActionPing(dateUtil.now())))
     }
 
     fun openSettingsOnWear() {

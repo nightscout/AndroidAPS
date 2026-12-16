@@ -35,6 +35,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -223,12 +224,13 @@ internal class WearViewModelTest {
     }
 
     @Test
-    fun `resendData sends ActionResendData event`() {
+    fun `resendData sends ActionResendData and a ping, which the watch answers with its face status`() {
+        whenever(dateUtil.now()).thenReturn(12345L)
         sut.resendData()
         val captor = argumentCaptor<Event>()
-        verify(rxBus).send(captor.capture())
-        val event = captor.firstValue as EventData.ActionResendData
-        assertThat(event.from).isEqualTo("WearScreen")
+        verify(rxBus, times(2)).send(captor.capture())
+        assertThat((captor.firstValue as EventData.ActionResendData).from).isEqualTo("WearScreen")
+        assertThat((captor.secondValue as EventMobileToWear).payload).isInstanceOf(EventData.ActionPing::class.java)
     }
 
     @Test
