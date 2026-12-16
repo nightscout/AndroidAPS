@@ -7,6 +7,7 @@ import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.wear.R
+import app.aaps.wear.data.ComplicationData as ComplicationStore
 
 /**
  * COB for the Overview watchface, as the phone's overview shows it: the text is only the COB number,
@@ -21,7 +22,7 @@ class OverviewCobComplication : ModernBaseComplicationProviderService() {
 
     override fun buildComplicationData(
         type: ComplicationType,
-        data: app.aaps.wear.data.ComplicationData,
+        data: ComplicationStore,
         complicationPendingIntent: PendingIntent
     ): ComplicationData? {
         val cob = data.statusData.cob

@@ -454,7 +454,7 @@
                 android:value="true" />
         </service>
 
-        <!-- The glucose circle face's picture. Only that face uses it. -->
+        <!-- The BG circle of the overview face, as a picture. -->
         <service
             android:name=".complications.circle.GlucoseCircleComplication"
             android:exported="true"

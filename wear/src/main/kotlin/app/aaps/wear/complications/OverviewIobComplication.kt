@@ -7,6 +7,7 @@ import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.wear.R
+import app.aaps.wear.data.ComplicationData as ComplicationStore
 
 /**
  * IOB for the Overview watchface: the number in the text and the unit in the title.
@@ -21,7 +22,7 @@ class OverviewIobComplication : ModernBaseComplicationProviderService() {
 
     override fun buildComplicationData(
         type: ComplicationType,
-        data: app.aaps.wear.data.ComplicationData,
+        data: ComplicationStore,
         complicationPendingIntent: PendingIntent
     ): ComplicationData? {
         val iob = data.statusData.iobSum

@@ -65,18 +65,6 @@ class GlucoseCircleTest {
     }
 
     @Test
-    fun `high, low and in range get the phone's colours`() {
-        assertThat(GlucoseCircleComplication.circleColor(1L)).isEqualTo(GlucoseCircleComplication.HIGH_COLOR)
-        assertThat(GlucoseCircleComplication.circleColor(-1L)).isEqualTo(GlucoseCircleComplication.LOW_COLOR)
-        assertThat(GlucoseCircleComplication.circleColor(0L)).isEqualTo(GlucoseCircleComplication.IN_RANGE_COLOR)
-    }
-
-    @Test
-    fun `an unknown level is drawn as in range`() {
-        assertThat(GlucoseCircleComplication.circleColor(7L)).isEqualTo(GlucoseCircleComplication.IN_RANGE_COLOR)
-    }
-
-    @Test
     fun `a running loop gets the arrow with its head, a stopped one the pause sign`() {
         assertThat(LoopStatusData.LoopMode.CLOSED.arrow()?.stopped).isFalse()
         assertThat(LoopStatusData.LoopMode.OPEN.arrow()?.stopped).isFalse()

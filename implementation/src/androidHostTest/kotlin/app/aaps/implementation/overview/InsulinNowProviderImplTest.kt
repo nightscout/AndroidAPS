@@ -21,8 +21,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * The one source of insulin now and the SMB state, which the overview and the watch both show. Moved out of the
- * overview's view model; the SMB state tests came with it.
+ * The one source of insulin now and the SMB state, which the overview and the watch both show.
  */
 class InsulinNowProviderImplTest {
 

@@ -2,6 +2,7 @@ package app.aaps.wear.complications.circle
 
 import android.app.PendingIntent
 import android.graphics.drawable.Icon
+import androidx.compose.ui.graphics.toArgb
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.PlainComplicationText
@@ -14,8 +15,10 @@ import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
 import app.aaps.wear.complications.ComplicationAction
 import app.aaps.wear.complications.ModernBaseComplicationProviderService
+import app.aaps.wear.complications.OverviewFace
 import app.aaps.wear.complications.RunningModeComplication
 import app.aaps.wear.data.ComplicationData as ComplicationStore
+import app.aaps.wear.interaction.activities.bgColor
 import app.aaps.wear.interaction.utils.Constants
 
 /**
@@ -26,19 +29,9 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
 
     companion object {
 
-        /** Width of the circle slot as a share of the face, see `tools/overview/gen_watchface_xml.py` */
-        private const val SLOT_FRACTION = 260f / 450f
-
-        /** The phone's BG colours in the dark theme (`GeneralColors.bgInRange`, `bgHigh`, `bgLow`), so the circle looks the same */
-        internal const val IN_RANGE_COLOR = 0xFF00FF00.toInt()
-        internal const val HIGH_COLOR = 0xFFFFFF00.toInt()
-        internal const val LOW_COLOR = 0xFFFF0000.toInt()
-
-        internal fun circleColor(sgvLevel: Long): Int = when (sgvLevel) {
-            1L   -> HIGH_COLOR
-            -1L  -> LOW_COLOR
-            else -> IN_RANGE_COLOR
-        }
+        /** Width of the circle slot on the face, see `tools/overview/gen_watchface_xml.py` */
+        internal const val SLOT_WIDTH = 260f
+        private const val SLOT_FRACTION = SLOT_WIDTH / OverviewFace.WIDTH
 
         /** When a face last asked for the picture, 0 if never. Used by [GlucoseCircleUpdater]. */
         @Volatile var lastRequestMs = 0L
@@ -101,7 +94,8 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         val age = System.currentTimeMillis() - bg.timeStamp
         return GlucoseCircleInput(
             bgText = bg.sgvString,
-            bgColor = circleColor(bg.sgvLevel),
+            // The wear app's BG colours are the phone's in the dark theme, so the circle looks the same
+            bgColor = bgColor(bg.sgvLevel).toArgb(),
             strikeThrough = hasBg && age > Constants.STALE_MS,
             trendArrow = bg.trendArrow(),
             hasBg = hasBg,

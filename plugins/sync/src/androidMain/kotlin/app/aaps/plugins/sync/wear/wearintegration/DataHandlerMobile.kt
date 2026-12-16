@@ -1713,7 +1713,6 @@ class DataHandlerMobile(
                 insulinDirection = insulinNow.direction,
                 insulinRateText = insulinNow.rateText,
                 insulinSmbText = insulinNow.smbText,
-                reservoirAboveRange = reservoirAboveRange,
                 reservoirRangeMax = reservoirRangeMax
             )
         )

@@ -1,6 +1,7 @@
 package app.aaps.wear.complications
 
 import android.app.PendingIntent
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import androidx.annotation.ColorInt
@@ -25,8 +26,10 @@ import app.aaps.core.interfaces.overview.InsulinDirection
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
+import app.aaps.wear.complications.circle.arrow
 import app.aaps.wear.complications.cwf.CwfFaceComplication
 import app.aaps.wear.interaction.actions.formatDurationMinutes
+import app.aaps.wear.interaction.utils.Constants
 import java.time.Instant
 import app.aaps.wear.data.ComplicationData as ComplicationStore
 
@@ -90,8 +93,8 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
     }
 
     /** The mode's name and, for one that ends, the time left, counted down by the watch. */
-    private fun stoppedData(stopped: StoppedMode, status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData {
-        val name = getString(stopped.label)
+    private fun stoppedData(stopped: ModeAppearance, status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData {
+        val name = getString(stopped.fullLabelRes)
         val end = status.modeEndTime
         val text =
             if (end == null) PlainComplicationText.Builder(text = name).build()
@@ -100,55 +103,62 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
                 .build()
         return ShortTextComplicationData.Builder(text = text, contentDescription = PlainComplicationText.Builder(text = name).build())
             .setTitle(text)
-            .setMonochromaticImage(MonochromaticImage.Builder(image = Icon.createWithResource(this, stopped.icon)).build())
+            .setMonochromaticImage(MonochromaticImage.Builder(image = Icon.createWithResource(this, stopped.iconRes)).build())
             .setTapAction(complicationPendingIntent)
             .build()
     }
 
     /** The line as a centred picture, with the SMB in its own colour. */
     private fun pictureData(status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData? {
-        val stopped = stoppedMode(status.loopMode)
         val ambient = CwfFaceComplication.isAmbient(this)
-        val line = when {
-            stopped != null                   -> {
-                // With a time left, only the time: the icon and the BG circle say which mode it is, and the name
-                // with the time did not go into the line ("Pump disconnected 120 min")
-                val text = minutesLeft(status)?.let { formatDurationMinutes(this, it) } ?: getString(stopped.label)
-                val color = if (ambient) AMBIENT_TEXT_COLOR else stopped.color
-                InsulinNowLine(drawable(stopped.icon), color, 255, text, color, "", 0)
-            }
-
+        val stopped = stoppedMode(status.loopMode)
+        val (line, description) = when {
+            stopped != null                  -> stoppedLine(stopped, status, ambient)
             status.insulinRateText.isEmpty() -> return null
-            else                              -> InsulinNowLine(
-                icon = drawable(status.insulinDirection.icon()),
-                iconColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR,
-                iconAlpha = if (status.insulinDirection == InsulinDirection.NONE) QUIET_ALPHA else 255,
-                mainText = status.insulinRateText,
-                mainColor = if (ambient) AMBIENT_TEXT_COLOR else TEXT_COLOR,
-                extraText = if (status.insulinSmbText.isEmpty()) "" else getString(R.string.insulin_now_smb, status.insulinSmbText),
-                extraColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR
-            )
+            else                             -> runningLine(status, ambient)
         }
-        val description = when {
-            stopped == null -> getString(status.insulinDirection.description(), fullLine(status))
-            else            -> getString(stopped.label).let { name ->
-                minutesLeft(status)?.let { getString(R.string.insulin_now_mode_minutes_left, name, it) } ?: name
-            }
-        }
-        return SmallImageComplicationData.Builder(
-            smallImage = SmallImage.Builder(
-                image = Icon.createWithBitmap(InsulinNowRenderer.render(resources.displayMetrics.widthPixels, line)),
-                type = SmallImageType.PHOTO
-            ).build(),
-            contentDescription = PlainComplicationText.Builder(text = description).build()
+        val bitmap = InsulinNowRenderer.render(resources.displayMetrics.widthPixels, line)
+        return picture(bitmap, PlainComplicationText.Builder(text = description).build(), complicationPendingIntent)
+    }
+
+    /**
+     * A stopped loop, and what a screen reader says for it. With a time left the line is only the time: the icon
+     * and the BG circle say which mode it is, and the name with the time did not go into the line ("Pump
+     * disconnected 120 min"). The description has both.
+     */
+    private fun stoppedLine(stopped: ModeAppearance, status: EventData.Status, ambient: Boolean): Pair<InsulinNowLine, String> {
+        val name = getString(stopped.fullLabelRes)
+        val timeLeft = minutesLeft(status)?.let { formatDurationMinutes(this, it) }
+        val color = if (ambient) AMBIENT_TEXT_COLOR else stopped.colorArgb
+        val line = InsulinNowLine(drawable(stopped.iconRes), color, 255, timeLeft ?: name, color, "", 0)
+        return line to (timeLeft?.let { getString(R.string.insulin_now_mode_duration_left, name, it) } ?: name)
+    }
+
+    /** What the loop does with insulin, and what a screen reader says for it */
+    private fun runningLine(status: EventData.Status, ambient: Boolean): Pair<InsulinNowLine, String> {
+        val line = InsulinNowLine(
+            icon = drawable(status.insulinDirection.icon()),
+            iconColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR,
+            iconAlpha = if (status.insulinDirection == InsulinDirection.NONE) QUIET_ALPHA else 255,
+            mainText = status.insulinRateText,
+            mainColor = if (ambient) AMBIENT_TEXT_COLOR else TEXT_COLOR,
+            extraText = if (status.insulinSmbText.isEmpty()) "" else getString(R.string.insulin_now_smb, status.insulinSmbText),
+            extraColor = if (ambient) AMBIENT_ICON_COLOR else IOB_COLOR
+        )
+        return line to getString(status.insulinDirection.description(), fullLine(status))
+    }
+
+    private fun picture(bitmap: Bitmap, description: ComplicationText, complicationPendingIntent: PendingIntent): ComplicationData =
+        SmallImageComplicationData.Builder(
+            smallImage = SmallImage.Builder(image = Icon.createWithBitmap(bitmap), type = SmallImageType.PHOTO).build(),
+            contentDescription = description
         )
             .setTapAction(complicationPendingIntent)
             .build()
-    }
 
     /** The minutes left of a stopped mode that ends, at least 1; null for a mode without an end */
     private fun minutesLeft(status: EventData.Status): Int? =
-        status.modeEndTime?.let { end -> ((end - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1).toInt() }
+        status.modeEndTime?.let { end -> ((end - System.currentTimeMillis()) / Constants.MINUTE_IN_MS + 1).coerceAtLeast(1).toInt() }
 
     /**
      * No data from the phone for some time: what the loop does now is not known any more, so the line goes. The
@@ -162,15 +172,7 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
     ): ComplicationData? = when (type) {
         // A picture with nothing in it: a face shows a slot without data in its own way, or keeps the last picture
         ComplicationType.SMALL_IMAGE ->
-            SmallImageComplicationData.Builder(
-                smallImage = SmallImage.Builder(
-                    image = Icon.createWithBitmap(InsulinNowRenderer.empty(resources.displayMetrics.widthPixels)),
-                    type = SmallImageType.PHOTO
-                ).build(),
-                contentDescription = ComplicationText.EMPTY
-            )
-                .setTapAction(complicationPendingIntent)
-                .build()
+            picture(InsulinNowRenderer.empty(resources.displayMetrics.widthPixels), ComplicationText.EMPTY, complicationPendingIntent)
 
         else                         -> NoDataComplicationData()
     }
@@ -182,18 +184,12 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
 
     private fun drawable(@DrawableRes res: Int): Drawable = requireNotNull(ContextCompat.getDrawable(this, res))
 
-    /** @param color the mode's colour, as the overview draws the stopped loop */
-    private data class StoppedMode(@StringRes val label: Int, @DrawableRes val icon: Int, @ColorInt val color: Int)
-
-    /** The modes in which the loop gives no insulin, as the overview draws them with a pause sign; null otherwise. */
-    private fun stoppedMode(mode: LoopStatusData.LoopMode): StoppedMode? = when (mode) {
-        LoopStatusData.LoopMode.DISABLED       -> StoppedMode(R.string.loop_status_disabled, R.drawable.ic_loop_disabled, STOPPED_RED)
-        LoopStatusData.LoopMode.SUSPENDED      -> StoppedMode(R.string.loop_status_suspended, R.drawable.ic_loop_paused, STOPPED_RED)
-        LoopStatusData.LoopMode.PUMP_SUSPENDED -> StoppedMode(R.string.loop_status_pump_suspended, R.drawable.ic_loop_paused, STOPPED_RED)
-        LoopStatusData.LoopMode.DST_SUSPENDED  -> StoppedMode(R.string.loop_status_dst_suspended, R.drawable.ic_loop_paused, STOPPED_RED)
-        LoopStatusData.LoopMode.DISCONNECTED   -> StoppedMode(R.string.loop_status_disconnected, R.drawable.ic_loop_disconnected, DISCONNECTED_GREY)
-        else                                   -> null
-    }
+    /**
+     * How a mode looks in which the loop gives no insulin, null for the other modes. The BG circle draws the same
+     * modes with a pause sign ([arrow]), and their icon, name and colour are those of the running-mode complication.
+     */
+    private fun stoppedMode(mode: LoopStatusData.LoopMode): ModeAppearance? =
+        mode.takeIf { it.arrow()?.stopped == true }?.appearance()
 
     @DrawableRes
     private fun InsulinDirection.icon(): Int = when (this) {
@@ -227,7 +223,3 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
 
     override fun getProviderCanonicalName(): String = InsulinNowComplication::class.java.canonicalName!!
 }
-
-/** The colours of a stopped loop in the dark theme, as the overview's running-mode arrow (`StateColors.loopColor`) */
-@ColorInt private const val STOPPED_RED = 0xFFFF1313.toInt()
-@ColorInt private const val DISCONNECTED_GREY = 0xFF939393.toInt()

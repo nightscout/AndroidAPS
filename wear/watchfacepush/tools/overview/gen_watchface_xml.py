@@ -12,7 +12,8 @@ Layout on the 450 px face, from the design that was agreed:
 - two optional slots, one on each side of the circle: the reservoir and the phone battery by default.
 
 In ambient mode the picture is hidden (the wear app does not run then, so its age would stop) and a thin ring with
-the reading as text is shown, whose age the watch counts. IOB, COB and the insulin-now line stay, the side slots go.
+the reading as text is shown, whose age the watch counts. IOB, COB and the insulin-now line stay, each unless the
+wearer switched it off in the watch face editor (AOD_IOB_COB, AOD_INSULIN_NOW). The side slots go.
 """
 import math
 import sys
@@ -57,45 +58,55 @@ GOAL = "clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_T
 
 IOB_COLOR = "#ff64b5f6"     # GeneralColors.iobPrediction, dark
 COB_COLOR = "#ffffa74d"     # the carbs colour of the overview, dark
-LABEL_GREY = "#ffa8a8a8"
+# The side bar icon: a little darker than its value
+BAR_ICON_COLOR = "#ffa8a8a8"
 TEXT = "#ffffffff"
+TEXT_AMBIENT = "#ffbdbdbd"
+
+# The name over the IOB and COB value
+LABEL_H = 24
+LABEL_SIZE = 19
 # The unit after the IOB and COB value: smaller, grey and not bold, as on the phone's overview (valueWithSmallUnit).
 # Watch Face Format does not put two font sizes in one Text on the same baseline (a smaller unit stood higher than
-# the bottom of the number), so the number and the unit are two texts side by side. The number ends at UNIT_X,
-# right aligned. The unit starts there. Its box is placed so that both
-# baselines meet: a text sits in the middle of its box, and with Roboto the baseline is about 0.34 x the font size
-# below the middle (ascent 0.93, descent 0.24).
+# the bottom of the number), so the number and the unit are two texts side by side. The unit's box is placed so
+# that both baselines meet: a text sits in the middle of its box, and with Roboto the baseline is about 0.34 x the
+# font size below the middle (ascent 0.93, descent 0.24).
 VALUE_SIZE = 38
 VALUE_H = 44
 UNIT_SIZE = 22
 UNIT_H = 28
 UNIT_COLOR = BAR_TEXT
-UNIT_X = 100
+UNIT_Y = round(VALUE_H / 2 + 0.34 * VALUE_SIZE - UNIT_H / 2 - 0.34 * UNIT_SIZE)
 # The number and the unit are centred together under the name. Watch Face Format cannot measure a text, so the place
-# where the number ends and the unit starts ([UNIT_X] as the default) is worked out from the number of characters:
-# a digit of the bold 38 px font is about 21.5 px wide (measured on a Galaxy Watch5), the decimal mark about 8 px, and
-# the unit about 14 px. Between the number and the unit a fixed gap, as on the phone.
+# where the number ends and the unit starts is worked out from the number of characters (see split): a digit of the
+# bold 38 px font is about 21.5 px wide (measured on a Galaxy Watch5), the decimal mark about 8 px, and the unit
+# about 14 px. Between the number and the unit a fixed gap, as on the phone. UNIT_X is that place before the watch
+# has worked it out.
 DIGIT_W = 21.5
 MARK_W = 8
 UNIT_W = 14
 UNIT_GAP = 3
-UNIT_Y = round(VALUE_H / 2 + 0.34 * VALUE_SIZE - UNIT_H / 2 - 0.34 * UNIT_SIZE)
+UNIT_X = 100
+NUMBER = "[COMPLICATION.TEXT]"
+LENGTH = f"textLength({NUMBER})"
+
+
+def split(number_width):
+    """Where a number [number_width] wide ends, so that it is centred together with its unit."""
+    return f"clamp({ROW_W / 2} + ({number_width} - {UNIT_GAP + UNIT_W}) / 2, 0, {ROW_W - UNIT_GAP - UNIT_W})"
+
+
+# IOB always has one decimal mark ("1.86"), COB has none ("53")
+IOB_SPLIT = split(f"{DIGIT_W} * ({LENGTH} - 1) + {MARK_W}")
+COB_SPLIT = split(f"{DIGIT_W} * {LENGTH}")
 # The IOB unit is translated and can be longer ("IE"), so its provider sends it apart, in the title. The COB provider
 # sends only the COB number; its unit is "g" as the phone sends it (not translated), and its title is the carbs for
 # later ("45 g later"), shown in the place of the "COB" name as on the phone.
-IOB_NUMBER = "[COMPLICATION.TEXT]"
 IOB_UNIT = '%s<Parameter expression="[COMPLICATION.TITLE]" />'
-COB_NUMBER = "[COMPLICATION.TEXT]"
-LENGTH = "textLength([COMPLICATION.TEXT])"
-# IOB always has one decimal mark ("1.86"), COB has none ("53")
-IOB_SPLIT = f"clamp({ROW_W / 2} + ({DIGIT_W} * ({LENGTH} - 1) + {MARK_W} - {UNIT_GAP + UNIT_W}) / 2, 0, {ROW_W - UNIT_GAP - UNIT_W})"
-COB_SPLIT = f"clamp({ROW_W / 2} + ({DIGIT_W} * {LENGTH} - {UNIT_GAP + UNIT_W}) / 2, 0, {ROW_W - UNIT_GAP - UNIT_W})"
 COB_UNIT = "g"
-LABEL_H = 24
-LABEL_SIZE = 19
-TEXT_AMBIENT = "#ffbdbdbd"
 
-# In ambient mode IOB, COB and insulin now stay, but dimmer: the screen is on all the time
+# In ambient mode IOB and COB stay, but dimmer: the screen is on all the time. The insulin-now picture is dimmed by
+# the wear app, which draws it in other colours then.
 AMBIENT_ALPHA = 165
 
 # What the always-on screen shows besides the time and the BG circle: two on/off switches in the watch face editor,
@@ -107,10 +118,9 @@ AOD_INSULIN_NOW = ("aodInsulinNow", "aod_insulin_now", "TRUE")
 PROVIDER = "AAPS_WEAR_APP_ID/app.aaps.wear.complications."
 
 
-def text(x, y, w, h, size, color, expression, weight="NORMAL", align="CENTER", ambient_alpha=None):
-    variant = f'\n                    <Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}" />' if ambient_alpha is not None else ""
-    return f'''                <PartText x="{x}" y="{y}" width="{w}" height="{h}">{variant}
-                    <Text align="{align}" ellipsis="TRUE">
+def text(x, y, w, h, size, color, expression, weight="NORMAL"):
+    return f'''                <PartText x="{x}" y="{y}" width="{w}" height="{h}">
+                    <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="{size}" weight="{weight}" slant="NORMAL" color="{color}">
                             <Template>%s<Parameter expression="{expression}" /></Template>
                         </Font>
@@ -118,21 +128,21 @@ def text(x, y, w, h, size, color, expression, weight="NORMAL", align="CENTER", a
                 </PartText>'''
 
 
-def value_with_unit(w, h, number, unit, split):
+def value_with_unit(unit, split):
     """A value and its unit: the number white and bold, right aligned up to [split], and the unit smaller and grey
     [UNIT_GAP] after it, on the same baseline. [unit] is words, or a Parameter; a Template must hold a Parameter, so
     words go straight into the Font, on its line: Watch Face Format keeps the spaces around words (a "g" after the
     indent of a new line became too long for its box and showed as "...")."""
     unit_content = f"<Template>{unit}</Template>" if "<Parameter" in unit else unit
-    return f'''                <PartText x="0" y="0" width="{UNIT_X}" height="{h}">
+    return f'''                <PartText x="0" y="0" width="{UNIT_X}" height="{VALUE_H}">
                     <Transform target="width" value="{split}" />
                     <Text align="END" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="{VALUE_SIZE}" weight="BOLD" slant="NORMAL" color="{TEXT}">
-                            <Template>%s<Parameter expression="{number}" /></Template>
+                            <Template>%s<Parameter expression="{NUMBER}" /></Template>
                         </Font>
                     </Text>
                 </PartText>
-                <PartText x="{UNIT_X}" y="{UNIT_Y}" width="{w - UNIT_X}" height="{UNIT_H}">
+                <PartText x="{UNIT_X}" y="{UNIT_Y}" width="{ROW_W - UNIT_X}" height="{UNIT_H}">
                     <Transform target="x" value="{split} + {UNIT_GAP}" />
                     <Text align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="{UNIT_SIZE}" weight="NORMAL" slant="NORMAL" color="{UNIT_COLOR}">{unit_content}</Font>
@@ -160,20 +170,14 @@ def aod_choice(config, name, x, y, w, h, inner, on_alpha=AMBIENT_ALPHA):
                 </Group>'''
 
 
-def label(x, y, w, h, size, color, words):
-    return f'''        <PartText x="{x}" y="{y}" width="{w}" height="{h}">
-            <Text align="CENTER" ellipsis="TRUE">
-                <Font family="SYNC_TO_DEVICE" size="{size}" weight="BOLD" slant="NORMAL" color="{color}">{words}</Font>
-            </Text>
-        </PartText>'''
-
-
-def label_part(w, h, color, template):
-    return f'''                <PartText x="0" y="0" width="{w}" height="{h}">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="{LABEL_SIZE}" weight="BOLD" slant="NORMAL" color="{color}">{template}</Font>
-                    </Text>
-                </PartText>'''
+def label(color, words, x=0, y=0, indent=16):
+    """The name over a value, in the value's colour. [words] is the name, or a Template."""
+    pad = " " * indent
+    return f'''{pad}<PartText x="{x}" y="{y}" width="{ROW_W}" height="{LABEL_H}">
+{pad}    <Text align="CENTER" ellipsis="TRUE">
+{pad}        <Font family="SYNC_TO_DEVICE" size="{LABEL_SIZE}" weight="BOLD" slant="NORMAL" color="{color}">{words}</Font>
+{pad}    </Text>
+{pad}</PartText>'''
 
 
 def cob_label():
@@ -183,16 +187,16 @@ def cob_label():
                         <Expression name="later"><![CDATA[textLength([COMPLICATION.TITLE]) > 0]]></Expression>
                     </Expressions>
                     <Compare expression="later">
-{label_part(ROW_W, LABEL_H, COB_COLOR, '<Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>')}
+{label(COB_COLOR, '<Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>')}
                     </Compare>
                     <Default>
-{label_part(ROW_W, LABEL_H, COB_COLOR, "COB")}
+{label(COB_COLOR, "COB")}
                     </Default>
                 </Condition>'''
 
 
 def cob_slot(slot_id):
-    """COB: as [value_slot], but the name is in the slot, as the provider's title can take its place."""
+    """COB: as [iob_slot], but the name is in the slot, as the provider's title can take its place."""
     return f'''        <!-- COB -->
         <ComplicationSlot
             name="COB"
@@ -200,42 +204,43 @@ def cob_slot(slot_id):
             displayName="COB"
             isCustomizable="FALSE"
             supportedTypes="SHORT_TEXT EMPTY"
-            x="{COB_X}" y="{ROW_Y}" width="{ROW_W}" height="{LABEL_H + 44}">
+            x="{COB_X}" y="{ROW_Y}" width="{ROW_W}" height="{LABEL_H + VALUE_H}">
             <DefaultProviderPolicy
                 primaryProvider="{PROVIDER}OverviewCobComplication"
                 primaryProviderType="SHORT_TEXT"
                 defaultSystemProvider="EMPTY"
                 defaultSystemProviderType="EMPTY" />
-            <BoundingBox x="0" y="0" width="{ROW_W}" height="{LABEL_H + 44}" />
+            <BoundingBox x="0" y="0" width="{ROW_W}" height="{LABEL_H + VALUE_H}" />
             <Complication type="SHORT_TEXT">
 {aod_choice(AOD_IOB_COB, "COBLabel", 0, 0, ROW_W, LABEL_H, cob_label())}
-{aod_choice(AOD_IOB_COB, "COBValue", 0, LABEL_H, ROW_W, 44, value_with_unit(ROW_W, 44, COB_NUMBER, COB_UNIT, COB_SPLIT))}
+{aod_choice(AOD_IOB_COB, "COBValue", 0, LABEL_H, ROW_W, VALUE_H, value_with_unit(COB_UNIT, COB_SPLIT))}
             </Complication>
             <Complication type="EMPTY">
-{aod_choice(AOD_IOB_COB, "COBLabelEmpty", 0, 0, ROW_W, LABEL_H, label_part(ROW_W, LABEL_H, COB_COLOR, "COB"))}
+{aod_choice(AOD_IOB_COB, "COBLabelEmpty", 0, 0, ROW_W, LABEL_H, label(COB_COLOR, "COB"))}
             </Complication>
         </ComplicationSlot>'''
 
 
-def value_slot(slot_id, name, provider, x, color, number, unit):
-    """IOB: a coloured label and the value with its unit, fixed. The phone's overview shows them the same way."""
-    return f'''        <!-- {name} -->
-{aod_choice(AOD_IOB_COB, name + "Label", 0, 0, FACE, FACE, label(x, ROW_Y, ROW_W, 24, 19, color, name))}
+def iob_slot(slot_id):
+    """IOB: a coloured name and the value with its unit, fixed. The phone's overview shows them the same way. The
+    name is always "IOB", so it is a part of the face, over the slot."""
+    return f'''        <!-- IOB -->
+{aod_choice(AOD_IOB_COB, "IOBLabel", 0, 0, FACE, FACE, label(IOB_COLOR, "IOB", x=IOB_X, y=ROW_Y, indent=8))}
         <ComplicationSlot
-            name="{name}"
+            name="IOB"
             slotId="{slot_id}"
-            displayName="{name}"
+            displayName="IOB"
             isCustomizable="FALSE"
             supportedTypes="SHORT_TEXT EMPTY"
-            x="{x}" y="{ROW_Y + 24}" width="{ROW_W}" height="44">
+            x="{IOB_X}" y="{ROW_Y + LABEL_H}" width="{ROW_W}" height="{VALUE_H}">
             <DefaultProviderPolicy
-                primaryProvider="{PROVIDER}{provider}"
+                primaryProvider="{PROVIDER}OverviewIobComplication"
                 primaryProviderType="SHORT_TEXT"
                 defaultSystemProvider="EMPTY"
                 defaultSystemProviderType="EMPTY" />
-            <BoundingBox x="0" y="0" width="{ROW_W}" height="44" />
+            <BoundingBox x="0" y="0" width="{ROW_W}" height="{VALUE_H}" />
             <Complication type="SHORT_TEXT">
-{aod_choice(AOD_IOB_COB, name + "Value", 0, 0, ROW_W, 44, value_with_unit(ROW_W, 44, number, unit, IOB_SPLIT))}
+{aod_choice(AOD_IOB_COB, "IOBValue", 0, 0, ROW_W, VALUE_H, value_with_unit(IOB_UNIT, IOB_SPLIT))}
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>'''
@@ -281,14 +286,14 @@ def side_slot(slot_id, name, display, bar, left, policy):
         icon_at = top + BAR_ICON_GAP
         # Counter-clockwise as text on the lower half of a circle, so the letters stand upright: read from the top
         # down on this side. Clockwise would set them on their heads here.
-        text = f'startAngle="{bottom - BAR_TEXT_GAP}" endAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" direction="COUNTER_CLOCKWISE" align="START"'
+        text_arc = f'startAngle="{bottom - BAR_TEXT_GAP}" endAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" direction="COUNTER_CLOCKWISE" align="START"'
         tap = f'startAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" endAngle="{top + 2 * BAR_ICON_GAP}"'
     else:
         bottom, top = a1, a0
         icon_at = top - BAR_ICON_GAP
         # Read from the bottom up: counter-clockwise on the right side. The text runs toward the bar, so it is
         # aligned to its end: a short value then stands right under the bar, not at the far end of its room.
-        text = f'startAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}" endAngle="{bottom + BAR_TEXT_GAP}" direction="COUNTER_CLOCKWISE" align="END"'
+        text_arc = f'startAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}" endAngle="{bottom + BAR_TEXT_GAP}" direction="COUNTER_CLOCKWISE" align="END"'
         tap = f'startAngle="{top - 2 * BAR_ICON_GAP}" endAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}"'
     ix, iy = polar(BAR_ICON_R, icon_at)
     body = f'''                <Condition>
@@ -296,13 +301,13 @@ def side_slot(slot_id, name, display, bar, left, policy):
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="{round(ix - BAR_ICON / 2)}" y="{round(iy - BAR_ICON / 2)}" width="{BAR_ICON}" height="{BAR_ICON}" tintColor="{LABEL_GREY}">
+                        <PartImage x="{round(ix - BAR_ICON / 2)}" y="{round(iy - BAR_ICON / 2)}" width="{BAR_ICON}" height="{BAR_ICON}" tintColor="{BAR_ICON_COLOR}">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="{FACE}" height="{FACE}">
-                    <TextCircular centerX="{CX}" centerY="{FACE // 2}" width="{2 * BAR_TEXT_R}" height="{2 * BAR_TEXT_R}" {text} ellipsis="TRUE">
+                    <TextCircular centerX="{CX}" centerY="{FACE // 2}" width="{2 * BAR_TEXT_R}" height="{2 * BAR_TEXT_R}" {text_arc} ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="{BAR_TEXT}">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
@@ -444,7 +449,7 @@ def face():
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-{value_slot(2, "IOB", "OverviewIobComplication", IOB_X, IOB_COLOR, IOB_NUMBER, IOB_UNIT)}
+{iob_slot(2)}
 
 {cob_slot(3)}
 

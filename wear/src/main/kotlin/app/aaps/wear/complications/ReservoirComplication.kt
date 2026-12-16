@@ -10,6 +10,7 @@ import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.wear.R
+import app.aaps.wear.data.ComplicationData as ComplicationStore
 
 /**
  * Insulin left in the pump. A patch pump measures its reservoir only up to a limit (50 U for a pod): the phone
@@ -30,7 +31,7 @@ class ReservoirComplication : ModernBaseComplicationProviderService() {
 
     override fun buildComplicationData(
         type: ComplicationType,
-        data: app.aaps.wear.data.ComplicationData,
+        data: ComplicationStore,
         complicationPendingIntent: PendingIntent
     ): ComplicationData? {
         val status = data.statusData

@@ -8,11 +8,17 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
+import app.aaps.wear.interaction.actions.InsulinBlue
+import app.aaps.wear.interaction.actions.LoopClosedColor
+import app.aaps.wear.interaction.actions.LoopDisabledColor
+import app.aaps.wear.interaction.actions.LoopDisconnectedColor
+import app.aaps.wear.interaction.actions.LoopOpenColor
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -109,7 +115,7 @@ object GlucoseCircleRenderer {
     private fun drawRing(canvas: Canvas, centre: Float, unit: Float, input: GlucoseCircleInput) {
         val stroke = RING_DP * unit
         val radius = (CIRCLE_DP * unit - stroke) / 2f
-        val oval = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
+        val oval = oval(centre, radius)
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
@@ -167,17 +173,20 @@ internal data class ModeArrow(@ColorInt val color: Int, val stopped: Boolean)
 /**
  * The running mode as the overview draws it, in the dark theme's colours (`StateColors.loopColor`). Null for an
  * unknown mode, as from an older phone: then there is no arrow and the ring is whole.
+ *
+ * Low glucose suspend and superbolus have the phone's colours here, not the wear app's own: the ring is the
+ * phone's picture. The other colours are the same on both.
  */
 internal fun LoopStatusData.LoopMode?.arrow(): ModeArrow? = when (this) {
-    LoopStatusData.LoopMode.CLOSED         -> ModeArrow(0xFF00C03E.toInt(), stopped = false)
-    LoopStatusData.LoopMode.OPEN           -> ModeArrow(0xFF4983D7.toInt(), stopped = false)
+    LoopStatusData.LoopMode.CLOSED         -> ModeArrow(LoopClosedColor.toArgb(), stopped = false)
+    LoopStatusData.LoopMode.OPEN           -> ModeArrow(LoopOpenColor.toArgb(), stopped = false)
     LoopStatusData.LoopMode.LGS            -> ModeArrow(0xFFE59AE8.toInt(), stopped = false)
     LoopStatusData.LoopMode.SUPERBOLUS     -> ModeArrow(0xFFFB8C00.toInt(), stopped = false)
-    LoopStatusData.LoopMode.DISCONNECTED   -> ModeArrow(0xFF939393.toInt(), stopped = true)
+    LoopStatusData.LoopMode.DISCONNECTED   -> ModeArrow(LoopDisconnectedColor.toArgb(), stopped = true)
     LoopStatusData.LoopMode.DISABLED,
     LoopStatusData.LoopMode.SUSPENDED,
     LoopStatusData.LoopMode.PUMP_SUSPENDED,
-    LoopStatusData.LoopMode.DST_SUSPENDED  -> ModeArrow(0xFFFF1313.toInt(), stopped = true)
+    LoopStatusData.LoopMode.DST_SUSPENDED  -> ModeArrow(LoopDisabledColor.toArgb(), stopped = true)
     LoopStatusData.LoopMode.UNKNOWN, null  -> null
 }
 
@@ -211,7 +220,7 @@ internal object RunningModeArrow {
     private const val SMB_OUTLINE = 1.5f
 
     /** The insulin colour of the dark theme, as the overview's SMB mark */
-    @ColorInt const val SMB_COLOR = 0xFF67DFE8.toInt()
+    @ColorInt private val SMB_COLOR = InsulinBlue.toArgb()
 
     /** One dash of the arrow: its start and length in degrees, its width in units, its strength. */
     internal data class Dash(val startAngle: Float, val sweepAngle: Float, val width: Float, val alpha: Float)
@@ -232,7 +241,7 @@ internal object RunningModeArrow {
 
     fun draw(canvas: Canvas, centre: Float, unit: Float, arrow: ModeArrow) {
         val radius = ARROW_RADIUS * unit
-        val oval = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
+        val oval = oval(centre, radius)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         for (dash in dashes(if (arrow.stopped) PAUSE_DASHES_END else ARROW_END)) {
             paint.color = ColorUtils.setAlphaComponent(arrow.color, (dash.alpha * 255).toInt())
@@ -290,10 +299,6 @@ internal object RunningModeArrow {
         canvas.drawPath(path, paint)
     }
 
-    private fun pointAt(centre: Float, angle: Float, radius: Float): Pair<Float, Float> {
-        val rad = angle / 180.0 * PI
-        return Pair(centre + radius * cos(rad).toFloat(), centre + radius * sin(rad).toFloat())
-    }
 }
 
 /**
@@ -381,13 +386,15 @@ internal object TrendMark {
         arcTo(RectF(cx - r, cy - r, cx + r, cy + r), start, sweep, false)
     }
 
-    private fun oval(centre: Float, radius: Float) = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
-
-    private fun pointAt(centre: Float, angle: Float, distance: Float): Pair<Float, Float> {
-        val rad = angle / 180.0 * PI
-        return Pair(centre + distance * cos(rad).toFloat(), centre + distance * sin(rad).toFloat())
-    }
-
     private fun degreesTo(cx: Float, cy: Float, to: Pair<Float, Float>): Float =
         (atan2((to.second - cy).toDouble(), (to.first - cx).toDouble()) * 180.0 / PI).toFloat()
+}
+
+/** The square around a circle with its middle at ([centre], [centre]) */
+private fun oval(centre: Float, radius: Float) = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
+
+/** The point [distance] from ([centre], [centre]) at [angle] degrees, clockwise from 3 o'clock */
+private fun pointAt(centre: Float, angle: Float, distance: Float): Pair<Float, Float> {
+    val rad = angle / 180.0 * PI
+    return Pair(centre + distance * cos(rad).toFloat(), centre + distance * sin(rad).toFloat())
 }

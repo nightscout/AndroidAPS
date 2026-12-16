@@ -66,7 +66,7 @@ data class WearUiState(
     val installedWatchface: String? = null,
     /** The faces the wear app on the watch can install; another face needs a newer wear app first */
     val installableWatchfaces: List<String> = PushedWatchfaceId.ALL,
-    /** Name of a custom watchface just sent while the complications face is selected; the screen says so once, then clears it */
+    /** Name of a custom watchface just sent while another face than the custom one is selected; the screen says so once, then clears it */
     val customWatchfaceNotShown: String? = null,
     val showInfos: Boolean = false,
     val cwfInfosState: CwfInfosState? = null,

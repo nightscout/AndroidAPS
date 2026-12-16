@@ -22,7 +22,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
-/** See [InsulinNowProvider]. Moved out of the overview's view model, so the watch gets the same answer. */
+/** See [InsulinNowProvider]: one source, so the overview and the watch get the same answer. */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
