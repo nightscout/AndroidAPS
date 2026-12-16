@@ -48,6 +48,9 @@ enum class PushedFace(val id: String) {
 
     companion object {
 
+        /** The ids of the faces this wear app has, for the phone: it offers no other face to this watch */
+        val ids: List<String> get() = entries.map { it.id }
+
         /** The face for a stored id; an unknown id - never written by this app - falls back to [CWF], the default */
         fun fromId(id: String?): PushedFace = entries.firstOrNull { it.id == id } ?: CWF
     }
@@ -266,11 +269,12 @@ class WatchFacePushHelper(
             val packageName = listOwnFaces(createManager()).installedWatchFaceDetails.firstOrNull()?.packageName
             EventData.WatchFacePushStatus(
                 supported = true,
-                installedFace = PushedFace.entries.firstOrNull { it.packageName(context.packageName) == packageName }?.id
+                installedFace = PushedFace.entries.firstOrNull { it.packageName(context.packageName) == packageName }?.id,
+                knownFaces = PushedFace.ids
             )
         } catch (e: Exception) {
             aapsLogger.error(LTag.WEAR, "WatchFacePush: status listing failed", e)
-            EventData.WatchFacePushStatus(supported = true)
+            EventData.WatchFacePushStatus(supported = true, knownFaces = PushedFace.ids)
         }
 
     /**

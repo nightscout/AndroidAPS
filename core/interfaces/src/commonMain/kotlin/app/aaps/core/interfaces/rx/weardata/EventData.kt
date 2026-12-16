@@ -53,9 +53,18 @@ sealed class EventData : Event() {
      * every install, and in reply to [Preferences], so the phone shows the face choice only on a
      * watch that has Watch Face Push (Wear OS 6+) and can tell when the watch still holds the other
      * face. [installedFace] is a `PushedWatchfaceId` value, or null when no face of ours is installed.
+     *
+     * [knownFaces] are the `PushedWatchfaceId` values this wear app can install. A wear app made before a
+     * face was added does not have that face: it took the unknown id as the Custom watchface and installed
+     * that in its place. So the phone offers only the faces in this list. Empty from a wear app that does
+     * not send the list yet, see `PushedWatchfaceId.installable`.
      */
     @Serializable
-    data class WatchFacePushStatus(val supported: Boolean, val installedFace: String? = null) : EventData()
+    data class WatchFacePushStatus(
+        val supported: Boolean,
+        val installedFace: String? = null,
+        val knownFaces: List<String> = emptyList()
+    ) : EventData()
 
     @Serializable
     data class WearException(

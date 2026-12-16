@@ -159,6 +159,12 @@ internal class WearViewModelTest {
         assertThat(sut.uiState.value.watchFacePushSupported).isTrue()
         assertThat(sut.uiState.value.installedWatchface).isEqualTo(PushedWatchfaceId.WFS)
 
+        // A wear app that does not report its faces is older than the Overview face: not offered there
+        assertThat(sut.uiState.value.installableWatchfaces).containsExactly(PushedWatchfaceId.CWF, PushedWatchfaceId.WFS).inOrder()
+
+        watchFacePushStatusFlow.value = EventData.WatchFacePushStatus(supported = true, installedFace = PushedWatchfaceId.WFS, knownFaces = PushedWatchfaceId.ALL)
+        assertThat(sut.uiState.value.installableWatchfaces).containsExactlyElementsIn(PushedWatchfaceId.ALL).inOrder()
+
         // A watch below Wear OS 6 reports, and the choice stays away
         watchFacePushStatusFlow.value = EventData.WatchFacePushStatus(supported = false)
         assertThat(sut.uiState.value.watchFacePushSupported).isFalse()

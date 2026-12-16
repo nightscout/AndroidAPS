@@ -19,4 +19,18 @@ object PushedWatchfaceId {
 
     /** Every face, in the order the phone offers them */
     val ALL = listOf(CWF, WFS, OVERVIEW)
+
+    /** The faces of a wear app that does not say which faces it has: the two that existed before it did */
+    private val BEFORE_KNOWN_FACES = listOf(CWF, WFS)
+
+    /**
+     * The faces of [ALL] the watch can install, in the same order.
+     *
+     * @param known the faces the wear app reported (`EventData.WatchFacePushStatus.knownFaces`); empty from
+     * an older wear app, which has only the first two faces
+     */
+    fun installable(known: List<String>): List<String> {
+        val onWatch = known.ifEmpty { BEFORE_KNOWN_FACES }
+        return ALL.filter { it in onWatch }
+    }
 }

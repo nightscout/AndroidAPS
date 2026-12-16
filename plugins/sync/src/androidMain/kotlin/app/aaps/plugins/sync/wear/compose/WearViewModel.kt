@@ -64,6 +64,8 @@ data class WearUiState(
     val watchFacePushSupported: Boolean = false,
     /** The face the watch reported holding, as a `PushedWatchfaceId` value, or null when unknown or none */
     val installedWatchface: String? = null,
+    /** The faces the wear app on the watch can install; another face needs a newer wear app first */
+    val installableWatchfaces: List<String> = PushedWatchfaceId.ALL,
     /** Name of a custom watchface just sent while the complications face is selected; the screen says so once, then clears it */
     val customWatchfaceNotShown: String? = null,
     val showInfos: Boolean = false,
@@ -167,7 +169,8 @@ class WearViewModel(
                 _uiState.update {
                     it.copy(
                         watchFacePushSupported = status?.supported == true,
-                        installedWatchface = status?.installedFace
+                        installedWatchface = status?.installedFace,
+                        installableWatchfaces = PushedWatchfaceId.installable(status?.knownFaces.orEmpty())
                     )
                 }
             }

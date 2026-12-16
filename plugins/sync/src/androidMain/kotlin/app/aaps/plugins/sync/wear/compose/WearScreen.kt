@@ -336,6 +336,8 @@ internal fun WearMainContent(
                             customImage = uiState.watchfaceImage,
                             selected = selected,
                             hint = if (selected && installing) stringResource(SyncStrings.wear_pushed_watchface_installing) else null,
+                            // An older wear app does not have this face, and would install the custom one in its place
+                            needsWatchUpdate = face !in uiState.installableWatchfaces,
                             onUse = { pendingWatchface = face }
                         )
                     }
@@ -516,7 +518,8 @@ private fun WatchfaceCarousel(
 
 /**
  * One face: its picture, name and summary. The face on the watch is outlined and says so; the
- * others get the button that installs them. [hint] is a quiet note for a state that passes by
+ * others get the button that installs them. With [needsWatchUpdate] the wear app on the watch is
+ * older than this face: the card says so and has no button. [hint] is a quiet note for a state that passes by
  * itself. [customImage] is the wearer's own zip preview, shown on the custom face's card when one
  * is loaded.
  */
@@ -526,6 +529,7 @@ private fun WatchfaceCard(
     customImage: ImageBitmap?,
     selected: Boolean,
     hint: String?,
+    needsWatchUpdate: Boolean,
     onUse: () -> Unit
 ) {
     val label = pushedWatchfaceLabel(face)
@@ -570,7 +574,14 @@ private fun WatchfaceCard(
             )
             // The button and the "on the watch" line sit at the bottom whatever the summary's length
             Spacer(modifier = Modifier.weight(1f))
-            if (selected) {
+            if (needsWatchUpdate) {
+                Text(
+                    text = stringResource(SyncStrings.wear_pushed_watchface_update_watch),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            } else if (selected) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(
