@@ -360,7 +360,9 @@ class Libre2Manager(
     private fun applyAlerts(wanted: List<Libre2AlertRules.Wanted>) {
         val next = wanted.associateBy { it.key }
         (raised.keys - next.keys).forEach { key ->
-            Libre2Log.i("$SESSION: alert $key resolved")
+            // The key holds the full serial: log the kind and the masked serial, as the other lines do.
+            val gone = raised.getValue(key)
+            Libre2Log.i("$SESSION: [${maskSerial(gone.serial)}] alert ${gone.kind.id} resolved")
             alerts.resolve(Libre2AlertKind.SOURCE, key)
         }
         next.values.filter { raised[it.key] != it }.forEach { alert ->
