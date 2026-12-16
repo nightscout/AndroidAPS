@@ -270,6 +270,6 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   `part_seconds`, and the coverage is not known.
 - **R1-R10:** done again on 2026-12-16 with a real FreeStyle Libre 2 Plus (EU) sensor, on the build with the changes
   of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
-  changes), except R4: a Libre 2 takes no calibration. Not run on a sensor yet: "sensor ends soon" after an app
-  restart in the last hour of a sensor.
+  changes), except R4: a Libre 2 takes no calibration. "Sensor ends soon" was also checked on a real sensor in its
+  last hour: after an app restart, the alert did not come again.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.
