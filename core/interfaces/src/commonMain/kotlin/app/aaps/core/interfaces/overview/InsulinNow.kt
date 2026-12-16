@@ -20,8 +20,9 @@ enum class SmbState {
     ON,
 
     /**
-     * SMB is on in the preferences, but a constraint does not allow it now, for example an objective
-     * not reached yet, open loop or a pump without SMB: only the outline of the triangle.
+     * SMB is on in the preferences, but it is not allowed now: only the outline of the triangle. A constraint
+     * stops it, for example an objective not reached yet, open loop or a pump without SMB, or a high temp target
+     * does, when SMB with a high temp target is off.
      */
     BLOCKED
 }
@@ -72,8 +73,9 @@ interface InsulinNowProvider {
 
     /**
      * SMB as the overview shows it. Switched on is not enough: a constraint can stop it, for example an objective
-     * not reached yet, open loop or a pump without SMB, and then the triangle is only an outline. A client does
-     * not loop, so its own constraints say nothing about the master: there only the switch counts.
+     * not reached yet, open loop or a pump without SMB, and then the triangle is only an outline. A high temp
+     * target stops it too, when SMB with a high temp target is off. A client does not loop, so its own constraints
+     * say nothing about the master: there the switch counts, and the temp target, which it has from the master.
      *
      * @param switchedOn the SMB switch in force (`SmbSwitch`)
      */
