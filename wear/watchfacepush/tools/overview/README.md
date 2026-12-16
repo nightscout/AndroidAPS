@@ -28,6 +28,34 @@ done
 
 Take it when the face shows most of what it can: an SMB, some IOB and COB, and both side bars.
 
+## Adding another face
+
+This face is also the example of how a pushed Watch Face Format face is added. Be careful with the
+number of faces: each one is one more face to keep working on every watch and with every change of
+the data. A wearer who wants an own design can make it as a Custom watchface, with no change to
+the app.
+
+A face has an id, such as `overview`. These places name it; the tests in brackets fail when one is
+missed:
+
+1. `core/keys`: the id in `PushedWatchfaceId` and in `ALL`, and its name in the entries of
+   `StringKey.WearPushedWatchface`.
+2. `wear/watchfacepush`: a product flavour with `applicationIdSuffix = ".watchfacepush.<id>"` in
+   `build.gradle.kts`, and the face in `src/<id>/` (`AndroidManifest.xml`, `template/watchface.xml`,
+   the preview pictures in `res/drawable-nodpi`).
+3. `wear/build.gradle.kts`: the face in `faceApkConfigurations` and in `EmbedWatchFaceTask`, which
+   puts the face packages into the wear app.
+4. `wear`: the face in the enum `PushedFace` (`WatchFacePushHelper.kt`). In `AndroidManifest.xml`
+   its package under `<queries>` and in every `SAFE_WATCH_FACES` list (`PushedFaceManifestTest`).
+   Its picture for the watch menu in `MainMenuActivity`.
+5. `plugins/sync`: the card on the Wear screen in `WearScreen.kt`: name, summary and preview picture.
+6. A complication made only for the face is `HIDDEN` in the wear manifest, and in the list in
+   `DataHandlerWear` that is asked for new data with each status. A face names its complications
+   and sizes as text, so tie them to the code with a test (`OverviewFaceTemplateTest`).
+
+The phone offers a face only to a watch whose wear app has it: the watch reports its faces
+(`WatchFacePushStatus.knownFaces`), so an older wear app is not asked for a face it does not know.
+
 ## Notes
 
 The wearer chooses in the watch face editor what the always-on screen shows besides the time and the
