@@ -107,7 +107,7 @@ internal class G7SensorLink(
 
             CALIBRATION_STATE -> sendControl(G7SensorMessages.calibrationState(sensor))
             // UNVERIFIED whether the sensor ignores other requests after the backfill too, so it still answers them.
-            SESSION_INFO      -> if (backfillSentMs == null) sendControl(G7SensorMessages.sensorInfo(sensor.kind))
+            SESSION_INFO      -> if (backfillSentMs == null && !sensor.ignoresSensorInfo) sendControl(G7SensorMessages.sensorInfo(sensor.kind))
 
             BACKFILL          -> {
                 val from = read(payload, at = 1, size = 4) ?: return

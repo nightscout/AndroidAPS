@@ -95,10 +95,7 @@ class G7EgvSession(
      * driver answers from the slot store, which also caps the number of tries per sensor.
      */
     private val askSensorInfo: () -> Boolean = { false },
-    /**
-     * Called after a 0x52 try that got no answer while the link stayed up, so the driver can count
-     * it. A try cut short by a dropped link does not count: the sensor never had a chance to answer.
-     */
+    /** Called right before 0x52 is written, so the driver can count the try. */
     private val onSensorInfoAsked: () -> Unit = {},
     /** The sensor's own session and warm-up length (0x52 answer). */
     private val onSensorInfo: (G7ExtendedVersionRx) -> Unit = {},
@@ -625,7 +622,6 @@ class G7EgvSession(
             stateCode = parsed.stateCode,
         ).copy(sensorStartEpochMs = G7SensorStart.fromEgv(parsed.opcode, parsed.sessionAgeSeconds, egvNowMs))
         onWarmup(warmup)
-        G7ExtendedVersionRx.fromWarmup(parsed.calibration, parsed.sessionAgeSeconds)?.let(onLongWarmup)
 
         val sample = parsed.sample
         if (parsed.usable && sample != null) {
@@ -639,8 +635,8 @@ class G7EgvSession(
             // Sent after it, the write met a link that was already closing and the value was lost.
             sendPendingCalibration(shouldContinue)
             followCalibration(shouldContinue)
-            // Before the backfill: the sensor closes the link about 3 s after it and answers
-            // nothing more (field log 2026-12-16, a 15-day sensor kept as a 10-day one).
+            // Before the backfill: the sensor closes the link about 3 s after it and did not answer
+            // 0x52 in that time (field log 2026-12-16, a 15-day sensor kept as a 10-day one).
             maybeAskSensorInfo(shouldContinue)
             maybeBackfillAfterEgv(shouldContinue)
         } else {
@@ -650,7 +646,12 @@ class G7EgvSession(
                     "age=${parsed.ageSeconds} sessionAge=${parsed.sessionAgeSeconds}",
             )
             // A warming sensor has no backfill to send and keeps the link open: a good time to ask.
-            maybeAskSensorInfo(shouldContinue)
+            // Only then: no calibration can wait for its answer during the warm-up.
+            if (parsed.calibration.warmingUp()) {
+                maybeAskSensorInfo(shouldContinue)
+                // After the ask, so a real answer comes first. The driver keeps the guess only when there is none.
+                G7ExtendedVersionRx.fromWarmup(parsed.opcode, parsed.calibration, parsed.sessionAgeSeconds)?.let(onLongWarmup)
+            }
         }
     }
 
@@ -684,6 +685,7 @@ class G7EgvSession(
         if (!askSensorInfo()) return
         sensorInfoAsked = true
         if (!shouldContinue() || !gatt.isConnected()) return
+        onSensorInfoAsked()
         try {
             gatt.writeControl(G7ExtendedVersionRx.request())
             G7Log.i("${G7LogMarkers.SESSION}: wrote ExtendedVersionTx opcode=0x52")
@@ -693,7 +695,7 @@ class G7EgvSession(
         }
         for (attempt in 0 until CALIBRATION_REPLY_ROUNDS) {
             if (!shouldContinue() || !gatt.isConnected()) return
-            val packet = gatt.awaitControlNotify(CALIBRATION_REPLY_TIMEOUT_MS) ?: break
+            val packet = gatt.awaitControlNotify(SENSOR_INFO_REPLY_TIMEOUT_MS) ?: break
             val info = G7ExtendedVersionRx.parse(packet)
             if (info == null) {
                 handleControlPacket(packet, shouldContinue)
@@ -702,9 +704,7 @@ class G7EgvSession(
             reportSensorInfo(info)
             return
         }
-        val linkUp = gatt.isConnected()
-        if (linkUp) onSensorInfoAsked()
-        G7Log.i("${G7LogMarkers.SESSION}: no sensor info answer linkUp=$linkUp")
+        G7Log.i("${G7LogMarkers.SESSION}: no sensor info answer")
     }
 
     private fun reportSensorInfo(info: G7ExtendedVersionRx) {
@@ -729,5 +729,11 @@ class G7EgvSession(
 
         /** How many packets may arrive before the answer — a glucose packet often comes first. */
         const val CALIBRATION_REPLY_ROUNDS: Int = 3
+
+        /**
+         * Per-wait for the 0x52 answer. It comes before the backfill, so a sensor that does not answer must not
+         * keep the link until the sensor closes it. A real 15-day sensor answered at once (2026-12-16).
+         */
+        const val SENSOR_INFO_REPLY_TIMEOUT_MS: Long = 2_000L
     }
 }

@@ -82,6 +82,11 @@ class G7EmulatedSensor internal constructor(
         get() = lock.withLock { field }
         set(value) = lock.withLock { field = value }
 
+    /** True makes the sensor give no answer to 0x52, so the driver keeps a default. UNVERIFIED: no real sensor seen to do it. */
+    internal var ignoresSensorInfo: Boolean = false
+        get() = lock.withLock { field }
+        set(value) = lock.withLock { field = value }
+
     /** The state the sensor reports in place of its own, with no value. Null when nothing is wrong with it. */
     internal var problem: G7CalibrationState? = null
         get() = lock.withLock { field }

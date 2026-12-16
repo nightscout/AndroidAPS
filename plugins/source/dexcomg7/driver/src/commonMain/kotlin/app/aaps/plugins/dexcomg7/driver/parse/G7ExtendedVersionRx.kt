@@ -49,10 +49,13 @@ data class G7ExtendedVersionRx(
 
         /**
          * [FIFTEEN_DAY] when a reading shows a warm-up longer than [LONG_WARMUP_SECONDS], else null. For a sensor
-         * that did not answer 0x52.
+         * that did not answer 0x52. Only an EGV2 reading (0x4e) gives the age of the session; in 0x4f the same field
+         * is the transmitter clock (see [G7SensorStart.fromEgv]).
          */
-        fun fromWarmup(calibration: G7CalibrationState, sessionAgeSeconds: Int?): G7ExtendedVersionRx? =
-            FIFTEEN_DAY.takeIf { calibration.warmingUp() && (sessionAgeSeconds ?: 0) >= LONG_WARMUP_SECONDS }
+        fun fromWarmup(opcode: Int, calibration: G7CalibrationState, sessionAgeSeconds: Int?): G7ExtendedVersionRx? =
+            FIFTEEN_DAY.takeIf {
+                opcode == G7GlucoseParser.OPCODE_EGV2 && calibration.warmingUp() && (sessionAgeSeconds ?: 0) >= LONG_WARMUP_SECONDS
+            }
 
         /** The request is the opcode alone. */
         fun request(): ByteArray = byteArrayOf(OPCODE)
