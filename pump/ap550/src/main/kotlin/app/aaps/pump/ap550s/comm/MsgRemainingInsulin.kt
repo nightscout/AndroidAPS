@@ -28,7 +28,7 @@ class MsgRemainingInsulin(
 
         val code = intFromBuff(bytes, 0, 1) // code
             var sources = "PUMP"           // 来源初始化为AAPS
-            var bolusTypeText = "--"       // 大剂量类型初始化为常规大剂量
+            var bolusTypeText = ""         // 大剂量类型
 
             aapsLogger.debug(LTag.PUMPBTCOMM, "Remaining insulin response: code = $code" )
             when(code) {
@@ -42,7 +42,9 @@ class MsgRemainingInsulin(
                 19 -> {  sources = "AAPS" ; bolusTypeText = "SQUARE"}
 
                 else -> {
-                    aapsLogger.debug(LTag.PUMPBTCOMM, "Remaining insulin response is unknown")
+                    // 未知记录类型不能默认按扩展大剂量存库，直接忽略
+                    aapsLogger.warn(LTag.PUMPBTCOMM, "Remaining insulin response: unknown code $code, skipping record")
+                    return
                 }
             }
 
@@ -89,8 +91,10 @@ runBlocking {
                             "bolusType = $bolusType, " +
                             "bolusSource = $sources")
                 }
-                // 属于ExtendedBolus的范畴
-                else -> {
+                // 属于ExtendedBolus的范畴：方波和双波。
+                // 泵上报的 value 是总输注量，双波未区分常规量/方波量，只能按扩展大剂量记录。
+                // 注意 syncExtendedBolusWithPumpId 的 rate 参数实际是扩展大剂量总量（单位 U），不是每小时速率。
+                "SQUARE", "DOUBLE" -> {
                     val durationMilli = T.hours(timeHour.toLong()).msecs() + T.mins(timeMinute.toLong()).msecs()
                     val extendedBolusInfo = "${sources}_$bolusTypeText"
 runBlocking {
@@ -110,6 +114,9 @@ runBlocking {
                             "time = ${dateUtil.dateAndTimeAndSecondsString(time)}, " +
                             "amount = $value, " +
                             "extendedBolusInfo = $extendedBolusInfo")
+                }
+                else -> {
+                    aapsLogger.warn(LTag.PUMPBTCOMM, "Remaining insulin response: unexpected bolus type $bolusTypeText, skipping record")
                 }
             }
     }
