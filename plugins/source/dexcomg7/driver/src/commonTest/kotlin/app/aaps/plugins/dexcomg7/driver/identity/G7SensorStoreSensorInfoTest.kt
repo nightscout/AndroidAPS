@@ -108,6 +108,21 @@ class G7SensorStoreSensorInfoTest {
     }
 
     @Test
+    fun `a sensor that used up its tries on an older build is asked again`() {
+        val prefs = MemoryPrefs()
+        val store = G7SensorStore(prefs)
+        store.saveLastMac("AA:BB:CC:DD:EE:01")
+        // As the older build stored it: it asked after the backfill and the sensor did not answer.
+        prefs.edit {
+            putString("sensor_info_asks_mac", "AA:BB:CC:DD:EE:01")
+            putInt("sensor_info_asks", G7SensorStore.MAX_SENSOR_INFO_ASKS)
+        }
+        assertTrue(store.shouldAskSensorInfo())
+        repeat(G7SensorStore.MAX_SENSOR_INFO_ASKS) { store.noteSensorInfoAsked() }
+        assertFalse(store.shouldAskSensorInfo())
+    }
+
+    @Test
     fun `a promoted sensor keeps its own answer`() {
         val store = G7SensorStore(MemoryPrefs())
         store.saveLastMac("AA:BB:CC:DD:EE:01")

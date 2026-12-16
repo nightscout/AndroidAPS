@@ -442,7 +442,12 @@ class G7SensorStore(private val prefs: G7SensorPrefs) {
         private const val KEY_SESSION_LENGTH_S = "sensor_session_length_s"
         private const val KEY_WARMUP_S = "sensor_warmup_s"
         private const val KEY_SENSOR_INFO_MAC = "sensor_info_mac"
-        private const val KEY_SENSOR_INFO_ASKS = "sensor_info_asks"
+
+        /**
+         * Not the first name of this key, `sensor_info_asks`. Older builds asked after the backfill, when the sensor
+         * does not answer, so their tries do not count: a sensor that used them up then is asked again.
+         */
+        private const val KEY_SENSOR_INFO_ASKS = "sensor_info_tries"
         private const val KEY_SENSOR_INFO_ASKS_MAC = "sensor_info_asks_mac"
 
         /** The last fingerstick written to the sensor, and the MAC of that sensor. */
