@@ -44,6 +44,29 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         /** The SMB mark the ring shows: the phone's, or none when its data is too old to trust */
         internal fun shownSmbState(state: SmbState, known: Boolean): SmbState = if (known) state else SmbState.OFF
 
+        /** The size in pixels of the circle picture on a screen [screenWidthPx] wide */
+        internal fun pictureSizePx(screenWidthPx: Int): Int = (screenWidthPx * SLOT_FRACTION).toInt()
+
+        /**
+         * What the ring shows, without the texts: the colour of the reading, its trend, the running mode and the
+         * SMB mark. [modeKnown] is false without data from the phone for some time, see [shownMode].
+         */
+        internal fun ringInput(data: ComplicationStore, modeKnown: Boolean): GlucoseCircleInput {
+            val bg = data.bgData
+            return GlucoseCircleInput(
+                bgText = "",
+                // The wear app's BG colours are the phone's in the dark theme, so the circle looks the same
+                bgColor = bgColor(bg.sgvLevel).toArgb(),
+                strikeThrough = false,
+                trendArrow = bg.trendArrow(),
+                hasBg = bg.timeStamp != 0L,
+                deltaText = "",
+                timeAgoText = "",
+                mode = shownMode(data.statusData.loopMode, modeKnown),
+                smbState = shownSmbState(data.statusData.smbState, modeKnown)
+            )
+        }
+
         /** When the age shown for a reading taken at [timeStamp] changes next, seen at [now] */
         internal fun nextAgeChangeMs(timeStamp: Long, now: Long): Long {
             val minutes = ((now - timeStamp) / Constants.MINUTE_IN_MS).coerceAtLeast(0)
@@ -75,7 +98,7 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
             return null
         }
         val input = input(data, modeKnown)
-        val sizePx = (resources.displayMetrics.widthPixels * SLOT_FRACTION).toInt()
+        val sizePx = pictureSizePx(resources.displayMetrics.widthPixels)
         val description = listOf(input.bgText, input.deltaText, input.timeAgoText).filter { it.isNotEmpty() }.joinToString(", ")
         return SmallImageComplicationData.Builder(
             smallImage = SmallImage.Builder(
@@ -90,21 +113,15 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
 
     private fun input(data: ComplicationStore, modeKnown: Boolean): GlucoseCircleInput {
         val bg = data.bgData
-        val hasBg = bg.timeStamp != 0L
+        val ring = ringInput(data, modeKnown)
         val age = System.currentTimeMillis() - bg.timeStamp
-        return GlucoseCircleInput(
+        return ring.copy(
             bgText = bg.sgvString,
-            // The wear app's BG colours are the phone's in the dark theme, so the circle looks the same
-            bgColor = bgColor(bg.sgvLevel).toArgb(),
-            strikeThrough = hasBg && age > Constants.STALE_MS,
-            trendArrow = bg.trendArrow(),
-            hasBg = hasBg,
+            strikeThrough = ring.hasBg && age > Constants.STALE_MS,
             deltaText = bg.delta,
-            timeAgoText = if (!hasBg) ""
+            timeAgoText = if (!ring.hasBg) ""
             else if (age < Constants.HOUR_IN_MS) getString(R.string.glucose_circle_min_ago, (age / Constants.MINUTE_IN_MS).toInt().coerceAtLeast(0))
-            else displayFormat.shortTimeSince(bg.timeStamp),
-            mode = shownMode(data.statusData.loopMode, modeKnown),
-            smbState = shownSmbState(data.statusData.smbState, modeKnown)
+            else displayFormat.shortTimeSince(bg.timeStamp)
         )
     }
 

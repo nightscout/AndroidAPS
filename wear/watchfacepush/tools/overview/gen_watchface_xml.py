@@ -11,8 +11,9 @@ Layout on the 450 px face, from the design that was agreed:
 - one line under them that says what the loop does with insulin (InsulinNowComplication), or why it does not,
 - two optional slots, one on each side of the circle: the reservoir and the phone battery by default.
 
-In ambient mode the picture is hidden (the wear app does not run then, so its age would stop) and a thin ring with
-the reading as text is shown, whose age the watch counts. IOB, COB and the insulin-now line stay, each unless the
+In ambient mode the picture is hidden (the wear app does not run then, so its age would stop). In its place the
+reading is shown as text, whose age the watch counts, inside the same ring as a picture without text: the ring,
+the trend mark, the running-mode arrow and the SMB mark (GlucoseCircleAmbientComplication sends both). IOB, COB and the insulin-now line stay, each unless the
 wearer switched it off in the watch face editor (AOD_IOB_COB, AOD_INSULIN_NOW). The side slots go.
 """
 import math
@@ -24,9 +25,8 @@ FACE = 450
 CIRCLE = 260
 CX, CY = 225, 192
 SX, SY = CX - CIRCLE // 2, CY - CIRCLE // 2
-UNIT = CIRCLE / 150
-RING_D = round(126 * UNIT - 8 * UNIT)          # the ring's centre line, across
-RING_XY = round(CIRCLE / 2 - RING_D / 2)
+# The ring picture of the ambient mode is dimmer than the awake circle: the screen is on all the time
+AMBIENT_RING_ALPHA = 200
 
 # The tap area over the running-mode arrow and the SMB mark, on the left of the ring (140° to 215° at 59 units)
 MODE_X, MODE_Y, MODE_W, MODE_H = 104, 122, 58, 152
@@ -359,14 +359,6 @@ def face():
             </TimeText>
         </DigitalClock>
 
-        <!-- Ambient ring, at the radius of the ring in the picture -->
-        <PartDraw x="{SX}" y="{SY}" width="{CIRCLE}" height="{CIRCLE}" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
-            <Ellipse x="{RING_XY}" y="{RING_XY}" width="{RING_D}" height="{RING_D}">
-                <Stroke color="#ff5f8f63" thickness="3" />
-            </Ellipse>
-        </PartDraw>
-
         <!-- The circle picture. Tapping it opens the BG graph. -->
         <ComplicationSlot
             name="GlucoseCircle"
@@ -396,21 +388,32 @@ def face():
             slotId="1"
             displayName="Glucose circle always-on"
             isCustomizable="FALSE"
-            supportedTypes="SHORT_TEXT EMPTY"
+            supportedTypes="LONG_TEXT EMPTY"
             alpha="0"
             x="{SX}" y="{SY}" width="{CIRCLE}" height="{CIRCLE}">
             <Variant mode="AMBIENT" target="alpha" value="255" />
             <DefaultProviderPolicy
                 primaryProvider="{PROVIDER}circle.GlucoseCircleAmbientComplication"
-                primaryProviderType="SHORT_TEXT"
+                primaryProviderType="LONG_TEXT"
                 defaultSystemProvider="EMPTY"
                 defaultSystemProviderType="EMPTY" />
             <BoundingOval x="0" y="0" width="{CIRCLE}" height="{CIRCLE}" />
-            <Complication type="SHORT_TEXT">
-                <!-- A short reading (6.6→, 120→) larger; a long one (10.6→) at the size that still fits the ring -->
+            <Complication type="LONG_TEXT">
+                <!-- The ring of the circle as a picture with no text: the same ring, trend mark, running-mode arrow
+                     and SMB mark as while awake. It comes with the reading, as the complication's small image.
+                     A long text, not a short one: Watch Face Format gives a face the small image of a long text,
+                     and of a short text only a one-colour icon. The icon is named here too: a Galaxy Watch5 drew
+                     the small image only in the build that had both, and it draws the picture, not the icon. -->
+                <PartImage x="0" y="0" width="{CIRCLE}" height="{CIRCLE}" tintColor="{TEXT_AMBIENT}">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <PartImage x="0" y="0" width="{CIRCLE}" height="{CIRCLE}" alpha="{AMBIENT_RING_ALPHA}">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+                <!-- A short reading (6.6, 120) larger; a long one (10.6) at the size that still fits the ring -->
                 <Condition>
                     <Expressions>
-                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 4]]></Expression>
+                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 3]]></Expression>
                     </Expressions>
                     <Compare expression="shortReading">
 {text(25, 78, CIRCLE - 50, 82, 70, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}

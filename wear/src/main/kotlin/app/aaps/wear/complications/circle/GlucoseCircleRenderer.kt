@@ -112,6 +112,17 @@ object GlucoseCircleRenderer {
         return bitmap
     }
 
+    /**
+     * Only the ring of [render], with the trend mark, the running-mode arrow and the SMB mark: the same size and
+     * places, and no text. For the always-on screen, where the face writes the reading and its age itself, because
+     * the wear app does not run there and an age in a picture would stop.
+     */
+    fun renderRing(sizePx: Int, input: GlucoseCircleInput): Bitmap {
+        val bitmap = createBitmap(sizePx, sizePx)
+        if (input.hasBg) drawRing(Canvas(bitmap), sizePx / 2f, sizePx / (CIRCLE_DP + 2 * MARGIN_DP), input)
+        return bitmap
+    }
+
     private fun drawRing(canvas: Canvas, centre: Float, unit: Float, input: GlucoseCircleInput) {
         val stroke = RING_DP * unit
         val radius = (CIRCLE_DP * unit - stroke) / 2f
