@@ -1,0 +1,50 @@
+package app.aaps.wear.complications
+
+import android.app.PendingIntent
+import androidx.wear.watchface.complications.data.ComplicationData
+import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.PlainComplicationText
+import androidx.wear.watchface.complications.data.ShortTextComplicationData
+import app.aaps.core.interfaces.logging.LTag
+import app.aaps.wear.R
+
+/**
+ * IOB for the Overview watchface: the number in the text and the unit in the title.
+ *
+ * The face shows the unit smaller and in grey, as the phone's overview does. It cannot split
+ * "1.79U" itself, because the unit is translated and can have more than one letter ("IE", "ед").
+ * [IobIconComplication] keeps the joined text, because other faces show it as it is.
+ *
+ * HIDDEN in the manifest: only the face names it, the chooser does not offer it.
+ */
+class OverviewIobComplication : ModernBaseComplicationProviderService() {
+
+    override fun buildComplicationData(
+        type: ComplicationType,
+        data: app.aaps.wear.data.ComplicationData,
+        complicationPendingIntent: PendingIntent
+    ): ComplicationData? {
+        val iob = data.statusData.iobSum
+        val unit = getString(R.string.insulin_unit_short)
+
+        return when (type) {
+            ComplicationType.SHORT_TEXT -> {
+                ShortTextComplicationData.Builder(
+                    text = PlainComplicationText.Builder(text = iob).build(),
+                    contentDescription = PlainComplicationText.Builder(text = "IOB $iob$unit").build()
+                )
+                    .setTitle(PlainComplicationText.Builder(text = unit).build())
+                    .setTapAction(complicationPendingIntent)
+                    .build()
+            }
+
+            else                        -> {
+                aapsLogger.warn(LTag.WEAR, "Unexpected complication type $type")
+                null
+            }
+        }
+    }
+
+    override fun getProviderCanonicalName(): String = OverviewIobComplication::class.java.canonicalName!!
+    override fun getComplicationAction(): ComplicationAction = ComplicationAction.BOLUS
+}

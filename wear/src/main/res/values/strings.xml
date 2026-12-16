@@ -383,6 +383,7 @@
     <string name="title_activity_disconnect_pump">Disconnect pump</string>
     <string name="title_activity_suspend_loop">Suspend Loop</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s later</string>
     <string name="wizard_carbs_type">Meal type</string>
     <string name="wizard_carbs_type_bread">Bread</string>
     <string name="wizard_carbs_type_cake">Cake</string>

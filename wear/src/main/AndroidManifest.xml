@@ -400,6 +400,60 @@
                 android:value="${applicationId}.watchfacepush.wfs,${applicationId}.watchfacepush.cwf,${applicationId}.watchfacepush.overview" />
         </service>
 
+        <!-- IOB for the overview face: the number and the unit apart, so the face can show the unit
+             smaller and in grey. HIDDEN: only that face names it. SAFE_WATCH_FACES lists all the pushed
+             faces, as everywhere (PushedFaceManifestTest). -->
+        <service
+            android:name=".complications.OverviewIobComplication"
+            android:exported="true"
+            android:icon="@drawable/ic_ins"
+            android:label="@string/complication_iob_icon"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="SHORT_TEXT" />
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="300" />
+            <meta-data
+                android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
+                android:value="${applicationId}.watchfacepush.wfs,${applicationId}.watchfacepush.cwf,${applicationId}.watchfacepush.overview" />
+            <meta-data
+                android:name="android.support.wearable.complications.HIDDEN"
+                android:value="true" />
+        </service>
+
+        <!-- COB for the overview face: the COB number apart from the carbs for later, so the face can
+             show them as the phone does. HIDDEN: only that face names it. SAFE_WATCH_FACES lists all the pushed
+             faces, as everywhere (PushedFaceManifestTest). -->
+        <service
+            android:name=".complications.OverviewCobComplication"
+            android:exported="true"
+            android:icon="@drawable/ic_carbs"
+            android:label="@string/complication_cob_icon"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="SHORT_TEXT" />
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="300" />
+            <meta-data
+                android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
+                android:value="${applicationId}.watchfacepush.wfs,${applicationId}.watchfacepush.cwf,${applicationId}.watchfacepush.overview" />
+            <meta-data
+                android:name="android.support.wearable.complications.HIDDEN"
+                android:value="true" />
+        </service>
+
         <!-- The glucose circle face's picture. Only that face uses it. -->
         <service
             android:name=".complications.circle.GlucoseCircleComplication"

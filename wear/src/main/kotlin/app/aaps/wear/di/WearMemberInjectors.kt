@@ -26,6 +26,8 @@ import app.aaps.wear.complications.IobDetailedComplication
 import app.aaps.wear.complications.IobIconComplication
 import app.aaps.wear.complications.LongStatusComplication
 import app.aaps.wear.complications.LongStatusFlippedComplication
+import app.aaps.wear.complications.OverviewCobComplication
+import app.aaps.wear.complications.OverviewIobComplication
 import app.aaps.wear.complications.RunningModeComplication
 import app.aaps.wear.complications.SgvComplication
 import app.aaps.wear.complications.SgvComplicationExt1
@@ -341,6 +343,18 @@ object WearMemberInjectors {
     @IntoMap
     @ClassKey(IobIconComplication::class)
     fun bindIobIconComplication(injector: MembersInjector<IobIconComplication>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(OverviewIobComplication::class)
+    fun bindOverviewIobComplication(injector: MembersInjector<OverviewIobComplication>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(OverviewCobComplication::class)
+    fun bindOverviewCobComplication(injector: MembersInjector<OverviewCobComplication>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

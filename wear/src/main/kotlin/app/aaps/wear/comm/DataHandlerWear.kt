@@ -45,6 +45,8 @@ import app.aaps.wear.complications.IobDetailedComplication
 import app.aaps.wear.complications.IobIconComplication
 import app.aaps.wear.complications.LongStatusComplication
 import app.aaps.wear.complications.LongStatusFlippedComplication
+import app.aaps.wear.complications.OverviewCobComplication
+import app.aaps.wear.complications.OverviewIobComplication
 import app.aaps.wear.complications.ReservoirComplication
 import app.aaps.wear.complications.RunningModeComplication
 import app.aaps.wear.complications.SgvComplication
@@ -475,6 +477,8 @@ class DataHandlerWear(
             GlucoseCircleComplication::class.java,
             GlucoseCircleAmbientComplication::class.java,
             InsulinNowComplication::class.java,
+            OverviewIobComplication::class.java,
+            OverviewCobComplication::class.java,
             // Long status complications (show detailed glucose + status info)
             LongStatusComplication::class.java,
             LongStatusFlippedComplication::class.java,

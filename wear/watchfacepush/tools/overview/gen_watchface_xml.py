@@ -59,6 +59,40 @@ IOB_COLOR = "#ff64b5f6"     # GeneralColors.iobPrediction, dark
 COB_COLOR = "#ffffa74d"     # the carbs colour of the overview, dark
 LABEL_GREY = "#ffa8a8a8"
 TEXT = "#ffffffff"
+# The unit after the IOB and COB value: smaller, grey and not bold, as on the phone's overview (valueWithSmallUnit).
+# Watch Face Format does not put two font sizes in one Text on the same baseline (a smaller unit stood higher than
+# the bottom of the number), so the number and the unit are two texts side by side. The number ends at UNIT_X,
+# right aligned. The unit starts there. Its box is placed so that both
+# baselines meet: a text sits in the middle of its box, and with Roboto the baseline is about 0.34 x the font size
+# below the middle (ascent 0.93, descent 0.24).
+VALUE_SIZE = 38
+VALUE_H = 44
+UNIT_SIZE = 22
+UNIT_H = 28
+UNIT_COLOR = BAR_TEXT
+UNIT_X = 100
+# The number and the unit are centred together under the name. Watch Face Format cannot measure a text, so the place
+# where the number ends and the unit starts ([UNIT_X] as the default) is worked out from the number of characters:
+# a digit of the bold 38 px font is about 21.5 px wide (measured on a Galaxy Watch5), the decimal mark about 8 px, and
+# the unit about 14 px. Between the number and the unit a fixed gap, as on the phone.
+DIGIT_W = 21.5
+MARK_W = 8
+UNIT_W = 14
+UNIT_GAP = 3
+UNIT_Y = round(VALUE_H / 2 + 0.34 * VALUE_SIZE - UNIT_H / 2 - 0.34 * UNIT_SIZE)
+# The IOB unit is translated and can be longer ("IE"), so its provider sends it apart, in the title. The COB provider
+# sends only the COB number; its unit is "g" as the phone sends it (not translated), and its title is the carbs for
+# later ("45 g later"), shown in the place of the "COB" name as on the phone.
+IOB_NUMBER = "[COMPLICATION.TEXT]"
+IOB_UNIT = '%s<Parameter expression="[COMPLICATION.TITLE]" />'
+COB_NUMBER = "[COMPLICATION.TEXT]"
+LENGTH = "textLength([COMPLICATION.TEXT])"
+# IOB always has one decimal mark ("1.86"), COB has none ("53")
+IOB_SPLIT = f"clamp({ROW_W / 2} + ({DIGIT_W} * ({LENGTH} - 1) + {MARK_W} - {UNIT_GAP + UNIT_W}) / 2, 0, {ROW_W - UNIT_GAP - UNIT_W})"
+COB_SPLIT = f"clamp({ROW_W / 2} + ({DIGIT_W} * {LENGTH} - {UNIT_GAP + UNIT_W}) / 2, 0, {ROW_W - UNIT_GAP - UNIT_W})"
+COB_UNIT = "g"
+LABEL_H = 24
+LABEL_SIZE = 19
 TEXT_AMBIENT = "#ffbdbdbd"
 
 # In ambient mode IOB, COB and insulin now stay, but dimmer: the screen is on all the time
@@ -84,12 +118,35 @@ def text(x, y, w, h, size, color, expression, weight="NORMAL", align="CENTER", a
                 </PartText>'''
 
 
+def value_with_unit(w, h, number, unit, split):
+    """A value and its unit: the number white and bold, right aligned up to [split], and the unit smaller and grey
+    [UNIT_GAP] after it, on the same baseline. [unit] is words, or a Parameter; a Template must hold a Parameter, so
+    words go straight into the Font, on its line: Watch Face Format keeps the spaces around words (a "g" after the
+    indent of a new line became too long for its box and showed as "...")."""
+    unit_content = f"<Template>{unit}</Template>" if "<Parameter" in unit else unit
+    return f'''                <PartText x="0" y="0" width="{UNIT_X}" height="{h}">
+                    <Transform target="width" value="{split}" />
+                    <Text align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="{VALUE_SIZE}" weight="BOLD" slant="NORMAL" color="{TEXT}">
+                            <Template>%s<Parameter expression="{number}" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="{UNIT_X}" y="{UNIT_Y}" width="{w - UNIT_X}" height="{UNIT_H}">
+                    <Transform target="x" value="{split} + {UNIT_GAP}" />
+                    <Text align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="{UNIT_SIZE}" weight="NORMAL" slant="NORMAL" color="{UNIT_COLOR}">{unit_content}</Font>
+                    </Text>
+                </PartText>'''
+
+
 def aod_choice(config, name, x, y, w, h, inner, on_alpha=AMBIENT_ALPHA):
     """[inner] as it is while awake, and in ambient mode as the wearer chose: dimmer ([on_alpha]) or hidden.
-    Watch Face Format has no expression for a choice, so the parts are there twice, once in each option."""
+    Watch Face Format has no expression for a choice, so the parts are there twice, once in each option. The group
+    is at [x], [y]; the options inside it at 0, 0, as a group's place counts from its parent."""
     def option(value, alpha):
         return f'''<BooleanOption id="{value}">
-                    <Group name="{name}{value.title()}" x="{x}" y="{y}" width="{w}" height="{h}">
+                    <Group name="{name}{value.title()}" x="0" y="0" width="{w}" height="{h}">
                         <Variant mode="AMBIENT" target="alpha" value="{alpha}" />
 {inner}
                     </Group>
@@ -111,8 +168,57 @@ def label(x, y, w, h, size, color, words):
         </PartText>'''
 
 
-def value_slot(slot_id, name, provider, x, color):
-    """IOB or COB: a coloured label and the value, fixed. The phone's overview shows them the same way."""
+def label_part(w, h, color, template):
+    return f'''                <PartText x="0" y="0" width="{w}" height="{h}">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="{LABEL_SIZE}" weight="BOLD" slant="NORMAL" color="{color}">{template}</Font>
+                    </Text>
+                </PartText>'''
+
+
+def cob_label():
+    """"COB", or in its place the carbs for later ("45 g later") as on the phone: the title of the COB provider."""
+    return f'''                <Condition>
+                    <Expressions>
+                        <Expression name="later"><![CDATA[textLength([COMPLICATION.TITLE]) > 0]]></Expression>
+                    </Expressions>
+                    <Compare expression="later">
+{label_part(ROW_W, LABEL_H, COB_COLOR, '<Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>')}
+                    </Compare>
+                    <Default>
+{label_part(ROW_W, LABEL_H, COB_COLOR, "COB")}
+                    </Default>
+                </Condition>'''
+
+
+def cob_slot(slot_id):
+    """COB: as [value_slot], but the name is in the slot, as the provider's title can take its place."""
+    return f'''        <!-- COB -->
+        <ComplicationSlot
+            name="COB"
+            slotId="{slot_id}"
+            displayName="COB"
+            isCustomizable="FALSE"
+            supportedTypes="SHORT_TEXT EMPTY"
+            x="{COB_X}" y="{ROW_Y}" width="{ROW_W}" height="{LABEL_H + 44}">
+            <DefaultProviderPolicy
+                primaryProvider="{PROVIDER}OverviewCobComplication"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="{ROW_W}" height="{LABEL_H + 44}" />
+            <Complication type="SHORT_TEXT">
+{aod_choice(AOD_IOB_COB, "COBLabel", 0, 0, ROW_W, LABEL_H, cob_label())}
+{aod_choice(AOD_IOB_COB, "COBValue", 0, LABEL_H, ROW_W, 44, value_with_unit(ROW_W, 44, COB_NUMBER, COB_UNIT, COB_SPLIT))}
+            </Complication>
+            <Complication type="EMPTY">
+{aod_choice(AOD_IOB_COB, "COBLabelEmpty", 0, 0, ROW_W, LABEL_H, label_part(ROW_W, LABEL_H, COB_COLOR, "COB"))}
+            </Complication>
+        </ComplicationSlot>'''
+
+
+def value_slot(slot_id, name, provider, x, color, number, unit):
+    """IOB: a coloured label and the value with its unit, fixed. The phone's overview shows them the same way."""
     return f'''        <!-- {name} -->
 {aod_choice(AOD_IOB_COB, name + "Label", 0, 0, FACE, FACE, label(x, ROW_Y, ROW_W, 24, 19, color, name))}
         <ComplicationSlot
@@ -129,7 +235,7 @@ def value_slot(slot_id, name, provider, x, color):
                 defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="{ROW_W}" height="44" />
             <Complication type="SHORT_TEXT">
-{aod_choice(AOD_IOB_COB, name + "Value", 0, 0, ROW_W, 44, text(0, 0, ROW_W, 44, 38, TEXT, "[COMPLICATION.TEXT]", weight="BOLD"))}
+{aod_choice(AOD_IOB_COB, name + "Value", 0, 0, ROW_W, 44, value_with_unit(ROW_W, 44, number, unit, IOB_SPLIT))}
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>'''
@@ -338,9 +444,9 @@ def face():
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-{value_slot(2, "IOB", "IobIconComplication", IOB_X, IOB_COLOR)}
+{value_slot(2, "IOB", "OverviewIobComplication", IOB_X, IOB_COLOR, IOB_NUMBER, IOB_UNIT)}
 
-{value_slot(3, "COB", "CobIconComplication", COB_X, COB_COLOR)}
+{cob_slot(3)}
 
         <!-- Insulin now, or why the loop gives none: the line of the overview's insulin-now chip, as a centred
              picture the wear app draws, with the SMB in the insulin colour; Watch Face Format cannot centre an icon
