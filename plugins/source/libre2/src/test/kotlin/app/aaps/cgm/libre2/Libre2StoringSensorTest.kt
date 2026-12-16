@@ -20,14 +20,14 @@ class Libre2StoringSensorTest {
 
     @Test
     fun theFirstSensorTakesOver() {
-        val choice = Libre2StoringSensor(null, emptyMap(), now)
+        val choice = Libre2StoringSensor(null, emptyMap(), 0L, now)
         assertThat(choice.decide(old, listOf(old), now)).isEqualTo(Decision.Switch(null))
         assertThat(choice.decide(old, listOf(old), now + 60_000)).isEqualTo(Decision.Store)
     }
 
     @Test
     fun aSecondSensorDoesNotStoreWhileTheFirstSends() {
-        val choice = Libre2StoringSensor("OLD", emptyMap(), now)
+        val choice = Libre2StoringSensor("OLD", emptyMap(), 0L, now)
         repeat(30) { minute ->
             val t = now + minute * 60_000L
             choice.onGoodValue("OLD", t)
@@ -39,7 +39,7 @@ class Libre2StoringSensorTest {
 
     @Test
     fun theNewSensorTakesOverWhenTheOldOneStopsSending() {
-        val choice = Libre2StoringSensor("OLD", emptyMap(), now)
+        val choice = Libre2StoringSensor("OLD", emptyMap(), 0L, now)
         choice.onGoodValue("OLD", now)
         assertThat(choice.decide(new, listOf(old, new), now + SWITCH_AFTER_MS)).isEqualTo(Decision.NotStoring("OLD"))
         assertThat(choice.decide(new, listOf(old, new), now + SWITCH_AFTER_MS + 1)).isEqualTo(Decision.Switch("OLD"))
@@ -51,21 +51,21 @@ class Libre2StoringSensorTest {
     @Test
     fun theNewSensorTakesOverAtOnceWhenTheOldOneEndsFailsOrIsRemoved() {
         for (sensors in listOf(listOf(old.copy(sensorState = 5), new), listOf(old.copy(sensorState = 6), new), listOf(new))) {
-            val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), now)
+            val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), 0L, now)
             assertThat(choice.decide(new, sensors, now)).isEqualTo(Decision.Switch("OLD"))
         }
     }
 
     @Test
     fun theNewSensorTakesOverWhenTheOldOneLostItsPairing() {
-        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), now)
+        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), 0L, now)
         assertThat(choice.decide(new, listOf(old.copy(pairingLostAt = now), new), now)).isEqualTo(Decision.Switch("OLD"))
     }
 
     @Test
     fun theNewSensorTakesOverWhenTheWearTimeOfTheOldOneIsOver() {
         val worn = old.copy(start = old.start - 3 * 24 * 60 * 60L)
-        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), now)
+        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), 0L, now)
         assertThat(choice.decide(new, listOf(worn, new), now)).isEqualTo(Decision.Switch("OLD"))
     }
 
@@ -73,8 +73,61 @@ class Libre2StoringSensorTest {
     fun afterARestartTheOldSensorHasTimeToSendAgain() {
         // The last good value of the old sensor is an hour old, because the app was off.
         val startedAt = now
-        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now - 60 * 60_000L), startedAt)
+        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now - 60 * 60_000L), 0L, startedAt)
         assertThat(choice.decide(new, listOf(old, new), now + 60_000)).isEqualTo(Decision.NotStoring("OLD"))
         assertThat(choice.decide(new, listOf(old, new), startedAt + SWITCH_AFTER_MS + 1)).isEqualTo(Decision.Switch("OLD"))
+    }
+
+    @Test
+    fun afterAGapOfBothSensorsTheStoringSensorHasTimeToSendAgain() {
+        val choice = Libre2StoringSensor("OLD", emptyMap(), 0L, now)
+        choice.onGoodValue("OLD", now)
+        choice.onGoodValue("NEW", now)
+        // The phone loses both sensors for 30 minutes. The frame of the new sensor comes first.
+        val back = now + 30 * 60_000L
+        choice.onGoodValue("NEW", back)
+        assertThat(choice.decide(new, listOf(old, new), back)).isEqualTo(Decision.NotStoring("OLD"))
+        // The old sensor comes back a minute later and keeps storing.
+        choice.onGoodValue("OLD", back + 60_000)
+        assertThat(choice.decide(old, listOf(old, new), back + 60_000)).isEqualTo(Decision.Store)
+        assertThat(choice.decide(new, listOf(old, new), back + 60_000)).isEqualTo(Decision.NotStoring("OLD"))
+    }
+
+    @Test
+    fun afterAGapOfBothSensorsTheOtherTakesOverWhenTheStoringOneDoesNotComeBack() {
+        val choice = Libre2StoringSensor("OLD", emptyMap(), 0L, now)
+        choice.onGoodValue("OLD", now)
+        val back = now + 30 * 60_000L
+        choice.onGoodValue("NEW", back)
+        assertThat(choice.decide(new, listOf(old, new), back + SWITCH_AFTER_MS)).isEqualTo(Decision.NotStoring("OLD"))
+        assertThat(choice.decide(new, listOf(old, new), back + SWITCH_AFTER_MS + 1)).isEqualTo(Decision.Switch("OLD"))
+    }
+
+    @Test
+    fun theSensorsDoNotChangeBackAndForthOverManyGaps() {
+        val choice = Libre2StoringSensor("OLD", emptyMap(), 0L, now)
+        var t = now
+        repeat(5) {
+            choice.onGoodValue("OLD", t)
+            choice.onGoodValue("NEW", t)
+            assertThat(choice.decide(old, listOf(old, new), t)).isEqualTo(Decision.Store)
+            // A gap of both. The other sensor sends first each time.
+            t += 20 * 60_000L
+            val first = if (it % 2 == 0) "NEW" else "OLD"
+            choice.onGoodValue(first, t)
+            if (first == "NEW") assertThat(choice.decide(new, listOf(old, new), t)).isEqualTo(Decision.NotStoring("OLD"))
+            t += 60_000L
+        }
+        assertThat(choice.serial).isEqualTo("OLD")
+    }
+
+    @Test
+    fun theCutIsKeptUntilTheNextSwitch() {
+        val choice = Libre2StoringSensor("OLD", mapOf("OLD" to now), 0L, now)
+        assertThat(choice.decide(new, listOf(new), now)).isEqualTo(Decision.Switch("OLD"))
+        choice.storeFrom(now - 5_000)
+        assertThat(choice.storingFrom).isEqualTo(now - 5_000)
+        assertThat(choice.decide(new, listOf(new), now + 60_000)).isEqualTo(Decision.Store)
+        assertThat(choice.storingFrom).isEqualTo(now - 5_000)
     }
 }

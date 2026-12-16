@@ -93,18 +93,24 @@ data class Libre2Sensor(
  * What the driver keeps between app starts besides the sensors.
  *
  * @property storing the serial of the sensor whose values are stored (see [Libre2StoringSensor]).
+ * @property storingFrom values of [storing] at or before this phone time are not stored, see
+ *   [Libre2StoringSensor.storingFrom].
  * @property lastGood the phone time of the last good value of each sensor.
  * @property lastFrame the phone time of the last Bluetooth frame of each sensor, so the alerts after a restart know which
  *   sensor still sends.
  * @property removedStarts the start (algorithm seconds) of each sensor the user removed. When the user scans it again,
  *   the start stays the same. A start made again from the scan can differ by up to 59 seconds, and then every value
  *   and the sensor change would be stored a second time (acceptance B4, B5).
+ * @property endingNotified the serials of the sensors whose "sensor ends soon" alert was raised. It is raised one time
+ *   only, also over an app restart, because the core does not keep a silenced event alert.
  */
 data class Libre2Links(
     val storing: String? = null,
+    val storingFrom: Long = 0L,
     val lastGood: Map<String, Long> = emptyMap(),
     val lastFrame: Map<String, Long> = emptyMap(),
-    val removedStarts: Map<String, Long> = emptyMap()
+    val removedStarts: Map<String, Long> = emptyMap(),
+    val endingNotified: Set<String> = emptySet()
 )
 
 /**
@@ -207,7 +213,9 @@ class Libre2SensorStore(private val context: Context, private val config: Config
         fun times(prefix: String) = p.stringPropertyNames().filter { it.startsWith(prefix) }
             .mapNotNull { key -> p.getProperty(key).toLongOrNull()?.let { key.removePrefix(prefix) to it } }.toMap()
         return Libre2Links(
-            storing = p.getProperty("storing"), lastGood = times("lastGood."), lastFrame = times("lastFrame."), removedStarts = times("removedStart.")
+            storing = p.getProperty("storing"), storingFrom = p.getProperty("storingFrom")?.toLongOrNull() ?: 0L,
+            lastGood = times("lastGood."), lastFrame = times("lastFrame."), removedStarts = times("removedStart."),
+            endingNotified = p.getProperty("endingNotified")?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
         )
     }
 
@@ -215,6 +223,8 @@ class Libre2SensorStore(private val context: Context, private val config: Config
     fun saveLinks(links: Libre2Links) {
         val p = Properties()
         links.storing?.let { p.setProperty("storing", it) }
+        p.setProperty("storingFrom", links.storingFrom.toString())
+        if (links.endingNotified.isNotEmpty()) p.setProperty("endingNotified", links.endingNotified.joinToString(","))
         links.lastGood.forEach { (serial, time) -> p.setProperty("lastGood.$serial", time.toString()) }
         links.lastFrame.forEach { (serial, time) -> p.setProperty("lastFrame.$serial", time.toString()) }
         links.removedStarts.forEach { (serial, start) -> p.setProperty("removedStart.$serial", start.toString()) }

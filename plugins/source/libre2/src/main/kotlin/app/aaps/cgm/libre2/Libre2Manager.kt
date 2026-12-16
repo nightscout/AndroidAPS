@@ -152,10 +152,13 @@ class Libre2Manager(
     private val kept by lazy { store.loadLinks() }
 
     /** The one sensor whose values are stored. Only used under [mutex]. */
-    private val storing by lazy { Libre2StoringSensor(kept.storing, kept.lastGood, dateUtil.now()) }
+    private val storing by lazy { Libre2StoringSensor(kept.storing, kept.lastGood, kept.storingFrom, dateUtil.now()) }
 
     /** The phone time of the last Bluetooth frame of each sensor, kept over a restart for the alerts. Under [mutex]. */
     private val lastFrames by lazy { kept.lastFrame.toMutableMap() }
+
+    /** The sensors whose "sensor ends soon" alert was raised, see [Libre2Links.endingNotified]. Under [mutex]. */
+    private val endingNotified by lazy { kept.endingNotified.toMutableSet() }
 
     /** The start of each removed sensor, see [Libre2Links.removedStarts]. Under [mutex]. */
     private val removedStarts by lazy { LinkedHashMap(kept.removedStarts) }
@@ -471,7 +474,7 @@ class Libre2Manager(
         }
         saveSensor(updated)
         result?.let { updateReadingError(updated, it, fromScan = true, now) }
-        if (result?.hasGlucose == true) storing.onGoodValue(updated.serial, now)
+        if (result?.let(::storable) == true) storing.onGoodValue(updated.serial, now)
 
         val readings = result?.let { Libre2Readings.from(it, now, withHistory = true) } ?: Libre2ReadingSet(emptyList(), null)
         if (streaming != null) closeLink(updated.serial)
@@ -543,7 +546,7 @@ class Libre2Manager(
                 logResult(current, result, "ble")
                 store.saveState(current, result.state)
                 lastFrames[current.serial] = now
-                if (result.hasGlucose) storing.onGoodValue(current.serial, now)
+                if (storable(result)) storing.onGoodValue(current.serial, now)
                 val next = current.copy(
                     start = result.start.takeIf { it > 0 } ?: current.start,
                     sensorState = if (result.hasGlucose && current.sensorState in 1..2) 3 else current.sensorState
@@ -562,10 +565,15 @@ class Libre2Manager(
         }
     }
 
+    /** A good value that can be stored. LO and HI are good values too, but they are not stored. */
+    private fun storable(result: Libre2Result): Boolean = result.hasGlucose && Libre2Readings.inRange(result.glucose)
+
     /** Call under [mutex]. Keeps [storing] and [lastFrames] for the next app start. A failed write is only logged. */
     private fun saveLinks() {
         try {
-            store.saveLinks(Libre2Links(storing.serial, storing.lastGoodValues, lastFrames.toMap(), removedStarts.toMap()))
+            store.saveLinks(
+                Libre2Links(storing.serial, storing.storingFrom, storing.lastGoodValues, lastFrames.toMap(), removedStarts.toMap(), endingNotified.toSet())
+            )
         } catch (e: Exception) {
             Libre2Log.e("$ERROR: saving the link state failed: ${e.message}", e)
         }
@@ -660,18 +668,21 @@ class Libre2Manager(
 
                 is Libre2StoringSensor.Decision.Switch     -> {
                     Libre2Log.i("$SESSION: [${maskSerial(sensor.serial)}] now stores the values, before [${maskSerial(decision.previous)}]")
+                    // The values of the sensor before stay. Older values of this one would come between them, now
+                    // and in each later frame or scan, so the cut is kept.
+                    if (decision.previous != null)
+                        storing.storeFrom((persistenceLayer.getLastGlucoseValue()?.timestamp ?: 0L) + Libre2Readings.MIN_SPACING_MS)
                     saveLinks()
-                    if (decision.previous != null) {
-                        // The values of the sensor before stay. Older values of this one would come between them.
-                        val cut = (persistenceLayer.getLastGlucoseValue()?.timestamp ?: 0L) + Libre2Readings.MIN_SPACING_MS
-                        toStore = toStore.filter { it.timestamp > cut }
-                        newestToStore = newestToStore?.takeIf { it.timestamp > cut }
-                    }
                     // The sensor change is recorded when the new sensor takes over (acceptance B5).
                     insertion = insertion ?: Libre2Readings.insertionMillis(sensor.start, dateUtil.now())
                 }
 
                 Libre2StoringSensor.Decision.Store         -> Unit
+            }
+            val cut = storing.storingFrom
+            if (cut > 0) {
+                toStore = toStore.filter { it.timestamp > cut }
+                newestToStore = newestToStore?.takeIf { it.timestamp > cut }
             }
             val all = toStore + listOfNotNull(newestToStore)
             val existing = if (all.isEmpty()) emptyList() else persistenceLayer.getBgReadingsDataFromTimeToTime(
