@@ -177,6 +177,10 @@
     <string name="wear_custom_watchface">Watchface personalizzata: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installazione…</string>
     <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">L\'orologio mostra la watchface Complicazioni. Seleziona la watchface personalizzata per vedere %1$s sull\'orologio.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Sull\'orologio</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Usa sull\'orologio</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Il quadrante che carichi sotto. Scegli un disegno dalla comunità o fai il tuo. Non cambiabile sull\'orologio.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Tutti i tuoi dati a colpo d\'occhio: grafico, glucosio, IOB, COB, basale e molto altro negli slot di complicazione AAPS.</string>
     <string name="wear_pushed_watchface_confirm_title">Cambiare la watchface sull\'orologio?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s sostituirà la %2$s sull\'orologio.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s sostituirà la %2$s sull\'orologio. Le complicazioni che hai cambiato nell\'editor della watchface tornano ai valori predefiniti.</string>
