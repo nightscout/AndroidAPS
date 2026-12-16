@@ -268,7 +268,8 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   pages, the history and the scan).
 - **C1 and C3, not checked:** CircleCI and Codecov did not run on this PR. `Libre2ScenarioTest` has no time in
   `part_seconds`, and the coverage is not known.
-- **R1-R10:** done on 2026-12-15 with a real FreeStyle Libre 2 Plus (EU) sensor, except R4: a Libre 2 takes no
-  calibration. That was before the review changes of 2026-12-15 (one storing sensor, the NFC consent, the native
-  build flags), which have not run on a sensor yet.
+- **R1-R10:** done again on 2026-12-16 with a real FreeStyle Libre 2 Plus (EU) sensor, on the build with the changes
+  of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
+  changes), except R4: a Libre 2 takes no calibration. Not run on a sensor yet: "sensor ends soon" after an app
+  restart in the last hour of a sensor.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.
