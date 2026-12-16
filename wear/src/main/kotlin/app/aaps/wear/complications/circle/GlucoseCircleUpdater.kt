@@ -9,9 +9,12 @@ import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUp
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.wear.complications.InsulinNowComplication
+import app.aaps.wear.complications.OverviewCobComplication
+import app.aaps.wear.complications.OverviewIobComplication
 import app.aaps.wear.complications.cwf.CwfComplicationUpdater
 import app.aaps.wear.complications.cwf.CwfFaceComplication
 import app.aaps.wear.data.ComplicationDataRepository
+import app.aaps.wear.interaction.utils.Constants
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -68,6 +71,20 @@ class GlucoseCircleUpdater(
         ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, InsulinNowComplication::class.java))
     }
 
+    /**
+     * IOB and COB of the overview face show "--" without data from the phone for some time. No new data comes
+     * then to ask for them, so they are asked for here, when that time is over and when the watch wakes.
+     */
+    private val iob by lazy {
+        ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, OverviewIobComplication::class.java))
+    }
+    private val cob by lazy {
+        ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, OverviewCobComplication::class.java))
+    }
+
+    /** Whether IOB and COB were asked for since the data from the phone got old, so it is done once */
+    private var askedSinceNoSync = false
+
     private fun hasDemand(): Boolean =
         CwfComplicationUpdater.demandActive(GlucoseCircleComplication.lastRequestMs, System.currentTimeMillis())
 
@@ -90,6 +107,8 @@ class GlucoseCircleUpdater(
                 // The same picture in both modes, the face dims it: a new one only at wake, for the time left of
                 // a stopped loop, which did not go on while the watch slept
                 insulinNow.requestUpdateAll()
+                iob.requestUpdateAll()
+                cob.requestUpdateAll()
             }
             ambient.requestUpdateAll()
             // The current wait was computed before the mode changed
@@ -105,7 +124,8 @@ class GlucoseCircleUpdater(
                     delay(IDLE_POLL_MS)
                     continue
                 }
-                val timeStamp = complicationDataRepository.complicationData.first().bgData.timeStamp
+                val data = complicationDataRepository.complicationData.first()
+                val timeStamp = data.bgData.timeStamp
                 val now = System.currentTimeMillis()
                 val wait =
                     if (timeStamp == 0L) MAX_WAIT_MS
@@ -115,6 +135,12 @@ class GlucoseCircleUpdater(
                 if (!CwfFaceComplication.isAmbient(context)) {
                     circle.requestUpdateAll()
                     insulinNow.requestUpdateAll()
+                    val noSync = System.currentTimeMillis() - data.lastUpdateTimestamp > Constants.STALE_MS
+                    if (noSync && !askedSinceNoSync) {
+                        iob.requestUpdateAll()
+                        cob.requestUpdateAll()
+                    }
+                    askedSinceNoSync = noSync
                 }
             }
         }

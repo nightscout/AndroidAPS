@@ -1,5 +1,7 @@
 package app.aaps.wear.complications
 
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import app.aaps.wear.AAPSLoggerTest
@@ -46,6 +48,18 @@ internal class OverviewCobComplicationTest {
         val data = sut.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
 
         assertThat(data.text.getTextAt(sut.resources, now).toString()).isEqualTo("15")
+        assertThat(data.title?.getTextAt(sut.resources, now).toString()).isEmpty()
+    }
+
+    @Test
+    fun `without data from the phone the number is two dashes, and no carbs for later are shown`() {
+        val sut = sut()
+        val now = Instant.now()
+        val tap = PendingIntent.getActivity(sut, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val store = sut.getPreviewComplicationData().let { it.copy(statusData = it.statusData.copy(cob = "70(45)g")) }
+        val data = sut.buildNoSyncComplicationData(ComplicationType.SHORT_TEXT, store, tap) as ShortTextComplicationData
+
+        assertThat(data.text.getTextAt(sut.resources, now).toString()).isEqualTo("--")
         assertThat(data.title?.getTextAt(sut.resources, now).toString()).isEmpty()
     }
 

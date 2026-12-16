@@ -54,10 +54,30 @@ class OverviewFaceTemplateTest {
         assertThat(slot.getAttribute("height").toFloat()).isEqualTo(InsulinNowRenderer.HEIGHT)
     }
 
+    @Test
+    fun `the always-on reading is written where the wear app draws the line through an old one`() {
+        val readings = elements(slot("GlucoseCircleAmbient"), "PartText").mapNotNull { part ->
+            val size = elements(part, "Font").single().getAttribute("size").toFloat()
+            if (size == OverviewFace.AMBIENT_READING_SHORT_SIZE || size == OverviewFace.AMBIENT_READING_LONG_SIZE) part else null
+        }
+
+        // One PartText for the short reading and one for the long one
+        assertThat(readings).hasSize(2)
+        readings.forEach { part ->
+            val middle = part.getAttribute("y").toFloat() + part.getAttribute("height").toFloat() / 2
+            assertThat(middle).isWithin(1f).of(OverviewFace.AMBIENT_READING_MIDDLE_Y)
+        }
+        val shortRule = elements(slot("GlucoseCircleAmbient"), "Expression").single().textContent
+        assertThat(shortRule).contains("<= ${OverviewFace.AMBIENT_READING_SHORT_MAX_LENGTH}")
+    }
+
     private fun slot(name: String): Element = elements(template, "ComplicationSlot").single { it.getAttribute("name") == name }
 
     private fun elements(document: Document, tag: String): List<Element> =
         document.getElementsByTagName(tag).let { nodes -> (0 until nodes.length).map { nodes.item(it) as Element } }
+
+    private fun elements(parent: Element, tag: String): List<Element> =
+        parent.getElementsByTagName(tag).let { nodes -> (0 until nodes.length).map { nodes.item(it) as Element } }
 
     private fun parse(file: File): Document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
 

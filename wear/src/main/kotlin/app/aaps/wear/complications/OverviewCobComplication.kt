@@ -24,8 +24,19 @@ class OverviewCobComplication : ModernBaseComplicationProviderService() {
         type: ComplicationType,
         data: ComplicationStore,
         complicationPendingIntent: PendingIntent
-    ): ComplicationData? {
-        val cob = data.statusData.cob
+    ): ComplicationData? = build(type, data.statusData.cob, complicationPendingIntent)
+
+    /**
+     * No data from the phone for some time: COB goes on changing, so the last number is not true any more. The
+     * face shows "--" in its place, and "COB" in the place of the carbs for later. See [OverviewIobComplication].
+     */
+    override fun buildNoSyncComplicationData(
+        type: ComplicationType,
+        data: ComplicationStore,
+        complicationPendingIntent: PendingIntent
+    ): ComplicationData? = build(type, UNKNOWN_COB, complicationPendingIntent)
+
+    private fun build(type: ComplicationType, cob: String, complicationPendingIntent: PendingIntent): ComplicationData? {
         val (number, later) = splitCob(cob)
 
         return when (type) {
@@ -52,6 +63,9 @@ class OverviewCobComplication : ModernBaseComplicationProviderService() {
     override fun getComplicationAction(): ComplicationAction = ComplicationAction.WIZARD
 
     companion object {
+
+        /** An unknown COB, as the phone writes it */
+        internal const val UNKNOWN_COB = "--g"
 
         /** "70(45)g", "70g" or "--g" as the phone sends it (`generateCOBString`). */
         private val COB = Regex("""^(.*?)(?:\((\d+)\))?g$""")

@@ -9,4 +9,14 @@ internal object OverviewFace {
 
     /** The width the face is laid out for (`FACE` in the generator). A watch scales it to its screen. */
     const val WIDTH = 450f
+
+    /**
+     * The reading the face writes on the always-on screen, inside the ring: its font size for a short reading
+     * ("6.6", "120") and for a longer one ("10.6"), and the middle of its line from the top of the circle slot.
+     * The wear app draws the line through an old reading there, see `GlucoseCircleRenderer.renderRing`.
+     */
+    const val AMBIENT_READING_SHORT_MAX_LENGTH = 3
+    const val AMBIENT_READING_SHORT_SIZE = 70f
+    const val AMBIENT_READING_LONG_SIZE = 62f
+    const val AMBIENT_READING_MIDDLE_Y = 119f
 }

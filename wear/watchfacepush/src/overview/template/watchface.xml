@@ -71,7 +71,9 @@
                 <PartImage x="0" y="0" width="260" height="260" alpha="200">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
-                <!-- A short reading (6.6, 120) larger; a long one (10.6) at the size that still fits the ring -->
+                <!-- A short reading (6.6, 120) larger; a long one (10.6) at the size that still fits the ring. The
+                     wear app draws the line through an old reading into the ring picture, at this place and for
+                     these sizes: OverviewFace in the wear app has the same numbers. -->
                 <Condition>
                     <Expressions>
                         <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 3]]></Expression>

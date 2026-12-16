@@ -27,6 +27,9 @@ CX, CY = 225, 192
 SX, SY = CX - CIRCLE // 2, CY - CIRCLE // 2
 # The ring picture of the ambient mode is dimmer than the awake circle: the screen is on all the time
 AMBIENT_RING_ALPHA = 200
+# The reading the face writes inside the ring in ambient mode: the font size for a short reading and for a longer
+# one, and the middle of its line from the top of the circle slot. OverviewFace in the wear app has the same numbers.
+READING_SHORT_MAX, READING_SHORT_SIZE, READING_LONG_SIZE, READING_MIDDLE_Y = 3, 70, 62, 119
 
 # The tap area over the running-mode arrow and the SMB mark, on the left of the ring (140° to 215° at 59 units)
 MODE_X, MODE_Y, MODE_W, MODE_H = 104, 122, 58, 152
@@ -410,16 +413,18 @@ def face():
                 <PartImage x="0" y="0" width="{CIRCLE}" height="{CIRCLE}" alpha="{AMBIENT_RING_ALPHA}">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
-                <!-- A short reading (6.6, 120) larger; a long one (10.6) at the size that still fits the ring -->
+                <!-- A short reading (6.6, 120) larger; a long one (10.6) at the size that still fits the ring. The
+                     wear app draws the line through an old reading into the ring picture, at this place and for
+                     these sizes: OverviewFace in the wear app has the same numbers. -->
                 <Condition>
                     <Expressions>
-                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 3]]></Expression>
+                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= {READING_SHORT_MAX}]]></Expression>
                     </Expressions>
                     <Compare expression="shortReading">
-{text(25, 78, CIRCLE - 50, 82, 70, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
+{text(25, READING_MIDDLE_Y - 41, CIRCLE - 50, 82, READING_SHORT_SIZE, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
                     </Compare>
                     <Default>
-{text(30, 82, CIRCLE - 60, 76, 62, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
+{text(30, READING_MIDDLE_Y - 37, CIRCLE - 60, 76, READING_LONG_SIZE, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
                     </Default>
                 </Condition>
 {text(40, 160, CIRCLE - 80, 34, 26, TEXT_AMBIENT, "[COMPLICATION.TITLE]")}
