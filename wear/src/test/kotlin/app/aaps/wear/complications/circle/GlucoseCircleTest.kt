@@ -1,9 +1,12 @@
 package app.aaps.wear.complications.circle
 
+import androidx.compose.ui.graphics.toArgb
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
+import app.aaps.wear.data.ComplicationData as ComplicationStore
+import app.aaps.wear.interaction.activities.BgHighColor
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -93,6 +96,41 @@ class GlucoseCircleTest {
         // Before, the circle kept a running closed loop with SMB while the phone was out of reach
         assertThat(GlucoseCircleComplication.shownMode(LoopStatusData.LoopMode.CLOSED, known = false)).isEqualTo(LoopStatusData.LoopMode.UNKNOWN)
         assertThat(GlucoseCircleComplication.shownSmbState(SmbState.ON, known = false)).isEqualTo(SmbState.OFF)
+    }
+
+    /** A store with a reading and a closed loop with SMB, as the phone sends them */
+    private fun store(): ComplicationStore = ComplicationStore().let {
+        it.copy(
+            bgData = it.bgData.copy(timeStamp = 1_000_000, sgvLevel = 1, slopeArrow = TrendArrow.SINGLE_UP.symbol),
+            statusData = it.statusData.copy(loopMode = LoopStatusData.LoopMode.CLOSED, smbState = SmbState.ON)
+        )
+    }
+
+    @Test
+    fun `the ring of the always-on screen has the reading's colour, trend, mode and SMB mark, and no text`() {
+        val ring = GlucoseCircleComplication.ringInput(store(), modeKnown = true)
+
+        assertThat(ring.hasBg).isTrue()
+        assertThat(ring.bgColor).isEqualTo(BgHighColor.toArgb())
+        assertThat(ring.trendArrow).isEqualTo(TrendArrow.SINGLE_UP)
+        assertThat(ring.mode).isEqualTo(LoopStatusData.LoopMode.CLOSED)
+        assertThat(ring.smbState).isEqualTo(SmbState.ON)
+        // The face writes the reading and its age itself: an age in a picture stops when the wear app sleeps
+        assertThat(ring.bgText + ring.deltaText + ring.timeAgoText).isEmpty()
+        assertThat(ring.strikeThrough).isFalse()
+    }
+
+    @Test
+    fun `without data from the phone the always-on ring shows no mode and no SMB mark`() {
+        val ring = GlucoseCircleComplication.ringInput(store(), modeKnown = false)
+
+        assertThat(ring.mode).isEqualTo(LoopStatusData.LoopMode.UNKNOWN)
+        assertThat(ring.smbState).isEqualTo(SmbState.OFF)
+    }
+
+    @Test
+    fun `before the first reading there is no ring`() {
+        assertThat(GlucoseCircleComplication.ringInput(ComplicationStore(), modeKnown = true).hasBg).isFalse()
     }
 
     @Test

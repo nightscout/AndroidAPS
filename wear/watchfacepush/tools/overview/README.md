@@ -10,6 +10,12 @@ python3 wear/watchfacepush/tools/overview/gen_watchface_xml.py wear/watchfacepus
 The BG circle itself is not in the face: the wear app draws it as a picture (`GlucoseCircleRenderer`,
 with the running-mode arrow and the SMB mark of the overview's `RunningModeRing`).
 
+On the always-on screen the wear app does not run, so an age in a picture would stop. There the face
+writes the reading and its age itself, and the wear app sends only the ring as a picture with no text:
+the same ring, trend mark, running-mode arrow and SMB mark (`GlucoseCircleAmbientComplication`). It is
+a long text complication with a small image. A short text gives a face only a one-colour icon. The
+data also has the ring as its icon: a Galaxy Watch5 drew the small image only then.
+
 ## Preview picture
 
 The preview is a screenshot of the face on a Galaxy Watch5: 450 x 450 pixels, with transparent
