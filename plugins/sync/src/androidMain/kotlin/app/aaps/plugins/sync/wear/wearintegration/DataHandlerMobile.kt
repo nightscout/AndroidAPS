@@ -1648,16 +1648,17 @@ class DataHandlerMobile(
                 pump.reservoirLevel.value?.iU(c)?.let { if (pump.pumpDescription.isPatchPump && it > maxReading) maxReading else it }
             }
         val reservoir = reservoirKnown ?: 0.0
-        // Above what the pump can measure: the phone's status lights show "50+ U", so does the watch. A client
-        // cannot know the master's pump: the master marks it with a display override (PumpStatusProviderImpl).
+        // Above what the pump can measure: the phone's status lights show "50+ U", so does the watch. On a client
+        // the master says so with a display override (PumpStatusProviderImpl), as for the status lights.
         val reservoirAboveRange =
             if (config.AAPSCLIENT) processedDeviceStatusData.pumpData?.reservoirDisplayOverride?.isNotEmpty() == true
             else pump.pumpDescription.isPatchPump && reservoirKnown != null && reservoirKnown >= maxReading
-        val reservoirRangeMax = when {
-            config.AAPSCLIENT && reservoirAboveRange -> reservoir
-            !config.AAPSCLIENT && pump.pumpDescription.isPatchPump -> maxReading
-            else -> -1.0
-        }
+        val reservoirRangeMax = reservoirRangeMaxForWatch(
+            masterLimit = reservoir.takeIf { config.AAPSCLIENT && reservoirAboveRange },
+            isPatchPump = pump.pumpDescription.isPatchPump,
+            maxReading = maxReading,
+            reservoir = reservoir
+        )
         val reservoirString = when {
             reservoir <= 0      -> ""
             reservoirAboveRange -> rh.gs(CoreUiStrings.value_with_unit, decimalFormatter.to0Decimal(reservoir) + "+", rh.gs(CoreUiStrings.insulin_unit_shortname))
@@ -2001,3 +2002,23 @@ class DataHandlerMobile(
  */
 internal fun RM.endTimeForWatch(): Long? =
     if (isTemporary() && duration < T.days(30).msecs()) timestamp + duration else null
+
+/**
+ * The most the pump can measure, as the range of the watch's reservoir bar, or -1 when it is not known
+ * (the watch then takes a usual reservoir size).
+ *
+ * A patch pump measures only up to [maxReading] (50 U for a pod), so that is the full bar. On AAPSClient
+ * the pump is the VirtualPump with the master's pump type, which the master sends with its configuration
+ * (`RunningConfiguration.applyCold`), so the same limit holds there, also below it. Without it the bar
+ * fell from full at "50+ U" to a quarter at 45 U.
+ *
+ * @param masterLimit on AAPSClient, the master's limit when its device status says the reservoir is
+ * above it ("50+ U"); else null. It comes first: the master knows its own pump.
+ * @param reservoir the insulin left. More than [maxReading] means the pump type here is not the
+ * master's (an older master, or the configuration did not arrive yet), so the limit is not known.
+ */
+internal fun reservoirRangeMaxForWatch(masterLimit: Double?, isPatchPump: Boolean, maxReading: Double, reservoir: Double): Double = when {
+    masterLimit != null                    -> masterLimit
+    isPatchPump && reservoir <= maxReading -> maxReading
+    else                                   -> -1.0
+}

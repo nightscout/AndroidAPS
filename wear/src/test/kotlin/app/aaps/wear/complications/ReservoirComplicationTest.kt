@@ -1,5 +1,7 @@
 package app.aaps.wear.complications
 
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
@@ -36,17 +38,30 @@ internal class ReservoirComplicationTest {
     }
 
     @Test
-    fun `the range is 200 U, or 300 U when more is left`() {
-        assertThat(ReservoirComplication.rangeMax(0f)).isEqualTo(200f)
-        assertThat(ReservoirComplication.rangeMax(200f)).isEqualTo(200f)
-        assertThat(ReservoirComplication.rangeMax(260f)).isEqualTo(300f)
+    fun `a pump with no known size has one range of 200 U`() {
+        assertThat(ReservoirComplication.rangeMax()).isEqualTo(200f)
+    }
+
+    @Test
+    fun `the bar does not go up while the insulin goes down`() {
+        // Before, the range was 300 U above 200 U: 67 % at 201 U, then full at 200 U
+        val service = sut()
+        val tap = PendingIntent.getActivity(service, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        fun shareAt(units: Double): Float {
+            val store = service.getPreviewComplicationData().let { it.copy(statusData = it.statusData.copy(reservoir = units, reservoirRangeMax = -1.0)) }
+            val data = service.buildComplicationData(ComplicationType.RANGED_VALUE, store, tap) as RangedValueComplicationData
+            return data.value / data.max
+        }
+
+        assertThat(shareAt(260.0)).isEqualTo(1f)
+        assertThat(shareAt(201.0)).isAtLeast(shareAt(200.0))
+        assertThat(shareAt(200.0)).isGreaterThan(shareAt(150.0))
     }
 
     @Test
     fun `a patch pump's bar is measured against what it can measure, so 50+ is full`() {
-        assertThat(ReservoirComplication.rangeMax(50f, measurable = 50f)).isEqualTo(50f)
-        assertThat(ReservoirComplication.rangeMax(20f, measurable = 50f)).isEqualTo(50f)
-        // Not known, as from an older phone: as before
-        assertThat(ReservoirComplication.rangeMax(50f, measurable = -1f)).isEqualTo(200f)
+        assertThat(ReservoirComplication.rangeMax(measurable = 50f)).isEqualTo(50f)
+        // Not known, as from an older phone
+        assertThat(ReservoirComplication.rangeMax(measurable = -1f)).isEqualTo(200f)
     }
 }
