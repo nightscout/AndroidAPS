@@ -25,6 +25,14 @@ for f in wear/watchfacepush/src/overview/res/drawable-nodpi/preview.png \
 done
 ```
 
+The wearer chooses in the watch face editor what the always-on screen shows besides the time and the
+BG circle, with two switches, both on by default: IOB and COB, and insulin now. Switches, as a watch
+shows them in its own editor; a list choice it showed without its options. The side bars never show
+there. Watch Face Format has no expression for such a switch, and a complication cannot hold one
+directly: `aod_choice` puts the parts in a group, twice, once for on and once for off.
+
+Watch Face Format allows 8 complication slots in a face, and this face uses all 8.
+
 The face uses Watch Face Format 2; `src/overview/AndroidManifest.xml` sets that for this face only.
 
 Watch Face Format wants whole numbers for the position and size of a part (`PartImage`,

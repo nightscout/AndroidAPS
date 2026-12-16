@@ -32,6 +32,12 @@ public class FacePreview {
     static final Color GREY = new Color(0xA8A8A8);
 
     public static void main(String[] args) throws Exception {
+        File out = new File(args[0]);
+        out.mkdirs();
+        ImageIO.write(face(), "png", new File(out, "preview.png"));
+    }
+
+    static BufferedImage face() {
         BufferedImage img = new BufferedImage(FACE, FACE, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -49,15 +55,21 @@ public class FacePreview {
         insulinNow(g, 385);
         edgeBar(g, true, 0.25, "50+U");
         edgeBar(g, false, 0.62, "62%");
-
         g.dispose();
-        File out = new File(args[0]);
-        out.mkdirs();
-        ImageIO.write(img, "png", new File(out, "preview.png"));
+        return img;
     }
 
     /** The overview's BG circle: ring with the trend, running-mode arrow, SMB mark and the texts. */
     static void circle(Graphics2D g) {
+        circleShapes(g);
+        // Delta, BG and age, as the renderer stacks them
+        text(g, "+0.1", CX, CY - 40, (int) (17 * UNIT), Font.BOLD, MUTED);
+        text(g, "7.2", CX, CY + 28, (int) (50 * UNIT), Font.BOLD, IN_RANGE);
+        text(g, "2m ago", CX, CY + 58, (int) (17 * UNIT), Font.PLAIN, MUTED);
+    }
+
+    /** The ring with the trend, the running-mode arrow and the SMB mark. */
+    static void circleShapes(Graphics2D g) {
         double stroke = 8 * UNIT;
         double radius = (126 * UNIT - stroke) / 2;
         // The ring leaves the arrow's place free: 229° for 259°, clockwise from 3 o'clock
@@ -108,14 +120,12 @@ public class FacePreview {
         smb.closePath();
         g.setColor(SMB);
         g.fill(smb);
-        // Delta, BG and age, as the renderer stacks them
-        text(g, "+0.1", CX, CY - 40, (int) (17 * UNIT), Font.BOLD, MUTED);
-        text(g, "7.2", CX, CY + 28, (int) (50 * UNIT), Font.BOLD, IN_RANGE);
-        text(g, "2m ago", CX, CY + 58, (int) (17 * UNIT), Font.PLAIN, MUTED);
     }
 
     /** The insulin-now line, centred as InsulinNowRenderer draws it: the icon, the temp basal, the SMB in blue. */
     static void insulinNow(Graphics2D g, int top) {
+        Color iconColor = IOB;
+        Color textColor = new Color(0xE6E6E6);
         Font main = new Font(Font.SANS_SERIF, Font.PLAIN, 24);
         Font extra = new Font(Font.SANS_SERIF, Font.BOLD, 24);
         String rate = "0%", smb = "+0.40 U";
@@ -133,16 +143,16 @@ public class FacePreview {
         Graphics2D ig = (Graphics2D) g.create();
         ig.translate(x, top + 2);
         ig.scale(32 / 24.0, 32 / 24.0);
-        ig.setColor(IOB);
+        ig.setColor(iconColor);
         ig.fill(icon);
         ig.dispose();
         x += 40;
         g.setFont(main);
-        g.setColor(new Color(0xE6E6E6));
+        g.setColor(textColor);
         g.drawString(rate, (float) x, baseline);
         x += rateWidth + 7;
         g.setFont(extra);
-        g.setColor(IOB);
+        g.setColor(iconColor);
         g.drawString(smb, (float) x, baseline);
     }
 

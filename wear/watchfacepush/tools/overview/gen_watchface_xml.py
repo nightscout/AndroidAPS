@@ -64,6 +64,12 @@ TEXT_AMBIENT = "#ffbdbdbd"
 # In ambient mode IOB, COB and insulin now stay, but dimmer: the screen is on all the time
 AMBIENT_ALPHA = 165
 
+# What the always-on screen shows besides the time and the BG circle: two on/off switches in the watch face editor,
+# which a watch shows in its own editor (a list choice it showed without its options). The side bars never show
+# there. (id, string resource, default)
+AOD_IOB_COB = ("aodIobCob", "aod_iob_cob", "TRUE")
+AOD_INSULIN_NOW = ("aodInsulinNow", "aod_insulin_now", "TRUE")
+
 PROVIDER = "AAPS_WEAR_APP_ID/app.aaps.wear.complications."
 
 
@@ -78,9 +84,27 @@ def text(x, y, w, h, size, color, expression, weight="NORMAL", align="CENTER", a
                 </PartText>'''
 
 
+def aod_choice(config, name, x, y, w, h, inner, on_alpha=AMBIENT_ALPHA):
+    """[inner] as it is while awake, and in ambient mode as the wearer chose: dimmer ([on_alpha]) or hidden.
+    Watch Face Format has no expression for a choice, so the parts are there twice, once in each option."""
+    def option(value, alpha):
+        return f'''<BooleanOption id="{value}">
+                    <Group name="{name}{value.title()}" x="{x}" y="{y}" width="{w}" height="{h}">
+                        <Variant mode="AMBIENT" target="alpha" value="{alpha}" />
+{inner}
+                    </Group>
+                </BooleanOption>'''
+    # In a group: a complication may hold a group, but not a choice itself
+    return f'''                <Group name="{name}" x="{x}" y="{y}" width="{w}" height="{h}">
+                <BooleanConfiguration id="{config[0]}">
+                {option("TRUE", on_alpha)}
+                {option("FALSE", 0)}
+                </BooleanConfiguration>
+                </Group>'''
+
+
 def label(x, y, w, h, size, color, words):
     return f'''        <PartText x="{x}" y="{y}" width="{w}" height="{h}">
-            <Variant mode="AMBIENT" target="alpha" value="{AMBIENT_ALPHA}" />
             <Text align="CENTER" ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" size="{size}" weight="BOLD" slant="NORMAL" color="{color}">{words}</Font>
             </Text>
@@ -90,7 +114,7 @@ def label(x, y, w, h, size, color, words):
 def value_slot(slot_id, name, provider, x, color):
     """IOB or COB: a coloured label and the value, fixed. The phone's overview shows them the same way."""
     return f'''        <!-- {name} -->
-{label(x, ROW_Y, ROW_W, 24, 19, color, name)}
+{aod_choice(AOD_IOB_COB, name + "Label", 0, 0, FACE, FACE, label(x, ROW_Y, ROW_W, 24, 19, color, name))}
         <ComplicationSlot
             name="{name}"
             slotId="{slot_id}"
@@ -105,7 +129,7 @@ def value_slot(slot_id, name, provider, x, color):
                 defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="{ROW_W}" height="44" />
             <Complication type="SHORT_TEXT">
-{text(0, 0, ROW_W, 44, 38, TEXT, "[COMPLICATION.TEXT]", weight="BOLD", ambient_alpha=AMBIENT_ALPHA)}
+{aod_choice(AOD_IOB_COB, name + "Value", 0, 0, ROW_W, 44, text(0, 0, ROW_W, 44, 38, TEXT, "[COMPLICATION.TEXT]", weight="BOLD"))}
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>'''
@@ -206,6 +230,11 @@ def side_slot(slot_id, name, display, bar, left, policy):
 def face():
     return f'''<WatchFace clipShape="CIRCLE" height="{FACE}" width="{FACE}">
     <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+
+    <!-- What the always-on screen shows besides the time and the BG circle, in the watch face editor -->
+    <UserConfigurations>
+{chr(10).join(f'        <BooleanConfiguration id="{c[0]}" displayName="@string/{c[1]}" defaultValue="{c[2]}" />' for c in (AOD_IOB_COB, AOD_INSULIN_NOW))}
+    </UserConfigurations>
 
     <!-- The overview face. Written by wear/watchfacepush/tools/overview/gen_watchface_xml.py: change the
          layout there, see the README. Black, with as little as possible and large text. -->
@@ -320,9 +349,9 @@ def face():
                 defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="{NOW_W}" height="{NOW_H}" />
             <Complication type="SMALL_IMAGE">
-                <PartImage x="0" y="0" width="{NOW_W}" height="{NOW_H}">
+{aod_choice(AOD_INSULIN_NOW, "InsulinNow", 0, 0, NOW_W, NOW_H, f'''                <PartImage x="0" y="0" width="{NOW_W}" height="{NOW_H}">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
-                </PartImage>
+                </PartImage>''', on_alpha=255)}
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>

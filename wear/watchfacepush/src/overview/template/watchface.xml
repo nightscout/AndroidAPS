@@ -1,6 +1,12 @@
 <WatchFace clipShape="CIRCLE" height="450" width="450">
     <Metadata key="CLOCK_TYPE" value="DIGITAL" />
 
+    <!-- What the always-on screen shows besides the time and the BG circle, in the watch face editor -->
+    <UserConfigurations>
+        <BooleanConfiguration id="aodIobCob" displayName="@string/aod_iob_cob" defaultValue="TRUE" />
+        <BooleanConfiguration id="aodInsulinNow" displayName="@string/aod_insulin_now" defaultValue="TRUE" />
+    </UserConfigurations>
+
     <!-- The overview face. Written by wear/watchfacepush/tools/overview/gen_watchface_xml.py: change the
          layout there, see the README. Black, with as little as possible and large text. -->
 
@@ -105,12 +111,30 @@
         </ComplicationSlot>
 
         <!-- IOB -->
+                <Group name="IOBLabel" x="0" y="0" width="450" height="450">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="IOBLabelTrue" x="0" y="0" width="450" height="450">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
         <PartText x="70" y="306" width="150" height="24">
-            <Variant mode="AMBIENT" target="alpha" value="165" />
             <Text align="CENTER" ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ff64b5f6">IOB</Font>
             </Text>
         </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="IOBLabelFalse" x="0" y="0" width="450" height="450">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+        <PartText x="70" y="306" width="150" height="24">
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ff64b5f6">IOB</Font>
+            </Text>
+        </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
         <ComplicationSlot
             name="IOB"
             slotId="2"
@@ -125,25 +149,63 @@
                 defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="150" height="44" />
             <Complication type="SHORT_TEXT">
+                <Group name="IOBValue" x="0" y="0" width="150" height="44">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="IOBValueTrue" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
                 <PartText x="0" y="0" width="150" height="44">
-                    <Variant mode="AMBIENT" target="alpha" value="165" />
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
                     </Text>
                 </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="IOBValueFalse" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartText x="0" y="0" width="150" height="44">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
         <!-- COB -->
+                <Group name="COBLabel" x="0" y="0" width="450" height="450">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="COBLabelTrue" x="0" y="0" width="450" height="450">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
         <PartText x="230" y="306" width="150" height="24">
-            <Variant mode="AMBIENT" target="alpha" value="165" />
             <Text align="CENTER" ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
             </Text>
         </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="COBLabelFalse" x="0" y="0" width="450" height="450">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+        <PartText x="230" y="306" width="150" height="24">
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
+            </Text>
+        </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
         <ComplicationSlot
             name="COB"
             slotId="3"
@@ -158,14 +220,34 @@
                 defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="150" height="44" />
             <Complication type="SHORT_TEXT">
+                <Group name="COBValue" x="0" y="0" width="150" height="44">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="COBValueTrue" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
                 <PartText x="0" y="0" width="150" height="44">
-                    <Variant mode="AMBIENT" target="alpha" value="165" />
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
                     </Text>
                 </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="COBValueFalse" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartText x="0" y="0" width="150" height="44">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>
@@ -188,9 +270,26 @@
                 defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="290" height="36" />
             <Complication type="SMALL_IMAGE">
+                <Group name="InsulinNow" x="0" y="0" width="290" height="36">
+                <BooleanConfiguration id="aodInsulinNow">
+                <BooleanOption id="TRUE">
+                    <Group name="InsulinNowTrue" x="0" y="0" width="290" height="36">
+                        <Variant mode="AMBIENT" target="alpha" value="255" />
                 <PartImage x="0" y="0" width="290" height="36">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="InsulinNowFalse" x="0" y="0" width="290" height="36">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartImage x="0" y="0" width="290" height="36">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>
