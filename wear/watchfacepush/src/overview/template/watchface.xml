@@ -68,6 +68,21 @@
                 defaultSystemProviderType="EMPTY" />
             <BoundingOval x="0" y="0" width="260" height="260" />
             <Complication type="SHORT_TEXT">
+                <!-- A short reading (6.6→, 120→) larger; a long one (10.6→) at the size that still fits the ring -->
+                <Condition>
+                    <Expressions>
+                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 4]]></Expression>
+                    </Expressions>
+                    <Compare expression="shortReading">
+                <PartText x="25" y="78" width="210" height="82">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="70" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Default>
                 <PartText x="30" y="82" width="200" height="76">
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="62" weight="BOLD" slant="NORMAL" color="#ffffffff">
@@ -75,6 +90,8 @@
                         </Font>
                     </Text>
                 </PartText>
+                    </Default>
+                </Condition>
                 <PartText x="40" y="160" width="180" height="34">
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" slant="NORMAL" color="#ffbdbdbd">
@@ -294,7 +311,7 @@
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-        <!-- Optional side bars: the reservoir on the left, the phone battery on the right -->
+        <!-- Optional side bars: the phone battery on the left, the reservoir on the right -->
         <ComplicationSlot
             name="SideLeft"
             slotId="5"
@@ -303,7 +320,7 @@
             supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
             <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="214.5" endAngle="311.0" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
@@ -391,7 +408,7 @@
             supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
             <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="49.0" endAngle="145.5" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">

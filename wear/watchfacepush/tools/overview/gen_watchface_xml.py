@@ -297,7 +297,18 @@ def face():
                 defaultSystemProviderType="EMPTY" />
             <BoundingOval x="0" y="0" width="{CIRCLE}" height="{CIRCLE}" />
             <Complication type="SHORT_TEXT">
+                <!-- A short reading (6.6→, 120→) larger; a long one (10.6→) at the size that still fits the ring -->
+                <Condition>
+                    <Expressions>
+                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 4]]></Expression>
+                    </Expressions>
+                    <Compare expression="shortReading">
+{text(25, 78, CIRCLE - 50, 82, 70, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
+                    </Compare>
+                    <Default>
 {text(30, 82, CIRCLE - 60, 76, 62, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
+                    </Default>
+                </Condition>
 {text(40, 160, CIRCLE - 80, 34, 26, TEXT_AMBIENT, "[COMPLICATION.TITLE]")}
             </Complication>
             <Complication type="EMPTY" />
@@ -356,10 +367,10 @@ def face():
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-        <!-- Optional side bars: the reservoir on the left, the phone battery on the right -->
-{side_slot(5, "SideLeft", "side_left", LEFT_BAR, True, f'primaryProvider="{PROVIDER}ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
+        <!-- Optional side bars: the phone battery on the left, the reservoir on the right -->
+{side_slot(5, "SideLeft", "side_left", LEFT_BAR, True, f'primaryProvider="{PROVIDER}UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
 
-{side_slot(6, "SideRight", "side_right", RIGHT_BAR, False, f'primaryProvider="{PROVIDER}UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
+{side_slot(6, "SideRight", "side_right", RIGHT_BAR, False, f'primaryProvider="{PROVIDER}ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"')}
 
     </Scene>
 </WatchFace>

@@ -53,8 +53,8 @@ public class FacePreview {
         text(g, "COB", 230 + 75, 306 + 20, 19, Font.BOLD, COB);
         text(g, "0g", 230 + 75, 330 + 38, 38, Font.BOLD, Color.WHITE);
         insulinNow(g, 385);
-        edgeBar(g, true, 0.25, "50+U");
-        edgeBar(g, false, 0.62, "62%");
+        edgeBar(g, true, 0.62, "62%");
+        edgeBar(g, false, 1.0, "50+U");
         g.dispose();
         return img;
     }
