@@ -10,7 +10,6 @@ import app.aaps.core.interfaces.pump.PumpRate
 import kotlinx.coroutines.runBlocking
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.objects.constraints.ConstraintObject
-import app.aaps.pump.ap550s.R
 import org.joda.time.DateTime
 import kotlin.math.abs
 import kotlin.math.min
@@ -41,15 +40,9 @@ class MsgTempBasalHistory(
         ).millis
         var value = intFromBuff(bytes, 7, 2)/1000.0
 
-        // (1) DCN18及以上临时基础率持续时间为秒
-        // (2) DCN18以下临时基础率持续时间为分钟
-        // 持续时间的究极单位是毫秒
+        // DCN18及以上临时基础率持续时间为秒，换算成毫秒
         var tempBasalDuration = intFromBuff(bytes, 9, 2).toLong()
-        tempBasalDuration = if (ap550Pump.pumpVersionString != rh.gs(R.string.ap550_version_before_DCN18)) {
-            T.secs(tempBasalDuration * 2).msecs()
-        } else {
-            T.mins(tempBasalDuration).msecs()
-        }
+        tempBasalDuration = T.secs(tempBasalDuration * 2).msecs()
         val isAbsolute =  intFromBuff(bytes, 11, 1)>1
 
         if (!isAbsolute) {
@@ -76,7 +69,7 @@ class MsgTempBasalHistory(
 //            ).value()
 //        }
 
-        if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect) && ap550Pump.pumpVersionString != rh.gs(R.string.ap550_version_before_DCN18)) {
+        if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect)) {
             val timestamp = preferences.get(Ap550LongNonKey.TempBasalRunningTimestamp) // 断连时还在运行的临时基础率的开始时间
             val disconnectTimestamp = preferences.get(Ap550LongNonKey.TempBasalRunningDisconnectTimestamp) // 断连时间戳
             val duration = preferences.get(Ap550LongNonKey.TempBasalRunningDuration)

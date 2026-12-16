@@ -18,48 +18,46 @@ class MsgErrorArray(
         aapsLogger.debug(LTag.PUMPCOMM, "MsgErrorArray: $alarm")
         // nsUpload.uploadError(errorString)
 //            pumpSync.insertAnnouncement(alarm, null, ap550Pump.pumpType(), ap550Pump.serialNumber)
-        if(ap550Pump.pumpVersionCode1 >= 22){   // DCN16 版本报警会进行透传
-            rxBus.send(EventAlarmListToXiaozhi(bytes))   // 透传给小智
+        rxBus.send(EventAlarmListToXiaozhi(bytes))   // 透传给小智
 //            pumpSync?.insertAnnouncement("20 大剂量输注过程中通讯异常，输注中断", null, ap550Pump!!.pumpType(), ap550Pump!!.serialNumber)
-            // 泵存在报警，检查列表是否需要清空
-            if (ap550Pump.injectingErrorCode != 0) {
-                aapsLogger.debug(LTag.PUMPCOMM, "pump alarm code: ${ap550Pump.injectingErrorCode}")
-                when (ap550Pump.injectingErrorCode) {
-                    // 电机异常
-                    3 -> {
-                        if (bytes[3].toInt() == 0) {
-                            ap550Pump.injectingErrorCode = 0
-                        }
+        // 泵存在报警，检查列表是否需要清空
+        if (ap550Pump.injectingErrorCode != 0) {
+            aapsLogger.debug(LTag.PUMPCOMM, "pump alarm code: ${ap550Pump.injectingErrorCode}")
+            when (ap550Pump.injectingErrorCode) {
+                // 电机异常
+                3 -> {
+                    if (bytes[3].toInt() == 0) {
+                        ap550Pump.injectingErrorCode = 0
                     }
-                    // 电量耗尽
-                    4 -> {
-                        if (bytes[0].toInt() == 0) {
-                            ap550Pump.injectingErrorCode = 0
-                        }
+                }
+                // 电量耗尽
+                4 -> {
+                    if (bytes[0].toInt() == 0) {
+                        ap550Pump.injectingErrorCode = 0
                     }
-                    // 药量耗尽
-                    5 -> {
-                        if (bytes[1].toInt() == 0) {
-                            ap550Pump.injectingErrorCode = 0
-                        }
+                }
+                // 药量耗尽
+                5 -> {
+                    if (bytes[1].toInt() == 0) {
+                        ap550Pump.injectingErrorCode = 0
                     }
-                    // 管路堵塞
-                    6 -> {
-                        if (bytes[2].toInt() == 0) {
-                            ap550Pump.injectingErrorCode = 0
-                        }
+                }
+                // 管路堵塞
+                6 -> {
+                    if (bytes[2].toInt() == 0) {
+                        ap550Pump.injectingErrorCode = 0
                     }
-                    // 储药器空
-                    7 -> {
-                        if (bytes[2].toInt() == 0) {
-                            ap550Pump.injectingErrorCode = 0
-                        }
+                }
+                // 储药器空
+                7 -> {
+                    if (bytes[2].toInt() == 0) {
+                        ap550Pump.injectingErrorCode = 0
                     }
-                    // 管路脱落
-                    8 -> {
-                        if (bytes[2].toInt() == 0) {
-                            ap550Pump.injectingErrorCode = 0
-                        }
+                }
+                // 管路脱落
+                8 -> {
+                    if (bytes[2].toInt() == 0) {
+                        ap550Pump.injectingErrorCode = 0
                     }
                 }
             }

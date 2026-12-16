@@ -31,21 +31,12 @@ class MsgStatusTempBasal(
     override fun handleMessage(bytes: ByteArray) {
         isTempBasalInProgress = intFromBuff(bytes, 0, 1) and 0x01 == 0x01
 
-        if(ap550Pump.pumpVersionCode1==0||ap550Pump.pumpVersionCode1==21){  // DCN15 版本
-            isAPSTempBasalInProgress = intFromBuff(bytes, 0, 1) and 0x02 == 0x02
-            tempBasalPercent = intFromBuff(bytes, 1, 1)
-            tempBasalTotalMin = intFromBuff(bytes, 2, 1) * 30
-            tempBasalRunningSeconds = intFromBuff(bytes, 3, 3)
-            isManual = intFromBuff(bytes, 6, 1)
-            maxPercent = 200
-        }else if(ap550Pump.pumpVersionCode1>=22) {                           // DCN16 版本
-            isAPSTempBasalInProgress = intFromBuff(bytes, 0, 1) and 0x02 == 0x02
-            tempBasalPercent = intFromBuff(bytes, 1, 2)
-            tempBasalTotalMin = intFromBuff(bytes, 3, 1) * 30
-            tempBasalRunningSeconds = intFromBuff(bytes, 4, 3)
-            isManual = intFromBuff(bytes, 7, 1)
-            maxPercent = 300
-        }
+        isAPSTempBasalInProgress = intFromBuff(bytes, 0, 1) and 0x02 == 0x02
+        tempBasalPercent = intFromBuff(bytes, 1, 2)
+        tempBasalTotalMin = intFromBuff(bytes, 3, 1) * 30
+        tempBasalRunningSeconds = intFromBuff(bytes, 4, 3)
+        isManual = intFromBuff(bytes, 7, 1)
+        maxPercent = 300
 
         if (tempBasalPercent > maxPercent) {
             aapsLogger.debug(LTag.PUMPCOMM, "Temp basal percent limit: $tempBasalPercent")

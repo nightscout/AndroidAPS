@@ -11,13 +11,11 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
-import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.ui.compose.pump.PumpHistoryType
 import app.aaps.core.ui.compose.pump.PumpHistoryUiState
 import app.aaps.pump.ap550s.comm.RecordTypes
-import app.aaps.pump.ap550s.AP550Pump
 import app.aaps.pump.ap550s.R
 import app.aaps.pump.ap550s.database.Ap550HistoryRecord
 import app.aaps.pump.ap550s.database.Ap550HistoryRecordDao
@@ -50,7 +48,6 @@ class Ap550HistoryViewModel(
     private val rh: ResourceHelper,
     private val commandQueue: CommandQueue,
     private val ap550HistoryRecordDao: Ap550HistoryRecordDao,
-    private val ap550Pump: AP550Pump,
     private val dateUtil: DateUtil,
     private val decimalFormatter: DecimalFormatter,
     private val rxBus: RxBus
@@ -90,20 +87,9 @@ class Ap550HistoryViewModel(
         viewModelScope.launch { loadRecords(type.type) }
     }
 
-    /**
-     * Fetches the selected record type from the pump, then reads it back from the database.
-     *
-     * A pump that runs firmware older than DCN18 cannot report basal or parameter changes at all,
-     * so asking for them is refused with a message instead of starting a transfer that would fail.
-     */
+    /** Fetches the selected record type from the pump, then reads it back from the database. */
     fun reload() {
         val type = _uiState.value.selectedType ?: return
-        if (ap550Pump.pumpVersionString == rh.gs(R.string.ap550_version_before_DCN18) &&
-            (type.type == RecordTypes.RECORD_TYPE_BASALMODIFY || type.type == RecordTypes.RECORD_TYPE_PARAMMODIFY)
-        ) {
-            rxBus.send(EventShowSnackbar(rh.gs(R.string.ap550_pump_version_too_low), EventShowSnackbar.Type.Warning))
-            return
-        }
         _uiState.update { it.copy(isLoading = true, statusMessage = "") }
         viewModelScope.launch {
             commandQueue.loadHistory(type.type)

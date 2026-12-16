@@ -216,11 +216,11 @@ import app.aaps.pump.ap550s.events.EventMaxValue
 import app.aaps.pump.ap550s.utils.ConnectUtil
 
 /**
- * The same value as R.string.ap550_version_before_DCN18 in
- * pump/ap550/src/main/res/values/strings.xml. After the receive-side effects moved into the
- * Service, they no longer read app resources, so they all use this constant instead.
+ * Identifier reported by pre-DCN18 firmware on AP550_DEVICE_ID. Those pumps are not supported and
+ * are refused during connect; DCN18 and newer firmware uses a different identifier and encrypted
+ * communication.
  */
-private const val BEFORE_DCN18_VERSION_STRING = "CY8CKIT-062 PSoC 6 BLE Pioneer Kit"
+private const val PRE_DCN18_VERSION_STRING = "CY8CKIT-062 PSoC 6 BLE Pioneer Kit"
 
 class AP550ExecutionService : MetroService() {
 
@@ -828,18 +828,17 @@ class AP550ExecutionService : MetroService() {
             */
             sendMessage(MsgStatusBasic(messageDeps))
             sendMessage(MsgErrorArray(messageDeps))
-            if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
-                // Read the basal change log / other logs
-                if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
-                    aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetLogIndex=${preferences.get(Ap550BooleanNonKey.IsGetLogIndex)} otherIndex=${ap550Pump!!.otherIndex} basicIndex=${ap550Pump!!.basicIndex}")
-                    val mesGetLogIndex = MsgGetLogIndex(messageDeps)
-                    sendMessage(mesGetLogIndex)
-                } else {
-                    val msgBumpLog = MsgBumpLog(messageDeps, 1)
-                    sendMessage(msgBumpLog)
-                }
+            // Read the basal change log / other logs
+            if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
+                aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetLogIndex=${preferences.get(Ap550BooleanNonKey.IsGetLogIndex)} otherIndex=${ap550Pump!!.otherIndex} basicIndex=${ap550Pump!!.basicIndex}")
+                val mesGetLogIndex = MsgGetLogIndex(messageDeps)
+                sendMessage(mesGetLogIndex)
+            } else {
+                val msgBumpLog = MsgBumpLog(messageDeps, 1)
+                sendMessage(msgBumpLog)
+            }
 
-                // Read the bolus / temp basal log
+            // Read the bolus / temp basal log
 //                if (sp?.getBoolean("IsGetBolusTempbasalLogIndex", false) == false || ap550Pump!!.bolusIndex < 0 || ap550Pump!!.tempBasalIndex < 0) {
 //                    aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetBolusTempbasalLogIndex=${sp?.getBoolean("IsGetBolusTempbasalLogIndex", false)} otherIndex=${ap550Pump!!.bolusIndex} basicIndex=${ap550Pump!!.tempBasalIndex}")
 //                    val msgGetBolusTempbasalLogIndex = MsgGetBolusTempbasalLogIndex(injector!!)
@@ -849,11 +848,9 @@ class AP550ExecutionService : MetroService() {
 //                    sendMessage(msgGetBolusTempbasalLog)
 //                }
 
-            }
             // For DCN20
             // TODO
-            if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING
-                && ap550Pump!!.pumpVersionString != "2300") {
+            if (ap550Pump!!.pumpVersionString != "2300") {
                 val resetventrecordindexmsg = MsgResetVentRecordIndexSync(messageDeps)
                 sendMessage(resetventrecordindexmsg)
                 val cfgchangerecordindexmsg = MsgCfgChangeIndexSync(messageDeps)
@@ -872,7 +869,7 @@ class AP550ExecutionService : MetroService() {
         val tempBasalSynMsg = if (lastestTempBasalTime == null) {
             MsgTempBasalHistory(messageDeps, System.currentTimeMillis() - 5 * 60 * 60 * 1000)   // Fetch the pump temp basal history of the last 5 hours
         } else {
-            if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect) && ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
+            if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect)) {
                 aapsLogger?.debug(LTag.PUMPCOMM, "Fetch the latest temp basal record, lastestTempBasalTime - 13 * 1000: ${lastestTempBasalTime-13 * 1000}")
                 MsgTempBasalHistory(messageDeps, lastestTempBasalTime - 13 * 1000)   // Fetch the latest temp basal record of the pump
             } else {
@@ -1170,12 +1167,10 @@ class AP550ExecutionService : MetroService() {
                     notificationManager.dismiss(NotificationId.APPROACHING_DAILY_LIMIT)
                 }
 
-                if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
-                    if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
-                        aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetLogIndex=${preferences.get(Ap550BooleanNonKey.IsGetLogIndex)} otherIndex=${ap550Pump!!.otherIndex} basicIndex=${ap550Pump!!.basicIndex}")
-                        val mesGetLogIndex = MsgGetLogIndex(messageDeps)
-                        sendMessage(mesGetLogIndex)
-                    }
+                if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
+                    aapsLogger!!.debug(LTag.PUMPCOMM, "IsGetLogIndex=${preferences.get(Ap550BooleanNonKey.IsGetLogIndex)} otherIndex=${ap550Pump!!.otherIndex} basicIndex=${ap550Pump!!.basicIndex}")
+                    val mesGetLogIndex = MsgGetLogIndex(messageDeps)
+                    sendMessage(mesGetLogIndex)
                 }
 
             } catch (e: Exception) {
@@ -1419,10 +1414,24 @@ class AP550ExecutionService : MetroService() {
                             mHandshakeInProgress = false
                             disconnect("readVersion timeout")
                             return
-                        } else if (ap550Pump!!.pumpVersionString != BEFORE_DCN18_VERSION_STRING) {
-                            aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18 pump, read the dynamic key, pumpVersionString=${ap550Pump!!.pumpVersionString}")
-                            readMessage()
                         }
+                        if (ap550Pump!!.pumpVersionString == PRE_DCN18_VERSION_STRING) {
+                            aapsLogger!!.error(
+                                LTag.PUMPBTCOMM,
+                                "connect: refusing pump with pre-DCN18 firmware: ${ap550Pump!!.pumpVersionString}"
+                            )
+                            rxBus.send(
+                                EventShowSnackbar(
+                                    resourceHelper!!.gs(R.string.ap550_pump_firmware_too_old_connect),
+                                    EventShowSnackbar.Type.Error
+                                )
+                            )
+                            mHandshakeInProgress = false
+                            disconnect("unsupported pump firmware (before DCN18)")
+                            return
+                        }
+                        aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18 pump, read the dynamic key, pumpVersionString=${ap550Pump!!.pumpVersionString}")
+                        readMessage()
                         aapsLogger!!.debug(LTag.PUMPBTCOMM, "MTU exchange success ap550Pump!!.paired=${ap550Pump!!.paired}")
                         if (!ap550Pump!!.paired) {
                             sendAuthentication()
@@ -1620,29 +1629,21 @@ class AP550ExecutionService : MetroService() {
                 aapsLogger!!.debug(LTag.PUMPBTCOMM, "characteristic data is null")
             }
 
-            if (ap550Pump!!.pumpVersionString != (context?.getString(R.string.ap550_version_before_DCN18) ?: "CY8CKIT-062 PSoC 6 BLE Pioneer Kit")) {
-                aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18的泵，pumpVersionString=${ap550Pump!!.pumpVersionString}")
+            aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18的泵，pumpVersionString=${ap550Pump!!.pumpVersionString}")
 
-                val newData = key?.let { uiSurgicalSDK.decryptData(characteristic.value, it) }
-                val length = ((newData?.get(2)?.toInt() ?: return) and 0xFF) + 7
-                val availableBytes = length
+            val newData = key?.let { uiSurgicalSDK.decryptData(characteristic.value, it) }
+            val length = ((newData?.get(2)?.toInt() ?: return) and 0xFF) + 7
+            val availableBytes = length
 
-                // 打印解密后的数据
-                newData?.let {
-                    aapsLogger!!.debug(
-                        LTag.PUMPBTCOMM,
-                        "Decrypted data: ${MessageBase.toHexString(it)}"
-                    )
-                }
-
-                newData?.let { appendToBuffer(it, availableBytes) }
-
-            } else {
-                val newData = characteristic.value
-                val availableBytes = characteristic.value.size
-                aapsLogger!!.debug(LTag.PUMPBTCOMM, "response  availableBytes=${availableBytes}")
-                appendToBuffer(newData, availableBytes)
+            // 打印解密后的数据
+            newData?.let {
+                aapsLogger!!.debug(
+                    LTag.PUMPBTCOMM,
+                    "Decrypted data: ${MessageBase.toHexString(it)}"
+                )
             }
+
+            newData?.let { appendToBuffer(it, availableBytes) }
 
             val extractedBuff = cutMessageFromBuffer()
             if (extractedBuff == null) {
@@ -1911,13 +1912,9 @@ class AP550ExecutionService : MetroService() {
             return
         }
         try {
-            if (ap550Pump!!.pumpVersionString != (context?.getString(R.string.ap550_version_before_DCN18) ?: "CY8CKIT-062 PSoC 6 BLE Pioneer Kit")) {
-                aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18的泵, pumpVersionString=${ap550Pump!!.pumpVersionString}")
-                val encryptmessageBytes = key?.let { uiSurgicalSDK.encryptData(messageBytes, it) }
-                mCharacteristicSend!!.value = encryptmessageBytes
-            } else {
-                mCharacteristicSend!!.value = messageBytes
-            }
+            aapsLogger!!.debug(LTag.PUMPBTCOMM, "DCN18的泵, pumpVersionString=${ap550Pump!!.pumpVersionString}")
+            val encryptmessageBytes = key?.let { uiSurgicalSDK.encryptData(messageBytes, it) }
+            mCharacteristicSend!!.value = encryptmessageBytes
             val isSuccess =
                 if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R && ActivityCompat.checkSelfPermission(
                         this, Manifest.permission.BLUETOOTH_CONNECT
@@ -2444,7 +2441,7 @@ class AP550ExecutionService : MetroService() {
             BS.Type.SMB -> 1
             BS.Type.PRIMING -> 2
         }
-        val start = MsgBolusStart(messageDeps, amount, bolustype, ap550Pump!!.pumpVersionString)
+        val start = MsgBolusStart(messageDeps, amount, bolustype)
         ap550Pump!!.bolusStopped = false
         ap550Pump!!.bolusStopForced = false
 

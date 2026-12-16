@@ -94,7 +94,6 @@
     <string name="ap550_history_prime" translatable="false">Prime</string>
     <string name="ap550_history_param_modify" translatable="false">Parameter modification</string>
     <string name="ap550_history_basal_modify" translatable="false">Basal modification</string>
-    <string name="ap550_version_before_DCN18" translatable="false">CY8CKIT-062 PSoC 6 BLE Pioneer Kit</string>
     <string name="ap550_time_display" translatable="false">Display time format</string>
     <string name="time_format_12h" translatable="false">12h</string>
     <string name="time_format_24h" translatable="false">24h</string>
@@ -314,6 +313,7 @@
     <!-- Pump plugin: stop/resume pump and bolus limits -->
     <string name="ap550_status_refresh_failed" translatable="false">Failed to refresh status, please restart AAPS</string>
     <string name="ap550_pump_version_too_low" translatable="false">Pump firmware is too old, this feature is not supported</string>
+    <string name="ap550_pump_firmware_too_old_connect" translatable="false">Pump firmware is too old (before 2300), cannot connect</string>
     <string name="ap550_pump_already_in_status" translatable="false">Pump is already in %1$s delivery state, no need to repeat</string>
     <string name="ap550_execution_service_not_initialized" translatable="false">ExecutionService not initialized</string>
     <string name="ap550_pump_action_suspend" translatable="false">suspend</string>

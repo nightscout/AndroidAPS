@@ -249,8 +249,8 @@ class AP550Pump @Inject constructor(
     var pumpVersionCode1 = 0
     var pumpVersionCode2 = 0
 
-    // Pump version, read from AP550_DEVICE_ID. It tells the DCN18 pump (2300) apart
-    // from the older pump (CY8CKIT-062 PSoC 6 BLE Pioneer Kit).
+    // Pump version, read from AP550_DEVICE_ID. DCN18 and newer pumps are supported; the older
+    // pre-DCN18 firmware is refused at connect time.
     var pumpVersionString = ""
 
     var isManual = 0

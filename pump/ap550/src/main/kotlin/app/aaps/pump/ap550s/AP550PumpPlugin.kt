@@ -563,12 +563,6 @@ class AP550PumpPlugin @Inject constructor(
         val targetSuspended = status == 1
         val targetStatusText = if (targetSuspended) rh.gs(R.string.ap550_pump_action_suspend) else rh.gs(R.string.ap550_pump_action_resume)
 
-        // Version check
-        if (ap550Pump.pumpVersionString == (context.getString(R.string.ap550_version_before_DCN18) ?: "CY8CKIT-062 PSoC 6 BLE Pioneer Kit")) {
-            aapsLogger.error(LTag.PUMP, "stopResumePump: pump version is too old, it does not support $targetStatusText")
-            return result.success(false).enacted(false).comment(rh.gs(R.string.ap550_pump_version_too_low))
-        }
-
         // Idempotence check on the current state
         if (ap550Pump.pumpSuspended == targetSuspended) {
             return result.success(true).enacted(false).comment(rh.gs(R.string.ap550_pump_already_in_status, targetStatusText))
@@ -873,39 +867,15 @@ class AP550PumpPlugin @Inject constructor(
         detailedBolusInfo.insulin = delivered.cU
         detailedBolusInfo.timestamp = dateUtil.now()
 
-        // Two ways to handle the pump bolus record after AAPS delivers a bolus:
-        // (1) DCN18 and newer: pull the record from the pump
-        // (2) Older than DCN18: keep the old way and store it ourselves, which can duplicate a bolus
-        if (ap550Pump.pumpVersionString != rh.gs(R.string.ap550_version_before_DCN18)) {
-            aapsLogger.debug(LTag.PUMPBTCOMM, "DCN18 pump, pumpVersionString=${ap550Pump.pumpVersionString}")
-            // Do not send EventDismissBolusProgressIfRunning here: CommandBolus sends the same event
-            // after bolusEnded = true. Sending it early opens a window where the progress dialog is
-            // closed but bolusEnded is still false, and OverviewFragment.onResume shows the dialog
-            // again for a moment.
-            aapsLogger.debug(LTag.PUMP, "TestBolusRecord " +
-                    "pumpBolusTime = ${dateUtil.dateAndTimeAndSecondsString(ap550Pump.bolusProgressLastTimeStamp)}, " +
-                    "detailedBolusInfo.time = ${dateUtil.dateAndTimeAndSecondsString(detailedBolusInfo.timestamp)}")
-            rxBus.send(EventBolusStart(false))   // Bolus delivery finished
-            // Pull the bolus record from the pump
-            sExecutionService?.bolusRecord("after AAPS delivered a bolus")
-
-        } else {
-            aapsLogger.debug(LTag.PUMPBTCOMM, "pump older than DCN18, pumpVersionString=${ap550Pump.pumpVersionString}")
-            if (detailedBolusInfo.insulin > 0 && ap550Pump.bolusStartErrorCode != 12) {  // Do not store on a communication error
-                aapsLogger.debug(LTag.PUMP, "TestBolusRecord, " +
-                        "pumpBolusTime = ${dateUtil.dateAndTimeAndSecondsString(ap550Pump.bolusProgressLastTimeStamp)}, " +
-                        "detailedBolusInfo.time = ${dateUtil.dateAndTimeAndSecondsString(detailedBolusInfo.timestamp)}")
-                pumpSync.syncBolusWithPumpId(
-                    detailedBolusInfo.timestamp + 15 * 1000,  // Add 15 s, so the time we send is not older than the bolus time stored on the pump
-                    PumpInsulin(detailedBolusInfo.insulin),
-                    detailedBolusInfo.bolusType,
-                    dateUtil.now(),
-                    PumpType.AP550S,
-                    serialNumber()
-                )
-                rxBus.send(EventBolusStart(false));   // Bolus delivery finished
-            }
-        }
+        // Pull the bolus record from the pump. Do not send EventDismissBolusProgressIfRunning
+        // here: CommandBolus sends the same event after bolusEnded = true. Sending it early opens
+        // a window where the progress dialog is closed but bolusEnded is still false, and
+        // OverviewFragment.onResume shows the dialog again for a moment.
+        aapsLogger.debug(LTag.PUMP, "TestBolusRecord " +
+                "pumpBolusTime = ${dateUtil.dateAndTimeAndSecondsString(ap550Pump.bolusProgressLastTimeStamp)}, " +
+                "detailedBolusInfo.time = ${dateUtil.dateAndTimeAndSecondsString(detailedBolusInfo.timestamp)}")
+        rxBus.send(EventBolusStart(false))   // Bolus delivery finished
+        sExecutionService?.bolusRecord("after AAPS delivered a bolus")
 
         return result
     }

@@ -9,8 +9,7 @@ import app.aaps.pump.ap550s.R
 class MsgBolusStart(
     deps: Ap550MessageDeps,
     private var amount: Double,
-    private var bolusType: Int,
-    private var bumpVersion: String
+    private var bolusType: Int
 ) : MessageBase(deps) {
 
     init {
@@ -20,11 +19,8 @@ class MsgBolusStart(
         addParamInt(round(amount * 100).toInt())
         aapsLogger.debug(LTag.PUMPBTCOMM, "Bolus start : $amount")
 
-        if (bumpVersion != context.getString(R.string.ap550_version_before_DCN18)) {
-            addParamInt(bolusType)
-            aapsLogger.debug(LTag.PUMPBTCOMM, "Bolus type : $bolusType")
-        }
-
+        addParamInt(bolusType)
+        aapsLogger.debug(LTag.PUMPBTCOMM, "Bolus type : $bolusType")
     }
 
     override fun handleMessage(bytes: ByteArray) {

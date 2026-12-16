@@ -8,7 +8,6 @@ import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import kotlinx.coroutines.runBlocking
-import app.aaps.pump.ap550s.R
 import org.joda.time.DateTime
 
 class MsgRemainingInsulin(
@@ -27,9 +26,7 @@ class MsgRemainingInsulin(
             return
         }
 
-        // 泵版本兼容
-        if (ap550Pump.pumpVersionString != rh.gs(R.string.ap550_version_before_DCN18)) {
-            val code = intFromBuff(bytes, 0, 1) // code
+        val code = intFromBuff(bytes, 0, 1) // code
             var sources = "PUMP"           // 来源初始化为AAPS
             var bolusTypeText = "--"       // 大剂量类型初始化为常规大剂量
 
@@ -115,27 +112,5 @@ runBlocking {
                             "extendedBolusInfo = $extendedBolusInfo")
                 }
             }
-        } else {
-            val time = DateTime(
-                2000+intFromBuff(bytes, 1, 1),  // year
-                intFromBuff(bytes, 2, 1),  // month
-                intFromBuff(bytes, 3, 1),  // day
-                intFromBuff(bytes, 4, 1),  // hours
-                intFromBuff(bytes, 5, 1),  // minutes
-                intFromBuff(bytes, 6, 1),  // seconds
-            ).millis
-            val value = intFromBuff(bytes, 10, 2)/1000.0
-runBlocking {
-                pumpSync.syncBolusWithPumpId(
-                                time,   // timestamp
-                                PumpInsulin(value),
-                                BS.Type.NORMAL,
-                                dateUtil.now(), // versions before DCN18 keep the AAPS timestamp for now
-                                PumpType.AP550S,
-                                ap550Pump.serialNumber
-                            )
-            }
-            aapsLogger.debug(LTag.PUMPBTCOMM, "Remaining insulin: timeRaw = $time, time = ${dateUtil.dateAndTimeAndSecondsString(time)}, amount = $value")
-        }
     }
 }

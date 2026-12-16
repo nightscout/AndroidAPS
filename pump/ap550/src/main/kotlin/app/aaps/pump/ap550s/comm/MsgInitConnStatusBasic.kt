@@ -37,7 +37,7 @@ class MsgInitConnStatusBasic(
             val isAAPSStop = (System.currentTimeMillis() - ap550Pump.AAPSStopButtomTime <= 3000)
             val isAAPSResume = (System.currentTimeMillis() - ap550Pump.AAPSResumeButtomTime <= 3000)
             aapsLogger.debug(LTag.PUMPCOMM, "AAPSStopButtomTime: ${ap550Pump.AAPSStopButtomTime}" + " isAAPSStop: $isAAPSStop" + " AAPSResumeButtomTime: ${ap550Pump.AAPSResumeButtomTime}" + " isAAPSResume: $isAAPSResume")
-            if (ap550Pump.pumpVersionString == (context.getString(R.string.ap550_version_before_DCN18)) || ap550Pump.pumpVersionString == "2300") {
+            if (ap550Pump.pumpVersionString == "2300") {
                 if (ap550Pump.pumpSuspended && !isAAPSStop) {
                     ap550Pump.pumpType().let {
                         ap550Pump.serialNumber.let { it1 ->

@@ -3,7 +3,6 @@ package app.aaps.pump.ap550s.comm
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.keys.interfaces.TextRef
-import kotlinx.coroutines.runBlocking
 import app.aaps.pump.ap550s.events.EventBolusChange
 import app.aaps.pump.ap550s.R
 
@@ -54,8 +53,5 @@ class MsgError(
         ap550Pump.scanStatusRecord(errorString)
         aapsLogger.debug(LTag.PUMPCOMM, "Error detected: $errorString")
         // nsUpload.uploadError(errorString)
-        if(ap550Pump.pumpVersionCode1==0 || ap550Pump.pumpVersionCode1==21){   // DCN15 版本才会以通用报警方式发送
-            runBlocking { pumpSync.insertAnnouncement(errorString, pumpId = null, pumpType = ap550Pump.pumpType(), pumpSerial = ap550Pump.serialNumber) }
-        }
     }
 }

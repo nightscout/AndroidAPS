@@ -13,13 +13,8 @@ class MsgSetTempBasalStart(
 
         //HARDCODED LIMITS
         if (percent < 0) percent = 0
-        if(ap550Pump.pumpVersionCode1==0 || ap550Pump.pumpVersionCode1==21){  // DCN15  版本兼容
-            if (percent > 200) percent = 200
-            addParamByte((percent and 255).toByte())
-        }else if(ap550Pump.pumpVersionCode1>=22){                             // DCN16
-            if (percent > 300) percent = 300
-            addParamInt(percent)
-        }
+        if (percent > 300) percent = 300
+        addParamInt(percent)
         if (durationInHours < 1) durationInHours = 1
         if (durationInHours > 24) durationInHours = 24
 

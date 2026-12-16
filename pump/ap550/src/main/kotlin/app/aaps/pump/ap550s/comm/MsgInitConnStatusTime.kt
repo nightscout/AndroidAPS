@@ -37,12 +37,7 @@ class MsgInitConnStatusTime(
         val versionCode4 = intFromBuff(bytes, 9, 1)
         ap550Pump.pumpVersionCode1 = versionCode1
         ap550Pump.pumpVersionCode2 = versionCode2
-
-        if(ap550Pump.pumpVersionCode1 == 0 || ap550Pump.pumpVersionCode1 == 21){
-            ap550PumpPlugin.pumpDescription.maxTempPercent = 200
-        }else if(ap550Pump.pumpVersionCode1 >= 22){
-            ap550PumpPlugin.pumpDescription.maxTempPercent = 300
-        }
+        ap550PumpPlugin.pumpDescription.maxTempPercent = 300
 
         aapsLogger.debug(LTag.PUMPCOMM, "Pump time: " + dateUtil.dateAndTimeString(time))
         aapsLogger.debug(LTag.PUMPCOMM, "Version code1: $versionCode1")

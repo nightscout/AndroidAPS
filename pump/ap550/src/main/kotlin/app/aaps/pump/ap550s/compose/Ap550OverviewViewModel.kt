@@ -515,8 +515,8 @@ class Ap550OverviewViewModel(
     /**
      * Suspend ([suspend] true) or resume the pump.
      *
-     * The plugin refuses this on firmware that cannot do it and when the pump is already in the
-     * asked state. Both cases come back as a failed result with a ready made comment.
+     * The plugin refuses this when the pump is already in the asked state and reports that as a
+     * failed result with a ready made comment.
      */
     fun suspendResumePump(suspend: Boolean) {
         if (!ap550PumpPlugin.isConnected() || !ap550Pump.paired) {
@@ -536,12 +536,11 @@ class Ap550OverviewViewModel(
     /**
      * Switch the pump buzzer on or off.
      *
-     * Firmware before DCN18 and version 2300 have a buzzer but cannot switch it over Bluetooth.
+     * Version 2300 (DCN18) has a buzzer but cannot switch it over Bluetooth.
      * Nothing checks that further down, so it is checked here.
      */
     fun mutePump() {
-        val version = ap550Pump.pumpVersionString
-        if (version == rh.gs(R.string.ap550_version_before_DCN18) || version == OLD_MUTE_FIRMWARE) {
+        if (ap550Pump.pumpVersionString == OLD_MUTE_FIRMWARE) {
             snackbar(rh.gs(R.string.ap550_pump_version_too_low), EventShowSnackbar.Type.Error)
             return
         }

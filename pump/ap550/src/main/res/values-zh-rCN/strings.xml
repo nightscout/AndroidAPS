@@ -202,6 +202,7 @@
     <!-- Pump plugin: stop/resume pump and bolus limits -->
     <string name="ap550_status_refresh_failed" translatable="false">状态刷新失败, 请重启AAPS</string>
     <string name="ap550_pump_version_too_low" translatable="false">泵版本低，不支持此功能</string>
+    <string name="ap550_pump_firmware_too_old_connect" translatable="false">泵固件版本过低（早于2300），无法连接</string>
     <string name="ap550_pump_already_in_status" translatable="false">泵已处于%1$s输注状态，无需重复执行</string>
     <string name="ap550_execution_service_not_initialized" translatable="false">ExecutionService 未初始化</string>
     <string name="ap550_pump_action_suspend" translatable="false">暂停</string>

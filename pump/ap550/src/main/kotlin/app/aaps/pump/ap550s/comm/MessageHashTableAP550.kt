@@ -14,7 +14,7 @@ class MessageHashTableAP550 @Inject constructor(
 
     init {
         put(MsgBolusStop(deps))                 // 0x0101 CMD_MEALINS_STOP
-        put(MsgBolusStart(deps, 0.0, 0, ""))    // 0x0102 CMD_MEALINS_START_DATA
+        put(MsgBolusStart(deps, 0.0, 0))    // 0x0102 CMD_MEALINS_START_DATA
         put(MsgBolusStartWithSpeed(deps, 0.0, 0))       // 0x0104 CMD_MEALINS_START_DATA_SPEED
         put(MsgBolusPumpSendSyn(deps))            // 0x0106 CMD_BOLUS_PUMP_SEND_SYN
 
