@@ -227,8 +227,10 @@ dependencies {
 
     // The Libre 2 driver reads the sensor itself, so only a master links it. An AAPSClient gets its BG
     // from Nightscout, and without the module it also gets no NFC intent filter from its manifest.
-    "fullImplementation"(project(":plugins:source:libre2"))
-    "pumpcontrolImplementation"(project(":plugins:source:libre2"))
+    rootProject.findProject(":plugins:source:libre2")?.let {
+        "fullImplementation"(it)
+        "pumpcontrolImplementation"(it)
+    }
 
     implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)

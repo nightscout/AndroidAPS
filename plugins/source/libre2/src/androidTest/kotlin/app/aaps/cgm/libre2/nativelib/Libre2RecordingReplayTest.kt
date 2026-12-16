@@ -28,8 +28,12 @@ import java.io.File
  *   checks the glucose, the trend, the history and the new algorithm state.
  * - `raw_fram` (Gen 1 only): the decryption must pass its checksums, and give the FRAM of the scan that follows it.
  *
- * First recording that passed: 2026-12-15, FreeStyle Libre 2 Plus (EU), Gen 1 security. 5 scans, 4 Bluetooth
- * frames, 1 unlock.
+ * Last recording that passed: 2026-12-16, FreeStyle Libre 2 Plus (EU), Gen 1 security, made with the native code built
+ * with `-ffp-contract=off -fno-fast-math`. 6 scans, 41 raw FRAM reads, 5 Bluetooth frames, 1 unlock. It was replayed
+ * on an arm64 emulator only. A recording made with an older build of the native code gives a different algorithm state
+ * and does not pass.
+ *
+ * It shows that the decoding gives the same result as when it was recorded, not that the result is correct.
  */
 @RunWith(AndroidJUnit4::class)
 class Libre2RecordingReplayTest {

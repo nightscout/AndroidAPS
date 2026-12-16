@@ -13,7 +13,10 @@ import app.aaps.cgm.libre2.nativelib.Libre2Result
  * clears the error at once.
  */
 class Libre2SignalCheck(
-    /** True for a sensor that had the error when the app stopped: then only a good value clears it. */
+    /**
+     * True for a sensor that had the error when the app stopped. It is cleared as every error: by [GOOD_IN_ROW] good
+     * frames in a row, or by one good scan.
+     */
     startWithError: Boolean = false
 ) {
 

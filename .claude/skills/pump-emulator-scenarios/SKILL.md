@@ -124,7 +124,8 @@ follows the `pump-driver-v2` skill.
 `_docs/CGM_DRIVER_ACCEPTANCE.md` says what a CGM driver must pass. The engine is `CgmScenario`, the shared scenarios are
 `AbstractCgmScenarioTest`, and what differs between CGMs is in `CgmUnderTest`. The hooks of an emulator are
 `CgmEmulatorControl` in `:core:interfaces`. To add a CGM: its emulator gives a `CgmEmulatorControl`, and a class
-`<Cgm>ScenarioTest : AbstractCgmScenarioTest()` returns the adapter (`Libre2ScenarioTest` is the example).
+`<Cgm>ScenarioTest : AbstractCgmScenarioTest()` returns the adapter (`DexcomG7ScenarioTest` is the example).
+`Libre2ScenarioTest` is the example of a CGM with a short history: it overrides `readingInterval` and `readingsIn`.
 
 - A hook that the emulator cannot do returns false, and the scenario then fails and says so. When the real transmitter
   cannot do it either, make the test `open` and override it in the class of that CGM with `@Ignore` and the reason.

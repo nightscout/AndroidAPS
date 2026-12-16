@@ -210,29 +210,35 @@ Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-15 (`:plugins:source:
   minutes.
 - **R1-R10:** not run since the driver moved to the alerts and the calibration of the core.
 
-Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:plugins:source:libre2`, branch `libre2plus`):
+Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugins:source:libre2`, branch `libre2plus`):
 
 - **B3:** a reading gets the time of the sensor start plus its sensor minute. When that time is more than 15 minutes
   from the phone clock, the driver uses the phone time instead (`Libre2Readings.from`), so then it is not the sensor's
   time.
-- **D6:** pairing is an NFC scan, not the shared wizard steps. The Bluetooth scan finds the sensor by its name, which
-  holds the serial, or by the address from the NFC pairing. It does not look for a service. When Bluetooth is off, the
-  link tries again each minute and does not end.
+- **D6:** pairing is an NFC scan, not the shared wizard steps. The NFC pairing gives the Bluetooth address, so the
+  driver normally does not scan: it calls `connectGatt` with `autoConnect = true` to that address. Only without a known
+  address does it scan, by the name (which holds the serial) and by the address, never by a service. When Bluetooth is
+  off, the link tries again every 60 seconds and does not end.
 - **D7:** the driver makes no bond, so there is no bond to remove.
 - **A5:** a Libre 2 has no alarm to confirm on the sensor, so its alerts have no action.
 - **T1, not met:** there is no unit test with the real bytes. A recording of a real sensor holds the sensor's uid and
   the glucose values of the person who wears it, so it is health data and is not in the repo. `Libre2Recorder`
   (option file `record_libre2`) records the bytes, and `Libre2RecordingReplayTest` (instrumented, because the
   decoding is native) decodes each line again and compares it with the recording. Without a recording on the device
-  the test is skipped, so CI does not run it. Last pass: 2026-12-16, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC
-  scans, Bluetooth frames and the unlock, recorded with the native code built with `-ffp-contract=off -fno-fast-math`
-  and replayed on an arm64 emulator. A recording made before those flags gives the same glucose, trend, rate and
-  history, but a different algorithm state in its last bits, so it does not pass any more. The NFC data gives the sensor type, not a firmware version, so the firmware
+  the test is skipped, so CI does not run it: the recording is not in the repo (`.gitignore` has
+  `libre2-recording*.jsonl`). Last pass: 2026-12-16, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC scans, Bluetooth
+  frames and the unlock, recorded with the native code built with `-ffp-contract=off -fno-fast-math` and replayed on an
+  arm64 emulator only. The CI emulators are x86_64, and the replay did not run on one. A recording made before those
+  flags gives the same glucose, trend, rate and history, but a different algorithm state in its last bits, so it does
+  not pass any more. The test shows that the decoding gives the same result as when it was recorded, not that the
+  result is correct. The NFC data gives the sensor type, not a firmware version, so the firmware
   is not known. The emulator has a format of its own, so it does not check the decoding.
 - **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
-  in for that client and the sensor together: `EmulatedLibre2Link` copies the link rules of `Libre2BleManager`
-  (back-off, the wait before a new link, the 2 refusals before "pairing lost"). So the scenarios do not run
-  `Libre2BleManager`, and its rules have only their JVM tests. S4 `bluetoothOffAndOn` is not built.
+  in for that client and the sensor together: `EmulatedLibre2Link` has only one rule of `Libre2BleManager`, the 2
+  refused unlocks before "pairing lost". It waits a fixed 5 seconds before a new link. It has no back-off
+  (`Libre2Backoff`), no wait after a link that this app closed (`Libre2RelinkWait`), and no "status 19 after the data
+  enable" rule. So the scenarios do not run `Libre2BleManager`, and its rules have only their JVM tests. S4
+  `bluetoothOffAndOn` is not built.
 - **T3:** `Libre2ManagerConsentTest` runs the real `Libre2Manager` against the emulator on the JVM, but only the NFC
   part: the Bluetooth link is a stub. The JVM tests cover the other parts (readings, interval, storing sensor, signal
   check, expiry, alert rules, store).
@@ -246,7 +252,9 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-15 (`:plugi
 - **S1:** `fullRun` makes no calibration (see S7). A sensor can be removed on its screen, but `fullRun` does not end
   with that.
 - **S2 and S4, changed:** a Libre 2 keeps only a short history, so a minute counts as given out only when it was in a
-  frame or a scan. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own versions: the missed
+  frame or a scan. `CgmUnderTest.readingsIn` is 8 for a Libre 2, against 30 for the G7 (2.5 hours at 5 minutes): a
+  Libre 2 keeps the last 15 minutes and then one value each quarter hour, so `checkNoGap` can only expect the 8 or more
+  quarter hours that are always in the last 2.5 hours. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own versions: the missed
   minutes come in the trend of later frames. A Libre 2 does not answer a request, so there is no lost history answer.
 - **S6:** the driver raises its alert after 3 bad values in a row, with no other wait.
 - **S7:** `CalibrationMode.AAPS`: a Libre 2 is calibrated in the factory and takes no calibration. Both tests are
