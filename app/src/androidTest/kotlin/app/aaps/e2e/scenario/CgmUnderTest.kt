@@ -36,8 +36,8 @@ interface CgmUnderTest {
     fun tellsCalibrationRefused(scenario: CgmScenario): Boolean
 
     /**
-     * A driver can wait before it raises an alert for a problem that often passes by itself. Returns once the driver has
-     * seen the problem, with that wait over.
+     * A driver can wait before it raises an alert for a problem that often passes by itself. Ends that wait once the driver
+     * has seen the problem, and returns when it has raised the alert, or has not in the time it needs.
      */
     fun endAlertDelay(scenario: CgmScenario)
 }

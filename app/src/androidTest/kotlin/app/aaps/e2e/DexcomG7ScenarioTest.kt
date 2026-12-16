@@ -76,11 +76,19 @@ private class DexcomG7UnderTest : CgmUnderTest {
         return refused
     }
 
-    /** [DexcomG7AlertRaiser] waits until the problem is old enough. The time it began is kept in the settings. */
+    /**
+     * [DexcomG7AlertRaiser] waits until the problem is old enough. The time it began is kept in the settings. The driver
+     * forgets that time when it takes the start of the session from the sensor, some moments after the pairing: then the
+     * time is the one of now again, so it is set back until the alert is there.
+     */
     override fun endAlertDelay(scenario: CgmScenario) {
         val preferences = testGraphs.preferences
         scenario.awaitTrue("the driver has seen the problem", READING_TIMEOUT) { preferences.get(DexcomG7LongKey.SensorIssueSince) > 0L }
-        preferences.put(DexcomG7LongKey.SensorIssueSince, System.currentTimeMillis() - DexcomG7AlertRaiser.ISSUE_DELAY_MS)
+        scenario.awaitValue(ALERT_TIMEOUT) {
+            val oldEnough = System.currentTimeMillis() - DexcomG7AlertRaiser.ISSUE_DELAY_MS
+            if (preferences.get(DexcomG7LongKey.SensorIssueSince) > oldEnough) preferences.put(DexcomG7LongKey.SensorIssueSince, oldEnough)
+            testGraphs.alerts.active.value.firstOrNull { it.source == alertSource }
+        }
     }
 
     private companion object {
@@ -88,6 +96,9 @@ private class DexcomG7UnderTest : CgmUnderTest {
         const val ANSWER_TIMEOUT = 90_000L
         const val READING_TIMEOUT = 420_000L
         const val STATUS_TIMEOUT = 5_000L
+
+        /** The driver checks its alerts about every minute. */
+        const val ALERT_TIMEOUT = 180_000L
 
         val NO_ACTIONS = DexcomG7StatusActions(
             onOpenStart = {}, onOpenPresoak = {}, onChangeCode = {}, onRetry = {}, onShowPresoak = {}, onOpenLog = {}

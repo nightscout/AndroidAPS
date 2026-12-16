@@ -211,10 +211,13 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
         val stored = storedReadings()
         assertWithMessage("readings in AAPS").that(stored).isNotEmpty()
         val taken = stored.map { gv ->
-            // An AssertionError, not checkNotNull: a wrong result, which RetryRule must not retry.
-            val reading = given.firstOrNull { matches(gv, it) } ?: throw AssertionError("AAPS has a reading the transmitter did not take: $gv")
-            assertWithMessage("value of the reading at ${gv.timestamp}").that(gv.value).isEqualTo(reading.mgdl.toDouble())
-            reading.atMs
+            // One taken on request can be some seconds from one the transmitter took in its own time. Both are near
+            // enough then, and the value tells which one AAPS has.
+            val near = given.filter { matches(gv, it) }.sortedBy { abs(gv.timestamp - it.atMs) }
+            // An AssertionError, not check: a wrong result, which RetryRule must not retry.
+            if (near.isEmpty()) throw AssertionError("AAPS has a reading the transmitter did not take: $gv")
+            assertWithMessage("values the transmitter took at ${gv.timestamp}").that(near.map { it.mgdl.toDouble() }).contains(gv.value)
+            near.first { it.mgdl.toDouble() == gv.value }.atMs
         }
         assertWithMessage("readings stored, each once").that(taken).containsNoDuplicates()
     }
@@ -228,8 +231,9 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
             return control.state().readings.filter { given -> given.atMs in from..newest && stored.none { matches(it, given) } }
         }
         val enough = HISTORY.inWholeMinutes.toInt() / READING_INTERVAL.inWholeMinutes.toInt()
-        // Right after a pairing the history is still coming, and what came so far has no gap.
-        awaitValue(STEP_TIMEOUT) { (missing().isEmpty() && storedReadings().size >= enough).takeIf { it } }
+        // Right after a pairing the history is still coming, and what came so far has no gap. A driver asks for it once a
+        // link: when a loaded phone lets the first link end before that, the history comes with the next reading.
+        awaitValue(READING_TIMEOUT) { (missing().isEmpty() && storedReadings().size >= enough).takeIf { it } }
         assertWithMessage("readings of the transmitter that AAPS does not have").that(missing()).isEmpty()
         assertWithMessage("readings of the last hours in AAPS").that(storedReadings().size).isAtLeast(enough)
     }
