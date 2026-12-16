@@ -8,8 +8,10 @@ import app.aaps.plugins.source.libre2.di.Libre2Accessors
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
+import app.aaps.core.data.model.TE
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
+import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractCgmScenarioTest
@@ -18,6 +20,7 @@ import app.aaps.e2e.scenario.CgmScenario
 import app.aaps.e2e.scenario.CgmUnderTest
 import app.aaps.testcategories.AppRestart
 import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Test
@@ -31,7 +34,8 @@ import kotlin.time.Duration.Companion.minutes
  *
  * A Libre 2 sends one value each minute and keeps a short history: a Bluetooth frame has 6 older minutes and the last
  * quarter hours, a scan the last 15 minutes and the quarter hours of 8 hours. So a minute is "given out" only when it
- * was in a frame or a scan (`Libre2Emulator.givenOut`). Two scenarios are changed for that, see their KDoc.
+ * was in a frame or a scan (`Libre2Emulator.givenOut`). Some scenarios are changed for that or for the one storing
+ * sensor, see their KDoc.
  */
 @RunWith(AndroidJUnit4::class)
 class Libre2ScenarioTest : AbstractCgmScenarioTest() {
@@ -129,6 +133,35 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
         scenario.checkStillPaired()
     }
 
+    /**
+     * As the shared test, but the sensor change is not recorded at the scan. Only one Libre 2 stores, and a new sensor
+     * takes over when it gives values and the old one has stopped (acceptance B5). The new sensor is in its 60 minute
+     * warmup and gives no values, and the failed one gave its last good value only minutes ago. So the sensor change of
+     * the new sensor comes after its warmup, not here. The alert ends with the scan of the new sensor.
+     */
+    @Test
+    override fun aFailedSensorAlertsUntilTheNextOne() {
+        scenario.bringUp()
+        scenario.pair()
+        scenario.awaitNewReading()
+        scenario.checkSensorChanges(1)
+        scenario.checkNoAlert()
+
+        // The first live reading brings it.
+        check(scenario.control.raise(EmulatedCgmAlarm.SENSOR_FAILED)) { "The emulator cannot report a failed sensor" }
+        scenario.checkAlert()
+
+        scenario.startNewSensor()
+        scenario.checkNoAlert()
+        val emulator = Libre2UnderTest.emulator()
+        scenario.awaitTrue("frames of the new sensor in its warmup", MINUTES_3_MS) { emulator.sensorMinute() >= WARMUP_FRAMES }
+        assertWithMessage("sensor changes in AAPS while the new sensor warms up").that(sensorChanges()).isEqualTo(1)
+        scenario.checkNoAlert()
+    }
+
+    private fun sensorChanges(): Int =
+        runBlocking { testGraphs.persistenceLayer.getTherapyEventDataFromTime(0L, TE.Type.SENSOR_CHANGE, ascending = true) }.count { it.isValid }
+
     @Test
     @Ignore("A Libre 2 is calibrated in the factory and takes no calibration (acceptance B8: CalibrationMode.AAPS)")
     override fun aRefusedCalibrationIsReportedAndKeepsTheLink() = Unit
@@ -144,6 +177,9 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
 
         /** Enough frames after the gap for each missed minute to be in one of them twice. */
         const val RECOVERY_MINUTES = 6
+
+        /** Frames of the new sensor that AAPS gets before the check: each must not record a sensor change. */
+        const val WARMUP_FRAMES = 2
 
         const val MINUTES_3_MS = 180_000L
         const val MINUTES_5_MS = 300_000L

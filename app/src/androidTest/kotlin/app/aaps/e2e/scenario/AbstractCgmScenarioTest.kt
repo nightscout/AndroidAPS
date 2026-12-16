@@ -153,7 +153,7 @@ abstract class AbstractCgmScenarioTest {
 
     /** A failed sensor gives no value again, so the alert lasts until the user starts the next one. */
     @Test
-    fun aFailedSensorAlertsUntilTheNextOne() {
+    open fun aFailedSensorAlertsUntilTheNextOne() {
         scenario.bringUp()
         scenario.pair(nextReadingIn = BEFORE_THE_READING)
         scenario.checkNoAlert()

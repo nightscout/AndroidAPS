@@ -262,6 +262,12 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
 - **S9:** what only a Libre 2 does has JVM tests only, no scenario: one sensor stores while two send
   (`Libre2StoringSensorTest`), and no write to a sensor before the user agrees (`Libre2EmulatorTest`,
   `Libre2ManagerConsentTest`).
+- **S3, `aFailedSensorAlertsUntilTheNextOne`, changed:** the alert ends with the scan of the new sensor, as in the
+  shared test. But the sensor change is not recorded at the scan: only one Libre 2 stores, and the new sensor takes
+  over when it gives values and the failed one has stopped. The new sensor is in its 60 minute warmup, so its sensor
+  change comes after the warmup, at its insertion time. The Libre 2 version checks that two frames in the warmup
+  record no sensor change. The takeover has JVM tests (`Libre2StoringSensorTest`), but no test checks the sensor
+  change that the takeover records.
 - **`appKilledAndStartedAgain`, changed:** run 1 waits for the first frame. A value comes each minute, so the shared
   "end before the first live reading" leaves no time for that step.
 - **U1-U6 and C2, not met:** there is no screen test. `Libre2ViewModelTest` covers the view model only (the sensor
