@@ -1526,6 +1526,79 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
     }
 
+    /**
+     * The answer to the bolus is lost, and the pod gives no answer to anything after it. Returns the sequence number
+     * of the pod's last command before the bolus.
+     */
+    private fun loseBolusAnswerAndThePod(): Int {
+        val sequenceBefore = (state.msgSequenceNumber.toInt() + 15) and 0x0f
+        state.updateFromDefaultStatusResponse(status(sequenceBefore, DeliveryStatus.BASAL_ACTIVE))
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            if (command is ProgramBolusCommand) {
+                // A lost answer shows only after the wait for it. The record of the bolus is stored in that time.
+                Observable.just<PodEvent>(PodEvent.CommandSent(command))
+                    .concatWith(Observable.error<PodEvent>(IllegalStateException("Response lost")).delaySubscription(200, TimeUnit.MILLISECONDS))
+            } else {
+                Observable.error<PodEvent>(IllegalStateException("The pod gives no answer"))
+            }
+        }
+        return sequenceBefore
+    }
+
+    @Test
+    fun `a bolus whose answer is lost while the pod cannot be read is reported as given and not confirmed`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        loseBolusAnswerAndThePod()
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        // As Dash: the whole amount is reported, and the user is told that it is not confirmed.
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.00001).of(1.0)
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+        // Not known yet: the command still waits for a status read, which blocks every new dose.
+        assertThat(state.pendingDoseCommand).isNotNull()
+        assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU > 0.99 && cU < 1.01 }, any(), eq(7L), any(), any())
+        verify(history, never()).markFailure(any())
+    }
+
+    @Test
+    fun `a bolus reported as given keeps its record when the next status read shows that the pod took it`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        loseBolusAnswerAndThePod()
+        plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+        val sentSequence = state.pendingDoseCommand!!.sequenceNumber!!.toInt() and 0x0f
+
+        state.updateFromDefaultStatusResponse(status(sentSequence, DeliveryStatus.BASAL_ACTIVE))
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(1.0)
+        assertThat(alerts.activeKinds()).isEmpty()
+        verify(sync, never()).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a bolus reported as given is set to zero when the next status read shows that the pod did not take it`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        val sequenceBefore = loseBolusAnswerAndThePod()
+        plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        state.updateFromDefaultStatusResponse(status(sequenceBefore, DeliveryStatus.BASAL_ACTIVE))
+        plugin.reconcilePendingDose()
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.activeKinds()).isEmpty()
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+        verify(history).markFailure(7L)
+    }
+
     @Test
     fun `a temp basal the pod took with its answer lost is reported as set`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED

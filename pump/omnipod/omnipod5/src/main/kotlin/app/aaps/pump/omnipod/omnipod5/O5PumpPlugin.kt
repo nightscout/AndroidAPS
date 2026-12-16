@@ -1481,7 +1481,8 @@ class O5PumpPlugin @Inject constructor(
     /**
      * The bolus command was sent, but its answer was lost. The pod is read once before the result is built. When the
      * pod took the bolus (the same sequence number, or a bolus that runs), the result is built as when the answer came.
-     * Returns null when the pod did not take it, or when the pod gives no answer: then the bolus is not known yet.
+     * Returns null when the pod did not take it, and the command is then settled as not given. Returns null also when
+     * the pod gives no answer: then the bolus is not known yet, and the command stays open.
      */
     private suspend fun lostBolusAnswerResult(pendingDose: O5PodStateManager.PendingDoseCommand, commandSentAt: TimeMark): PumpEnactResult? {
         try {
@@ -1494,7 +1495,12 @@ class O5PumpPlugin @Inject constructor(
             return null
         }
         val pending = podStateManager.pendingDoseCommand
-        if (pending == null || pending.startedAt != pendingDose.startedAt || !pendingDoseAccepted()) return null
+        if (pending == null || pending.startedAt != pendingDose.startedAt || !pendingDoseAccepted()) {
+            // The pod answered. The command is settled with that answer now, so a bolus the pod did not take is
+            // reported as not given, and only a bolus the pod said nothing about is "not known yet".
+            reconcilePendingDoseLocked()
+            return null
+        }
         if (!pending.confirmedByStatus) podStateManager.pendingDoseCommand = pending.copy(confirmedByStatus = true)
         aapsLogger.info(LTag.PUMP, "O5 the answer to the bolus was lost, but the pod took it")
         return try {
@@ -1507,7 +1513,15 @@ class O5PumpPlugin @Inject constructor(
         }
     }
 
-    /** The result of a bolus that failed, or whose answer was lost and is not known yet. */
+    /**
+     * The result of a bolus that failed, or whose answer was lost and is not known yet.
+     *
+     * Not known yet: the command went out, and the pod gave no answer to the status read after it. The whole amount is
+     * then reported as given, as the Dash driver does, and "delivery not confirmed" rings. The record has the whole
+     * amount already, no new dose goes out before a status read has settled this one, and that read sets the record to
+     * what the pod gave. A report "not given" would raise the bolus alarm for insulin that the pod can have given, and
+     * the user could give it again.
+     */
     private suspend fun bolusFailedResult(pendingDose: O5PodStateManager.PendingDoseCommand, commandMayHaveBeenSent: Boolean): PumpEnactResult {
         if (!commandMayHaveBeenSent && podStateManager.pendingDoseCommand?.confirmedByStatus != true) {
             podStateManager.pendingDoseCommand = null
@@ -1526,6 +1540,12 @@ class O5PumpPlugin @Inject constructor(
             armStatusChecker()
         }
         val faultDescription = reportPodFault()
+        val notKnownYet = commandMayHaveBeenSent && !bolusCanceled && faultDescription == null &&
+            podStateManager.pendingDoseCommand?.startedAt == pendingDose.startedAt
+        if (notKnownYet) {
+            return pumpEnactResultProvider.get().success(true).enacted(true).bolusDelivered(pendingDose.requestedUnits ?: 0.0)
+                .comment(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+        }
         return pumpEnactResultProvider.get().success(bolusCanceled).enacted(false)
             .comment(faultDescription ?: rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
     }

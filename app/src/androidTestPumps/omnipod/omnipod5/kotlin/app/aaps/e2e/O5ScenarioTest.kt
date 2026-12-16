@@ -123,6 +123,29 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
             .that(result.success).isTrue()
     }
 
+    /**
+     * The pod gives the bolus, its answer is lost, and the answer to the status read after it is lost too. The driver
+     * does not know yet what the pod did. As Dash, it reports the whole amount as given, and "bolus failed" does not
+     * ring: that alarm would ask the user to give again what the pod has given. The next status read settles the bolus.
+     */
+    @Test
+    fun aBolusWhoseAnswerAndCheckAreLostIsReportedAsGivenWithNoBolusAlarm() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("lost answer").that(scenario.control.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+        assertWithMessage("lost check").that(scenario.control.loseAnswer(EmulatedCommand.STATUS)).isTrue()
+
+        assertWithMessage("the bolus went through")
+            .that(scenario.await(scenario.startUserBolus(BOLUS), TWO_LOST_ANSWERS_TIMEOUT)).isTrue()
+        scenario.awaitTrue("the pod ended the bolus", PumpScenario.BOLUS_TIMEOUT) { !scenario.control.state().bolusRunning }
+        scenario.readStatus()
+
+        assertWithMessage("the pod gave the bolus").that(scenario.control.state().boluses).hasSize(1)
+        scenario.checkBolusRecords()
+        scenario.checkNoAlarm()
+        scenario.checkNoAlarm(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+    }
+
     /** A bolus start that never reaches the pod, after an earlier bolus on the same pod, is reported as not given. */
     @Test
     fun aBolusStartThatIsLostAfterABolusIsReportedAsNotGiven() {
@@ -218,5 +241,11 @@ class O5ScenarioTest : AbstractPumpScenarioTest() {
 
         /** From the request for a profile write to its command in the queue. It takes well under a second. */
         const val REQUEST_WAIT_MS = 3_000L
+
+        /**
+         * The driver waits 75 s for a bolus answer that never comes, and 75 s more for the answer to the status read
+         * after it (measured on the emulator, 2026-12-16). That is more than [PumpScenario.BOLUS_TIMEOUT].
+         */
+        const val TWO_LOST_ANSWERS_TIMEOUT = 240_000L
     }
 }
