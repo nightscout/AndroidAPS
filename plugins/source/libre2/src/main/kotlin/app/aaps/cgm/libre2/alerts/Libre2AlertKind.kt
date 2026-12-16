@@ -54,6 +54,12 @@ class Libre2AlertKind private constructor(
         /** The sensor has ended. No reading. */
         val SENSOR_ENDED = Libre2AlertKind("libre2_alert_sensor_ended", TextRef.AndroidRes(R.string.libre2_alert_sensor_ended), DosingEffect.NOW)
 
-        val all: List<Libre2AlertKind> = listOf(SENSOR_ERROR, PAIRING_LOST, SENSOR_ENDING, SENSOR_ENDED)
+        /**
+         * Libre 2 was the BG source, but the native decoding does not load on this phone, so the plugin is forced off
+         * and the core uses the default BG source. Raised once at the start, as a message: no reading from Libre 2.
+         */
+        val DECODING_MISSING = Libre2AlertKind("libre2_alert_decoding_missing", TextRef.AndroidRes(R.string.libre2_alert_decoding_missing), DosingEffect.NOW)
+
+        val all: List<Libre2AlertKind> = listOf(SENSOR_ERROR, PAIRING_LOST, SENSOR_ENDING, SENSOR_ENDED, DECODING_MISSING)
     }
 }

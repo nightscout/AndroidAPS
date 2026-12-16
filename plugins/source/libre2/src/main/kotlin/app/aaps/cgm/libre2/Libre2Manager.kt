@@ -174,6 +174,9 @@ class Libre2Manager(
     /** The phone time of the last Bluetooth frame of each sensor, kept over a restart for the alerts. Under [mutex]. */
     private val lastFrames by lazy { kept.lastFrame.toMutableMap() }
 
+    /** A copy of [lastFrames] for [watchAlerts], which does not hold [mutex]. Set by [saveLinks]. */
+    @Volatile private var keptFrames: Map<String, Long>? = null
+
     /** The sensors whose "sensor ends soon" alert was raised, see [Libre2Links.endingNotified]. Under [mutex]. */
     private val endingNotified by lazy { kept.endingNotified.toMutableSet() }
 
@@ -212,6 +215,28 @@ class Libre2Manager(
 
     /** False when the decoding cannot run on this phone. Then the plugin cannot be enabled. */
     val driverAvailable: Boolean get() = algorithm.available
+
+    /**
+     * Tells the user that Libre 2 was the BG source but cannot run, see [Libre2AlertKind.DECODING_MISSING]. A message:
+     * the plugin is off, so nothing could resolve a condition.
+     */
+    fun raiseDecodingMissing() {
+        Libre2Log.e("$ERROR: Libre 2 is the chosen BG source, but the native decoding did not load")
+        val kind = Libre2AlertKind.DECODING_MISSING
+        alerts.raise(
+            Alert(
+                kind = kind,
+                key = kind.id,
+                severity = kind.severity,
+                title = kind.title,
+                text = TextRef.AndroidRes(R.string.libre2_alert_decoding_missing_text),
+                // The time of this start, on purpose: each start while Libre 2 is still the chosen source is a new
+                // case of the problem. When the user selects another source, the core does not call this any more.
+                raisedAt = dateUtil.now(),
+                lifetime = AlertLifetime.EVENT
+            )
+        )
+    }
 
     /** Called by the plugin. When active, values go to the database and Bluetooth runs. */
     fun setActive(value: Boolean) {
@@ -294,13 +319,40 @@ class Libre2Manager(
         val wake = Channel<Unit>(Channel.CONFLATED)
         launch { combine(sensors, statuses) { _, _ -> }.collect { wake.trySend(Unit) } }
         while (true) {
-            val now = dateUtil.now()
-            val all = _sensors.value
-            // The frame times kept from before the app start, then the ones of this run. Without the kept ones an old
-            // sensor would raise "ended" again after a restart until the new sensor's first frame.
-            val frames = kept.lastFrame + _statuses.value.mapValues { it.value.lastFrameTime }.filterValues { it > 0 }
-            applyAlerts(Libre2AlertRules.wanted(all, frames, now))
-            withTimeoutOrNull(Libre2Expiry.nextCheckIn(all, frames, now)) { wake.receive() }
+            // An error in one pass must not stop the alerts for good: it is logged, and the watch tries again.
+            val wait = try {
+                val now = dateUtil.now()
+                val all = _sensors.value
+                // The frame times kept so far (also from before the app start), then the ones of the links now. Without
+                // the kept ones an old sensor would raise "ended" again after a restart until the new sensor's first frame.
+                val frames = (keptFrames ?: kept.lastFrame) + _statuses.value.mapValues { it.value.lastFrameTime }.filterValues { it > 0 }
+                applyAlerts(onceOnly(Libre2AlertRules.wanted(all, frames, now)))
+                Libre2Expiry.nextCheckIn(all, frames, now)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Libre2Log.e("$ERROR: the Libre 2 alert check failed, it runs again: ${e.message}", e)
+                ALERT_RETRY_MS
+            }
+            withTimeoutOrNull(wait) { wake.receive() }
+        }
+    }
+
+    /**
+     * Raises "sensor ends soon" one time for each sensor, also over an app restart and a stop of the plugin: the core
+     * does not keep a silenced event alert. While it is raised in this run, it stays in the list.
+     */
+    private suspend fun onceOnly(wanted: List<Libre2AlertRules.Wanted>): List<Libre2AlertRules.Wanted> {
+        val ending = wanted.filter { it.kind == Libre2AlertKind.SENSOR_ENDING }
+        if (ending.isEmpty()) return wanted
+        return mutex.withLock {
+            val drop = ending.filter { it.serial in endingNotified && it.key !in raised }
+            val new = ending.filter { it.serial !in endingNotified }
+            if (new.isNotEmpty()) {
+                endingNotified += new.map { it.serial }
+                saveLinks()
+            }
+            wanted - drop.toSet()
         }
     }
 
@@ -388,6 +440,7 @@ class Libre2Manager(
                 filters -= serial
                 storing.forget(serial)
                 lastFrames -= serial
+                endingNotified -= serial
                 removedSensor?.start?.takeIf { it > 0 }?.let { start ->
                     removedStarts -= serial
                     removedStarts[serial] = start
@@ -520,7 +573,14 @@ class Libre2Manager(
         val count = current.unlockCount + 1
         val next = current.copy(unlockCount = count)
         Libre2Log.d("$SESSION: [${maskSerial(current.serial)}] gen 1 unlockCount=$count")
-        saveSensor(next)
+        try {
+            saveSensor(next)
+        } catch (e: Exception) {
+            // A disk error must not stop the app on the Bluetooth thread. Without the saved count there is no unlock:
+            // the link fails and tries again later.
+            Libre2Log.e("$ERROR: [${maskSerial(current.serial)}] the unlock count could not be saved, no unlock: ${e.message}", e)
+            return null
+        }
         return algorithm.streamingUnlockPayload(current.uid, current.info, current.enableCode, count)
     }
 
@@ -594,6 +654,7 @@ class Libre2Manager(
     /** Call under [mutex]. Keeps [storing] and [lastFrames] for the next app start. A failed write is only logged. */
     private fun saveLinks() {
         try {
+            keptFrames = lastFrames.toMap()
             store.saveLinks(
                 Libre2Links(storing.serial, storing.storingFrom, storing.lastGoodValues, lastFrames.toMap(), removedStarts.toMap(), endingNotified.toSet())
             )
@@ -746,6 +807,9 @@ class Libre2Manager(
 
         /** Longest single wait of the wear-end watch. */
         private const val END_RECHECK_MS = 60 * 60 * 1000L
+
+        /** The wait before the alert check runs again after an error. */
+        private const val ALERT_RETRY_MS = 60_000L
     }
 }
 

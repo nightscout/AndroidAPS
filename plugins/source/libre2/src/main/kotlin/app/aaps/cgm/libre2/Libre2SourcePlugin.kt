@@ -28,6 +28,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -63,7 +64,19 @@ class Libre2SourcePlugin(
     /** AAPS reads the sensor itself, so urgent low exists (`_docs/ALARMS.md`, decision 20). */
     override val attention: StateFlow<CgmAttention?> get() = manager.attention
 
+    /**
+     * The core enables the BG source that the user chose at each start. When that is Libre 2 but the decoding does not
+     * load, the plugin is forced off and the core uses the default source: the user is told with an alert.
+     */
+    override fun setPluginEnabled(type: PluginType, newState: Boolean): Job? {
+        if (type == PluginType.BGSOURCE && newState && !manager.driverAvailable) manager.raiseDecodingMissing()
+        return super.setPluginEnabled(type, newState)
+    }
+
     override suspend fun onStart() {
+        // The core starts a plugin that it enabled also when the plugin is forced off. Without the decoding the driver
+        // must stay off: no Bluetooth link, no NFC scan.
+        if (!manager.driverAvailable) return
         manager.setActive(true)
     }
 

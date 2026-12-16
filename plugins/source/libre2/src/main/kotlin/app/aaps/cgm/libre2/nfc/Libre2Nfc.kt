@@ -73,7 +73,15 @@ class Libre2Nfc(
         }
         nfc.use {
             nfc.connect()
-            val info = command(nfc, byteArrayOf(2, 0xA1.toByte(), 7))?.copyOfRange(1, 7) ?: throw NfcFailure.ReadFailed("patch info")
+            val info = command(nfc, byteArrayOf(2, 0xA1.toByte(), 7))?.copyOfRange(1, 7) ?: run {
+                // Every NFC-V tag has an 8 byte uid, so only this custom command tells a Libre sensor from another tag.
+                // A sensor that did not answer it this time gets "read failed", so the user tries again.
+                if (!libreMaker(uid)) {
+                    Libre2Log.e("$ERROR: NFC tag does not answer the patch info command and is not from a Libre maker")
+                    throw NfcFailure.NotLibre()
+                }
+                throw NfcFailure.ReadFailed("patch info")
+            }
             val generation = Libre2Native.securityGeneration(info)
             val meta = Libre2Native.patchMetadata(info) ?: throw NfcFailure.Unsupported(generation)
             Libre2Log.i("$NFC: patch info gen=$generation family=${meta[0]} activationCommand=${meta[1]} warmup=${meta[2]}min wear=${meta[3]}min")
@@ -112,6 +120,15 @@ class Libre2Nfc(
             return NfcScan(uid, info, generation, meta[0], meta[1], meta[2], meta[3], fram, activated, streaming)
         }
     }
+
+    /**
+     * True when the uid says that the chip is from a maker of Libre sensors. Android gives the uid with the lowest byte
+     * first: byte 7 is 0xE0 (ISO 15693), byte 6 the IC maker code. 0x07 is Texas Instruments, the maker in older
+     * Libre sensors, and 0x7A is the maker in the Libre 2 Plus (EU) sensor that was tested. Only used when the patch
+     * info command got no answer: a sensor that answers it is read, whatever its maker code.
+     */
+    private fun libreMaker(uid: ByteArray): Boolean =
+        uid[7] == 0xE0.toByte() && (uid[6] == 0x07.toByte() || uid[6] == 0x7A.toByte())
 
     private fun readFram(nfc: NfcV, uid: ByteArray, info: ByteArray, generation: Int): ByteArray =
         if (generation == 2) {

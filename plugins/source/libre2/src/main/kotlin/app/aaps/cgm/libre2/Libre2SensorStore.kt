@@ -1,6 +1,7 @@
 package app.aaps.cgm.libre2
 
 import android.content.Context
+import app.aaps.cgm.libre2.Libre2LogMarkers.ERROR
 import app.aaps.cgm.libre2.alerts.Libre2AlertRules
 import app.aaps.cgm.libre2.di.libre2StoreDir
 import app.aaps.core.interfaces.configuration.Config
@@ -144,7 +145,15 @@ class Libre2SensorStore(private val context: Context, private val config: Config
         // Each sensor has its own properties file. The links file is in the same folder, but it is not a sensor.
         return (dir.listFiles { file -> file.extension == "properties" && file.name != LINKS_FILE } ?: throw IOException("Could not read Libre sensors"))
             .sortedBy { it.name }
-            .map(::readSensor)
+            .mapNotNull { file ->
+                // One damaged file must not stop the app at each start. The sensor is lost, and the user scans it again.
+                try {
+                    readSensor(file)
+                } catch (e: Exception) {
+                    Libre2Log.e("$ERROR: Libre sensor file ${file.name} cannot be read, it is not used: ${e.message}", e)
+                    null
+                }
+            }
     }
 
     private fun readSensor(sensorFile: File): Libre2Sensor {
