@@ -203,7 +203,8 @@ sealed class ClientControlMessage {
 
     /**
      * Dismiss of a BG alarm on a client (`_docs/ALARMS.md`, decision 21): the same alarm goes away on the master, which
-     * passes it to every client in its hot status doc. It is already gone on the client, so this is fire-and-forget.
+     * passes it to every client in its hot status doc. It is already gone on the client, so there is no ACK: the client sends
+     * it again after an outage until that doc shows it.
      * [until] is when it rings again if it is still there, [sentAt] the client's clock when it was given, both epoch ms.
      * [stage] is how bad the alarm was there (`AlertStage` as JSON): a phone where it is worse keeps ringing. Null for missed
      * readings.

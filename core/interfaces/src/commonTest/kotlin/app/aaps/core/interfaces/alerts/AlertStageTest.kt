@@ -76,4 +76,44 @@ class AlertStageTest {
         val silence = SharedSilence(BgAlert.SOURCE, "glucose", until = 2L, sentAt = 1L, stage = low.copy(high = AlertStage.Depth(1000, 0)))
         assertEquals(listOf(silence), SharedSilence.parse(SharedSilence.toJson(listOf(silence))))
     }
+
+    private fun dismissedAt(minute: Int, key: String = "glucose") =
+        SharedSilence(BgAlert.SOURCE, key, until = (minute + 60) * 60_000L, sentAt = minute * 60_000L, stage = low)
+
+    /** A phone without network sends its Dismiss when it is back. By then the user may have dismissed again on another one. */
+    @Test
+    fun aDismissalThatComesLateDoesNotReplaceANewerOne() {
+        val newer = dismissedAt(minute = 20)
+
+        assertEquals(listOf(newer), SharedSilence.merge(listOf(newer), dismissedAt(minute = 0), now = 30 * 60_000L))
+        // Another alarm has its own
+        val missedReadings = dismissedAt(minute = 0, key = "stale")
+        assertEquals(listOf(newer, missedReadings), SharedSilence.merge(listOf(newer), missedReadings, now = 30 * 60_000L))
+    }
+
+    /** The clocks of two phones may differ: a time a little earlier does not mean that it was given earlier. */
+    @Test
+    fun aDismissalFromAClockThatIsALittleBehindCounts() {
+        val late = dismissedAt(minute = 0)
+
+        assertEquals(listOf(late), SharedSilence.merge(listOf(dismissedAt(minute = 4)), late, now = 5 * 60_000L))
+    }
+
+    @Test
+    fun aDismissalThatIsOverIsNotKept() {
+        val over = dismissedAt(minute = 0)
+
+        assertEquals(emptyList(), SharedSilence.merge(emptyList(), over, now = over.until))
+    }
+
+    @Test
+    fun aDismissalIsSettledOnceTheMasterHasItOrANewerOne() {
+        val mine = dismissedAt(minute = 0)
+
+        assertTrue(mine.isSettledIn(listOf(mine)))
+        assertTrue(mine.isSettledIn(listOf(dismissedAt(minute = 20))))
+        assertFalse(mine.isSettledIn(emptyList()))
+        assertFalse(mine.isSettledIn(listOf(dismissedAt(minute = -20))))
+        assertFalse(mine.isSettledIn(listOf(dismissedAt(minute = 20, key = "stale"))))
+    }
 }

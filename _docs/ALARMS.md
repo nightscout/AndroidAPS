@@ -567,7 +567,7 @@ rings because of it (decided 2026-11-21: acceptable).
   can be reached, the master deciding last writer wins. Each phone keeps only how it rings (Ring, Silent, Off, the
   sound, the pause).
   - The phone that silences does it on itself at once, never waiting for the way round: a client that is not
-    connected still stops ringing (`Alerts.dismiss`).
+    connected still stops ringing (`Alerts.dismiss`). The other phones hear of it when the network is back (below).
   - A client sends it to the master as a signed client-control message `alert_silence` (role Meal assistant or
     higher: it quiets the master's phone too). The master keeps its own and its clients' silences that hold now in
     `StringNonKey.AlertSharedSilences`, a hot key, so its hot status doc takes the list to every client within
@@ -586,6 +586,13 @@ rings because of it (decided 2026-11-21: acceptable).
     reading apart. A phone with a worse alarm rings on: the user has not seen that one.
   - Each phone uses a Dismiss once. The master sends its list again with every status document, and an old Dismiss must
     not quiet an alarm that got worse and rang since.
+  - **Without network** (2026-12-17; on two phones a Dismiss given offline was lost, and the other one rang on). A client
+    sends its Dismiss again until the master's list in the status document shows it, or it is over: after 10 seconds, then
+    after growing pauses up to 2 minutes, and at once when the master is back (`SharedSilenceLinkImpl`). That Nightscout
+    took it is not enough: a master reads a message only when it comes, and never the ones it missed. The master sends its
+    own list again at each reconnect. A late Dismiss keeps the time when it was given, so it does not hold for an alarm that
+    began later, and it does not replace a newer one in the master's list (`SharedSilence.merge`). It is not stored: a client that
+    restarts before it is back does not send it, and the other phones ring until they are answered there.
 - **Escalation (a later step).** A client can be set to ring only when the master has not answered within N minutes;
   optionally an SMS to a contact. It needs the shared silence.
 
