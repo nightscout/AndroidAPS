@@ -164,7 +164,9 @@ android {
             ":pump:dana:danar" to "src/androidTestPumps/dana/danar/kotlin",
             ":pump:dana:danars" to "src/androidTestPumps/dana/danars/kotlin",
             ":pump:diaconn" to "src/androidTestPumps/diaconn/kotlin",
-            ":pump:equil" to "src/androidTestPumps/equil/kotlin"
+            ":pump:equil" to "src/androidTestPumps/equil/kotlin",
+            // A CGM driver that only full and pumpcontrol link, see the dependencies below.
+            ":plugins:source:libre2" to "src/androidTestCgm/libre2/kotlin"
         )
         listOf("androidTestFull", "androidTestPumpcontrol").forEach { name ->
             findByName(name)?.let { set ->
@@ -222,6 +224,13 @@ dependencies {
             "fullImplementation"(project(it.path))
             "pumpcontrolImplementation"(project(it.path))
         }
+
+    // The Libre 2 driver reads the sensor itself, so only a master links it. An AAPSClient gets its BG
+    // from Nightscout, and without the module it also gets no NFC intent filter from its manifest.
+    rootProject.findProject(":plugins:source:libre2")?.let {
+        "fullImplementation"(it)
+        "pumpcontrolImplementation"(it)
+    }
 
     implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)

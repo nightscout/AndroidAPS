@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.WorkManager
 import app.aaps.appshell.start.AppStartSequence
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlarms
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutosensData
@@ -87,6 +88,7 @@ import app.aaps.core.interfaces.scenes.SceneStore
 import app.aaps.core.interfaces.scenes.Scenes
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.source.NSClientSource
+import app.aaps.core.interfaces.source.NfcTagHandler
 import app.aaps.core.interfaces.stats.DexcomTirCalculator
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.stats.TirCalculator
@@ -289,6 +291,13 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val contributedMemberInjectors: Map<KClass<*>, MembersInjector<*>>
 
     /**
+     * The readers of an NFC tag that started the app, for example a Libre 2 sensor. Only the full and
+     * pumpcontrol flavours have one, so the set is empty in a follower and the tag is ignored.
+     */
+    @Multibinds(allowEmpty = true)
+    val nfcTagHandlers: Set<NfcTagHandler>
+
+    /**
      * The ten objectives, in order. `ObjectivesPlugin` takes this list and is built here, so the
      * objectives are contributed to this graph too.
      */
@@ -355,6 +364,7 @@ interface AppRootGraph : MetroViewModelMultibindings {
     @ApplicationScope val appScope: CoroutineScope
     val notificationManager: NotificationManager
     val alerts: Alerts
+    val bgAlarms: BgAlarms
     val apsResult: APSResult
     val pumpEnactResult: PumpEnactResult
     val profileSwitchSilentGate: ProfileSwitchSilentGate

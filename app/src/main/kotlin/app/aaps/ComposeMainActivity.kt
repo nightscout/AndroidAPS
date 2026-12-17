@@ -74,6 +74,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.source.NfcTagHandler
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.SnackbarHostPresence
@@ -91,6 +92,8 @@ import app.aaps.core.ui.compose.FallbackViewModelFactory
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
 import app.aaps.core.ui.compose.navigation.NavigationRequest
+import android.nfc.NfcAdapter
+import android.nfc.Tag
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.utils.isRunningRealPumpTest
 import app.aaps.implementation.alerts.AndroidAlertPlatform
@@ -178,6 +181,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Inject lateinit var graphViewModelFactory: GraphViewModel.Factory
     @Inject lateinit var chipsViewModelFactory: ChipsViewModel.Factory
     @Inject lateinit var overviewDataCache: OverviewDataCache
+    @Inject lateinit var nfcTagHandlers: Set<NfcTagHandler>
 
     private var accessTree: ActivityResultLauncher<Uri?>? = null
     private var requestMultiplePermissions: ActivityResultLauncher<Array<String>>? = null
@@ -233,6 +237,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     }
     private var navController: NavHostController? = null
     private val _autoShowNotifications = mutableStateOf(false)
+    /** The simple class name of the plugin to open for an NFC tag, see [NfcTagHandler]. */
+    private val _openForNfc = mutableStateOf<String?>(null)
     private val disposable = CompositeDisposable()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -258,6 +264,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         // confirmation. It also covers the dialogs, because this window stays visible under them. System and
         // accessibility overlays still show. Needs HIDE_OVERLAY_WINDOWS.
         window.setHideOverlayWindows(true)
+        if (savedInstanceState == null) handleNfcIntent(intent)
 
         // Activity result launchers (from base class)
         accessTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -353,6 +360,15 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     private fun AppContent(navController: NavHostController) {
         // Trigger initial refresh when app content first appears (after init completes)
         LaunchedEffect(Unit) { refreshOnResume() }
+
+        // A Libre sensor held to the phone: open the Libre 2 screen, which reads the waiting tag.
+        val openForNfc by _openForNfc
+        LaunchedEffect(openForNfc) {
+            openForNfc?.let { plugin ->
+                handleNavigationRequest(NavigationRequest.Plugin(plugin), navController)
+                _openForNfc.value = null
+            }
+        }
 
         // Track last navigated route as a Crashlytics custom key for crash reports
         DisposableEffect(navController) {
@@ -636,6 +652,20 @@ class ComposeMainActivity : MetroAppCompatActivity() {
 
     private fun updateButtons() {
         permissionsViewModel.refresh()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleNfcIntent(intent)
+    }
+
+    private fun handleNfcIntent(intent: Intent?) {
+        if (intent?.action == NfcAdapter.ACTION_TECH_DISCOVERED) {
+            @Suppress("DEPRECATION")
+            val tag = intent.getParcelableExtra<Tag>(NfcAdapter.EXTRA_TAG) ?: return
+            // The first handler that takes the tag gets it. A tag that no active driver takes is ignored.
+            nfcTagHandlers.firstNotNullOfOrNull { it.offerTag(tag) }?.let { _openForNfc.value = it }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

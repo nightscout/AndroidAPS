@@ -1,15 +1,9 @@
 package app.aaps.e2e.scenario
 
-import android.Manifest
-import android.app.ActivityManager
-import android.app.NotificationManager
-import android.content.Context
 import android.os.SystemClock
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import androidx.work.WorkManager
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TB
@@ -37,10 +31,7 @@ import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.objects.extensions.singleBlock
 import app.aaps.core.objects.extensions.singleTargetBlock
-import app.aaps.di.BaseTestApp
-import app.aaps.di.EmulatedOptions
 import app.aaps.di.testGraphs
-import app.aaps.e2e.clearAppSettings
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -70,20 +61,13 @@ import kotlin.time.Duration.Companion.seconds
  *
  * The emulator runs fast unless the run is started with `-e emulatorSpeed real`: shorter actions, never a faster clock.
  */
-class PumpScenario(private val pump: PumpUnderTest) {
-
-    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
-    private val app get() = ApplicationProvider.getApplicationContext<BaseTestApp>()
+class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
 
     val commandQueue: CommandQueue get() = testGraphs.commandQueue
     val control: PumpEmulatorControl get() = pump.control()
 
     val speed: EmulatorSpeed =
         if (InstrumentationRegistry.getArguments().getString(SPEED_ARGUMENT) == SPEED_REAL) EmulatorSpeed.REAL else EmulatorSpeed.FAST
-
-    /** Records from before this are not part of the scenario. */
-    var startedAt = 0L
-        private set
 
     /** For a bolus that runs while the test does something else, as stopping it. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -95,11 +79,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
      * @param restartable the database is a file, so run 2 of an app restart finds it, see [saveForKill]
      */
     fun bringUp(restartable: Boolean = false) {
-        clearAppSettings(instrumentation.targetContext)
-        if (restartable) app.useDatabaseFile(fresh = true)
-        EmulatedOptions.enabled = setOf(pump.emulatorOption)
-        grantPermissions()
-        startedAt = System.currentTimeMillis()
+        startFresh(pump.emulatorOption, restartable)
         seedConfiguredApp()
         startApp()
         seedProfile()
@@ -136,8 +116,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         val virtual = checkNotNull(testGraphs.activePlugin.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()) { "No virtual pump" }
         testGraphs.configBuilder.performPluginSwitch(virtual, true, PluginType.PUMP)
         awaitTrue("the virtual pump is the active pump") { testGraphs.activePlugin.activePumpInternal is VirtualPump }
-        val driverPackage = plugin.javaClass.packageName
-        awaitTrue("the services of ${pump.pluginName} are stopped", SERVICE_STOP_TIMEOUT) { runningServices().none { it.startsWith(driverPackage) } }
+        awaitServicesStopped(plugin)
 
         SystemClock.sleep(away)
 
@@ -162,25 +141,16 @@ class PumpScenario(private val pump: PumpUnderTest) {
      */
     fun resumeAfterKill() {
         val saved = killFile().readBytes()
-        app.useDatabaseFile(fresh = false)
-        EmulatedOptions.enabled = setOf(pump.emulatorOption)
-        grantPermissions()
+        startAgain(pump.emulatorOption)
         app.preloadEmulators { pump.restoreEmulator(saved, it) }
-        // The database is the one of run 1, so every record in it belongs to this scenario.
-        startedAt = 0
         startApp()
     }
 
     private fun killFile() = File(instrumentation.targetContext.filesDir, KILL_FILE)
 
-    /** Set by [saveForKill]: a killed app does not clean up. */
-    private var killed = false
-
     /** As `MainApp.onCreate`: the plugins published, the active pump chosen from the settings and started. */
     private fun startApp() {
-        testGraphs.pluginStore.plugins = testGraphs.allPlugins(testGraphs.aapsLogger)
-        testGraphs.configBuilder.initialize()
-        testGraphs.config.initCompleted()
+        startPlugins()
         // Not activePump: that is the concentration wrapper around the driver.
         awaitTrue("${pump.pluginName} is the active pump") { testGraphs.activePlugin.activePumpInternal.javaClass.simpleName == pump.pluginName }
         pump.control().speed = speed
@@ -199,11 +169,10 @@ class PumpScenario(private val pump: PumpUnderTest) {
         // pump into the settings of the next test, which then starts as paired: its driver reads status in the middle of
         // the pairing, and the pairing hung (seen with Equil).
         runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        cancelWorkers()
         runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
         if (appStarted) stopDriver()
-        EmulatedOptions.enabled = emptySet()
-        clearAppSettings(instrumentation.targetContext)
+        cleanUp()
     }
 
     /**
@@ -228,17 +197,8 @@ class PumpScenario(private val pump: PumpUnderTest) {
                 }
             }
         }
-        val driverPackage = plugin.javaClass.packageName
-        awaitTrue("the services of ${pump.pluginName} are stopped", SERVICE_STOP_TIMEOUT) { runningServices().none { it.startsWith(driverPackage) } }
+        awaitServicesStopped(plugin)
     }
-
-    /** The services of this app that run now. The call only returns the caller's own services, which is all this needs. */
-    @Suppress("DEPRECATION")
-    private fun runningServices(): List<String> =
-        (instrumentation.targetContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
-            .getRunningServices(Int.MAX_VALUE)
-            .filter { it.service.packageName == instrumentation.targetContext.packageName }
-            .map { it.service.className }
 
     // ---- Steps ------------------------------------------------------------------------------
 
@@ -582,8 +542,6 @@ class PumpScenario(private val pump: PumpUnderTest) {
 
     private fun shownNotifications(): List<NotificationId> = testGraphs.notificationManager.notifications.value.map { it.id }
 
-    private fun activeAlerts(): List<AlertKind> = testGraphs.alerts.active.value.map { it.kind }
-
     /**
      * AAPS raised an alarm the user hears at [since] or later: a notification at [NotificationLevel.URGENT] that
      * carries a sound (an URGENT card without one is silent), or the alarm screen over whatever is on top.
@@ -772,30 +730,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         awaitTrue("the command queue is idle", timeoutMs) { commandQueue.size() == 0 && commandQueue.performing() == null }
     }
 
-    fun awaitTrue(what: String, timeoutMs: Long = STEP_TIMEOUT, condition: () -> Boolean) {
-        checkNotNull(awaitValue(timeoutMs) { condition().takeIf { it } }) { "Timeout after $timeoutMs ms waiting for: $what" }
-    }
-
-    fun <T> awaitValue(timeoutMs: Long, supplier: () -> T?): T? {
-        val end = SystemClock.uptimeMillis() + timeoutMs
-        while (SystemClock.uptimeMillis() < end) {
-            runCatching(supplier).getOrNull()?.let { return it }
-            SystemClock.sleep(POLL_MS)
-        }
-        return null
-    }
-
-    fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
-
     // ---- Seeding ----------------------------------------------------------------------------
-
-    private fun grantPermissions() {
-        val automation = instrumentation.uiAutomation
-        val pkg = instrumentation.targetContext.packageName
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
-    }
 
     private fun seedConfiguredApp() {
         val preferences = testGraphs.preferences
@@ -860,11 +795,8 @@ class PumpScenario(private val pump: PumpUnderTest) {
         const val PROFILE_NAME = "LocalProfile1"
         const val BASAL_RATE = 0.5
 
-        const val POLL_MS = 100L
-        const val STEP_TIMEOUT = 30_000L
         const val RECORD_TIMEOUT = 10_000L
         const val LINK_TIMEOUT = 30_000L
-        const val SERVICE_STOP_TIMEOUT = 10_000L
 
         /** How long another pump is the active one in [switchPumpAwayAndBack]. A real user is away longer; this only has to be more than nothing. */
         const val SWITCH_AWAY_MS = 20_000L

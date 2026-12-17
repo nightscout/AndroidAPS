@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
+import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.equil.EquilPumpPlugin
@@ -54,7 +55,7 @@ class EquilPumpUnderTest : PumpUnderTest {
         val speed = if (scenario.speed == EmulatorSpeed.FAST) FAST_SECONDS_PER_UNIT else EquilIntPreferenceKey.EquilBolusSpeed.defaultValue
         testGraphs.preferences.put(EquilIntPreferenceKey.EquilBolusSpeed, speed)
         withWizard(scenario, EquilWorkflow.PAIR) { wizard ->
-            fun awaitStep(step: EquilWizardStep, timeoutMs: Long = PumpScenario.STEP_TIMEOUT) =
+            fun awaitStep(step: EquilWizardStep, timeoutMs: Long = AppScenario.STEP_TIMEOUT) =
                 scenario.awaitTrue("the wizard is at $step (it is at ${wizard.wizardStep.value})", timeoutMs) { wizard.wizardStep.value == step }
 
             awaitStep(EquilWizardStep.ASSEMBLE)
