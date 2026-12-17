@@ -69,6 +69,11 @@ interface NSAndroidClient {
     suspend fun getFoods(limit: Int): ReadResponse<List<NSFood>>
 
     suspend fun createFood(nsFood: NSFood): CreateUpdateResponse
+
+    /**
+     * Change the food with the identifier of [nsFood], or delete it when [nsFood] is not valid. Needs Nightscout
+     * 15.0.9 or newer: before it, a food written by the Nightscout food editor was not found by its identifier.
+     */
     suspend fun updateFood(nsFood: NSFood): CreateUpdateResponse
 
     suspend fun getSettings(identifier: String): ReadResponse<JsonObject?>

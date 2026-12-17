@@ -20,6 +20,7 @@ import app.aaps.core.nssdk.localmodel.treatment.NSTreatment
 import app.aaps.core.nssdk.mapper.toCalibrationMbg
 import app.aaps.core.nssdk.mapper.toLocal
 import app.aaps.core.nssdk.mapper.toNSDeviceStatus
+import app.aaps.core.nssdk.mapper.toFoodChanges
 import app.aaps.core.nssdk.mapper.toNSFood
 import app.aaps.core.nssdk.mapper.toRemoteDeviceStatus
 import app.aaps.core.nssdk.mapper.toRemoteEntry
@@ -531,10 +532,9 @@ class NSAndroidClientImpl(
 
     override suspend fun updateFood(nsFood: NSFood): CreateUpdateResponse = callWrapper(dispatcher) {
 
-        val remoteFood = nsFood.toRemoteFood()
         val identifier = nsFood.identifier ?: throw InvalidFormatNightscoutException("Invalid format")
         val response =
-            if (nsFood.isValid) api.updateFood(remoteFood, identifier)
+            if (nsFood.isValid) api.updateFood(nsFood.toFoodChanges(), identifier)
             else api.deleteFood(identifier)
         if (response.isSuccessful || response.code == 404) { // OK or not found
             return@callWrapper CreateUpdateResponse(
