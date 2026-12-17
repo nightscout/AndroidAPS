@@ -4,6 +4,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.ResponseUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.NakErrorType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import com.google.common.truth.Truth.assertThat
 import org.apache.commons.codec.binary.Hex
@@ -17,6 +18,9 @@ import org.junit.jupiter.api.Test
  * Galaxy Z Flip5 on Android 17. The two answers of the test beep are from 2026-12-09, the two
  * around 50 U in the reservoir from 2026-12-10, the answers with an active alert from 2026-12-11, the third day of
  * the same pod, and the two answers of its last hour from 2026-12-12: the pod stopped by itself at 80 hours.
+ *
+ * The three answers around a NAK are from a second pod with the same firmware (4.10.0, Bluetooth firmware 1.4.0). They
+ * were taken from the AAPS log of a second tester on 2026-12-17, the fourth day of that pod.
  *
  * Each string is the whole decrypted answer: the pod id (4 bytes), the sequence number and the length (2 bytes), the
  * body, and a CRC (2 bytes). The driver gives the body to `ResponseUtil.parseResponse`, and so does this test.
@@ -502,6 +506,56 @@ class RealDashPodResponseTest {
         assertThat(response.immediateBolusWhenAlarmOccurred).isFalse()
         // The reference AAPS showed on the alarm card
         assertThat(response.pdmRef).isEqualTo("16-00980-17605-028")
+    }
+
+    // ---- A command the pod refuses, 2026-12-17 (the second pod) --------------------------------------------------
+
+    @Test
+    fun `the status before a refused command`() {
+        // The answer to "get status" (0000109138030e01000250), sequence number 14, 34 seconds before the command that
+        // the pod refused. A temp basal runs.
+        status("000010913c0a1d2800f05000004207ff828c").shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 480,
+            lastProgrammingSequence = 10,
+            bolusPulsesRemaining = 0,
+            minutes = 4225
+        )
+    }
+
+    @Test
+    fun `a NAK to a status read for a page the pod does not have`() {
+        // The driver never asks for this page. A test build sent "get status" for page 0xff (0000109100030e01ff83e6),
+        // sequence number 0, to see a NAK of a real pod.
+        val answer = Answer("00001091040506030700088152")
+
+        assertThat(answer.sequence).isEqualTo(1)
+        assertThat(answer.length).isEqualTo(answer.body.size)
+        val response = ResponseUtil.parseResponse(answer.body) as NakResponse
+        assertThat(response.messageLength.toInt()).isEqualTo(3)
+        assertThat(response.nakErrorType).isEqualTo(NakErrorType.ILLEGAL_PARAM)
+        assertThat(response.alarmType).isEqualTo(AlarmType.NONE)
+        assertThat(response.podStatus).isEqualTo(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
+        assertThat(response.securityNakSyncCount.toInt()).isEqualTo(0)
+    }
+
+    @Test
+    fun `the pod runs on after a NAK`() {
+        // The answer to the next "get status" (0000109104030e010000ef), half a second after the NAK. This command had
+        // the sequence number 1, the same number as the NAK, and the pod took it. The temp basal runs on, and the
+        // refused command did not move the sequence number of the last programming command.
+        val hex = "00001091080a1d2800f0500000420bff812b"
+
+        assertThat(Answer(hex).sequence).isEqualTo(2)
+        status(hex).shows(
+            delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
+            pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
+            totalPulses = 480,
+            lastProgrammingSequence = 10,
+            bolusPulsesRemaining = 0,
+            minutes = 4226
+        )
     }
 
     // ---- The envelope --------------------------------------------------------------------------------------------

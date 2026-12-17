@@ -226,8 +226,9 @@ class PodEmulator(
                 STATUS_PAGE_ALARM   -> alarmStatus()
                 STATUS_PAGE_ALERTS  -> triggeredAlerts()
                 STATUS_PAGE_TIME    -> activationTime()
-                // A real Omnipod 5 pod (firmware 7.5.1) answered a status read for page 0xff with this NAK on
-                // 2026-12-16 and went on as before. UNVERIFIED for a Dash pod. The drivers ask for no other page.
+                // A real Omnipod 5 pod (firmware 7.5.1, 2026-12-16) and a real Dash pod (firmware 4.10.0, 2026-12-17)
+                // answered a status read for page 0xff with this NAK and went on as before. The drivers ask for no
+                // other page.
                 else                -> nak(NAK_ILLEGAL_PARAM)
             }
 
