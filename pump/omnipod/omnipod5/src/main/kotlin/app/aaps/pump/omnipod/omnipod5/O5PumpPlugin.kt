@@ -378,6 +378,8 @@ class O5PumpPlugin @Inject constructor(
             pumpType = PumpType.OMNIPOD_5,
             pumpSerial = pumpSerial
         )
+        // With no pod the record is for AAPS only. In the pod state it would be taken as a temp basal of the next pod.
+        if (podStateManager.podId == null) return
         podStateManager.activeTempBasalStartTime = now
         podStateManager.activeTempBasalRate = 0.0
         podStateManager.activeTempBasalDurationMinutes = PodConstants.MAX_POD_LIFETIME.toMinutes().toShort()

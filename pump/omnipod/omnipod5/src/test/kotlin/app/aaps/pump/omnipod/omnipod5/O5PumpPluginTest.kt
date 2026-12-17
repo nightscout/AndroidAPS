@@ -2115,6 +2115,19 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verifyZeroTempBasalSynced(O5PumpPlugin.UNPAIRED_SERIAL)
     }
 
+    /** Kept there, the record would count as a temp basal of the next pod. */
+    @Test
+    fun `the zero temp basal of the time without a pod is not stored in the pod state`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodRunning).thenReturn(false)
+        whenever(podStateManager.podId).thenReturn(null)
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState(serial = "4242"))
+
+        plugin.createFakeTBRWhenNoActivePod()
+
+        verifyZeroTempBasalSynced("4242")
+        verify(podStateManager, never()).activeTempBasalRate = 0.0
+    }
+
     @Test
     fun `a running pod gets no fake zero temp basal`() = runBlocking<Unit> {
         whenever(podStateManager.isPodRunning).thenReturn(true)

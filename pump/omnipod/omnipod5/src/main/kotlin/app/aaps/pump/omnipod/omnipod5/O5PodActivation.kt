@@ -297,6 +297,11 @@ internal class O5PodActivation(
                 timestamp = System.currentTimeMillis(), type = TE.Type.INSULIN_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
             )
             notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
+            // The pod runs its basal program. The 0 U/h of the time before it can be in the pod state as well, for up to
+            // the life of a pod, and then no basal is expected from this pod and no correction is given.
+            podStateManager.activeTempBasalStartTime = null
+            podStateManager.activeTempBasalRate = null
+            podStateManager.activeTempBasalDurationMinutes = null
             podStateManager.activationProgress = ActivationProgress.COMPLETED
             podStateManager.cumulativeBolusPulsesDelivered = podStateManager.totalPulsesDelivered ?: 0
             history.recordSuccess(OmnipodCommandType.INSERT_CANNULA)

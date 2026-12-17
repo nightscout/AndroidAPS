@@ -163,6 +163,34 @@ internal class O5PodActivationTest {
         verify(bleManager, times(1)).sendCommand(argThat { this is ProgramBasalCommand }, any())
     }
 
+    /** The time without a pod is recorded as 0 U/h for the life of a pod. Nothing of it belongs to the new pod. */
+    @Test
+    fun `a new pod starts with no temp basal in its state`() {
+        val state = InMemoryO5PodStateManager().also {
+            it.podId = 12345L
+            it.activationProgress = ActivationProgress.CANNULA_INSERTED
+            it.activeTempBasalStartTime = 1_000L
+            it.activeTempBasalRate = 0.0
+            it.activeTempBasalDurationMinutes = 4800
+        }
+        runBlocking {
+            val running = profile(1.0)
+            whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, running, "12345"))
+        }
+
+        val activation = O5PodActivation(
+            bleManager, state, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(), { enactResult }, mock<AAPSLogger>(), TestO5Clock()
+        )
+
+        runBlocking { activation.insertCannula() }
+
+        verify(enactResult).success(true)
+        assertThat(state.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
+        assertThat(state.activeTempBasalStartTime).isNull()
+        assertThat(state.activeTempBasalRate).isNull()
+        assertThat(state.activeTempBasalDurationMinutes).isNull()
+    }
+
     private fun profile(rate: Double): PumpProfile = mock<PumpProfile>().also {
         whenever(it.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, rate)))
     }
