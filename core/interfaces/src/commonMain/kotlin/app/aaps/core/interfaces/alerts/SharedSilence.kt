@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
  * The master keeps the list of the silences that hold now in `StringNonKey.AlertSharedSilences` and sends it to every
  * client in its hot status doc; a client sends its own to the master over the client-control link. The phone that
  * silences does it at once on itself, never waiting for this way round: a client that is not connected still stops
- * ringing.
+ * ringing, and the other phones hear of it when it is back ([SharedSilenceLink.send]).
  */
 @Serializable
 data class SharedSilence(
@@ -39,6 +39,18 @@ data class SharedSilence(
         source == alert.source && key == alert.key && alert.raisedAt <= sentAt + BEGAN_TOLERANCE_MS &&
             (alert.stage == null || stage?.covers(alert.stage) == true)
 
+    /**
+     * Whether the master has this one, or a newer one for the same alarm, in its [list]: there is nothing more to tell it.
+     */
+    fun isSettledIn(list: List<SharedSilence>): Boolean = list.any { it == this || isOlderThan(it) }
+
+    /**
+     * Whether [other] is for the same alarm and was given after this one. The clocks of the phones may differ, so only a
+     * difference above [MAX_CLOCK_AHEAD_MS] tells which one was first.
+     */
+    private fun isOlderThan(other: SharedSilence): Boolean =
+        source == other.source && key == other.key && other.sentAt > sentAt + MAX_CLOCK_AHEAD_MS
+
     companion object {
 
         /** A silence from a phone whose clock is this far ahead of this one is refused. */
@@ -61,9 +73,15 @@ data class SharedSilence(
 
         fun toJson(list: List<SharedSilence>): String = json.encodeToString(listSerializer, list)
 
-        /** [list] with [silence] added: one per alarm, the newest given wins; the ones that are over are dropped. */
-        fun merge(list: List<SharedSilence>, silence: SharedSilence, now: Long): List<SharedSilence> =
-            (list.filterNot { it.source == silence.source && it.key == silence.key } + silence).filter { it.until > now }
+        /**
+         * [list] with [silence] added: one per alarm, the newest given wins; the ones that are over are dropped. The last to
+         * come is not always the newest: a phone without network sends its own when it is back.
+         */
+        fun merge(list: List<SharedSilence>, silence: SharedSilence, now: Long): List<SharedSilence> {
+            val valid = list.filter { it.until > now }
+            if (silence.until <= now || valid.any { silence.isOlderThan(it) }) return valid
+            return valid.filterNot { it.source == silence.source && it.key == silence.key } + silence
+        }
     }
 }
 
@@ -79,6 +97,9 @@ interface SharedSilenceLink {
      */
     fun available(): Boolean
 
-    /** Client: sends [silence] to the master, which applies it and passes it to the other clients. Fire and forget. */
+    /**
+     * Client: sends [silence] to the master, which applies it and passes it to the other clients. Returns at once. When this
+     * phone or the master has no network, it is sent again when they are back, as long as it holds.
+     */
     fun send(silence: SharedSilence)
 }

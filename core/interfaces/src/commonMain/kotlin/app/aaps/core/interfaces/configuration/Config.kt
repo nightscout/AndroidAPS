@@ -94,6 +94,11 @@ enum class ExternalOptions(val filename: String) {
 @Suppress("PropertyName")
 interface Config {
 
+    /**
+     * The oldest supported Nightscout, as `NsVersion.parse` gives it. An older one gets a notice, and the sync goes on.
+     * 15.0.9 is needed for food: before it, the food editor of Nightscout saved no `srvModified`, so a change made
+     * there did not reach AAPS, and the editor still showed foods that AAPS had removed (#5675).
+     */
     val SUPPORTED_NS_VERSION: Int
     val APS: Boolean
     val AAPSCLIENT: Boolean // aapsclient || aapsclient2 || aapsclient3

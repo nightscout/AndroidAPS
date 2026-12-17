@@ -2641,6 +2641,19 @@ class AlertsImplTest : TestBase() {
         assertThat(alertPlatform.screens).containsExactly("low")
     }
 
+    /** The other phone had no network for a while. This one rang on all the time. */
+    @Test
+    fun `a dismissal that comes late ends the alarm that rings since then`() {
+        sut.raise(bgLow())
+        pass(20)
+        assertRings()
+
+        sut.applySharedSilence(dismissedElsewhere(minutes = 10, sentAt = minutesFromNow(-20)))
+
+        assertDismissed()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(10))
+    }
+
     @Test
     fun `urgent low is dismissed from another phone only briefly`() {
         sut.raise(bgUrgentLow())

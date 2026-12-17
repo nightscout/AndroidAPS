@@ -2096,6 +2096,38 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         verify(masterRecordWriter).addCalibration(eq(BatchAction.Calibration(120.0)), eq(Sources.NSClient), any())
     }
 
+    // ----- Food: the master is the only writer, a client sends its change here -----
+
+    private val foodSave = BatchAction.FoodSave(
+        food = BatchAction.Remove.Ref(nsId = "f1"), name = "Apple", category = null, subCategory = null, portion = 100.0, unit = "g",
+        carbs = 14, fat = null, protein = null, energy = null
+    )
+
+    @Test
+    fun prepareBatch_foodSave_confirmStoresItOnTheMaster() = runTest {
+        stubPassthroughConstraints()
+        val line = ConfirmationLine(ConfirmationRole.PRIMARY, "Food: Apple")
+        whenever(masterRecordWriter.planFoodSaves(listOf(foodSave))).thenReturn(MasterRecordWriter.FoodSavePlan(listOf(line), refusal = null))
+        val executor = create()
+
+        val prepared = executor.prepareBatch(listOf(foodSave)) as MasterActionExecutor.PrepareResult.Preview
+        verify(masterRecordWriter, never()).saveFoods(any(), any(), any())
+        val result = executor.confirm(prepared.bolusId, Sources.NSClient, { })
+
+        assertThat(prepared.lines).containsExactly(line)
+        assertThat(result).isEqualTo(MasterActionExecutor.ConfirmResult.Delivered)
+        verify(masterRecordWriter).saveFoods(eq(listOf(foodSave)), eq(Sources.NSClient), any())
+        verify(commandQueue, never()).bolus(anyOrNull())
+    }
+
+    @Test
+    fun prepareBatch_foodSave_ofAFoodTheMasterDoesNotHave_isRefusedWithTheReason() = runTest {
+        stubPassthroughConstraints()
+        whenever(masterRecordWriter.planFoodSaves(any())).thenReturn(MasterRecordWriter.FoodSavePlan(emptyList(), refusal = "not here"))
+
+        assertThat(create().prepareBatch(listOf(foodSave))).isEqualTo(MasterActionExecutor.PrepareResult.Error("not here"))
+    }
+
     // ---- #5381: no SMB between the calculation of a bolus and its confirmation ----
 
     @Test

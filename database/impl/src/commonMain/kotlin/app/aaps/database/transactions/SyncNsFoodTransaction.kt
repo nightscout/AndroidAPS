@@ -4,6 +4,10 @@ import app.aaps.database.entities.Food
 
 /**
  * Sync the Foods from NS
+ *
+ * A food with an unknown Nightscout id can be the echo of a food that this phone uploaded: Nightscout sends the echo
+ * when it stores the food, and that can come before the upload stores the new id here. So a stored valid food that has
+ * no Nightscout id yet and has the same content takes the id, and no second food is added.
  */
 class SyncNsFoodTransaction(private val foods: List<Food>) : Transaction<SyncNsFoodTransaction.TransactionResult>() {
 
@@ -24,8 +28,15 @@ class SyncNsFoodTransaction(private val foods: List<Food>) : Transaction<SyncNsF
                     current.copyFrom(food)
                     database.foodDao.updateExistingEntry(current)
                 }
+                continue
+            }
+            // not known nsId: the echo of an upload that has no id here yet, or a new food
+            val uploaded = food.interfaceIDs.nightscoutId?.let { findUploadedWithoutId(food) }
+            if (uploaded != null) {
+                uploaded.interfaceIDs.nightscoutId = food.interfaceIDs.nightscoutId
+                database.foodDao.updateExistingEntry(uploaded)
+                result.updatedNsId.add(uploaded)
             } else {
-                // not known nsId, add
                 database.foodDao.insertNewEntry(food)
                 result.inserted.add(food)
             }
@@ -34,10 +45,14 @@ class SyncNsFoodTransaction(private val foods: List<Food>) : Transaction<SyncNsF
 
     }
 
+    private suspend fun findUploadedWithoutId(food: Food): Food? =
+        database.foodDao.getFoodData().firstOrNull { it.interfaceIDs.nightscoutId == null && it.contentEqualsTo(food) }
+
     class TransactionResult {
 
         val updated = mutableListOf<Food>()
         val inserted = mutableListOf<Food>()
         val invalidated = mutableListOf<Food>()
+        val updatedNsId = mutableListOf<Food>()
     }
 }

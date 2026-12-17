@@ -771,6 +771,32 @@ internal class ClientControlReceiverTest {
         assertThat(acks).isEmpty()
     }
 
+    /** The client had no network. Until then somebody dismissed the alarm on the master, when it was worse. */
+    @Test
+    fun alertSilenceThatComesLateDoesNotReplaceANewerOne() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId"
+        val onMaster = SharedSilence(BgAlert.SOURCE, "glucose", until = now + 25 * 60_000L, sentAt = now - 5 * 60_000L, stage = lowStage)
+        storage[StringNonKey.AlertSharedSilences.key] = SharedSilence.toJson(listOf(onMaster))
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(until = now + 5 * 60_000L, sentAt = now - 25 * 60_000L), counter = 5L)))
+
+        assertThat(sharedSilences()).containsExactly(onMaster)
+    }
+
+    /** It is up to the client how long it was without network: the time of the message counts, not the time of the answer. */
+    @Test
+    fun alertSilenceThatComesLateIsKeptWhileItHolds() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(until = now + 5 * 60_000L, sentAt = now - 25 * 60_000L), counter = 5L)))
+
+        assertThat(sharedSilences().single().until).isEqualTo(now + 5 * 60_000L)
+    }
+
     /** It quiets the master's phone too: a client that may only look cannot. */
     @Test
     fun alertSilenceFromReadOnlyClientIsRefused() = runTest {
