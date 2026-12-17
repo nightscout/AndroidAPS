@@ -1,7 +1,11 @@
 package app.aaps.pump.danar.services
 
+import app.aaps.core.data.model.EB
+import app.aaps.core.data.model.IDs
+import app.aaps.core.data.model.TB
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -37,12 +41,14 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 import kotlin.math.roundToInt
 
 class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
 
     @Mock lateinit var pumpSync: PumpSync
+    @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var messageHashTable: MessageHashTableBase
     @Mock lateinit var pumpEnactResult: PumpEnactResult
     @Mock lateinit var danaRPlugin: DanaRPlugin
@@ -119,6 +125,44 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
     /** As `DanaPump.buildDanaRProfileRecord` makes it: the rate and a little more against a cut. */
     private fun profileRecord(rate: Double): Array<Double> = Array(HOURS) { rate + 0.00001 }
 
+    /** What AAPS has stored near the start the pump reports. */
+    private fun recordedInAaps(tempBasals: List<TB> = emptyList(), extendedBoluses: List<EB> = emptyList()) {
+        persistenceLayer.stub {
+            onBlocking { getTemporaryBasalsStartingFromTimeToTime(any(), any(), any()) } doAnswer { call -> tempBasals.filter { it.timestamp in call.getArgument<Long>(0)..call.getArgument<Long>(1) } }
+            onBlocking { getExtendedBolusesStartingFromTimeToTime(any(), any(), any()) } doAnswer { call -> extendedBoluses.filter { it.timestamp in call.getArgument<Long>(0)..call.getArgument<Long>(1) } }
+        }
+    }
+
+    private fun tempBasal(start: Long, endId: Long? = null, serial: String = SERIAL) =
+        TB(timestamp = start, type = TB.Type.NORMAL, isAbsolute = false, rate = 50.0, duration = 1308L, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R, pumpSerial = serial, endId = endId))
+
+    private fun extendedBolus(start: Long, endId: Long? = null, serial: String = SERIAL) =
+        EB(timestamp = start, duration = 1308L, amount = 0.001, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R, pumpSerial = serial, endId = endId))
+
+    /** The pump runs a temp basal and an extended bolus, AAPS runs neither. Returns the starts (and pump ids) it stores. */
+    private suspend fun storedStarts(pumpStart: Long): List<Long> {
+        val activePump = mock(PumpWithConcentration::class.java)
+        `when`(dateUtil.now()).thenReturn(PUMP_START + 60_000L)
+        `when`(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, SERIAL))
+        `when`(activePlugin.activePump).thenReturn(activePump)
+        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.serialNumber()).thenReturn(SERIAL)
+        danaPump.tempBasalPercent = 50
+        danaPump.tempBasalStart = pumpStart
+        danaPump.tempBasalDuration = 3_600_000L
+        danaPump.extendedBolusAmount = 1.0
+        danaPump.extendedBolusStart = pumpStart
+        danaPump.extendedBolusDuration = 1_800_000L
+
+        testService.doSanityCheck()
+
+        val calls = mockingDetails(pumpSync).invocations
+        val tempBasal = calls.single { it.method.name.startsWith("syncTemporaryBasalWithPumpId") }.arguments
+        val extendedBolus = calls.single { it.method.name.startsWith("syncExtendedBolusWithPumpId") }.arguments
+        // timestamp and pump id of the temp basal, then of the extended bolus
+        return listOf(tempBasal[0], tempBasal[5], extendedBolus[0], extendedBolus[4]).map { it as Long }
+    }
+
     @BeforeEach
     fun setup() {
         `when`(rh.gs(anyInt())).thenReturn("test string")
@@ -135,6 +179,8 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         testService.danaPump = danaPump
         testService.dateUtil = dateUtil
         testService.pumpSync = pumpSync
+        testService.persistenceLayer = persistenceLayer
+        recordedInAaps()
         testService.activePlugin = activePlugin
         testService.notificationManager = notificationManager
         testService.bolusProgressData = BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined))
@@ -335,6 +381,44 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         assertThat(sync.arguments[4]).isEqualTo(1000000L)
     }
 
+    /**
+     * The pump says only how long ago the start was, so the start differs by a second from one read to the next. After a
+     * new pairing of the same pump AAPS must find its own record again, or what was given before the pairing is lost.
+     * CircleCI 2026-12-16: an extended bolus of 30 min came back with 1785 s.
+     */
+    @Test
+    fun testDoSanityCheck_samePumpPairedAgain_keepsTheStartAapsHas() = runTest {
+        recordedInAaps(listOf(tempBasal(PUMP_START - 1_000L)), listOf(extendedBolus(PUMP_START - 1_000L)))
+        assertThat(storedStarts(PUMP_START).toSet()).containsExactly(PUMP_START - 1_000L)
+    }
+
+    @Test
+    fun testDoSanityCheck_startLaterInAaps_keepsTheStartAapsHas() = runTest {
+        recordedInAaps(listOf(tempBasal(PUMP_START + 1_000L)), listOf(extendedBolus(PUMP_START + 1_000L)))
+        assertThat(storedStarts(PUMP_START).toSet()).containsExactly(PUMP_START + 1_000L)
+    }
+
+    /** The loop can set a zero temp 2 s after a high one: the first has the second as its end, and the pump runs the second. */
+    @Test
+    fun testDoSanityCheck_recordEndedByThePump_isNotWhatThePumpRuns() = runTest {
+        recordedInAaps(
+            listOf(tempBasal(PUMP_START - 2_000L, endId = PUMP_START), tempBasal(PUMP_START - 1_000L)),
+            listOf(extendedBolus(PUMP_START - 1_000L, endId = PUMP_START))
+        )
+        val (tempBasalStart, tempBasalId, extendedStart, extendedId) = storedStarts(PUMP_START)
+        assertThat(listOf(tempBasalStart, tempBasalId)).containsExactly(PUMP_START - 1_000L, PUMP_START - 1_000L)
+        assertThat(listOf(extendedStart, extendedId)).containsExactly(PUMP_START, PUMP_START)
+    }
+
+    @Test
+    fun testDoSanityCheck_recordOfAnotherPumpOrTooFarAway_isNotTaken() = runTest {
+        recordedInAaps(
+            listOf(tempBasal(PUMP_START - 1_000L, serial = "OTHER"), tempBasal(PUMP_START - 11_000L)),
+            listOf(extendedBolus(PUMP_START - 1_000L, serial = "OTHER"), extendedBolus(PUMP_START + 11_000L))
+        )
+        assertThat(storedStarts(PUMP_START).toSet()).containsExactly(PUMP_START)
+    }
+
     @Test
     fun testDoSanityCheck_allMatch() = runTest {
         // Create real PumpState for proper destructuring
@@ -448,5 +532,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         const val HOURS = 24
         const val RATE = 0.8
         const val OTHER_RATE = 0.5
+        const val SERIAL = "TEST123"
+        const val PUMP_START = 100_000_000L
     }
 }
