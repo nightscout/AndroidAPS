@@ -729,10 +729,11 @@ class O5PumpPlugin @Inject constructor(
      *     If it equals the number this dose was sent with, the pod definitely got it.
      *  2. **Heuristic fallback** - otherwise, a *positive* sign of the delivery actually
      *     running counts as confirmation ([confirmedByDeliveryStatus]).
-     *  3. A different sequence can reject an unaccepted command only if no bolus stop
-     *     has since replaced it. Otherwise the outcome stays unknown and blocks dosing.
+     *  3. A bolus stop is the last command the pod took. Its sequence number says nothing of the bolus before it,
+     *     the pulses that are left do ([settleStoppedBolus]).
+     *  4. Any other sequence number is the one of an older command: the pod did not get this one.
      *
-     * Step 3 is why the sequence number matters. With only the delivery-status heuristic, an
+     * Step 4 is why the sequence number matters. With only the delivery-status heuristic, an
      * uncertain bolus that the pod never received looks identical to one that completed - both
      * report "not currently bolusing" - and the old code resolved that ambiguity by assuming
      * delivery, crediting `requestedUnits - bolusPulsesRemaining` as insulin that was never
@@ -772,13 +773,12 @@ class O5PumpPlugin @Inject constructor(
         }
         val podSequence = podStateManager.sequenceNumberOfLastProgrammingCommand
         val sentSequence = pending.sequenceNumber
-        val acceptedByPod = pending.confirmedByStatus || pending.bolusCancelRequested != true && podSequence != null && sentSequence != null &&
-            (podSequence.toInt() and 0x0f) == (sentSequence.toInt() and 0x0f)
+        val acceptedByPod = pending.confirmedByStatus || pending.isLastOnPod(podSequence)
 
         val confirmedByStatus = confirmedByDeliveryStatus(pending)
         if (!acceptedByPod && !confirmedByStatus) {
-            val canReject = pending.type != O5PodStateManager.PendingDoseType.BOLUS || pending.bolusCancelRequested == false
-            if (sentSequence != null && podSequence != null && canReject) {
+            if (pending.isStopLastOnPod(podSequence)) return settleStoppedBolus(pending, status)
+            if (sentSequence != null && podSequence != null) {
                 aapsLogger.info(
                     LTag.PUMP,
                     "O5 pending ${pending.type} was not received by the pod " +
@@ -836,6 +836,25 @@ class O5PumpPlugin @Inject constructor(
             O5PodStateManager.PendingDoseType.SUSPEND            -> Unit // settled above, by the delivery status alone
         }
         return if (podStateManager.pendingDoseCommand == null) DoseOutcome.TAKEN else DoseOutcome.OPEN
+    }
+
+    /**
+     * Settles a bolus whose answer was lost, when the pod took a stop after it. Pulses that are left prove that the pod
+     * had the bolus, and say how much it gave. No pulses left have two reasons, and the pod does not say which one: the
+     * bolus was complete before the stop, or it never got to the pod. The whole amount stays recorded then, because
+     * insulin that was given and is not counted is the worse mistake.
+     *
+     * The bolus must end here in both cases. No later status read says more, and a waiting command blocks every dose
+     * until the pod is changed.
+     */
+    private suspend fun settleStoppedBolus(pending: O5PodStateManager.PendingDoseCommand, status: DeliveryStatus): DoseOutcome {
+        if (!status.basalActive() && !status.tempBasalActive() && !status.suspended()) return DoseOutcome.OPEN
+        val requestedUnits = pending.requestedUnits ?: return DoseOutcome.OPEN
+        val remainingUnits = (podStateManager.bolusPulsesRemaining ?: return DoseOutcome.OPEN) * PodConstants.POD_PULSE_BOLUS_UNITS
+        val stoppedOnPod = remainingUnits > 0 && remainingUnits < requestedUnits + PodConstants.POD_PULSE_BOLUS_UNITS / 2
+        aapsLogger.info(LTag.PUMP, "O5 the pod took a stop after an unconfirmed bolus of $requestedUnits U, $remainingUnits U are left")
+        finalizeBolus(pending, if (stoppedOnPod) requestedUnits - remainingUnits else requestedUnits)
+        return DoseOutcome.TAKEN
     }
 
     /**
@@ -1076,10 +1095,8 @@ class O5PumpPlugin @Inject constructor(
 
     private fun pendingDoseAccepted(): Boolean {
         val pending = podStateManager.pendingDoseCommand ?: return false
-        val sequence = pending.sequenceNumber
-        val podSequence = podStateManager.sequenceNumberOfLastProgrammingCommand
         return pending.confirmedByStatus || confirmedByDeliveryStatus(pending) ||
-            sequence != null && podSequence != null && (sequence.toInt() and 0x0f) == (podSequence.toInt() and 0x0f)
+            pending.isLastOnPod(podStateManager.sequenceNumberOfLastProgrammingCommand)
     }
 
     private fun requirePodId(): Int =
@@ -1437,7 +1454,9 @@ class O5PumpPlugin @Inject constructor(
             } catch (throwable: Throwable) {
                 aapsLogger.error(LTag.PUMP, "O5 deliverTreatment error: $throwable")
                 val sentAt = commandSentAt
-                val takenResult = if (commandMayHaveBeenSent && sentAt != null && !bolusCanceled) lostBolusAnswerResult(pendingDose, sentAt) else null
+                // Also when the user pressed Stop: the pod is read before the stop, because the stop replaces the
+                // sequence number that proves the bolus.
+                val takenResult = if (commandMayHaveBeenSent && sentAt != null) lostBolusAnswerResult(pendingDose, sentAt) else null
                 takenResult ?: bolusFailedResult(pendingDose, commandMayHaveBeenSent)
             }
 
@@ -1529,17 +1548,15 @@ class O5PumpPlugin @Inject constructor(
                 history.markSendingFailure(it).andThen(history.markFailure(it)).blockingAwait()
             }
         } else {
-            if (bolusCanceled) {
-                try {
-                    cancelBolus().blockingAwait()
-                    checkPodKaput()
-                } catch (e: Exception) {
-                    aapsLogger.warn(LTag.PUMP, "O5 bolus stop outcome is unknown: ${e.message}")
-                }
-            }
+            if (bolusCanceled) stopUnconfirmedBolus(pendingDose)
             armStatusChecker()
         }
         val faultDescription = reportPodFault()
+        val stoppedUnits = podStateManager.lastBolusDeliveredUnits.takeIf { podStateManager.lastBolusStartTime == pendingDose.startedAt }
+        if (podStateManager.pendingDoseCommand == null && stoppedUnits != null) {
+            return pumpEnactResultProvider.get().success(faultDescription == null).enacted(true).bolusDelivered(stoppedUnits)
+                .comment(faultDescription ?: "")
+        }
         val notKnownYet = commandMayHaveBeenSent && !bolusCanceled && faultDescription == null &&
             podStateManager.pendingDoseCommand?.startedAt == pendingDose.startedAt
         if (notKnownYet) {
@@ -1548,6 +1565,32 @@ class O5PumpPlugin @Inject constructor(
         }
         return pumpEnactResultProvider.get().success(bolusCanceled).enacted(false)
             .comment(faultDescription ?: rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+    }
+
+    /**
+     * The user stops a bolus that the pod did not confirm, and the status read after it got no answer. The stop is sent
+     * until the pod answers it, as for a bolus that runs. That answer settles the bolus.
+     */
+    private suspend fun stopUnconfirmedBolus(pendingDose: O5PodStateManager.PendingDoseCommand) {
+        repeat(BOLUS_RETRIES) { attempt ->
+            // Settled: the pod answered that it did not take the bolus, or a stop before this one ended it
+            if (podStateManager.pendingDoseCommand?.startedAt != pendingDose.startedAt) return
+            if (attempt > 0) clock.sleep(BOLUS_RETRY_INTERVAL_MS)
+            try {
+                cancelBolus().blockingAwait()
+                checkPodKaput()
+                reconcilePendingDoseLocked()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.warn(LTag.PUMP, "O5 bolus stop outcome is unknown: ${e.message}")
+                // A pod in alarm answers with its alarm page, which is the last word on the bolus: see getPumpStatus
+                if (podStateManager.isPodKaput) {
+                    reconcilePendingDoseLocked()
+                    return
+                }
+            }
+        }
     }
 
     private data class BolusCompletion(val deliveredUnits: Double?)
@@ -1668,10 +1711,7 @@ class O5PumpPlugin @Inject constructor(
                 pumpSerial = serialNumber()
             )
         }
-        if (pending.bolusCancelSequenceNumber?.let {
-                (it.toInt() and 0x0f) == podStateManager.sequenceNumberOfLastProgrammingCommand?.toInt()?.and(0x0f)
-            } == true
-        ) {
+        if (pending.isStopLastOnPod(podStateManager.sequenceNumberOfLastProgrammingCommand)) {
             pending.bolusCancelHistoryId?.let {
                 history.markSent(it).andThen(history.markSuccess(it)).blockingAwait()
             }
@@ -1695,9 +1735,10 @@ class O5PumpPlugin @Inject constructor(
             commandType = OmnipodCommandType.CANCEL_BOLUS,
             initialResult = InitialResult.NOT_SENT
         ).blockingGet()
+        val sequenceNumber = podStateManager.msgSequenceNumber.toShort()
         val cmd = StopDeliveryCommand.Builder()
             .setUniqueId(requirePodId())
-            .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
+            .setSequenceNumber(sequenceNumber)
             .setNonce(FIXED_NONCE)
             .setDeliveryType(StopDeliveryCommand.DeliveryType.BOLUS)
             .setBeepType(if (bolusBeeps) BeepType.LONG_SINGLE_BEEP else BeepType.SILENT)
@@ -1705,16 +1746,14 @@ class O5PumpPlugin @Inject constructor(
         podStateManager.pendingDoseCommand?.let { pending ->
             podStateManager.pendingDoseCommand = pending.copy(
                 bolusCancelRequested = true,
-                bolusCancelSequenceNumber = podStateManager.msgSequenceNumber.toShort(),
+                bolusCancelSequenceNumbers = pending.bolusCancelSequenceNumbers.orEmpty() + sequenceNumber,
                 bolusCancelHistoryId = historyId
             )
         }
         bleManager.sendCommand(cmd, DefaultStatusResponse::class)
             .doOnNext { event ->
                 val response = (event as? PodEvent.ResponseReceived)?.response as? DefaultStatusResponse
-                if (response != null && (response.sequenceNumberOfLastProgrammingCommand.toInt() and 0x0f) ==
-                    podStateManager.pendingDoseCommand?.bolusCancelSequenceNumber?.toInt()?.and(0x0f)
-                ) {
+                if (response != null && (response.sequenceNumberOfLastProgrammingCommand.toInt() and 0x0f) == (sequenceNumber.toInt() and 0x0f)) {
                     history.markSent(historyId).andThen(history.markSuccess(historyId)).blockingAwait()
                 }
             }

@@ -171,7 +171,7 @@ interface O5PodStateManager {
          * This is what makes an uncertain outcome *decidable* rather than guessable: the pod
          * reports the sequence number of the last programming command it accepted (see
          * [sequenceNumberOfLastProgrammingCommand]). A later bolus stop replaces that value,
-         * so its sequence is saved separately and cannot reject the original bolus.
+         * so its sequence is saved in [bolusCancelSequenceNumbers] and cannot reject the original bolus.
          * Without a sequence, reconciliation can only look at
          * whether delivery is currently active, which cannot tell a bolus that finished from
          * one that never started.
@@ -197,12 +197,28 @@ interface O5PodStateManager {
          *  separate from acceptance of the original bolus, including across restarts.
          *  Null in older state files, where cancellation intent was not saved. */
         val bolusCancelRequested: Boolean? = false,
-        val bolusCancelSequenceNumber: Short? = null,
+        /** The sequence number of every stop sent for this bolus, also of one whose answer was lost: the pod can have
+         *  taken any of them. Null when no stop was sent, and in older state files, which did not keep all of them. */
+        val bolusCancelSequenceNumbers: List<Short>? = null,
         val bolusCancelHistoryId: Long? = null,
         /** Ordinary bolus pulses already included in [cumulativeBolusPulsesDelivered].
          *  Saved with each status; completion adds only the remainder. Older files start at zero. */
         val accountedBolusPulses: Int = 0
     ) : Serializable {
+
+        /** Whether this command is the last programming command the pod took. The pod gives 4 bits of the number, so a
+         *  stop with the same 4 bits makes it unknown. */
+        internal fun isLastOnPod(podSequence: Short?): Boolean =
+            sameCommand(sequenceNumber, podSequence) && bolusCancelSequenceNumbers?.any { sameCommand(it, podSequence) } != true
+
+        /** Whether a stop of this bolus is the last programming command the pod took. While a bolus waits, only its
+         *  stops are sent, so when their numbers were not kept, every number but the one of the bolus is a stop. */
+        internal fun isStopLastOnPod(podSequence: Short?): Boolean =
+            type == PendingDoseType.BOLUS && bolusCancelRequested != false && podSequence != null &&
+                (bolusCancelSequenceNumbers?.any { sameCommand(it, podSequence) } ?: !sameCommand(sequenceNumber, podSequence))
+
+        private fun sameCommand(sent: Short?, onPod: Short?): Boolean =
+            sent != null && onPod != null && (sent.toInt() and 0x0f) == (onPod.toInt() and 0x0f)
 
         /** Acceptance alone does not make an unrelated status's remaining count belong to this bolus.
          *  A stop sequence is useful only if acceptance of the original bolus was already saved.
@@ -211,11 +227,7 @@ interface O5PodStateManager {
             if (type != PendingDoseType.BOLUS || !confirmedByStatus ||
                 status == null || status == DeliveryStatus.UNKNOWN || status == DeliveryStatus.PRIMING || remaining == null
             ) return null
-            val matchesBolus = sequenceNumber != null && podSequence != null &&
-                (sequenceNumber.toInt() and 0x0f) == (podSequence.toInt() and 0x0f)
-            val matchesCancel = bolusCancelRequested == true && bolusCancelSequenceNumber != null && podSequence != null &&
-                (bolusCancelSequenceNumber.toInt() and 0x0f) == (podSequence.toInt() and 0x0f)
-            if (!matchesBolus && !matchesCancel && !status.bolusDeliveringActive()) return null
+            if (!isLastOnPod(podSequence) && !isStopLastOnPod(podSequence) && !status.bolusDeliveringActive()) return null
             val requestedPulses = ((requestedUnits ?: return null) / PodConstants.POD_PULSE_BOLUS_UNITS).roundToInt()
             if (remaining.toInt() !in 0..requestedPulses) return null
             return requestedPulses - remaining

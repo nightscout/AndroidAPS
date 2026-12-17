@@ -30,7 +30,7 @@ class InMemoryO5PodStateManagerTest {
         )
         state.updateFromDefaultStatusResponse(response)
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isTrue()
-        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelRequested = true, bolusCancelSequenceNumber = 6)
+        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6))
         state.updateFromDefaultStatusResponse(DefaultStatusResponse(hexToBytes("1D1800A03000000463E8")))
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isTrue()
     }
@@ -41,7 +41,7 @@ class InMemoryO5PodStateManagerTest {
         state.pendingDoseCommand = O5PodStateManager.PendingDoseCommand(
             type = O5PodStateManager.PendingDoseType.BOLUS, requestedUnits = 3.0,
             startedAt = 1000L, sequenceNumber = 5,
-            bolusCancelRequested = true, bolusCancelSequenceNumber = 6
+            bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6)
         )
         state.updateFromDefaultStatusResponse(DefaultStatusResponse(hexToBytes("1D1800A03000000463E8")))
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()

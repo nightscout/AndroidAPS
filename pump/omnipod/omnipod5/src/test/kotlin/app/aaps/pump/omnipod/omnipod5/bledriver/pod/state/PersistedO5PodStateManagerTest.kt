@@ -163,13 +163,14 @@ class PersistedO5PodStateManagerTest : TestBase() {
         val restarted = newManager()
         assertThat(restarted.pendingDoseCommand!!.confirmedByStatus).isTrue()
         restarted.pendingDoseCommand = restarted.pendingDoseCommand!!.copy(
-            bolusCancelRequested = true, bolusCancelSequenceNumber = 6, bolusCancelHistoryId = 8L
+            bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6, 7), bolusCancelHistoryId = 8L
         )
         restarted.updateFromDefaultStatusResponse(DefaultStatusResponse(hexToBytes("1D1800A03000000463E8")))
         val afterCancel = newManager()
         assertThat(afterCancel.pendingDoseCommand!!.confirmedByStatus).isTrue()
         assertThat(afterCancel.pendingDoseCommand!!.bolusCancelRequested).isTrue()
-        assertThat(afterCancel.pendingDoseCommand!!.bolusCancelSequenceNumber).isEqualTo(6.toShort())
+        assertThat(afterCancel.pendingDoseCommand!!.bolusCancelSequenceNumbers).containsExactly(6.toShort(), 7.toShort()).inOrder()
+        assertThat(afterCancel.pendingDoseCommand!!.isStopLastOnPod(6)).isTrue()
         assertThat(afterCancel.pendingDoseCommand!!.bolusCancelHistoryId).isEqualTo(8L)
     }
 

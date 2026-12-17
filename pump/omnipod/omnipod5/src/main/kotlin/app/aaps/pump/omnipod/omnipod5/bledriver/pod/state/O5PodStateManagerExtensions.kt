@@ -158,8 +158,6 @@ internal fun O5PodStateManager.PendingDoseCommand.withPodAcceptance(
     podSequence: Short,
     status: DeliveryStatus
 ): O5PodStateManager.PendingDoseCommand {
-    val sequenceMatches = bolusCancelRequested != true &&
-        sequenceNumber?.let { (it.toInt() and 0x0f) == (podSequence.toInt() and 0x0f) } == true
     val bolusActive = type == O5PodStateManager.PendingDoseType.BOLUS && status.bolusDeliveringActive()
-    return if (!confirmedByStatus && (sequenceMatches || bolusActive)) copy(confirmedByStatus = true) else this
+    return if (!confirmedByStatus && (isLastOnPod(podSequence) || bolusActive)) copy(confirmedByStatus = true) else this
 }

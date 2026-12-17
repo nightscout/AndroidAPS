@@ -122,10 +122,10 @@ class O5BolusAccountingTest : TestBase() {
     fun `partial cancellation keeps progress through stop retries and restart`(persisted: Boolean) {
         var state = started(persisted)
         state.updateFromDefaultStatusResponse(status(114, 16))
-        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelRequested = true, bolusCancelSequenceNumber = 6)
+        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6))
         if (persisted) state = manager(true)
         state.updateFromDefaultStatusResponse(status(118, 12, sequence = 6, delivery = DeliveryStatus.BASAL_ACTIVE))
-        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelSequenceNumber = 7)
+        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelSequenceNumbers = listOf(6, 7))
         state.updateFromDefaultStatusResponse(status(118, 12, sequence = 7, delivery = DeliveryStatus.BASAL_ACTIVE))
         assertThat(state.cumulativeBolusPulsesDelivered).isEqualTo(18.toShort())
         assertThat(state.basalPulsesDelivered).isEqualTo(100.toShort())
@@ -171,7 +171,7 @@ class O5BolusAccountingTest : TestBase() {
     @ValueSource(booleans = [false, true])
     fun `stop sequence alone does not prove unknown bolus delivery`(persisted: Boolean) {
         var state = started(persisted)
-        state.pendingDoseCommand = pending().copy(bolusCancelRequested = true, bolusCancelSequenceNumber = 6)
+        state.pendingDoseCommand = pending().copy(bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6))
         if (persisted) state = manager(true)
         state.updateFromDefaultStatusResponse(status(110, 0, sequence = 6, delivery = DeliveryStatus.BASAL_ACTIVE))
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()

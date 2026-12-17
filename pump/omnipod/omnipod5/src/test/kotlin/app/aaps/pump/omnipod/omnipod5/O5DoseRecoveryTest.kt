@@ -74,6 +74,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mock
@@ -180,7 +181,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         bolusRecordExpected = true,
         confirmedByStatus = accepted,
         bolusCancelRequested = cancelled,
-        bolusCancelSequenceNumber = if (cancelled) 6 else null,
+        bolusCancelSequenceNumbers = if (cancelled) listOf(6) else null,
         bolusCancelHistoryId = if (cancelled) 8L else null
     )
 
@@ -476,7 +477,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             val response = when (command) {
                 is ProgramBolusCommand -> status(requireNotNull(pending.sequenceNumber).toInt(), DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, 20)
                 is StopDeliveryCommand -> status(
-                    requireNotNull(pending.bolusCancelSequenceNumber).toInt(), DeliveryStatus.BASAL_ACTIVE, 15
+                    requireNotNull(pending.bolusCancelSequenceNumbers).last().toInt(), DeliveryStatus.BASAL_ACTIVE, 15
                 )
                 else -> error("Unexpected command: $command")
             }
@@ -853,27 +854,77 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `cancel sequence alone cannot settle an unaccepted bolus or zero its record`() = runBlocking<Unit> {
+    fun `pulses left after a stop settle an unconfirmed bolus with the part the pod gave`() = runBlocking<Unit> {
         state.pendingDoseCommand = pendingBolus(cancelled = true)
-        state.updateFromDefaultStatusResponse(status(6, DeliveryStatus.BASAL_ACTIVE, 10))
+        state.updateFromDefaultStatusResponse(status(6, DeliveryStatus.BASAL_ACTIVE, 15))
         plugin.reconcilePendingDose()
         plugin.reconcilePendingDose()
-        assertThat(state.pendingDoseCommand).isNotNull()
-        assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
-        verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
-        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.empty())
-        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.5 })
-        assertThat(result.success).isFalse()
-        verify(ble, never()).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.25)
+        verify(sync, times(1)).syncBolusWithPumpId(eq(1000L), argThat<PumpInsulin> { cU > 0.24 && cU < 0.26 }, eq(BS.Type.SMB), eq(7L), any(), any())
+        verify(history).markSuccess(8L)
     }
 
     @Test
-    fun `older pending bolus without saved cancel intent cannot be rejected from another sequence`() = runBlocking<Unit> {
-        state.pendingDoseCommand = pendingBolus().copy(bolusCancelRequested = null)
-        state.updateFromDefaultStatusResponse(status(6, DeliveryStatus.BASAL_ACTIVE, 10))
+    fun `no pulses left after a stop keep the whole unconfirmed bolus recorded and do not block the next dose`() = runBlocking<Unit> {
+        state.pendingDoseCommand = pendingBolus(cancelled = true)
+        state.updateFromDefaultStatusResponse(status(6, DeliveryStatus.BASAL_ACTIVE, 0))
         plugin.reconcilePendingDose()
-        assertThat(state.pendingDoseCommand).isNotNull()
-        verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(1.0)
+        verify(sync, never()).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), any(), any(), any())
+    }
+
+    @Test
+    fun `an older command as the last one on the pod shows that it took neither the bolus nor its stops`() = runBlocking<Unit> {
+        state.pendingDoseCommand = pendingBolus(cancelled = true).copy(bolusCancelSequenceNumbers = listOf(5, 6))
+        state.updateFromDefaultStatusResponse(status(3, DeliveryStatus.BASAL_ACTIVE, 0))
+        plugin.reconcilePendingDose()
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(sync).syncBolusWithPumpId(eq(1000L), argThat<PumpInsulin> { cU == 0.0 }, eq(BS.Type.SMB), eq(7L), any(), any())
+        verify(history).markFailure(7L)
+    }
+
+    @Test
+    fun `the pod took the bolus but none of its stops`() = runBlocking<Unit> {
+        state.pendingDoseCommand = pendingBolus(cancelled = true)
+        state.updateFromDefaultStatusResponse(status(4, DeliveryStatus.BASAL_ACTIVE, 0))
+        plugin.reconcilePendingDose()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(1.0)
+        verify(history, never()).markSuccess(8L)
+    }
+
+    @Test
+    fun `a stop that shares its number with the bolus proves nothing about the bolus`() = runBlocking<Unit> {
+        // The pod gives 4 bits of the number: 20 reads as 4, the number of the bolus.
+        state.pendingDoseCommand = pendingBolus(cancelled = true).copy(bolusCancelSequenceNumbers = listOf(20))
+        state.updateFromDefaultStatusResponse(status(4, DeliveryStatus.BASAL_ACTIVE, 8))
+        assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
+        plugin.reconcilePendingDose()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.6)
+    }
+
+    @Test
+    fun `a bolus is settled when the pod took the first of two stops`() = runBlocking<Unit> {
+        state.pendingDoseCommand = pendingBolus(accepted = true, cancelled = true).copy(bolusCancelSequenceNumbers = listOf(5, 6))
+        state.updateFromDefaultStatusResponse(status(5, DeliveryStatus.BASAL_ACTIVE, 12))
+        plugin.reconcilePendingDose()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.4)
+        verify(history).markSuccess(8L)
+    }
+
+    @ParameterizedTest
+    @CsvSource("true,10,0.5", "true,0,1.0", ",10,0.5", ",0,1.0")
+    fun `a stopped bolus stored by an older build is settled and never set to zero`(cancelRequested: Boolean?, remaining: Int, recorded: Double) = runBlocking<Unit> {
+        state.pendingDoseCommand = pendingBolus().copy(bolusCancelRequested = cancelRequested)
+        state.updateFromDefaultStatusResponse(status(6, DeliveryStatus.BASAL_ACTIVE, remaining))
+        plugin.reconcilePendingDose()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(recorded)
+        verify(sync, never()).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), any(), any(), any())
     }
 
     @Test
@@ -1317,7 +1368,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
                 assertThat(command).isInstanceOf(StopDeliveryCommand::class.java)
                 assertThat(state.pendingDoseCommand!!.confirmedByStatus).isTrue()
                 assertThat(state.pendingDoseCommand!!.bolusCancelRequested).isTrue()
-                assertThat(state.pendingDoseCommand!!.bolusCancelSequenceNumber).isEqualTo(3.toShort())
+                assertThat(state.pendingDoseCommand!!.bolusCancelSequenceNumbers!!.last()).isEqualTo(3.toShort())
                 Observable.error<PodEvent>(IllegalStateException("Stop response lost"))
             }
         }
@@ -1351,7 +1402,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `cancel requested during lost program response sends a stop but does not invent acceptance`() = runBlocking<Unit> {
+    fun `cancel requested during lost program response sends stops but does not invent acceptance`() = runBlocking<Unit> {
+        useBolusClock()
         whenever(ble.sendCommand(any(), any())).thenAnswer {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
@@ -1359,17 +1411,22 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
                 state.msgSequenceNumber = 3
                 Observable.just<PodEvent>(PodEvent.CommandSent(command)).concatWith(Observable.error(IllegalStateException("Response lost")))
             } else {
-                assertThat(state.pendingDoseCommand!!.bolusCancelRequested).isTrue()
-                assertThat(state.pendingDoseCommand!!.bolusCancelSequenceNumber).isEqualTo(3.toShort())
-                Observable.error<PodEvent>(IllegalStateException("Stop response lost"))
+                if (command is StopDeliveryCommand) {
+                    assertThat(state.pendingDoseCommand!!.bolusCancelRequested).isTrue()
+                    assertThat(state.pendingDoseCommand!!.bolusCancelSequenceNumbers!!.last()).isEqualTo(3.toShort())
+                }
+                Observable.error<PodEvent>(IllegalStateException("Response lost"))
             }
         }
         plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.5 })
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
+        verify(ble, times(5)).sendCommand(argThat { this is StopDeliveryCommand }, any())
+
         state.updateFromDefaultStatusResponse(status(3, DeliveryStatus.BASAL_ACTIVE, 4))
         plugin.reconcilePendingDose()
-        assertThat(state.pendingDoseCommand).isNotNull()
-        verify(ble).sendCommand(argThat { this is StopDeliveryCommand }, any())
+
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.3)
         verify(sync, never()).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), any(), any(), any())
     }
 
@@ -1436,7 +1493,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         writer.updateFromDefaultStatusResponse(status(4, DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, 16))
         assertThat(writer.cumulativeBolusPulsesDelivered).isEqualTo(14.toShort())
         writer.pendingDoseCommand = writer.pendingDoseCommand!!.copy(
-            bolusCancelRequested = true, bolusCancelSequenceNumber = 6, bolusCancelHistoryId = 8L
+            bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6), bolusCancelHistoryId = 8L
         )
         state = PersistedO5PodStateManager(aapsLogger, storage)
         plugin = newPlugin()
@@ -1524,6 +1581,114 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         verify(history).markFailure(7L)
         verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    /**
+     * A pod whose bolus answer is lost while the user presses Stop. It takes the bolus when [takesBolus], and then gives
+     * [given] of the 20 pulses before a stop. The next [unanswered] commands after the bolus do not get to the pod.
+     */
+    private fun stopWhileTheAnswerIsLost(takesBolus: Boolean, given: Int = 5, unanswered: Int = 0): List<Command> {
+        val sent = mutableListOf<Command>()
+        var lastSequence = (state.msgSequenceNumber.toInt() + 15) and 0x0f
+        var running = false
+        var remaining = 0
+        var toLose = unanswered
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                sent += command
+                val sequence = state.msgSequenceNumber.toInt() and 0x0f
+                state.increaseMessageSequenceNumber()
+                if (command is ProgramBolusCommand) {
+                    if (takesBolus) {
+                        lastSequence = sequence
+                        running = true
+                        remaining = 20 - given
+                    }
+                    plugin.stopBolusDelivering()
+                    return@defer Observable.just<PodEvent>(PodEvent.CommandSent(command))
+                        .concatWith(Observable.error(IllegalStateException("Response lost")))
+                }
+                if (toLose > 0) {
+                    toLose--
+                    return@defer Observable.error<PodEvent>(IllegalStateException("The pod gives no answer"))
+                }
+                if (command is StopDeliveryCommand) {
+                    lastSequence = sequence
+                    running = false
+                }
+                val response = status(lastSequence, if (running) DeliveryStatus.BOLUS_AND_BASAL_ACTIVE else DeliveryStatus.BASAL_ACTIVE, remaining)
+                state.updateFromDefaultStatusResponse(response)
+                Observable.just<PodEvent>(PodEvent.CommandSent(command), PodEvent.ResponseReceived(command, response))
+            }
+        }
+        return sent
+    }
+
+    @Test
+    fun `a bolus stopped while its answer is lost is read first, then stopped and counted as far as it went`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        val sent = stopWhileTheAnswerIsLost(takesBolus = true)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(sent.map { it::class }).containsExactly(ProgramBolusCommand::class, GetStatusCommand::class, StopDeliveryCommand::class).inOrder()
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.00001).of(0.25)
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.activeKinds()).isEmpty()
+    }
+
+    @Test
+    fun `a bolus stopped while its answer is lost that never got to the pod is not given and needs no stop`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        val sent = stopWhileTheAnswerIsLost(takesBolus = false)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(sent.map { it::class }).containsExactly(ProgramBolusCommand::class, GetStatusCommand::class).inOrder()
+        assertThat(result.enacted).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.activeKinds()).isEmpty()
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    @Test
+    fun `a stopped bolus whose status read gets no answer is settled by the answer to a later stop`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        // The status read and the first stop are lost.
+        val sent = stopWhileTheAnswerIsLost(takesBolus = true, unanswered = 2)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(sent.count { it is StopDeliveryCommand }).isEqualTo(2)
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.00001).of(0.25)
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.activeKinds()).isEmpty()
+    }
+
+    @Test
+    fun `the next bolus goes out after a stopped bolus whose answers were all lost`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        useBolusClock()
+        // Everything after the bolus is lost: the status read, five stops and the check at the end of the command.
+        val sent = stopWhileTheAnswerIsLost(takesBolus = false, unanswered = 7)
+        plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+        assertThat(state.pendingDoseCommand).isNotNull()
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+
+        plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(sent.count { it is ProgramBolusCommand }).isEqualTo(2)
+        assertThat(alerts.activeKinds()).isEmpty()
+        // Both never got to the pod, and the first one was settled before the second went out.
+        verify(sync, times(2)).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
     }
 
     /**
