@@ -81,9 +81,20 @@ class NsSdkWireFormatTest {
             nsSdkJson.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
         ).jsonObject["collections"]!!.jsonObject
 
-        assertThat(json.keys).containsExactly("devicestatus", "entries", "profile", "treatments", "foods", "settings")
+        assertThat(json.keys).containsExactly("devicestatus", "entries", "profile", "treatments", "food", "settings")
         assertThat(json["devicestatus"]?.jsonPrimitive?.content).isEqualTo("0")
         assertThat(json["treatments"]?.jsonPrimitive?.content).isEqualTo("0")
+    }
+
+    /** Nightscout names the collection "food" in `/lastModified`. Read as "foods", its time was always 0 (#5675). */
+    @Test
+    fun `the food time of lastModified is read`() {
+        val lm = nsSdkJson.decodeFromString(
+            LastModified.serializer(),
+            """{"collections":{"devicestatus":1,"entries":2,"profile":3,"treatments":4,"food":5,"settings":6}}"""
+        )
+
+        assertThat(lm.collections.food).isEqualTo(5)
     }
 
     // ---------------------------------------------------------------- nulls stay off the wire

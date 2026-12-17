@@ -125,6 +125,7 @@ enum class NotificationId(
     HARD_LIMIT_VALUE_LIMITED(NORMAL, LOOP),
 
     // Sync — Nightscout
+    OLD_NS(IMPORTANT, SYNC),
     NSCLIENT_VERSION_DOES_NOT_MATCH(NORMAL, SYNC),
     NSCLIENT_PAIRING_ORPHAN(NORMAL, SYNC),
     // Once, after the update that made a master upload only: see SyncChangeNotice
