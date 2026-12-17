@@ -2,6 +2,7 @@ package app.aaps.implementation.bolus
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.CAL
+import app.aaps.core.data.model.FD
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -366,5 +368,92 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         verify(calibration, never()).checkPreconditions()
         verify(calibration, never()).addEntry(any(), any())
         verify(source, never()).calibrate(any())
+    }
+
+    // ----- Food: the master is the only phone that writes food, a client sends its change here -----
+
+    private val apple = FD(id = 4L, ids = IDs(nightscoutId = "f1"), name = "Apple", portion = 100.0, carbs = 12, gi = 2)
+
+    private fun save(food: BatchAction.Remove.Ref?, name: String = "Apple", carbs: Int = 14) =
+        BatchAction.FoodSave(
+            food = food, name = name, category = " Fruit ", subCategory = " ", portion = 150.0, unit = "g", carbs = carbs,
+            fat = null, protein = 1, energy = 200
+        )
+
+    @Test
+    fun `a food the master has is found by its Nightscout id and removed`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple))
+
+        sut.remove(listOf(BatchAction.Remove(BatchAction.Remove.Kind.FOOD, listOf(BatchAction.Remove.Ref(nsId = "f1")))), Sources.NSClient)
+
+        verify(persistenceLayer).invalidateFood(4L, Action.FOOD_REMOVED, Sources.NSClient)
+    }
+
+    @Test
+    fun `a food removal is described by the food name and its carbs`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple))
+
+        val plan = sut.planRemovals(listOf(BatchAction.Remove(BatchAction.Remove.Kind.FOOD, listOf(BatchAction.Remove.Ref(nsId = "f1")))))
+
+        assertThat(plan.found).isEqualTo(1)
+        assertThat(plan.lines[0].role).isEqualTo(ConfirmationRole.PRIMARY)
+        assertThat(plan.lines[0].text).contains("Apple")
+    }
+
+    @Test
+    fun `a change of a food keeps the values the screen does not show`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple))
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.saveFoods(listOf(save(BatchAction.Remove.Ref(nsId = "f1"))), Sources.NSClient) { failure = it }
+
+        assertThat(failure).isNull()
+        val captor = argumentCaptor<FD>()
+        verify(persistenceLayer).insertOrUpdateFood(captor.capture())
+        val stored = captor.firstValue
+        assertThat(stored.id).isEqualTo(4L)
+        assertThat(stored.ids.nightscoutId).isEqualTo("f1")
+        assertThat(stored.gi).isEqualTo(2)
+        assertThat(stored.carbs).isEqualTo(14)
+        assertThat(stored.portion).isEqualTo(150.0)
+        assertThat(stored.category).isEqualTo("Fruit")
+        assertThat(stored.subCategory).isNull()
+        assertThat(stored.fat).isNull()
+        verify(uel).log(eq(Action.FOOD), eq(Sources.NSClient), eq("Apple"), any<List<ValueWithUnit>>())
+    }
+
+    @Test
+    fun `a food without a reference is stored as a new food`() = runTest {
+        sut.saveFoods(listOf(save(food = null, name = "Pear")), Sources.Food) { }
+
+        val captor = argumentCaptor<FD>()
+        verify(persistenceLayer).insertOrUpdateFood(captor.capture())
+        assertThat(captor.firstValue.id).isEqualTo(0L)
+        assertThat(captor.firstValue.ids.nightscoutId).isNull()
+        assertThat(captor.firstValue.name).isEqualTo("Pear")
+    }
+
+    /** Storing it again would bring back a food that someone removed. */
+    @Test
+    fun `a change of a food the master does not have is refused and not stored`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(emptyList())
+        var failure: MasterActionExecutor.Failure? = null
+
+        val plan = sut.planFoodSaves(listOf(save(BatchAction.Remove.Ref(nsId = "gone"))))
+        sut.saveFoods(listOf(save(BatchAction.Remove.Ref(nsId = "gone"))), Sources.NSClient) { failure = it }
+
+        assertThat(plan.refusal).isEqualTo(baseText.gs(CoreUiStrings.food_not_on_master, "Apple"))
+        assertThat(failure?.comment).isEqualTo(baseText.gs(CoreUiStrings.food_not_on_master, "Apple"))
+        verify(persistenceLayer, never()).insertOrUpdateFood(any())
+    }
+
+    @Test
+    fun `a food save is described by its name and carbs`() = runTest {
+        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = 9)))
+
+        assertThat(plan.refusal).isNull()
+        assertThat(plan.lines).hasSize(2)
+        assertThat(plan.lines[0].text).contains("Pear")
+        assertThat(plan.lines[1].text).contains("9")
     }
 }

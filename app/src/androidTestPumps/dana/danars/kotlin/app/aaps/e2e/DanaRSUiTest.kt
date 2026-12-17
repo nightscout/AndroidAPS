@@ -25,12 +25,12 @@ class DanaRSUiTest : AbstractPumpUiTest() {
     /**
      * Acceptance R14, run on the emulator (decided 2026-12-04: an alarm that does no harm is hard to make on a real
      * Dana-i, and the AAPS side is the same). A Dana alarm is an event (decided 2026-12-01): its alarm screen tells the
-     * user to confirm it on the pump too, its card rings, and the screen has no silence lengths but "Mute for 5 minutes",
-     * which quiets it and brings it back in 5 minutes, and "Silence alarm", which answers it and ends it in AAPS (the
-     * acceptance exception of every Dana driver for A4 and A5). Two alarms, one for each button.
+     * user to confirm it on the pump too, its card rings, and the screen has "Silence for 5 min", which quiets it and
+     * brings it back in 5 minutes, and "Dismiss", which answers it and ends it in AAPS (the acceptance exception of every
+     * Dana driver for A4 and A5). Two alarms, one for each button.
      */
     @Test
-    fun aPumpAlarmRingsAndIsMutedOrAnswered() {
+    fun aPumpAlarmRingsAndIsSilencedOrDismissed() {
         val activity = ActivityScenario.launch(ComposeMainActivity::class.java)
         try {
             screen.waitForOverview()
@@ -40,14 +40,14 @@ class DanaRSUiTest : AbstractPumpUiTest() {
             screen.waitForExactOrThrow(DanaRSScreens.pairedMark, COMMAND_TIMEOUT)
 
             raise(EmulatedAlarm.OCCLUSION)
-            screen.clickButton(MUTE_5_MIN)
+            screen.clickButton(SILENCE_5_MIN)
             awaitAlarmScreenClosed()
-            scenario.awaitTrue("the muted alarm keeps its card, without sound") { alertCards().size == 1 && alertCards().none { it.sound != null } }
+            scenario.awaitTrue("the silenced alarm keeps its card, without sound") { alertCards().size == 1 && alertCards().none { it.sound != null } }
 
             raise(EmulatedAlarm.EMPTY_RESERVOIR)
-            screen.clickButton(SILENCE_ALARM)
+            screen.clickButton(DISMISS)
             awaitAlarmScreenClosed()
-            scenario.awaitTrue("the answered alarm is over, the muted one stays without sound") {
+            scenario.awaitTrue("the dismissed alarm is over, the silenced one stays without sound") {
                 alertCards().size == 1 && alertCards().none { it.sound != null }
             }
         } catch (t: Throwable) {
@@ -63,12 +63,12 @@ class DanaRSUiTest : AbstractPumpUiTest() {
         assertWithMessage("the pump raises $alarm").that(scenario.control.raise(alarm)).isTrue()
         scenario.readStatusOnNewLink()
         screen.waitForExactOrThrow(CONFIRM_ON_PUMP, COMMAND_TIMEOUT)
-        screen.waitForExactOrThrow(MUTE_5_MIN, COMMAND_TIMEOUT)
-        screen.waitForExactOrThrow(SILENCE_ALARM, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(SILENCE_5_MIN, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(DISMISS, COMMAND_TIMEOUT)
         scenario.awaitTrue("the card of $alarm rings") { alertCards().any { it.sound != null } }
     }
 
-    private fun awaitAlarmScreenClosed() = scenario.awaitTrue("the alarm screen closed") { device.findObject(By.text(SILENCE_ALARM)) == null }
+    private fun awaitAlarmScreenClosed() = scenario.awaitTrue("the alarm screen closed") { device.findObject(By.text(SILENCE_5_MIN)) == null }
 
     private fun alertCards() = testGraphs.notificationManager.notifications.value.filter { it.id == NotificationId.ALERT }
 
@@ -78,8 +78,8 @@ class DanaRSUiTest : AbstractPumpUiTest() {
 
         const val PUMP_MANAGEMENT = "Pump"
         const val CONFIRM_ON_PUMP = "Confirm the alarm on the pump too."
-        const val MUTE_5_MIN = "Mute for 5 minutes"
-        const val SILENCE_ALARM = "Silence alarm"
+        const val SILENCE_5_MIN = "Silence for 5 min"
+        const val DISMISS = "Dismiss"
     }
 }
 

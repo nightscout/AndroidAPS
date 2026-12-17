@@ -64,6 +64,23 @@ enum class BgAlert(
         }
 
     /**
+     * How serious it is against the other BG alarms: there is one BG alarm at a time, and the most serious one gives it its
+     * name (decided 2026-12-17). Part of [AlertStage], which the phones send to each other: never change a number.
+     */
+    val seriousness: Int
+        get() = when (this) {
+            URGENT_LOW      -> 7
+            LOW             -> 6
+            PREDICTED_LOW   -> 5
+            FALLING_FAST    -> 4
+            PERSISTENT_HIGH -> 3
+            HIGH            -> 2
+            RISING_FAST     -> 1
+            // An alarm of its own, not a part of the BG alarm
+            STALE           -> 0
+        }
+
+    /**
      * How long a silence lasts where the user does not pick one: a swipe, the watch, Mute (decided 2026-11-26, it was a
      * setting of each rule). Urgent low comes back soon, a high can wait an hour. The alarm screen has its own buttons.
      */

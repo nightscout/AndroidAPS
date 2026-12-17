@@ -92,10 +92,8 @@
     <string name="uploader_short">UPLD</string>
     <string name="missed_bg_readings">Missed BG readings</string>
     <string name="treatments_iob_label_string">IOB:</string>
-    <string name="mute5min">Mute for 5 minutes</string>
     <string name="mute">Mute</string>
-    <string name="alarm_silence" comment="Button on the alarm screen of an alarm that ends when it is answered. It stops the sound, the alarm is over, and the alarm screen closes.">Silence alarm</string>
-    <string name="alarm_silence_for" comment="Button on the alarm screen of a pump alarm. It stops the sound for a time, and the screen stays open. %1$s=time, for example: 30 min">Silence for %1$s</string>
+    <string name="alarm_silence_for" comment="Button on an alarm, in its notification and on the alarm screen. It stops the alarm on this phone for a time. %1$s=time, for example: 30 min">Silence for %1$s</string>
     <string name="alarm_silence_for_label" comment="Label on the alarm screen above a row of buttons with times (15 min, 30 min, 1 h). One tap stops the sound for that time and closes the screen.">Silence for</string>
     <string name="pump_alert_action_failed">The pump did not confirm. Try again.</string>
     <string name="pump_alert_text" comment="Text of the card of a pump alarm. %1$s=title of the alarm, for example: Occlusion. %2$s=what to do, for example: Replace the patch.">%1$s\n%2$s</string>
@@ -1150,7 +1148,6 @@
 
     <!--    Food Management -->
     <string name="food_management">Food</string>
-    <string name="food_deleted">Food deleted</string>
     <string name="edit_food">Edit Food</string>
     <string name="add_food">Add Food</string>
     <string name="name">Name</string>
@@ -1158,13 +1155,13 @@
     <string name="subcategory">Subcategory</string>
     <string name="portion">Portion</string>
     <string name="unit_label">Unit</string>
-    <string name="undo">Undo</string>
     <string name="no_data">No data</string>
     <string name="manage_food_desc">Manage food database entries</string>
     <string name="label_carbs_g">Carbs (g)</string>
     <string name="label_fat_g">Fat (g)</string>
     <string name="label_protein_g">Protein (g)</string>
     <string name="label_energy_kj">Energy (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">The master does not have the food %1$s.</string>
 
     <!--    Log Settings-->
     <string name="nav_logsettings">Log settings</string>

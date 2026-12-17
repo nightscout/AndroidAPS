@@ -46,7 +46,7 @@ class IosClientConfig(
     private val extraDir: String? = defaultExtraDir()
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION: Int = 150000
+    override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
 
     /**
      * Which build this is, worked out from the bundle it was built into.

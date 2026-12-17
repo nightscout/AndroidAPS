@@ -82,7 +82,7 @@ How the core shows, rings and silences an alert is in `PUMP_DESIGN.md`, section 
   and the user's choice for each applies.
 - **A9** An alert that stays while the pump holds it is `AlertLifetime.CONDITION`, and the driver resolves it (A6). A
   message that only needs to be read is `AlertLifetime.EVENT`, and answering it ends it. The lifetime decides the
-  alarm screen: a button per silence length for a condition, Mute 5 min and Silence for an event, all closing it.
+  alarm screen: a button per silence length for a condition, Dismiss and "Silence for 5 min" for an event, all closing it.
 - **A10** The title and the text are `TextRef`s - string resources, with a pump value as an argument - never resolved
   text, so each phone shows them in its own language, iOS too.
 
@@ -187,8 +187,8 @@ again for what a change touches. The result goes in the PR, with the date and th
 - **R14** A pump alarm the pump can raise without harm (for example one of its reminders) rings in AAPS with its alarm
   screen. One tap on a length (15 min or 30 min, also 1 h when it is not critical) silences it and closes the screen;
   the card stays, without sound. The alert's action, on the alarm screen or on the card, clears it on the pump. An
-  alarm that is an event (the user's answer ends it) has no lengths: "Mute for 5 minutes" quiets it and brings it back
-  in 5 minutes, and "Silence alarm" ends it in AAPS.
+  alarm that is an event (the user's answer ends it) has two buttons: "Silence for 5 min" quiets it and brings it back
+  in 5 minutes, and "Dismiss" ends it in AAPS.
 - **R15** The same pump unpaired right after a status read, while a temp basal and an extended bolus run, and paired
   again (D9, D10): the pump is found again, and AAPS counts both with no gap.
 
@@ -268,13 +268,13 @@ Known exceptions in drivers that are in the tree now:
   conditions and keep their time over a restart. The meaning of a report's grade and process fields comes from the
   driver's old parser and was not checked on a real G8: a report counts as stopped insulin (critical) when the pump
   says it stopped or the grade is critical (`DiaconnAlertKind.effectOf`).
-- **Diaconn G8, R14:** run on the emulator (`DiaconnUiTest.aPumpAlarmIsAnsweredOrMuted`); a real G8 sends a report
+- **Diaconn G8, R14:** run on the emulator (`DiaconnUiTest.aPumpAlarmIsDismissedOrSilenced`); a real G8 sends a report
   only when its reservoir or battery is low or the insulin is blocked. Not checked on a real G8 yet.
 - **Equil, A4 and A5 for the pump log alarms:** the alarms come from the pump log, and each record is read once. The
   pump does not say which alarms it still holds and has no command to clear one, so a log alarm is an event the user's
   answer ends, with no action. One that is still open when the app restarts does not come back. The battery and
   reservoir levels are conditions and keep their time over a restart.
-- **Equil, R14:** run on the emulator (`EquilUiTest.aPumpAlarmIsAnsweredOrMuted`); no alarm that does no harm could be
+- **Equil, R14:** run on the emulator (`EquilUiTest.aPumpAlarmIsDismissedOrSilenced`); no alarm that does no harm could be
   made on the desk Equil. Not checked with a real Equil alarm yet.
 - **Equil, R7, R9 and R13:** the Equil has no buttons, so everything is done from the phone. No bolus can be given on
   the pump: R7 is the history read only. The insulin is stopped and started only from AAPS: R9 is the suspend and the
@@ -307,7 +307,7 @@ Known exceptions in drivers that are in the tree now:
   real Equil (firmware 5.4, 2026-12-11 to 2026-12-13) is in `EquilRealPacketsTest`.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
-  make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`). When a real
+  make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsSilencedOrDismissed`). When a real
   Dana-i sends an alarm, at once or only at the next connection, is still not known.
 
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not

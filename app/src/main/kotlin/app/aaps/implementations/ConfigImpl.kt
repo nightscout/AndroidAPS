@@ -35,7 +35,7 @@ class ConfigImpl(
     private val externalOptionsOverride: ExternalOptionsOverride
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION = 150000 // 15.0.0
+    override val SUPPORTED_NS_VERSION = 150009 // 15.0.9
     override val APS = BuildConfig.FLAVOR == "full"
     override val AAPSCLIENT = BuildConfig.FLAVOR == "aapsclient" || BuildConfig.FLAVOR == "aapsclient2" || BuildConfig.FLAVOR == "aapsclient3"
     override val AAPSCLIENT1 = BuildConfig.FLAVOR == "aapsclient"

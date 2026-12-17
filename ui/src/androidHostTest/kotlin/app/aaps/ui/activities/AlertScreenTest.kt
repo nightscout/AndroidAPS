@@ -2,12 +2,15 @@ package app.aaps.ui.activities
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertKind
@@ -31,7 +34,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -44,9 +46,8 @@ import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Robolectric composable test for [AlertScreen] with [ErrorScreen]: what each button of the alarm screen does (decided
- * 2026-11-26). An alert that lasts is silenced in one tap per length, and the tap closes the screen; a BG alarm adds
- * "On every phone" and "Pause all BG alarms"; an alarm that ends when it is answered has Mute 5 min and Silence, and
- * both close the screen. That the card then stays without sound is the core's, in `AlertsImplTest`.
+ * 2026-12-17). Dismiss, and Silence in one tap per length: each closes the screen. A fault that lasts has no Dismiss, a BG
+ * alarm has "Pause all BG alarms" too. What the two then do to the alert is the core's, in `AlertsImplTest`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,19 +68,27 @@ class AlertScreenTest {
         TextRefIdRegistry.register("ui") { name -> UiStringIds.idOf(name) }
     }
 
-    private fun alert(kind: AlertKind, lifetime: AlertLifetime = AlertLifetime.CONDITION, action: AlertAction? = null) =
-        Alert(kind = kind, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"), raisedAt = 1L, lifetime = lifetime, action = action)
+    private fun alert(kind: AlertKind, lifetime: AlertLifetime = AlertLifetime.CONDITION, action: AlertAction? = null, canMute: Boolean = true) =
+        Alert(kind = kind, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"), raisedAt = 1L, lifetime = lifetime, action = action, canMute = canMute)
 
-    private fun show(alert: Alert, everywhere: Boolean = false, actionRuns: Boolean = false) {
-        whenever(alerts.active).thenReturn(MutableStateFlow(listOf(alert)))
+    private val active = MutableStateFlow<List<Alert>>(emptyList())
+    private val alarmScreen = MutableStateFlow<Pair<String, String>?>(null)
+
+    private fun show(alert: Alert, actionRuns: Boolean = false) {
+        active.value = listOf(alert)
+        alarmScreen.value = alert.source to KEY
+        whenever(alerts.active).thenReturn(active)
+        whenever(alerts.alarmScreen).thenReturn(alarmScreen)
         whenever(alerts.acting).thenReturn(MutableStateFlow(if (actionRuns) setOf(alert.source to KEY) else emptySet()))
-        whenever(alerts.canSilenceEverywhere(any())).thenReturn(everywhere)
         compose.setContent { MaterialTheme { AlertScreen(alerts, alert.source, KEY, uel, onClose = { closed++ }) } }
     }
 
     private fun minutes(m: Int) = ctx.getString(CoreUiR.string.format_mins, m)
     private val oneHour get() = ctx.getString(CoreUiR.string.format_hours_only, 1)
     private val pauseAll get() = ctx.getString(R.string.alarm_pause_all_bg, oneHour)
+    private val dismiss get() = ctx.getString(CoreUiR.string.dismiss)
+    private val everyPhone get() = ctx.getString(R.string.alarm_button_every_phone)
+    private val silenceFor5Min get() = ctx.getString(CoreUiR.string.alarm_silence_for, minutes(5))
 
     @Test
     fun `one tap on a length silences a lasting alert for that long and closes the screen`() {
@@ -89,8 +98,65 @@ class AlertScreenTest {
         compose.onNodeWithText(minutes(30)).performClick()
 
         verify(alerts).silence(BgAlert.SOURCE, KEY, 30)
-        verify(alerts, never()).silenceEverywhere(any(), any(), any())
+        verify(alerts, never()).dismiss(any(), any())
         assertThat(closed).isEqualTo(1)
+    }
+
+    @Test
+    fun `Dismiss dismisses a BG alarm and closes the screen`() {
+        show(alert(BgAlert.LOW))
+
+        compose.onNodeWithText(dismiss).performClick()
+
+        verify(alerts).dismiss(BgAlert.SOURCE, KEY)
+        verify(alerts, never()).silence(any(), any(), anyOrNull())
+        assertThat(closed).isEqualTo(1)
+    }
+
+    /** The phone badge of the settings: Dismiss is for every phone (2026-12-17). */
+    @Test
+    fun `Dismiss has the phone badge when it is for every paired phone`() {
+        whenever(alerts.dismissesEverywhere(BgAlert.SOURCE)).thenReturn(true)
+        show(alert(BgAlert.LOW))
+
+        compose.onNodeWithContentDescription(everyPhone).assertIsDisplayed().performClick()
+
+        verify(alerts).dismiss(BgAlert.SOURCE, KEY)
+    }
+
+    @Test
+    fun `Dismiss has no badge when it is for this phone only`() {
+        show(alert(BgAlert.LOW))
+
+        compose.onNodeWithText(dismiss).assertIsDisplayed()
+        compose.onNodeWithContentDescription(everyPhone).assertDoesNotExist()
+    }
+
+    /** The whole text is drawn: `hasVisualOverflow` is true for a centred text that fits, so it does not tell. */
+    private fun assertNotCut(text: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val layout = results.single()
+        assertThat(layout.multiParagraph.didExceedMaxLines).isFalse()
+        assertThat(layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)).isEqualTo(text.length)
+    }
+
+    /** "15 min" was "15" on an S10e, 360 dp wide, and "15 min" on a wider phone (2026-12-17). */
+    @Test
+    @Config(qualifiers = "w360dp-h760dp-xxhdpi")
+    fun `the lengths are not cut on a narrow phone, in one line`() {
+        show(alert(BgAlert.HIGH))
+
+        listOf(minutes(15), minutes(30), oneHour).forEach { assertNotCut(it) }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h760dp-xxhdpi")
+    fun `the lengths are not cut on a narrow phone with a large font`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(alert(BgAlert.HIGH))
+
+        listOf(minutes(15), minutes(30), oneHour).forEach { assertNotCut(it) }
     }
 
     /** The core never silences a protected kind for longer than 30 min, so the screen does not offer it. */
@@ -104,41 +170,56 @@ class AlertScreenTest {
         compose.onNodeWithText(pauseAll).assertDoesNotExist()
     }
 
+    /** Answered on the notification, on the watch or on another phone: the screen was left open over it (2026-12-17). */
     @Test
-    fun `with On every phone ticked the tap silences it on every phone`() {
-        show(alert(BgAlert.LOW), everywhere = true)
+    fun `the screen closes when the alarm is answered somewhere else`() {
+        show(alert(BgAlert.LOW))
+        compose.waitForIdle()
+        assertThat(closed).isEqualTo(0)
 
-        compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).performClick()
-        compose.onNodeWithText(minutes(15)).performClick()
+        alarmScreen.value = null
+        compose.waitForIdle()
 
-        verify(alerts).silenceEverywhere(BgAlert.SOURCE, KEY, 15)
-        verify(alerts, never()).silence(any(), any(), anyOrNull())
         assertThat(closed).isEqualTo(1)
     }
 
-    /** Where the alarm is this phone's only, or there is no link to the others, there is nothing to tick. */
+    /** The next alarm takes the screen in a moment. When it does not come, the screen must not stay up for an answered alarm. */
     @Test
-    fun `On every phone is not offered where it cannot be done`() {
-        show(alert(BgAlert.LOW), everywhere = false)
+    fun `the screen closes when another alarm has the screen and does not come`() {
+        compose.mainClock.autoAdvance = false
+        show(alert(BgAlert.LOW))
+        compose.mainClock.advanceTimeBy(100)
 
-        compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).assertDoesNotExist()
+        alarmScreen.value = "pump" to "occlusion"
+        compose.mainClock.advanceTimeBy(1_000)
+        assertThat(closed).isEqualTo(0)
+
+        compose.mainClock.advanceTimeBy(2_000)
+        assertThat(closed).isEqualTo(1)
     }
 
-    /**
-     * The pause is first. If the silence is first, the core opens the alarm screen of the next BG alarm, and the pause
-     * then makes that alarm quiet (#5703).
-     */
     @Test
-    fun `Pause all BG alarms with On every phone ticked pauses before it silences`() {
-        show(alert(BgAlert.LOW), everywhere = true)
+    fun `the screen stays when it is for this alarm again before the time is over`() {
+        compose.mainClock.autoAdvance = false
+        val low = alert(BgAlert.LOW)
+        show(low)
+        compose.mainClock.advanceTimeBy(100)
 
-        compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).performClick()
-        compose.onNodeWithText(pauseAll).performClick()
+        alarmScreen.value = "pump" to "occlusion"
+        compose.mainClock.advanceTimeBy(1_000)
+        alarmScreen.value = low.source to KEY
+        compose.mainClock.advanceTimeBy(5_000)
 
-        inOrder(alerts) {
-            verify(alerts).pause(eq(BgAlert.PAUSABLE), any())
-            verify(alerts).silenceEverywhere(BgAlert.SOURCE, KEY, Alerts.PAUSE_ALL_MINUTES)
-        }
+        assertThat(closed).isEqualTo(0)
+    }
+
+    @Test
+    fun `the screen closes when the alarm is over`() {
+        show(alert(BgAlert.LOW))
+
+        active.value = emptyList()
+        compose.waitForIdle()
+
         assertThat(closed).isEqualTo(1)
     }
 
@@ -157,38 +238,45 @@ class AlertScreenTest {
         assertThat(closed).isEqualTo(1)
     }
 
-    /** A pump alert that is not critical gets 1 h too, but none of the BG alarm's own buttons. */
+    /** A pump alert that is not critical gets 1 h too, but none of the BG alarm's own buttons, and no Dismiss: it lasts. */
     @Test
-    fun `a pump alert has the lengths and no BG alarm buttons`() {
+    fun `a pump fault that lasts has the lengths, no Dismiss and no BG alarm button`() {
         show(alert(CoreAlert.COMMAND_FAILED))
 
         compose.onNodeWithText(oneHour).assertIsDisplayed()
+        compose.onNodeWithText(dismiss).assertDoesNotExist()
         compose.onNodeWithText(pauseAll).assertDoesNotExist()
-        compose.onNodeWithText(ctx.getString(R.string.alarm_silence_on_every_phone)).assertDoesNotExist()
     }
 
-    /** An alarm that ends when it is answered has no length to promise: Silence ends it, and the screen closes. */
     @Test
-    fun `Silence ends an alarm that ends when it is answered and closes the screen`() {
+    fun `Dismiss ends an alarm that ends when it is answered and closes the screen`() {
         show(alert(CoreAlert.AUTOMATION_ALARM, lifetime = AlertLifetime.EVENT))
 
         compose.onNodeWithText(ctx.getString(CoreUiR.string.alarm_silence_for_label)).assertDoesNotExist()
-        compose.onNodeWithText(ctx.getString(CoreUiR.string.alarm_silence)).performClick()
+        compose.onNodeWithText(dismiss).performClick()
 
-        verify(alerts).silence(CoreAlert.AUTOMATION_ALARM.source, KEY, null)
+        verify(alerts).dismiss(CoreAlert.AUTOMATION_ALARM.source, KEY)
         assertThat(closed).isEqualTo(1)
     }
 
-    /** Muted, it comes back in 5 minutes with its screen: the screen does not stay open meanwhile (2026-11-27). */
+    /** It comes back in 5 minutes with its screen: the screen does not stay open meanwhile (2026-11-27). */
     @Test
-    fun `Mute 5 min delays the alarm and closes the screen`() {
+    fun `Silence for 5 min delays the alarm and closes the screen`() {
         show(alert(CoreAlert.AUTOMATION_ALARM, lifetime = AlertLifetime.EVENT))
 
-        compose.onNodeWithText(ctx.getString(CoreUiR.string.mute5min)).performClick()
+        compose.onNodeWithText(silenceFor5Min).performClick()
 
-        verify(alerts).snooze(CoreAlert.AUTOMATION_ALARM.source, KEY, 5)
-        verify(alerts, never()).silence(any(), any(), anyOrNull())
+        verify(alerts).silence(CoreAlert.AUTOMATION_ALARM.source, KEY, 5)
         assertThat(closed).isEqualTo(1)
+    }
+
+    /** The "time to eat" alarm: its own "+5 min" is the delay. */
+    @Test
+    fun `an alarm whose own action is the delay offers no silence`() {
+        show(alert(CoreAlert.AUTOMATION_ALARM, lifetime = AlertLifetime.EVENT, canMute = false))
+
+        compose.onNodeWithText(dismiss).assertIsDisplayed()
+        compose.onNodeWithText(silenceFor5Min).assertDoesNotExist()
     }
 
     /** The alert's own step: the screen stays open, because the alert ends when the pump has done it. */

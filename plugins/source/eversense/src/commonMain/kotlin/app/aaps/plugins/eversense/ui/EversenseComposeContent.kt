@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -51,6 +50,7 @@ import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
+import app.aaps.core.ui.compose.pump.PumpPicture
 import app.aaps.core.ui.compose.pump.PumpInfoComposable
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseStrings
@@ -245,17 +245,9 @@ internal fun EversenseStatusContent(
             managementActions = managementActions
         ),
         customContent = {
-            // The plugin's own icon: a single colour, so it takes the theme's colour in light and dark mode
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = IcPluginEversense,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth(PICTURE_WIDTH)
-                        .aspectRatio(1f)
-                )
-            }
+            // The plugin's own icon, at the height of the pumps' pictures. It has a single colour, so it takes the
+            // theme's colour in light and dark mode.
+            PumpPicture(IcPluginEversense, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     )
 
@@ -323,8 +315,5 @@ private class EversenseActionRow(
 
 /** The test tag of a row's icon, followed by the row's label */
 internal const val ROW_ICON_TAG = "eversense_row_icon:"
-
-/** The part of the width the picture takes */
-private const val PICTURE_WIDTH = 0.4f
 
 private const val STATUS_VALUE_MAX_WIDTH_FRACTION = 0.55f

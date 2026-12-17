@@ -26,8 +26,7 @@ internal fun ErrorScreenPreview() {
         ErrorScreen(
             title = "Pump unreachable",
             status = "Last successful communication 25 minutes ago. Check Bluetooth and pump status.",
-            onSilence = {},
-            onMute5Min = {},
+            silenceLengths = listOf(15, 30, 60),
             badge = badge
         )
     }
@@ -40,8 +39,8 @@ internal fun ErrorScreenShortPreview() {
         ErrorScreen(
             title = "Bolus error",
             status = "Delivery failed.",
-            onSilence = {},
-            onMute5Min = {},
+            onDismiss = {},
+            silenceLengths = listOf(5),
             badge = badge
         )
     }
@@ -55,8 +54,6 @@ internal fun ErrorScreenAlertPreview() {
         ErrorScreen(
             title = "Occlusion",
             status = "Insulin delivery has stopped. Replace the patch.",
-            onSilence = {},
-            onMute5Min = {},
             actionLabel = "Deactivate Patch",
             silenceLengths = listOf(15, 30),
             badge = badge
@@ -64,7 +61,7 @@ internal fun ErrorScreenAlertPreview() {
     }
 }
 
-/** A BG alarm: one tap per length, "On every phone", and "Pause all BG alarms". */
+/** A BG alarm: Dismiss with the badge of a paired phone, one tap per silence length, and "Pause all BG alarms". */
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 internal fun ErrorScreenBgAlarmPreview() {
@@ -72,10 +69,9 @@ internal fun ErrorScreenBgAlarmPreview() {
         ErrorScreen(
             title = "Low",
             status = "3.7 mmol/l",
-            onSilence = {},
-            onMute5Min = {},
+            onDismiss = {},
+            dismissesEverywhere = true,
             silenceLengths = listOf(15, 30, 60),
-            silenceEverywhere = false,
             onPauseAll = {},
             pauseAllMinutes = 60,
             badge = badge

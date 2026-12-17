@@ -140,8 +140,11 @@ interface Alerts {
     /** The pump is removed, discarded or stopped. */
     fun resolveAll(source: String)
 
-    /** Called by the alarm screen and the card, never by a driver. The alert stays; the sound stops for 30 minutes. */
-    fun silence(source: String, key: String)
+    /** Called by the alarm screen, the notification and the watch, never by a driver. The alert stays, this phone is quiet for a time. */
+    fun silence(source: String, key: String, minutes: Int? = null)
+
+    /** The user has read it: an EVENT ends, a CONDITION goes out of sight for its usual time. A BG alarm on every phone. */
+    fun dismiss(source: String, key: String)
     fun snooze(source: String, key: String, minutes: Int)
 
     /** Called by the alarm screen: run the alert's action, as its button on the card does. It also silences. */
@@ -183,13 +186,15 @@ for the callers that are not pumps until those move too.
 - **The action.** The card and the alarm screen show the action button. The core shows that it runs and what came
   back. On false the alert stays and the user sees that the pump did not confirm.
 - **Silence.** Silence is a snooze of 30 minutes; `snooze` takes another length. When the window ends and the alert
-  is still active, it rings again. Any other way the card goes away while the alert is still active (OK on another
-  alarm screen, a swipe, Dismiss) counts as a silence. The card of a protected kind comes back at once without sound;
+  is still active, it rings again. Any other way the card goes away while the alert is still active counts as a
+  silence. Since 2026-12-17 the answers are Dismiss and Silence, see `ALARMS.md`, section 6: a pump's alert that lasts
+  has only Silence and its own action on the alarm screen. The card of a protected kind comes back at once without sound;
   the card of any other kind stays away until the silence ends and comes back with the ring (2026-11-25: the carbs
   required card could not be cleared).
 - **Restart.** The core does not store alerts: the pump and the driver are the truth. It stores only the silences
   (`source`, `key`, `raisedAt`, until when), so an alert raised again after a restart keeps the rest of its window.
-  `raisedAt` is part of it: a new occurrence of the same condition has a new time and rings at once.
+  `raisedAt` is part of it: a new occurrence of the same condition has a new time and rings at once. Only the BG alarm
+  goes by its stage instead (`AlertStage`, `ALARMS.md`, decision 22). A driver never sets one.
 
 **What the driver does:**
 
@@ -400,7 +405,8 @@ A whole parallel alarm path, which is the point of the step:
   `OWNER_FULLSCREEN` sound owner, the deferral of the ramp past a channel one-shot sound and the duration probe
   behind it, `NOTIFICATION_ID_FULL_SCREEN`.
 - `AlarmMuteReceiver`: Mute and a swipe are an ordinary dismissal of the card now, which the notification platform
-  already reported, and dismissing one card acts on one alert.
+  already reported, and dismissing one card acts on one alert. (Since 2026-12-17 `AlertAnswerReceiver` has the buttons and
+  the swipe of every alert's notification.)
 - `UiInteractionImpl` in `:app`, 150 lines of activity starts, watch events, an announcement and an in-process
   re-ring timer. What is left of it there is `AndroidActivitiesImpl`, two lines naming two activities.
 - `ErrorActivity`'s own `MediaPlayer`, its five intent extras and its non-pump branch: it shows `AlertScreen` and
@@ -411,6 +417,10 @@ A whole parallel alarm path, which is the point of the step:
 could not be shown and cleared when the alert is answered, and `ComposeMainActivity` reads it on the way in (#5338).
 
 ### What must not change on Android
+
+This is the list of the day of the move (2026-11-19). On 2026-12-17 Mute became Dismiss and Silence, the notification of
+an alarm is there only while its alarm screen is not, and `EventAlarmDismissed` went: the alarm screen closes by itself
+when the alarm is answered (`Alerts.alarmScreen`; `ALARMS.md`, section 6).
 
 The volume ramp; `DoNotDisturbRule` on the channel choice; the `setAlarmClock` screen wake when AAPS is in the
 background; reopening an unanswered alarm on the way back in (`unansweredAlarmIntent`, #5338); the Mute action and the
@@ -431,6 +441,7 @@ swipe; the watch events (`AlarmRinging` with `canMute`, `AlarmStopped`, `EventAl
 3. **The OK button silences only its own alarm.** A ringing pump alert keeps ringing, because the pump condition is
    still there. Not chosen: today's `muteAllAlarms()`, where OK on a bolus error also stops an occlusion alarm, so one
    alarm can hide another.
-4. **An EVENT alert ends when the user answers it.** A swipe, Mute or Silence resolves it and it does not
+4. **An EVENT alert ends when the user answers it.** (Since 2026-12-17: Dismiss or a swipe. Silence brings it back after 5
+   minutes.) A swipe, Mute or Silence resolves it and it does not
    come back. A CONDITION alert is unchanged: removing its card is a 30-minute silence, because the pump still holds
    it. This is what the lifetime is for.

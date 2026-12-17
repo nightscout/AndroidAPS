@@ -107,7 +107,7 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
 - A new `pluginScope.launch` (an announcement written in the background, for example) goes into the golden list of
   `PluginLifetimeWorkScanTest`, with what a cancel would do.
 - R14 needs an alarm that does no harm on the real pump. With none, test the alarm screen on the emulator
-  (`DanaRSUiTest.aPumpAlarmRingsAndIsMutedOrAnswered`, `acf2d5105f`) and write the exception. Only a CRITICAL alert
+  (`DanaRSUiTest.aPumpAlarmRingsAndIsSilencedOrDismissed`, `acf2d5105f`) and write the exception. Only a CRITICAL alert
   opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for
   the queue after it (`awaitQueueIdle`): a pump that writes its profile after the pairing keeps the link up meanwhile,
   the Diaconn G8 for 30 s, and `readStatusOnNewLink` waits for the link to close.
