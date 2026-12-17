@@ -1064,7 +1064,6 @@
     <string name="search_history_remove">Fjern fra seneste søgninger</string>
     <!--    Food Management -->
     <string name="food_management">Mad</string>
-    <string name="food_deleted">Mad slettet</string>
     <string name="edit_food">Rediger mad</string>
     <string name="add_food">Tilføj mad</string>
     <string name="name">Navn</string>
@@ -1072,7 +1071,6 @@
     <string name="subcategory">Underkategori</string>
     <string name="portion">Portion</string>
     <string name="unit_label">Enhed</string>
-    <string name="undo">Fortryd</string>
     <string name="no_data">Ingen data</string>
     <string name="manage_food_desc">Administrer poster i maddatabasen</string>
     <string name="label_carbs_g">Kulhydrater (g)</string>
