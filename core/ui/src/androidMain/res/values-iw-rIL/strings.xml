@@ -1067,7 +1067,6 @@
     <string name="search_history_remove">הסרה מהחיפושים האחרונים</string>
     <!--    Food Management -->
     <string name="food_management">מזון</string>
-    <string name="food_deleted">המזון נמחק</string>
     <string name="edit_food">עריכת מזון</string>
     <string name="add_food">הוספת מזון</string>
     <string name="name">שם</string>
@@ -1075,7 +1074,6 @@
     <string name="subcategory">תת קטגוריה</string>
     <string name="portion">מנה</string>
     <string name="unit_label">יחידה</string>
-    <string name="undo">ביטול פעולה</string>
     <string name="no_data">אין נתונים</string>
     <string name="manage_food_desc">ניהול רשומות מסד נתוני המזון</string>
     <string name="label_carbs_g">פחמימות (גר\')</string>
