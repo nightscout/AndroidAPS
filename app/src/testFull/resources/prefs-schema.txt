@@ -499,7 +499,6 @@ vacuum_in_progress|BooleanNonKey|false
 virtual_pump_is_suspended|VirtualBooleanNonPreferenceKey|true
 virtual_pump_serial_number|VirtualStringNonPreferenceKey|true
 virtualpump_type|StringKey|true
-virtualpump_uploadstatus|BooleanKey|true
 wear_broadcast_data|BooleanKey|true
 wear_custom_watchface_autorization|BooleanKey|true
 wear_cwf_author_version|StringNonKey|true

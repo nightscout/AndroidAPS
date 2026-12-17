@@ -940,6 +940,34 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         assertThat(create().prepareBatch(listOf(hypo))).isInstanceOf(MasterActionExecutor.PrepareResult.Preview::class.java)
     }
 
+    private val cancelTarget = BatchAction.TempTarget(reason = TT.Reason.CUSTOM.text, lowMgdl = 0.0, highMgdl = 0.0, durationMinutes = 0, startOffsetMinutes = 0)
+
+    private suspend fun targetInForce(reason: TT.Reason) {
+        val tt = TT(timestamp = dateUtil.now() - T.mins(10).msecs(), duration = T.hours(1).msecs(), reason = reason, lowTarget = 120.0, highTarget = 120.0)
+        whenever(persistenceLayer.getTemporaryTargetActiveAt(any())).thenReturn(tt)
+    }
+
+    /** The scene's own target is Custom, so nobody ends it from outside while the scene runs */
+    @Test
+    fun prepareBatch_theEndOfTheScenesTempTargetIsRefusedWhileASceneRuns() = runTest {
+        sceneRunning()
+        targetInForce(TT.Reason.CUSTOM)
+
+        val result = create().prepareBatch(listOf(cancelTarget))
+
+        assertThat((result as MasterActionExecutor.PrepareResult.Error).message).isEqualTo(refusedByScene)
+    }
+
+    /** A Hypo temp target set during the scene can be ended from everywhere, as it was set */
+    @Test
+    fun prepareBatch_theEndOfAHypoTempTargetIsAllowedWhileASceneRuns() = runTest {
+        stubPassthroughConstraints()
+        sceneRunning()
+        targetInForce(TT.Reason.HYPOGLYCEMIA)
+
+        assertThat(create().prepareBatch(listOf(cancelTarget))).isInstanceOf(MasterActionExecutor.PrepareResult.Preview::class.java)
+    }
+
     /** The bolus must not be refused for its eating-soon target: the target is left out, and the confirmation says so */
     @Test
     fun prepareBatch_theTempTargetOfABolusIsLeftOutWhileASceneRuns() = runTest {

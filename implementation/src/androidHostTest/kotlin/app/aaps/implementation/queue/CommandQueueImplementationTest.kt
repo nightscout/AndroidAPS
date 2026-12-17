@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile.ProfileValue
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.ECarbs
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -39,6 +40,7 @@ import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
@@ -250,6 +252,36 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     }
 
     /**
+     * A driver that throws an Error, not an Exception (Combo does when it has no pump). The command was never completed,
+     * so its caller waited for ever: the loop with its lock held, until the app restarted (#5724).
+     */
+    @Test
+    fun `a command whose driver throws an Error fails instead of waiting for ever`() = runTest {
+        testPumpPlugin.duringBolus = { throw Error("There is no currently acquired pump") }
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, TestCommandExecutionPlatform(), notificationManager
+        )
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 8000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.success).isFalse()
+        assertThat(commandQueue.performing()).isNull()
+    }
+
+    /**
      * A pump that is neither connected nor connecting is asked to connect, and then the command runs. A Medtronic
      * after a failed tune-up reports this now: it reported connecting, so the queue only waited until it timed out
      * and never asked it to connect, and nothing tuned again (#3253).
@@ -362,6 +394,84 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         assertThat(bolusResult?.success).isTrue()
         assertThat(testPumpPlugin.connectCalls).isAtLeast(1)
         assertThat(readStatusResult?.success).isTrue()
+    }
+
+    /**
+     * The pump could not be reached until the Bluetooth watchdog switched the phone's Bluetooth off and on, and then the
+     * bolus ran. It keeps its progress: the drivers count the insulin given from it. The connection timeout cleared it,
+     * so a Dana-i bolus the pump gave in full read as 0 U and raised the delivery error alarm (2026-12-10), and the
+     * bolus ran with no dialog and no Stop button.
+     */
+    @Test
+    fun `a bolus that waits for the Bluetooth watchdog keeps its progress`() = runTest {
+        whenever(preferences.get(BooleanKey.PumpBtWatchdog)).thenReturn(true)
+        testPumpPlugin.connected = false
+        testPumpPlugin.refusesConnect = true
+        // Switching the radio off and on brings the pump back
+        val platform = TestCommandExecutionPlatform().apply { onRestartBluetooth = { testPumpPlugin.refusesConnect = false } }
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, platform, notificationManager
+        )
+        // 1 s instead of the real 2 minutes
+        executor.maxConnectionSeconds = 1
+        var progressAtDelivery: BolusProgressState? = null
+        testPumpPlugin.duringBolus = {
+            // As a driver does: it reports what the pump gave, and reads it back for the result
+            bolusProgressData.updateProgress(PumpInsulin(0.35))
+            progressAtDelivery = bolusProgressData.state.value
+        }
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 10_000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(platform.bluetoothRestarts).isEqualTo(1)
+        assertThat(result?.success).isTrue()
+        assertThat(progressAtDelivery?.delivered).isEqualTo(PumpInsulin(0.35))
+    }
+
+    /** Without the Bluetooth watchdog the queue is dropped when the pump cannot be reached, and the bolus progress with it. */
+    @Test
+    fun `without the Bluetooth watchdog a bolus the pump cannot get is dropped with its progress`() = runTest {
+        whenever(preferences.get(BooleanKey.PumpBtWatchdog)).thenReturn(false)
+        testPumpPlugin.connected = false
+        testPumpPlugin.refusesConnect = true
+        val platform = TestCommandExecutionPlatform()
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, platform, notificationManager
+        )
+        executor.maxConnectionSeconds = 1
+        var delivered = false
+        testPumpPlugin.duringBolus = { delivered = true }
+
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 10_000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+
+        assertThat(platform.bluetoothRestarts).isEqualTo(0)
+        assertThat(delivered).isFalse()
+        assertThat(result?.success).isFalse()
+        assertThat(bolusProgressData.state.value).isNull()
     }
 
     /**

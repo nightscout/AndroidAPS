@@ -852,6 +852,15 @@ class LoopPlugin(
     /**
      * expect absolute request and allow both absolute and percent response based on pump capabilities
      * TODO: update pump drivers to support APS request in %
+     *
+     * A running temp of the same rate is kept when it has more than 5 minutes left and the request would
+     * not make it end at least 30 minutes later. This saves pump commands.
+     *
+     * The running temp is kept also when the request is shorter. This is on purpose, do not change it.
+     * A running zero temp may be paying back an SMB (insulin given in advance) or protecting against a
+     * predicted low. Cutting it short would deliver insulin that an earlier decision held back, and that
+     * can lead to overdosing. So the algorithm's request "Shortening ...m long zero temp to 30m", made
+     * when the CGM data is not reliable, is never sent to the pump. See issue #5735.
      */
     private suspend fun applyTBRRequest(request: APSResult, profile: Profile): PumpEnactResult {
         if (!request.isTempBasalRequested)
@@ -894,6 +903,7 @@ class LoopPlugin(
                     profile
                 )
             ) {
+                // Same rate: the running temp is kept, also when the request is shorter. See the KDoc above.
                 aapsLogger.debug(LTag.APS, "applyAPSRequest: Temp basal set correctly")
                 return pumpEnactResultProvider().percent(request.percent)
                     .enacted(false).success(true).duration(activeTemp.plannedRemainingMinutes)
@@ -915,6 +925,7 @@ class LoopPlugin(
                     request.rate - activeTemp.convertedToAbsolute(now, profile)
                 ) < pump.pumpDescription.basalStep
             ) {
+                // Same rate: the running temp is kept, also when the request is shorter. See the KDoc above.
                 aapsLogger.debug(LTag.APS, "applyAPSRequest: Temp basal set correctly")
                 return pumpEnactResultProvider().absolute(activeTemp.convertedToAbsolute(now, profile))
                     .enacted(false).success(true).duration(activeTemp.plannedRemainingMinutes)

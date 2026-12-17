@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.Liquor
+import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LunchDining
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Skateboarding
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsBar
 import androidx.compose.material.icons.filled.SportsGolf
 import androidx.compose.material.icons.filled.SportsGymnastics
 import androidx.compose.material.icons.filled.SportsHandball
@@ -48,6 +51,7 @@ import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Surfing
 import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.WineBar
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.keys.interfaces.TextRef
@@ -131,6 +135,10 @@ object SceneIcons {
     private val CAFE = SceneIconEntry("cafe", Icons.Default.LocalCafe, UiStrings.cafe_icon_label)
     private val LUNCH = SceneIconEntry("lunch", Icons.Default.LunchDining, UiStrings.lunch_icon_label)
     private val BAKERY = SceneIconEntry("bakery", Icons.Default.BakeryDining, UiStrings.bakery_icon_label)
+    private val COCKTAIL = SceneIconEntry("cocktail", Icons.Default.LocalBar, UiStrings.cocktail_icon_label)
+    private val WINE = SceneIconEntry("wine", Icons.Default.WineBar, UiStrings.wine_icon_label)
+    private val BEER = SceneIconEntry("beer", Icons.Default.SportsBar, UiStrings.beer_icon_label)
+    private val LIQUOR = SceneIconEntry("liquor", Icons.Default.Liquor, UiStrings.liquor_icon_label)
 
     // --- Material: Sleep ---
     private val SLEEP = SceneIconEntry("sleep", Icons.Default.Bedtime, UiStrings.sleep_icon_label)
@@ -170,7 +178,7 @@ object SceneIcons {
         // Material
         EXERCISE, FITNESS, POOL, HIKING, BIKE, SKATEBOARD, TENNIS, SOCCER, RUGBY, HANDBALL, GYMNASTICS, GOLF, SCUBADIVING, ROWING, SURFING,
         HOSPITAL, MEDICATION, MONITOR_HEART, THERMOSTAT, BLOOD_TYPE, HEALTH_SAFETY, HEALING,
-        MEAL, CAFE, LUNCH, BAKERY,
+        MEAL, CAFE, LUNCH, BAKERY, COCKTAIL, WINE, BEER, LIQUOR,
         SLEEP, NIGHT, NIGHTS_STAY, HOTEL, SEAT_FLAT,
         WORK, SCHOOL, HOME, CAR, FLIGHT, SHOPPING,
         RELAX, SPA, HEART, PSYCHOLOGY,
@@ -194,7 +202,7 @@ object SceneIcons {
         ),
         SceneIconCategory(UiStrings.scene_cat_activity, listOf(EXERCISE, FITNESS, POOL, HIKING, BIKE, SKATEBOARD, TENNIS, SOCCER, RUGBY, HANDBALL, GYMNASTICS, GOLF, SCUBADIVING, ROWING, SURFING)),
         SceneIconCategory(UiStrings.scene_cat_health, listOf(HOSPITAL, MEDICATION, MONITOR_HEART, THERMOSTAT, BLOOD_TYPE, HEALTH_SAFETY, HEALING)),
-        SceneIconCategory(UiStrings.scene_cat_food, listOf(MEAL, CAFE, LUNCH, BAKERY)),
+        SceneIconCategory(UiStrings.scene_cat_food, listOf(MEAL, CAFE, LUNCH, BAKERY, COCKTAIL, WINE, BEER, LIQUOR)),
         SceneIconCategory(UiStrings.scene_cat_sleep, listOf(SLEEP, NIGHT, NIGHTS_STAY, HOTEL, SEAT_FLAT)),
         SceneIconCategory(UiStrings.scene_cat_dailylife, listOf(WORK, SCHOOL, HOME, CAR, FLIGHT, SHOPPING)),
         SceneIconCategory(UiStrings.scene_cat_wellness, listOf(RELAX, SPA, HEART, PSYCHOLOGY)),

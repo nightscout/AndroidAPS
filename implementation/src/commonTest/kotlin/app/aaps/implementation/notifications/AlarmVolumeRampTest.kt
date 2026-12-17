@@ -9,30 +9,46 @@ import kotlin.test.assertTrue
  * Pins the alarm volume curve.
  *
  * The numbers matter more than they look. This is the ramp on a glucose alarm: too slow and a
- * sleeping user is not woken, too fast and every alarm starts at full volume. The curve is
- * duplicated from the Android player while that class is still Android-only, so these assertions
- * are what would catch the two drifting apart.
+ * sleeping user is not woken, too fast and every alarm starts at full volume. The players of
+ * Android and iOS both follow it.
  */
 class AlarmVolumeRampTest {
 
+    /** It began at nothing, and the alarm could not be heard for about a minute (#5705). */
     @Test
-    fun `it starts silent`() {
+    fun `it can be heard from the first moment`() {
         val ramp = AlarmVolumeRamp()
-        ramp.start()
 
+        assertEquals(0.25f, ramp.start())
         assertEquals(0, ramp.level)
     }
 
-    /** Logarithmic, so the first steps are quiet - an alarm should not begin at full blast. */
+    /** Logarithmic, so the first steps are small - an alarm should not begin at full blast. */
     @Test
-    fun `the first step is quiet`() {
+    fun `the first step is only a little louder`() {
         val ramp = AlarmVolumeRamp()
-        ramp.start()
+        val start = ramp.start()
 
         val first = ramp.next()
 
-        assertTrue(first > 0f, "the first step should make some sound, was $first")
-        assertTrue(first < 0.2f, "the first step should be quiet, was $first")
+        assertTrue(first > start, "the first step should be louder than $start, was $first")
+        assertTrue(first < 0.3f, "the first step should still be quiet, was $first")
+    }
+
+    /** How long a sleeping user has before the alarm is at its loudest. */
+    @Test
+    fun `it is at full volume after two minutes`() {
+        val ramp = AlarmVolumeRamp()
+        ramp.start()
+        var time = AlarmVolumeRamp.FIRST_STEP_MS
+        ramp.next()
+
+        while (ramp.hasMore()) {
+            time += ramp.delayMillis()
+            ramp.next()
+        }
+
+        assertEquals(119_000L, time)
     }
 
     @Test

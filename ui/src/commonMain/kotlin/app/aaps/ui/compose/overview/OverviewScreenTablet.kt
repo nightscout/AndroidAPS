@@ -57,7 +57,6 @@ fun OverviewScreenTablet(
     profileProgress: Float,
     sceneRunning: Boolean = false,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -92,8 +91,8 @@ fun OverviewScreenTablet(
     overlaidBarsHeight: Dp = 0.dp,
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring, as in the other layouts. */
     calcProgress: Int = 100,
-    /** Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null while the bar shows. */
-    onCompactMenuClick: (() -> Unit)? = null,
+    /** The menu and the settings buttons while the top bar is hidden: left and right of the profile pill. Null while the bar shows. */
+    compactTopBar: CompactTopBar? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -159,7 +158,6 @@ fun OverviewScreenTablet(
                         profileProgress = profileProgress,
                         sceneRunning = sceneRunning,
                         tempTargetText = tempTargetText,
-                        tempTargetShortText = tempTargetShortText,
                         tempTargetState = tempTargetState,
                         tempTargetProgress = tempTargetProgress,
                         tempTargetReason = tempTargetReason,
@@ -175,7 +173,7 @@ fun OverviewScreenTablet(
                         updateProgress = updateProgressOf(calcProgress),
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = AapsSpacing.small,
-                        onMenuClick = onCompactMenuClick,
+                        compactTopBar = compactTopBar,
                         clock = {
                             LargeClock(
                                 bgTimestamp = bgInfoState.bgInfo?.timestamp,

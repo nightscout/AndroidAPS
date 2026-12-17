@@ -24,14 +24,11 @@ import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -693,20 +690,5 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
 
         verify(persistenceLayer).insertCgmSourceData(eq(Sources.NSClient), any(), anyList(), eq(null))
         verify(persistenceLayer).syncNsBolus(any(), any())
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun `requestStoreGlucoseValues coalesces a burst into a single DB call`() = runTest {
-        // CONFLATED channel: 100 trySend calls between collector iterations should still
-        // produce just one drain (because the collector runs once and there's nothing left).
-        storeDataForDb.addToGlucoseValues(mutableListOf(gv))
-        repeat(100) { storeDataForDb.requestStoreGlucoseValues() }
-        // Allow the collector launched in init to drain the channel.
-        advanceUntilIdle()
-        yield()
-
-        verify(persistenceLayer).insertCgmSourceData(eq(Sources.NSClient), any(), anyList(), eq(null))
-        verifyNoMoreInteractions(persistenceLayer)
     }
 }

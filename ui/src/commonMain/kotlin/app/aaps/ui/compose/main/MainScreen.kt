@@ -71,6 +71,7 @@ import app.aaps.ui.compose.maintenance.MaintenanceDialogs
 import app.aaps.ui.compose.maintenance.MaintenanceViewModel
 import app.aaps.ui.compose.manageSheet.ManageSheetState
 import app.aaps.ui.compose.manageSheet.ManageViewModel
+import app.aaps.ui.compose.overview.CompactTopBar
 import app.aaps.ui.compose.overview.EatReminderBanner
 import app.aaps.ui.compose.overview.OverviewScreen
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
@@ -338,7 +339,6 @@ fun MainScreen(
                         isProfileModified = uiState.isProfileModified,
                         profileProgress = uiState.profileProgress,
                         tempTargetText = uiState.tempTargetText,
-                        tempTargetShortText = uiState.tempTargetShortText,
                         tempTargetState = uiState.tempTargetState,
                         tempTargetProgress = uiState.tempTargetProgress,
                         tempTargetReason = uiState.tempTargetReason,
@@ -396,19 +396,23 @@ fun MainScreen(
                         isPumpCommunicating = isPumpCommunicating,
                         onStopBolus = onStopBolus,
                         onStackedLayout = { overviewStacked = it },
-                        // While the full bar is hidden the menu button stays, left of the profile pill.
-                        // A tap opens the menu and shows the bar again behind it (in preview mode all the bars):
-                        // when the menu closes, search and settings are there, which reminds where they live.
+                        // While the full bar is hidden the menu button stays left of the profile pill, and the
+                        // settings button right of it: the bar's gear is the only way to the settings.
+                        // A tap on the menu opens the menu and shows the bar again behind it (in preview mode all the
+                        // bars): when the menu closes, search and settings are there, which reminds where they live.
                         // The menu still takes one tap. The bar comes after the menu is open: shown at the tap,
                         // it stopped the menu opening.
-                        onCompactMenuClick = if (!topBarShown) {
-                            {
-                                scope.launch {
-                                    drawerState.open()
-                                    if (inPreviewMode) chromeVisible = true else topBarHidden = false
-                                    onMenuClick()
-                                }
-                            }
+                        compactTopBar = if (!topBarShown) {
+                            CompactTopBar(
+                                onMenuClick = {
+                                    scope.launch {
+                                        drawerState.open()
+                                        if (inPreviewMode) chromeVisible = true else topBarHidden = false
+                                        onMenuClick()
+                                    }
+                                },
+                                onSettingsClick = { onNavigate(NavigationRequest.Element(ElementType.SETTINGS)) }
+                            )
                         } else null
                     )
 
@@ -511,7 +515,6 @@ fun MainScreen(
                             onSearchQueryChange = onSearchQueryChange,
                             onSearchClear = onSearchClear,
                             onSearchActiveChange = onSearchActiveChange,
-                            isSimpleMode = uiState.isSimpleMode,
                             // Guard against transient 0 heights during AnimatedVisibility exit:
                             // the resulting contentPadding invalidation can schedule a remeasure
                             // on a node that's losing its owner — crashes in dispatchDraw.

@@ -1,10 +1,14 @@
 package app.aaps.implementation.sharedPreferences
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.AppPlatform
+import app.aaps.core.keys.interfaces.withChangeGuard
+import app.aaps.core.keys.interfaces.withEntries
+import app.aaps.core.keys.interfaces.withNote
 import app.aaps.implementation.maintenance.migration.FileKeyValueStore
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -96,5 +100,29 @@ class PreferencesImplTest {
 
         prefs.put(BooleanKey.AllowClientControl, true)
         assertThat(prefs.get(BooleanKey.AllowClientControl, forSync = true)).isTrue()
+    }
+
+    /**
+     * A screen can show a key through a wrapper (`withNote`, `withChangeGuard`, `withEntries`). A key with a calculated
+     * default must give that default through the wrapper too. The NSClient alarms screen shows
+     * `NsClientNotificationsFromAlarms` and `NsClientNotificationsFromAnnouncements` with a note, and the app crashed
+     * with "Unsupported default value calculation" when the screen opened.
+     */
+    @Test
+    fun `a calculated default is the same through a wrapper`() {
+        for (key in listOf(BooleanKey.NsClientNotificationsFromAlarms, BooleanKey.NsClientNotificationsFromAnnouncements))
+            for (client in listOf(false, true)) {
+                val prefs = preferences(client)
+                assertThat(prefs.get(key.withNote { "note" })).isEqualTo(client)
+                assertThat(prefs.get(key.withChangeGuard { null })).isEqualTo(client)
+                assertThat(prefs.get(key.withNote { null })).isEqualTo(prefs.get(key))
+            }
+        val hardLimits = mock<HardLimits>()
+        whenever(hardLimits.ageEntryValues()).thenReturn(arrayOf("child", "teenage", "adult", "resistantadult"))
+        val config = mock<Config>()
+        whenever(config.APS).thenReturn(true)
+        whenever(config.platform).thenReturn(AppPlatform.Android)
+        val prefs = PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { hardLimits }, mock(), config, mock())
+        assertThat(prefs.get(IntKey.AutosensPeriod.withEntries(mapOf()))).isEqualTo(prefs.get(IntKey.AutosensPeriod))
     }
 }

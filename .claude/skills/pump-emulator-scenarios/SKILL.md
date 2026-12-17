@@ -208,7 +208,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   thread as the alarm screen. `checkUrgentAlarmSince` accepts either.
 - A driver's own database, as the stored pump log of Aaruy (the driver lives on the `aaruy` branch, not on dev), is a
   file. It outlives the test graph, so a test finds the rows of the tests before it. A driver must not take an old row
-  for a new event; Aaruy tells them apart by the row id.
+  for a new event; Aaruy tells them apart by the row id. It also outlives a run: `adb install -r` keeps it. The Diaconn
+  driver keeps its rows by pump id, and an emulated G8 draws its serial at random from 10000 to 19999: after some 160
+  emulated pumps on one emulator, a new pump drew the serial of an old one, took that pump's log as read and never read
+  its own new records (two missing boluses, 2026-12-07). Two pumps with one id cannot exist for real, so the adapter
+  clears the driver's database before it pairs (`DiaconnPumpUnderTest.forgetEarlierPumps`).
 - After a profile write AAPS stores the switch with the basal the pump reports (`deliveredBasal`), not the asked one. A
   write the driver took as done by mistake therefore does not show as the new basal: AAPS runs the switch with the old
   basal. Check whether AAPS stored the switch (`profileWrittenOnce`), not its basal. A report further than
@@ -216,6 +220,11 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   the driver's own result: keep the new basal close to the old one in such a test.
 - Both a stored profile switch and `EventProfileChangeRequested` make AAPS write the profile. `switchProfile` sends
   both and tries again until the pump has it; to see the result of one write, only store the switch.
+- `pair()` can return while a profile request of the pairing still waits in the queue's profile collector. A switch
+  stored right after it is then written twice: once for that request, once for its own. After a lost write the second
+  one goes through and PROFILE_SET_OK takes the place of the failure alarm. Check what a write did when it ends
+  (`profileWrittenOnce`), not after the queue is idle. A DanaR check of the alarm after `awaitQueueIdle` failed now
+  and then in CI (42918, 42920, 42983).
 - A temp basal at the base rate of the test profile (`PumpScenario.BASAL_RATE`) is no temp basal: a driver cancels
   instead and AAPS stores none. A pump-specific test that wants a temp basal asks a rate above it.
 - A driver may wait a fixed time after a write: the Diaconn G8 waits 30 s after a basal write. The pairing writes the

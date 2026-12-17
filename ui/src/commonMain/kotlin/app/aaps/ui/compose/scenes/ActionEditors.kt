@@ -36,16 +36,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.format.NumberFormat
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.NumberInputRow
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.ui.UiStrings
+import app.aaps.ui.compose.components.LoadFromChips
 
 // --- Helpers ---
 
@@ -63,59 +68,46 @@ internal fun presetDisplayName(preset: TTPreset): String = when {
 
 // --- Type-specific editors ---
 
+/**
+ * The target of a scene, entered as a value. A scene keeps its own target, it does not follow a preset: the scene
+ * editor once looked linked to a preset, and a scene whose preset was changed later kept its old value (#5706). The
+ * chips under it copy the target of a preset once.
+ *
+ * @param targetInUnits the target in [units], as the editors show it
+ * @param onTargetChange gets the new target in [units]
+ * @param formatBg a target in mg/dL in the user's units, without the unit, for the chip labels
+ * @param onCopyPreset gets the tapped preset
+ */
 @Composable
 internal fun TempTargetEditor(
-    action: SceneAction.TempTarget?,
-    onUpdate: (SceneAction) -> Unit,
+    targetInUnits: Double,
+    units: GlucoseUnit,
+    onTargetChange: (Double) -> Unit,
     ttPresets: List<TTPreset>,
-    formatBgWithUnits: (Double) -> String
+    formatBg: (Double) -> String,
+    onCopyPreset: (TTPreset) -> Unit
 ) {
-    if (ttPresets.isEmpty()) {
-        Text(
-            text = stringResource(CoreUiStrings.scene_editor_no_tt_presets),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error
-        )
-        return
+    // The same limits and steps as the temp target editor
+    val (targetRange, targetStep) = when (units) {
+        GlucoseUnit.MGDL -> Constants.TT_RANGE_MGDL to 1.0
+        GlucoseUnit.MMOL -> Constants.TT_RANGE_MMOL to 0.1
     }
-
-    // Find the currently matching preset (exact match first, then by reason only)
-    val currentPreset = action?.let { a ->
-        ttPresets.firstOrNull { it.reason == a.reason && it.targetValue == a.targetMgdl }
-            ?: ttPresets.firstOrNull { it.reason == a.reason }
-    }
-    val placeholder = stringResource(CoreUiStrings.scene_editor_select_tt_preset)
-    val currentPresetName = currentPreset?.let { presetDisplayName(it) } ?: placeholder
-
-    // Preset dropdown
-    val presetNames = ttPresets.map { it to presetDisplayName(it) }
-    DropdownSelector(
-        label = stringResource(CoreUiStrings.scene_editor_tt_preset),
-        selected = currentPresetName,
-        options = presetNames.map { it.second },
-        onSelect = { selectedName ->
-            val preset = presetNames.first { it.second == selectedName }.first
-            onUpdate(SceneAction.TempTarget(reason = preset.reason, targetMgdl = preset.targetValue))
-        }
+    NumberInputRow(
+        labelRef = CoreUiStrings.scene_editor_target,
+        value = targetInUnits,
+        onValueChange = onTargetChange,
+        valueRange = targetRange,
+        step = targetStep,
+        valueFormat = if (units == GlucoseUnit.MGDL) NumberFormat.INTEGER else NumberFormat.DECIMAL_1,
+        unitLabel = TextRef.Literal(units.displayLabel),
+        modifier = Modifier.fillMaxWidth()
     )
-
-    // Display target value (read-only, only when a preset is selected)
-    if (action != null) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(CoreUiStrings.scene_editor_target),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = formatBgWithUnits(action.targetMgdl),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
+    if (ttPresets.isNotEmpty()) {
+        LoadFromChips(
+            title = stringResource(UiStrings.load_target_from),
+            labels = ttPresets.map { stringResource(UiStrings.preset_with_target, presetDisplayName(it), formatBg(it.targetValue)) },
+            onClick = { onCopyPreset(ttPresets[it]) }
+        )
     }
 }
 

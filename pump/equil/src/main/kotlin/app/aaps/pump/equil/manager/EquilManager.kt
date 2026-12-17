@@ -22,6 +22,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
@@ -851,10 +852,8 @@ class EquilManager(
 
     fun getSerialNumber(): String = equilState?.serialNumber ?: "UNKNOWN"
 
-    fun getResistanceThreshold(): Int {
-        val firstChar = getSerialNumber().substringAfterLast(" - ").firstOrNull()?.uppercaseChar()
-        return if (firstChar in OLD_PUMP_SERIAL_PREFIXES) 500 else 220
-    }
+    /** The piston resistance of a filled reservoir for this pump, or null when AAPS does not support the pump. */
+    fun getResistanceThreshold(): Int? = EquilSupport.resistanceThreshold(equilState?.serialNumber, equilState?.firmwareVersion)
 
     fun setBolusRecord(bolusRecord: EquilBolusRecord?) {
         equilState?.bolusRecord = bolusRecord
@@ -1266,8 +1265,6 @@ class EquilManager(
 
         /** After the end a bolus would have, by the phone clock: its last log entry is written by then. */
         private const val UNCERTAIN_BOLUS_MARGIN_MS = 3_000L
-
-        val OLD_PUMP_SERIAL_PREFIXES = setOf('0', '1', '3', 'A', 'D')
 
         private fun createGson(): Gson {
             val gsonBuilder = GsonBuilder()

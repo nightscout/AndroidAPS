@@ -34,7 +34,6 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -124,14 +123,12 @@ open class VirtualPumpPlugin(
         .description(VirtualStrings.description_pump_virtual)
         .setDefault()
         .showInList { !config.AAPSCLIENT },
-    // The two core-enum keys are claimed here on purpose. Ownership is what decides whether an
-    // import's "keep pump settings" protects a key, and these are this pump's own configuration -
-    // the type it emulates and whether it uploads status - even though they live in StringKey and
-    // BooleanKey rather than in a driver enum. Without them an import replaced the virtual pump's
-    // settings in the very mode that promises not to. `registerPreferences` takes a Set, so naming a
-    // key the core list already seeds costs nothing.
-    ownPreferences = VirtualBooleanNonPreferenceKey.entries +
-        listOf(StringKey.VirtualPumpType, BooleanKey.VirtualPumpStatusUpload),
+    // The core-enum key is claimed here on purpose. Ownership is what decides whether an import's
+    // "keep pump settings" protects a key, and the pump type to emulate is this pump's own
+    // configuration, even though it lives in StringKey rather than in a driver enum. Without it an
+    // import replaced the virtual pump's settings in the very mode that promises not to.
+    // `registerPreferences` takes a Set, so naming a key the core list already seeds costs nothing.
+    ownPreferences = VirtualBooleanNonPreferenceKey.entries + StringKey.VirtualPumpType,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, VirtualPump {
 
@@ -439,8 +436,7 @@ open class VirtualPumpPlugin(
                     .filter { it !in PumpType.RECORD_TAGS }
                     .sortedBy { it.description }
                     .associate { it.description to TextRef.Literal(it.description) }
-            ),
-            BooleanKey.VirtualPumpStatusUpload
+            )
         ),
         icon = pluginDescription.icon
     )

@@ -48,7 +48,6 @@ fun OverviewScreenSplit(
     profileProgress: Float,
     sceneRunning: Boolean = false,
     tempTargetText: String,
-    tempTargetShortText: String = "",
     tempTargetState: TempTargetChipState,
     tempTargetProgress: Float,
     tempTargetReason: TT.Reason?,
@@ -84,10 +83,10 @@ fun OverviewScreenSplit(
     /** Progress of the IOB / graph calculation, 100 when done. Shown as a thin ring inside the BG ring. */
     calcProgress: Int = 100,
     /**
-     * Opens the menu while the top bar is hidden: then the menu button is left of the profile pill. Null
+     * The menu and the settings buttons while the top bar is hidden: left and right of the profile pill. Null
      * while the bar shows.
      */
-    onCompactMenuClick: (() -> Unit)? = null,
+    compactTopBar: CompactTopBar? = null,
     modifier: Modifier = Modifier
 ) {
     val config = LocalConfig.current
@@ -131,7 +130,7 @@ fun OverviewScreenSplit(
                 // The same rule as in portrait, for the width of this column: the chips beside BG where they fit,
                 // and with a large font BG above the values. This column scrolls with BG in it, so it goes back
                 // to the top on return.
-                val layout = headerLayout(maxWidth - 4.dp)
+                val layout = headerLayout(maxWidth - 4.dp, insulinNow, tempTargetText, sensitivityUiState)
                 val scrollState = rememberScrollState()
                 ScrollToTopOnStart(scrollState, enabled = true)
                 Column(
@@ -157,7 +156,6 @@ fun OverviewScreenSplit(
                         profileProgress = profileProgress,
                         sceneRunning = sceneRunning,
                         tempTargetText = tempTargetText,
-                        tempTargetShortText = tempTargetShortText,
                         tempTargetState = tempTargetState,
                         tempTargetProgress = tempTargetProgress,
                         tempTargetReason = tempTargetReason,
@@ -173,7 +171,7 @@ fun OverviewScreenSplit(
                         updateProgress = updateProgressOf(calcProgress),
                         modifier = Modifier.fillMaxWidth(),
                         horizontalPadding = 4.dp,
-                        onMenuClick = onCompactMenuClick,
+                        compactTopBar = compactTopBar,
                         bg = {
                             BgInfoSection(
                                 bgInfo = bgInfoState.bgInfo,
