@@ -2,6 +2,7 @@ package app.aaps.ui.compose.overview.statusLights
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +33,19 @@ import app.aaps.core.ui.compose.statusLevelToColor
 import app.aaps.core.ui.compose.statusLevelToDescription
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
+import app.aaps.ui.UiStrings
 
 /**
  * Status rows content — sensor/insulin/cannula/battery with optional action buttons.
  * Does not include a card wrapper — caller provides the container.
  *
+ * [warmUpStatus] and [secondSensorStatus] are shown right below the sensor. They are null for every
+ * CGM source that does not report them, and then the section is unchanged.
+ * [onPromoteSecondSensorClick] is null until the second sensor is ready, so the Switch button is
+ * missing rather than shown and refused.
+ *
  * @see StatusSectionContentPreview
+ * @see StatusSectionContentCgmRowsPreview
  */
 @Composable
 internal fun StatusSectionContent(
@@ -45,14 +53,18 @@ internal fun StatusSectionContent(
     insulinStatus: StatusItem?,
     cannulaStatus: StatusItem?,
     batteryStatus: StatusItem?,
+    warmUpStatus: StatusItem? = null,
+    secondSensorStatus: StatusItem? = null,
     onSensorInsertClick: (() -> Unit)? = null,
     onFillClick: (() -> Unit)? = null,
     onInsulinChangeClick: (() -> Unit)? = null,
-    onBatteryChangeClick: (() -> Unit)? = null
+    onBatteryChangeClick: (() -> Unit)? = null,
+    onPromoteSecondSensorClick: (() -> Unit)? = null
 ) {
     val addLabel = stringResource(CoreUiStrings.add)
     val cannulaChangeLabel = stringResource(CoreUiStrings.btn_status_cannula_change)
     val insulinFillLabel = stringResource(CoreUiStrings.btn_status_insulin_fill)
+    val switchLabel = stringResource(UiStrings.overview_second_sensor_switch)
 
     cannulaStatus?.let {
         StatusRow(item = it, actionLabel = cannulaChangeLabel, onActionClick = onFillClick)
@@ -69,7 +81,22 @@ internal fun StatusSectionContent(
     sensorStatus?.let {
         StatusRow(item = it, actionLabel = addLabel, onActionClick = onSensorInsertClick)
     }
-    if (sensorStatus != null && batteryStatus != null) {
+    // True once any row is shown, so each CGM row knows if it needs a divider above it.
+    var anythingAbove = cannulaStatus != null || insulinStatus != null || sensorStatus != null
+    warmUpStatus?.let {
+        if (anythingAbove) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        StatusRow(item = it)
+        anythingAbove = true
+    }
+    secondSensorStatus?.let {
+        if (anythingAbove) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        StatusRow(item = it, valuesUnderName = true, actionLabel = switchLabel, onActionClick = onPromoteSecondSensorClick)
+    }
+    if ((sensorStatus != null || warmUpStatus != null || secondSensorStatus != null) && batteryStatus != null) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
     batteryStatus?.let {
@@ -77,9 +104,14 @@ internal fun StatusSectionContent(
     }
 }
 
+/**
+ * [valuesUnderName] puts the values on a line of their own. It is for a row whose values are words and not short
+ * numbers: next to the name and the button they leave no width for the name.
+ */
 @Composable
 private fun StatusRow(
     item: StatusItem,
+    valuesUnderName: Boolean = false,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null
 ) {
@@ -137,33 +169,16 @@ private fun StatusRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Label. One line even where the row is too narrow for it: cut at the end, never broken
-            // inside the word ("Cann / ula").
-            Text(
-                text = item.label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-
-            // Age with vertical progress
-            StatusValueWithProgress(
-                value = item.age,
-                valueColor = ageColor,
-                progress = item.agePercent,
-                progressColor = ageColor
-            )
-
-            // Level with vertical progress (if available and allowed in expanded view)
-            if (item.level != null && showLevel) {
-                StatusValueWithProgress(
-                    value = item.level,
-                    valueColor = levelColor,
-                    progress = item.levelPercent,
-                    progressColor = levelColor
-                )
+            if (valuesUnderName) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StatusName(item.label)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        StatusValues(item, showLevel, ageColor, levelColor)
+                    }
+                }
+            } else {
+                StatusName(item.label, Modifier.weight(1f))
+                StatusValues(item, showLevel, ageColor, levelColor)
             }
         }
 
@@ -187,6 +202,38 @@ private fun StatusRow(
                 Text(text = actionLabel, style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+/** One line even where the row is too narrow for it: cut at the end, never broken inside the word ("Cann / ula"). */
+@Composable
+private fun StatusName(label: String, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+/** The age, and the level if there is one and the open card shows it, each with its progress bar. */
+@Composable
+private fun StatusValues(item: StatusItem, showLevel: Boolean, ageColor: Color, levelColor: Color) {
+    StatusValueWithProgress(
+        value = item.age,
+        valueColor = ageColor,
+        progress = item.agePercent,
+        progressColor = ageColor
+    )
+    if (item.level != null && showLevel) {
+        StatusValueWithProgress(
+            value = item.level,
+            valueColor = levelColor,
+            progress = item.levelPercent,
+            progressColor = levelColor
+        )
     }
 }
 

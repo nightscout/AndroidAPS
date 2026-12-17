@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
  *
  * @param modifier Modifier to be applied to the card
  * @param selected Whether the card is in selected state (uses secondaryContainer color)
+ * @param enabled False greys out a clickable card and switches its button off
  * @param onClick Makes the whole card one button; null for a card that is not clickable
  * @param content The content of the card
  *
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 fun AapsCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -42,6 +44,6 @@ fun AapsCard(
             MaterialTheme.colorScheme.surfaceContainerHigh
         }
     )
-    if (onClick != null) ElevatedCard(onClick = onClick, modifier = cardModifier, colors = colors, content = content)
+    if (onClick != null) ElevatedCard(onClick = onClick, modifier = cardModifier, enabled = enabled, colors = colors, content = content)
     else ElevatedCard(modifier = cardModifier, colors = colors, content = content)
 }

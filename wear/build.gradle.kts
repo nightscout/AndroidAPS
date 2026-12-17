@@ -213,6 +213,10 @@ dependencies {
     implementation(project(":core:interfaces"))
     implementation(project(":core:keys"))
     implementation(project(":core:data"))
+    // Direct-to-watch: the watch reads the Dexcom ONE+ / G7 itself, in the sensor's watch slot. Used only
+    // through app.aaps.wear.watchdirect.WatchSensorLink.
+    implementation(project(":plugins:source:dexcomg7:driver"))
+    implementation(project(":plugins:source:dexcomg7:libkeks"))
 
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)

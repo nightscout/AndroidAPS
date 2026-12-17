@@ -1,7 +1,9 @@
 package app.aaps.core.ui.compose.pump
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.AnnotatedString
@@ -41,6 +43,20 @@ class PumpOverviewScreenTest {
         }
 
         compose.onNodeWithText("Pump connected now").assertIsDisplayed()
+    }
+
+    @Test
+    fun aBannerCanHaveAProgressBarAndASecondLine() {
+        val state = PumpOverviewUiState(
+            statusBanner = StatusBanner(text = "Warming up", detail = "No glucose yet", progress = 0.6f)
+        )
+        compose.setContent {
+            MaterialTheme { PumpOverviewScreen(state = state) }
+        }
+
+        compose.onNodeWithText("Warming up").assertIsDisplayed()
+        compose.onNodeWithText("No glucose yet").assertIsDisplayed()
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.6f, 0f..1f))).assertIsDisplayed()
     }
 
     @Test
