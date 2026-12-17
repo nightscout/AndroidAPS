@@ -6,6 +6,7 @@ import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileStore
@@ -21,15 +22,19 @@ import app.aaps.pump.medtrum.MedtrumPump
 import app.aaps.pump.medtrum.R
 import app.aaps.pump.medtrum.ble.MedtrumBleTransport
 import app.aaps.pump.medtrum.code.ConnectionState
+import app.aaps.pump.medtrum.code.PatchStep
 import app.aaps.pump.medtrum.comm.enums.MedtrumPumpState
+import app.aaps.pump.medtrum.services.MedtrumService
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -40,6 +45,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.timeout
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
@@ -50,7 +56,8 @@ import org.mockito.kotlin.whenever
  * The VM owns its OWN CoroutineScope (Dispatchers.Default + SupervisorJob). Its init{} launches two
  * collectors on `medtrumPump.connectionStateFlow` / `pumpStateFlow`; both must be stubbed or the
  * collector coroutine NPEs on a null flow. Those collectors are no-ops while `patchStep` is null
- * (which it is at construction and throughout these tests), so they never race the assertions below.
+ * (which it is at construction and throughout the setter tests), so they never race those assertions.
+ * The link tests set a step first and use [linkGoes] to wait for the collector.
  * StandardTestDispatcher is installed as Main so any viewModelScope work stays deferred.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -70,7 +77,15 @@ internal class MedtrumPatchViewModelTest {
     private val medtrumPlugin: MedtrumPlugin = mock()
     private val medtrumPump: MedtrumPump = mock()
     private val bleTransport: MedtrumBleTransport = mock()
+    private val service: MedtrumService = mock()
     private val mainDispatcher = StandardTestDispatcher()
+
+    // The link to the patch as the wizard sees it. CONNECTING does nothing in the wizard, so the first
+    // value of the collector does nothing, whenever the collector starts.
+    private val connectionState = MutableStateFlow(ConnectionState.CONNECTING)
+
+    // How many times the wizard has taken each link state, for [linkGoes].
+    private val handled = mutableMapOf<ConnectionState, Int>()
 
     private lateinit var sut: MedtrumPatchViewModel
 
@@ -80,14 +95,96 @@ internal class MedtrumPatchViewModelTest {
         Dispatchers.setMain(mainDispatcher)
 
         // init{} launches two collectors that read these non-null StateFlow getters.
-        whenever(medtrumPump.connectionStateFlow).thenReturn(MutableStateFlow(ConnectionState.DISCONNECTED))
+        whenever(medtrumPump.connectionStateFlow).thenReturn(connectionState)
         whenever(medtrumPump.pumpStateFlow).thenReturn(MutableStateFlow(MedtrumPumpState.NONE))
+        whenever(medtrumPlugin.getService()).thenReturn(service)
         whenever(rh.gs(any<TextRef>())).thenReturn("text")
 
         sut = MedtrumPatchViewModel(
             aapsLogger, medtrumPlugin, commandQueue, medtrumPump, insulinManager,
             profileFunction, profileRepository, preferences, persistenceLayer, bleTransport, rh, rxBus
         )
+    }
+
+    /** The collector starts on Dispatchers.Default and takes CONNECTING first. Wait for it, so that the counts of [linkGoes] are exact. */
+    private fun wizardWatchesTheLink() {
+        verify(aapsLogger, timeout(2000)).debug(LTag.PUMP, "MedtrumPatchViewModel connectionStateFlow: CONNECTING")
+        handled[ConnectionState.CONNECTING] = 1
+    }
+
+    /**
+     * Sets the link state and waits until the wizard takes it. The collector logs each state first, and it takes the
+     * next state only after it has handled this one. So when this returns, the state before is fully handled.
+     */
+    private fun linkGoes(state: ConnectionState) {
+        val count = (handled[state] ?: 0) + 1
+        handled[state] = count
+        connectionState.value = state
+        verify(aapsLogger, timeout(2000).times(count)).debug(LTag.PUMP, "MedtrumPatchViewModel connectionStateFlow: $state")
+    }
+
+    // #5776: on a phone that lost each link to the patch after 12 s, the connect step showed an error after 3 drops,
+    // although every reconnect worked.
+    @Test
+    fun aLinkThatWorkedAndDroppedLater_isConnectedAgain() {
+        wizardWatchesTheLink()
+        sut.forceMoveStep(PatchStep.PREPARE_PATCH_CONNECT)
+
+        repeat(5) { drop ->
+            linkGoes(ConnectionState.CONNECTED)
+            linkGoes(ConnectionState.DISCONNECTED)
+            verify(service, timeout(2000).times(drop + 1)).connect("Try reconnect from viewModel")
+        }
+
+        assertThat(sut.setupStep.value).isNotEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+    }
+
+    // A wrong session token never gets the link through the handshake (CONNECTED), so the limit of 3 tries stays.
+    @Test
+    fun aLinkThatNeverGetsThrough_endsInAnErrorAfterThreeTries() = runBlocking<Unit> {
+        wizardWatchesTheLink()
+        sut.forceMoveStep(PatchStep.PREPARE_PATCH_CONNECT)
+
+        repeat(3) {
+            linkGoes(ConnectionState.DISCONNECTED)
+            linkGoes(ConnectionState.CONNECTING)
+        }
+        linkGoes(ConnectionState.DISCONNECTED)
+
+        withTimeout(2000) { sut.setupStep.first { it == MedtrumPatchViewModel.SetupStep.ERROR } }
+        verify(service, times(3)).connect("Try reconnect from viewModel")
+    }
+
+    // #5776: the patch reported "primed" while a dropped link was set up again. The move was refused, and the prime
+    // screen stayed until the user closed the wizard.
+    @Test
+    fun primedWhileTheLinkIsSetUpAgain_movesOnWhenTheLinkIsReady() = runBlocking<Unit> {
+        wizardWatchesTheLink()
+        sut.forceMoveStep(PatchStep.PRIMING)
+        sut.updateSetupStep(MedtrumPatchViewModel.SetupStep.PRIMED)
+        whenever(service.isConnected).thenReturn(false)
+        // What the prime screen does when it sees "primed".
+        sut.moveStep(PatchStep.PRIME_COMPLETE)
+        assertThat(sut.patchStep.value).isEqualTo(PatchStep.PRIMING)
+
+        whenever(service.isConnected).thenReturn(true)
+        linkGoes(ConnectionState.CONNECTED)
+
+        withTimeout(2000) { sut.patchStep.first { it == PatchStep.PRIME_COMPLETE } }
+    }
+
+    @Test
+    fun aLinkThatComesBackWhilePriming_staysOnPriming() {
+        wizardWatchesTheLink()
+        sut.forceMoveStep(PatchStep.PRIMING)
+        sut.updateSetupStep(MedtrumPatchViewModel.SetupStep.PRIMING)
+        whenever(service.isConnected).thenReturn(true)
+
+        linkGoes(ConnectionState.CONNECTED)
+        // Taking the next state means that CONNECTED is fully handled.
+        linkGoes(ConnectionState.DISCONNECTED)
+
+        assertThat(sut.patchStep.value).isEqualTo(PatchStep.PRIMING)
     }
 
     /** The message of the one dialog the wizard sent. */

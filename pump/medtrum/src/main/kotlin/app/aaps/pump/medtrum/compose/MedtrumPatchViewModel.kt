@@ -178,6 +178,15 @@ class MedtrumPatchViewModel(
                     when (state) {
                         ConnectionState.CONNECTED                                 -> {
                             medtrumPump.lastConnection = System.currentTimeMillis()
+                            // The service sets CONNECTED only after the handshake. The retry limit below is for a
+                            // connect that fails, for example with a wrong session token. A link that worked and
+                            // dropped later starts a new count, or the wizard shows an error while the patch is
+                            // fine (#5776).
+                            connectRetryCounter = 0
+                            // The patch can report "primed" while a dropped link is set up again. moveStep then
+                            // refuses the move, and the prime screen does not ask again. Move now.
+                            if (_patchStep.value == PatchStep.PRIMING && _setupStep.value == SetupStep.PRIMED)
+                                moveStep(PatchStep.PRIME_COMPLETE)
                         }
 
                         ConnectionState.DISCONNECTED                              -> {
