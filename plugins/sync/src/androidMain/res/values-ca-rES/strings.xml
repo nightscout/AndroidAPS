@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Bloquejat per les opcions de càrrega</string>
     <string name="blocked_by_connectivity">Bloquejat per les opcions de connectivitat</string>
     <string name="no_connectivity">Sense connectivitat</string>
-    <string name="unsupported_ns_version">Versió no compatible de Nightscout</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clients autoritzats</string>
