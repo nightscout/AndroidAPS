@@ -1083,7 +1083,6 @@
     <string name="search_history_remove">Fjern fra nylige søk</string>
     <!--    Food Management -->
     <string name="food_management">Mat</string>
-    <string name="food_deleted">Mat slettet</string>
     <string name="edit_food">Rediger mat</string>
     <string name="add_food">Legg til mat</string>
     <string name="name">Navn</string>
@@ -1091,7 +1090,6 @@
     <string name="subcategory">Underkategori</string>
     <string name="portion">Porsjon</string>
     <string name="unit_label">Enhet</string>
-    <string name="undo">Angre</string>
     <string name="no_data">Ingen data</string>
     <string name="manage_food_desc">Administrer oppføringer i matdatabasen</string>
     <string name="label_carbs_g">Karbo (g)</string>
