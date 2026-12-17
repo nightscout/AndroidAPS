@@ -15,8 +15,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 /**
  * The kinds of the alerts of an Omnipod Dash and an Omnipod 5, as the user sees them in the alert settings
  * (`_docs/ALARMS.md`, section 6). One list for both drivers, because they read the same alert slots ([AlertType]) and
- * the same faults ([AlarmType]). Eros does not use them. The list was agreed on 2026-12-08, see
- * `_docs/OMNIPOD_ACCEPTANCE_STATUS.md`, "Step 1: alert kinds".
+ * the same faults ([AlarmType]). Eros does not use them. The list was agreed on 2026-12-08; its rules are in
+ * `_docs/PUMP_DESIGN.md`, section 4.
  *
  * One kind per title the user sees. Protected when its effect affects dosing ([DosingEffect.affectsDosing]): the user
  * cannot set it to Silent or Off. In the settings it is in the pump's group of its effect ([AlertGroup.of]).

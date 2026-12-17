@@ -211,16 +211,16 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8 and Equil, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
-  G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
-  they move next.
+- **Every driver but Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
+  2026-12-11, after a real Diaconn G8 stayed connected after its unpair and could not be found again. The other drivers
+  are checked against them when they move next.
 - **Every driver but Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal in
   D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
   delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
   a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
   move next.
-- **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
-  own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
+  still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
@@ -310,6 +310,45 @@ Known exceptions in drivers that are in the tree now:
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsSilencedOrDismissed`). When a real
   Dana-i sends an alarm, at once or only at the next connection, is still not known.
 
+- **Omnipod Dash and Omnipod 5, R7, R9 and the Refresh of U2:** a pod has no buttons and keeps no history that AAPS can
+  read. Every bolus starts in AAPS. Each status answer has the pulse count and the pulses left of a bolus, and a dose
+  command whose answer was lost is settled against the next status (D7, D8). The drivers offer no stop of the insulin: a
+  pod is stopped only as a step of a profile write or a time change, and the pod confirmed those on real pods (R6, R8).
+  A pod that is left stopped raises `DELIVERY_SUSPENDED`, and "Resume Delivery" starts it again. "Pod History" shows the
+  commands the driver stored, so there is nothing to read again. The scenarios for a bolus and a stop on the pump are
+  `@Ignore`d with the reason.
+- **Omnipod Dash and Omnipod 5, R15:** the unpair of a pod is its deactivation, which stops it for good, and a pod can be
+  activated only once. After "Discard Pod" AAPS has dropped the keys of the pod. Only a settings import brings it back
+  (D11, seen on real pods of both kinds). `aPumpPairedAgainKeepsWhatItRuns` is `@Ignore`d with the reason.
+- **Omnipod Dash and Omnipod 5, T1 for the pairing:** the messages that pair a pod and start a session carry the keys of
+  the pod, and for Omnipod 5 also data made from the certificates of the phone. They have no test with real bytes. The
+  pairing code is tested against the emulator (`DashEmulatorLinkTest`, `O5EmulatorLinkTest`) and on each real pod that
+  was activated.
+- **Omnipod Dash and Omnipod 5, K1-K3:** not met, and not an exception: the move must be done (decided 2026-12-13). It is
+  work of its own, in parts as for Dana, and the R tests run again on real pods after each part. What is in the way, and
+  what an update must keep, is in the `pump-driver-v2` skill.
+- **Omnipod Dash and Omnipod 5, E2 and E6:** what the emulator does at the places marked `UNVERIFIED` (`PodEmulator`)
+  was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key.
+- **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
+  - Omnipod 5, the last hour of a pod: the two alerts at 79 hours and "Pod Expired" at 80 hours. They were seen on a pod
+    simulator (2026-12-16), and on a real Dash pod.
+  - Omnipod 5, D10: that the bond goes with the pod. No Omnipod 5 pod had a bond. Seen on a real Dash pod (2026-12-13).
+  - A dose command whose answer is lost (D7, D8): it cannot be made on a real pod. The emulator and the unit tests cover
+    it.
+  - The second connect of a deactivation when the first one fails, and the second connect when the service list is empty
+    (#5219).
+- **Omnipod Dash and Omnipod 5, C3:** 82 % of the lines of each driver were covered in a local run with the instrumented
+  results (2026-12-15). To be confirmed on Codecov.
+- **Omnipod Dash and Omnipod 5, left for later on purpose.** The same in `master`, each a change of its own:
+  - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired
+    (`statusChecker`).
+  - With "Use bonding" on, the driver waits 10 s for a bond and Android 30 s. A bond request that is still open can end
+    the link during a later command. Bonding is off unless the user turns it on.
+  - After the deactivation of a pod that had stopped, the loop changes from "suspended by the pump" to running, with no
+    pod.
+  - To check: the result of a command that a pod with a fault refuses with its alarm status.
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
-  Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones.
+  Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones. The code, keys and strings
+  that only Eros used moved from `:pump:omnipod:common` to Eros (`ad10234f2a`); this was not run with an Eros pod, only
+  its unit tests.

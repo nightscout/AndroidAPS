@@ -46,7 +46,7 @@ data class PodAlertState(
 
 /**
  * How the Omnipod Dash and Omnipod 5 drivers tell the user what the pod reports, through [Alerts]
- * (`_docs/PUMP_DESIGN.md`, section 2; the rules are in `_docs/OMNIPOD_ACCEPTANCE_STATUS.md`, "Step 1: alert kinds").
+ * (`_docs/PUMP_DESIGN.md`, section 2; the rules for the pods are in section 4).
  *
  * Every alert is an [AlertLifetime.CONDITION]: the pod holds a fault until it is deactivated and a slot until it is
  * silenced, and reports both in each status ([update]). The driver's own two ([deliveryNotConfirmed],

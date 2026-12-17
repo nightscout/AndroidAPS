@@ -376,6 +376,28 @@ fill their own fields through `MetroMemberInjector`, which Android's `MainApp` p
 dependencies to its packets and needs none. The database file goes in Application Support
 (`applicationSupportPath` in `:core:interfaces`).
 
+### Omnipod Dash and Omnipod 5: what their move meets
+
+Not started. Both drivers have alerts and Bluetooth version 2 since December 2026; their code is Android only.
+
+- **`:pump:omnipod:eros` depends on `:pump:omnipod:common` too**, and on `:pump:rileylink`. It stays Android only and
+  must keep working, and nobody could test it on a pod so far.
+- **In the way:** `java.nio.ByteBuffer` in most pod commands and answers (the largest part), RxJava in the managers
+  (`OmnipodDashManagerImpl`, `SharedBleManager`), JVM crypto (`EnDecrypt`, `KeyExchange`, `Milenage`,
+  `SessionEstablisher`, the `O5...` key classes and `PodCrypto` of the emulator), Room for the history of each driver,
+  Gson for the stored pod state, `java.time`. Only Omnipod 5: the Android Keystore (`AndroidKeystoreAesCipher`) and a
+  WebView (`O5CredentialWebViewScreen`).
+- **The link waits on threads.** The code above the radio calls `BleConnection` and `BleCharacteristicIO` from threads of
+  the driver, and `comm/central` fills them with `runBlocking`. They can become suspend when the code above them does.
+- **An update must keep the pod on the body.** The new code must read the stored pod state of both drivers
+  (`DashStringNonPreferenceKey.PodState`, `O5StringNonPreferenceKey.PodState`) as it is, with both JSON names of the
+  segments of `BasalProgram`. The registration data of Omnipod 5 is never exported, and the pod state is useless without
+  it. The history databases keep their rows. To test it, install the new build over the old one with a running pod.
+- **What pins the behaviour:** `RealDashPodResponseTest` and the Omnipod 5 packet tests (bytes of real pods),
+  `PodStateReloadTest`, `O5PumpPluginTest`, `DashScenarioTest` and `O5ScenarioTest`.
+- A pod runs 80 hours and cannot be paired again, so each new pairing costs a pod.
+- Never send a temp basal while another runs: it stopped a real Omnipod 5 pod for good (fault 0x31, 2026-12-16).
+
 ## Real-pump tests per change
 
 | Change | Run on the real pump |
