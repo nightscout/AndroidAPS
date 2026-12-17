@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Şarj seçenekleri tarafından engellendi</string>
     <string name="blocked_by_connectivity">Bağlantı seçenekleri tarafından engellendi</string>
     <string name="no_connectivity">Bağlantı yok</string>
-    <string name="unsupported_ns_version">Nightscout\'un desteklenmeyen sürümü</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Yetkili istemciler</string>
