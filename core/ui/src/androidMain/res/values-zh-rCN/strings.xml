@@ -1061,7 +1061,6 @@
     <string name="search_history_remove">从最近搜索中移除</string>
     <!--    Food Management -->
     <string name="food_management">食物</string>
-    <string name="food_deleted">食物已删除</string>
     <string name="edit_food">编辑食物</string>
     <string name="add_food">添加食物</string>
     <string name="name">名称</string>
@@ -1069,7 +1068,6 @@
     <string name="subcategory">子类别</string>
     <string name="portion">份量</string>
     <string name="unit_label">单位</string>
-    <string name="undo">撤销</string>
     <string name="no_data">没有数据</string>
     <string name="manage_food_desc">管理食物数据库条目</string>
     <string name="label_carbs_g">碳水 (g)</string>
