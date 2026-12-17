@@ -1070,7 +1070,6 @@
     <string name="search_history_remove">Видалити з нещодавніх пошуків</string>
     <!--    Food Management -->
     <string name="food_management">Їжа</string>
-    <string name="food_deleted">Їжу видалено</string>
     <string name="edit_food">Редагувати їжу</string>
     <string name="add_food">Додати їжу</string>
     <string name="name">Назва</string>
@@ -1078,7 +1077,6 @@
     <string name="subcategory">Підкатегорія</string>
     <string name="portion">Порція</string>
     <string name="unit_label">Одиниця</string>
-    <string name="undo">Скасувати</string>
     <string name="no_data">Немає даних</string>
     <string name="manage_food_desc">Керувати записами бази їжі</string>
     <string name="label_carbs_g">Вуглеводи (г)</string>
