@@ -1096,6 +1096,7 @@
     <string name="label_fat_g">Grassi (g)</string>
     <string name="label_protein_g">Proteine (g)</string>
     <string name="label_energy_kj">Energia (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Il master non ha il cibo %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Impostazioni Log</string>
     <string name="resettodefaults">Ripristina valori predefiniti</string>
