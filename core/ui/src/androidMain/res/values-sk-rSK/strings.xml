@@ -1089,7 +1089,6 @@
     <string name="search_history_remove">Odstrániť z nedávnych vyhľadávaní</string>
     <!--    Food Management -->
     <string name="food_management">Jedlo</string>
-    <string name="food_deleted">Jedlo odstránené</string>
     <string name="edit_food">Upraviť jedlo</string>
     <string name="add_food">Pridať jedlo</string>
     <string name="name">Názov</string>
@@ -1097,7 +1096,6 @@
     <string name="subcategory">Podkategória</string>
     <string name="portion">Porcia</string>
     <string name="unit_label">Jednotka</string>
-    <string name="undo">Krok späť</string>
     <string name="no_data">Žiadne dáta</string>
     <string name="manage_food_desc">Spravovať databázu jedál</string>
     <string name="label_carbs_g">Sacharidy (g)</string>
