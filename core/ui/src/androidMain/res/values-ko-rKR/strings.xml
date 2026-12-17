@@ -1061,7 +1061,6 @@
     <string name="search_history_remove">최근 검색에서 삭제</string>
     <!--    Food Management -->
     <string name="food_management">음식</string>
-    <string name="food_deleted">음식이 삭제되었습니다</string>
     <string name="edit_food">음식 편집</string>
     <string name="add_food">음식 추가</string>
     <string name="name">이름</string>
@@ -1069,7 +1068,6 @@
     <string name="subcategory">하위 분류</string>
     <string name="portion">1회 분량</string>
     <string name="unit_label">단위</string>
-    <string name="undo">실행 취소</string>
     <string name="no_data">데이터 없음</string>
     <string name="manage_food_desc">음식 데이터베이스 항목 관리</string>
     <string name="label_carbs_g">탄수화물 (g)</string>
