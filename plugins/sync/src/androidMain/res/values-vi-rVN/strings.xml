@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Bị chặn bởi tùy chọn sạc pin</string>
     <string name="blocked_by_connectivity">Bị chặn bởi tùy chọn kết nối</string>
     <string name="no_connectivity">Không có kết nối</string>
-    <string name="unsupported_ns_version">Phiên bản Nightscout này không được hỗ trợ</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Thiết bị được ủy quyền</string>
