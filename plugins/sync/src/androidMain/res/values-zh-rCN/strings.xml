@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">被充电选项阻止</string>
     <string name="blocked_by_connectivity">被连接选项阻止</string>
     <string name="no_connectivity">无网络连接</string>
-    <string name="unsupported_ns_version">不支持的 Nightscout 版本</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">已授权的客户端</string>
