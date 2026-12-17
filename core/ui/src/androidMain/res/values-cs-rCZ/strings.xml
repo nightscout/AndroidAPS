@@ -1070,7 +1070,6 @@
     <string name="search_history_remove">Odebrat z nedávných vyhledávání</string>
     <!--    Food Management -->
     <string name="food_management">Potraviny</string>
-    <string name="food_deleted">Potravina odstraněna</string>
     <string name="edit_food">Upravit potravinu</string>
     <string name="add_food">Přidat potravinu</string>
     <string name="name">Název</string>
@@ -1078,7 +1077,6 @@
     <string name="subcategory">Podkategorie</string>
     <string name="portion">Porce</string>
     <string name="unit_label">Jednotka</string>
-    <string name="undo">Vrátit zpět</string>
     <string name="no_data">Žádná data</string>
     <string name="manage_food_desc">Spravovat položky databáze potravin</string>
     <string name="label_carbs_g">Sacharidy (g)</string>
