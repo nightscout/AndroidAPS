@@ -1083,7 +1083,6 @@
     <string name="search_history_remove">Verwijder uit recente zoekopdrachten</string>
     <!--    Food Management -->
     <string name="food_management">Voeding</string>
-    <string name="food_deleted">Voedingsmiddel verwijderd</string>
     <string name="edit_food">Voedingsmiddel bewerken</string>
     <string name="add_food">Voedingsmiddel toevoegen</string>
     <string name="name">Naam</string>
@@ -1091,7 +1090,6 @@
     <string name="subcategory">Subcategorie</string>
     <string name="portion">Portie</string>
     <string name="unit_label">Eenheid</string>
-    <string name="undo">Ongedaan maken</string>
     <string name="no_data">Geen data</string>
     <string name="manage_food_desc">Voedingsmiddelen beheren</string>
     <string name="label_carbs_g">Koolhydraten (g)</string>
