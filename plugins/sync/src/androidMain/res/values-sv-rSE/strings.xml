@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Blockerad av laddningsinställningar</string>
     <string name="blocked_by_connectivity">Blockerad av anslutningsinställningar</string>
     <string name="no_connectivity">Ingen anslutning</string>
-    <string name="unsupported_ns_version">Versionen av Nightscout stöds inte</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Auktoriserade klienter</string>
