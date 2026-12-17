@@ -61,7 +61,7 @@ internal fun ErrorScreenAlertPreview() {
     }
 }
 
-/** A BG alarm: Dismiss, one tap per silence length, and "Pause all BG alarms". */
+/** A BG alarm: Dismiss with the badge of a paired phone, one tap per silence length, and "Pause all BG alarms". */
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 internal fun ErrorScreenBgAlarmPreview() {
@@ -70,6 +70,7 @@ internal fun ErrorScreenBgAlarmPreview() {
             title = "Low",
             status = "3.7 mmol/l",
             onDismiss = {},
+            dismissesEverywhere = true,
             silenceLengths = listOf(15, 30, 60),
             onPauseAll = {},
             pauseAllMinutes = 60,

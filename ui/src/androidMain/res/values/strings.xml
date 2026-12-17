@@ -439,6 +439,7 @@
     <string name="alert_level_alarm_or_warning" comment="The level of an alert kind or group in the alert settings: some of its alerts are alarms (ring until answered), some are warnings (one sound)">Alarm or warning</string>
     <string name="alert_level_warning_or_info" comment="The level of an alert kind or group in the alert settings: some of its alerts are warnings (one sound), some are info (a card only)">Warning or info</string>
     <string name="alert_group_its_alerts" comment="Button in a group of the alert settings: shows or hides the list of the alerts in the group, each with its level. %1$d=how many alerts, for example: 12">Its alerts (%1$d)</string>
+    <string name="alarm_button_every_phone" comment="Read aloud after the word Dismiss on the button of a glucose alarm: the alarm goes away on every paired phone, not only on this one. On the screen it is a small picture of a phone">On every phone</string>
     <string name="alarm_pause_all_bg" comment="Button on the alarm screen of a glucose alarm: pauses every glucose alarm on this phone for a time (cards only, no sound), except urgent low. The same pause as on the BG alarms screen. %1$s=how long, for example: 1 h">Pause all BG alarms for %1$s</string>
     <string name="alert_kind_sound" comment="Label before the sound an alert kind plays on this phone">Sound</string>
     <string name="alert_kind_sound_own" comment="Sound choice of an alert kind: the sound the alert itself asks for, as before">Its own sound</string>

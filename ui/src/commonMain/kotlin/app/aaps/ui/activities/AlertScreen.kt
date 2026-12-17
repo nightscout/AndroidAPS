@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.AlertLifetime
@@ -82,6 +83,7 @@ fun AlertScreen(
                 onClose()
             }
         } else null,
+        dismissesEverywhere = remember(alert) { alerts.dismissesEverywhere(source) },
         actionLabel = alert.action?.let { stringResource(it.label) },
         // The screen stays until the alert ends, so a failure of the action shows here.
         onAction = { alerts.act(source, key) },

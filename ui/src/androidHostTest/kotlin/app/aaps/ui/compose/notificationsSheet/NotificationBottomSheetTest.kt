@@ -1,6 +1,8 @@
 package app.aaps.ui.compose.notificationsSheet
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.interfaces.alerts.AlertAnswers
@@ -51,8 +53,8 @@ class NotificationBottomSheetTest {
         }
     }
 
-    private fun alertCard(onOpen: (() -> Unit)? = { calls += "screen" }) =
-        AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = { calls += "dismissed" }, onOpen = onOpen)
+    private fun alertCard(everyPhone: Boolean = false, onOpen: (() -> Unit)? = { calls += "screen" }) =
+        AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = { calls += "dismissed" }, dismissesEverywhere = { everyPhone }, onOpen = onOpen)
 
     /** To the alert, which tells the other phones. Only removed, the card would be a silence of this phone. */
     @Test
@@ -62,6 +64,22 @@ class NotificationBottomSheetTest {
         compose.onNodeWithText("Dismiss").performClick()
 
         assertThat(calls).containsExactly("dismissed")
+    }
+
+    /** The phone badge of the settings (2026-12-17). */
+    @Test
+    fun `Dismiss has the phone badge when it is for every paired phone`() {
+        show(alertCard(everyPhone = true))
+
+        compose.onNodeWithContentDescription("On every phone").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Dismiss has no badge when it is for this phone only`() {
+        show(alertCard())
+
+        compose.onNodeWithText("Dismiss").assertIsDisplayed()
+        compose.onNodeWithContentDescription("On every phone").assertDoesNotExist()
     }
 
     @Test

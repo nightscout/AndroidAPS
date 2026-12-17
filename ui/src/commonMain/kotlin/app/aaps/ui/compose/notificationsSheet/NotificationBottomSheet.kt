@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,6 +57,7 @@ import app.aaps.core.ui.compose.icons.IcProfile
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.UiStrings
+import app.aaps.ui.activities.EveryPhoneBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -203,7 +205,8 @@ private fun NotificationItem(
                     }
                 }
             } else {
-                ActionButton(text = CoreUiStrings.dismiss, onClick = onDismiss)
+                val everywhere = remember(notification) { notification.alertCard?.dismissesEverywhere?.invoke() ?: false }
+                ActionButton(text = CoreUiStrings.dismiss, everyPhone = everywhere, onClick = onDismiss)
             }
         }
     }
@@ -217,9 +220,11 @@ private fun NotificationItem(
  * Not [enabled] is a button whose step is running (`NotificationAction.enabled`): it cannot be pressed, and a small
  * ring in front of its label shows that work is going on. A pump takes some seconds for a step, and with no sign of
  * it the button was pressed a second time.
+ *
+ * [everyPhone]: it acts on every paired phone, so it has the phone badge.
  */
 @Composable
-private fun RowScope.ActionButton(text: TextRef, enabled: Boolean = true, onClick: () -> Unit) {
+private fun RowScope.ActionButton(text: TextRef, enabled: Boolean = true, everyPhone: Boolean = false, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
@@ -235,6 +240,7 @@ private fun RowScope.ActionButton(text: TextRef, enabled: Boolean = true, onClic
             Spacer(Modifier.width(AapsSpacing.medium))
         }
         Text(text = stringResource(text), textAlign = TextAlign.Center)
+        EveryPhoneBadge(everyPhone)
     }
 }
 
