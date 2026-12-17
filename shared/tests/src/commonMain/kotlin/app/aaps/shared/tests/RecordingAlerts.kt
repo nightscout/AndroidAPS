@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * An [Alerts] for a driver's tests: it keeps what was raised and resolved, as the core would, and does nothing else.
- * An answer ([silence]) ends an [AlertLifetime.EVENT], as in the core.
+ * An answer ([silence] or [dismiss]) ends an [AlertLifetime.EVENT], as in the core.
  */
 class RecordingAlerts : Alerts {
 
@@ -30,8 +30,6 @@ class RecordingAlerts : Alerts {
     override val sounds: StateFlow<Map<String, AlertSound>> = MutableStateFlow(emptyMap())
     override fun setSound(setting: AlertSetting, sound: AlertSound?) {}
     override fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean): Boolean = true
-    override fun silenceEverywhere(source: String, key: String, minutes: Int) {}
-    override fun canSilenceEverywhere(alert: Alert): Boolean = false
     override fun applySharedSilence(silence: SharedSilence) {}
     override fun silencedUntil(source: String, key: String): Long = 0L
 
@@ -56,7 +54,11 @@ class RecordingAlerts : Alerts {
         _active.value.filter { it.source == source }.forEach { resolve(source, it.key) }
     }
 
-    override fun silence(source: String, key: String, minutes: Int?) {
+    override fun silence(source: String, key: String, minutes: Int?) = answer(source, key)
+    override fun dismiss(source: String, key: String) = answer(source, key)
+    override fun silenceAll() = _active.value.forEach { answer(it.source, it.key) }
+
+    private fun answer(source: String, key: String) {
         _active.value = _active.value.filterNot { it.source == source && it.key == key && it.lifetime == AlertLifetime.EVENT }
     }
 
