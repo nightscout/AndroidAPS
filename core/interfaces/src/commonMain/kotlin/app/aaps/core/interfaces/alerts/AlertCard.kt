@@ -5,6 +5,9 @@ package app.aaps.core.interfaces.alerts
  * it. Made by the alert core only; a card without it is answered by taking the card away.
  */
 class AlertCard(
+    /** [Alert.source] and [Alert.key]: the watch sends them back with its answer, so it answers the alarm that it shows. */
+    val source: String,
+    val key: String,
     /** The buttons of its alarm on the watch. */
     val answers: AlertAnswers,
     /** Dismiss in the list: [Alerts.dismiss]. */

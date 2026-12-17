@@ -345,6 +345,21 @@ class UiInteractionImplTest : TestBase() {
         verify(notificationManager, never()).muteAllAlarms()
     }
 
+    /** The "time to eat" alarm is not on the watch. It sounds on the phone, and the watch still shows the occlusion. */
+    @Test
+    fun `an answer that names its alarm is for that one, whatever sounds now`() {
+        occlusionRings()
+
+        sut.dismissAlarm("Dismissed from wear", source = "bg", key = "glucose")
+        sut.muteAlarm(15, "Silence 15 min", source = "bg", key = "glucose")
+        sut.muteAlarm(null, "Swiped on wear", source = "bg", key = "glucose")
+
+        assertThat(alerts.dismissed).containsExactly("bg" to "glucose")
+        assertThat(alerts.silenced).containsExactly(Triple("bg", "glucose", 15), Triple("bg", "glucose", null))
+        assertThat(alerts.silencedAll).isEqualTo(0)
+        verify(notificationManager, never()).muteAllAlarms()
+    }
+
     /**
      * A driver that still posts its own sounding card, until pump alerts reach it, leaves nothing to snooze. The
      * user gets quiet either way; what they do not get is the alarm coming back, and the log says so.

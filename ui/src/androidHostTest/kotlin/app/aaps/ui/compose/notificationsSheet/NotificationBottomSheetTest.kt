@@ -52,7 +52,7 @@ class NotificationBottomSheetTest {
     }
 
     private fun alertCard(onOpen: (() -> Unit)? = { calls += "screen" }) =
-        AlertCard(AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = { calls += "dismissed" }, onOpen = onOpen)
+        AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = { calls += "dismissed" }, onOpen = onOpen)
 
     /** To the alert, which tells the other phones. Only removed, the card would be a silence of this phone. */
     @Test

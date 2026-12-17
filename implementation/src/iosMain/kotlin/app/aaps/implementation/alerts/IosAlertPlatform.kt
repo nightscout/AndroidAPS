@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.notifications.IosNotificationDelegate
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.implementation.lifecycle.IosBackgroundTime
 import app.aaps.implementation.lifecycle.observeAppForeground
 import app.aaps.implementation.ui.UiInteractionImpl
 import dev.zacsweers.metro.AppScope
@@ -282,7 +283,14 @@ class IosAlertPlatform(
             if (minutes == null && actionId != ACTION_DISMISS) return@register false
             val alert = alertOf(notificationId) ?: return@register false
             aapsLogger.debug(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} ${minutes?.let { "silenced for $it min" } ?: "dismissed"} on its notification")
-            if (minutes != null) alerts().silence(alert.source, alert.key, minutes) else alerts().dismiss(alert.source, alert.key)
+            if (minutes != null) alerts().silence(alert.source, alert.key, minutes)
+            else {
+                // Dismiss is for every phone and is sent in the background. iOS woke the app only for this tap, and could
+                // freeze it before the message is out. Held for its whole time: the master sends its answer in a document that
+                // is written later, so there is no one moment when it is done
+                IosBackgroundTime.hold("alert dismiss", DISMISS_SEND_MS)
+                alerts().dismiss(alert.source, alert.key)
+            }
             true
         }
     }
@@ -320,6 +328,9 @@ class IosAlertPlatform(
 
         internal const val SILENCE_PREFIX = "aaps-alert-silence-"
         private const val ACTION_DISMISS = "aaps-alert-dismiss"
+
+        /** Time for a Dismiss to reach the other phones; iOS gives about 30 s at most. */
+        private const val DISMISS_SEND_MS = 20_000L
 
         /**
          * The buttons a WARNING can have, by category: of a fault that lasts, of a BG alarm, and of an event with and without a

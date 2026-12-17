@@ -216,15 +216,15 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.DismissAlert(1, everywhere = true).let {
+        EventData.DismissAlert(1, everywhere = true, source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.MuteAlert(1, 5).let {
+        EventData.MuteAlert(1, 5, source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = true, silenceMinutes = listOf(15, 30)).let {
+        EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = true, silenceMinutes = listOf(15, 30), source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
@@ -309,10 +309,11 @@ class EventDataTest {
     fun alarmMessagesOfAnOlderPeerDecodeWithoutTheAnswers() {
         val name = "app.aaps.core.interfaces.rx.weardata.EventData"
         // An older watch: its Silence and its swipe are for this phone only
-        assertThat(EventData.deserialize("""{"type":"$name.DismissAlert","timeStamp":1}""")).isEqualTo(EventData.DismissAlert(1, everywhere = false))
+        assertThat(EventData.deserialize("""{"type":"$name.DismissAlert","timeStamp":1}""")).isEqualTo(EventData.DismissAlert(1, everywhere = false, source = null, key = null))
+        assertThat(EventData.deserialize("""{"type":"$name.MuteAlert","timeStamp":1,"minutes":5}""")).isEqualTo(EventData.MuteAlert(1, 5, source = null, key = null))
         // An older phone: no Dismiss and no lengths
         assertThat(EventData.deserialize("""{"type":"$name.AlarmRinging","timeStamp":1,"title":"AAPS","status":"Low","canMute":true}"""))
-            .isEqualTo(EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = false, silenceMinutes = emptyList()))
+            .isEqualTo(EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = false, silenceMinutes = emptyList(), source = null, key = null))
     }
 
     @Test

@@ -4,6 +4,7 @@ import app.aaps.core.data.json.OrgJsonCompat.optJsonObjectCompat
 import app.aaps.core.data.json.OrgJsonCompat.optStringCompat
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.CoreAlert
@@ -584,9 +585,14 @@ class ClientControlReceiver(
      */
     private suspend fun onVerifiedAlertSilence(entry: AuthorizedClient, envelope: SignedEnvelope, message: ClientControlMessage.AlertSilence, now: Long): AckOutcome {
         authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
-        val silence = SharedSilence(source = message.source, key = message.key, raisedAt = message.raisedAt, until = message.until, sentAt = message.sentAt)
-        if (silence.source != BgAlert.SOURCE || !silence.accepts(now)) {
-            aapsLogger.warn(LTag.NSCLIENT, "ClientControl: alert silence from ${entry.name} refused: $silence")
+        val silence = runCatching {
+            SharedSilence(
+                source = message.source, key = message.key, until = message.until, sentAt = message.sentAt,
+                stage = message.stage?.let { json.decodeFromJsonElement(AlertStage.serializer(), it) }
+            )
+        }.getOrNull()
+        if (silence == null || silence.source != BgAlert.SOURCE || !silence.accepts(now)) {
+            aapsLogger.warn(LTag.NSCLIENT, "ClientControl: alert silence from ${entry.name} refused: $message")
             return AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name)
         }
         val list = SharedSilence.merge(SharedSilence.parse(preferences.get(StringNonKey.AlertSharedSilences)), silence, now)

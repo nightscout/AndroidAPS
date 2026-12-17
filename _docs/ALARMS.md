@@ -477,9 +477,24 @@ rings because of it (decided 2026-11-21: acceptable).
 - **Urgent low is always there while AAPS reads the sensor itself**, and never with another BG source (decision 20). It
   is protected: it cannot be set to Silent or Off, and it is not paused. When it rings, the user silences it as any
   alert, for a short time. It is CRITICAL and all day; the user sets only its threshold.
-- **One active level alert per direction.** The most severe matching rule wins: the lowest low, the highest high. A
-  less severe rule stays quiet while the stronger one is silenced; a stronger one replaces it at once. Low and urgent
-  low never ring together.
+- **One BG alarm** (decided 2026-12-17, the user: "there should be only one BG alarm"). A fall could ring as low,
+  falling fast and predicted low, each with its own screen and its own answer, for one look at the BG. Now all the rules
+  that match make one alert, `BgAlarmsImpl.KEY_GLUCOSE`:
+  - **Its name** is the most serious condition: urgent low, low, predicted low, falling fast, persistent high, high,
+    rising fast (`BgAlert.seriousness`). An Alarm comes before a Warning: with High as an Alarm and Falling fast as a
+    Warning, the name is High.
+  - **Its text** is the BG now, then the other conditions: "BG 3.6 mmol/l. Also: Falling fast".
+  - **One rule per kind of condition:** the lowest low, the highest high, the fastest rate. Urgent low takes the place
+    of the low.
+  - **One answer is for all of it.** The alarm rings again when the time of the answer is over and it is still there,
+    when it gets worse, or when BG goes to the other side of the range. The time is the shortest of its conditions.
+  - **Worse** is a higher severity, a more serious condition, or a rule further past the range. The alert has these as
+    its stage (`AlertStage`), one part for the low side and one for the high side, and the alert core compares them. So
+    a High over 350 rings after a dismissed Persistent high over 180. A condition that is over is forgotten: when it
+    comes back, it is new.
+  - **The choices of this phone** (Ring, Vibrate, Silent, Off, a pause) stay per kind. A kind that is Off here is not a
+    part of the alarm. A Silent or paused one is in the text, but it does not name the alarm while another one rings.
+  - Missed readings is an alert of its own: it says that there is no BG.
 - **The other kinds:**
   - **Stale data**, a scheduled alert booked again at every reading, with a grace time after the app starts. It
     replaces the missed BG readings alarm of `LocalAlertUtils` and `IosMissedReadingAlarm`, and also the Nightscout
@@ -497,12 +512,14 @@ rings because of it (decided 2026-11-21: acceptable).
     at every reading and every new prediction. (Planned first as an alert booked at the predicted time; not done: a
     new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
   - All three are rule types in the same list as the level rules (`BgRuleType`), each its own alert kind, so each
-    phone chooses Ring, Silent or Off for it.
+    phone chooses Ring, Silent or Off for it. Since 2026-12-17 they are parts of the one BG alarm, not alerts of their
+    own.
 - **Smart silence.** A silenced level alert does not ring again while BG already moves back towards the range, judged
   from AAPS's trend per minute. It is part of the BG rules, not of the alert core (decision 9). Built (2d): when the
   silence of a low, high or persistent high ends within 6 minutes and both the 15-minute rate and the last step move
   back to the range by at least 0.25 mg/dl per minute, the BG alarms make the silence 5 minutes longer than its end;
-  the next reading decides again. Never for urgent low. The core only tells until when an alert is silenced
+  the next reading decides again. Never for urgent low, nor for a high that comes down into a falling fast. The core
+  only tells until when an alert is silenced
   (`Alerts.silencedUntil`).
 - **Pause.** All BG alarms, the lows or the highs, for a time or until switched on again; and a silence set before an
   alert rings (before sport or a meal). A pause never includes urgent low. Pauses show in the "N alerts silent" mark.
@@ -564,6 +581,11 @@ rings because of it (decided 2026-11-21: acceptable).
   phone, Silence for this phone, in every place the alarm can be answered. The way between the phones is the one above.
   What arrives is a Dismiss: the card goes away too, not only the sound. Without the link (not paired, client control
   off, or a role that may not send it) Dismiss is for this phone only, and the button is the same.
+  - The message has the stage of the alarm that was dismissed in place of its time (decision 22). It holds on a phone
+    where the alarm is not worse, and had begun by then: up to 6 minutes later, because the phones may raise it one
+    reading apart. A phone with a worse alarm rings on: the user has not seen that one.
+  - Each phone uses a Dismiss once. The master sends its list again with every status document, and an old Dismiss must
+    not quiet an alarm that got worse and rang since.
 - **Escalation (a later step).** A client can be set to ring only when the master has not answered within N minutes;
   optionally an SMS to a contact. It needs the shared silence.
 
@@ -747,6 +769,10 @@ The order matters: step 3 must not come before step 2.
     6). It takes the place of the "On every phone" checkbox of 2f, of Mute, and of the alarm screen and the notification
     at the same time. Dismiss on a client also stops the master's alarm: the user decided against an exception. If BG is
     still past the limit, the alarm rings again on every phone after its usual time.
+22. **There is one BG alarm** (2026-12-17, section "The rules"), with the name of the most serious condition and one
+    answer. First thought of as "Dismiss of any BG alarm clears all of them"; the user made it simpler. The answer is for
+    what the user saw, so it ends when the alarm gets worse or goes to the other side of the range. The answer of the
+    watch names the alarm the watch shows (`EventData.DismissAlert`): another one may sound on the phone by then.
 
 Open, with a recommendation:
 

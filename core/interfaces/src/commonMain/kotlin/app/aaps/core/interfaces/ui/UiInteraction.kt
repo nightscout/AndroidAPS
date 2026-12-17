@@ -62,17 +62,20 @@ interface UiInteraction {
     fun stopAlarm(reason: String)
 
     /**
-     * Dismiss on the watch: the alarm that the user hears goes away, a BG alarm on every paired phone
+     * Dismiss on the watch: the alarm goes away, a BG alarm on every paired phone
      * ([app.aaps.core.interfaces.alerts.Alerts.dismiss]). Another alarm that rings too goes on.
+     *
+     * [source] and [key] name the alert that the watch shows. Null, from a watch app that does not send them: the alarm that
+     * the user hears.
      */
-    fun dismissAlarm(reason: String) = stopAlarm(reason)
+    fun dismissAlarm(reason: String, source: String? = null, key: String? = null) = stopAlarm(reason)
 
     /**
-     * Silence for [minutes] on the watch: the alarm that the user hears goes quiet on this phone now and rings again after
-     * [minutes], on the phone and on the watch, unless it was answered in between. The wait is stored, so it survives
-     * a restart of AAPS.
+     * Silence for [minutes] on the watch: the alarm goes quiet on this phone now and rings again after [minutes], on the
+     * phone and on the watch, unless it was answered in between. The wait is stored, so it survives a restart of AAPS.
+     * [minutes] null is a swipe there: its usual time. [source] and [key] as in [dismissAlarm].
      */
-    fun muteAlarm(minutes: Int, reason: String) = stopAlarm(reason)
+    fun muteAlarm(minutes: Int?, reason: String, source: String? = null, key: String? = null) = stopAlarm(reason)
 
     /**
      * Ends the alarm of the "time to eat" timer and nothing else. Only the master's timer calls this. Not the user's

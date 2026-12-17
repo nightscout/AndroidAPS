@@ -162,6 +162,9 @@ class AndroidAlertPlatform(
             putExtra(AlarmIntent.EXTRA_STATUS, alert.text?.let { rh.gs(it) } ?: "")
         }
         screensAsked.incrementAndGet()
+        // The core tells what rings at the end of this change, as for [chime]. A refresh that runs before that found no such
+        // alarm, and took back the screen wake just booked for it: the phone stayed dark
+        synchronized(trayLock) { ringsNow(alert) }
         // ProcessLifecycleOwner is read on the main thread only.
         mainHandler.post {
             try {
@@ -312,8 +315,13 @@ class AndroidAlertPlatform(
             val channelId = manager.postChime(code, notification, sound, ringtoneUri, vibrateOnly)
             shown[code] = shownOf(alert, notification, channelId)
             // The core tells what rings at the end of this change. A refresh that runs before that must not take it away
-            ringing = ringing.filterNot { it.source == alert.source && it.key == alert.key } + alert
+            ringsNow(alert)
         }
+    }
+
+    /** Caller holds [trayLock]. [alert] rings, before the core tells so with [ringing]. */
+    private fun ringsNow(alert: Alert) {
+        ringing = ringing.filterNot { it.source == alert.source && it.key == alert.key } + alert
     }
 
     /** As the watch and the iOS notification show it: the title the caller gave, else the alert's own. */

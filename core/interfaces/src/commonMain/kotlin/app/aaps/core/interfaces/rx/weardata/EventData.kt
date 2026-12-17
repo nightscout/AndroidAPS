@@ -633,16 +633,19 @@ sealed class EventData : Event() {
      * Wear -> Mobile: the answer to the watch's notification of the phone's alarm ([AlarmRinging]). [everywhere] is
      * Dismiss: the alarm goes away as with Dismiss on the phone, a BG alarm on every paired phone. Without it, it is a swipe
      * of that notification, or Silence of a watch app older than 4.1: silenced on this phone only.
+     *
+     * [source] and [key] are those of the [AlarmRinging] it answers: another alarm may sound on the phone by now. Null from
+     * an older watch app, and for a card that is not an alert: then the answer is for what sounds.
      */
     @Serializable
-    data class DismissAlert(val timeStamp: Long, val everywhere: Boolean = false) : EventData()
+    data class DismissAlert(val timeStamp: Long, val everywhere: Boolean = false, val source: String? = null, val key: String? = null) : EventData()
 
     /**
      * Wear -> Mobile: "Silence 15 min" on the watch's notification of the phone's alarm. The alarm is silenced on this
-     * phone and rings again after [minutes], on the phone and on the watch.
+     * phone and rings again after [minutes], on the phone and on the watch. [source] and [key] as in [DismissAlert].
      */
     @Serializable
-    data class MuteAlert(val timeStamp: Long, val minutes: Int) : EventData()
+    data class MuteAlert(val timeStamp: Long, val minutes: Int, val source: String? = null, val key: String? = null) : EventData()
 
     /**
      * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification,
@@ -652,6 +655,7 @@ sealed class EventData : Event() {
      *
      * [canMute] is for a watch app older than 4.1, which shows Silence, and Mute 5 min when it is set.
      * [vibrateOnly]: the user chose Vibrate for it on the phone, so the watch vibrates and makes no sound either.
+     * [source] and [key] name the alert, for the answer. Null for a card that is not an alert.
      */
     @Serializable
     data class AlarmRinging(
@@ -661,7 +665,9 @@ sealed class EventData : Event() {
         val canMute: Boolean,
         val vibrateOnly: Boolean = false,
         val dismiss: Boolean = false,
-        val silenceMinutes: List<Int> = emptyList()
+        val silenceMinutes: List<Int> = emptyList(),
+        val source: String? = null,
+        val key: String? = null
     ) : EventData()
 
     /** Mobile -> Wear: the alarm shown on the phone was stopped, on the phone or from the watch, or replaced. */

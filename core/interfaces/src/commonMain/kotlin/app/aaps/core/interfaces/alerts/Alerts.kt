@@ -141,6 +141,22 @@ enum class AlertChoice {
     val rings: Boolean get() = this == RING || this == VIBRATE
 }
 
+/**
+ * What the user chose for alerts of [kind], by the stored [choices] ([Alerts.choices]): its own (an exception, or the choice
+ * of a kind with no group), else its group's, else its default (Ring; Off for missed BG readings). A protected kind always
+ * rings.
+ */
+fun chosenFor(kind: AlertKind, choices: Map<String, AlertChoice>): AlertChoice =
+    if (kind.isProtected) AlertChoice.RING
+    else choices[kind.id] ?: kind.group?.let { choices[it.id] } ?: kind.defaultChoice
+
+/** What this phone does with an alert of [kind] at [now]: [chosenFor], but Silent while the kind is paused ([Alerts.pauses]). */
+fun Alerts.choiceAt(kind: AlertKind, now: Long): AlertChoice {
+    val chosen = chosenFor(kind, choices.value)
+    val paused = !kind.isProtected && (pauses.value[kind.id] ?: 0L) > now
+    return if (chosen.rings && paused) AlertChoice.SILENT else chosen
+}
+
 /** A step the user can start from the alert, for example "clear the alarm on the patch" or "+5 min". */
 class AlertAction(
     val label: TextRef,
@@ -215,6 +231,13 @@ class Alert(
     val silenceMinutes: Int = Alerts.SILENCE_MINUTES,
     /** Rings in Do Not Disturb and silent mode whatever the user's override setting says. Urgent low only. */
     val breakThroughDnd: Boolean = false,
+    /**
+     * How bad it is now, for an alert that gets better and worse under one [key]: the BG alarm. Raised again it is the same
+     * alert, whatever its [raisedAt], until its raiser resolves it. It rings again, also over a silence or a Dismiss, when it
+     * got worse than the user was told ([AlertStage.covers]). Null for every other alert, which rings once per occurrence.
+     * Not saved with a booking.
+     */
+    val stage: AlertStage? = null,
     /**
      * For an [AlertLifetime.EVENT]: run once when the user answers it - Dismiss, or a swipe of its notification or
      * card. Not when its raiser resolves it, and not when its own [action] ends it.
@@ -397,6 +420,13 @@ interface Alerts {
      * @return false when the alert is not active: there is nothing to show
      */
     fun screenOpened(source: String, key: String): Boolean = false
+
+    /**
+     * Called by the alarm screen when it shows the alert and the user did not open it from a notification, so [alarmScreen]
+     * names the alert that is really on the screen: the screen of an older alarm comes back when the user opens AAPS, and
+     * the user may have opened and left the screen of another one meanwhile. Does nothing for an alert that was answered.
+     */
+    fun screenShown(source: String, key: String) = Unit
 
     /**
      * Called by the alarm screen: run the alert's action, as its button on the card does. A call while the action of

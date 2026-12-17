@@ -138,11 +138,15 @@ class UiInteractionImpl(
         notificationManager().muteAllAlarms()
     }
 
-    /** The one alert that the user hears. When that card is not an alert, all there is to do is to take the card away. */
-    override fun dismissAlarm(reason: String) {
-        val alert = alerts.sounding ?: return stopAlarm(reason)
-        aapsLogger.debug(LTag.CORE, "dismissAlarm ${alert.source}/${alert.key}: $reason")
-        alerts.dismiss(alert.source, alert.key)
+    /** The alert that the watch shows, or with none named the one that the user hears. */
+    private fun answered(source: String?, key: String?): Pair<String, String>? =
+        if (source != null && key != null) source to key else alerts.sounding?.let { it.source to it.key }
+
+    /** When the card that sounds is not an alert, all there is to do is to take the card away. */
+    override fun dismissAlarm(reason: String, source: String?, key: String?) {
+        val (alertSource, alertKey) = answered(source, key) ?: return stopAlarm(reason)
+        aapsLogger.debug(LTag.CORE, "dismissAlarm $alertSource/$alertKey: $reason")
+        alerts.dismiss(alertSource, alertKey)
     }
 
     /**
@@ -157,15 +161,14 @@ class UiInteractionImpl(
      * it - there is nothing to silence for a time, so this silences everything instead. The user gets quiet either way;
      * what they do not get is the alarm coming back, and the log says so.
      */
-    override fun muteAlarm(minutes: Int, reason: String) {
-        val alert = alerts.sounding
-        if (alert == null) {
+    override fun muteAlarm(minutes: Int?, reason: String, source: String?, key: String?) {
+        val (alertSource, alertKey) = answered(source, key) ?: run {
             aapsLogger.debug(LTag.CORE, "muteAlarm: nothing ringing is an alert, silencing everything ($reason)")
             stopAlarm(reason)
             return
         }
-        aapsLogger.debug(LTag.CORE, "muteAlarm ${alert.source}/${alert.key} for $minutes min: $reason")
-        alerts.silence(alert.source, alert.key, minutes)
+        aapsLogger.debug(LTag.CORE, "muteAlarm $alertSource/$alertKey for ${minutes ?: "its usual"} min: $reason")
+        alerts.silence(alertSource, alertKey, minutes)
     }
 
     /**

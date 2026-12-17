@@ -363,6 +363,23 @@ class AndroidAlertPlatformTest {
         assertThat(inTray()).isEmpty()
     }
 
+    /** The core tells what rings only at the end of its change. A refresh before that took back the wake just booked, and the phone stayed dark. */
+    @Test
+    fun `a refresh before the core told what rings keeps the screen wake of a background alarm`() {
+        appInFront(false)
+
+        sut.showAlarmScreen(alert(), vibrate = true)
+        ShadowLooper.idleMainLooper()
+        val booked = wakes()
+        assertThat(booked).isGreaterThan(0)
+
+        nowRinging(listOf(alert()))
+        assertThat(wakes()).isEqualTo(booked)
+
+        nowRinging(emptyList())
+        assertThat(wakes()).isEqualTo(0)
+    }
+
     @Test
     fun `the screen of a background alarm is owed while the alarm rings`() {
         appInFront(false)

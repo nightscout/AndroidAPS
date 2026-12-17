@@ -193,7 +193,8 @@ for the callers that are not pumps until those move too.
   required card could not be cleared).
 - **Restart.** The core does not store alerts: the pump and the driver are the truth. It stores only the silences
   (`source`, `key`, `raisedAt`, until when), so an alert raised again after a restart keeps the rest of its window.
-  `raisedAt` is part of it: a new occurrence of the same condition has a new time and rings at once.
+  `raisedAt` is part of it: a new occurrence of the same condition has a new time and rings at once. Only the BG alarm
+  goes by its stage instead (`AlertStage`, `ALARMS.md`, decision 22). A driver never sets one.
 
 **What the driver does:**
 

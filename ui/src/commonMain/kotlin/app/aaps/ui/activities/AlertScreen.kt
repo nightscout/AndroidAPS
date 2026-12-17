@@ -12,9 +12,13 @@ import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.compose.stringResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
+
+/** How long the host may take to show the next alarm on this screen. */
+private const val NEXT_ALARM_MS = 2_000L
 
 /**
  * The alarm screen of one pump alert, for every pump driver and every platform.
@@ -52,8 +56,14 @@ fun AlertScreen(
     val acting by alerts.acting.collectAsState()
 
     LaunchedEffect(source, key) {
-        combine(alerts.active, alerts.alarmScreen) { list, screen -> screen == null || list.none { it.source == source && it.key == key } }.first { it }
-        onClose()
+        combine(alerts.active, alerts.alarmScreen) { list, screen -> screen.takeIf { list.any { it.source == source && it.key == key } } }
+            .collectLatest { screen ->
+                if (screen == source to key) return@collectLatest
+                // Another alarm has the screen. The host shows that one in a moment, which ends this effect. It does not when
+                // it could not open it, as in the background: this screen must not stay up for an alarm that was answered
+                if (screen != null) delay(NEXT_ALARM_MS)
+                onClose()
+            }
     }
 
     // The alert ended; the effect above is closing the host. Drawing a card with no content would only flash.

@@ -133,6 +133,36 @@ class AlertScreenTest {
         assertThat(closed).isEqualTo(1)
     }
 
+    /** The next alarm takes the screen in a moment. When it does not come, the screen must not stay up for an answered alarm. */
+    @Test
+    fun `the screen closes when another alarm has the screen and does not come`() {
+        compose.mainClock.autoAdvance = false
+        show(alert(BgAlert.LOW))
+        compose.mainClock.advanceTimeBy(100)
+
+        alarmScreen.value = "pump" to "occlusion"
+        compose.mainClock.advanceTimeBy(1_000)
+        assertThat(closed).isEqualTo(0)
+
+        compose.mainClock.advanceTimeBy(2_000)
+        assertThat(closed).isEqualTo(1)
+    }
+
+    @Test
+    fun `the screen stays when it is for this alarm again before the time is over`() {
+        compose.mainClock.autoAdvance = false
+        val low = alert(BgAlert.LOW)
+        show(low)
+        compose.mainClock.advanceTimeBy(100)
+
+        alarmScreen.value = "pump" to "occlusion"
+        compose.mainClock.advanceTimeBy(1_000)
+        alarmScreen.value = low.source to KEY
+        compose.mainClock.advanceTimeBy(5_000)
+
+        assertThat(closed).isEqualTo(0)
+    }
+
     @Test
     fun `the screen closes when the alarm is over`() {
         show(alert(BgAlert.LOW))

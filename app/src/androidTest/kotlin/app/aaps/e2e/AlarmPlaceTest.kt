@@ -9,6 +9,10 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import app.aaps.AapsInstrumentedTest
+import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.di.testGraphs
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -34,6 +38,8 @@ class AlarmPlaceTest : AapsInstrumentedTest() {
     @After
     fun endAlarm() {
         alerts.silenceAll()
+        alerts.resolve(BgAlert.SOURCE, KEY)
+        alerts.resolve(BgAlert.SOURCE, OTHER_KEY)
         displayOverOtherApps("allow")
     }
 
@@ -75,6 +81,37 @@ class AlarmPlaceTest : AapsInstrumentedTest() {
         await("the notification went when the alarm screen opened") { notifications().isEmpty() }
     }
 
+    /**
+     * The screen of an alarm that rang in the background comes when AAPS is opened, also when the user opened and left the
+     * screen of another alert meanwhile. The core took that one for the one on the screen, so an answer given in another
+     * place left this screen up.
+     */
+    @Test
+    fun theScreenOfAnOlderAlarmClosesWhenItIsAnsweredInAnotherPlace() {
+        device.wakeUp()
+        openAaps()
+        displayOverOtherApps("ignore")
+        device.pressHome()
+        Thread.sleep(2_000)
+        alerts.raise(lasting(KEY, TITLE, AlertSeverity.CRITICAL))
+        alerts.raise(lasting(OTHER_KEY, "Another alert", AlertSeverity.WARNING))
+        await("the notification of the alarm") { notifications().size == 1 }
+        alerts.screenOpened(BgAlert.SOURCE, OTHER_KEY)
+
+        openAaps()
+        assertThat(device.wait(Until.hasObject(By.textContains(TITLE)), TIMEOUT)).isTrue()
+        await("the core knows which alarm is on the screen") { alerts.alarmScreen.value == BgAlert.SOURCE to KEY }
+
+        // As from the watch or another phone. It lasts, so it is still active
+        alerts.dismiss(BgAlert.SOURCE, KEY)
+        assertThat(device.wait(Until.gone(By.textContains(TITLE)), TIMEOUT)).isTrue()
+        assertThat(alerts.active.value.map { it.key }).contains(KEY)
+    }
+
+    /** A BG alarm, because it lasts and can be dismissed. Not under the key of the real one, which the BG rules end. */
+    private fun lasting(key: String, title: String, severity: AlertSeverity) =
+        Alert(kind = BgAlert.HIGH, key = key, severity = severity, title = TextRef.Literal(title), raisedAt = System.currentTimeMillis())
+
     private fun ring() = instrumentation.runOnMainSync { uiInteraction.runAlarm(key = KEY, status = "one place check", title = TITLE) }
 
     private fun displayOverOtherApps(mode: String) = device.executeShellCommand("appops set ${context.packageName} SYSTEM_ALERT_WINDOW $mode")
@@ -100,6 +137,7 @@ class AlarmPlaceTest : AapsInstrumentedTest() {
     private companion object {
 
         const val KEY = "place-check"
+        const val OTHER_KEY = "place-check-other"
         const val TITLE = "One place alarm"
         const val TIMEOUT = 20_000L
     }

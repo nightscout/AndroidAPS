@@ -403,11 +403,16 @@ class DataHandlerMobile(
         }
         onEventSync<EventData.SnoozeAlert> { uiInteraction.stopAlarm("Muted from wear") }
         // Not gated by the wear control switch, like the mute above: they only answer an alarm
-        // Dismiss there is Dismiss here. A swipe, and Silence of a watch app older than 4.1, is quiet on this phone only
+        // Dismiss there is Dismiss here. A swipe, and Silence of a watch app older than 4.1, is quiet on this phone only. The
+        // watch names the alarm it shows; one that shows a card that is no alert, and an older watch app, cannot
         onEventSync<EventData.DismissAlert> {
-            if (it.everywhere) uiInteraction.dismissAlarm("Dismissed from wear") else uiInteraction.stopAlarm("Silenced from wear")
+            when {
+                it.everywhere                        -> uiInteraction.dismissAlarm("Dismissed from wear", it.source, it.key)
+                it.source != null && it.key != null -> uiInteraction.muteAlarm(null, "Swiped on wear", it.source, it.key)
+                else                                 -> uiInteraction.stopAlarm("Silenced from wear")
+            }
         }
-        onEventSync<EventData.MuteAlert> { uiInteraction.muteAlarm(it.minutes, "Silenced from wear for ${it.minutes} min") }
+        onEventSync<EventData.MuteAlert> { uiInteraction.muteAlarm(it.minutes, "Silenced from wear for ${it.minutes} min", it.source, it.key) }
         // Not gated by the wear control switch, like the mute above: it only ends or moves a reminder
         onEvent<EventData.ActionEatReminder> { handleEatReminder(it) }
         onEventSync<EventData.WearException> { fabricPrivacy.logWearException(it) }

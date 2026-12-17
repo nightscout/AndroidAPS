@@ -62,21 +62,31 @@ class PhoneAlarmWatch(
 
     /** A repeat: posted again so the watch vibrates again, as long as the phone has not reported a stop. */
     fun repeat() {
-        val alarm = EventData.deserialize(sp.getString(R.string.key_phone_alarm, "")) as? EventData.AlarmRinging ?: return
+        val alarm = shown() ?: return
         post(alarm)
         scheduleRepeat()
     }
 
-    /** Dismiss: the alarm goes away on the phone, a BG alarm on every paired phone. */
+    /** The alarm shown now, also when the process was gone since it came. */
+    private fun shown(): EventData.AlarmRinging? = EventData.deserialize(sp.getString(R.string.key_phone_alarm, "")) as? EventData.AlarmRinging
+
+    /** Dismiss: the alarm goes away on the phone, a BG alarm on every paired phone. The answer names the alarm shown here. */
     fun dismiss() {
-        rxBus.send(EventWearToMobile(EventData.DismissAlert(System.currentTimeMillis(), everywhere = true)))
+        val alarm = shown()
+        rxBus.send(EventWearToMobile(EventData.DismissAlert(System.currentTimeMillis(), everywhere = true, source = alarm?.source, key = alarm?.key)))
         clear()
     }
 
     /** Silence: the phone is quiet and rings again after [minutes], here too. Null, as for a swipe: the phone knows the length. */
     fun silence(minutes: Int?) {
         val now = System.currentTimeMillis()
-        rxBus.send(EventWearToMobile(if (minutes == null) EventData.DismissAlert(now) else EventData.MuteAlert(now, minutes)))
+        val alarm = shown()
+        rxBus.send(
+            EventWearToMobile(
+                if (minutes == null) EventData.DismissAlert(now, source = alarm?.source, key = alarm?.key)
+                else EventData.MuteAlert(now, minutes, source = alarm?.source, key = alarm?.key)
+            )
+        )
         clear()
     }
 

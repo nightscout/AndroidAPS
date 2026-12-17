@@ -18,6 +18,8 @@ import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.alerts.SharedSilenceLink
+import app.aaps.core.interfaces.alerts.AlertStage
+import app.aaps.core.interfaces.alerts.chosenFor
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
@@ -110,6 +112,11 @@ class AlertsImpl(
         var silencedUntil: Long = 0L,
         /** Dismissed, here or on another phone: no card while it is silenced. Never for a protected kind. */
         var hidden: Boolean = false,
+        /**
+         * How bad the user knows it to be: the stage of the answer while it is silenced, else the stage now, once it has rung.
+         * It rings again when it gets worse than that. Null while it has not rung, and always without an [Alert.stage].
+         */
+        var told: AlertStage? = null,
         var silenceEnd: Job? = null,
         /** Its action runs. A pump needs some seconds for it, and one more press must not start it a second time. */
         var acting: Boolean = false,
@@ -120,10 +127,22 @@ class AlertsImpl(
         var held: Boolean = false
     )
 
-    private data class Silence(val source: String, val key: String, val raisedAt: Long, val until: Long, val hidden: Boolean)
+    /** [at] is when it was given, 0 in one stored before 2026-12-17. It is used only with a [stage]. */
+    private data class Silence(val source: String, val key: String, val raisedAt: Long, val until: Long, val hidden: Boolean, val at: Long, val stage: AlertStage?)
 
-    /** An alert is raised quiet: it was silenced, or [dismissed], before this raise. */
-    private class Quiet(val until: Long, val dismissed: Boolean)
+    /** An answer that still holds: quiet until [until], for an alert that is not worse than [stage]. [dismissed]: no card. */
+    private class Quiet(val until: Long, val dismissed: Boolean, val stage: AlertStage?) {
+
+        /**
+         * This answer and the [newer] one. The one that covers more and lasts longer holds. When neither does both, the newer
+         * holds: with the longer time of one and the worse stage of the other, an urgent low would be quiet for as long as a low.
+         */
+        fun and(newer: Quiet): Quiet {
+            val coversIt = newer.stage == null || stage?.covers(newer.stage) == true
+            val best = if (coversIt && until >= newer.until) this else newer
+            return Quiet(best.until, dismissed || newer.dismissed, best.stage)
+        }
+    }
 
     /** An alert booked to be raised at [at]. Its timer raises it while the process runs; the platform does otherwise. */
     private class Booking(val alert: Alert, val at: Long, var timer: Job? = null)
@@ -138,6 +157,12 @@ class AlertsImpl(
 
     /** Dismissed on another phone, for an alert this phone has not raised yet; used by [raise]. Guarded by [lock]. */
     private val pendingShared = mutableListOf<SharedSilence>()
+
+    /**
+     * The dismissals of every phone that were used here already, this phone's own too. The master sends its list again with
+     * each status document, and an old dismissal must not quiet an alarm that got worse and rang since. Guarded by [lock].
+     */
+    private val usedShared = mutableSetOf<SharedSilence>()
 
     /** An answer tapped on a notification from before a restart, for an alert not raised again yet. See [takePendingTap]. */
     private class PendingTap(val source: String, val key: String, val minutes: Int?, val dismiss: Boolean, val at: Long)
@@ -322,8 +347,9 @@ class AlertsImpl(
      */
     private fun dismissOnOtherPhones(alert: Alert, until: Long) {
         if (alert.source != BgAlert.SOURCE || !sharedSilenceLink().available()) return
-        val shared = SharedSilence(source = alert.source, key = alert.key, raisedAt = alert.raisedAt, until = until, sentAt = dateUtil.now())
+        val shared = SharedSilence(source = alert.source, key = alert.key, until = until, sentAt = dateUtil.now(), stage = alert.stage)
         aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} dismissed on every phone until ${dateUtil.timeString(until)}")
+        lock.withLock { usedShared += shared }
         // The master keeps it for its clients (its hot status doc); a client sends it to the master, which does that
         if (config.AAPSCLIENT) sharedSilenceLink().send(shared)
         else preferences.put(
@@ -339,15 +365,22 @@ class AlertsImpl(
             return
         }
         change {
+            usedShared.removeAll { it.until <= now }
+            // The same one again, as the echo of this phone's own from the master
+            if (silence in usedShared) return
             val entry = entries[silence.source to silence.key]
-            if (entry != null && silence.isFor(entry.alert.source, entry.alert.key, entry.alert.raisedAt)) {
-                // Dismissed here already: the same one again, as its echo from the master. A silence of this phone is not
-                // that: its card is still there, and the user may have its screen open
-                if (entry.silencedUntil >= silence.until && (entry.hidden || entry.alert.kind.isProtected)) return
+            val stage = silence.stage
+            if (entry != null && silence.isFor(entry.alert)) {
+                usedShared += silence
+                // Dismissed here already. A silence of this phone is not that: its card is still there, and the user may have
+                // its screen open
+                val covered = stage == null || entry.told?.covers(stage) == true
+                if (covered && entry.silencedUntil >= silence.until && (entry.hidden || entry.alert.kind.isProtected)) return
                 aapsLogger.info(LTag.NOTIFICATION, "Alert ${silence.source}/${silence.key} dismissed on another phone until ${dateUtil.timeString(silence.until)}")
-                dismissEntry(entry, silence.until)
+                dismissEntry(entry, silence.until, stage)
                 showNextScreen()
             } else {
+                if (entry != null) aapsLogger.info(LTag.NOTIFICATION, "Dismiss of another phone does not hold for ${silence.source}/${silence.key}: $stage, here ${entry.alert.stage}")
                 // Not raised here yet: the readings may come a moment later to this phone
                 pendingShared.removeAll { it.source == silence.source && it.key == silence.key }
                 pendingShared += silence
@@ -359,11 +392,12 @@ class AlertsImpl(
     private fun takePendingShared(alert: Alert): Quiet? {
         val now = dateUtil.now()
         pendingShared.removeAll { !it.accepts(now) }
-        val match = pendingShared.firstOrNull { it.isFor(alert.source, alert.key, alert.raisedAt) } ?: return null
+        val match = pendingShared.firstOrNull { it.isFor(alert) } ?: return null
         pendingShared.remove(match)
+        usedShared += match
         val until = cappedUntil(alert, match.until)
         aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} raised quiet: dismissed on another phone until ${dateUtil.timeString(until)}")
-        return Quiet(until, dismissed = true)
+        return Quiet(until, dismissed = true, stage = match.stage)
     }
 
     /**
@@ -384,7 +418,7 @@ class AlertsImpl(
         if (until <= now) return null
         val answer = if (match.dismiss) "dismissed" else "silenced"
         aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} raised quiet: $answer from its notification until ${dateUtil.timeString(until)}")
-        return Quiet(until, dismissed = match.dismiss)
+        return Quiet(until, dismissed = match.dismiss, stage = alert.stage)
     }
 
     /** Caller holds [lock]. The alert of [tap] while it is active. Null when it is not; the tap may wait for its raise then. */
@@ -482,25 +516,8 @@ class AlertsImpl(
             val existing = entries[id]
             var tap: Quiet? = null
             // Published before the card, so the alarm screen the card may open finds the alert in [active].
-            if (existing != null && existing.alert.raisedAt == alert.raisedAt) {
-                // The same occurrence again: new text or action perhaps, but it does not ring again - unless it is worse
-                // now (a rule changed from Warning to Alarm while it is on). Then it rings as a new one would, the alarm
-                // screen included: the URGENT card played the alarm with no screen to answer it (iOS, 2026-11-27). Not
-                // over a silence or a pause, which the card keeps.
-                val changed = cardChanged(existing.alert, alert)
-                val worse = alert.severity < existing.alert.severity
-                existing.alert = alert
-                publish()
-                // Not posted again when nothing on the card changed: a raiser repeats itself (the BG alarms 5 times in
-                // 30 ms at a start), and on iOS the removal of each old card lost the race with the new one, so the
-                // old cards stayed in the tray after the alert ended (2026-11-25).
-                if (changed) {
-                    if (existing.card != null || existing.hidden) showCard(existing, ring = worse)
-                    // A silenced alert rings again from a booking made with the text it had then (iOS showed a BG of
-                    // the time of the silence, 2026-11-25): booked again, the booking replaces the old one. Also while
-                    // it is dismissed and has no card: the re-ring brings the card back.
-                    if (existing.silencedUntil > dateUtil.now()) bookRing(existing)
-                }
+            if (existing != null && (alert.stage != null || existing.alert.raisedAt == alert.raisedAt)) {
+                raiseAgain(existing, alert)
             } else {
                 // A new occurrence replaces the old one. What the platform holds for the old one goes too, before the
                 // new one's silence and card: its booked re-ring came back with the old text on iOS, and on Android its
@@ -511,11 +528,12 @@ class AlertsImpl(
                 }
                 tap = takePendingTap(alert)
                 val given = listOfNotNull(takePendingShared(alert), tap)
-                val quiet = given + listOfNotNull(storedSilence(alert))
+                val quiet = (listOfNotNull(storedSilence(alert)) + given).reduceOrNull { older, newer -> older.and(newer) }
                 val entry = Entry(
                     alert,
-                    silencedUntil = quiet.maxOfOrNull { it.until } ?: 0L,
-                    hidden = quiet.any { it.dismissed } && !alert.kind.isProtected
+                    silencedUntil = quiet?.until ?: 0L,
+                    hidden = quiet?.dismissed == true && !alert.kind.isProtected,
+                    told = quiet?.stage
                 )
                 if (given.isNotEmpty()) {
                     rememberSilence(entry)
@@ -531,6 +549,50 @@ class AlertsImpl(
             tap?.takeIf { it.dismissed }
         }
         dismissedByTap?.let { dismissOnOtherPhones(alert, it.until) }
+    }
+
+    /**
+     * Caller holds [lock]. The same occurrence again, or an alert with an [Alert.stage], which is one occurrence until it is
+     * resolved: new text or action perhaps, but it does not ring again, unless it is worse now.
+     *
+     * Worse is a higher severity (a rule changed from Warning to Alarm while it is on). It rings as a new one would then, the
+     * alarm screen included: the URGENT card played the alarm with no screen to answer it (iOS, 2026-11-27). Not over a
+     * silence or a pause, which the card keeps. With a stage, worse is also one the user was not told of ([Entry.told]), and
+     * that one rings over a silence and a Dismiss: they were for less.
+     */
+    private fun raiseAgain(entry: Entry, alert: Alert) {
+        val was = entry.alert
+        val stage = alert.stage
+        val told = entry.told
+        val changed = cardChanged(was, alert)
+        // With a stage the kind may be another one now, and the user's choice for the last one may have been Off
+        val hadCard = entry.card != null || entry.hidden || stage != null
+        val news = stage != null && told?.covers(stage) != true
+        val silenced = entry.silencedUntil > dateUtil.now()
+        entry.alert = alert
+        publish()
+        if (silenced && news) {
+            aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} is worse than when it was answered, the answer ends: $told -> $stage")
+            platform.withdrawn(alert.source, alert.key)
+            clearSilence(entry)
+        } else if (silenced && alert.kind.isProtected) {
+            // Dismissed or silenced on a phone where it was an urgent low, while here it was not one yet
+            entry.hidden = false
+            entry.silencedUntil = cappedUntil(alert, entry.silencedUntil)
+        }
+        if (stage != null && told != null && !news) {
+            // What is over is forgotten, also while it is silenced. With no answer it may get better, and then worse again
+            entry.told = if (silenced) told.onSidesOf(stage) else stage.onSidesOf(told)
+            if (silenced && entry.told != told) rememberSilence(entry)
+        }
+        // Not posted again when nothing on the card changed: a raiser repeats itself (the BG alarms 5 times in
+        // 30 ms at a start), and on iOS the removal of each old card lost the race with the new one, so the
+        // old cards stayed in the tray after the alert ended (2026-11-25).
+        if ((changed && hadCard) || (news && (silenced || choiceFor(alert).rings))) showCard(entry, ring = news || alert.severity < was.severity)
+        // A silenced alert rings again from a booking made with the text it had then (iOS showed a BG of
+        // the time of the silence, 2026-11-25): booked again, the booking replaces the old one. Also while
+        // it is dismissed and has no card: the re-ring brings the card back.
+        if (changed && entry.silencedUntil > dateUtil.now()) bookRing(entry)
     }
 
     override fun resolve(source: String, key: String) = change {
@@ -578,15 +640,16 @@ class AlertsImpl(
     override fun dismiss(source: String, key: String) {
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes = null, dismiss = true, at = dateUtil.now())) } ?: return
         if (alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
-        val until = dateUtil.now() + cappedMinutes(alert, alert.silenceMinutes) * 60_000L
-        change {
+        val (dismissed, until) = change {
             val entry = entries[source to key] ?: return
+            val until = dateUtil.now() + cappedMinutes(entry.alert, entry.alert.silenceMinutes) * 60_000L
             aapsLogger.debug(LTag.NOTIFICATION, "Alert $source/$key dismissed")
             dismissEntry(entry, until)
             showNextScreen()
+            entry.alert to until
         }
         // After it is gone here: the other phones may be out of reach
-        dismissOnOtherPhones(alert, until)
+        dismissOnOtherPhones(dismissed, until)
     }
 
     /**
@@ -634,6 +697,10 @@ class AlertsImpl(
         entry?.held = true
         if (entry != null) _alarmScreen.value = source to key
         entry != null
+    }
+
+    override fun screenShown(source: String, key: String): Unit = change {
+        entries[source to key]?.takeIf { waits(it) || it.held }?.let { _alarmScreen.value = source to key }
     }
 
     /** A tap on the card of an alert: its alarm screen, to answer it there. */
@@ -859,7 +926,7 @@ class AlertsImpl(
     private fun Alert.raisedAt(at: Long) = Alert(
         kind = kind, key = key, severity = severity, title = title, text = text, raisedAt = at, action = action,
         lifetime = lifetime, notificationTitle = notificationTitle, canMute = canMute, tellWatch = tellWatch, sound = sound,
-        silenceMinutes = silenceMinutes, breakThroughDnd = breakThroughDnd, onAnswered = onAnswered
+        silenceMinutes = silenceMinutes, breakThroughDnd = breakThroughDnd, stage = stage, onAnswered = onAnswered
     )
 
     // ---- the cards ----------------------------------------------------------------------------
@@ -923,6 +990,8 @@ class AlertsImpl(
             // own ("Low", "Occlusion"). Named by its level instead, a WARNING reached the tray as "Info" (2026-11-25).
             alarmTitle = alert.notificationTitle ?: rh.gs(alert.title),
             alertCard = AlertCard(
+                source = alert.source,
+                key = alert.key,
                 answers = alert.answers,
                 onDismiss = { dismiss(alert.source, alert.key) },
                 onOpen = if (alert.severity == AlertSeverity.INFO) null else ({ openScreen(alert.source, alert.key) }),
@@ -937,6 +1006,7 @@ class AlertsImpl(
         )
         // The end of a silence rings, and it brings the card of a dismissed alert back, also of a kind that is silent here
         if (silenced && (dismissed || !quiet)) scheduleSilenceEnd(entry)
+        if (ring && !quiet && !silenced) entry.told = alert.stage
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
             // The end of the pause rings it, booked so it does also when the app does not run then
@@ -1020,11 +1090,12 @@ class AlertsImpl(
     /**
      * Caller holds [lock]. [entry] is quiet until [until]; a protected kind for a short time at most. [dismissed]: its
      * card stays away meanwhile. A safety kind keeps its card for as long as it lasts, and one that was dismissed stays so
-     * when its raiser makes the silence longer.
+     * when its raiser makes the silence longer. [stage]: how bad it was when that was given.
      */
-    private fun silenceEntryUntil(entry: Entry, until: Long, dismissed: Boolean = false) {
+    private fun silenceEntryUntil(entry: Entry, until: Long, dismissed: Boolean = false, stage: AlertStage? = entry.alert.stage) {
         entry.hidden = !entry.alert.kind.isProtected && (dismissed || (entry.hidden && entry.silencedUntil > dateUtil.now()))
         entry.silencedUntil = cappedUntil(entry.alert, until)
+        entry.told = stage
         entry.held = false
         rememberSilence(entry)
         bookRing(entry)
@@ -1032,15 +1103,18 @@ class AlertsImpl(
     }
 
     /**
-     * Caller holds [lock]. [entry] was dismissed, here or on another phone: it has no card until [until], or until the end
-     * of a longer silence of this phone. Then [checkSilences] shows the card again and rings. A card that the user took away
-     * in another way, as a swipe on iOS, comes here too: shown again at once, the carbs required card could not be cleared at
-     * all (decided 2026-11-25).
+     * Caller holds [lock]. [entry] was dismissed, here or on another phone, when it was at [stage]: it has no card until
+     * [until], or until the end of a longer silence of this phone ([Quiet.and]). Then [checkSilences] shows the card again and
+     * rings. A card that the user took away in another way, as a swipe on iOS, comes here too: shown again at once, the carbs
+     * required card could not be cleared at all (decided 2026-11-25).
      */
-    private fun dismissEntry(entry: Entry, until: Long) {
+    private fun dismissEntry(entry: Entry, until: Long, stage: AlertStage? = entry.alert.stage) {
         // Withdrawn first: its chime goes with the card. It takes the booking of the re-ring as well, which is then made again
         platform.withdrawn(entry.alert.source, entry.alert.key)
-        silenceEntryUntil(entry, maxOf(entry.silencedUntil, until), dismissed = true)
+        val dismissal = Quiet(until, dismissed = true, stage = stage)
+        val before = if (entry.silencedUntil > dateUtil.now()) Quiet(entry.silencedUntil, entry.hidden, entry.told) else null
+        val holds = before?.and(dismissal) ?: dismissal
+        silenceEntryUntil(entry, holds.until, dismissed = true, stage = holds.stage)
     }
 
     /**
@@ -1057,6 +1131,7 @@ class AlertsImpl(
         entry.silenceEnd = null
         entry.silencedUntil = 0L
         entry.hidden = false
+        entry.told = null
         entry.held = false
         forgetSilence(entry.alert)
     }
@@ -1251,12 +1326,20 @@ class AlertsImpl(
     /** Caller holds [lock]. */
     private fun storedSilences(): MutableList<Silence> = silences ?: loadSilences().also { silences = it }
 
-    /** Caller holds [lock]. The silence of this occurrence from before a restart, or null. */
+    /**
+     * Caller holds [lock]. The silence of this occurrence from before a restart, or null. With an [Alert.stage], one of an alert
+     * that had begun when it was given and was not less bad then.
+     */
     private fun storedSilence(alert: Alert): Quiet? {
         val now = dateUtil.now()
+        val stage = alert.stage
         return storedSilences()
-            .firstOrNull { it.source == alert.source && it.key == alert.key && it.raisedAt == alert.raisedAt && it.until > now }
-            ?.let { Quiet(it.until, dismissed = it.hidden) }
+            .filter { it.source == alert.source && it.key == alert.key && it.until > now }
+            .firstOrNull {
+                if (stage == null) it.raisedAt == alert.raisedAt
+                else it.stage?.covers(stage) == true && alert.raisedAt <= it.at + SharedSilence.BEGAN_TOLERANCE_MS
+            }
+            ?.let { Quiet(it.until, dismissed = it.hidden, stage = it.stage) }
     }
 
     // ---- the user's choices ---------------------------------------------------------------------
@@ -1276,15 +1359,12 @@ class AlertsImpl(
     }
 
     /**
-     * Caller holds [lock]. The user's choice for [alert], without a pause: its kind's own (an exception, or the choice of a
-     * kind with no group), else its group's, else its kind's default (Ring; Off for missed BG readings). A protected kind
-     * always rings. Vibrate rings where the phone cannot vibrate (a choice imported from another phone).
+     * Caller holds [lock]. The user's choice for [alert], without a pause ([app.aaps.core.interfaces.alerts.chosenFor]). Vibrate
+     * rings where the phone cannot vibrate (a choice imported from another phone).
      */
     private fun chosenFor(alert: Alert, choices: Map<String, AlertChoice> = storedChoices()): AlertChoice {
-        val kind = alert.kind
-        if (kind.isProtected) return AlertChoice.RING
-        val stored = choices[kind.id] ?: kind.group?.let { choices[it.id] } ?: kind.defaultChoice
-        return if (stored == AlertChoice.VIBRATE && !platform.canVibrate) AlertChoice.RING else stored
+        val chosen = chosenFor(alert.kind, choices)
+        return if (chosen == AlertChoice.VIBRATE && !platform.canVibrate) AlertChoice.RING else chosen
     }
 
     // ---- the pauses -----------------------------------------------------------------------------
@@ -1334,7 +1414,7 @@ class AlertsImpl(
         val alert = entry.alert
         val list = storedSilences()
         list.removeAll { it.source == alert.source && it.key == alert.key }
-        list.add(Silence(alert.source, alert.key, alert.raisedAt, entry.silencedUntil, entry.hidden))
+        list.add(Silence(alert.source, alert.key, alert.raisedAt, entry.silencedUntil, entry.hidden, dateUtil.now(), entry.told))
         saveSilences(list)
     }
 
@@ -1349,8 +1429,11 @@ class AlertsImpl(
         return try {
             Json.parseToJsonElement(preferences.get(StringNonKey.AlertSilences)).jsonArray.map { element ->
                 val o = element.jsonObject
-                // One stored before 2026-12-17 has no "hidden"
-                Silence(o.text("source"), o.text("key"), o.number("raisedAt"), o.number("until"), o["hidden"]?.jsonPrimitive?.boolean ?: false)
+                // One stored before 2026-12-17 has no "hidden" and no "at"
+                Silence(
+                    o.text("source"), o.text("key"), o.number("raisedAt"), o.number("until"), o["hidden"]?.jsonPrimitive?.boolean ?: false,
+                    o["at"]?.jsonPrimitive?.long ?: 0L, o["stage"]?.let { Json.decodeFromJsonElement(AlertStage.serializer(), it) }
+                )
             }.filter { it.until > now }.toMutableList()
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "Stored pump alert silences unreadable, dropped", e)
@@ -1368,6 +1451,8 @@ class AlertsImpl(
                     put("raisedAt", s.raisedAt)
                     put("until", s.until)
                     put("hidden", s.hidden)
+                    put("at", s.at)
+                    s.stage?.let { put("stage", Json.encodeToJsonElement(AlertStage.serializer(), it)) }
                 })
             }
         }

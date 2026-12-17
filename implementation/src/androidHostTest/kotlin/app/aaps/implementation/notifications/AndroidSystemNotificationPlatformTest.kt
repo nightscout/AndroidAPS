@@ -115,7 +115,7 @@ class AndroidSystemNotificationPlatformTest {
     @Test
     fun `the card of an alert that rings or was answered is not shown, whatever the preference says`() {
         whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
-        val card = AlertCard(AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {}, inSystemTray = false)
+        val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {}, inSystemTray = false)
 
         sut.show(notification(NotificationLevel.URGENT, sound = AlarmSound.ALARM, id = NotificationId.ALERT, alertCard = card), "Low")
         sut.show(notification(NotificationLevel.URGENT, id = NotificationId.ALERT, alertCard = card), "Low")

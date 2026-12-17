@@ -152,7 +152,8 @@ class ErrorActivity : MetroAppCompatActivity() {
      *
      * [tapped]: an [AlarmIntent.ACTION_OPEN] is the user's tap on the alert's notification, which the core is told. The
      * alert may be over, when the notification is from a run of the app that died: the app opens then, as for any other
-     * notification.
+     * notification. Any other start is told too, so the core knows which alert is on the screen and closes it when that one
+     * is answered.
      */
     private fun readAlert(intent: Intent, tapped: Boolean) {
         val source = intent.getStringExtra(AlarmIntent.EXTRA_ALERT_SOURCE)
@@ -165,7 +166,8 @@ class ErrorActivity : MetroAppCompatActivity() {
             return
         }
         aapsLogger.debug(LTag.CORE, "Alarm screen for $alertSource/$alertKey")
-        if (tapped && intent.action == AlarmIntent.ACTION_OPEN && !alerts.screenOpened(source, key)) {
+        if (!tapped || intent.action != AlarmIntent.ACTION_OPEN) alerts.screenShown(source, key)
+        else if (!alerts.screenOpened(source, key)) {
             aapsLogger.info(LTag.CORE, "Alert $source/$key is over, opening the app instead of its alarm screen")
             startActivity(Intent(this, androidActivities.main.java))
             finish()

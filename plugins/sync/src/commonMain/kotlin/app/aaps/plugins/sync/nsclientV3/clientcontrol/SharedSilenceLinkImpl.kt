@@ -1,5 +1,6 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol
 
+import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.alerts.SharedSilenceLink
 import app.aaps.core.interfaces.configuration.Config
@@ -19,6 +20,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 
 /**
@@ -68,7 +70,8 @@ class SharedSilenceLinkImpl(
         appScope.launch {
             val result = publisher().publish(
                 ClientControlMessage.AlertSilence(
-                    source = silence.source, key = silence.key, raisedAt = silence.raisedAt, until = silence.until, sentAt = silence.sentAt
+                    source = silence.source, key = silence.key, until = silence.until, sentAt = silence.sentAt,
+                    stage = silence.stage?.let { Json.encodeToJsonElement(AlertStage.serializer(), it) }
                 )
             )
             nsClientRepository.addLog("► CLIENTCTL", "alert_silence ${silence.key}: ${result::class.simpleName}")

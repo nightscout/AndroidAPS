@@ -423,7 +423,7 @@ class CommonNotificationManagerTest {
     @Test
     fun `the watch is told of the answers of an alert`() = runTest {
         val sut = createSut()
-        val card = AlertCard(AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {})
+        val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {})
 
         sut.post(NotificationId.ALERT, "Low", level = NotificationLevel.URGENT, date = 1_000L, sound = AlarmSound.ALARM, alertCard = card)
 
@@ -431,13 +431,15 @@ class CommonNotificationManagerTest {
         assertTrue(ringing.dismiss)
         assertEquals(listOf(15), ringing.silenceMinutes)
         assertTrue(ringing.canMute)
+        // For the answer: another alarm may sound on the phone by then
+        assertEquals("bg" to "glucose", ringing.source to ringing.key)
     }
 
     /** The list opens by itself for an important card, but not for an alert: that one has its own place (2026-12-17). */
     @Test
     fun `only an important card that is no alert opens the list`() = runTest {
         val sut = createSut()
-        val card = AlertCard(AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {})
+        val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {})
         sut.post(NotificationId.ALERT, "Low", level = NotificationLevel.URGENT, date = 1_000L, sound = AlarmSound.ALARM, alertCard = card)
         sut.post(NotificationId.PUMP_ERROR, "Pump error", level = NotificationLevel.URGENT)
         sut.post(NotificationId.SCENE_CHAINED, "quiet", level = NotificationLevel.INFO)

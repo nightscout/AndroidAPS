@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertSetting
 import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRule
 import app.aaps.core.interfaces.alerts.BgAlarmRules
@@ -38,6 +39,7 @@ import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +65,7 @@ class BgAlarmsImplTest : TestBase() {
         private val _active = MutableStateFlow<List<Alert>>(emptyList())
         override val active: StateFlow<List<Alert>> = _active
         override val sounding: Alert? = null
-        override val choices: StateFlow<Map<String, AlertChoice>> = MutableStateFlow(emptyMap())
+        override val choices = MutableStateFlow<Map<String, AlertChoice>>(emptyMap())
         val raised = mutableListOf<Alert>()
         val resolved = mutableListOf<String>()
 
@@ -89,7 +91,7 @@ class BgAlarmsImplTest : TestBase() {
             snoozed += key to minutes
         }
 
-        override val pauses: StateFlow<Map<String, Long>> = MutableStateFlow(emptyMap())
+        override val pauses = MutableStateFlow<Map<String, Long>>(emptyMap())
         override fun pause(kinds: Collection<AlertKind>, until: Long) {}
         override fun resume(kinds: Collection<AlertKind>) {}
         override val sounds: StateFlow<Map<String, AlertSound>> = MutableStateFlow(emptyMap())
@@ -141,7 +143,9 @@ class BgAlarmsImplTest : TestBase() {
         whenever(dateUtil.now()).thenReturn(now)
         whenever(preferences.get(UnitDoubleKey.AlertUrgentLow)).thenReturn(54.0)
         doAnswer { it.arguments[0] as Double }.whenever(profileUtil).convertToMgdlDetect(any())
-        whenever(profileUtil.fromMgdlToStringWithUnits(anyOrNull())).thenReturn("50 mg/dl")
+        doAnswer { "${(it.arguments[0] as Double).toInt()} mg/dl" }.whenever(profileUtil).fromMgdlToStringWithUnits(anyOrNull())
+        // A text shows as its name with its arguments
+        doAnswer { shown(it.arguments[0] as TextRef) }.whenever(rh).gs(any<TextRef>())
         runBlocking { whenever(persistenceLayer.getBgReadingsDataFromTime(any(), eq(false))).thenAnswer { readings } }
         whenever(iobCobCalculator.ads).thenReturn(autosensDataStore)
         // AAPS reads the sensor itself: only then there is an urgent low
@@ -162,6 +166,14 @@ class BgAlarmsImplTest : TestBase() {
     )
 
     private fun evaluate() = runBlocking { sut.evaluate() }
+
+    private fun shown(text: TextRef): String = when (text) {
+        is TextRef.Named -> if (text.args.isEmpty()) text.name else "${text.name}(${text.args.joinToString()})"
+        else             -> text.toString()
+    }
+
+    /** The one BG alarm that is on now. */
+    private fun alarm(): Alert = alerts.active.value.single { it.kind != BgAlert.STALE }
 
     @Test
     fun `a reading below the threshold rings urgent low`() {
@@ -208,7 +220,7 @@ class BgAlarmsImplTest : TestBase() {
 
         readings(50.0, 57.0, 60.0)
         evaluate()
-        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_LOW)
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_GLUCOSE)
     }
 
     /** Old data is the stale data alarm's job; a level alarm neither starts nor ends on it. */
@@ -249,21 +261,21 @@ class BgAlarmsImplTest : TestBase() {
 
         val alert = alerts.raised.single()
         assertThat(alert.kind).isEqualTo(BgAlert.LOW)
-        assertThat(alert.key).isEqualTo(BgAlarmsImpl.KEY_LOW)
+        assertThat(alert.key).isEqualTo(BgAlarmsImpl.KEY_GLUCOSE)
         assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
         assertThat(alert.silenceMinutes).isEqualTo(30)
         assertThat(alert.breakThroughDnd).isFalse()
     }
 
     @Test
-    fun `a high rule rings under its own key`() {
+    fun `a high rule rings as the high kind`() {
         ruleList.value = listOf(high(250.0))
         readings(240.0, 255.0)
 
         evaluate()
 
         assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.HIGH)
-        assertThat(alerts.raised.single().key).isEqualTo(BgAlarmsImpl.KEY_HIGH)
+        assertThat(alerts.raised.single().key).isEqualTo(BgAlarmsImpl.KEY_GLUCOSE)
         // A high can wait longer than a low
         assertThat(alerts.raised.single().silenceMinutes).isEqualTo(60)
     }
@@ -372,7 +384,7 @@ class BgAlarmsImplTest : TestBase() {
         readingsFromAnotherApp()
         evaluate()
 
-        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_LOW)
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_GLUCOSE)
         assertThat(alerts.active.value).isEmpty()
     }
 
@@ -386,7 +398,7 @@ class BgAlarmsImplTest : TestBase() {
         readings(50.0, newestAt = now - 20 * minute)
         evaluate()
 
-        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_LOW)
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_GLUCOSE)
     }
 
     @Test
@@ -455,7 +467,7 @@ class BgAlarmsImplTest : TestBase() {
         ruleList.value = listOf(low(72.0, id = "r"))
         evaluate()
 
-        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_LOW)
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_GLUCOSE)
     }
 
     // ---- stale data (step 2b) -----------------------------------------------------------------------
@@ -543,7 +555,6 @@ class BgAlarmsImplTest : TestBase() {
 
         val alert = alerts.raised.single()
         assertThat(alert.kind).isEqualTo(BgAlert.PERSISTENT_HIGH)
-        assertThat(alert.key).isEqualTo(BgAlarmsImpl.KEY_PERSISTENT_HIGH)
         assertThat(alert.raisedAt).isEqualTo(now - 30 * minute)
     }
 
@@ -576,7 +587,6 @@ class BgAlarmsImplTest : TestBase() {
 
         val alert = alerts.raised.single()
         assertThat(alert.kind).isEqualTo(BgAlert.FALLING_FAST)
-        assertThat(alert.key).isEqualTo(BgAlarmsImpl.KEY_FALLING)
     }
 
     @Test
@@ -640,13 +650,14 @@ class BgAlarmsImplTest : TestBase() {
         whenever(dateUtil.timeString(any())).thenReturn("14:35")
         ruleList.value = listOf(predictedLow(70.0, aheadMinutes = 30))
         readings(100.0)
-        masterPrediction(prediction(100.0, 93.0, 86.0, 79.0, 72.0, 65.0))
+        masterPrediction(prediction(100.0, 93.0, 86.0, 79.0, 65.0))
 
         evaluate()
 
         val alert = alerts.raised.single()
         assertThat(alert.kind).isEqualTo(BgAlert.PREDICTED_LOW)
-        assertThat(alert.key).isEqualTo(BgAlarmsImpl.KEY_PREDICTED_LOW)
+        // The BG now too: the user sees it without opening AAPS
+        assertThat(shown(alert.text!!)).isEqualTo("values_with_comma(bg_alarm_text(100 mg/dl), bg_alarm_predicted_text(14:35, 65 mg/dl))")
     }
 
     @Test
@@ -733,35 +744,188 @@ class BgAlarmsImplTest : TestBase() {
         assertThat(rules).isEmpty()
     }
 
+    // ---- one BG alarm (decided 2026-12-17) -----------------------------------------------------------
+
+    /** A fall rang as low, falling fast and predicted low, each to be answered for one look at the BG. */
+    @Test
+    fun `every condition that holds makes one alarm, named by the most serious one`() {
+        whenever(dateUtil.timeString(any())).thenReturn("14:35")
+        ruleList.value = listOf(rate(BgDirection.LOW, 1.5), low(80.0), predictedLow(60.0))
+        line(first = 138.0, perStep = -10.0, count = 7)
+        masterPrediction(prediction(78.0, 68.0, 55.0))
+
+        evaluate()
+
+        assertThat(alerts.raised).hasSize(1)
+        assertThat(alarm().kind).isEqualTo(BgAlert.LOW)
+        assertThat(alarm().title).isEqualTo(BgAlert.LOW.title)
+        assertThat(shown(alarm().text!!)).isEqualTo("bg_alarm_text_and_others(bg_alarm_text(78 mg/dl), values_with_comma(alert_kind_bg_predicted_low, alert_kind_bg_falling_fast))")
+    }
+
+    @Test
+    fun `an Alarm gives the name before a Warning that is more serious`() {
+        ruleList.value = listOf(low(80.0), rate(BgDirection.LOW, 1.5).copy(severity = AlertSeverity.CRITICAL))
+        line(first = 138.0, perStep = -10.0, count = 7)
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.FALLING_FAST)
+        assertThat(alarm().severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(alarm().stage).isEqualTo(AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(6000, 920)))
+    }
+
+    @Test
+    fun `the alarm goes on under another name when the most serious condition is over`() {
+        ruleList.value = listOf(high(180.0), rate(BgDirection.LOW, 1.5))
+        line(first = 280.0, perStep = -10.0, count = 7)
+        evaluate()
+        assertThat(alarm().kind).isEqualTo(BgAlert.FALLING_FAST)
+        // A fall cannot wait an hour as a high can
+        assertThat(alarm().silenceMinutes).isEqualTo(30)
+
+        readings(230.0, 220.0, 220.0, 220.0, 220.0, 220.0)
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.HIGH)
+        assertThat(alarm().silenceMinutes).isEqualTo(60)
+        assertThat(alerts.resolved).isEmpty()
+    }
+
+    /** The phones compare these numbers, and the alert core rings when one gets higher. */
+    @Test
+    fun `the stage tells which alarm it is and how far past the range BG is`() {
+        fun stageWith(vararg rules: BgAlarmRule): AlertStage? {
+            ruleList.value = rules.toList()
+            evaluate()
+            return alerts.active.value.singleOrNull()?.stage
+        }
+        readings(50.0)
+        assertThat(stageWith()).isEqualTo(AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(7000, 1000)))
+        readings(65.0)
+        assertThat(stageWith(low(70.0))).isEqualTo(AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(6000, 930)))
+        line(first = 270.0, perStep = 10.0, count = 7)
+        assertThat(stageWith(high(180.0), high(250.0), rate(BgDirection.HIGH, 1.5)))
+            .isEqualTo(AlertStage(AlertSeverity.WARNING, high = AlertStage.Depth(2000, 250)))
+        line(first = 160.0, perStep = -10.0, count = 7)
+        assertThat(stageWith(rate(BgDirection.LOW, 1.5))).isEqualTo(AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(4150, 0)))
+        line(first = 300.0, perStep = -10.0, count = 7)
+        assertThat(stageWith(high(180.0), rate(BgDirection.LOW, 1.5)))
+            .isEqualTo(AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(4150, 0), high = AlertStage.Depth(2000, 180)))
+    }
+
+    /** The user chose on this phone that a low makes no sound. It must not take the sound of the fall with it. */
+    @Test
+    fun `a kind that is silent on this phone does not give the name while another one rings`() {
+        ruleList.value = listOf(low(80.0), rate(BgDirection.LOW, 1.5))
+        line(first = 138.0, perStep = -10.0, count = 7)
+        alerts.choices.value = mapOf(BgAlert.LOW.id to AlertChoice.SILENT)
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.FALLING_FAST)
+        assertThat(alarm().stage!!.low).isEqualTo(AlertStage.Depth(4150, 0))
+        assertThat(shown(alarm().text!!)).contains("alert_kind_bg_low")
+    }
+
+    @Test
+    fun `a kind that is off on this phone is not a part of the alarm`() {
+        ruleList.value = listOf(low(80.0), rate(BgDirection.LOW, 1.5))
+        line(first = 138.0, perStep = -10.0, count = 7)
+        alerts.choices.value = mapOf(BgAlert.LOW.id to AlertChoice.OFF)
+        evaluate()
+        assertThat(alarm().kind).isEqualTo(BgAlert.FALLING_FAST)
+        assertThat(shown(alarm().text!!)).doesNotContain("alert_kind_bg_low")
+
+        alerts.choices.value = mapOf(BgAlert.LOW.id to AlertChoice.OFF, BgAlert.FALLING_FAST.id to AlertChoice.OFF)
+        evaluate()
+        assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_GLUCOSE)
+    }
+
+    @Test
+    fun `with every kind silent or paused the alarm is the most serious one`() {
+        ruleList.value = listOf(low(80.0), rate(BgDirection.LOW, 1.5))
+        line(first = 138.0, perStep = -10.0, count = 7)
+        alerts.choices.value = mapOf(BgAlert.LOW.id to AlertChoice.SILENT)
+        alerts.pauses.value = mapOf(BgAlert.FALLING_FAST.id to now + minute)
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.LOW)
+    }
+
+    /** The choice of the whole group counts too, and urgent low rings whatever is chosen. */
+    @Test
+    fun `urgent low gives the name also when the lows are off on this phone`() {
+        ruleList.value = listOf(rate(BgDirection.LOW, 1.5))
+        line(first = 110.0, perStep = -10.0, count = 7)
+        alerts.choices.value = mapOf(BgAlert.LOW.group!!.id to AlertChoice.OFF)
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.URGENT_LOW)
+        assertThat(shown(alarm().text!!)).isEqualTo("bg_alarm_text(50 mg/dl)")
+    }
+
+    /** With old readings no alarm starts or ends, but a choice of the user is followed at once. */
+    @Test
+    fun `a changed choice applies also when the readings are old`() {
+        ruleList.value = listOf(low(70.0))
+        readings(65.0)
+        evaluate()
+
+        readings(65.0, newestAt = now - 20 * minute)
+        evaluate()
+        assertThat(alarm().kind).isEqualTo(BgAlert.LOW)
+
+        alerts.choices.value = mapOf(BgAlert.LOW.id to AlertChoice.OFF)
+        evaluate()
+        assertThat(alerts.active.value).isEmpty()
+    }
+
     // ---- smart silence (step 2d) --------------------------------------------------------------------
 
     @Test
     fun `a silenced low does not ring again while BG comes back up`() {
         ruleList.value = listOf(low(70.0))
         readings(60.0, 62.0, 64.0, 66.0, 68.0)
-        alerts.silenced[BgAlarmsImpl.KEY_LOW] = now + 3 * minute
+        alerts.silenced[BgAlarmsImpl.KEY_GLUCOSE] = now + 3 * minute
 
         evaluate()
 
-        assertThat(alerts.snoozed).containsExactly(BgAlarmsImpl.KEY_LOW to 3 + BgAlarmsImpl.SMART_SILENCE_EXTEND_MINUTES)
+        assertThat(alerts.snoozed).containsExactly(BgAlarmsImpl.KEY_GLUCOSE to 3 + BgAlarmsImpl.SMART_SILENCE_EXTEND_MINUTES)
     }
 
     @Test
     fun `a silenced high does not ring again while BG comes down`() {
         ruleList.value = listOf(high(250.0))
         readings(290.0, 285.0, 280.0, 275.0, 270.0)
-        alerts.silenced[BgAlarmsImpl.KEY_HIGH] = now + 2 * minute
+        alerts.silenced[BgAlarmsImpl.KEY_GLUCOSE] = now + 2 * minute
 
         evaluate()
 
-        assertThat(alerts.snoozed.single().first).isEqualTo(BgAlarmsImpl.KEY_HIGH)
+        assertThat(alerts.snoozed.single().first).isEqualTo(BgAlarmsImpl.KEY_GLUCOSE)
+    }
+
+    /** It comes down so fast that it is an alarm of its own: coming back to the range is not the good news then. */
+    @Test
+    fun `a silenced high that falls fast is not silenced longer`() {
+        // The high is the Alarm and gives the name, the fall is in the text
+        ruleList.value = listOf(high(180.0).copy(severity = AlertSeverity.CRITICAL), rate(BgDirection.LOW, 2.0))
+        line(first = 300.0, perStep = -12.0, count = 7)
+        alerts.silenced[BgAlarmsImpl.KEY_GLUCOSE] = now + 2 * minute
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.HIGH)
+        assertThat(alarm().stage!!.low).isNotNull()
+        assertThat(alerts.snoozed).isEmpty()
     }
 
     @Test
     fun `a silenced low rings again when BG does not come back`() {
         ruleList.value = listOf(low(70.0))
         readings(65.0, 65.0, 66.0, 65.0, 65.0)
-        alerts.silenced[BgAlarmsImpl.KEY_LOW] = now + 3 * minute
+        alerts.silenced[BgAlarmsImpl.KEY_GLUCOSE] = now + 3 * minute
 
         evaluate()
 
@@ -773,7 +937,7 @@ class BgAlarmsImplTest : TestBase() {
     fun `smart silence waits for the end of the silence`() {
         ruleList.value = listOf(low(70.0))
         readings(60.0, 62.0, 64.0, 66.0, 68.0)
-        alerts.silenced[BgAlarmsImpl.KEY_LOW] = now + 20 * minute
+        alerts.silenced[BgAlarmsImpl.KEY_GLUCOSE] = now + 20 * minute
 
         evaluate()
 
@@ -783,7 +947,7 @@ class BgAlarmsImplTest : TestBase() {
     @Test
     fun `urgent low is never silenced longer`() {
         readings(40.0, 42.0, 44.0, 46.0, 48.0)
-        alerts.silenced[BgAlarmsImpl.KEY_LOW] = now + 3 * minute
+        alerts.silenced[BgAlarmsImpl.KEY_GLUCOSE] = now + 3 * minute
 
         evaluate()
 

@@ -301,7 +301,9 @@ class CommonNotificationManager(
                             canMute = top.alertCard?.answers?.silenceMinutes.orEmpty().isNotEmpty(),
                             vibrateOnly = top.vibrateOnly,
                             dismiss = top.alertCard?.answers?.dismiss == true,
-                            silenceMinutes = top.alertCard?.answers?.silenceMinutes.orEmpty()
+                            silenceMinutes = top.alertCard?.answers?.silenceMinutes.orEmpty(),
+                            source = top.alertCard?.source,
+                            key = top.alertCard?.key
                         )
                     )
                 )
