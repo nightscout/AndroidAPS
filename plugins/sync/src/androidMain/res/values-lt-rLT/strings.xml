@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Užblokuota dėl įkrovimo parinkčių</string>
     <string name="blocked_by_connectivity">Užblokuota dėl ryšio parinkčių</string>
     <string name="no_connectivity">Nėra ryšio</string>
-    <string name="unsupported_ns_version">Nepalaikoma Nightscout versija</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autorizuoti klientai</string>
