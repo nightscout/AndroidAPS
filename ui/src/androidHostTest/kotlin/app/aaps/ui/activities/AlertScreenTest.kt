@@ -2,12 +2,15 @@ package app.aaps.ui.activities
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertKind
@@ -84,6 +87,7 @@ class AlertScreenTest {
     private val oneHour get() = ctx.getString(CoreUiR.string.format_hours_only, 1)
     private val pauseAll get() = ctx.getString(R.string.alarm_pause_all_bg, oneHour)
     private val dismiss get() = ctx.getString(CoreUiR.string.dismiss)
+    private val everyPhone get() = ctx.getString(R.string.alarm_button_every_phone)
     private val silenceFor5Min get() = ctx.getString(CoreUiR.string.alarm_silence_for, minutes(5))
 
     @Test
@@ -107,6 +111,52 @@ class AlertScreenTest {
         verify(alerts).dismiss(BgAlert.SOURCE, KEY)
         verify(alerts, never()).silence(any(), any(), anyOrNull())
         assertThat(closed).isEqualTo(1)
+    }
+
+    /** The phone badge of the settings: Dismiss is for every phone (2026-12-17). */
+    @Test
+    fun `Dismiss has the phone badge when it is for every paired phone`() {
+        whenever(alerts.dismissesEverywhere(BgAlert.SOURCE)).thenReturn(true)
+        show(alert(BgAlert.LOW))
+
+        compose.onNodeWithContentDescription(everyPhone).assertIsDisplayed().performClick()
+
+        verify(alerts).dismiss(BgAlert.SOURCE, KEY)
+    }
+
+    @Test
+    fun `Dismiss has no badge when it is for this phone only`() {
+        show(alert(BgAlert.LOW))
+
+        compose.onNodeWithText(dismiss).assertIsDisplayed()
+        compose.onNodeWithContentDescription(everyPhone).assertDoesNotExist()
+    }
+
+    /** The whole text is drawn: `hasVisualOverflow` is true for a centred text that fits, so it does not tell. */
+    private fun assertNotCut(text: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val layout = results.single()
+        assertThat(layout.multiParagraph.didExceedMaxLines).isFalse()
+        assertThat(layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)).isEqualTo(text.length)
+    }
+
+    /** "15 min" was "15" on an S10e, 360 dp wide, and "15 min" on a wider phone (2026-12-17). */
+    @Test
+    @Config(qualifiers = "w360dp-h760dp-xxhdpi")
+    fun `the lengths are not cut on a narrow phone, in one line`() {
+        show(alert(BgAlert.HIGH))
+
+        listOf(minutes(15), minutes(30), oneHour).forEach { assertNotCut(it) }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h760dp-xxhdpi")
+    fun `the lengths are not cut on a narrow phone with a large font`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(alert(BgAlert.HIGH))
+
+        listOf(minutes(15), minutes(30), oneHour).forEach { assertNotCut(it) }
     }
 
     /** The core never silences a protected kind for longer than 30 min, so the screen does not offer it. */

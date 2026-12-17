@@ -155,6 +155,9 @@ Alerts keep their three severities: CRITICAL, WARNING, INFO. The list of cards h
   | Rings again when it is still there | After the time, on this phone | After the kind's usual time (`BgAlert.silenceMinutes`), on every phone |
 
   - Dismiss on a client also stops the master's alarm. There is no exception for the master (decided 2026-12-17).
+  - Where Dismiss is for every phone, its button has the small phone badge that the settings have after a shared setting
+    (the user's idea, 2026-12-17): on the alarm screen and on the card in the list. The buttons of an Android notification
+    take text only, so they have no badge. `Alerts.dismissesEverywhere` has the rule, the same one that sends the Dismiss.
   - Dismiss is for the other phones only for a BG alarm, because only those ring on more than one phone. A pump's alert
     rings on the master, and a client has the announcement of it: two things, each answered on its own phone.
   - A protected kind (urgent low) keeps its quiet card after Dismiss, on every phone. It is quiet for 30 minutes at most.
@@ -580,7 +583,7 @@ rings because of it (decided 2026-11-21: acceptable).
 - Changed 2026-12-17 (decision 21): the choice at the moment of silencing went, with its checkbox. Dismiss is for every
   phone, Silence for this phone, in every place the alarm can be answered. The way between the phones is the one above.
   What arrives is a Dismiss: the card goes away too, not only the sound. Without the link (not paired, client control
-  off, or a role that may not send it) Dismiss is for this phone only, and the button is the same.
+  off, or a role that may not send it) Dismiss is for this phone only, and its button has no phone badge.
   - The message has the stage of the alarm that was dismissed in place of its time (decision 22). It holds on a phone
     where the alarm is not worse, and had begun by then: up to 6 minutes later, because the phones may raise it one
     reading apart. A phone with a worse alarm rings on: the user has not seen that one.

@@ -401,6 +401,12 @@ interface Alerts {
     fun dismiss(source: String, key: String)
 
     /**
+     * Whether [dismiss] of an alert of [source] is for every paired phone now: a BG alarm, while this phone has the link to
+     * the others. Its button has the phone badge then.
+     */
+    fun dismissesEverywhere(source: String): Boolean = false
+
+    /**
      * Its raiser makes a silence longer, as the smart silence of the BG alarms does. Not the user's answer: a dismissed
      * alert stays dismissed, a silenced one keeps its card.
      */

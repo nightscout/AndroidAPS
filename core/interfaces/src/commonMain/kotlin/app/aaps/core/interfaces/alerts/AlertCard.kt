@@ -12,6 +12,8 @@ class AlertCard(
     val answers: AlertAnswers,
     /** Dismiss in the list: [Alerts.dismiss]. */
     val onDismiss: () -> Unit,
+    /** Whether [onDismiss] is for every paired phone now: [Alerts.dismissesEverywhere]. Asked when the card is drawn. */
+    val dismissesEverywhere: () -> Boolean = { false },
     /** A tap on the card opens the alarm screen of its alert. Null for an alert that is for information only. */
     val onOpen: (() -> Unit)? = null,
     /**

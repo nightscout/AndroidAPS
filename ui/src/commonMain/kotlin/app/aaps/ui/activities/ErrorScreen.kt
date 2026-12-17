@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.preference.SyncBadge
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
 
@@ -66,6 +68,8 @@ fun ErrorScreen(
     status: String,
     /** Dismiss: the alarm goes away. Null: no such button, for a fault that lasts. */
     onDismiss: (() -> Unit)? = null,
+    /** Dismiss is for every paired phone: its button has the phone badge. */
+    dismissesEverywhere: Boolean = false,
     /** A pump alert's own step, for example "clear the alarm on the patch", shown first. Null: no such button. */
     actionLabel: String? = null,
     onAction: () -> Unit = {},
@@ -183,6 +187,7 @@ fun ErrorScreen(
 
                 if (onDismiss != null) Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(CoreUiStrings.dismiss))
+                    EveryPhoneBadge(dismissesEverywhere)
                 }
 
                 if (silenceLengths.isNotEmpty()) {
@@ -207,6 +212,7 @@ fun ErrorScreen(
                         Spacer(modifier = Modifier.height(AapsSpacing.medium))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             silenceLengths.forEach { minutes ->
@@ -228,12 +234,26 @@ fun ErrorScreen(
     }
 }
 
-/** One tap: silenced for that long, and the screen closes. At night that is all there is to do. */
+/**
+ * One tap: silenced for that long, and the screen closes. At night that is all there is to do.
+ *
+ * Three of them share a row: with the usual 24 dp at each side "15 min" did not fit on a phone 360 dp wide, and the button
+ * said "15" (2026-12-17). Where it does not fit with less, as with a large font, it goes on in a second line, never cut.
+ */
 @Composable
 private fun SilenceButton(text: String, prominent: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    if (prominent) Button(onClick = onClick, modifier = modifier) { Text(text, maxLines = 1) }
-    else FilledTonalButton(onClick = onClick, modifier = modifier) { Text(text, maxLines = 1) }
+    val padding = PaddingValues(AapsSpacing.medium)
+    if (prominent) Button(onClick = onClick, contentPadding = padding, modifier = modifier) { Text(text, textAlign = TextAlign.Center) }
+    else FilledTonalButton(onClick = onClick, contentPadding = padding, modifier = modifier) { Text(text, textAlign = TextAlign.Center) }
 }
+
+/**
+ * The phone badge after the label of a button that acts on every paired phone, as the settings have it after the name of one
+ * that is shared (the user's idea, 2026-12-17). Dismiss is for every phone only on a BG alarm, so the button says which it is.
+ */
+@Composable
+internal fun EveryPhoneBadge(visible: Boolean) =
+    SyncBadge(visible, Modifier.padding(start = AapsSpacing.medium), description = UiStrings.alarm_button_every_phone, tint = LocalContentColor.current)
 
 /** A length of a silence or a pause as the user reads it: "15 min", or "2 h" from a full hour on. */
 @Composable
