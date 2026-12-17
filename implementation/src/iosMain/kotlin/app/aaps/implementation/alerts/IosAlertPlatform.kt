@@ -4,7 +4,7 @@ import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.alerts.Alert
-import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertAnswers
 import app.aaps.core.interfaces.alerts.AlertPlatform
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.notifications.IosNotificationDelegate
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.implementation.lifecycle.IosBackgroundTime
 import app.aaps.implementation.lifecycle.observeAppForeground
 import app.aaps.implementation.ui.UiInteractionImpl
 import dev.zacsweers.metro.AppScope
@@ -139,7 +140,8 @@ class IosAlertPlatform(
         }
     }
 
-    override fun showAlarmScreen(alert: Alert) {
+    // An app on iOS cannot make the phone vibrate as a notification does: [canVibrate] is false, and so [vibrate] is not used
+    override fun showAlarmScreen(alert: Alert, vibrate: Boolean) {
         aapsLogger.debug(LTag.NOTIFICATION, "Pump alert screen asked for: ${alert.source}/${alert.key}")
         _alarmScreen.value = AlertId(alert.source, alert.key)
     }
@@ -263,9 +265,9 @@ class IosAlertPlatform(
     private fun bookingId(source: String, key: String) = "$BOOKING_PREFIX$source/$key"
 
     /**
-     * Registers the category of a WARNING alert that lasts: its notification has the silence buttons (5, 15, 30 min,
-     * [Alerts.NOTIFICATION_SILENCE_MINUTES], decided 2026-11-24). A button silences the alert named by the
-     * notification's identifier.
+     * Registers the categories of a WARNING alert: its notification has the answers of the alert ([Alert.answers]), Dismiss
+     * for a BG alarm and an event, and a Silence button per length. A button answers the alert named by the notification's
+     * identifier.
      *
      * The app host calls it at every start, once the language is set (the button titles are resolved here) and before
      * [IosNotificationDelegate.install]. `install` replaces the whole set of categories with what is registered so
@@ -273,37 +275,46 @@ class IosAlertPlatform(
      * Notification Centre lost its buttons, and a tap that launched the app found no handler. Registering only
      * records, so a test binary can still build this class. Called again, it does nothing.
      */
-    fun registerSilenceButtons() {
-        if (silenceButtonsRegistered) return
-        silenceButtonsRegistered = true
-        IosNotificationDelegate.register(setOf(warningCategory())) { actionId, notificationId ->
-            val minutes = silenceMinutesOf(actionId) ?: return@register false
+    fun registerAnswerButtons() {
+        if (answerButtonsRegistered) return
+        answerButtonsRegistered = true
+        IosNotificationDelegate.register(CATEGORIES.map { (id, answers) -> category(id, answers) }.toSet()) { actionId, notificationId ->
+            val minutes = silenceMinutesOf(actionId)
+            if (minutes == null && actionId != ACTION_DISMISS) return@register false
             val alert = alertOf(notificationId) ?: return@register false
-            aapsLogger.debug(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} silenced from its notification for $minutes min")
-            alerts().silence(alert.source, alert.key, minutes)
+            aapsLogger.debug(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} ${minutes?.let { "silenced for $it min" } ?: "dismissed"} on its notification")
+            if (minutes != null) alerts().silence(alert.source, alert.key, minutes)
+            else {
+                // Dismiss is for every phone and is sent in the background. iOS woke the app only for this tap, and could
+                // freeze it before the message is out. Held for its whole time: the master sends its answer in a document that
+                // is written later, so there is no one moment when it is done
+                IosBackgroundTime.hold("alert dismiss", DISMISS_SEND_MS)
+                alerts().dismiss(alert.source, alert.key)
+            }
             true
         }
     }
 
-    private var silenceButtonsRegistered = false
+    private var answerButtonsRegistered = false
 
-    private fun warningCategory(): UNNotificationCategory =
+    private fun category(id: String, answers: AlertAnswers): UNNotificationCategory =
         UNNotificationCategory.categoryWithIdentifier(
-            identifier = CATEGORY_WARNING,
-            actions = Alerts.NOTIFICATION_SILENCE_MINUTES.map { minutes ->
-                UNNotificationAction.actionWithIdentifier(
-                    identifier = "$SILENCE_PREFIX$minutes",
-                    title = rh.gs(CoreUiStrings.alarm_silence_for, rh.gs(CoreUiStrings.format_mins, minutes)),
-                    options = 0u
-                )
+            identifier = id,
+            actions = buildList {
+                if (answers.dismiss) add(UNNotificationAction.actionWithIdentifier(identifier = ACTION_DISMISS, title = rh.gs(CoreUiStrings.dismiss), options = 0u))
+                answers.silenceMinutes.forEach { minutes ->
+                    add(
+                        UNNotificationAction.actionWithIdentifier(
+                            identifier = "$SILENCE_PREFIX$minutes",
+                            title = rh.gs(CoreUiStrings.alarm_silence_for, rh.gs(CoreUiStrings.format_mins, minutes)),
+                            options = 0u
+                        )
+                    )
+                }
             },
             intentIdentifiers = emptyList<Any>(),
             options = 0u
         )
-
-    /** The category of [alert]'s notification: the silence buttons for a WARNING that lasts, else none. */
-    private fun categoryOf(alert: Alert): String? =
-        if (alert.severity == AlertSeverity.WARNING && alert.lifetime == AlertLifetime.CONDITION) CATEGORY_WARNING else null
 
     companion object {
 
@@ -315,12 +326,31 @@ class IosAlertPlatform(
         /** How much later than the end of a silence its booked re-ring fires; see [snoozed]. */
         private const val REBOOK_LATER_SECONDS = 5.0
 
-        internal const val CATEGORY_WARNING = "aaps-alert-warning"
         internal const val SILENCE_PREFIX = "aaps-alert-silence-"
+        private const val ACTION_DISMISS = "aaps-alert-dismiss"
+
+        /** Time for a Dismiss to reach the other phones; iOS gives about 30 s at most. */
+        private const val DISMISS_SEND_MS = 20_000L
+
+        /**
+         * The buttons a WARNING can have, by category: of a fault that lasts, of a BG alarm, and of an event with and without a
+         * delay. iOS takes the buttons of a notification from a category registered before, so every [Alert.answers] of a
+         * WARNING must be here.
+         */
+        internal val CATEGORIES: Map<String, AlertAnswers> = mapOf(
+            "aaps-alert-warning" to AlertAnswers(dismiss = false, silenceMinutes = listOf(5, 15, 30)),
+            "aaps-alert-warning-bg" to AlertAnswers(dismiss = true, silenceMinutes = listOf(15, 30)),
+            "aaps-alert-warning-event" to AlertAnswers(dismiss = true, silenceMinutes = listOf(UiInteraction.MUTE_MINUTES)),
+            "aaps-alert-warning-event-once" to AlertAnswers(dismiss = true, silenceMinutes = emptyList())
+        )
+
+        /** The category of [alert]'s notification: its answers for a WARNING, else none. */
+        internal fun categoryOf(alert: Alert): String? =
+            if (alert.severity == AlertSeverity.WARNING) CATEGORIES.entries.firstOrNull { it.value == alert.answers }?.key else null
 
         /** The minutes of a silence button, or null when [actionId] is not one of ours. */
         internal fun silenceMinutesOf(actionId: String): Int? =
-            Alerts.NOTIFICATION_SILENCE_MINUTES.firstOrNull { actionId == "$SILENCE_PREFIX$it" }
+            CATEGORIES.values.flatMap { it.silenceMinutes }.firstOrNull { actionId == "$SILENCE_PREFIX$it" }
 
         /** The alert a chime or a ring after a silence is for, read from its notification's identifier. */
         internal fun alertOf(notificationId: String): AlertId? {

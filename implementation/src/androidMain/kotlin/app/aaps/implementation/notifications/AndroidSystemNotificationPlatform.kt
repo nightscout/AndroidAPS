@@ -72,19 +72,23 @@ class AndroidSystemNotificationPlatform(
     }
 
     /**
-     * Three outcomes, and the whole reason this method takes the notification rather than a few
+     * Four outcomes, and the whole reason this method takes the notification rather than a few
      * chosen fields:
-     * 1. an URGENT notification **carrying a sound** is posted **silently**, because the ramping
+     * 1. the card of an alert that rings, or that the user answered, is not shown here. While it rings it has a
+     *    notification of its own, with its buttons, from `AndroidAlertPlatform`: an alarm is in one place at a time
+     *    (decided 2026-12-17).
+     * 2. an URGENT notification **carrying a sound** is posted **silently**, because the ramping
      *    audio belongs to [AlarmSoundPlayer] through [setAudibleAlarm]. Posting it normally would
      *    alert the user twice for one alarm.
-     * 2. anything else is shown only when the user asked for it with
+     * 3. anything else is shown only when the user asked for it with
      *    [BooleanKey.AlertUrgentAsAndroidNotification] **and** it carries no actions - a notification
-     *    with actions is answered in the app, not from the tray. The card of an alert
-     *    (`NotificationId.ALERT`) is shown with no sound, because the alert core owns its sound.
-     * 3. otherwise nothing is shown at all, which is a legitimate outcome here.
+     *    with actions is answered in the app, not from the tray. The card of an alert that does not ring
+     *    on this phone is shown with no sound, because the alert core owns its sound.
+     * 4. otherwise nothing is shown at all, which is a legitimate outcome here.
      */
     override fun show(notification: AapsNotification, title: String) {
         ensureStarted()
+        if (notification.alertCard?.inSystemTray == false) return
         if (notification.level == NotificationLevel.URGENT && notification.sound != null) {
             alarmNotificationManager().postSilentAlarmNotification(
                 notificationKey = notification.instanceKey,
@@ -134,9 +138,9 @@ class AndroidSystemNotificationPlatform(
 
     /**
      * The cards a previous run left: a plain card on the general channel (its id is its key), and a sounding card on
-     * the silent alarm channels (`SOUND_ID_OFFSET` + its key). A chime (`CHIME_ID_OFFSET` and up) is left: the same
-     * alert posts it again under the same id. Android removes an app's notifications when it is updated or force
-     * stopped, but not after a crash or when the system ends the process.
+     * the silent alarm channels (`SOUND_ID_OFFSET` + its key). Also the notifications of alerts (`ALERT_ID_OFFSET` and up)
+     * that this run did not post: an alert that still rings posts its own again. Android removes an app's notifications
+     * when it is updated or force stopped, but not after a crash or when the system ends the process.
      */
     override fun clearLeftovers(isCurrent: (instanceKey: Int) -> Boolean) {
         val active = try {
@@ -146,10 +150,13 @@ class AndroidSystemNotificationPlatform(
             return
         }
         active.forEach { sbn ->
-            val key = leftoverCardKey(sbn.notification.channelId, sbn.id) ?: return@forEach
-            if (isCurrent(key)) return@forEach
+            val channelId = sbn.notification.channelId
+            val current = leftoverCardKey(channelId, sbn.id)?.let(isCurrent)
+                ?: leftoverAlertKey(channelId, sbn.id)?.let { alarmNotificationManager().isAlertPosted(it) }
+                ?: return@forEach
+            if (current) return@forEach
             notificationManager.cancel(sbn.id)
-            aapsLogger.debug(LTag.NOTIFICATION, "Card left from before removed: ${sbn.id}")
+            aapsLogger.debug(LTag.NOTIFICATION, "Notification left from before removed: ${sbn.id}")
         }
     }
 
@@ -195,8 +202,8 @@ class AndroidSystemNotificationPlatform(
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setDeleteIntent(deleteIntent(n.instanceKey))
             .setContentIntent(notificationHolder().openAppIntent())
-            // The card of an alert is a copy: the alert core already decided what is heard (the alarm screen, one
-            // chime or nothing). The channel's own sound on top made a WARNING sound twice and a Silent kind ding.
+            // The alert core decides what is heard, and this is a card of one that does not ring here: the channel's own
+            // sound made a Silent kind ding.
             .setSilent(n.id == NotificationId.ALERT)
         // No setVibrate or setSound here: since Android 8 the channel decides both, and these were
         // ignored (#5217). Audible alarms go through AlarmNotificationManager.
@@ -229,13 +236,18 @@ class AndroidSystemNotificationPlatform(
 
 /**
  * The key of a card's system notification, from its channel and id, or null when it is not a card: the running
- * service has a channel of its own, and a chime is above the sounding cards' ids.
+ * service has a channel of its own, and an alert is above the sounding cards' ids ([leftoverAlertKey]).
  */
 internal fun leftoverCardKey(channelId: String?, id: Int): Int? = when {
     channelId == NotificationManager.CHANNEL_ID && id in 0 until AlarmNotificationManager.SOUND_ID_OFFSET -> id
 
     (channelId == AlarmNotificationManager.CHANNEL_SILENT || channelId == AlarmNotificationManager.CHANNEL_SILENT_URGENT) &&
-        id in AlarmNotificationManager.SOUND_ID_OFFSET until AlarmNotificationManager.CHIME_ID_OFFSET -> id - AlarmNotificationManager.SOUND_ID_OFFSET
+        id in AlarmNotificationManager.SOUND_ID_OFFSET until AlarmNotificationManager.ALERT_ID_OFFSET -> id - AlarmNotificationManager.SOUND_ID_OFFSET
 
     else                                                                                                  -> null
 }
+
+/** The key of an alert's own system notification, or null when it is not one. A chime is on the channel of its sound. */
+internal fun leftoverAlertKey(channelId: String?, id: Int): Int? =
+    if (channelId?.startsWith(AlarmNotificationManager.CHANNEL_PREFIX) == true && id >= AlarmNotificationManager.ALERT_ID_OFFSET) id - AlarmNotificationManager.ALERT_ID_OFFSET
+    else null

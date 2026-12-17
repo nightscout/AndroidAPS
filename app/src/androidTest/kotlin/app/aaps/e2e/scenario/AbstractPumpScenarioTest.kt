@@ -1,7 +1,6 @@
 package app.aaps.e2e.scenario
 
 import android.os.SystemClock
-import androidx.test.platform.app.InstrumentationRegistry
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -10,6 +9,7 @@ import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
 import app.aaps.e2e.RetryRule
+import app.aaps.testcategories.AppRestart
 import app.aaps.testcategories.ShardD
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.After
@@ -36,7 +36,7 @@ abstract class AbstractPumpScenarioTest {
     // RetryRule outermost: a flaky timeout self-heals on a fresh attempt; see [RetryRule]. Not for the restart, whose
     // first run must end the process: a retry would run in the same one.
     @get:Rule val rules: RuleChain =
-        if (killRestartPart() == null) RuleChain.outerRule(RetryRule()).around(ResetGraphRule()) else RuleChain.outerRule(ResetGraphRule())
+        if (AppScenario.killRestartPart() == null) RuleChain.outerRule(RetryRule()).around(ResetGraphRule()) else RuleChain.outerRule(ResetGraphRule())
 
     // In @Before, not a field initializer: a retry runs on a new graph, see `newRxHelper`.
     protected lateinit var scenario: PumpScenario
@@ -659,9 +659,10 @@ abstract class AbstractPumpScenarioTest {
      * that AAPS counts the bolus once, with what the pump gave. Without the argument the test is skipped.
      */
     @Test
+    @AppRestart
     fun appKilledDuringABolus() {
-        val part = killRestartPart()
-        assumeTrue("Needs two runs with -e $KILL_RESTART_ARGUMENT 1 and 2", part != null)
+        val part = AppScenario.killRestartPart()
+        assumeTrue("Needs two runs with -e ${AppScenario.KILL_RESTART_ARGUMENT} 1 and 2", part != null)
         if (part == 1) {
             scenario.bringUp(restartable = true)
             scenario.pair()
@@ -680,8 +681,6 @@ abstract class AbstractPumpScenarioTest {
     }
 
     private companion object {
-
-        const val KILL_RESTART_ARGUMENT = "killRestart"
 
         /**
          * How far a pump clock can be behind the phone: AAPS sets it in whole seconds (up to 1 s lost), the command takes a
@@ -733,7 +732,5 @@ abstract class AbstractPumpScenarioTest {
          * queue to end the command after that limit.
          */
         const val QUEUE_GIVES_UP = 90_000L
-
-        fun killRestartPart(): Int? = InstrumentationRegistry.getArguments().getString(KILL_RESTART_ARGUMENT)?.toIntOrNull()
     }
 }

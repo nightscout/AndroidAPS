@@ -1,12 +1,15 @@
 package app.aaps.ui.compose.navigation
 
 import app.aaps.core.interfaces.calibration.isCalibrationPluginActive
+import app.aaps.core.interfaces.calibration.masterCalibrationMode
+import app.aaps.core.interfaces.calibration.masterSourceCalibrates
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.source.activeBgSourceOrNull
+import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -23,13 +26,13 @@ import dev.zacsweers.metro.SingleIn
 @Inject
 class ElementAvailability(
     private val activePlugin: ActivePlugin,
-    private val config: Config
+    private val config: Config,
+    private val preferences: Preferences
 ) {
 
     fun isAvailable(elementType: ElementType): Boolean = when (elementType) {
-        // A client does not know how the master's CGM is calibrated, only the calibration plugin it syncs from the
-        // master. So it offers calibration only for that plugin; the master stores it.
-        ElementType.CALIBRATION    -> if (config.AAPSCLIENT) isCalibrationOverrideActive() else calibrationOnThisPhone()
+        // A client offers what its master takes. The master stores the calibration, or passes it to its sensor.
+        ElementType.CALIBRATION    -> if (config.AAPSCLIENT) calibrationOnMaster() else calibrationOnThisPhone()
 
         // The driver's own screen, or the vendor app the readings come from. Both are on the master's phone, so a
         // client has none.
@@ -58,6 +61,26 @@ class ElementAvailability(
             CalibrationMode.AAPS    -> isCalibrationOverrideActive()
         }
     }
+
+    /**
+     * The calibration mode the master sends decides. A source that takes calibrations itself (a CGM driver, xDrip) takes
+     * one from a client too. A sensor calibrated in its own app or on the pump takes none from AAPS. Else, and with an
+     * older master that does not send its mode, only the calibration plugin synced from the master takes it.
+     */
+    private fun calibrationOnMaster(): Boolean = when (preferences.masterCalibrationMode()) {
+        CalibrationMode.SOURCE  -> true
+        CalibrationMode.OWN_APP,
+        CalibrationMode.PUMP    -> false
+        CalibrationMode.AAPS,
+        null                    -> isCalibrationOverrideActive()
+    }
+
+    /**
+     * True on a client whose master's BG source takes calibrations itself. It opens the calibration button in the
+     * treatment sheet, as [isCalibrationOverrideActive] does: the "show calibration button" setting is not shown on a
+     * client, so the user could not turn the button on.
+     */
+    fun isCalibrationByMasterSource(): Boolean = preferences.masterSourceCalibrates(config)
 
     /**
      * True when the active calibration plugin is a real (non-default) override.

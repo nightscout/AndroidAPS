@@ -5,12 +5,13 @@ import app.aaps.core.data.model.IDs
 import app.aaps.core.nssdk.localmodel.food.NSFood
 import kotlin.time.Clock
 
+/** An empty category is no category: the Nightscout food editor writes "" for none, and so does a change from AAPS. */
 fun NSFood.toFood(): FD =
     FD(
         isValid = isValid,
         name = name,
-        category = category,
-        subCategory = subCategory,
+        category = category?.ifBlank { null },
+        subCategory = subCategory?.ifBlank { null },
         portion = portion,
         carbs = carbs,
         fat = fat,

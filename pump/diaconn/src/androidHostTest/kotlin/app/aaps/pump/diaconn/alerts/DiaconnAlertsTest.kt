@@ -44,8 +44,8 @@ class DiaconnAlertsTest : TestBase() {
         override val sounds: StateFlow<Map<String, AlertSound>> = MutableStateFlow(emptyMap())
         override fun setSound(setting: AlertSetting, sound: AlertSound?) {}
         override fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean): Boolean = true
-        override fun silenceEverywhere(source: String, key: String, minutes: Int) {}
-        override fun canSilenceEverywhere(alert: Alert): Boolean = false
+        override fun dismiss(source: String, key: String) {}
+        override fun silenceAll() {}
         override fun applySharedSilence(silence: SharedSilence) {}
         override fun silencedUntil(source: String, key: String): Long = 0L
         val raised = mutableListOf<Alert>()

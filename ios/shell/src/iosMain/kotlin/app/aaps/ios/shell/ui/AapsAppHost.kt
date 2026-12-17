@@ -311,7 +311,7 @@ private fun startApp(nsSocketFactory: NsSocketFactory, crashReporter: CrashRepor
     // The silence buttons of a warning notification. After the language, which their titles are in, and before the
     // install below, which publishes only the categories registered by then: a warning left in Notification Centre
     // from before a relaunch keeps its buttons, and a tap that launches the app finds its handler.
-    graph.alertPlatform.registerSilenceButtons()
+    graph.alertPlatform.registerAnswerButtons()
 
     // Attach to the notification centre. Registering a category only records it now, so that building
     // the graph does not need an app bundle - see `IosNotificationDelegate.install`. It is done here

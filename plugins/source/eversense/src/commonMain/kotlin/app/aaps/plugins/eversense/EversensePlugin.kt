@@ -24,6 +24,7 @@ import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.bluetoothPermissionGroup
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
@@ -289,6 +290,9 @@ class EversensePlugin(
     // record writer hands it to calibrate() below.
 
     override val calibrationMode = CalibrationMode.SOURCE
+
+    /** The plugin talks to the transmitter itself. */
+    override val sourceGroup = BgSourceGroup.DIRECT
 
     /** The values the transmitter takes as a calibration: the dialog and the master's check offer only these */
     override val calibrationRangeMgdl: ClosedFloatingPointRange<Double> = 40.0..400.0

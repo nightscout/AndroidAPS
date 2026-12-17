@@ -1,5 +1,6 @@
 package info.nightscout.pump.combov2
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -48,7 +49,7 @@ class ComboV2PluginErrorLockoutTest {
 
         override fun post(
             id: NotificationId, text: String, level: NotificationLevel, date: Long, validTo: Long, sound: AlarmSound?,
-            actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, canMute: Boolean,
+            actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, alertCard: AlertCard?,
             tellWatch: Boolean,
             breakThroughDnd: Boolean,
             ringtoneUri: String?,

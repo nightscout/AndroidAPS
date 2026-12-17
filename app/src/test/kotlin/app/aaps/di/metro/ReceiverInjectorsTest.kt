@@ -1,6 +1,6 @@
 package app.aaps.di.metro
 
-import app.aaps.implementation.alerts.AlertSilenceReceiver
+import app.aaps.implementation.alerts.AlertAnswerReceiver
 import app.aaps.implementation.alerts.EatReminderReceiver
 import app.aaps.persistentNotification.DummyService
 import app.aaps.plugins.automation.services.LocationService
@@ -51,7 +51,7 @@ class ReceiverInjectorsTest {
     /** The silence buttons on a warning's notification; a missing entry is a crash when one is tapped. */
     @Test
     fun `the alert silence receiver has an injector`() {
-        assertThat(injectors.keys).contains(AlertSilenceReceiver::class)
+        assertThat(injectors.keys).contains(AlertAnswerReceiver::class)
     }
 
     /**

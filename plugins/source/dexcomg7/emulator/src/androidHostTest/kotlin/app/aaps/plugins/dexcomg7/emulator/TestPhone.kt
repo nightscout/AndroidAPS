@@ -1,0 +1,63 @@
+package app.aaps.plugins.dexcomg7.emulator
+
+import app.aaps.plugins.dexcomg7.driver.G7Platform
+import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
+import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
+import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
+import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
+import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
+
+/** A phone with files and no Bluetooth: nothing may ask it for a radio when the sensors are emulated. */
+internal class TestPhone : G7Platform {
+
+    /** The files by name. They stay when the app starts again, as on a real phone. */
+    val files = mutableMapOf<String, MemoryPrefs>()
+
+    override fun sensorPrefs(fileName: String): G7SensorPrefs = synchronized(files) { files.getOrPut(fileName) { MemoryPrefs() } }
+
+    override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = error("the real Bluetooth was asked for")
+
+    override fun gattClient(profile: OemDeviceProfile): G7GattClient = error("the real Bluetooth was asked for")
+
+    override fun cpuLease(slot: String): G7CpuLease = object : G7CpuLease {
+        override fun hold(maxMillis: Long): G7CpuLease.Hold? = null
+    }
+}
+
+internal class MemoryPrefs : G7SensorPrefs {
+
+    private val values = mutableMapOf<String, Any>()
+
+    @Synchronized
+    private fun get(key: String): Any? = values[key]
+
+    override fun getString(key: String): String? = get(key) as? String
+    override fun getLong(key: String, defaultValue: Long): Long = get(key) as? Long ?: defaultValue
+    override fun getInt(key: String, defaultValue: Int): Int = get(key) as? Int ?: defaultValue
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean = get(key) as? Boolean ?: defaultValue
+    override fun contains(key: String): Boolean = get(key) != null
+
+    @Synchronized
+    override fun edit(block: G7SensorPrefs.Editor.() -> Unit) = object : G7SensorPrefs.Editor {
+        override fun putString(key: String, value: String?) = put(key, value)
+        override fun putLong(key: String, value: Long) = put(key, value)
+        override fun putInt(key: String, value: Int) = put(key, value)
+        override fun putBoolean(key: String, value: Boolean) = put(key, value)
+        override fun remove(key: String) = put(key, null)
+        override fun clear() = values.clear()
+
+        private fun put(key: String, value: Any?) {
+            if (value == null) values.remove(key) else values[key] = value
+        }
+    }.block()
+}
+
+/** A clock that stands still until a test moves it or something waits on it, so no test has to wait. */
+internal class TestClock(var nowMs: Long = 1_797_000_000_000L) {
+
+    val clock = G7EmulatorClock(elapsedMs = { nowMs }, nowMs = { nowMs }, sleep = { nowMs += it })
+}
+
+/** The phone's clocks. `SystemClock` gives 0 in a unit test, and its sleep does not wait. */
+internal val realClock = G7EmulatorClock(elapsedMs = { System.nanoTime() / 1_000_000 }, sleep = { Thread.sleep(it) })

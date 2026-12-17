@@ -25,17 +25,14 @@ import dev.zacsweers.metro.SingleIn
 /**
  * The phone's alarm on the watch: a pump error, an automation alarm, a BG alarm. The phone sends the title and
  * text of its alarm screen when the alarm rings, and a vibrating notification shows them here, so the watch tells
- * why the phone makes a sound and the alarm can be answered from the wrist, with the same answers as the "time to
- * eat" alarm: Silence stops the alarm on the phone and closes its screen, and a swipe does the same. Mute 5 min
- * silences it, and the phone rings again after five minutes, with a new notification here. Mute 5 min is shown
- * only when the phone can honour it: an urgent notification with a sound, as "Pump unreachable", has only Dismiss
- * on the phone, so here it has only Silence. The phone rings until it is answered, and a watch vibrates once per
- * notification, so the notification is posted again every half minute for five minutes. An answer on any side
- * takes it away: the phone reports every stop. The "time to eat" alarm is not sent here, the watch rings that one
- * by itself ([app.aaps.wear.eatreminder.EatReminderWatch]).
+ * why the phone makes a sound and the alarm can be answered from the wrist, with the buttons its notification has on the
+ * phone (decided 2026-12-17): Dismiss, the alarm goes away, a BG alarm on every paired phone; and Silence for some
+ * minutes, the phone is quiet and then rings again, with a new notification here. A swipe is Silence without a length. The
+ * phone rings until it is answered, and a watch vibrates once per notification, so the notification is posted again every
+ * half minute for five minutes. An answer on any side takes it away: the phone reports every stop. The "time to eat"
+ * alarm is not sent here, the watch rings that one by itself ([app.aaps.wear.eatreminder.EatReminderWatch]).
  *
- * The title and text are kept in preferences, so a repeat can post them again also when the process was gone in
- * between.
+ * The alarm is kept in preferences, so a repeat can post it again also when the process was gone in between.
  *
  * While the watch is in Do Not Disturb and the phone's "Override Do Not Disturb mode" is off, the notification
  * only vibrates, as the phone's alarm does then, see [DoNotDisturbRule]. It also only vibrates when the user chose
@@ -57,36 +54,39 @@ class PhoneAlarmWatch(
     /** An alarm rings on the phone. A newer one takes the place of the one shown, as on the phone. */
     fun show(alarm: EventData.AlarmRinging) {
         aapsLogger.debug(LTag.WEAR, "Phone alarm: ${alarm.title} - ${alarm.status}")
-        sp.putString(R.string.key_phone_alarm_title, alarm.title)
-        sp.putString(R.string.key_phone_alarm_text, alarm.status)
+        sp.putString(R.string.key_phone_alarm, alarm.serialize())
         sp.putLong(R.string.key_phone_alarm_since, System.currentTimeMillis())
-        sp.putBoolean(R.string.key_phone_alarm_can_mute, alarm.canMute)
-        sp.putBoolean(R.string.key_phone_alarm_vibrate_only, alarm.vibrateOnly)
-        post(alarm.title, alarm.status, alarm.canMute, alarm.vibrateOnly)
+        post(alarm)
         scheduleRepeat()
     }
 
     /** A repeat: posted again so the watch vibrates again, as long as the phone has not reported a stop. */
     fun repeat() {
-        if (sp.getLong(R.string.key_phone_alarm_since, 0L) == 0L) return
-        post(
-            sp.getString(R.string.key_phone_alarm_title, ""),
-            sp.getString(R.string.key_phone_alarm_text, ""),
-            sp.getBoolean(R.string.key_phone_alarm_can_mute, false),
-            sp.getBoolean(R.string.key_phone_alarm_vibrate_only, false)
-        )
+        val alarm = shown() ?: return
+        post(alarm)
         scheduleRepeat()
     }
 
-    /** Silence, or a swipe: the alarm on the phone stops and its screen closes. */
-    fun silence() {
-        rxBus.send(EventWearToMobile(EventData.DismissAlert(System.currentTimeMillis())))
+    /** The alarm shown now, also when the process was gone since it came. */
+    private fun shown(): EventData.AlarmRinging? = EventData.deserialize(sp.getString(R.string.key_phone_alarm, "")) as? EventData.AlarmRinging
+
+    /** Dismiss: the alarm goes away on the phone, a BG alarm on every paired phone. The answer names the alarm shown here. */
+    fun dismiss() {
+        val alarm = shown()
+        rxBus.send(EventWearToMobile(EventData.DismissAlert(System.currentTimeMillis(), everywhere = true, source = alarm?.source, key = alarm?.key)))
         clear()
     }
 
-    /** Mute 5 min: the alarm on the phone is silenced and rings again after the minutes, here too. */
-    fun mute() {
-        rxBus.send(EventWearToMobile(EventData.MuteAlert(System.currentTimeMillis(), UiInteraction.MUTE_MINUTES)))
+    /** Silence: the phone is quiet and rings again after [minutes], here too. Null, as for a swipe: the phone knows the length. */
+    fun silence(minutes: Int?) {
+        val now = System.currentTimeMillis()
+        val alarm = shown()
+        rxBus.send(
+            EventWearToMobile(
+                if (minutes == null) EventData.DismissAlert(now, source = alarm?.source, key = alarm?.key)
+                else EventData.MuteAlert(now, minutes, source = alarm?.source, key = alarm?.key)
+            )
+        )
         clear()
     }
 
@@ -94,25 +94,22 @@ class PhoneAlarmWatch(
     fun clear() {
         alarmManager.cancel(repeatIntent())
         notificationManager.cancel(NOTIFICATION_ID)
-        sp.remove(R.string.key_phone_alarm_title)
-        sp.remove(R.string.key_phone_alarm_text)
+        sp.remove(R.string.key_phone_alarm)
         sp.remove(R.string.key_phone_alarm_since)
-        sp.remove(R.string.key_phone_alarm_can_mute)
-        sp.remove(R.string.key_phone_alarm_vibrate_only)
     }
 
     private fun scheduleRepeat() {
         val next = System.currentTimeMillis() + REPEAT_MS
         if (next <= sp.getLong(R.string.key_phone_alarm_since, 0L) + REPEAT_FOR_MS)
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, repeatIntent())
+            alarmManager.setWakeup(next, repeatIntent())
     }
 
     /**
-     * Silence, and Mute 5 min when the phone can honour it, as buttons, and a swipe silences. Posted again on every
-     * repeat, so the watch vibrates again: not alert-once on purpose. Our own cancel does not fire the delete intent.
-     * [vibrateOnly]: the user chose Vibrate for it on the phone, so it is on the channel that only vibrates.
+     * The answers of [alarm] as buttons, and a swipe silences. Posted again on every repeat, so the watch vibrates again: not
+     * alert-once on purpose. Our own cancel does not fire the delete intent. With [EventData.AlarmRinging.vibrateOnly] the
+     * user chose Vibrate for it on the phone, so it is on the channel that only vibrates.
      */
-    private fun post(title: String, text: String, canMute: Boolean, vibrateOnly: Boolean) {
+    private fun post(alarm: EventData.AlarmRinging) {
         notificationManager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.phone_alarm_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                 enableVibration(true)
@@ -126,27 +123,33 @@ class PhoneAlarmWatch(
                 vibrationPattern = VIBRATION
             }
         )
-        val quiet = vibrateOnly || DoNotDisturbRule.staysQuiet(preferences.get(BooleanKey.AlertOverrideDoNotDisturb), notificationManager.currentInterruptionFilter)
+        val quiet = alarm.vibrateOnly || DoNotDisturbRule.staysQuiet(preferences.get(BooleanKey.AlertOverrideDoNotDisturb), notificationManager.currentInterruptionFilter)
         val builder = NotificationCompat.Builder(context, if (quiet) SILENT_CHANNEL_ID else CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_icon)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentTitle(alarm.title)
+            .setContentText(alarm.status)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(alarm.status))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDeleteIntent(actionIntent(PhoneAlarmReceiver.ACTION_SILENCE, SILENCE_REQUEST_CODE))
-            .addAction(0, context.getString(R.string.phone_alarm_silence), actionIntent(PhoneAlarmReceiver.ACTION_SILENCE, SILENCE_REQUEST_CODE))
-        if (canMute)
-            builder.addAction(0, context.getString(R.string.phone_alarm_mute, UiInteraction.MUTE_MINUTES), actionIntent(PhoneAlarmReceiver.ACTION_MUTE, MUTE_REQUEST_CODE))
+            .setDeleteIntent(silenceIntent(null))
+        // An urgent card that is not an alert has no answers of its own, and a phone app older than 4.1 sends none
+        val noAnswers = !alarm.dismiss && alarm.silenceMinutes.isEmpty()
+        if (alarm.dismiss) builder.addAction(0, context.getString(R.string.phone_alarm_dismiss), actionIntent(PhoneAlarmReceiver.ACTION_DISMISS, DISMISS_REQUEST_CODE))
+        if (noAnswers) builder.addAction(0, context.getString(R.string.phone_alarm_silence), silenceIntent(null))
+        val lengths = if (noAnswers && alarm.canMute) listOf(UiInteraction.MUTE_MINUTES) else alarm.silenceMinutes
+        lengths.forEach { builder.addAction(0, context.getString(R.string.phone_alarm_silence_for, it), silenceIntent(it)) }
         notificationManager.notify(NOTIFICATION_ID, builder.build())
     }
 
     private fun repeatIntent(): PendingIntent = actionIntent(PhoneAlarmReceiver.ACTION_REPEAT, REPEAT_REQUEST_CODE)
 
-    private fun actionIntent(action: String, requestCode: Int): PendingIntent =
+    /** One request code per length: the extra does not tell two pending intents apart. */
+    private fun silenceIntent(minutes: Int?): PendingIntent = actionIntent(PhoneAlarmReceiver.ACTION_SILENCE, SILENCE_REQUEST_CODE + (minutes ?: 0), minutes)
+
+    private fun actionIntent(action: String, requestCode: Int, minutes: Int? = null): PendingIntent =
         PendingIntent.getBroadcast(
             context, requestCode,
-            Intent(context, PhoneAlarmReceiver::class.java).setAction(action),
+            Intent(context, PhoneAlarmReceiver::class.java).setAction(action).putExtra(PhoneAlarmReceiver.EXTRA_MINUTES, minutes ?: 0),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -156,8 +159,10 @@ class PhoneAlarmWatch(
         const val SILENT_CHANNEL_ID = "AndroidAPS-PhoneAlarm-silent"
         const val NOTIFICATION_ID = 4730
         const val REPEAT_REQUEST_CODE = 4730
-        const val SILENCE_REQUEST_CODE = 4731
-        const val MUTE_REQUEST_CODE = 4732
+        const val DISMISS_REQUEST_CODE = 4731
+
+        /** And up, by the minutes. They belong to [PhoneAlarmReceiver] alone, so other numbers in the app do not matter. */
+        const val SILENCE_REQUEST_CODE = 4800
 
         /** The notification is posted again this often, for this long after the alarm rang, until it is answered. */
         const val REPEAT_MS = 30_000L

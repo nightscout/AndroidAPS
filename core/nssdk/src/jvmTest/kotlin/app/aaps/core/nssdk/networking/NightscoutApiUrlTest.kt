@@ -1,10 +1,16 @@
 package app.aaps.core.nssdk.networking
 
-import app.aaps.core.nssdk.remotemodel.RemoteFood
+import app.aaps.core.nssdk.localmodel.food.NSFood
+import app.aaps.core.nssdk.mapper.toFoodChanges
 import com.google.common.truth.Truth.assertThat
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.jupiter.api.AfterEach
@@ -94,6 +100,12 @@ class NightscoutApiUrlTest {
             .isEqualTo("/api/v3/profile/history/1700000000000?limit=10")
     }
 
+    @Test
+    fun `food is read from the collection Nightscout names food`() = runTest {
+        assertThat(pathOf { api.getFoods(1000) })
+            .isEqualTo("/api/v3/food?limit=1000")
+    }
+
     // ---------------------------------------------------------------- settings
 
     @Test
@@ -146,19 +158,40 @@ class NightscoutApiUrlTest {
         assertThat(path.removePrefix("/api/v3/settings/")).isEqualTo("a%2Fb%20c")
     }
 
-    // ---------------------------------------------------------------- food is deliberately inert
+    // ---------------------------------------------------------------- food changes
 
     /**
-     * Food update and delete must not reach the network. See `NightscoutApi.updateFood` - sending
-     * these would be a collection-wide request against a live Nightscout.
+     * A change addresses the one food: without the identifier in the path it would address the whole collection.
+     * Nightscout refuses a change of its fixed fields, so only the values a user edits are sent. A removed value is
+     * sent as null, because a missing field keeps the old value.
      */
     @Test
-    fun `food update and delete send nothing`() = runTest {
-        val food = RemoteFood(name = "Apple", portion = 100.0, carbs = 12, identifier = "x", isValid = true, isReadOnly = false)
+    fun `a food change is a PATCH of that one food with only the values a user edits`() = runTest {
+        val food = NSFood(date = 1700000000000, identifier = "f1", isValid = true, app = "AAPS", name = "Apple", category = null, portion = 100.0, carbs = 12, fat = null, gi = 2)
+        server.enqueue(MockResponse.Builder().code(200).body("""{}""").build())
 
-        runCatching { api.updateFood(food, identifier = "x") }
-        runCatching { api.deleteFood("x") }
+        api.updateFood(food.toFoodChanges(), "f1")
 
-        assertThat(server.requestCount).isEqualTo(0)
+        val sent = server.takeRequest()
+        assertThat(sent.method).isEqualTo("PATCH")
+        assertThat(sent.target).isEqualTo("/api/v3/food/f1")
+        val body = Json.parseToJsonElement(sent.body!!.utf8()).jsonObject
+        assertThat(body.keys).containsExactly("name", "category", "subcategory", "unit", "portion", "carbs", "fat", "protein", "energy", "gi")
+        assertThat(body["name"]!!.jsonPrimitive.content).isEqualTo("Apple")
+        assertThat(body["category"]!!.jsonPrimitive.content).isEmpty()
+        assertThat(body["fat"]).isEqualTo(JsonNull)
+        assertThat(body["gi"]!!.jsonPrimitive.int).isEqualTo(2)
+    }
+
+    /** A soft delete: Nightscout keeps the food marked as deleted, so the change reaches every client. */
+    @Test
+    fun `a food delete is a DELETE of that one food`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body("""{}""").build())
+
+        api.deleteFood("f1")
+
+        val sent = server.takeRequest()
+        assertThat(sent.method).isEqualTo("DELETE")
+        assertThat(sent.target).isEqualTo("/api/v3/food/f1")
     }
 }

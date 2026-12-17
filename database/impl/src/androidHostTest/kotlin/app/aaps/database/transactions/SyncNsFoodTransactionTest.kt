@@ -24,6 +24,60 @@ class SyncNsFoodTransactionTest {
         foodDao = mock()
         database = mock()
         whenever(database.foodDao).thenReturn(foodDao)
+        runTest { whenever(foodDao.getFoodData()).thenReturn(emptyList()) }
+    }
+
+    /**
+     * The master uploads a new food, and Nightscout sends the echo before the upload stored the new id. The echo must
+     * give the id to that food, not add the food a second time (seen on a test master, 2026-12-17).
+     */
+    @Test
+    fun `the echo of an uploaded food gives it the id instead of adding it again`() = runTest {
+        val echo = createFood(id = 0, nsId = "ns-123", name = "Apple", carbs = 15)
+        val uploaded = createFood(id = 7, nsId = null, name = "Apple", carbs = 15)
+        whenever(foodDao.findByNSId("ns-123")).thenReturn(null)
+        whenever(foodDao.getFoodData()).thenReturn(listOf(uploaded))
+
+        val transaction = SyncNsFoodTransaction(listOf(echo))
+        transaction.database = database
+        val result = transaction.run()
+
+        assertThat(result.updatedNsId).containsExactly(uploaded)
+        assertThat(uploaded.interfaceIDs.nightscoutId).isEqualTo("ns-123")
+        assertThat(result.inserted).isEmpty()
+        verify(foodDao).updateExistingEntry(uploaded)
+        verify(foodDao, never()).insertNewEntry(any())
+    }
+
+    /** Only a food without an id can be the echo: two foods with the same values in Nightscout stay two foods. */
+    @Test
+    fun `a food with the same values that already has an id is not taken`() = runTest {
+        val incoming = createFood(id = 0, nsId = "ns-2", name = "Apple", carbs = 15)
+        val other = createFood(id = 7, nsId = "ns-1", name = "Apple", carbs = 15)
+        whenever(foodDao.findByNSId("ns-2")).thenReturn(null)
+        whenever(foodDao.getFoodData()).thenReturn(listOf(other))
+
+        val transaction = SyncNsFoodTransaction(listOf(incoming))
+        transaction.database = database
+        val result = transaction.run()
+
+        assertThat(result.inserted).containsExactly(incoming)
+        assertThat(other.interfaceIDs.nightscoutId).isEqualTo("ns-1")
+    }
+
+    @Test
+    fun `a food without an id but with other values is not taken`() = runTest {
+        val incoming = createFood(id = 0, nsId = "ns-2", name = "Apple", carbs = 15)
+        val other = createFood(id = 7, nsId = null, name = "Apple", carbs = 16)
+        whenever(foodDao.findByNSId("ns-2")).thenReturn(null)
+        whenever(foodDao.getFoodData()).thenReturn(listOf(other))
+
+        val transaction = SyncNsFoodTransaction(listOf(incoming))
+        transaction.database = database
+        val result = transaction.run()
+
+        assertThat(result.inserted).containsExactly(incoming)
+        assertThat(other.interfaceIDs.nightscoutId).isNull()
     }
 
     @Test
@@ -119,7 +173,7 @@ class SyncNsFoodTransactionTest {
 
     private fun createFood(
         id: Long,
-        nsId: String,
+        nsId: String?,
         name: String,
         carbs: Int,
         isValid: Boolean = true

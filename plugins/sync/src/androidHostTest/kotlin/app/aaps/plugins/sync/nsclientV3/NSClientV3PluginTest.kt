@@ -18,6 +18,7 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -54,6 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -61,6 +63,7 @@ import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -751,7 +754,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
                 treatments = 1672531200000L // Jan 1, 2023
                 devicestatus = 1672531200000L
                 profile = 1672531200000L
-                foods = 1672531200000L
+                food = 1672531200000L
                 entries = 1672531200000L
             }
         )
@@ -798,7 +801,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
                 treatments = 1672531200000L // Jan 1, 2023
                 devicestatus = 1672531200000L
                 profile = 1672531200000L
-                foods = 1672531200000L
+                food = 1672531200000L
                 entries = 1672531200000L
             }
 
@@ -819,7 +822,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         val collectionsWithData = LastModified.Collections(
             entries = 0L, // Not synced
             treatments = 1672531200001L, // Synced
-            foods = 0L, // Not synced
+            food = 0L, // Not synced
             profile = 1672531200003L // Synced
         )
         sut.lastLoadedSrvModified = LastModified(collectionsWithData)
@@ -830,6 +833,32 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.isFirstLoad(NsClient.Collection.TREATMENTS)).isFalse()
         assertThat(sut.isFirstLoad(NsClient.Collection.FOODS)).isTrue()
         assertThat(sut.isFirstLoad(NsClient.Collection.PROFILE)).isFalse()
+    }
+
+    /**
+     * A phone saved the food time as "foods" before #5675. A strict read of that text failed, and the plugin did not
+     * start at all. The old value was a counter, not a time, so it is dropped and the food is loaded again.
+     */
+    @Test
+    fun `saved load times with the old foods key are read, the food time starts from zero`() {
+        whenever(preferences.get(NsclientStringKey.V3LastModified))
+            .thenReturn("""{"collections":{"devicestatus":4,"entries":1,"profile":3,"treatments":2,"foods":98,"settings":5}}""")
+
+        val read = sut.readLastLoadedSrvModified()
+
+        assertThat(read.collections.entries).isEqualTo(1)
+        assertThat(read.collections.treatments).isEqualTo(2)
+        assertThat(read.collections.profile).isEqualTo(3)
+        assertThat(read.collections.devicestatus).isEqualTo(4)
+        assertThat(read.collections.settings).isEqualTo(5)
+        assertThat(read.collections.food).isEqualTo(0)
+    }
+
+    @Test
+    fun `saved load times that cannot be read give zero times, not a crash`() {
+        whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn("not json")
+
+        assertThat(sut.readLastLoadedSrvModified()).isEqualTo(LastModified(LastModified.Collections()))
     }
 
     @Test
@@ -900,6 +929,23 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         // Assert
         // Verify that the firstLoadContinueTimestamp for treatments remains unchanged (at its default 0L).
         assertThat(sut.firstLoadContinueTimestamp.collections.treatments).isEqualTo(0L)
+    }
+
+    /**
+     * A round that WorkManager kept from a killed process ran on in the new one. It marked the first load as done, and
+     * the start round queued behind it was skipped, so nothing missed while the app was down was loaded.
+     */
+    @Test
+    fun `start cancels a round left by an earlier process before it connects`() {
+        whenever(preferences.get(NsclientStringKey.V3LastModified))
+            .thenReturn(Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections())))
+        whenever(receiverDelegate.blockingReason).thenReturn("Block")
+
+        sut.setPluginEnabledBlocking(PluginType.SYNC, true)
+
+        val order = inOrder(nsLoadExecutor, nsConnection)
+        order.verify(nsLoadExecutor).cancel()
+        order.verify(nsConnection).start(any())
     }
 
     // ---- websocketNeeded: which phone keeps a websocket to Nightscout ----
