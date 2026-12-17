@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Blokirano opcijama punjenja</string>
     <string name="blocked_by_connectivity">Blokirano opcijama povezivanja</string>
     <string name="no_connectivity">Nema veze</string>
-    <string name="unsupported_ns_version">Nepodržana verzija Nightscouta</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Ovlašteni klijenti</string>
