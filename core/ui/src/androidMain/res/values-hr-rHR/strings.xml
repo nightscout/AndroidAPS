@@ -1067,7 +1067,6 @@
     <string name="search_history_remove">Ukloni iz nedavnih pretraživanja</string>
     <!--    Food Management -->
     <string name="food_management">Hrana</string>
-    <string name="food_deleted">Hrana je izbrisana</string>
     <string name="edit_food">Uredi hranu</string>
     <string name="add_food">Dodaj hranu</string>
     <string name="name">Naziv</string>
@@ -1075,7 +1074,6 @@
     <string name="subcategory">Podkategorija</string>
     <string name="portion">Porcija</string>
     <string name="unit_label">Jedinica</string>
-    <string name="undo">Poništi</string>
     <string name="no_data">Nema podataka</string>
     <string name="manage_food_desc">Upravljajte unosima u bazi hrane</string>
     <string name="label_carbs_g">Ugljikohidrati (g)</string>
