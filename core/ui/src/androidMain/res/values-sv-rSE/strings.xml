@@ -1064,7 +1064,6 @@
     <string name="search_history_remove">Ta bort från senaste sökningar</string>
     <!--    Food Management -->
     <string name="food_management">Matdatabas</string>
-    <string name="food_deleted">Matvara borttagen</string>
     <string name="edit_food">Redigera mat</string>
     <string name="add_food">Lägg till mat</string>
     <string name="name">Namn</string>
@@ -1072,7 +1071,6 @@
     <string name="subcategory">Underkategori</string>
     <string name="portion">Portion</string>
     <string name="unit_label">Enhet</string>
-    <string name="undo">Ångra</string>
     <string name="no_data">Inga data</string>
     <string name="manage_food_desc">Hantera matdatabasposter</string>
     <string name="label_carbs_g">Kolhydrater (g)</string>
