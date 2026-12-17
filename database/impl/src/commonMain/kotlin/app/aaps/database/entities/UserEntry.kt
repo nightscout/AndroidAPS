@@ -162,6 +162,7 @@ data class UserEntry(
         BG,                 //From BG plugin => Add One Source per BG Source for Calibration or Sensor Change
         Aidex,
         Dexcom,
+        DexcomG7,
         Eversense,
         Glimp,
         MM640g,

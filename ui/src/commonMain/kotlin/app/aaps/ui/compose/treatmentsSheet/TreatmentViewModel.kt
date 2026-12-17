@@ -24,6 +24,7 @@ import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.wizard.QuickWizard
@@ -82,6 +83,8 @@ class TreatmentViewModel(
         merge(
             preferences.observe(BooleanKey.OverviewShowCgmButton).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowCalibrationButton).drop(1).map {},
+            // On a client: the master's calibration mode arrived or changed
+            preferences.observe(StringNonKey.MasterCalibrationMode).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowTreatmentButton).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowInsulinButton).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowCarbsButton).drop(1).map {},
@@ -106,7 +109,8 @@ class TreatmentViewModel(
             val cgmIcon = (activePlugin.activeBgSourceOrNull() as? PluginBase)?.pluginDescription?.icon
             val showCalibration = elementAvailability.isAvailable(ElementType.CALIBRATION)
                 && iobCobCalculator.ads.actualBg() != null
-                && (elementAvailability.isCalibrationOverrideActive() || preferences.get(BooleanKey.OverviewShowCalibrationButton))
+                && (elementAvailability.isCalibrationOverrideActive() || elementAvailability.isCalibrationByMasterSource() ||
+                    preferences.get(BooleanKey.OverviewShowCalibrationButton))
             val showTreatment = preferences.get(BooleanKey.OverviewShowTreatmentButton)
             val showInsulin = preferences.get(BooleanKey.OverviewShowInsulinButton)
             val showCarbs = preferences.get(BooleanKey.OverviewShowCarbsButton)

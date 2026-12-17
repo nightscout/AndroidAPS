@@ -101,7 +101,7 @@ class PhoneAlarmWatch(
     private fun scheduleRepeat() {
         val next = System.currentTimeMillis() + REPEAT_MS
         if (next <= sp.getLong(R.string.key_phone_alarm_since, 0L) + REPEAT_FOR_MS)
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, repeatIntent())
+            alarmManager.setWakeup(next, repeatIntent())
     }
 
     /**

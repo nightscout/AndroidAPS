@@ -1,6 +1,6 @@
 ---
 name: pump-emulator-scenarios
-description: Test a pump driver against its emulator through the real command queue - pairing, bolus, temp basal, lost commands and answers, driver reload, app restart. Use when adding a pump to the scenario tests, when a pump scenario fails locally or in the CI work list, or when changing a driver or its emulator in a way these tests cover.
+description: Test a pump driver against its emulator through the real command queue - pairing, bolus, temp basal, lost commands and answers, driver reload, app restart - or a CGM driver through the plugin and the database. Use when adding a pump or a CGM to the scenario tests, when a scenario fails locally or in the CI work list, or when changing a driver or its emulator in a way these tests cover.
 ---
 
 # Pump emulator scenario tests
@@ -14,7 +14,8 @@ What a driver must pass to count as done (driver rules, emulator, scenarios, scr
 
 Code: `app/src/androidTest/kotlin/app/aaps/e2e/scenario/` (engine `PumpScenario`, shared scenarios
 `AbstractPumpScenarioTest`) and one adapter per pump in `app/src/androidTestPumps/<pump>/`. The test hooks of an
-emulator are `PumpEmulatorControl` in `:core:interfaces`.
+emulator are `PumpEmulatorControl` in `:core:interfaces`. The app start, the app restart and the waits are in
+`AppScenario`, which the CGM scenarios use too (see "CGM scenarios").
 
 ## Rules for drivers
 
@@ -118,6 +119,20 @@ follows the `pump-driver-v2` skill.
    every class, and a normal local run skips it. The saved emulator must hold the bolus that runs and go on with it
    when it is read back (the DanaR emulator once lost it, so the bolus never ended after the restart).
 
+## CGM scenarios
+
+`_docs/CGM_DRIVER_ACCEPTANCE.md` says what a CGM driver must pass. The engine is `CgmScenario`, the shared scenarios are
+`AbstractCgmScenarioTest`, and what differs between CGMs is in `CgmUnderTest`. The hooks of an emulator are
+`CgmEmulatorControl` in `:core:interfaces`. To add a CGM: its emulator gives a `CgmEmulatorControl`, and a class
+`<Cgm>ScenarioTest : AbstractCgmScenarioTest()` returns the adapter (`DexcomG7ScenarioTest` is the example).
+
+- A hook that the emulator cannot do returns false, and the scenario then fails and says so. When the real transmitter
+  cannot do it either, make the test `open` and override it in the class of that CGM with `@Ignore` and the reason.
+- The transmitter clock is the phone clock, so readings cannot be made faster. A driver drops a reading that is close to
+  a stored one. Set the age of the last reading, or ask for the next reading when the stored one is old enough.
+- Count what AAPS stored (readings, sensor changes, calibrations), not only that one is there. The first run found a
+  second sensor change that a "there is one" check would have passed.
+
 ## Running
 
 Only on a temporary emulator: the tests clear the app's settings. For example
@@ -129,7 +144,7 @@ Only on a temporary emulator: the tests clear the app's settings. For example
   info.nightscout.androidaps.test/app.aaps.runners.AapsTestRunner`
 - At real speed: add `-e emulatorSpeed real`. Use it to look for timing faults.
 
-### App restart (`appKilledDuringABolus`)
+### App restart (`@AppRestart`: `appKilledDuringABolus`)
 
 A driver reload is not an app restart: other objects keep their memory, a running command goes on, and the app start
 order is not run. So a real restart takes two runs, and a normal run skips the test:
@@ -147,7 +162,8 @@ run. Run 2 is a new process on the same database file and settings, with the emu
 The scenarios (`@ShardD`) are a work list over the CircleCI emulators, `.circleci/scenario-worker.sh`. Its header
 says how it works: each class is split in parts (the runner's `numShards`/`shardIndex`), plus one item for the two
 restart runs, and every emulator with nothing else to do takes the next item. `@ShardD` is `@Inherited` and set on
-`AbstractPumpScenarioTest`, so a new `<Pump>ScenarioTest` lands there with no CI change. Shard C leaves ShardD out.
+`AbstractPumpScenarioTest`, so a new `<Pump>ScenarioTest` lands there with no CI change. Shard C leaves ShardD out. The
+restart runs find their test by `@AppRestart`.
 The Collect step prints one line per item (emulator, result, seconds); a failed item's output has the driver log of
 the failed test. The longest parts go first, by the seconds in `part_seconds` of the script. A class not in it counts
 as the longest; once it has run on CI, add its seconds from the Collect lines, or it keeps going first. An emulator

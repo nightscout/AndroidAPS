@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs items of the pump scenario work list on one emulator until the list is empty.
+# Runs items of the scenario work list on one emulator until the list is empty.
 #
-# The pump emulator scenarios (@ShardD) mostly wait: for a driver timeout, a lost answer, a link that does not come.
+# The scenarios of the pumps and CGMs with an emulator (@ShardD) mostly wait: for a driver timeout, a lost answer, a link that does not come.
 # So they are spread over every emulator that has nothing else to do. The list is made once by
 # `scenario-worker.sh --make-list <emulator>`, and each emulator then takes the next item under a lock. An item is
 # one part of one scenario class (the runner's own numShards/shardIndex), or the two app restart runs of a class,
@@ -11,7 +11,7 @@
 #   scenario-worker.sh <emulator>               take items until the list is empty
 #
 # Each item writes its result to $Q/rc/<item> (0 passed, 1 failed) and one line to $Q/summary. The Collect step
-# waits until there is a result for every item. A new pump scenario class needs no change here.
+# waits until there is a result for every item. A new scenario class needs no change here.
 #
 # An emulator whose system dies takes no more items, and the item it ran goes back to the list for another one.
 # So an emulator with an empty list waits while items still run elsewhere.
@@ -33,6 +33,8 @@ part_seconds() {
     DashScenarioTest) echo 1165 ;;
     # Measured on CircleCI 42463 (2026-11-12): 709 and 584 s.
     DiaconnScenarioTest) echo 650 ;;
+    # Measured on CircleCI 43097 (2026-12-15): 795 and 771 s.
+    DexcomG7ScenarioTest) echo 780 ;;
     EquilScenarioTest) echo 470 ;;
     DanaRv2ScenarioTest) echo 445 ;;
     DanaRScenarioTest) echo 410 ;;
@@ -46,9 +48,21 @@ part_seconds() {
 if [ "${1:-}" = "--make-list" ]; then
   DEV=$2
   rm -rf "$Q"; mkdir -p "$Q/rc"
-  # `-e log true` lists the tests without running them.
-  CLASSES=$(adb -s "$DEV" shell am instrument -w -r -e log true -e annotation app.aaps.testcategories.ShardD $RUNNER 2>/dev/null \
-    | tr -d '\r' | sed -n 's/^INSTRUMENTATION_STATUS: class=//p' | sort -u)
+  # `-e log true` lists the tests without running them. A loaded emulator once gave no list, and with its answer thrown
+  # away nobody could see why (CircleCI 43118, 2026-12-15): the answer is printed and the list is asked for again. Code -1
+  # is the runner's "all done": without it the list can be cut, and the classes missing in it would not run at all.
+  CLASSES=
+  for try in 1 2 3; do
+    adb -s "$DEV" shell am instrument -w -r -e log true -e annotation app.aaps.testcategories.ShardD $RUNNER > "$Q/listed" 2>&1
+    tr -d '\r' < "$Q/listed" > "$Q/listed.txt"
+    if grep -q '^INSTRUMENTATION_CODE: -1' "$Q/listed.txt"; then
+      CLASSES=$(sed -n 's/^INSTRUMENTATION_STATUS: class=//p' "$Q/listed.txt" | sort -u)
+      [ -n "$CLASSES" ] && break
+    fi
+    echo "$DEV: no complete list of the scenario classes, try $try. It answered:"
+    tail -n 30 "$Q/listed.txt"
+    sleep 15
+  done
   [ -n "$CLASSES" ] || { echo "no scenario classes listed"; exit 1; }
   : > "$Q/list"
   # The long items first, so the short ones fill the gaps at the end. The classes come sorted by name, and the slowest
@@ -131,7 +145,7 @@ dump_failed_tests() {
     # Only BLEComm's: the history records the driver reads are logged from a processMessage too, and they are the cause.
     adb -s "$DEV" logcat -d -v time \
       | sed -n "/TestRunner.*started: $t(/,/TestRunner.*finished: $t(/p" \
-      | grep -E "PUMP|DATABASE|TestRunner|AndroidRuntime| E " \
+      | grep -E "PUMP|BGSOURCE|DEXCOM_G7|DATABASE|TestRunner|AndroidRuntime| E " \
       | grep -vE "BLEComm.processMessage|no wait needed|notifyAll|handleMessage done|writeCharacteristic|onCharacteristic|>>>>> |<<<<< " \
       | tail -n 400 || true
   done
@@ -170,20 +184,22 @@ run_part() {
   return $rc
 }
 
-# The app restart of a class: run 1 ends with its process, run 2 is a new one on the same emulator.
+# The app restart of a class, its one test with @AppRestart: run 1 ends with its process, run 2 is a new one on the same
+# emulator.
 # See .claude/skills/pump-emulator-scenarios/SKILL.md. The restart runs collect no coverage. 2 when the emulator is lost.
 run_restart() {
   local cls=$1 id=$2
   for part in 1 2; do
     adb -s "$DEV" logcat -c || true
     run_with_heartbeat "$Q/out-$id-$part.txt" "$id run $part" \
-      adb -s "$DEV" shell am instrument -w -r -e killRestart $part -e class "$cls#appKilledDuringABolus" $RUNNER
+      adb -s "$DEV" shell am instrument -w -r -e killRestart $part -e class "$cls" \
+      -e annotation app.aaps.testcategories.AppRestart $RUNNER
     echo "--- $cls app restart, run $part on $DEV ---"
     tail -n 40 "$Q/out-$id-$part.txt"
     alive || return 2
     if ! grep -q "^OK (1 test)" "$Q/out-$id-$part.txt"; then
       echo "app restart run $part of $cls FAILED"
-      adb -s "$DEV" logcat -d -v time | grep -E "RetryRule: |E2E_|PUMPCOMM|PUMPQUEUE" | tail -n 120 || true
+      adb -s "$DEV" logcat -d -v time | grep -E "RetryRule: |E2E_|PUMPCOMM|PUMPQUEUE|BGSOURCE" | tail -n 120 || true
       return 1
     fi
   done
