@@ -1082,7 +1082,6 @@
     <string name="search_history_remove">從最近搜尋中移除</string>
     <!--    Food Management -->
     <string name="food_management">食物</string>
-    <string name="food_deleted">食物已刪除</string>
     <string name="edit_food">編輯食物</string>
     <string name="add_food">新增食物</string>
     <string name="name">名稱</string>
@@ -1090,7 +1089,6 @@
     <string name="subcategory">子類別</string>
     <string name="portion">份量</string>
     <string name="unit_label">單位</string>
-    <string name="undo">復原</string>
     <string name="no_data">無資料</string>
     <string name="manage_food_desc">管理食物資料庫項目</string>
     <string name="label_carbs_g">碳水化合物 (g)</string>
