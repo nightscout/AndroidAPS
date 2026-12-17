@@ -1063,7 +1063,6 @@
     <string name="search_history_remove">Xóa khỏi danh sách tìm kiếm gần đây</string>
     <!--    Food Management -->
     <string name="food_management">Món ăn</string>
-    <string name="food_deleted">Đã xóa món ăn</string>
     <string name="edit_food">Sửa món ăn</string>
     <string name="add_food">Thêm món ăn</string>
     <string name="name">Tên</string>
@@ -1071,7 +1070,6 @@
     <string name="subcategory">Danh mục con</string>
     <string name="portion">Phần</string>
     <string name="unit_label">Đơn vị</string>
-    <string name="undo">Hoàn tác</string>
     <string name="no_data">Không có dữ liệu</string>
     <string name="manage_food_desc">Quản lý cơ sở dữ liệu thực phẩm</string>
     <string name="label_carbs_g">Carbs ( g)</string>
