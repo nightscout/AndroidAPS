@@ -1096,6 +1096,7 @@
     <string name="label_fat_g">Fett (g)</string>
     <string name="label_protein_g">Proteine (g)</string>
     <string name="label_energy_kj">Energie (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Die Mahlzeit ist nicht im AAPS-Master vorhanden %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Protokoll-Einstellungen</string>
     <string name="resettodefaults">Auf Standardwerte zurücksetzen</string>
