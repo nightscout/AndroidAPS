@@ -1145,7 +1145,6 @@
 
     <!--    Food Management -->
     <string name="food_management">Food</string>
-    <string name="food_deleted">Food deleted</string>
     <string name="edit_food">Edit Food</string>
     <string name="add_food">Add Food</string>
     <string name="name">Name</string>
@@ -1153,13 +1152,13 @@
     <string name="subcategory">Subcategory</string>
     <string name="portion">Portion</string>
     <string name="unit_label">Unit</string>
-    <string name="undo">Undo</string>
     <string name="no_data">No data</string>
     <string name="manage_food_desc">Manage food database entries</string>
     <string name="label_carbs_g">Carbs (g)</string>
     <string name="label_fat_g">Fat (g)</string>
     <string name="label_protein_g">Protein (g)</string>
     <string name="label_energy_kj">Energy (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">The master does not have the food %1$s.</string>
 
     <!--    Log Settings-->
     <string name="nav_logsettings">Log settings</string>
