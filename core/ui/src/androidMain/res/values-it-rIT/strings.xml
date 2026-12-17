@@ -1083,7 +1083,6 @@
     <string name="search_history_remove">Rimuovi dalle ricerche recenti</string>
     <!--    Food Management -->
     <string name="food_management">Cibo</string>
-    <string name="food_deleted">Cibo eliminato</string>
     <string name="edit_food">Modifica cibo</string>
     <string name="add_food">Aggiungi cibo</string>
     <string name="name">Nome</string>
@@ -1091,7 +1090,6 @@
     <string name="subcategory">Sottocategoria</string>
     <string name="portion">Porzione</string>
     <string name="unit_label">Unità</string>
-    <string name="undo">Annulla</string>
     <string name="no_data">Nessun dato</string>
     <string name="manage_food_desc">Gestisci voci del database degli alimenti</string>
     <string name="label_carbs_g">Carboidrati (g)</string>
