@@ -49,7 +49,7 @@ sealed class ImportResult {
  *   iOS - `controllerId`/`privateKey`/`publicKey`/`intermediateCA`/`tlsCertificate`,
  *   keys hex-encoded and certs base64-encoded) - see [O5RegistrationData.fromJsonMap]
  * - the packed `"controllerId|priv|pub|ica|tls"` string format - see
- *   [O5RegistrationData.installPacked]
+ *   [O5RegistrationData.fromPacked]
  *
  * Deliberately has no dosing-related functionality whatsoever - this only manages which
  * certificates [O5RegistrationData] knows about, nothing about pairing, connection, or
@@ -127,57 +127,58 @@ class O5CredentialImportViewModel @Inject constructor(
     }
 
     fun importError(throwable: Throwable) {
-        _importResult.value = ImportResult.Failure(throwable.message ?: "Import failed unexpectedly")
-        return
+        _importResult.value = ImportResult.Failure(throwable.message ?: rh.gs(O5R.string.omnipod_5_certificate_import_failed))
     }
 
     private fun importText(text: String) {
-        val controllerId = if (text.startsWith("{")) importJsonCredential(text) else importPackedCredential(text)
-        if (controllerId == null) {
-            _importResult.value = ImportResult.Failure(
-                rh.gs(O5R.string.omnipod_5_certificate_import_parse_error)
-            )
+        val data = if (text.startsWith("{")) parseJsonCredential(text) else O5RegistrationData.fromPacked(text)
+        if (data == null) {
+            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_parse_error))
+            return
+        }
+        if (replacesCertificateOfPod(data)) {
+            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_pod_in_use))
             return
         }
 
-        val installed = O5RegistrationData.get(controllerId)
-        if (installed == null) {
-            _importResult.value = ImportResult.Failure("Import failed unexpectedly")
+        val previous = O5RegistrationData.get(data.controllerId)
+        val previousSource = O5RegistrationData.source(data.controllerId)
+        O5RegistrationData.install(data, O5RegistrationData.O5RegistrationSource.IMPORTED)
+        if (!secureO5RegistrationStorage.persistEntry(data, O5RegistrationData.O5RegistrationSource.IMPORTED)) {
+            // Not kept in memory either: a pod paired with it could not be reached after the next app start
+            if (previous != null && previousSource != null) O5RegistrationData.install(previous, previousSource)
+            else O5RegistrationData.remove(data.controllerId)
+            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_not_saved))
             return
         }
-
-        secureO5RegistrationStorage.persistEntry(installed, O5RegistrationData.O5RegistrationSource.IMPORTED)
-        _importResult.value = ImportResult.Success(controllerId)
+        _importResult.value = ImportResult.Success(data.controllerId)
         _inputText.value = ""
         refreshInstalledCredentials()
     }
 
     /**
-     * Parses [text] as the `.o5keypair`-shaped JSON object OmnipodKit's own `toJSON()`
-     * produces on iOS and installs it if valid. Returns the resulting controllerId, or
-     * null if the text wasn't valid JSON or was missing a required field.
+     * Whether [data] has another key than the certificate the pod in use was paired with. The pod takes only commands
+     * signed with that key, so it would be out of reach for the rest of its life. The same key again is fine, and so is
+     * the certificate of a pod that this phone has none for (a settings import brings the pod without it).
      */
-    private fun importJsonCredential(text: String): Long? {
+    private fun replacesCertificateOfPod(data: O5RegistrationData): Boolean {
+        if (!hasActivePod() || podStateManager.controllerId != data.controllerId) return false
+        val inUse = O5RegistrationData.get(data.controllerId) ?: return false
+        return !inUse.privateKeyHex.equals(data.privateKeyHex, ignoreCase = true)
+    }
+
+    /**
+     * Parses [text] as the `.o5keypair`-shaped JSON object OmnipodKit's own `toJSON()`
+     * produces on iOS. Returns null if the text wasn't valid JSON or was missing a required field.
+     */
+    private fun parseJsonCredential(text: String): O5RegistrationData? {
         val json = try {
             JSONObject(text)
         } catch (e: JSONException) {
             return null
         }
         val map = REQUIRED_JSON_KEYS.associateWith { key -> if (json.has(key) && !json.isNull(key)) json.optString(key) else null }
-        val data = O5RegistrationData.fromJsonMap(map) ?: return null
-        O5RegistrationData.install(data, O5RegistrationData.O5RegistrationSource.IMPORTED)
-        return data.controllerId
-    }
-
-    /**
-     * Parses [text] as a packed `"controllerId|priv|pub|ica|tls"` string and installs it
-     * if valid (see [O5RegistrationData.installPacked]). Returns the resulting
-     * controllerId, or null if parsing/installation failed.
-     */
-    private fun importPackedCredential(text: String): Long? {
-        val controllerId = parseControllerIdFromPacked(text)
-        val ok = O5RegistrationData.installPacked(text)
-        return controllerId.takeIf { ok }
+        return O5RegistrationData.fromJsonMap(map)
     }
 
     /** Removes a certificate from both the in-memory registry and persisted storage. */
@@ -192,7 +193,9 @@ class O5CredentialImportViewModel @Inject constructor(
         refreshInstalledCredentials()
     }
 
-    private fun hasActivePod(): Boolean = podStateManager.activationProgress == ActivationProgress.COMPLETED
+    /** A pod needs its certificate from the pairing on, not only when it is activated: each session with it is signed. */
+    private fun hasActivePod(): Boolean =
+        podStateManager.ltk != null || podStateManager.activationProgress != ActivationProgress.NOT_STARTED
 
     private fun refreshInstalledCredentials() {
         _installedCredentials.value = O5RegistrationData.allValues.mapNotNull { data ->
@@ -201,15 +204,6 @@ class O5CredentialImportViewModel @Inject constructor(
             }
         }
     }
-
-    /**
-     * Pulls just the controllerId out of a packed string, without fully parsing/validating
-     * it - used so a failed [O5RegistrationData.installPacked] call can still be attributed
-     * to a specific controllerId if the string was at least well-formed enough to read one.
-     * Returns null for anything that doesn't even have a parseable leading controllerId field.
-     */
-    private fun parseControllerIdFromPacked(packed: String): Long? =
-        packed.substringBefore("|").toLongOrNull()
 
     private companion object {
         /** Matches the keys OmnipodKit's `O5RegistrationData.toJSON()` produces on iOS. */

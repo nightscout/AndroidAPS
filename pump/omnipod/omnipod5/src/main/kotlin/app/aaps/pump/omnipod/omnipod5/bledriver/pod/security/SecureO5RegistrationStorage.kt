@@ -87,8 +87,11 @@ class SecureO5RegistrationStorage @Inject constructor(
      * Persists [data] (with the given [source]) so it survives app restarts, alongside any
      * other already-persisted entries. Re-encrypts and re-saves the entire entry set - simple
      * and safe for the very small number of entries (realistically 1) this ever holds.
+     *
+     * @return false when it could not be saved. The caller must tell the user then: a certificate that is only in
+     * memory is gone at the next app start, and the pod that was paired with it cannot be reached any more.
      */
-    fun persistEntry(data: O5RegistrationData, source: O5RegistrationData.O5RegistrationSource) {
+    fun persistEntry(data: O5RegistrationData, source: O5RegistrationData.O5RegistrationSource): Boolean =
         try {
             val current = loadPersistedEntriesOnly().filterNot { it.controllerId == data.controllerId }
             val updated = current + PersistedEntry(
@@ -101,10 +104,11 @@ class SecureO5RegistrationStorage @Inject constructor(
             )
             saveEntries(updated)
             logger.debug(LTag.PUMPCOMM, "Persisted O5 registration entry for controller 0x%08X".format(data.controllerId))
+            true
         } catch (ex: Exception) {
             logger.error(LTag.PUMPCOMM, "Failed to encrypt/persist O5 registration data", ex)
+            false
         }
-    }
 
     /** Removes a persisted entry (e.g. when the user deletes a saved credential). Does not
      *  affect the in-memory registry - call [O5RegistrationData.remove] separately if the

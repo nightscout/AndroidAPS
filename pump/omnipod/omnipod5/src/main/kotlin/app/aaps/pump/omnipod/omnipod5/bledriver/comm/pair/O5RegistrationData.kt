@@ -136,31 +136,28 @@ data class O5RegistrationData(
         /**
          * Parses a compact delimited credential string: `"controllerId|privB64|pubB64|icaB64|tlsB64"`
          * (matching OmnipodKit's own `install(packed:)` format, so a credential exported from
-         * one can be pasted directly into the other), converts the base64-encoded private/public
-         * keys to hex internally, and installs it with source [O5RegistrationSource.IMPORTED].
+         * one can be pasted directly into the other), and converts the base64-encoded private/public
+         * keys to hex internally.
          *
-         * Returns true if the string parsed and installed successfully, false if it was
-         * malformed (wrong field count, unparseable controllerId) - this never throws, since
-         * it's meant to validate arbitrary user-pasted input.
+         * Returns null if the string is malformed (wrong field count, unparseable controllerId) - this
+         * never throws, since it's meant to validate arbitrary user-pasted input. Like [fromJsonMap] it
+         * only parses; callers decide whether to [install] the result.
          */
-        fun installPacked(packed: String): Boolean {
+        fun fromPacked(packed: String): O5RegistrationData? {
             val parts = packed.trim().split("|")
-            if (parts.size != 5) return false
-            val controllerId = parts[0].toLongOrNull() ?: return false
-
-            val privateKeyHex = base64ToHexOrNull(parts[1]) ?: return false
-            val publicKeyHex = base64ToHexOrNull(parts[2]) ?: return false
-
-            install(
-                O5RegistrationData(
-                    controllerId = controllerId,
-                    privateKeyHex = privateKeyHex,
-                    publicKeyHex = publicKeyHex,
-                    intermediateCABase64 = parts[3],
-                    tlsCertificateBase64 = parts[4]
-                ),
-                source = O5RegistrationSource.IMPORTED
+            if (parts.size != 5) return null
+            return O5RegistrationData(
+                controllerId = parts[0].toLongOrNull() ?: return null,
+                privateKeyHex = base64ToHexOrNull(parts[1]) ?: return null,
+                publicKeyHex = base64ToHexOrNull(parts[2]) ?: return null,
+                intermediateCABase64 = parts[3],
+                tlsCertificateBase64 = parts[4]
             )
+        }
+
+        /** Parses [packed] with [fromPacked] and installs it as [O5RegistrationSource.IMPORTED]. Returns whether it was valid. */
+        fun installPacked(packed: String): Boolean {
+            install(fromPacked(packed) ?: return false, O5RegistrationSource.IMPORTED)
             return true
         }
 

@@ -81,6 +81,7 @@ class O5CredentialScreensTest {
     fun setUp() {
         clearCertificates()
         whenever(preferences.observe(O5StringNonPreferenceKey.PodState)).thenReturn(podStateUpdates)
+        whenever(storage.persistEntry(any(), any())).thenReturn(true)
         whenever(rh.gs(any<Int>())).thenAnswer { context.getString(it.getArgument(0)) }
         whenever(rh.gs(any<Int>(), anyVararg())).thenAnswer {
             context.getString(it.getArgument(0), *it.arguments.drop(1).toTypedArray())

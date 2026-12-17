@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Base64
@@ -39,8 +40,8 @@ class O5CredentialImportViewModelTest {
 
     private fun newViewModel() = O5CredentialImportViewModel(secureO5RegistrationStorage, podStateManager, preferences, rh)
 
-    private fun packedCredential(controllerId: Long): String {
-        val privB64 = Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3, 4))
+    private fun packedCredential(controllerId: Long, privateKey: ByteArray = byteArrayOf(1, 2, 3, 4)): String {
+        val privB64 = Base64.getEncoder().encodeToString(privateKey)
         val pubB64 = Base64.getEncoder().encodeToString(byteArrayOf(5, 6, 7, 8))
         return "$controllerId|$privB64|$pubB64||"
     }
@@ -56,6 +57,10 @@ class O5CredentialImportViewModelTest {
         whenever(rh.gs(O5R.string.omnipod_5_certificate_import_empty)).thenReturn("Empty certificate received")
         whenever(rh.gs(O5R.string.omnipod_5_certificate_import_parse_error)).thenReturn("Could not parse that certificate")
         whenever(rh.gs(O5R.string.omnipod_5_certificate_store_remove_blocked)).thenReturn("Certificate can only be removed when there is no active pod")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_import_failed)).thenReturn("Could not import")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_import_pod_in_use)).thenReturn("Pod in use")
+        whenever(rh.gs(O5R.string.omnipod_5_certificate_import_not_saved)).thenReturn("Not saved")
+        whenever(secureO5RegistrationStorage.persistEntry(any(), any())).thenReturn(true)
     }
 
     @AfterEach
@@ -180,6 +185,104 @@ class O5CredentialImportViewModelTest {
         verify(secureO5RegistrationStorage, never()).removeEntry(controllerId)
     }
 
+    /** The certificate signs every session from the pairing on, also before the activation is done. */
+    @Test
+    fun `removeCredential does not remove while a pod is being activated`() {
+        val vm = newViewModel()
+        val controllerId = 11223344L
+        vm.onInputChanged(packedCredential(controllerId))
+        vm.importCurrentInput()
+        podStateManager.ltk = ByteArray(16)
+        podStateUpdates.value = "paired"
+        assertThat(vm.canRemoveCertificate.value).isFalse()
+
+        vm.removeCredential(controllerId)
+
+        assertThat(O5RegistrationData.contains(controllerId)).isTrue()
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.RemoveBlocked)
+        verify(secureO5RegistrationStorage, never()).removeEntry(controllerId)
+    }
+
+    private fun aPodPairedWith(controllerId: Long) {
+        podStateManager.controllerId = controllerId
+        podStateManager.ltk = ByteArray(16)
+        podStateManager.activationProgress = ActivationProgress.COMPLETED
+    }
+
+    @Test
+    fun `an import does not replace the key the pod in use was paired with`() {
+        val vm = newViewModel()
+        val controllerId = 11223344L
+        vm.onInputChanged(packedCredential(controllerId))
+        vm.importCurrentInput()
+        val inUse = O5RegistrationData.get(controllerId)!!
+        aPodPairedWith(controllerId)
+
+        vm.onInputChanged(packedCredential(controllerId, privateKey = byteArrayOf(9, 9, 9, 9)))
+        vm.importCurrentInput()
+
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Failure("Pod in use"))
+        assertThat(O5RegistrationData.get(controllerId)).isEqualTo(inUse)
+        verify(secureO5RegistrationStorage, times(1)).persistEntry(any(), any())
+    }
+
+    @Test
+    fun `with a pod in use its own key and the certificate of another controller can be imported`() {
+        val vm = newViewModel()
+        val controllerId = 11223344L
+        vm.onInputChanged(packedCredential(controllerId))
+        vm.importCurrentInput()
+        aPodPairedWith(controllerId)
+
+        vm.onInputChanged(packedCredential(controllerId))
+        vm.importCurrentInput()
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Success(controllerId))
+
+        vm.onInputChanged(packedCredential(5L, privateKey = byteArrayOf(9, 9, 9, 9)))
+        vm.importCurrentInput()
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Success(5L))
+    }
+
+    /** A settings import on a new phone brings the pod without its certificate. */
+    @Test
+    fun `the missing certificate of the pod in use can be imported`() {
+        val vm = newViewModel()
+        aPodPairedWith(11223344L)
+
+        vm.onInputChanged(packedCredential(11223344L))
+        vm.importCurrentInput()
+
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Success(11223344L))
+        assertThat(O5RegistrationData.contains(11223344L)).isTrue()
+    }
+
+    @Test
+    fun `a certificate that cannot be saved is reported and not used`() {
+        whenever(secureO5RegistrationStorage.persistEntry(any(), any())).thenReturn(false)
+        val vm = newViewModel()
+
+        assertThat(vm.importFromWebMessage(packedCredential(11223344L))).isFalse()
+
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Failure("Not saved"))
+        assertThat(vm.installedCredentials.value).isEmpty()
+        assertThat(O5RegistrationData.contains(11223344L)).isFalse()
+    }
+
+    @Test
+    fun `a certificate that cannot be saved leaves the one before it in use`() {
+        val vm = newViewModel()
+        vm.onInputChanged(packedCredential(11223344L))
+        vm.importCurrentInput()
+        val before = O5RegistrationData.get(11223344L)!!
+        whenever(secureO5RegistrationStorage.persistEntry(any(), any())).thenReturn(false)
+
+        vm.onInputChanged(packedCredential(11223344L, privateKey = byteArrayOf(9, 9, 9, 9)))
+        vm.importCurrentInput()
+
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Failure("Not saved"))
+        assertThat(O5RegistrationData.get(11223344L)).isEqualTo(before)
+    }
+
     @Test
     fun `importCurrentInput installs and persists a well-formed certificate JSON`() {
         val vm = newViewModel()
@@ -258,7 +361,7 @@ class O5CredentialImportViewModelTest {
         assertThat(vm.importResult.value).isEqualTo(ImportResult.Failure("WebView crashed"))
 
         vm.importError(RuntimeException())
-        assertThat(vm.importResult.value).isEqualTo(ImportResult.Failure("Import failed unexpectedly"))
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Failure("Could not import"))
     }
 
     @Test

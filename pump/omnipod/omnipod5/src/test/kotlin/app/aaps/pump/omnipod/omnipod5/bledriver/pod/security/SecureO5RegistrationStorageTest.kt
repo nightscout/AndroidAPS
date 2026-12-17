@@ -87,7 +87,7 @@ class SecureO5RegistrationStorageTest {
     @Test
     fun `persistEntry stores encrypted text, and loadAndInstallAll installs it again after a restart`() {
         val d = data(0x11223344L)
-        storage.persistEntry(d, O5RegistrationData.O5RegistrationSource.IMPORTED)
+        assertThat(storage.persistEntry(d, O5RegistrationData.O5RegistrationSource.IMPORTED)).isTrue()
 
         assertThat(stored).startsWith(FakeCipher.MARKER)
         assertThat(stored).doesNotContain("0a0b")
@@ -181,10 +181,10 @@ class SecureO5RegistrationStorageTest {
     }
 
     @Test
-    fun `persistEntry does not throw and stores nothing when encryption fails`() {
+    fun `persistEntry says that nothing was stored when encryption fails, and does not throw`() {
         cipher.failEncrypt = true
 
-        storage.persistEntry(data(1L), O5RegistrationData.O5RegistrationSource.IMPORTED)
+        assertThat(storage.persistEntry(data(1L), O5RegistrationData.O5RegistrationSource.IMPORTED)).isFalse()
 
         assertThat(stored).isNull()
         verify(preferences, never()).put(eq(O5StringNonPreferenceKey.RegistrationData), any<String>())
