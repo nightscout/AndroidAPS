@@ -1,0 +1,20 @@
+package app.aaps.core.interfaces.alerts
+
+/**
+ * What the card of an alert has beyond every other card in the notification list: how the user answers the alert behind
+ * it. Made by the alert core only; a card without it is answered by taking the card away.
+ */
+class AlertCard(
+    /** The buttons of its alarm on the watch. */
+    val answers: AlertAnswers,
+    /** Dismiss in the list: [Alerts.dismiss]. */
+    val onDismiss: () -> Unit,
+    /** A tap on the card opens the alarm screen of its alert. Null for an alert that is for information only. */
+    val onOpen: (() -> Unit)? = null,
+    /**
+     * Android: whether the system tray may show this card too, as the user's setting says. False for an alert that rings
+     * on this phone or that the user answered: it has a system notification of its own while it rings
+     * ([AlertPlatform.ringing]), and none after the answer (decided 2026-12-17: an alarm is in one place at a time).
+     */
+    val inSystemTray: Boolean = true
+)

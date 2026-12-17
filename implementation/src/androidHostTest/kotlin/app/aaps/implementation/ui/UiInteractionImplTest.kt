@@ -14,8 +14,6 @@ import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventAlarmDismissed
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
@@ -25,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -56,14 +53,21 @@ class UiInteractionImplTest : TestBase() {
         override val sounds: StateFlow<Map<String, AlertSound>> = MutableStateFlow(emptyMap())
         override fun setSound(setting: AlertSetting, sound: AlertSound?) {}
         override fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean): Boolean = true
-        override fun silenceEverywhere(source: String, key: String, minutes: Int) {}
-        override fun canSilenceEverywhere(alert: Alert): Boolean = false
+        val dismissed = mutableListOf<Pair<String, String>>()
+        var silencedAll = 0
+        override fun dismiss(source: String, key: String) {
+            dismissed += source to key
+        }
+
+        override fun silenceAll() {
+            silencedAll++
+        }
+
         override fun applySharedSilence(silence: SharedSilence) {}
         override fun silencedUntil(source: String, key: String): Long = 0L
         val raised = mutableListOf<Alert>()
         val resolved = mutableListOf<Pair<String, String>>()
-        val silenced = mutableListOf<Pair<String, String>>()
-        val snoozed = mutableListOf<Triple<String, String, Int>>()
+        val silenced = mutableListOf<Triple<String, String, Int?>>()
 
         override fun raise(alert: Alert) {
             raised += alert
@@ -80,12 +84,10 @@ class UiInteractionImplTest : TestBase() {
         }
 
         override fun silence(source: String, key: String, minutes: Int?) {
-            silenced += source to key
+            silenced += Triple(source, key, minutes)
         }
 
-        override fun snooze(source: String, key: String, minutes: Int) {
-            snoozed += Triple(source, key, minutes)
-        }
+        override fun snooze(source: String, key: String, minutes: Int) {}
 
         override fun act(source: String, key: String) {}
 
@@ -106,7 +108,6 @@ class UiInteractionImplTest : TestBase() {
     private val alerts = RecordingAlerts()
     private val notificationManager: NotificationManager = mock()
     private val dateUtil: DateUtil = mock()
-    private val eventBus: RxBus = mock()
     private val eatReminder: EatReminder = mock()
 
     private lateinit var sut: UiInteractionImpl
@@ -114,7 +115,7 @@ class UiInteractionImplTest : TestBase() {
     @BeforeEach
     fun setUp() {
         whenever(dateUtil.now()).thenReturn(1_000L)
-        sut = UiInteractionImpl(aapsLogger, alerts, { notificationManager }, dateUtil, eventBus, { eatReminder })
+        sut = UiInteractionImpl(aapsLogger, alerts, { notificationManager }, dateUtil, { eatReminder })
     }
 
     private fun raised(): Alert = alerts.raised.single()
@@ -263,7 +264,7 @@ class UiInteractionImplTest : TestBase() {
         verify(notificationManager, never()).muteAllAlarms()
     }
 
-    /** Silence on its screen, a swipe or Mute end the timer too, so the overview stops showing "the time is up". */
+    /** Dismiss on its screen and a swipe end the timer too, so the overview stops showing "the time is up". */
     @Test
     fun `answering the eat alarm ends the timer`() {
         sut.runEatReminderAlarm("Time to eat", "AAPS")
@@ -294,33 +295,53 @@ class UiInteractionImplTest : TestBase() {
     // Answering an alarm
     // ---------------------------------------------------------------------------------------------
 
-    /** The watch, the Mute action and a swipe all reach here, and none of them can name an alarm. */
-    @Test
-    fun `stopping silences everything that is ringing`() {
-        sut.stopAlarm("Muted from wear")
-
-        verify(notificationManager).muteAllAlarms()
-    }
-
-    @Test
-    fun `silence and close from the watch also closes the alarm screen`() {
-        sut.dismissAlarm("Dismissed from wear")
-
-        verify(notificationManager).muteAllAlarms()
-        verify(eventBus).send(any<EventAlarmDismissed>())
-    }
-
-    /** Mute is a snooze of the one alert that is ringing, so a second alarm goes on ringing. */
-    @Test
-    fun `muting snoozes the alert that is ringing`() {
+    private fun occlusionRings() {
         alerts.sounding = Alert(
             kind = CoreAlert.PUMP_DRIVER_ALARM, key = "occlusion", severity = AlertSeverity.CRITICAL,
             title = TextRef.Literal("Occlusion"), raisedAt = 500L
         )
+    }
 
-        sut.muteAlarm(5, "Mute 5 min")
+    /** The quick snooze of the watch and a swipe there reach here, and neither can name an alarm. */
+    @Test
+    fun `stopping silences every alert that rings, and the cards that are not alerts`() {
+        occlusionRings()
 
-        assertThat(alerts.snoozed).containsExactly(Triple(UiInteraction.SOURCE, "occlusion", 5))
+        sut.stopAlarm("Muted from wear")
+
+        assertThat(alerts.silencedAll).isEqualTo(1)
+        assertThat(alerts.dismissed).isEmpty()
+        verify(notificationManager).muteAllAlarms()
+    }
+
+    /** Dismiss is for the one alarm the user hears, so a second alarm goes on ringing. */
+    @Test
+    fun `dismissing dismisses the alert that is ringing`() {
+        occlusionRings()
+
+        sut.dismissAlarm("Dismissed from wear")
+
+        assertThat(alerts.dismissed).containsExactly(UiInteraction.SOURCE to "occlusion")
+        assertThat(alerts.silencedAll).isEqualTo(0)
+        verify(notificationManager, never()).muteAllAlarms()
+    }
+
+    @Test
+    fun `dismissing with no alert ringing silences everything instead`() {
+        sut.dismissAlarm("Dismissed from wear")
+
+        assertThat(alerts.dismissed).isEmpty()
+        verify(notificationManager).muteAllAlarms()
+    }
+
+    /** A silence of the one alert that is ringing, so a second alarm goes on ringing. */
+    @Test
+    fun `muting silences the alert that is ringing for the minutes`() {
+        occlusionRings()
+
+        sut.muteAlarm(15, "Silence 15 min")
+
+        assertThat(alerts.silenced).containsExactly(Triple(UiInteraction.SOURCE, "occlusion", 15))
         verify(notificationManager, never()).muteAllAlarms()
     }
 
@@ -332,9 +353,9 @@ class UiInteractionImplTest : TestBase() {
     fun `muting with no alert ringing silences everything instead`() {
         alerts.sounding = null
 
-        sut.muteAlarm(5, "Mute 5 min")
+        sut.muteAlarm(5, "Silence 5 min")
 
-        assertThat(alerts.snoozed).isEmpty()
+        assertThat(alerts.silenced).isEmpty()
         verify(notificationManager).muteAllAlarms()
     }
 }

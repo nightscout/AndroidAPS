@@ -13,7 +13,7 @@ How a pump alert works is in `PUMP_DESIGN.md` (sections 2 and 8). How a CGM rais
 | # | Kind | API | What the user gets | Sound | Platforms | Used by |
 |---|---|---|---|---|---|---|
 | 1 | **In-app notification card** | `NotificationManager.post(NotificationId, text, level, sound?)` | A card in the overview list. Levels: URGENT, IMPORTANT, NORMAL, LOW, INFO, ANNOUNCEMENT | Only URGENT **with** a sound: a rising volume and the alarm screen | Android, iOS, desktop | Most modules; on 2026-11-21 about 70 files in 28 modules, most of them in core, DanaR, DanaRS, sync and constraints |
-| 2 | **Alerts** | `Alerts.raise(Alert)`. Severity CRITICAL, WARNING or INFO; lifetime CONDITION or EVENT | A card. CRITICAL: the alarm screen. WARNING: one chime as an Android notification. Silence is a 30-minute snooze that survives a restart; the watch is told | CRITICAL rings until answered, WARNING once | Android, iOS, desktop (since 2026-11-24) | Carelevo, the `runAlarm` shim (row 3), the BG alarms, Nightscout announcements, and the core's own alarms (step 4: `CoreAlert`) |
+| 2 | **Alerts** | `Alerts.raise(Alert)`. Severity CRITICAL, WARNING or INFO; lifetime CONDITION or EVENT | A card. CRITICAL: the alarm screen, or its Android notification while that screen is not up. WARNING: one Android notification with one sound. Dismiss and Silence, see "Dismiss and Silence" in section 6; both survive a restart; the watch is told | CRITICAL rings until answered, WARNING once | Android, iOS, desktop (since 2026-11-24) | Carelevo, the `runAlarm` shim (row 3), the BG alarms, Nightscout announcements, and the core's own alarms (step 4: `CoreAlert`) |
 | 3 | **App alarms** | `UiInteraction.runAlarm(...)`. Now a shim: it raises an EVENT alert with the source `"aaps"` | As row 2: the alarm screen until it is answered | `BOLUS_ERROR`, `EAT_REMINDER`, `ALARM` | Android, iOS, desktop | A command that failed (overview, main activity), an insulin change not written, the eat reminder, the automation reminder, and the drivers' own alarms: DanaR v2, DanaRS, Diaconn, EOPatch, Medtronic, Omnipod Dash and Eros |
 | 4 | **Local alerts** | `LocalAlertUtils` | **Pump unreachable** as a CRITICAL alert since step 4 (also an SMS) | `ALARM` | Android, iOS, desktop | Core |
 | 5 | **Nightscout announcements** | `NsIncomingDataProcessor` | A careportal announcement as a WARNING alert (source `"nightscout"`), when "NS announcements" is on. Nightscout's level 1 and 2 alarms were removed on 2026-11-23 (step 3) | One chime | Android, iOS, desktop | NS client |
@@ -21,7 +21,7 @@ How a pump alert works is in `PUMP_DESIGN.md` (sections 2 and 8). How a CGM rais
 | 7 | **Loop notifier** | `LoopNotifier` (`AndroidLoopNotifier`, `IosLoopNotifier`, `DesktopLoopNotifier`) | A system notification: the open-loop suggestion. Carbs required is an alert since step 6 | The channel's sound; silent while Do Not Disturb is on and its override is off | Android, iOS, desktop (a card) | Loop |
 | 8 | **Ongoing notification** | `NotificationHolder`, `PersistentNotificationPlugin` | The permanent notification of the foreground service, with BG, IOB and the loop status | None | Android | Services, the persistent notification plugin |
 | 9 | **Eat reminder countdown** | `AndroidEatReminderAlarm`, `IosEatReminderAlarm` | A quiet countdown notification, then the alarm (row 3) with "+5 min" | At the end | Android, iOS, watch | The wizard's "time to eat" |
-| 10 | **Watch** | `PhoneAlarmWatch`, `DataHandlerWear`, `EatReminderWatch` | The phone's alarm on the watch with Silence and Mute, the bolus progress, open-loop suggestions, the eat timer | The watch's channels | Wear OS | Rows 2, 3, 7 and 9 |
+| 10 | **Watch** | `PhoneAlarmWatch`, `DataHandlerWear`, `EatReminderWatch` | The phone's alarm on the watch with Dismiss and Silence, the bolus progress, open-loop suggestions, the eat timer | The watch's channels | Wear OS | Rows 2, 3, 7 and 9 |
 | 11 | **A driver's own notification** | The Insight `ALERT_CHANNEL_ID` | Insight alerts on a channel of their own | Its own | Android | Insight (an exception to `PUMP_DRIVER_ACCEPTANCE.md` A2) |
 | 12 | **Short messages** | `ToastUtils`, snackbars | A message that goes away by itself, with no history | None | Android; iOS for snackbars | Screens, the result of an action |
 
@@ -31,7 +31,8 @@ How a pump alert works is in `PUMP_DESIGN.md` (sections 2 and 8). How a CGM rais
 
 | Card | What Android shows |
 |---|---|
-| URGENT with a sound | A **silent** notification on an alarm channel. The sound comes from `AlarmSoundPlayer`, with a rising volume, so the user is not alerted twice for one alarm |
+| The card of an alert (`NotificationId.ALERT`) | Nothing. An alert that waits for an answer has a notification of its own, posted by `AndroidAlertPlatform` (section 6, "One place at a time"), and one that was answered has none. Only a kind set to Silent and an INFO alert have their card in the tray, without a sound, as the last row says |
+| Any other URGENT card with a sound (the drivers not on alerts yet, the plugin cards) | A **silent** notification on an alarm channel. The sound comes from `AlarmSoundPlayer`, with a rising volume, so the user is not alerted twice for one alarm |
 | Any other card | Shown in the tray when "raise urgent alarms as Android notification" (`BooleanKey.AlertUrgentAsAndroidNotification`, on by default) is on **and** the card has no buttons, **at any level**. A card with buttons is answered in the app |
 
 **A card in the tray makes a sound.** The tray channel `AndroidAPS-Overview` is created with HIGH importance and no
@@ -39,9 +40,9 @@ How a pump alert works is in `PUMP_DESIGN.md` (sections 2 and 8). How a CGM rais
 heads-up, for a card of any level, INFO included (checked on a Pixel, 2026-11-21: `mImportance=4`,
 `mSound=.../notification_sound`). The setting's name says "urgent" and the code comment says "no-sound, visual
 only", but neither is true: the 2017 version sent only URGENT cards to the tray, and its level check is gone.
-The card of an alert (`NotificationId.ALERT`) is the exception since 2026-11-22: it goes to the tray with no sound,
-because the alert core already decides what is heard. Before, a WARNING alert sounded twice (its chime and the
-ding) and a card of a Silent kind dinged.
+The card of an alert (`NotificationId.ALERT`) is the exception since 2026-11-22: it made no sound in the tray, because
+the alert core already decides what is heard. Since 2026-12-17 it is in the tray only as the table above says: a
+WARNING alert had two entries there, its chime and its card.
 
 ## 3. Android notification channels
 
@@ -83,8 +84,8 @@ which ring only while the app runs. Its only sound is the system beep.
 - **Every card in the tray makes a sound** (section 2): any card without buttons, at any level, dings with the
   phone's notification sound while the tray setting is on. Only the cards of alerts do not.
 - **The alarm screen over another app (Android).** Android does not let an app in the background put a screen over
-  another app (#5338): the alarm rings, its notification pops up with Mute, and the alarm screen shows when AAPS is
-  opened. On a locked phone the screen wake brings it up. Since 2026-11-22 the user can allow "Display over other
+  another app (#5338): the alarm rings, its notification pops up with Dismiss and Silence, and the alarm screen shows
+  when AAPS is opened. On a locked phone the screen wake brings it up. Since 2026-11-22 the user can allow "Display over other
   apps" (Settings > Alerts), and then the alarm screen opens at once also over another app (checked on the
   Pixel, Android 16: `BAL_ALLOW_SAW_PERMISSION`). It is optional, but recommended since 2026-11-26: the permissions
   sheet lists it as "Recommended" with "Not now" (`PermissionGroup.optional`). Declined, it no longer opens the sheet
@@ -142,6 +143,54 @@ Alerts keep their three severities: CRITICAL, WARNING, INFO. The list of cards h
   the buttons unclear: "silence" is now for this alarm only). A rule has no silence length any more: where there is no button (a
   swipe, the watch, Mute), the BG kind decides (`BgAlert.silenceMinutes`: urgent low 15 min, lows and missed
   readings 30 min, highs 1 h). The pause planned ahead is only "Pause all BG alarms" on the BG alarms screen.
+  Changed 2026-12-17: Dismiss next to the lengths, and no "On every phone" any more (the next point).
+- **Dismiss and Silence** (decided 2026-12-17, the user: "silence = current phone only, dismiss = everywhere, no
+  checkbox"). Two answers, with the same meaning in every place:
+
+  | | Silence, for a time | Dismiss |
+  |---|---|---|
+  | Alarm screen and Android notification of this phone | Go away | Go away |
+  | Card in the list of this phone | Stays, without sound, and can still be dismissed | Goes away |
+  | The other paired phones | Nothing changes, they ring on | Alarm screen, notification and card go away there too |
+  | Rings again when it is still there | After the time, on this phone | After the kind's usual time (`BgAlert.silenceMinutes`), on every phone |
+
+  - Dismiss on a client also stops the master's alarm. There is no exception for the master (decided 2026-12-17).
+  - Dismiss is for the other phones only for a BG alarm, because only those ring on more than one phone. A pump's alert
+    rings on the master, and a client has the announcement of it: two things, each answered on its own phone.
+  - A protected kind (urgent low) keeps its quiet card after Dismiss, on every phone. It is quiet for 30 minutes at most.
+  - An EVENT ends with Dismiss. Silence brings it back after 5 minutes.
+  - A fault that lasts (a CONDITION of a pump or a CGM) has no Dismiss on the alarm screen and in the notification
+    (`Alert.canDismiss`). Its own action, or its end, takes it away.
+  - A swipe of the notification, on the phone and on the watch, is a Silence with no length: the kind's usual time, this
+    phone only. An EVENT ends.
+
+  | Place | Buttons |
+  |---|---|
+  | Alarm screen, BG alarm | Dismiss; Silence 15 min, 30 min, 1 h (urgent low: 15 and 30 min); "Pause all BG alarms for 1 h" |
+  | Alarm screen, EVENT | Dismiss; Silence for 5 min |
+  | Alarm screen, a fault that lasts | Its action; Silence 15 min, 30 min, 1 h (protected: 15 and 30 min) |
+  | Notification and watch (`Alert.answers`) | BG alarm: Dismiss, 15 min, and 30 min for a WARNING. EVENT: Dismiss, 5 min. A fault that lasts: 15 and 30 min, and 5 min for a WARNING |
+  | Card in the list | Dismiss. A tap on the card opens the alarm screen |
+
+- **One place at a time** (Android, decided 2026-12-17, the user: "alarm appear only on one place depending on
+  situation"). Before, one alarm was on the alarm screen and in a notification at the same time, and the list could open
+  by itself over both.
+
+  | Situation | Where the alarm is |
+  |---|---|
+  | AAPS is open, CRITICAL | The alarm screen only. If Android does not open it in 3 seconds, the notification |
+  | AAPS in the background, or the phone locked | The notification, until the alarm screen opens |
+  | The user leaves AAPS while it rings | The notification |
+  | WARNING | One notification with the sound and the buttons, also while AAPS is open |
+  | Answered | No notification. The list does not open by itself for it (`AapsNotification.opensList`) |
+
+  - The core tells the platform which alerts wait for an answer (`AlertPlatform.ringing`), and `AndroidAlertPlatform` has
+    one notification for each of them. A new text of the same alarm does not pop up or vibrate again.
+  - The core also knows whose alarm screen is up (`Alerts.alarmScreen`). It closes when the alarm is answered in any other
+    place: the notification, the watch, another phone.
+  - The setting "Raise urgent alarms as Android notifications" has no effect on an alert that rings.
+  - Not on iOS yet: every card still has a notification there, also while AAPS is open, so an alarm can be in two places.
+    The buttons and their meaning are the same as on Android. The desktop is as before.
 - **Scheduled alerts: ring at a time, unless cancelled before.** The platform books it in advance (a local
   notification on iOS, `AlarmManager` on Android), so it rings also when the app cannot run. It replaces four
   mechanisms of their own: `IosMissedReadingAlarm`, the eat reminder alarms, the automation reminder
@@ -320,8 +369,8 @@ Built 2026-11-24 (step 4), as in the table, with these differences:
   - The setting "Alert on carbs required" went: the kind's Ring, Silent or Off decides. A phone that had it off gets
     the kind set to Off (`PreferenceMigrations.carbsRequiredAlert`).
   - The three "Ignore 5 / 15 / 30 min" buttons of the loop's notification became silence buttons on the
-    notification of **every WARNING alert that lasts** (CONDITION), on Android (`AlertSilenceReceiver`) and iOS (a
-    notification category). An EVENT has none: answering it ends it.
+    notification of **every WARNING alert that lasts** (CONDITION), on Android and iOS (a notification category). Since
+    2026-12-17 every alert has the buttons of `Alert.answers` there (Android: `AlertAnswerReceiver`).
   - The loop notifier's carbs notification, its ignore receiver and `Loop.disableCarbSuggestions` went.
   - The announcement keeps its own setting ("Create announcements from carbs required"), now once per occurrence
     instead of at every loop run; the core writes none for this kind (`AlertKind.announced`). The user entry is also
@@ -501,7 +550,7 @@ rings because of it (decided 2026-11-21: acceptable).
   can be reached, the master deciding last writer wins. Each phone keeps only how it rings (Ring, Silent, Off, the
   sound, the pause).
   - The phone that silences does it on itself at once, never waiting for the way round: a client that is not
-    connected still stops ringing (`Alerts.silenceEverywhere`).
+    connected still stops ringing (`Alerts.dismiss`).
   - A client sends it to the master as a signed client-control message `alert_silence` (role Meal assistant or
     higher: it quiets the master's phone too). The master keeps its own and its clients' silences that hold now in
     `StringNonKey.AlertSharedSilences`, a hot key, so its hot status doc takes the list to every client within
@@ -511,6 +560,10 @@ rings because of it (decided 2026-11-21: acceptable).
     Urgent low is silenced from another phone for 30 minutes at most, as on the phone itself.
   - Offered only with client control on: on the master with a paired client, on a client when paired with a role
     that may send it.
+- Changed 2026-12-17 (decision 21): the choice at the moment of silencing went, with its checkbox. Dismiss is for every
+  phone, Silence for this phone, in every place the alarm can be answered. The way between the phones is the one above.
+  What arrives is a Dismiss: the card goes away too, not only the sound. Without the link (not paired, client control
+  off, or a role that may not send it) Dismiss is for this phone only, and the button is the same.
 - **Escalation (a later step).** A client can be set to ring only when the master has not answered within N minutes;
   optionally an SMS to a contact. It needs the shared silence.
 
@@ -615,8 +668,8 @@ The order matters: step 3 must not come before step 2.
    `IosMissedReadingAlarm`; the setting "Alert if no BG data is received" and its threshold stayed, until the switch
    became the choice of the kind on 2026-11-26, section 6); 2c persistent high,
    falling and rising fast and predicted low as rule types of the same screen; 2d smart silence and the pause;
-   2e the sound per kind and the Test button; 2f the silence on every phone. The escalation comes
-   later, after the basics work.
+   2e the sound per kind and the Test button; 2f the silence on every phone (since 2026-12-17 Dismiss, decision 21).
+   The escalation comes later, after the basics work.
 3. The Nightscout alarms removed; announcements as a WARNING alert. Built 2026-11-23: see "Nightscout" above.
 4. The core's sounding cards to alerts (the table above). Built 2026-11-24, with the desktop on the alert core: see
    "Review of today's notification ids". The ids that lost their last user went with it.
@@ -625,10 +678,9 @@ The order matters: step 3 must not come before step 2.
 6. Carbs required as an alert. Built 2026-11-24: see "Review of today's notification ids".
 7. The cleanups, after the other drivers. Those move to alerts when each is reworked for shared code and the new
    acceptance file; until then the alert work only must not break them (decided 2026-11-25). The `sound` parameter and the URGENT level of the public `post`, the
-   silent tray channel with only IMPORTANT cards, the tray setting's name, `ToastUtils`. Also whether an alert's card
-   goes to the tray when the alert has its own system notification: a WARNING shows two entries today, the chime
-   with the silence buttons and the card without them (found on iOS 2026-11-25; since then the card is titled by
-   the alert, no longer "Info"; the system notification has the alert's text alone under it). Done on the way
+   silent tray channel with only IMPORTANT cards, the tray setting's name, `ToastUtils`. An alert's card does not go to
+   the tray any more when the alert has its own system notification (Android, 2026-12-17, decision 21): a WARNING had two
+   entries, the chime with the silence buttons and the card without them. Done on the way
    (2026-11-25): the cards a previous run left in the tray are cleared at start (`NotificationManager.clearLeftovers`),
    and a silenced alert whose text changes books its re-ring again, so the re-ring shows the latest value. And
    Dismiss on the card of a kind that is not protected hides it until its silence ends (30 min), like the old
@@ -651,7 +703,8 @@ The order matters: step 3 must not come before step 2.
 9. **No "raise after" delay in the alert core.** Noise for one user is that user's choice to silence.
 10. **BG level rules are a list with time windows**; urgent low is protected, and it is always there while AAPS reads the
     sensor itself (decision 20); one active level alert per direction.
-11. **A silence is shared between the phones**, and each phone chooses whether it takes silences from the others.
+11. **A silence is shared between the phones**, and each phone chooses whether it takes silences from the others. Built
+    otherwise: first as a choice at the alarm (2f), since 2026-12-17 as Dismiss (decision 21).
 12. **Escalation** (a client rings when the master did not answer, an SMS) is designed now and built later.
 13. **The sound per kind, per phone:** a bundled AAPS sound, or on Android any ringtone of the phone. Since 2026-11-26
     a kind of a group plays its group's sound; there is no sound per exception.
@@ -690,6 +743,10 @@ The order matters: step 3 must not come before step 2.
     - A change of the source applies at once. An urgent low that rings ends, also when the readings are old. The
       threshold stays stored.
     - `UrgentLowAvailability` has this rule, for the alarm and for the settings.
+21. **Silence is for this phone, Dismiss for every phone, and an alarm is in one place at a time** (2026-12-17, section
+    6). It takes the place of the "On every phone" checkbox of 2f, of Mute, and of the alarm screen and the notification
+    at the same time. Dismiss on a client also stops the master's alarm: the user decided against an exception. If BG is
+    still past the limit, the alarm rings again on every phone after its usual time.
 
 Open, with a recommendation:
 
@@ -701,7 +758,8 @@ Open, with a recommendation:
 
 Decided: the silence lengths the alarm screen offers (2026-11-22): 15 min to 4 h, a protected kind 15 and 30 min
 only (xDrip offers 10 minutes to 12 hours, with 35 minutes for a low and 2 hours for a high as the defaults).
-Changed 2026-11-26: 15 min, 30 min and 1 h, one tap each, and "Pause all BG alarms for 1 h" (section above).
+Changed 2026-11-26: 15 min, 30 min and 1 h, one tap each, and "Pause all BG alarms for 1 h" (section above). Since
+2026-12-17 Dismiss is next to them, and an EVENT has Dismiss and 5 min.
 
 ## 7. How to find them again
 

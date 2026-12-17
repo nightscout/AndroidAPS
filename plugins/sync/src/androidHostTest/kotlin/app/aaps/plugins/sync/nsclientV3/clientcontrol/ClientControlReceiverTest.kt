@@ -747,7 +747,7 @@ internal class ClientControlReceiverTest {
         assertThat(acks).isEmpty()
     }
 
-    // -- alert_silence: "Silence everywhere" of a BG alarm on a client (ALARMS.md, step 2f) -----------------
+    // -- alert_silence: Dismiss of a BG alarm on a client (ALARMS.md, decision 21) --------------------------
 
     private fun silence(until: Long = now + 30 * 60_000L, sentAt: Long = now, source: String = BgAlert.SOURCE) =
         ClientControlMessage.AlertSilence(source = source, key = "low", raisedAt = now - 10 * 60_000L, until = until, sentAt = sentAt)

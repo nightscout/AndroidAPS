@@ -490,13 +490,18 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         verify(uiInteraction, timeout(2000)).stopAlarm("Muted from wear")
     }
     @Test fun `onEventSync dispatches a posted DismissAlert to its handler`() {
-        // Silence on the watch's notification of the alarm: stop and close the screen, where the quick snooze leaves it
-        rxBus.send(EventData.DismissAlert(0L))
+        // Dismiss on the watch is Dismiss on the phone: the alarm goes away, on every paired phone
+        rxBus.send(EventData.DismissAlert(0L, everywhere = true))
         verify(uiInteraction, timeout(2000)).dismissAlarm("Dismissed from wear")
+    }
+    @Test fun `a swipe on the watch, and Silence of an old watch app, only silence this phone`() {
+        rxBus.send(EventData.DismissAlert(0L))
+        verify(uiInteraction, timeout(2000)).stopAlarm("Silenced from wear")
+        verify(uiInteraction, never()).dismissAlarm(any())
     }
     @Test fun `onEventSync dispatches a posted MuteAlert to its handler`() {
         rxBus.send(EventData.MuteAlert(0L, minutes = 5))
-        verify(uiInteraction, timeout(2000)).muteAlarm(5, "Muted from wear for 5 min")
+        verify(uiInteraction, timeout(2000)).muteAlarm(5, "Silenced from wear for 5 min")
     }
     @Test fun `onEvent dispatches a posted ActionBolusPreCheck to the suspend handler`() {
         // onEvent wraps the handler in rxCompletable, which runs the coroutine off the posting thread —

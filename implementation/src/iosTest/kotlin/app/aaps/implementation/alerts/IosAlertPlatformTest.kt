@@ -95,7 +95,7 @@ class IosAlertPlatformTest {
 
     @Test
     fun `a critical alert asks for the alarm screen`() {
-        platform.showAlarmScreen(alert())
+        platform.showAlarmScreen(alert(), vibrate = false)
 
         assertEquals(AlertId("carelevo", "occlusion"), platform.alarmScreen.value)
     }
@@ -110,7 +110,7 @@ class IosAlertPlatformTest {
      */
     @Test
     fun `closing the screen drops the request`() {
-        platform.showAlarmScreen(alert())
+        platform.showAlarmScreen(alert(), vibrate = false)
         platform.alarmScreenClosed("carelevo", "occlusion")
 
         assertNull(platform.alarmScreen.value)
@@ -125,7 +125,7 @@ class IosAlertPlatformTest {
      */
     @Test
     fun `a close for another alert leaves the request alone`() {
-        platform.showAlarmScreen(alert(key = "occlusion"))
+        platform.showAlarmScreen(alert(key = "occlusion"), vibrate = false)
         platform.alarmScreenClosed("carelevo", "empty-reservoir")
 
         assertEquals(AlertId("carelevo", "occlusion"), platform.alarmScreen.value)
@@ -134,8 +134,8 @@ class IosAlertPlatformTest {
     /** A later alert replaces the one before it, as there is only one screen. */
     @Test
     fun `a second alert takes the screen over`() {
-        platform.showAlarmScreen(alert(key = "occlusion"))
-        platform.showAlarmScreen(alert(key = "empty-reservoir"))
+        platform.showAlarmScreen(alert(key = "occlusion"), vibrate = false)
+        platform.showAlarmScreen(alert(key = "empty-reservoir"), vibrate = false)
 
         assertEquals(AlertId("carelevo", "empty-reservoir"), platform.alarmScreen.value)
     }

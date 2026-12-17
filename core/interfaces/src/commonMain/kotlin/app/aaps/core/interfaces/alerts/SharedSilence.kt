@@ -6,11 +6,13 @@ import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
 /**
- * A silence of a BG alarm given on one phone for every phone: "Silence everywhere" (`_docs/ALARMS.md`, step 2f).
+ * Dismiss of a BG alarm on one phone, for every paired phone (`_docs/ALARMS.md`, decision 21). Silence is for the phone
+ * where it is given and is never here.
  *
- * The phones share one set of BG rules, so each one raises the same alarm from the same readings; the silence names it
- * by [source], [key] and the time of its occurrence ([raisedAt]), and holds until [until]. [sentAt] is the sender's
- * clock when it was given: a silence from a phone whose clock is ahead is refused ([accepts]).
+ * The phones share one set of BG rules, so each one raises the same alarm from the same readings; this names it by
+ * [source], [key] and the time of its occurrence ([raisedAt]). The alarm goes away, and rings again after [until] when it
+ * is still there. [sentAt] is the sender's clock when it was given: one from a phone whose clock is ahead is refused
+ * ([accepts]).
  *
  * The master keeps the list of the silences that hold now in `StringNonKey.AlertSharedSilences` and sends it to every
  * client in its hot status doc; a client sends its own to the master over the client-control link. The phone that
@@ -63,13 +65,13 @@ data class SharedSilence(
 }
 
 /**
- * The client-control link, for "Silence everywhere" on a client (`_docs/ALARMS.md`, step 2f). Implemented by the
+ * The client-control link, for Dismiss on a client (`_docs/ALARMS.md`, decision 21). Implemented by the
  * Nightscout client; the alert core sends through it and knows nothing of Nightscout.
  */
 interface SharedSilenceLink {
 
     /**
-     * Whether a silence can be given for every phone from here: on the master, client control is on and a client is
+     * Whether an alarm can be dismissed on every phone from here: on the master, client control is on and a client is
      * paired; on a client, it is paired, client control is on and its role may silence the master's alarms.
      */
     fun available(): Boolean

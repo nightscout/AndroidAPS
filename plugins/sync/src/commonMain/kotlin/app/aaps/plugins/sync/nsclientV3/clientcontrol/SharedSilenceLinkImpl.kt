@@ -22,12 +22,12 @@ import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 
 /**
- * "Silence everywhere" over the client-control link (`_docs/ALARMS.md`, step 2f).
+ * Dismiss of a BG alarm over the client-control link (`_docs/ALARMS.md`, decision 21).
  *
- * A client sends its silence to the master as a signed [ClientControlMessage.AlertSilence]; the master keeps it with
- * its own in its list of shared silences and its hot status doc takes them to every client. The phone that silences
- * has already done it on itself, so the send is fire-and-forget: when it does not reach the master, only the other
- * phones go on ringing.
+ * A client sends it to the master as a signed [ClientControlMessage.AlertSilence]; the master keeps it with its own in
+ * its list of shared silences and its hot status doc takes them to every client. On the phone where it was dismissed the
+ * alarm is already gone, so the send is fire-and-forget: when it does not reach the master, only the other phones go on
+ * ringing.
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)

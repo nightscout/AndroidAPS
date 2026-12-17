@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.plugin
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -77,7 +78,7 @@ class PluginBaseStartFailureTest {
             actions: List<NotificationAction>,
             validityCheck: (() -> Boolean)?,
             alarmTitle: String?,
-            canMute: Boolean,
+            alertCard: AlertCard?,
             tellWatch: Boolean,
             breakThroughDnd: Boolean,
             ringtoneUri: String?,
