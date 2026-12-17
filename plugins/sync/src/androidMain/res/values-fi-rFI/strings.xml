@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">Estetty latausasetusten vuoksi</string>
     <string name="blocked_by_connectivity">Estetty yhteysasetusten vuoksi</string>
     <string name="no_connectivity">Ei yhteyttä</string>
-    <string name="unsupported_ns_version">Nightscoutin versiota ei tueta</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Valtuutetut clientit</string>
