@@ -1064,7 +1064,6 @@
     <string name="search_history_remove">Eltávolítás a legutóbbi keresések közül</string>
     <!--    Food Management -->
     <string name="food_management">Ételek</string>
-    <string name="food_deleted">Étel törölve</string>
     <string name="edit_food">Étel szerkesztése</string>
     <string name="add_food">Étel hozzáadása</string>
     <string name="name">Név</string>
@@ -1072,7 +1071,6 @@
     <string name="subcategory">Alkategória</string>
     <string name="portion">Adag</string>
     <string name="unit_label">Mértékegység</string>
-    <string name="undo">Visszavonás</string>
     <string name="no_data">Nincs adat</string>
     <string name="manage_food_desc">Az ételadatbázis bejegyzéseinek kezelése</string>
     <string name="label_carbs_g">Szénhidrát (g)</string>
