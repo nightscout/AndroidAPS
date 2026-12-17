@@ -1642,6 +1642,22 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `a new temp basal does not ring when the cancel of the old one lost its answer and the pod took it`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        loseAnswer(StopDeliveryCommand::class.java, podTakes = true, DeliveryStatus.TEMP_BASAL_ACTIVE, DeliveryStatus.BASAL_ACTIVE)
+
+        val result = plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        // The new temp basal was not sent, so the command failed. The cancel is settled by the status read, and the
+        // "delivery not confirmed" alert was never raised: before, it rang until that read ended it.
+        assertThat(result.success).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.raised.map { it.kind }).doesNotContain(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+        verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(ble, never()).sendCommand(any<ProgramTempBasalCommand>(), any())
+    }
+
+    @Test
     fun `a basal program the pod took with its answer lost is reported as written`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
         // A pod that is stopped already gets no suspend first, so the basal program is the only command.

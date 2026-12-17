@@ -1794,7 +1794,9 @@ class O5PumpPlugin @Inject constructor(
             tempBasalSetResult(podRate, durationInMinutes)
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "Error in O5 setTempBasalAbsolute", e)
-            val outcome = historyId?.let { checkFailedCommandLocked(O5PodStateManager.PendingDoseType.TEMP_BASAL_START, it) }
+            // With no record yet, what failed is the cancel of the temp basal that ran. The pod is asked about that one
+            // too, before the alert: a cancel the pod took must not ring "not confirmed".
+            val outcome = checkFailedCommandLocked(O5PodStateManager.PendingDoseType.TEMP_BASAL_START, historyId)
             if (outcome == DoseOutcome.TAKEN) {
                 aapsLogger.info(LTag.PUMP, "O5 the answer to the temp basal was lost, but the pod took it")
                 queueBasalCorrectionIfNeeded()
