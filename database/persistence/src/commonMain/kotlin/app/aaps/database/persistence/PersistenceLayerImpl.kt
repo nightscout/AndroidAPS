@@ -2530,6 +2530,10 @@ class PersistenceLayerImpl(
                 aapsLogger.debug(LTag.DATABASE, "Updated Food $it")
                 transactionResult.updated.add(it.fromDb())
             }
+            result.updatedNsId.forEach {
+                aapsLogger.debug(LTag.DATABASE, "Updated nsId of Food from its echo $it")
+                transactionResult.updatedNsId.add(it.fromDb())
+            }
             log(ueValues)
             transactionResult
         } catch (e: Exception) {

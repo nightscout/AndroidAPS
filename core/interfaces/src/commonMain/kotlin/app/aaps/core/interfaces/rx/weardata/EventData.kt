@@ -625,34 +625,50 @@ sealed class EventData : Event() {
     @Serializable
     data object RemoteDelivered : EventData()
 
-    /** Wear -> Mobile: silence the alarm on the phone. Its screen stays, as Mute on that screen does. */
+    /** Wear -> Mobile: the quick snooze of the watch. Every alarm that rings is silenced on this phone. */
     @Serializable
     data class SnoozeAlert(val timeStamp: Long) : EventData()
 
     /**
-     * Wear -> Mobile: Silence on the watch's notification of the phone's alarm ([AlarmRinging]), or its swipe. The
-     * alarm is silenced and its screen on the phone closes, as Silence on that screen does.
+     * Wear -> Mobile: the answer to the watch's notification of the phone's alarm ([AlarmRinging]). [everywhere] is
+     * Dismiss: the alarm goes away as with Dismiss on the phone, a BG alarm on every paired phone. Without it, it is a swipe
+     * of that notification, or Silence of a watch app older than 4.1: silenced on this phone only.
+     *
+     * [source] and [key] are those of the [AlarmRinging] it answers: another alarm may sound on the phone by now. Null from
+     * an older watch app, and for a card that is not an alert: then the answer is for what sounds.
      */
     @Serializable
-    data class DismissAlert(val timeStamp: Long) : EventData()
+    data class DismissAlert(val timeStamp: Long, val everywhere: Boolean = false, val source: String? = null, val key: String? = null) : EventData()
 
     /**
-     * Wear -> Mobile: "Mute 5 min" on the watch's notification of the phone's alarm. The alarm is silenced and rings
-     * again after [minutes], on the phone and on the watch, as "Mute for 5 minutes" on the phone's screen does.
+     * Wear -> Mobile: "Silence 15 min" on the watch's notification of the phone's alarm. The alarm is silenced on this
+     * phone and rings again after [minutes], on the phone and on the watch. [source] and [key] as in [DismissAlert].
      */
     @Serializable
-    data class MuteAlert(val timeStamp: Long, val minutes: Int) : EventData()
+    data class MuteAlert(val timeStamp: Long, val minutes: Int, val source: String? = null, val key: String? = null) : EventData()
 
     /**
-     * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification
-     * with Silence, and Mute 5 min when [canMute], so it tells why the phone makes a sound. Sent for the alarm
-     * screen ([app.aaps.core.interfaces.ui.UiInteraction.runAlarm], can be muted) and for an urgent notification
-     * with a sound, as "Pump unreachable" (cannot: the phone has only Dismiss for those, and such an alarm comes
-     * back by itself while its cause lasts). Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification,
+     * so it tells why the phone makes a sound, with the buttons the alarm has on the phone's notification: Dismiss when
+     * [dismiss], and Silence for each of [silenceMinutes]. A card that is not an alert has neither, and the watch then shows
+     * one Silence. Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     *
+     * [canMute] is for a watch app older than 4.1, which shows Silence, and Mute 5 min when it is set.
      * [vibrateOnly]: the user chose Vibrate for it on the phone, so the watch vibrates and makes no sound either.
+     * [source] and [key] name the alert, for the answer. Null for a card that is not an alert.
      */
     @Serializable
-    data class AlarmRinging(val timeStamp: Long, val title: String, val status: String, val canMute: Boolean, val vibrateOnly: Boolean = false) : EventData()
+    data class AlarmRinging(
+        val timeStamp: Long,
+        val title: String,
+        val status: String,
+        val canMute: Boolean,
+        val vibrateOnly: Boolean = false,
+        val dismiss: Boolean = false,
+        val silenceMinutes: List<Int> = emptyList(),
+        val source: String? = null,
+        val key: String? = null
+    ) : EventData()
 
     /** Mobile -> Wear: the alarm shown on the phone was stopped, on the phone or from the watch, or replaced. */
     @Serializable

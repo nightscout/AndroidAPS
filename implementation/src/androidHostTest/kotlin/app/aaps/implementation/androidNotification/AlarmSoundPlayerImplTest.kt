@@ -2,6 +2,7 @@ package app.aaps.implementation.androidNotification
 
 import android.app.NotificationManager
 import android.content.Context
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.VibratorManager
@@ -13,6 +14,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +42,7 @@ class AlarmSoundPlayerImplTest {
     private val preferences: Preferences = mock()
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
     private val vibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
+    private val audioManager = context.getSystemService(AudioManager::class.java)
 
     /** All media players of the alarm, the newest last. A new one means that the sound started from the beginning. */
     private val players = mutableListOf<MediaPlayer>()
@@ -53,6 +56,8 @@ class AlarmSoundPlayerImplTest {
         ShadowMediaPlayer.setCreateListener { player, _ -> players += player }
         ShadowMediaPlayer.setMediaInfoProvider { MediaInfo(10_000, 0) }
         shadowOf(notificationManager).setNotificationPolicyAccessGranted(true)
+        // Robolectric starts with every volume at 0
+        audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 5, 0)
         sut = AlarmSoundPlayerImpl(context, mock<AAPSLogger>(), preferences, mock<ResourceHelper>())
     }
 
@@ -63,6 +68,11 @@ class AlarmSoundPlayerImplTest {
 
     private fun vibrate() {
         sut.vibrate(AlarmSound.ALARM, AlarmSoundPlayer.OWNER_INTERNAL)
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun stop() {
+        sut.stop(AlarmSoundPlayer.OWNER_INTERNAL)
         ShadowLooper.idleMainLooper()
     }
 
@@ -158,6 +168,78 @@ class AlarmSoundPlayerImplTest {
 
         assertThat(plays).isTrue()
         assertThat(vibrates).isFalse()
+    }
+
+    // ---- the phone is muted, with the override off --------------------------------------------------
+
+    /** The sound would play on a muted stream: nobody noticed the alarm after the one buzz of its card (S10e, 2026-12-17). */
+    @Test
+    fun `with the ringer on vibrate or silent the alarm vibrates, also when it is asked for again`() {
+        whenever(preferences.get(BooleanKey.AlertOverrideDoNotDisturb)).thenReturn(false)
+
+        for (mode in listOf(AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)) {
+            audioManager.ringerMode = mode
+
+            play()
+            play()
+
+            assertWithMessage("ringer mode $mode").that(vibrates).isTrue()
+            assertWithMessage("ringer mode $mode").that(players).isEmpty()
+            stop()
+            assertWithMessage("stopped in ringer mode $mode").that(vibrates).isFalse()
+        }
+    }
+
+    @Test
+    fun `with the volume of notifications at zero the alarm vibrates`() {
+        whenever(preferences.get(BooleanKey.AlertOverrideDoNotDisturb)).thenReturn(false)
+        audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
+
+        play()
+
+        assertThat(vibrates).isTrue()
+        assertThat(players).isEmpty()
+    }
+
+    /** The alarm stream is not muted by the ringer. */
+    @Test
+    fun `with the override on the ringer does not matter`() {
+        audioManager.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+        audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
+
+        play()
+
+        assertThat(plays).isTrue()
+        assertThat(vibrates).isFalse()
+    }
+
+    @Test
+    fun `an alarm plays its sound once the ringer is on again, and vibrates once it is off`() {
+        whenever(preferences.get(BooleanKey.AlertOverrideDoNotDisturb)).thenReturn(false)
+        audioManager.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+        play()
+
+        audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        play()
+        assertThat(plays).isTrue()
+        assertThat(vibrates).isFalse()
+
+        audioManager.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+        play()
+        assertThat(plays).isFalse()
+        assertThat(vibrates).isTrue()
+    }
+
+    /** It is heard as soon as the user turns the volume up. */
+    @Test
+    fun `a muted phone that cannot vibrate plays the sound all the same`() {
+        whenever(preferences.get(BooleanKey.AlertOverrideDoNotDisturb)).thenReturn(false)
+        shadowOf(vibrator).setHasVibrator(false)
+        audioManager.ringerMode = AudioManager.RINGER_MODE_SILENT
+
+        play()
+
+        assertThat(plays).isTrue()
     }
 
     // ---- the increasing volume, see also AlarmSoundPlayerVolumeTest ---------------------------------

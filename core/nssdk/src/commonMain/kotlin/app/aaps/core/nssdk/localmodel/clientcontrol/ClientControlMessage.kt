@@ -2,6 +2,7 @@ package app.aaps.core.nssdk.localmodel.clientcontrol
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * The closed family of payloads a paired client can send to a master inside a
@@ -201,19 +202,21 @@ sealed class ClientControlMessage {
     data object DismissAlarm : ClientControlMessage()
 
     /**
-     * "Silence everywhere" of a BG alarm on a client (`_docs/ALARMS.md`, step 2f): the master silences the same alarm
-     * and passes the silence to every client in its hot status doc. The client has already silenced its own, so this
-     * is fire-and-forget. [raisedAt] names the occurrence, [until] is the end of the silence, [sentAt] the client's
-     * clock when it was given; all epoch ms.
+     * Dismiss of a BG alarm on a client (`_docs/ALARMS.md`, decision 21): the same alarm goes away on the master, which
+     * passes it to every client in its hot status doc. It is already gone on the client, so there is no ACK: the client sends
+     * it again after an outage until that doc shows it.
+     * [until] is when it rings again if it is still there, [sentAt] the client's clock when it was given, both epoch ms.
+     * [stage] is how bad the alarm was there (`AlertStage` as JSON): a phone where it is worse keeps ringing. Null for missed
+     * readings.
      */
     @Serializable
     @SerialName("alert_silence")
     data class AlertSilence(
         val source: String,
         val key: String,
-        val raisedAt: Long,
         val until: Long,
-        val sentAt: Long
+        val sentAt: Long,
+        val stage: JsonElement? = null
     ) : ClientControlMessage()
 
     /**
@@ -302,7 +305,17 @@ data class BatchActionDto(
     // in its confirmation. calibration reuses [glucoseMgdl] (the fingerstick value).
     val recordKind: String? = null,
     val nsIds: List<String> = emptyList(),
-    val localOnlyCount: Int = 0
+    val localOnlyCount: Int = 0,
+    // food_save: the food's values. [nsIds] holds the Nightscout id of the food to change, and is empty for a new
+    // food. Reuses [carbs].
+    val foodName: String? = null,
+    val foodCategory: String? = null,
+    val foodSubCategory: String? = null,
+    val portion: Double = 0.0,
+    val unit: String? = null,
+    val fat: Int? = null,
+    val protein: Int? = null,
+    val energy: Int? = null
 ) {
 
     companion object {
@@ -336,5 +349,8 @@ data class BatchActionDto(
 
         // calibration: the master stores the fingerstick [glucoseMgdl] paired with its own latest sensor reading.
         const val TYPE_CALIBRATION = "calibration"
+
+        // food_save: the master adds a food, or changes its own copy of the food with the Nightscout id in [nsIds].
+        const val TYPE_FOOD_SAVE = "food_save"
     }
 }
