@@ -418,9 +418,13 @@ class OmnipodDashPumpPlugin(
         if (podStateManager.activeCommand == null) Completable.complete() else step()
     }
 
-    private fun confirmActiveCommand(): Completable =
+    /** @param onDenied called when the pod answered and did not take the command */
+    private fun confirmActiveCommand(onDenied: () -> Unit = {}): Completable =
         podStateManager.updateActiveCommand()
-            .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } }
+            .flatMapCompletable { confirmation ->
+                if (!confirmation.success) onDenied()
+                rxCompletable(Dispatchers.IO) { handleCommandConfirmation(confirmation) }
+            }
 
     private fun checkPodKaput(): Completable = rxCompletable(Dispatchers.IO) {
         if (podStateManager.isPodKaput) {
@@ -902,7 +906,7 @@ class OmnipodDashPumpPlugin(
                 // success if canceled
                 pumpEnactResultProvider().success(bolusCanceled).enacted(false).also {
                     // The user is told why: without a reason the alarm has only the general bolus error text.
-                    if (error is BolusNotTakenException) it.comment(rh.gs(R.string.omnipod_dash_bolus_not_taken))
+                    if (error is CommandNotTakenException) it.comment(rh.gs(R.string.omnipod_dash_bolus_not_taken))
                 }
             }
                 .blockingGet()
@@ -932,8 +936,12 @@ class OmnipodDashPumpPlugin(
         bolusProgressData.updateProgress(percent, TextRef.Literal(msg))
     }
 
-    /** The pod answered and has no record of the bolus command: it never took it, so no insulin was given. */
-    private class BolusNotTakenException : IllegalStateException("The pod did not take the bolus command")
+    /**
+     * The pod answered, and it did not take the command: a pod with a fault, also one that AAPS has not seen yet, or a
+     * command that never got to the pod. Nothing on the pod changed, and for a bolus no insulin was given. The message
+     * is for the user.
+     */
+    private class CommandNotTakenException(message: String) : IllegalStateException(message)
 
     /**
      * @param bolusHistoryId the history entry of the bolus command that was sent. It is read late, because the entry is
@@ -1023,7 +1031,7 @@ class OmnipodDashPumpPlugin(
                 if (bolus == null && podStateManager.activeCommand == null) {
                     // The pod answered, the command waits for no answer any more, and there is no record of this
                     // bolus: the pod never took the command.
-                    return@defer Single.error<Double>(BolusNotTakenException())
+                    return@defer Single.error<Double>(CommandNotTakenException(rh.gs(R.string.omnipod_dash_bolus_not_taken)))
                 }
                 // The command is not confirmed yet, or the record of this bolus has no amount yet (it was made with a
                 // count of the pod that could not be used, see createLastBolus). The next read settles it.
@@ -1038,6 +1046,8 @@ class OmnipodDashPumpPlugin(
             historyEntry = history.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS),
             command = omnipodManager.stopBolus(bolusBeeps).ignoreElements(),
             checkNoActiveCommand = false,
+            // The answer says what the pod gave, also when it did not take the stop: a pod with a fault has ended the bolus
+            failWhenNotTaken = false
         )
     }
 
@@ -1199,7 +1209,9 @@ class OmnipodDashPumpPlugin(
                 aapsLogger.info(LTag.PUMP, "Canceling existing temp basal")
                 executeProgrammingCommand(
                     historyEntry = history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL),
-                    command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).ignoreElements()
+                    command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).ignoreElements(),
+                    // The new temp basal decides: a temp basal that ended by itself meanwhile needs no cancel
+                    failWhenNotTaken = false
                 ).doOnComplete {
                     notifyUnconfirmed(TextRef.AndroidRes(R.string.cancelling_temp_basal_might_have_failed))
                 }
@@ -1483,7 +1495,9 @@ class OmnipodDashPumpPlugin(
             command = omnipodManager.deactivatePod().ignoreElements(),
             checkNoActiveCommand = false,
             // No status read first: a pod with a fault answers it with its alarm, and the deactivation must still go out.
-            avoidSequenceClash = false
+            avoidSequenceClash = false,
+            // A pod with a fault can answer with its alarm only. It has stopped for good, and the user takes it off.
+            failWhenNotTaken = false
         ).doOnComplete {
             if (podStateManager.activeCommand != null) {
                 success = false
@@ -1733,6 +1747,13 @@ class OmnipodDashPumpPlugin(
         omnipodAlerts.timeDifference(true)
     }
 
+    /**
+     * Runs a programming command: sends it, reads from the answer if the pod took it, and then runs [post].
+     *
+     * @param failWhenNotTaken the command fails with a [CommandNotTakenException] when the pod answered and did not take
+     * it, and [post] does not run. Without this a pod with a new fault would report a success for what it refused: the
+     * command is not open any more, so it does not count as unconfirmed.
+     */
     private fun executeProgrammingCommand(
         pre: Completable = Completable.complete(),
         historyEntry: Single<Long>,
@@ -1741,8 +1762,10 @@ class OmnipodDashPumpPlugin(
         command: Completable,
         post: Completable = Completable.complete(),
         checkNoActiveCommand: Boolean = true,
-        avoidSequenceClash: Boolean = true
+        avoidSequenceClash: Boolean = true,
+        failWhenNotTaken: Boolean = true
     ): Completable {
+        var denied = false
         return Completable.concat(
             listOf(
                 pre,
@@ -1760,11 +1783,15 @@ class OmnipodDashPumpPlugin(
                 }.onErrorComplete(),
                 // No check for an open command here: the command made one just before, so a missing one is an error.
                 history.updateFromState(podStateManager),
-                confirmActiveCommand(),
+                confirmActiveCommand(onDenied = { denied = true }),
                 verifyPumpState(),
                 queueStatusReadWhenUnconfirmed(),
                 checkPodKaput(),
                 refreshOverview(),
+                Completable.defer {
+                    if (denied && failWhenNotTaken) Completable.error(CommandNotTakenException(podFaultText() ?: rh.gs(R.string.command_not_taken)))
+                    else Completable.complete()
+                },
                 post,
             )
         )

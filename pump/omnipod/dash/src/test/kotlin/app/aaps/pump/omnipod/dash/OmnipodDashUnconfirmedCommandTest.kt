@@ -2,11 +2,14 @@ package app.aaps.pump.omnipod.dash
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
@@ -14,6 +17,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManag
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
+import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
 import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
@@ -32,16 +36,19 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.ZonedDateTime
 import java.util.EnumSet
+import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
- * A command the pod did not confirm is not reported as done.
+ * A command the pod did not confirm, or did not take, is not reported as done.
  *
  * The driver does not know then if the pod ran the command. A result of "success" would tell the loop and the user
  * something the driver cannot know, and stored settings would count as written to the pod.
@@ -53,6 +60,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     private val history = mock<DashHistory>()
     private val sync = mock<PumpSync>()
     private val queue = mock<CommandQueue>()
+    private val progress = mock<BolusProgressData>()
     private lateinit var plugin: OmnipodDashPumpPlugin
     private var delivery = DeliveryStatus.BASAL_ACTIVE
     private var active: OmnipodDashPodStateManager.ActiveCommand? = null
@@ -63,6 +71,9 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
     /** False: the command is sent, no answer comes back, and the command stays unconfirmed. */
     private var podAnswers = true
+
+    /** False: the pod answers, and its answer shows that it did not take the command. So does a pod with a new fault. */
+    private var podTakes = true
     private var expirationSettingsStored = false
     private var reservoirSettingsStored = false
 
@@ -87,10 +98,12 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     fun setup() = runBlocking<Unit> {
         plugin = OmnipodDashPumpPlugin(
             mock<AAPSLogger>(), rh, preferences, queue, manager, state, history, sync, rxBus,
-            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock()
+            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, progress, mock(), mock(), mock()
         )
         whenever(rh.gs(R.string.cancel_temp_basal_result_is_uncertain)).thenReturn("cancel uncertain")
         whenever(rh.gs(R.string.command_not_confirmed)).thenReturn("not confirmed")
+        whenever(rh.gs(R.string.command_not_taken)).thenReturn("not taken")
+        whenever(rh.gs(R.string.omnipod_dash_bolus_not_taken)).thenReturn("no insulin given")
         whenever(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)).thenReturn("resume unconfirmed")
         whenever(queue.isCustomCommandRunning(any())).thenAnswer { insideItsCommand }
         whenever(state.isPodRunning).thenReturn(true)
@@ -134,7 +147,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
                 Maybe.empty()
             } else {
                 active = null
-                Maybe.just(CommandConfirmed(command, true))
+                Maybe.just(CommandConfirmed(command, podTakes))
             }
         })
         whenever(state.updateExpirationAlertSettings(any(), any(), any(), any()))
@@ -158,12 +171,16 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(sync.expectedPumpState()).thenAnswer { PumpSync.PumpState(expectedTemp, null, null, profile, "12345") }
         whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { expectedTemp = null; true }
         whenever(manager.stopTempBasal(any())).thenAnswer {
-            podAnswer().doOnSubscribe { steps += "command sent" }.doOnComplete { delivery = DeliveryStatus.BASAL_ACTIVE }
+            podAnswer().doOnSubscribe { steps += "command sent" }.doOnComplete { if (podTakes) delivery = DeliveryStatus.BASAL_ACTIVE }
         }
         whenever(manager.silenceAlerts(any())).thenAnswer { podAnswer() }
         whenever(manager.playBeep(any())).thenAnswer { podAnswer() }
         whenever(manager.programAlerts(any())).thenAnswer { podAnswer() }
         whenever(manager.setBasalProgram(any(), any())).thenAnswer { podAnswer() }
+        whenever(manager.setTempBasal(any(), any(), any())).thenAnswer { podAnswer() }
+        whenever(manager.suspendDelivery(any())).thenAnswer { podAnswer() }
+        whenever(manager.bolus(any(), any(), any())).thenAnswer { podAnswer() }
+        whenever(manager.deactivatePod()).thenAnswer { podAnswer() }
     }
 
     /** A temp basal runs on the pod, and AAPS has its record. */
@@ -199,6 +216,115 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         assertThat(expectedTemp).isNotNull()
         verify(sync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
     }
+
+    // region The pod answered and did not take the command
+
+    @Test
+    fun `a temp basal cancel the pod did not take is not a success and ends no record`() = runBlocking<Unit> {
+        aTempBasalRuns()
+        podTakes = false
+
+        val result = plugin.cancelTempBasal(true)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.comment).isEqualTo("not taken")
+        assertThat(active).isNull()
+        assertThat(expectedTemp).isNotNull()
+    }
+
+    @Test
+    fun `a temp basal the pod did not take is not a success`() = runBlocking<Unit> {
+        podTakes = false
+
+        val result = plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.comment).isEqualTo("not taken")
+    }
+
+    @Test
+    fun `the reason of a command a pod with a fault did not take is the fault`() = runBlocking<Unit> {
+        podTakes = false
+        whenever(state.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
+        whenever(rh.gs(eq(CommonR.string.omnipod_common_pod_status_pod_fault_description), any(), any())).thenReturn("occlusion")
+
+        val result = plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("occlusion")
+    }
+
+    @Test
+    fun `a basal profile the pod did not take is not a success`() = runBlocking<Unit> {
+        delivery = DeliveryStatus.SUSPENDED
+        podTakes = false
+        val profile = mock<PumpProfile>()
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
+
+        val result = plugin.setNewBasalProfile(profile)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("not taken")
+    }
+
+    @Test
+    fun `a basal profile is not sent when the pod did not take the suspend before it`() = runBlocking<Unit> {
+        podTakes = false
+        val profile = mock<PumpProfile>()
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
+
+        val result = plugin.setNewBasalProfile(profile)
+
+        assertThat(result.success).isFalse()
+        assertThat(records.values.map { it.commandType }).containsExactly(OmnipodCommandType.SUSPEND_DELIVERY)
+    }
+
+    @Test
+    fun `commands that give no insulin are no success when the pod did not take them`() {
+        podTakes = false
+
+        assertThat(plugin.executeCustomCommand(CommandSilenceAlerts()).success).isFalse()
+        assertThat(plugin.executeCustomCommand(CommandPlayTestBeep()).success).isFalse()
+        assertThat(plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh)).success).isFalse()
+        assertThat(plugin.executeCustomCommand(CommandUpdateAlertConfiguration()).success).isFalse()
+        assertThat(expirationSettingsStored).isFalse()
+        assertThat(reservoirSettingsStored).isFalse()
+        delivery = DeliveryStatus.SUSPENDED
+        assertThat(plugin.executeCustomCommand(CommandResumeDelivery()).success).isFalse()
+    }
+
+    /** The wait for a bolus shows its progress. A bolus the pod did not take must end at once, with no progress. */
+    @Test
+    fun `a bolus the pod did not take ends at once and shows no progress`() = runBlocking<Unit> {
+        podTakes = false
+        whenever(state.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(state.pulsesRemaining).thenReturn(null)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.1 })
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.bolusDelivered).isEqualTo(0.0)
+        assertThat(result.comment).isEqualTo("no insulin given")
+        verifyNoInteractions(progress)
+    }
+
+    /** A pod with a fault can answer the deactivation with its alarm only. The user takes it off, so it must go. */
+    @Test
+    fun `a pod with a fault is removed though it did not take the deactivation`() {
+        podTakes = false
+        whenever(state.isPodKaput).thenReturn(true)
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result.success).isTrue()
+        verify(manager).removeBond()
+        verify(state).reset()
+    }
+
+    // endregion
 
     /**
      * The pod gives 4 bits of the number of the last programming command it took. A command with that same number,

@@ -219,7 +219,7 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandHandleTimeChange(false))
 
-        assertThat(result.success).isTrue()
+        assertThat(result.success).isFalse()
         assertThat(inProgress).isTrue()
         assertThat(loopAllowed()).isFalse()
     }
