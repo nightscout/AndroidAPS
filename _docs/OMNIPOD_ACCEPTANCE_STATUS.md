@@ -95,13 +95,13 @@ and olorinmaia agrees. Both drivers have the same status in every row.
 | A1 | MET | Written: a pod fault, each alert slot the pod reports, a suspended pod, a dose command not confirmed and a pod time that could not be set raise through `Alerts`. A profile write, time change or resume that fails and leaves the pod stopped queues one more status read, so "delivery suspended" rings at once and not at the next read of the loop (`OmnipodAlerts.suspendedNotRaised`; found on the emulator 2026-12-09, where Omnipod 5 did not ring it). Omnipod 5 also judges its alerts at the end of each dose command and after a silence, so a resume or a silenced slot ends its alert at once; Dash already did this on each answer of the pod (found on the emulator the same day: "delivery suspended" stayed after a resume). The cards (`checkPodFault`, `notifyUncertain`, the suspended card) and the Dash `showErrorDialog` are deleted. | Seen on real pods: the slot alerts on both kinds (R14), a fault on Dash ("Pod Expired" at 80 hours, 2026-12-12), and a fault on Omnipod 5 (firmware 7.5.1, fault 0x31, 2026-12-16): "Pod Error" rang in the second the pod answered with its alarm status, the alarm screen showed the reference of that answer (19-00972-04744-049), a 0 U/h record was stored for the stopped delivery, and no other alert came with it ("Profile not set in the pump" did not ring). After an app update with the faulted pod still paired, "Pod Error" rang again from the stored pod state. Seen on the emulator only, and accepted from it: a dose command not confirmed, and a pod time that could not be set. Not seen on a real Omnipod 5 pod: the two alerts of 79 hours and the pod end at 80 hours, because the fault came 7 hours before them (a test build made it, see row 0.14). MET for both drivers, confirmed by olorinmaia on 2026-12-16. | nl-ruud |
 | A2 | MET | Written: no sound and no level from the driver. The sound preferences of both drivers are deleted. | Nothing. On real pods of both kinds (R14) each alert gave one chime from the core and a card, and the driver made no sound. | nl-ruud |
 | A3 | MET | Written: a `DosingEffect` for each kind (`OmnipodAlertKind.effect`), see "Step 1: alert kinds". | Nothing. On real pods of both kinds low reservoir and the pod change reminder came as cards, not as an alarm screen (R14). The kinds are checked on the JVM (T4). | nl-ruud |
-| A4 | MET | Written: each status read raises what the pod reports, also the first after a start. The time each alert started is stored (`DashStringNonPreferenceKey.AlertsRaisedAt`), so after a restart the same occurrence is raised again and a silence holds. `alarmSynced` is deleted. Dash on a real pod, 2026-12-11 (firmware 4.10.0, olorinmaia): the app was stopped by force while "Low Reservoir" was active and not silenced. After the start the alert was raised again before the first status read, with its chime, and its card showed the time from before the restart. Omnipod 5 on a real pod, 2026-12-13 (firmware 9.0.3, nl-ruud): the app was stopped by force twice while the pod change reminder was active and not silenced, and low reservoir had just been silenced on the pod. Each time the reminder was raised again before the first status read (8 seconds before it, both times), with one chime and no alarm screen, and low reservoir did not come back. | Nothing on a real pod. A pod alert can be silenced in AAPS only: "Silence for 5/15/30 min" on the notification, a swipe, or Mute on the watch. The pod knows nothing of that, so a restart during such a silence can happen. On real pods only a silence on the pod was tested. The silence in AAPS over a restart is covered by unit tests on both sides: `OmnipodAlertsTest.aRestartRaisesTheSameOccurrenceAgain`, and in `AlertsImplTest` "a silence survives a restart and holds for the same occurrence". | nl-ruud |
+| A4 | MET | Written: each status read raises what the pod reports, also the first after a start. The time each alert started is stored (`DashStringNonPreferenceKey.AlertsRaisedAt`), so after a restart the same occurrence is raised again and a silence holds. `alarmSynced` is deleted. Dash on a real pod, 2026-12-11 (firmware 4.10.0, olorinmaia): the app was stopped by force while "Low Reservoir" was active and not silenced. After the start the alert was raised again before the first status read, with its chime, and its card showed the time from before the restart. Omnipod 5 on a real pod, 2026-12-13 (firmware 9.0.3, nl-ruud): the app was stopped by force twice while the pod change reminder was active and not silenced, and low reservoir had just been silenced on the pod. Each time the reminder was raised again before the first status read (8 seconds before it, both times), with one chime and no alarm screen, and low reservoir did not come back. Dash on a real pod, 2026-12-17 (firmware 4.10.0, nl-ruud): the app was stopped and started while "Pod Expired" was active and its alarm was silenced. After the start the fault was raised again from the stored pod state, as a card with no sound and no alarm screen, and no second note was written (nightscout/AndroidAPS#5753, see "Found outside the Omnipod drivers"). | Nothing on a real pod. A pod alert can be silenced in AAPS only: "Silence for 5/15/30 min" on the notification, a swipe, or Mute on the watch. The pod knows nothing of that, so a restart during such a silence can happen. On real pods only a silence on the pod was tested. The silence in AAPS over a restart is covered by unit tests on both sides: `OmnipodAlertsTest.aRestartRaisesTheSameOccurrenceAgain`, and in `AlertsImplTest` "a silence survives a restart and holds for the same occurrence". | nl-ruud |
 | A5 | MET | Written: the action of a slot alert silences only its own slots (`CommandSilenceAlerts(alertTypes)`). A fault has no action: the pod has stopped for good. Screen test on the emulator: `AbstractOmnipodUiTest.aPodAlertIsSilencedOnThePodFromItsCard`. Question 6 on real pods: a pod silences only the slot it is asked for, on Dash (R14, 2026-12-11) and on Omnipod 5 (R14, 2026-12-13). | Nothing. Question 6 is answered on real pods of both kinds. | nl-ruud |
 | A6 | MET | Written: a slot alert ends when the pod drops the slot, "delivery suspended" when the pod runs again, "not confirmed" when a status read settles the command, "time difference" when the time is set. `onStop` resolves all; a removed or discarded pod resolves all of the pod. Seen on the emulator (0.10), for both drivers: a slot silenced from its card ends its alert at once, without one more status read, and "delivery suspended" ends at once after a resume. | Seen on real pods: a silenced slot ended at once (both kinds), and "Discard Pod" ended all alerts of the pod (Dash). On a real Omnipod 5 pod with a fault (2026-12-16): the expiry reminder of the user ended when the fault came, "Pod Error" ended when the pod answered the deactivation, and no alert of the pod was left after "Discard Pod". Seen on the emulator only, and accepted from it as for A1: the end of "delivery suspended" and of "time difference". MET for both drivers, confirmed by olorinmaia on 2026-12-16. | nl-ruud |
 | A7 | MET | Written: `OmnipodAlertKind`, one kind per title (5 fault groups, 6 slot kinds, 3 kinds of the driver). | Nothing. On real pods of both kinds (R14) each alert had its own title and card, stayed while the pod reported it and ended when the pod dropped it. | nl-ruud |
 | A8 | MET | Written: `OmnipodDashAlertCatalogue` and `O5AlertCatalogue`, each bound with `@IntoSet`. | Nothing. On real pods of both kinds (R14) each alert had its own title and card, stayed while the pod reported it and ended when the pod dropped it. | nl-ruud |
 | A9 | MET | Written: faults and the driver's kinds are conditions until their cause ends; slots are conditions while the pod reports them. | Nothing. On real pods of both kinds (R14) each alert had its own title and card, stayed while the pod reported it and ended when the pod dropped it. | nl-ruud |
-| A10 | MET | Written: titles and texts are `TextRef`s. A fault has the words of the user's own device (`DashPodFaultTexts`, `O5PodFaultTexts`). | Nothing. Seen in the language of the user on real pods. One new title ("Pod change reminder") is still English on a Dutch phone until Crowdin has its translation; that is not a fault of the code. | nl-ruud |
+| A10 | MET | Written: titles and texts are `TextRef`s. A fault has the words of the user's own device (`DashPodFaultTexts`, `O5PodFaultTexts`). | Nothing. Seen in the language of the user on real pods. Two new titles ("Pod change reminder", and "Pod will stop soon: change it now", seen on 2026-12-17) are still English on a Dutch phone until Crowdin has their translation; that is not a fault of the code. | nl-ruud |
 | T4 | MET | Written: `OmnipodAlertKindTest`: every fault code and every slot has a kind, the fault groups have theirs, a kind that affects dosing is protected. | Nothing. Passes on the JVM. | nl-ruud |
 
 ## Step 1: alert kinds (decided 2026-12-08)
@@ -555,14 +555,21 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
       deactivated pod (`isPodKaput`) is covered by the unit tests only. It is close to
       question 11 ("One cause, two alarms"): the same alarm, but another cause. Seen again on 2026-12-13 on the pod
       simulator with Dash (raised at 17:18 and 17:28), and there the alarm stayed after the pod was gone: see "Found
-      outside the Omnipod drivers".
+      outside the Omnipod drivers". **Seen on a real pod on 2026-12-17** (RBV-SAW, firmware 4.10.0, nl-ruud, app
+      built from `b8187099f5`): the pod stopped at 80 hours (`ALARM_PUMP_EXPIRED` at 4800 minutes). In the three
+      keep-alives in the 12 minutes after "Pod Expired" no profile write was tried, and "Profile not set in the
+      pump" did not come.
     - **The card "No Active Pod"** came one minute after the fault, while the pod was still paired and had to be
-      deactivated (`statusChecker` posts it when the pod does not run). **Left for later.**
+      deactivated (`statusChecker` posts it when the pod does not run). Seen again on 2026-12-17: it came 8 minutes
+      after "Pod Expired" (the check runs every 15 minutes) and stayed next to the fault card until the
+      deactivation. **Left for later.**
     - **A deactivation made one connect.** The command queue does not connect to a pod that does not run, so the
       connect of the deactivation was the only one, and when it failed the user had to press again. A pod that
       has stopped beeps until it is deactivated. **Changed on 2026-12-12:** the deactivation tries the connect
       once more when it fails (`OmnipodDashManagerImplDeactivationTest`). A running pod is not touched: the queue
-      connects to it first, with its own tries. Not seen on a real pod yet.
+      connects to it first, with its own tries. Not seen on a real pod yet: on 2026-12-17 the first connect of the
+      deactivation of a stopped pod (RBV-SAW, firmware 4.10.0) worked, the pod took the deactivation, the command
+      was confirmed, and "Pod Expired" ended with it.
 - **Two error lines after each activation** ("HistoryId not found to for updating from state", "No active command
   to update"), at the first status read. The old build logged the same two lines on 2026-12-08, so the new
   Bluetooth link did not bring them. The same two lines came after each status read with no open command, so the
@@ -570,14 +577,38 @@ Expired" on firmware 11.7.0, and what "Dismiss" does on the card of a pod fault.
   (`getPodStatus`) and the temp basal cancel after an "out of sync" (`cancelTempBasalThePodRuns`) update the history
   record and the open command only when a command is open (`whenCommandOpen`). With no open command the two steps
   only logged and returned, so nothing else changes. After a programming command the steps run as before, and a
-  missing command is still an error line. Two tests in `OmnipodDashUnconfirmedCommandTest` (row 0.15).
+  missing command is still an error line. Two tests in `OmnipodDashUnconfirmedCommandTest` (row 0.15). **Seen on a
+  real pod on 2026-12-17** (RBV-SAW, firmware 4.10.0, nl-ruud): with the build of the change (`4c2cb23a6d`), from
+  12:12 to 12:37, 24 status reads and 18 command confirmations, all success, and none of the two lines. The same
+  with the merged build `b8187099f5` in the checks later that day.
 - **"Play test beep" was reported as done when the pod did not confirm it** (seen 2026-12-17, RBV-SAW, firmware
   4.10.0, nl-ruud, in the NAK test of T1). The pod refused the command. The driver recorded that
   (`CommandConfirmationDenied`, the history record says failed), but the queue got "success", so the screen showed
   no error. Every other Dash command already ends as failed while its command is not confirmed (row 0.9); this one
   was left out. **Changed on 2026-12-17:** `playTestBeep` has the same check (`failWhenNotConfirmed`), and the
-  screen then shows its "Failed to play test beep" dialog. Two tests in `OmnipodDashUnconfirmedCommandTest`. Not
-  seen on a real pod: a pod refuses a beep only for a test build.
+  screen then shows its "Failed to play test beep" dialog. Two tests in `OmnipodDashUnconfirmedCommandTest`. A beep
+  that the pod refuses is not seen on a real pod: a pod refuses a beep only for a test build. A normal beep on a
+  real pod, 2026-12-17 (`b8187099f5`): heard, confirmed by the pod, and the queue result was success, so the check
+  does not change a normal beep.
+- **A command that the pod refuses with its alarm status is reported as done** (seen 2026-12-17, RBV-SAW, firmware
+  4.10.0, nl-ruud). The pod had stopped at 80 hours. Four minutes later the user dismissed the notification "Pod will
+  stop soon", and AAPS sent `ACKNOWLEDGE_ALERTS`. The pod answered with its alarm status. The driver marked the
+  command `CommandConfirmationDenied` at once, but the queue result was `success: true, enacted: true`.
+  `failWhenNotConfirmed` fails only while the command is still open (`activeCommand`), and a command that is denied
+  at once is not open any more. A NAK is different: the command stays open until a status read, so the check fails
+  it (step 11a in olorinmaia/AndroidAPS#13). Here it has no effect, because the pod had stopped. Not checked: what a
+  dose command gets when a pod with a fault refuses it this way. **To check, left for later.**
+- **A command can be confirmed twice after a restart** (seen 2026-12-17, RBV-SAW, firmware 4.10.0, nl-ruud, the
+  build of the change in row 0.15 installed over the app). `updateActiveCommand` clears the open command in memory,
+  but does not store the pod state. When AAPS stops soon after, `onStart` reads the stored command and opens it
+  again, and the first status read confirms it a second time. No record was there twice, because the records are
+  synced by their pump id. This is the safety net for a crash: when AAPS stops after the pod took a command and
+  before AAPS handled the confirmation, the command is not lost. Storing the state in `updateActiveCommand` would
+  remove the second confirmation, but also this safety net. **No change, on purpose.**
+- **After a deactivation the loop writes "Pump is running"** (seen 2026-12-17, RBV-SAW, firmware 4.10.0, nl-ruud).
+  The pod had stopped, and the loop was "suspended by the pump". One second after the deactivation the loop changed
+  the running mode to running. There is no pod, so no insulin is given; only the history is different. Not checked
+  whether `master` does the same. **Left for later.**
 - **The driver waits 10 seconds for a bond, Android waits 30** (seen 2026-12-13, RBV-SAW, firmware 4.10.0, "Use
   bonding" on). At each connect without a bond the driver asks Android for one, waits at most 10 seconds
   (`CentralBleDeviceManager`, `BOND_TIMEOUT`), and then connects anyway. Android shows its pairing dialog and keeps
@@ -737,7 +768,8 @@ branch, so the branch stays about Omnipod. Each needs its own change.
   a loss against `master`. olorinmaia and nl-ruud agreed on 2026-12-13 that a pump fault must always leave a record,
   because it is critical information, but that a user who turned the setting off does not want an announcement: on
   an AAPSClient with "Notifications from announcements" on, an announcement chimes. The fix is in the core, for
-  every pump driver: nightscout/AndroidAPS#5753 (merged into `dev41` on 2026-12-13, not tested on a phone yet):
+  every pump driver: nightscout/AndroidAPS#5753 (merged into `dev41` on 2026-12-13, seen on a real pod on 2026-12-17,
+  see below):
     - For a CRITICAL pump alert, `AlertsImpl.announce` always writes one therapy event with the text of the card and
       the Ref: an ANNOUNCEMENT when the setting is on (as now), a NOTE when it is off. A note is in the care portal
       and in Nightscout, but chimes on no follower. WARNING and INFO alerts (reminders, a low reservoir) stay behind
@@ -747,6 +779,10 @@ branch, so the branch stays about Omnipod. Each needs its own change.
       as long as the type is the same. For a setting that changed between the two raises (then the type differs),
       `announce` also looks for an ANNOUNCEMENT or a NOTE with the same text at that time. Both have a test in
       `AlertsImplTest`.
+  **Seen on a real pod on 2026-12-17** (Dash, RBV-SAW, firmware 4.10.0, nl-ruud, app built from `b8187099f5`,
+  "Create announcements from errors" off): when the pod stopped at 80 hours, AAPS wrote one NOTE in the care portal
+  with the text of the card and the Ref, and no ANNOUNCEMENT. After a restart of AAPS while the fault was still
+  active, no second note was written.
   A line in the Pod History was looked at and dropped: a record there is a command (`OmnipodCommandType`) with no
   field for a text, so it would need a new command type, a Room migration in two databases and two history
   screens, it would cover only the pods, and it would not be in Nightscout.
