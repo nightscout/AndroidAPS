@@ -1083,7 +1083,6 @@
     <string name="search_history_remove">Son aramalardan kaldır</string>
     <!--    Food Management -->
     <string name="food_management">Yiyecek</string>
-    <string name="food_deleted">Yiyecek silindi</string>
     <string name="edit_food">Yiyecek Düzenle</string>
     <string name="add_food">Yiyecek ekle</string>
     <string name="name">İsim</string>
@@ -1091,7 +1090,6 @@
     <string name="subcategory">Alt kategori</string>
     <string name="portion">Porsiyon</string>
     <string name="unit_label">Birim</string>
-    <string name="undo">Geri al</string>
     <string name="no_data">Veri yok</string>
     <string name="manage_food_desc">Yiyecek veritabanı kayıtlarını yönetin</string>
     <string name="label_carbs_g">Karb (g)</string>
