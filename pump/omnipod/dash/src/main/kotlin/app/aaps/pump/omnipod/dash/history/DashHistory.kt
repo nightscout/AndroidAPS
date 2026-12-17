@@ -103,7 +103,7 @@ class DashHistory(
     fun updateFromState(podState: OmnipodDashPodStateManager): Completable = Completable.defer {
         val historyId = podState.activeCommand?.historyId
         if (historyId == null) {
-            logger.debug(LTag.PUMP, "HistoryId not found to for updating from state")
+            logger.error(LTag.PUMP, "HistoryId not found to for updating from state")
             return@defer Completable.complete()
         }
 

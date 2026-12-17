@@ -633,7 +633,7 @@ class OmnipodDashPodStateManagerImpl(
     override fun updateActiveCommand(): Maybe<CommandConfirmed> = Maybe.create { source ->
         val activeCommand = podState.activeCommand
         if (activeCommand == null) {
-            logger.debug(LTag.PUMPCOMM, "No active command to update")
+            logger.error(LTag.PUMPCOMM, "No active command to update")
             source.onComplete()
             return@create
         }

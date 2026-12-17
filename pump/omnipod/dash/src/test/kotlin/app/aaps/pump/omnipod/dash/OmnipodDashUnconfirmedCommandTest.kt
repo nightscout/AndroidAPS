@@ -384,6 +384,28 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         plugin.getPumpStatus("KeepAlive")
     }
 
+    @Test
+    fun `a status read with no open command does not update a command`() = runBlocking<Unit> {
+        readStatus()
+
+        verify(history, never()).updateFromState(any())
+        verify(state, never()).updateActiveCommand()
+    }
+
+    @Test
+    fun `a status read confirms a command that is still open`() = runBlocking<Unit> {
+        val now = System.currentTimeMillis()
+        records[1] = HistoryRecord(1, now, now, OmnipodCommandType.PLAY_TEST_BEEP, InitialResult.SENT, null, null, null, null)
+        active = OmnipodDashPodStateManager.ActiveCommand(
+            1, 0, historyId = 1, sendError = null, basalProgram = null, tempBasal = null, requestedBolus = null
+        )
+
+        readStatus()
+
+        verify(history).updateFromState(any())
+        assertThat(active).isNull()
+    }
+
     /** A temp basal that was set with the type of a pump suspend runs on the pod, and its record is right. */
     @Test
     fun `the record of a temp basal the driver set as a pump suspend stays`() = runBlocking<Unit> {

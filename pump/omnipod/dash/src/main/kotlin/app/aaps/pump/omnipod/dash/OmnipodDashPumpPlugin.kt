@@ -401,13 +401,26 @@ class OmnipodDashPumpPlugin(
             omnipodManager
                 .getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)
                 .ignoreElements(),
-            history.updateFromState(podStateManager),
-            podStateManager.updateActiveCommand()
-                .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } },
+            whenCommandOpen { history.updateFromState(podStateManager) },
+            whenCommandOpen { confirmActiveCommand() },
             verifyPumpState(),
             checkPodKaput(),
         )
     )
+
+    /**
+     * Runs [step] only when a command waits for its confirmation.
+     *
+     * Most status reads have no open command, and then there is nothing to update. The steps that update the open
+     * command log a missing command as an error, because after a programming command it is one.
+     */
+    private fun whenCommandOpen(step: () -> Completable): Completable = Completable.defer {
+        if (podStateManager.activeCommand == null) Completable.complete() else step()
+    }
+
+    private fun confirmActiveCommand(): Completable =
+        podStateManager.updateActiveCommand()
+            .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } }
 
     private fun checkPodKaput(): Completable = rxCompletable(Dispatchers.IO) {
         if (podStateManager.isPodKaput) {
@@ -1743,9 +1756,9 @@ class OmnipodDashPumpPlugin(
                     podStateManager.activeCommand?.sendError = it
                     aapsLogger.error(LTag.PUMP, "Error executing command", it)
                 }.onErrorComplete(),
+                // No check for an open command here: the command made one just before, so a missing one is an error.
                 history.updateFromState(podStateManager),
-                podStateManager.updateActiveCommand()
-                    .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } },
+                confirmActiveCommand(),
                 verifyPumpState(),
                 queueStatusReadWhenUnconfirmed(),
                 checkPodKaput(),
@@ -2019,9 +2032,7 @@ class OmnipodDashPumpPlugin(
     /** Cancels the temp basal on the pod, and handles the confirmation of that command. */
     private suspend fun cancelTempBasalThePodRuns() {
         observeNoActiveTempBasal()
-            .concatWith(
-                podStateManager.updateActiveCommand()
-                    .flatMapCompletable { rxCompletable(Dispatchers.IO) { handleCommandConfirmation(it) } })
+            .concatWith(whenCommandOpen { confirmActiveCommand() })
             .await()
     }
 
