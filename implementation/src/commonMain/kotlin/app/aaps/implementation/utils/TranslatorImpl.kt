@@ -186,6 +186,10 @@ class TranslatorImpl internal constructor(
         TE.Type.CORTISONE               -> rh.gs(CoreUiStrings.careportal_cortisone)
         TE.Type.FEELING_LOW             -> rh.gs(CoreUiStrings.careportal_feeling_low)
         TE.Type.FEELING_HIGH            -> rh.gs(CoreUiStrings.careportal_feeling_high)
+        TE.Type.PUMP_SUSPENDED          -> rh.gs(CoreUiStrings.pump_suspended)
+        TE.Type.PUMP_RESUMED            -> rh.gs(CoreUiStrings.pump_resume)
+        TE.Type.PUMP_PAUSED             -> rh.gs(CoreUiStrings.pump_paused)
+        TE.Type.PUMP_VENT               -> rh.gs(CoreUiStrings.pump_vent)
         TE.Type.NONE                    -> rh.gs(CoreUiStrings.unknown)
 
         else                            -> rh.gs(CoreUiStrings.unknown)

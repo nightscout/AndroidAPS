@@ -262,6 +262,7 @@
     <string name="pump_suspended">泵已暂停</string>
     <string name="pump_suspend">暂停泵</string>
     <string name="pump_resume">恢复泵</string>
+    <string name="pump_vent">泵充盈</string>
     <string name="mode_reverted">模式已恢复</string>
     <string name="select_insulin">选择胰岛素</string>
     <string name="dia">DIA</string>
