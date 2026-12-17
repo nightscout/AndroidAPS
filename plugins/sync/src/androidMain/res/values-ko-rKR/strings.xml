@@ -7,7 +7,6 @@
     <string name="blocked_by_charging">충전 옵션에 의해 차단됨</string>
     <string name="blocked_by_connectivity">연결 옵션에 의해 차단됨</string>
     <string name="no_connectivity">연결 없음</string>
-    <string name="unsupported_ns_version">지원하지 않는 Nightscout 버전입니다</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">허가된 클라이언트</string>
