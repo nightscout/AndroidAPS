@@ -72,7 +72,10 @@ enum class OmnipodAlertKind(
     DELIVERY_NOT_CONFIRMED("delivery_not_confirmed", R.string.omnipod_common_alert_kind_delivery_not_confirmed, DosingEffect.NOW),
 
     /** The pod time is wrong and AAPS could not set it: the basal runs at the wrong time of day. */
-    TIME_DIFFERENCE("time_difference", R.string.omnipod_common_alert_kind_time_difference, DosingEffect.NOW);
+    TIME_DIFFERENCE("time_difference", R.string.omnipod_common_alert_kind_time_difference, DosingEffect.NOW),
+
+    /** Omnipod 5 only: this phone has no certificate of the pod, so AAPS cannot reach it and cannot dose. */
+    CERTIFICATE_MISSING("certificate_missing", R.string.omnipod_common_alert_kind_certificate_missing, DosingEffect.NOW);
 
     override val id: String get() = "$SOURCE.$key"
     override val source: String get() = SOURCE
@@ -86,7 +89,7 @@ enum class OmnipodAlertKind(
     val severity: AlertSeverity get() = effect.severity ?: AlertSeverity.CRITICAL
 
     /** Whether the pod reports it (a fault or a slot), and not the driver. */
-    val fromPod: Boolean get() = this != DELIVERY_NOT_CONFIRMED && this != TIME_DIFFERENCE
+    val fromPod: Boolean get() = this != DELIVERY_NOT_CONFIRMED && this != TIME_DIFFERENCE && this != CERTIFICATE_MISSING
 
     companion object {
 

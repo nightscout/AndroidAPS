@@ -124,6 +124,7 @@
     <string name="omnipod_common_alert_kind_expiry_reminder">Pod change reminder</string>
     <string name="omnipod_common_alert_kind_delivery_not_confirmed">Insulin delivery not confirmed</string>
     <string name="omnipod_common_alert_kind_time_difference">Pod time is different from phone time</string>
+    <string name="omnipod_common_alert_kind_certificate_missing">The certificate of the Pod is missing</string>
     <string name="omnipod_common_alert_action_silence" comment="Button on a pod alert: silences this alert on the pod itself">Silence on the pod</string>
 
     <!-- Omnipod - Commands -->

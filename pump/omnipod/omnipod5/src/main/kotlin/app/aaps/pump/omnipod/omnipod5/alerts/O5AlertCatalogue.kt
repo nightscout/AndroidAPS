@@ -11,7 +11,7 @@ import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * The Omnipod kinds in the alert settings, shown while Omnipod 5 is the pump. Dash has its own catalogue with the same
- * kinds (the same ids), so the settings show the kinds once, under the driver in use.
+ * kinds (the same ids) but the one of the certificate, so the settings show the kinds once, under the driver in use.
  */
 @Inject
 class O5AlertCatalogue(private val activePlugin: ActivePlugin) : AlertKindCatalogue {

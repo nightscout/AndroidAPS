@@ -70,6 +70,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.definition.O5_FIXED_NONCE
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
@@ -114,6 +115,7 @@ import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.ui.O5CertificateStoreScreen
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.pump.omnipod.omnipod5.ui.compose.OmnipodO5ComposeContent
+import app.aaps.pump.omnipod.omnipod5.ui.formatControllerId
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
 import app.aaps.pump.omnipod.common.util.PodTimeZone
@@ -450,6 +452,9 @@ class O5PumpPlugin @Inject constructor(
         // A settings import writes the stored pod without stopping a driver that stays enabled.
         preferences.observe(O5StringNonPreferenceKey.PodState).drop(1)
             .collectResilient(newScope, aapsLogger, LTag.PUMP) { reloadPodWrittenFromOutside() }
+        // An import of the missing certificate ends its alert at once.
+        preferences.observe(O5StringNonPreferenceKey.RegistrationData).drop(1)
+            .collectResilient(newScope, aapsLogger, LTag.PUMP) { updateAlerts() }
         syncPumpFlows()
     }
 
@@ -1290,7 +1295,7 @@ class O5PumpPlugin @Inject constructor(
 
     /**
      * Tells [OmnipodAlerts] what the pod reports now: its fault, its alert slots and whether it is suspended. Also ends
-     * "delivery not confirmed" once no dose command waits to be settled.
+     * "delivery not confirmed" once no dose command waits to be settled, and checks that the pod's certificate is here.
      *
      * A fault first found while the pod is being deactivated does not ring: the user is already changing the pod. It
      * is still written to the history, because it tells why insulin stopped before the pod change.
@@ -1336,6 +1341,22 @@ class O5PumpPlugin @Inject constructor(
             }
         }
         if (podStateManager.pendingDoseCommand == null) omnipodAlerts.deliveryNotConfirmed(false)
+        val missing = if (fault == null) missingCertificate() else null // a pod with a fault has stopped and goes out
+        omnipodAlerts.certificateMissing(
+            active = missing != null,
+            text = missing?.let { TextRef.AndroidRes(O5R.string.omnipod_5_alert_certificate_missing, listOf(formatControllerId(it))) }
+        )
+    }
+
+    /**
+     * The controller id of the certificate that the paired pod needs and this phone does not have, else null.
+     *
+     * A settings export holds the pod but not its certificate, which is a secret that stays on its phone. After an import
+     * on a new phone each connection to the pod fails, and without this the user sees only a pod that does not answer.
+     */
+    private fun missingCertificate(): Long? {
+        if (podStateManager.podId == null || podStateManager.ltk == null) return null
+        return podStateManager.controllerId?.takeIf { !O5RegistrationData.contains(it) }
     }
 
     private fun syncPumpFlows() {

@@ -141,6 +141,7 @@ class O5CredentialImportViewModel @Inject constructor(
             return
         }
 
+        // Installed before it is saved: the driver looks for the certificate of its pod when the stored ones change
         val previous = O5RegistrationData.get(data.controllerId)
         val previousSource = O5RegistrationData.source(data.controllerId)
         O5RegistrationData.install(data, O5RegistrationData.O5RegistrationSource.IMPORTED)

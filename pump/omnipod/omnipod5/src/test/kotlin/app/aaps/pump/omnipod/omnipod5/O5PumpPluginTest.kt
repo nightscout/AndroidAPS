@@ -58,6 +58,7 @@ import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
@@ -127,6 +128,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         // No status read yet. A mock would give 0, the number of the next command, and each dose command would read the
         // status first (avoidSequenceClash). The tests that need the number set it.
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
+        // A mock would give 0, a controller this phone has no certificate of
+        whenever(podStateManager.controllerId).thenReturn(null)
         whenever(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
         whenever(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
         whenever(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
@@ -1113,6 +1116,48 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         }
     }
 
+
+    // The certificate of the pod. A settings import on a new phone brings the pod without it.
+
+    private fun aPodPairedWithController(controllerId: Long) {
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
+        whenever(podStateManager.controllerId).thenReturn(controllerId)
+    }
+
+    @Test
+    fun `a pod whose certificate is not on this phone rings until the certificate is here`() {
+        aPodPairedWithController(CONTROLLER_ID)
+
+        plugin.updateAlerts()
+
+        val alert = alerts.active.value.single()
+        assertThat(alert.kind).isEqualTo(OmnipodAlertKind.CERTIFICATE_MISSING)
+        assertThat(alert.text).isEqualTo(TextRef.AndroidRes(O5R.string.omnipod_5_alert_certificate_missing, listOf("0x00ABCDE0")))
+
+        O5RegistrationData.install(O5RegistrationData(CONTROLLER_ID, "01", "02", "", ""), O5RegistrationData.O5RegistrationSource.IMPORTED)
+        try {
+            plugin.updateAlerts()
+            assertThat(alerts.active.value).isEmpty()
+        } finally {
+            O5RegistrationData.remove(CONTROLLER_ID)
+        }
+    }
+
+    @Test
+    fun `no pod needs no certificate, and for a pod with a fault only the fault rings`() {
+        whenever(podStateManager.podId).thenReturn(null)
+        whenever(podStateManager.ltk).thenReturn(null)
+        whenever(podStateManager.controllerId).thenReturn(CONTROLLER_ID)
+        plugin.updateAlerts()
+        assertThat(alerts.active.value).isEmpty()
+
+        aPodPairedWithController(CONTROLLER_ID)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
+        plugin.updateAlerts()
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.OCCLUSION)
+    }
 
     /** The kinds of the pod's faults, to check that none rings. */
     private val faultKinds = listOf(
@@ -2403,5 +2448,10 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             any(), any<String>(), level = any(), validMinutes = any(),
             sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
         )
+    }
+
+    private companion object {
+
+        const val CONTROLLER_ID = 0xABCDE0L
     }
 }

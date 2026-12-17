@@ -38,6 +38,7 @@
     <string name="omnipod_5_certificate_import_parse_error">Could not parse that certificate - check it was copied completely</string>
     <string name="omnipod_5_certificate_import_pod_in_use">The Pod in use was paired with another certificate of this controller. Import this one after you deactivate or discard the Pod.</string>
     <string name="omnipod_5_certificate_import_not_saved">The certificate could not be saved on this phone, so it was not imported. Please try again.</string>
+    <string name="omnipod_5_alert_certificate_missing" comment="Text of an alarm. %1$s=id of the certificate, e.g. 0x0012AB34">This phone does not have the certificate the Pod was paired with (controller %1$s), so AAPS cannot reach the Pod. The Pod keeps running its basal program. Import this certificate in the certificate store, or discard the Pod and start a new one.</string>
     <string name="omnipod_5_certificate_import_failed">Could not import the certificate. Please try again.</string>
     <string name="omnipod_5_certificate_import_try_again">Try again</string>
     <string name="omnipod_5_certificate_internet_required_message">Unable to connect. An internet connection is needed to retrieve your Omnipod 5 certificate. This is a one-time step before pairing your first pod. Once the certificate is retrieved, you can pair later pods without internet. Please try again once you have a network connection.</string>

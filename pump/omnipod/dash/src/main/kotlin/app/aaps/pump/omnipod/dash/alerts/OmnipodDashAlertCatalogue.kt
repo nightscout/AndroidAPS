@@ -11,12 +11,12 @@ import dev.zacsweers.metro.Inject
 
 /**
  * The Omnipod kinds in the alert settings, shown while Dash is the pump. Omnipod 5 has its own catalogue with the same
- * kinds (the same ids), so the settings show the kinds once, under the driver in use.
+ * kinds (the same ids), so the settings show the kinds once, under the driver in use. Dash has no certificates.
  */
 @Inject
 class OmnipodDashAlertCatalogue(private val activePlugin: ActivePlugin) : AlertKindCatalogue {
 
     override val title: TextRef = TextRef.AndroidRes(R.string.omnipod_dash_name)
-    override val kinds: List<AlertKind> = OmnipodAlertKind.entries
+    override val kinds: List<AlertKind> = OmnipodAlertKind.entries - OmnipodAlertKind.CERTIFICATE_MISSING
     override fun inUse(): Boolean = activePlugin.activePumpInternal is OmnipodDash
 }

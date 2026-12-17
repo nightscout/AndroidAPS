@@ -369,6 +369,19 @@ class OmnipodAlertsTest : TestBase() {
     }
 
     @Test
+    fun theMissingCertificateIsAConditionThatTheReportsOfThePodDoNotEnd() {
+        sut.update(state(), texts, silence)
+
+        sut.certificateMissing(true, TextRef.Literal("import it"))
+        sut.update(state(), texts, silence)
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.CERTIFICATE_MISSING)
+        assertThat(alerts.active.value.single().text).isEqualTo(TextRef.Literal("import it"))
+
+        sut.certificateMissing(false)
+        assertThat(alerts.active.value).isEmpty()
+    }
+
+    @Test
     fun stoppingTheDriverLeavesNoAlertButKeepsTheTimes() {
         sut.update(state(slots = setOf(AlertType.LOW_RESERVOIR)), texts, silence)
 

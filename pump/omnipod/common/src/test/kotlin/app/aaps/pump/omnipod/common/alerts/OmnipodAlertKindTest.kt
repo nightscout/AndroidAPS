@@ -61,7 +61,7 @@ class OmnipodAlertKindTest {
     @Test
     fun theEffectsAreTheAgreedOnes() {
         val now = OmnipodAlertKind.entries.filter { it.effect == DosingEffect.NOW }
-        assertThat(now).hasSize(9)
+        assertThat(now).hasSize(10)
         assertThat(OmnipodAlertKind.entries.filter { it.effect == DosingEffect.SOON }).hasSize(4)
         assertThat(OmnipodAlertKind.entries.filter { it.effect == DosingEffect.ACTION }).containsExactly(OmnipodAlertKind.EXPIRY_REMINDER)
         now.forEach { assertThat(it.severity).isEqualTo(AlertSeverity.CRITICAL) }

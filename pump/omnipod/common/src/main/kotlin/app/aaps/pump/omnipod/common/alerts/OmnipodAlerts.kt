@@ -49,8 +49,8 @@ data class PodAlertState(
  * (`_docs/PUMP_DESIGN.md`, section 2; the rules for the pods are in section 4).
  *
  * Every alert is an [AlertLifetime.CONDITION]: the pod holds a fault until it is deactivated and a slot until it is
- * silenced, and reports both in each status ([update]). The driver's own two ([deliveryNotConfirmed],
- * [timeDifference]) last until the driver knows the answer.
+ * silenced, and reports both in each status ([update]). The driver's own three ([deliveryNotConfirmed],
+ * [timeDifference], [certificateMissing]) last until the driver knows that they are over.
  *
  * When an alert started is kept in [DashStringNonPreferenceKey.AlertsRaisedAt], with the pod's id, so the same
  * occurrence is raised again after an app restart and a silence the user gave still holds (A4).
@@ -130,6 +130,13 @@ class OmnipodAlerts(
     fun timeDifference(active: Boolean) {
         if (active) raise(OmnipodAlertKind.TIME_DIFFERENCE, TextRef.AndroidRes(R.string.omnipod_common_automatic_time_update_failed), action = null)
         else end(OmnipodAlertKind.TIME_DIFFERENCE)
+    }
+
+    /** This phone has no certificate of the pod in use, or it has one again. [text] says which one, and what to do. */
+    @Synchronized
+    fun certificateMissing(active: Boolean, text: TextRef? = null) {
+        if (active) raise(OmnipodAlertKind.CERTIFICATE_MISSING, text, action = null)
+        else end(OmnipodAlertKind.CERTIFICATE_MISSING)
     }
 
     /**
