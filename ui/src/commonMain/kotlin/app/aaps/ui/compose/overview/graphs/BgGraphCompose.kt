@@ -1013,41 +1013,67 @@ private class TreatmentLabels(
             fun halfBox(tier: MarkerTier): Float = ((tier.markerSize + MARKER_TIP_GAP * 2) / 2).pixels
             val air = AapsSpacing.extraSmall.pixels
 
-            // The label goes on the far side of the marker from the reading, in line with it, or it is
-            // left out. It is never put beside the marker: with several markers close together, a
-            // label beside one stands right over or under the next one and is read as that one's
-            // amount. Upwards a label may go past the top of the plot, as far as the top of the graph.
-            // Downwards it stops at the plot, so it never covers the time labels. A label that would
-            // cover one already drawn is left out too: the larger amounts are drawn first, so the
-            // smaller one gives way. An amount that is left out is still in the inspect pill.
+            // The label goes on the far side of the marker from the reading, in line with it. Where
+            // that does not fit (a bolus at the top of the graph, carbs at the bottom) it goes right
+            // of the marker, then left of it, but only where it keeps clear of every other marker:
+            // a label beside one marker must not stand on the next one, or it is read as that one's
+            // amount. See treatmentLabelPlace. Upwards a label may go past the top of the plot, as far
+            // as the top of the graph. Downwards it stops at the plot, so it never covers the time
+            // labels. A label that would cover one already drawn is left out too: the larger amounts
+            // are drawn first, so the smaller one gives way. An amount that is left out is still in
+            // the inspect pill.
             // The corner under the edit button counts as taken from the start (an empty box when
             // nothing lies over the corner).
             val placed = mutableListOf(
                 Rect(canvasSize.width - topEndCover.width.pixels, 0f, canvasSize.width, topEndCover.height.pixels)
             )
-            fun fits(box: Rect): Boolean =
-                box.top >= 0f && box.bottom <= layerBounds.bottom &&
-                    box.left >= layerBounds.left && box.right <= layerBounds.right &&
-                    placed.none { it.overlaps(box) }
-            // First with the usual air to the marker, then right against the marker box. The text has
-            // some air of its own, and close to its marker is better than not drawn.
-            val endGaps = floatArrayOf(air, 0f)
+            val bounds = Rect(layerBounds.left, 0f, layerBounds.right, layerBounds.bottom)
+            // The whole box of a marker, both halves: it stands for a marker whose shape is not known here
+            fun markerBox(marker: TreatmentMarker): Rect {
+                val x = canvasX(marker.x)
+                val reading = canvasY(marker.y)
+                val half = halfBox(marker.tier)
+                return Rect(x - half, reading - half, x + half, reading + half)
+            }
+            // The triangle as it is drawn, see createMarkerLine and invertedTriangleShape: its base is
+            // 0.6 of the marker size wide, it is half the marker size high, and its tip stops
+            // MARKER_TIP_GAP away from the reading. The box around it is much larger
+            fun triangleBox(marker: TreatmentMarker, above: Boolean): Rect {
+                val x = canvasX(marker.x)
+                val reading = canvasY(marker.y)
+                val size = marker.tier.markerSize.pixels
+                val halfWidth = size * TRIANGLE_BASE_SHARE
+                val gap = MARKER_TIP_GAP.pixels
+                return if (above) Rect(x - halfWidth, reading - gap - size / 2, x + halfWidth, reading - gap)
+                else Rect(x - halfWidth, reading + gap, x + halfWidth, reading + gap + size / 2)
+            }
+            val calibrationHalf = MARKER_SIZE_CALIBRATION.pixels / 2
+            val allMarkerBoxes: List<Pair<TreatmentMarker?, Rect>> =
+                markers.insulin.map { it to triangleBox(it, above = true) } +
+                markers.carbs.map { it to triangleBox(it, above = false) } +
+                markers.smb.map { it to markerBox(it) } +
+                    markers.calibrations.map { marker ->
+                        val x = canvasX(marker.x)
+                        val y = canvasY(marker.y)
+                        null to Rect(x - calibrationHalf, y - calibrationHalf, x + calibrationHalf, y + calibrationHalf)
+                    }
             fun drawLabel(label: TextComponent, text: String, marker: TreatmentMarker, above: Boolean) {
                 val x = canvasX(marker.x)
                 if (x < layerBounds.left || x > layerBounds.right) return
-                val width = label.getWidth(context, text)
-                val height = label.getHeight(context, text)
-                val reading = canvasY(marker.y)
-                val half = halfBox(marker.tier)
-                for (gap in endGaps) {
-                    val edgeY = if (above) reading - half - gap else reading + half + gap
-                    val endTop = if (above) edgeY - height else edgeY
-                    val endBox = Rect(x - width / 2, endTop, x + width / 2, endTop + height)
-                    if (fits(endBox)) {
-                        placed += endBox
-                        label.draw(context, text, x, edgeY, verticalPosition = if (above) Position.Vertical.Top else Position.Vertical.Bottom)
-                        return
-                    }
+                val place = treatmentLabelPlace(
+                    marker = triangleBox(marker, above),
+                    textSize = Size(label.getWidth(context, text), label.getHeight(context, text)),
+                    above = above,
+                    air = air,
+                    bounds = bounds,
+                    taken = placed,
+                    others = allMarkerBoxes.filter { it.first !== marker }.map { it.second }
+                ) ?: return
+                placed += place.box
+                when (place.side) {
+                    LabelSide.ABOVE -> label.draw(context, text, x, place.box.bottom, verticalPosition = Position.Vertical.Top)
+                    LabelSide.BELOW -> label.draw(context, text, x, place.box.top, verticalPosition = Position.Vertical.Bottom)
+                    else            -> label.draw(context, text, place.box.left, place.box.center.y, horizontalPosition = Position.Horizontal.End)
                 }
             }
             // A measured value first: it is a glucose value, the strongest kind of mark on this graph.
@@ -1064,7 +1090,7 @@ private class TreatmentLabels(
                 },
                 iconSize = MARKER_SIZE_CALIBRATION.pixels,
                 air = air,
-                bounds = Rect(layerBounds.left, 0f, layerBounds.right, layerBounds.bottom),
+                bounds = bounds,
                 taken = placed
             )
             measuredBoxes.forEachIndexed { index, box ->
