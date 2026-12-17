@@ -1070,7 +1070,6 @@
     <string name="search_history_remove">Pašalinti iš paskutinių paieškų</string>
     <!--    Food Management -->
     <string name="food_management">Maistas</string>
-    <string name="food_deleted">Maistas pašalintas</string>
     <string name="edit_food">Redaguoti maistą</string>
     <string name="add_food">Pridėti maistą</string>
     <string name="name">Pavadinimas</string>
@@ -1078,7 +1077,6 @@
     <string name="subcategory">Subkategorija</string>
     <string name="portion">Porcija</string>
     <string name="unit_label">Vienetas</string>
-    <string name="undo">Anuliuoti</string>
     <string name="no_data">Nėra duomenų</string>
     <string name="manage_food_desc">Tvarkyti maisto duomenų bazės įrašus</string>
     <string name="label_carbs_g">Angliavandeniai (g)</string>
