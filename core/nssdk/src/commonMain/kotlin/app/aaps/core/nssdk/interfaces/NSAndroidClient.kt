@@ -23,7 +23,10 @@ interface NSAndroidClient {
         val calibrations: List<NSMbgV3> = emptyList(),
         // Only populated by the treatment reads: why each row of the page that could not be read was left
         // out. The other rows are in values; one bad row no longer loses the whole page.
-        val unreadable: List<String> = emptyList()
+        val unreadable: List<String> = emptyList(),
+        // Only populated by the food read: how many documents Nightscout sent, the quick picks of its food editor
+        // included, which are not in values. Equal to the limit means the list may be cut.
+        val documents: Int = 0
     )
 
     val lastStatus: Status?
@@ -59,9 +62,12 @@ interface NSAndroidClient {
 
     suspend fun createTreatment(nsTreatment: NSTreatment): CreateUpdateResponse
     suspend fun updateTreatment(nsTreatment: NSTreatment): CreateUpdateResponse
+    /**
+     * The whole food list. There is no read of the changes only: before Nightscout 15.0.9 the food editor saved no
+     * `srvModified`, so `/history` did not show its changes (#5675).
+     */
     suspend fun getFoods(limit: Int): ReadResponse<List<NSFood>>
 
-    //suspend fun getFoodsModifiedSince(from: Long, limit: Int): ReadResponse<List<NSFood>>
     suspend fun createFood(nsFood: NSFood): CreateUpdateResponse
     suspend fun updateFood(nsFood: NSFood): CreateUpdateResponse
 
