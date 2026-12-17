@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.alerts
 
 import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.TextRef
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,18 +33,17 @@ enum class AlertSeverity {
 enum class AlertLifetime {
 
     /**
-     * The raiser owns it: it lasts until the pump drops it or its action clears it. Removing its card - Dismiss, a
-     * swipe, "mute all alarms" - does not end it; it counts as a silence. A protected kind's card comes back at once
-     * without sound, because the condition is still there; any other kind's card stays away until the silence ends
-     * and comes back with the ring (decided 2026-11-25). Every pump alert is one of these.
+     * The raiser owns it: it lasts until the pump drops it or its action clears it. Neither [Alerts.silence] nor
+     * [Alerts.dismiss] ends it: it rings again when its time is over and the cause is still there. Silenced, its card
+     * stays without sound; dismissed, its card stays away until it rings again, except the card of a protected kind,
+     * which stays without sound for as long as the cause lasts. Every pump alert is one of these.
      */
     CONDITION,
 
     /**
-     * The user owns it: answering it ends it. A swipe, Mute, or Silence resolves it and it does not come
-     * back. A bolus error is one of these - nobody will ever resolve it from the pump side - and so is the "time to
-     * eat" timer. [Alerts.silence] resolves it rather than quieting it; [Alerts.snooze] still delays it, which
-     * is what "Mute 5 min" is.
+     * The user owns it: answering it ends it. Dismiss or a swipe resolves it and it does not come back. A bolus error
+     * is one of these - nobody will ever resolve it from the pump side - and so is the "time to eat" timer. Only a
+     * silence with a length ("Silence 5 min") delays it.
      */
     EVENT
 }
@@ -141,6 +141,22 @@ enum class AlertChoice {
     val rings: Boolean get() = this == RING || this == VIBRATE
 }
 
+/**
+ * What the user chose for alerts of [kind], by the stored [choices] ([Alerts.choices]): its own (an exception, or the choice
+ * of a kind with no group), else its group's, else its default (Ring; Off for missed BG readings). A protected kind always
+ * rings.
+ */
+fun chosenFor(kind: AlertKind, choices: Map<String, AlertChoice>): AlertChoice =
+    if (kind.isProtected) AlertChoice.RING
+    else choices[kind.id] ?: kind.group?.let { choices[it.id] } ?: kind.defaultChoice
+
+/** What this phone does with an alert of [kind] at [now]: [chosenFor], but Silent while the kind is paused ([Alerts.pauses]). */
+fun Alerts.choiceAt(kind: AlertKind, now: Long): AlertChoice {
+    val chosen = chosenFor(kind, choices.value)
+    val paused = !kind.isProtected && (pauses.value[kind.id] ?: 0L) > now
+    return if (chosen.rings && paused) AlertChoice.SILENT else chosen
+}
+
 /** A step the user can start from the alert, for example "clear the alarm on the patch" or "+5 min". */
 class AlertAction(
     val label: TextRef,
@@ -149,6 +165,17 @@ class AlertAction(
      * done (or started, for a raiser that ends the alert itself).
      */
     val run: suspend () -> Boolean
+)
+
+/**
+ * The answers an alert offers where there is room for a few buttons only: its system notification and the watch. The
+ * alarm screen has the same Dismiss and more lengths ([Alerts.silenceLengths]). See [Alert.answers].
+ */
+data class AlertAnswers(
+    /** Dismiss: [Alerts.dismiss], on every paired phone for a BG alarm. */
+    val dismiss: Boolean,
+    /** One Silence button for each length, in minutes: [Alerts.silence], on this phone only. */
+    val silenceMinutes: List<Int>
 )
 
 class Alert(
@@ -175,8 +202,8 @@ class Alert(
      */
     val notificationTitle: String? = null,
     /**
-     * Whether this alarm can be delayed: the "Mute 5 min" button on the alarm screen of an alarm that ends when it is
-     * answered ([AlertLifetime.EVENT]; one that lasts has a button per silence length instead), and Mute on the watch.
+     * Whether this alarm can be delayed: the "Silence 5 min" of an alarm that ends when it is answered
+     * ([AlertLifetime.EVENT]; one that lasts has a button per silence length instead).
      *
      * False for an alarm whose own action is already the delay - the "time to eat" timer, where "+5 min" moves the
      * timer rather than ringing the same reminder again, and two buttons five minutes apart would only confuse.
@@ -198,17 +225,22 @@ class Alert(
      */
     val sound: AlarmSound? = null,
     /**
-     * How long a silence lasts where the user does not pick a length: a swipe, the watch and the card. The alarm screen
-     * has a button per length instead. A BG alarm takes it from its kind (`BgAlert.silenceMinutes`: an urgent low short,
-     * a high longer).
+     * Its usual time: how long it stays quiet after a Dismiss, and after a silence with no length picked (a swipe). A BG
+     * alarm takes it from its kind (`BgAlert.silenceMinutes`: an urgent low short, a high longer).
      */
     val silenceMinutes: Int = Alerts.SILENCE_MINUTES,
     /** Rings in Do Not Disturb and silent mode whatever the user's override setting says. Urgent low only. */
     val breakThroughDnd: Boolean = false,
     /**
-     * For an [AlertLifetime.EVENT]: run once when the user answers it - Silence on its alarm screen, or its card taken
-     * away (a swipe, Mute on the watch or on the notification). Not when its raiser resolves it, and not when its own
-     * [action] ends it.
+     * How bad it is now, for an alert that gets better and worse under one [key]: the BG alarm. Raised again it is the same
+     * alert, whatever its [raisedAt], until its raiser resolves it. It rings again, also over a silence or a Dismiss, when it
+     * got worse than the user was told ([AlertStage.covers]). Null for every other alert, which rings once per occurrence.
+     * Not saved with a booking.
+     */
+    val stage: AlertStage? = null,
+    /**
+     * For an [AlertLifetime.EVENT]: run once when the user answers it - Dismiss, or a swipe of its notification or
+     * card. Not when its raiser resolves it, and not when its own [action] ends it.
      *
      * Only the "time to eat" timer sets it: answering its alarm ends the timer, so the overview does not go on showing
      * "the time is up" ([EatReminder.stop]). Not saved with a booking, like [action]: the timer books its alarm again at
@@ -222,6 +254,25 @@ class Alert(
 
     /** What kind of raiser that is; it decides how the announcement is written. */
     val origin: AlertOrigin get() = kind.origin
+
+    /**
+     * Whether it has a Dismiss where it rings (decided 2026-12-17): an [AlertLifetime.EVENT], which is over then, and a
+     * BG alarm, which then goes away on every phone. A fault of a pump or a CGM that lasts has none: the user silences it, or
+     * does something about it with its [action].
+     */
+    val canDismiss: Boolean get() = lifetime == AlertLifetime.EVENT || source == BgAlert.SOURCE
+
+    /** Its buttons on the system notification and on the watch. Android shows three at most. */
+    val answers: AlertAnswers
+        get() = AlertAnswers(
+            dismiss = canDismiss,
+            silenceMinutes = when {
+                lifetime == AlertLifetime.EVENT    -> if (canMute) listOf(UiInteraction.MUTE_MINUTES) else emptyList()
+                canDismiss                         -> if (severity == AlertSeverity.CRITICAL) listOf(15) else listOf(15, 30)
+                severity == AlertSeverity.CRITICAL -> listOf(15, 30)
+                else                               -> listOf(5, 15, 30)
+            }
+        )
 }
 
 /**
@@ -292,19 +343,9 @@ interface Alerts {
     fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean = false): Boolean
 
     /**
-     * "Silence everywhere" (`_docs/ALARMS.md`, step 2f): silences the alert on this phone at once, as [silence] does,
-     * and then for every other phone - the master records it for its clients, a client sends it to the master. Not
-     * waiting for the other phones: a client that is not connected still stops ringing.
-     */
-    fun silenceEverywhere(source: String, key: String, minutes: Int)
-
-    /** Whether [alert] can be silenced everywhere from this phone: a BG alarm, and the link to the other phones is on. */
-    fun canSilenceEverywhere(alert: Alert): Boolean
-
-    /**
-     * A silence given on another phone for every phone. It silences the matching active alert until its end, and is
-     * kept for a while for an alert this phone has not raised yet. A silence that is over, from a clock far ahead, or
-     * shorter than this phone's own silence of it changes nothing.
+     * A BG alarm was dismissed on another phone: the same alarm goes away here too, as [dismiss] does it, and its alarm
+     * screen closes. Kept for a while for an alert this phone has not raised yet. One that is over, or from a clock far
+     * ahead, changes nothing, and a longer silence of this phone's own stays.
      */
     fun applySharedSilence(silence: SharedSilence)
 
@@ -317,10 +358,9 @@ interface Alerts {
     /**
      * The alert whose card is ringing now, or null.
      *
-     * For the surfaces where the user cannot pick one - the watch's Silence and Mute, the Mute action on the
-     * notification - which have to act on whatever is making the noise. It is the alert of the card that has the sound in
-     * the notification list. That list selects urgent low first, then a card with a sound, then a card that only
-     * vibrates. Of equal cards it selects the newest.
+     * For the watch, where the user cannot pick one: its buttons act on whatever is making the noise. It is the alert of
+     * the card that has the sound in the notification list. That list selects urgent low first, then a card with a sound,
+     * then a card that only vibrates. Of equal cards it selects the newest.
      *
      * It is null when the card with the sound is not an alert. A driver that still posts its own alarm has such a card.
      * `UiInteraction.muteAlarm` silences everything in that case.
@@ -337,17 +377,56 @@ interface Alerts {
     fun resolveAll(source: String)
 
     /**
-     * The user answered the alarm. Called by the alarm screen, the card and the watch, never by a driver. An
-     * [AlertLifetime.CONDITION] stays and its sound stops for [minutes], or its own [Alert.silenceMinutes] when null;
-     * an [AlertLifetime.EVENT] ends.
+     * Silence: quiet on this phone only, for [minutes] (decided 2026-12-17). Its card stays without sound, its alarm
+     * screen closes, its system notification goes, and it rings again here when the time is over. A protected kind is
+     * silenced for [PROTECTED_SILENCE_MAX_MINUTES] at most. Called by the alarm screen, the notification and the watch,
+     * never by a driver.
+     *
+     * [minutes] null is a swipe: [Alert.silenceMinutes], and an [AlertLifetime.EVENT] ends, as with [dismiss].
      */
     fun silence(source: String, key: String, minutes: Int? = null)
 
+    /** [silence] with no length for every alert that rings now: the snooze of the watch, which names no alarm. */
+    fun silenceAll()
+
     /**
-     * The sound stops for [minutes], whatever the lifetime: "Mute 5 min", and the silence of a CONDITION. A protected
-     * kind is silenced for [PROTECTED_SILENCE_MAX_MINUTES] at most.
+     * Dismiss: the alarm goes away on this phone, and a BG alarm on every paired phone, the master included
+     * (decided 2026-12-17). Here at once, never waiting for the others: a phone with no connection stops ringing too.
+     * Where this phone has no link to the others, or its role may not answer the master's alarms, only here.
+     *
+     * An [AlertLifetime.EVENT] ends. An [AlertLifetime.CONDITION] that is still there rings again after its usual time
+     * ([Alert.silenceMinutes]), on every phone where it was dismissed. Until then it has no card, only a protected kind
+     * keeps its card, without sound.
+     */
+    fun dismiss(source: String, key: String)
+
+    /**
+     * Its raiser makes a silence longer, as the smart silence of the BG alarms does. Not the user's answer: a dismissed
+     * alert stays dismissed, a silenced one keeps its card.
      */
     fun snooze(source: String, key: String, minutes: Int)
+
+    /**
+     * The alert whose alarm screen should be up on this phone, as its source and its key, or null for none. An alert
+     * takes it when it rings as CRITICAL or when the user opens it, and gives it back when it is answered, wherever that
+     * was: on the screen, on the notification, on the watch or on another phone. The screen closes then.
+     */
+    val alarmScreen: StateFlow<Pair<String, String>?> get() = NO_SCREEN
+
+    /**
+     * Called by the alarm screen when the user opened it from the alert's system notification, so [alarmScreen] names
+     * the alert that it shows.
+     *
+     * @return false when the alert is not active: there is nothing to show
+     */
+    fun screenOpened(source: String, key: String): Boolean = false
+
+    /**
+     * Called by the alarm screen when it shows the alert and the user did not open it from a notification, so [alarmScreen]
+     * names the alert that is really on the screen: the screen of an older alarm comes back when the user opens AAPS, and
+     * the user may have opened and left the screen of another one meanwhile. Does nothing for an alert that was answered.
+     */
+    fun screenShown(source: String, key: String) = Unit
 
     /**
      * Called by the alarm screen: run the alert's action, as its button on the card does. A call while the action of
@@ -381,6 +460,7 @@ interface Alerts {
     companion object {
 
         private val NONE_ACTING: StateFlow<Set<Pair<String, String>>> = MutableStateFlow(emptySet())
+        private val NO_SCREEN: StateFlow<Pair<String, String>?> = MutableStateFlow(null)
 
         /** A booking this late is dropped: a reminder for something long past is no use. */
         const val LATE_LIMIT_MINUTES = 2
@@ -389,8 +469,8 @@ interface Alerts {
         const val TEST_SECONDS = 5
 
         /**
-         * How long a silence lasts when the user does not choose: a swipe, the watch, Silence on the card. When it ends
-         * and the alert is still active, it rings again (decided 2026-11-19).
+         * The usual time of an alert: how long it is quiet after a Dismiss or a swipe. When it ends and the alert is still
+         * active, it rings again (decided 2026-11-19).
          */
         const val SILENCE_MINUTES = 30
 
@@ -405,13 +485,6 @@ interface Alerts {
 
         /** How long "Pause all BG alarms" on the alarm screen pauses them, in minutes (decided 2026-11-26). */
         const val PAUSE_ALL_MINUTES = 60
-
-        /**
-         * The silence buttons on the notification of a WARNING alert that lasts (CONDITION), in minutes: the three
-         * "ignore" buttons the loop's carbs notification had, for every warning (decided 2026-11-24). An EVENT
-         * has none: answering it ends it, whatever the length.
-         */
-        val NOTIFICATION_SILENCE_MINUTES = listOf(5, 15, 30)
 
         /** The silence lengths the alarm screen offers for an alert of [kind]: a protected kind only the short ones. */
         fun silenceLengths(kind: AlertKind): List<Int> =
@@ -431,8 +504,20 @@ interface AlertPlatform {
      */
     val canVibrate: Boolean get() = false
 
-    /** A CRITICAL alert rings: bring up the alarm screen for it, also when the app is in the background. */
-    fun showAlarmScreen(alert: Alert)
+    /**
+     * Bring up the alarm screen for [alert], also when the app is in the background. [vibrate]: the alert starts to ring
+     * now, so a phone that shows the screen at once vibrates one time with it, as a notification does. False where it
+     * rings already, where the user opened it, and for an alarm that vibrates by itself ([AlertChoice.VIBRATE]).
+     */
+    fun showAlarmScreen(alert: Alert, vibrate: Boolean)
+
+    /**
+     * The alerts that ring on this phone now and are not answered, CRITICAL and WARNING, told after every change of one
+     * of them. For a platform that keeps a system notification for each of them (Android): an alert that is not in
+     * [alerts] any more has none, and one with a new text gets it without another sound. Nothing to do where the
+     * system notification is the card's own (iOS).
+     */
+    fun ringing(alerts: List<Alert>) = Unit
 
     /**
      * A WARNING alert: show it as a system notification with one sound: [sound], or on Android the user's ringtone

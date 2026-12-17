@@ -132,8 +132,19 @@ fun NotificationBottomSheet(
                 Box(modifier = Modifier.animateItem()) {
                     NotificationItem(
                         notification = notification,
-                        onDismiss = { onDismissNotification(notification) },
-                        onActionClick = { onNotificationActionClick(notification) }
+                        // An alert is answered, and a BG alarm goes on every phone then; any other card is only removed
+                        onDismiss = notification.alertCard?.onDismiss ?: { onDismissNotification(notification) },
+                        onActionClick = {
+                            onNotificationActionClick(notification)
+                            onDismissNotification(notification)
+                        },
+                        // The alarm screen is in its place, not on top of it
+                        onOpen = notification.alertCard?.onOpen?.let { open ->
+                            {
+                                onDismissSheet()
+                                open()
+                            }
+                        }
                     )
                 }
             }
@@ -145,7 +156,9 @@ fun NotificationBottomSheet(
 private fun NotificationItem(
     notification: AapsNotification,
     onDismiss: () -> Unit,
-    onActionClick: () -> Unit
+    onActionClick: () -> Unit,
+    /** A tap on the card, or null: it is not for tapping. */
+    onOpen: (() -> Unit)?
 ) {
     val dateUtil = LocalDateUtil.current
     val levelColor = notification.level.toColor()
@@ -172,11 +185,9 @@ private fun NotificationItem(
             supportingContent = {
                 Text(text = dateUtil.timeString(notification.date))
             },
-            modifier = if (levelState != null) {
-                Modifier.semantics { stateDescription = levelState }
-            } else {
-                Modifier
-            }
+            modifier = Modifier
+                .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
+                .then(if (levelState != null) Modifier.semantics { stateDescription = levelState } else Modifier)
         )
         Row(
             modifier = Modifier
@@ -189,7 +200,6 @@ private fun NotificationItem(
                     ActionButton(text = action.buttonText, enabled = action.enabled) {
                         action.action()
                         onActionClick()
-                        onDismiss()
                     }
                 }
             } else {

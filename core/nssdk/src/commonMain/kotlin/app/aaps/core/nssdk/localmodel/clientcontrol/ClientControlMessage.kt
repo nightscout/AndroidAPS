@@ -2,6 +2,7 @@ package app.aaps.core.nssdk.localmodel.clientcontrol
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * The closed family of payloads a paired client can send to a master inside a
@@ -201,19 +202,20 @@ sealed class ClientControlMessage {
     data object DismissAlarm : ClientControlMessage()
 
     /**
-     * "Silence everywhere" of a BG alarm on a client (`_docs/ALARMS.md`, step 2f): the master silences the same alarm
-     * and passes the silence to every client in its hot status doc. The client has already silenced its own, so this
-     * is fire-and-forget. [raisedAt] names the occurrence, [until] is the end of the silence, [sentAt] the client's
-     * clock when it was given; all epoch ms.
+     * Dismiss of a BG alarm on a client (`_docs/ALARMS.md`, decision 21): the same alarm goes away on the master, which
+     * passes it to every client in its hot status doc. It is already gone on the client, so this is fire-and-forget.
+     * [until] is when it rings again if it is still there, [sentAt] the client's clock when it was given, both epoch ms.
+     * [stage] is how bad the alarm was there (`AlertStage` as JSON): a phone where it is worse keeps ringing. Null for missed
+     * readings.
      */
     @Serializable
     @SerialName("alert_silence")
     data class AlertSilence(
         val source: String,
         val key: String,
-        val raisedAt: Long,
         val until: Long,
-        val sentAt: Long
+        val sentAt: Long,
+        val stage: JsonElement? = null
     ) : ClientControlMessage()
 
     /**

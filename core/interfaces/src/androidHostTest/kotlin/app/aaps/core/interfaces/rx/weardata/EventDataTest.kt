@@ -216,15 +216,15 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.DismissAlert(1).let {
+        EventData.DismissAlert(1, everywhere = true, source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.MuteAlert(1, 5).let {
+        EventData.MuteAlert(1, 5, source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.AlarmRinging(1, "AAPS", "Pump unreachable", canMute = true).let {
+        EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = true, silenceMinutes = listOf(15, 30), source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
@@ -302,6 +302,18 @@ class EventDataTest {
         // And the other way round: an older watch reads a parameterless stop as "no chain"
         val stop = EventData.deserialize("""{"type":"app.aaps.core.interfaces.rx.weardata.EventData.ActionSceneStopConfirmed"}""")
         assertThat(stop).isEqualTo(EventData.ActionSceneStopConfirmed(triggerChain = false))
+    }
+
+    /** Phone and watch are updated one after the other, so each must read the alarm messages of the other's old version. */
+    @Test
+    fun alarmMessagesOfAnOlderPeerDecodeWithoutTheAnswers() {
+        val name = "app.aaps.core.interfaces.rx.weardata.EventData"
+        // An older watch: its Silence and its swipe are for this phone only
+        assertThat(EventData.deserialize("""{"type":"$name.DismissAlert","timeStamp":1}""")).isEqualTo(EventData.DismissAlert(1, everywhere = false, source = null, key = null))
+        assertThat(EventData.deserialize("""{"type":"$name.MuteAlert","timeStamp":1,"minutes":5}""")).isEqualTo(EventData.MuteAlert(1, 5, source = null, key = null))
+        // An older phone: no Dismiss and no lengths
+        assertThat(EventData.deserialize("""{"type":"$name.AlarmRinging","timeStamp":1,"title":"AAPS","status":"Low","canMute":true}"""))
+            .isEqualTo(EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = false, silenceMinutes = emptyList(), source = null, key = null))
     }
 
     @Test

@@ -6,10 +6,12 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRule
 import app.aaps.core.interfaces.alerts.BgAlarmRules
@@ -18,6 +20,7 @@ import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.BgDirection
 import app.aaps.core.interfaces.alerts.BgRuleType
 import app.aaps.core.interfaces.alerts.SharedSilence
+import app.aaps.core.interfaces.alerts.choiceAt
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.awaitInitialized
@@ -58,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 /**
@@ -82,14 +86,18 @@ import kotlin.time.Instant
  * The rules are the master's, synced to the clients; each phone decides only whether it rings (Ring, Silent or Off
  * per kind, and a protected kind always rings).
  *
- * **One alert per slot** ([Slot]: low, high, persistent high, falling, rising, predicted low). The strongest rule that
- * matches wins: urgent low, then the lowest low; the highest high; the fastest rate. A stronger rule replaces a weaker
- * one at once and rings. A weaker one taking over from a stronger one is the same occurrence and does not ring again,
- * while this process runs.
+ * **One BG alarm** (decided 2026-12-17, the user: "there should be only one BG alarm"). A fall could ring as low, falling
+ * fast and predicted low, each with its own answer, for one look at the BG. Now every rule that matches is a part of one
+ * alert ([KEY_GLUCOSE]): the most serious part names it, the others are in its text ([show]). One answer is for all of
+ * them, and it rings again when its time is over, when it gets worse, or when BG goes to the other side of the range: the
+ * alert core compares its [AlertStage]. Missed readings stay an alert of their own, because they say that there is no BG.
  *
- * **The occurrence of a level is the episode.** A level alert's time is the first reading of the run past the
- * threshold, so the same episode is the same alert after a restart too, and a silence the user gave it still holds; a
- * new episode rings. A rate or a prediction has no such start: its occurrence is the reading that raised it.
+ * **One part per slot** ([Slot]: low, high, persistent high, falling, rising, predicted low): the strongest rule that
+ * matches, urgent low, then the lowest low; the highest high; the fastest rate.
+ *
+ * **The time of a level is its episode's**: the first reading of the run past the threshold, so it is the same after a
+ * restart, and a silence the user gave it still holds. A rate or a prediction has no such start: its time is that of the
+ * reading that raised it. When no rule matches any more the alert is over, and the next one rings.
  *
  * **"How long it must last"** counts from the first reading past the threshold. **It ends a little inside the
  * threshold** ([END_MARGIN_MGDL], for a rate [KEEP_RATE_FACTOR]), so readings that wobble around it do not ring again
@@ -118,15 +126,15 @@ class BgAlarmsImpl(
     @ApplicationScope private val scope: CoroutineScope
 ) : BgAlarms {
 
-    /** The alerts the rules ring with: one each, the strongest matching rule of the slot. */
-    private enum class Slot(val key: String, val kind: BgAlert) {
+    /** What the BG alarm can be made of: one part each, the strongest matching rule of the slot. */
+    private enum class Slot(val kind: BgAlert) {
 
-        LOW(KEY_LOW, BgAlert.LOW),
-        HIGH(KEY_HIGH, BgAlert.HIGH),
-        PERSISTENT_HIGH(KEY_PERSISTENT_HIGH, BgAlert.PERSISTENT_HIGH),
-        FALLING(KEY_FALLING, BgAlert.FALLING_FAST),
-        RISING(KEY_RISING, BgAlert.RISING_FAST),
-        PREDICTED_LOW(KEY_PREDICTED_LOW, BgAlert.PREDICTED_LOW)
+        LOW(BgAlert.LOW),
+        HIGH(BgAlert.HIGH),
+        PERSISTENT_HIGH(BgAlert.PERSISTENT_HIGH),
+        FALLING(BgAlert.FALLING_FAST),
+        RISING(BgAlert.RISING_FAST),
+        PREDICTED_LOW(BgAlert.PREDICTED_LOW)
     }
 
     /** A rule as the evaluator sees it; urgent low is one, with its fixed properties. */
@@ -150,8 +158,13 @@ class BgAlarmsImpl(
         val last: Reading get() = readings.first()
     }
 
-    /** The level that rings now in each slot, and the time of its occurrence. */
-    private val current = mutableMapOf<Slot, Pair<Level, Long>>()
+    /** A part of the BG alarm: a rule that matches now, and since when. */
+    private class Part(val level: Level, val since: Long)
+
+    private val current = mutableMapOf<Slot, Part>()
+
+    /** What the last evaluation looked at, or null before the first one. Old readings do not replace it. */
+    private var lastData: Data? = null
 
     private var started = false
 
@@ -186,6 +199,8 @@ class BgAlarmsImpl(
                 // Another BG source: urgent low ends or can ring now, not at the next reading
                 urgentLowAvailability.changes(),
                 rules.rules.map { },
+                // Which part names the alarm depends on what rings on this phone
+                merge(alerts.choices.map { }, alerts.pauses.map { }),
                 preferences.observe(IntKey.AlertsStaleDataThreshold).map { },
                 // A new prediction: the loop ran on the master, a device status came on a client
                 merge(rxBus.toFlow(EventLoopUpdateGui::class).map { }, rxBus.toFlow(EventNsClientStatusUpdated::class).map { })
@@ -217,15 +232,15 @@ class BgAlarmsImpl(
         val last = readings.firstOrNull()
         if (last == null || now - last.timestamp > FRESH_MS) {
             // Old data does not end an alarm, but an urgent low that does not exist any more must not ring on
-            if (!urgentLowAvailability.isAvailable() && alerts.active.value.any { it.kind == BgAlert.URGENT_LOW }) {
-                current.remove(Slot.LOW)
-                alerts.resolve(BgAlert.SOURCE, KEY_LOW)
-            }
+            if (!urgentLowAvailability.isAvailable() && current[Slot.LOW]?.level?.kind == BgAlert.URGENT_LOW) current.remove(Slot.LOW)
+            lastData?.let { show(it) }
             return
         }
         val minuteOfDay = Instant.fromEpochMilliseconds(now).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
         val data = Data(readings, if (usesPrediction()) prediction(now) else emptyList(), now)
+        lastData = data
         for (slot in Slot.entries) evaluate(slot, levels(slot, minuteOfDay), data)
+        show(data)?.let { smartSilence(it, data) }
     }
 
     /**
@@ -344,15 +359,14 @@ class BgAlarmsImpl(
         severity = AlertSeverity.CRITICAL, durationMinutes = 0, breakThroughDnd = true
     )
 
+    /** Which rule of [slot] is a part of the BG alarm now, if any. */
     private fun evaluate(slot: Slot, levels: List<Level>, data: Data) {
-        val key = slot.key
-        val active = alerts.active.value.any { it.source == BgAlert.SOURCE && it.key == key }
-        val ringing = current[slot]?.takeIf { active }
+        val before = current[slot]
         // The strongest rule whose condition holds now
         val winner = levels.firstOrNull { raises(it, data) }
         // The rule that rings now stays while it holds - as the rule is now: an edited threshold applies at once
         // (found on the Pixel: the old threshold kept the alert on)
-        val keep = ringing?.first?.let { old -> levels.firstOrNull { it.id == old.id } }?.takeIf { holds(it, data) }
+        val keep = before?.level?.let { old -> levels.firstOrNull { it.id == old.id } }?.takeIf { holds(it, data) }
         val level = when {
             winner == null                     -> keep
             keep == null                       -> winner
@@ -361,21 +375,74 @@ class BgAlarmsImpl(
             else                               -> keep
         }
         if (level == null) {
-            current.remove(slot)
-            if (active) {
-                aapsLogger.info(LTag.BGSOURCE, "BG alarm $key over: ${data.last.value} mg/dl")
-                alerts.resolve(BgAlert.SOURCE, key)
-            }
+            if (current.remove(slot) != null) aapsLogger.info(LTag.BGSOURCE, "BG alarm ${slot.kind.id} over: ${data.last.value} mg/dl")
             return
         }
-        val raisedAt = when {
+        val since = when {
             // The same occurrence: a weaker rule after a stronger one, or the same rule again
-            ringing != null && strength(level) <= strength(ringing.first) -> ringing.second
-            else                                                         -> since(level, data)
+            before != null && strength(level) <= strength(before.level) -> before.since
+            else                                                       -> since(level, data)
         }
-        current[slot] = level to raisedAt
-        alerts.raise(alertOf(level, key, raisedAt, data))
-        smartSilence(slot, level, data)
+        current[slot] = Part(level, since)
+    }
+
+    /**
+     * Raises, updates or ends the one BG alarm from its parts now ([current]).
+     *
+     * Named by the most serious part that rings on this phone, an Alarm before a Warning. A kind that only shows a card here,
+     * by the user's choice or a pause, is in the text, but it must not decide whether the others ring. One that is off here is
+     * not there at all. With nothing that rings, the silent ones make a quiet card.
+     *
+     * @return the alert, or null when there is none
+     */
+    private fun show(data: Data): Alert? {
+        val now = dateUtil.now()
+        val here = current.values.map { it to alerts.choiceAt(it.level.kind, now) }.filter { (_, choice) -> choice != AlertChoice.OFF }
+        val parts = here.filter { (_, choice) -> choice.rings }.ifEmpty { here }.map { (part, _) -> part }
+        val top = parts.minWithOrNull(compareBy({ it.level.severity }, { -it.level.kind.seriousness }))
+        if (top == null) {
+            resolveIfActive(KEY_GLUCOSE)
+            return null
+        }
+        val others = here.map { (part, _) -> part.level.kind }.filter { it != top.level.kind }.sortedByDescending { it.seriousness }
+        return Alert(
+            kind = top.level.kind,
+            key = KEY_GLUCOSE,
+            severity = top.level.severity,
+            title = top.level.kind.title,
+            text = textOf(top.level, others, data),
+            raisedAt = top.since,
+            lifetime = AlertLifetime.CONDITION,
+            // A high may wait an hour, but not when a low is there too
+            silenceMinutes = parts.minOf { it.level.kind.silenceMinutes },
+            breakThroughDnd = parts.any { it.level.breakThroughDnd },
+            stage = stageOf(parts.map { it.level })
+        ).also { alerts.raise(it) }
+    }
+
+    /** How bad the BG alarm is with [levels]. */
+    private fun stageOf(levels: List<Level>): AlertStage {
+        fun side(direction: BgDirection) = levels.filter { it.direction == direction }.takeIf { it.isNotEmpty() }
+            ?.let { side -> AlertStage.Depth(side.maxOf { seriousness(it) }, side.maxOf { reach(it) }) }
+        return AlertStage(levels.minOf { it.severity }, low = side(BgDirection.LOW), high = side(BgDirection.HIGH))
+    }
+
+    /**
+     * Which alarm [level] is, and how strong. Of a level only which one: how far BG is, is its [reach]. So a high at a higher
+     * threshold is worse than a persistent high at a lower one, though persistent high is the more serious of the two.
+     */
+    private fun seriousness(level: Level): Int = level.kind.seriousness * 1000 + when (level.type) {
+        BgRuleType.LEVEL, BgRuleType.PERSISTENT_HIGH -> 0
+        BgRuleType.RATE                              -> (level.thresholdMgdl * 100).roundToInt().coerceIn(0, 999)
+        BgRuleType.PREDICTED_LOW                     -> (1000 - level.thresholdMgdl).roundToInt().coerceIn(0, 999)
+    }
+
+    /** How far past the range BG is when [level] matches: the threshold it is past. A rate and a prediction are past none. */
+    private fun reach(level: Level): Int = when {
+        level.kind == BgAlert.URGENT_LOW                                           -> 1000
+        level.type == BgRuleType.RATE || level.type == BgRuleType.PREDICTED_LOW -> 0
+        level.direction == BgDirection.LOW                                         -> (1000 - level.thresholdMgdl).roundToInt().coerceIn(0, 999)
+        else                                                                       -> level.thresholdMgdl.roundToInt()
     }
 
     /**
@@ -384,25 +451,27 @@ class BgAlarmsImpl(
      * both the average over the last [RATE_WINDOW_MS] and the last step move back by at least
      * [SMART_SILENCE_MGDL_PER_MINUTE], the silence is made [SMART_SILENCE_EXTEND_MINUTES] longer than its end. It is
      * checked again at every reading, so the alert rings once BG stops coming back. Never for urgent low, and not for
-     * a rate or a prediction: those end by themselves when BG turns.
+     * a rate or a prediction: those end by themselves when BG turns. Not for a high that comes down into falling fast.
      */
-    private fun smartSilence(slot: Slot, level: Level, data: Data) {
-        if (slot !in SMART_SILENCE_SLOTS || level.id == URGENT_LOW_ID) return
-        val until = alerts.silencedUntil(BgAlert.SOURCE, slot.key)
+    private fun smartSilence(alert: Alert, data: Data) {
+        if (alert.kind !in SMART_SILENCE_KINDS) return
+        val low = alert.kind == BgAlert.LOW
+        if ((alert.stage?.low != null) != low) return
+        val until = alerts.silencedUntil(BgAlert.SOURCE, KEY_GLUCOSE)
         if (until == 0L || until - data.now > SMART_SILENCE_WINDOW_MS) return
         val average = averageRate(data.readings, RATE_WINDOW_MS, RATE_MIN_SPAN_MS) ?: return
         val step = averageRate(data.readings, STEP_WINDOW_MS, STEP_MIN_SPAN_MS) ?: return
         // Towards the range: up for a low, down for a high
-        val towardsRange = if (level.direction == BgDirection.LOW) 1.0 else -1.0
+        val towardsRange = if (low) 1.0 else -1.0
         if (average * towardsRange < SMART_SILENCE_MGDL_PER_MINUTE || step * towardsRange < SMART_SILENCE_MGDL_PER_MINUTE) return
         val minutes = ((until - data.now) / 60_000L).toInt() + SMART_SILENCE_EXTEND_MINUTES
-        aapsLogger.info(LTag.BGSOURCE, "BG alarm ${slot.key}: BG moves back to the range, silence longer by $SMART_SILENCE_EXTEND_MINUTES min")
-        alerts.snooze(BgAlert.SOURCE, slot.key, minutes)
+        aapsLogger.info(LTag.BGSOURCE, "BG alarm ${alert.kind.id}: BG moves back to the range, silence longer by $SMART_SILENCE_EXTEND_MINUTES min")
+        alerts.snooze(BgAlert.SOURCE, KEY_GLUCOSE, minutes)
     }
 
     /** How strong a rule is in its slot: the further from the range or the faster, the stronger; urgent low the strongest. */
     private fun strength(level: Level): Double = when {
-        level.id == URGENT_LOW_ID           -> Double.MAX_VALUE
+        level.kind == BgAlert.URGENT_LOW    -> Double.MAX_VALUE
         level.type == BgRuleType.RATE       -> level.thresholdMgdl
         level.direction == BgDirection.LOW  -> -level.thresholdMgdl
         else                                -> level.thresholdMgdl
@@ -480,7 +549,8 @@ class BgAlarmsImpl(
         return start
     }
 
-    private fun alertOf(level: Level, key: String, raisedAt: Long, data: Data): Alert {
+    /** The BG now, what [level] adds to it, and the names of the [others]. */
+    private fun textOf(level: Level, others: List<BgAlert>, data: Data): TextRef {
         val bg = profileUtil.fromMgdlToStringWithUnits(data.last.value)
         val text = when (level.type) {
             BgRuleType.LEVEL, BgRuleType.PERSISTENT_HIGH -> InterfacesStrings.bg_alarm_text.withArgs(bg)
@@ -489,20 +559,17 @@ class BgAlarmsImpl(
                 ?: InterfacesStrings.bg_alarm_text.withArgs(bg)
 
             BgRuleType.PREDICTED_LOW                     -> predictedBelow(level.thresholdMgdl + END_MARGIN_MGDL, level, data)
-                ?.let { InterfacesStrings.bg_alarm_predicted_text.withArgs(dateUtil.timeString(it.timestamp), profileUtil.fromMgdlToStringWithUnits(it.value)) }
+                ?.let {
+                    InterfacesStrings.values_with_comma.withArgs(
+                        rh.gs(InterfacesStrings.bg_alarm_text.withArgs(bg)),
+                        rh.gs(InterfacesStrings.bg_alarm_predicted_text.withArgs(dateUtil.timeString(it.timestamp), profileUtil.fromMgdlToStringWithUnits(it.value)))
+                    )
+                }
                 ?: InterfacesStrings.bg_alarm_text.withArgs(bg)
         }
-        return Alert(
-            kind = level.kind,
-            key = key,
-            severity = level.severity,
-            title = level.kind.title,
-            text = text,
-            raisedAt = raisedAt,
-            lifetime = AlertLifetime.CONDITION,
-            silenceMinutes = level.kind.silenceMinutes,
-            breakThroughDnd = level.breakThroughDnd
-        )
+        if (others.isEmpty()) return text
+        val names = others.map { rh.gs(it.title) }.reduce { names, name -> rh.gs(InterfacesStrings.values_with_comma.withArgs(names, name)) }
+        return InterfacesStrings.bg_alarm_text_and_others.withArgs(rh.gs(text), names)
     }
 
     /** A rate in mg/dl per minute in the user's units: mmol/l needs two decimals (3 mg/dl is 0.17 mmol/l). */
@@ -524,26 +591,11 @@ class BgAlarmsImpl(
 
     companion object {
 
-        /** The key of the low alert: one per slot, so a stronger low rule replaces a weaker one. */
-        const val KEY_LOW = "low"
-
-        /** The key of the high alert. */
-        const val KEY_HIGH = "high"
+        /** The key of the one BG alarm, whatever rules it is made of. */
+        const val KEY_GLUCOSE = "glucose"
 
         /** The key of the stale data alert. */
         const val KEY_STALE = "stale"
-
-        /** The key of the persistent high alert. */
-        const val KEY_PERSISTENT_HIGH = "persistent_high"
-
-        /** The key of the falling fast alert. */
-        const val KEY_FALLING = "falling"
-
-        /** The key of the rising fast alert. */
-        const val KEY_RISING = "rising"
-
-        /** The key of the predicted low alert. */
-        const val KEY_PREDICTED_LOW = "predicted_low"
 
         /** After a start, the stale data alarm waits this long for the first reading (the old pre-snooze). */
         const val STALE_GRACE_MS = 5 * 60_000L
@@ -603,7 +655,7 @@ class BgAlarmsImpl(
         /** Smart silence makes the silence this much longer than its end; the next reading decides again. */
         const val SMART_SILENCE_EXTEND_MINUTES = 5
 
-        private val SMART_SILENCE_SLOTS = setOf(Slot.LOW, Slot.HIGH, Slot.PERSISTENT_HIGH)
+        private val SMART_SILENCE_KINDS = setOf<AlertKind>(BgAlert.LOW, BgAlert.HIGH, BgAlert.PERSISTENT_HIGH)
 
         /** Persistent high does not start while BG comes down faster than this (30 mg/dl an hour): it is being treated. */
         const val FALLING_MGDL_PER_MINUTE = 0.5
