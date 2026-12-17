@@ -1064,7 +1064,6 @@
     <string name="search_history_remove">Remover das pesquisas recentes</string>
     <!--    Food Management -->
     <string name="food_management">Alimentos</string>
-    <string name="food_deleted">Alimento excluído</string>
     <string name="edit_food">Editar alimento</string>
     <string name="add_food">Adicionar alimento</string>
     <string name="name">Nome</string>
@@ -1072,7 +1071,6 @@
     <string name="subcategory">Subcategoria</string>
     <string name="portion">Porção</string>
     <string name="unit_label">Unidade</string>
-    <string name="undo">Desfazer</string>
     <string name="no_data">Nenhum dado</string>
     <string name="manage_food_desc">Gerenciar entradas do banco de alimentos</string>
     <string name="label_carbs_g">Carboidratos (g)</string>
