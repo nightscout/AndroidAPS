@@ -1064,7 +1064,6 @@
     <string name="search_history_remove">Poista viimeisimmistä hauista</string>
     <!--    Food Management -->
     <string name="food_management">Ruoka</string>
-    <string name="food_deleted">Ruoka poistettu</string>
     <string name="edit_food">Muokkaa ruokaa</string>
     <string name="add_food">Lisää ruoka</string>
     <string name="name">Nimi</string>
@@ -1072,7 +1071,6 @@
     <string name="subcategory">Alaluokka</string>
     <string name="portion">Annos</string>
     <string name="unit_label">Yksikkö</string>
-    <string name="undo">Kumoa</string>
     <string name="no_data">Ei tietoja</string>
     <string name="manage_food_desc">Hallitse ruokatietokannan merkintöjä</string>
     <string name="label_carbs_g">Hiilihydraatit (g)</string>
