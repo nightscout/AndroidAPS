@@ -1669,7 +1669,9 @@ class OmnipodDashPumpPlugin(
     private fun playTestBeep(): PumpEnactResult {
         return executeProgrammingCommand(
             historyEntry = history.createRecord(OmnipodCommandType.PLAY_TEST_BEEP),
-            command = omnipodManager.playBeep(BeepType.LONG_SINGLE_BEEP).ignoreElements()
+            command = omnipodManager.playBeep(BeepType.LONG_SINGLE_BEEP).ignoreElements(),
+            // A beep the pod did not confirm, or refused, is not a success: the screen then says that it failed.
+            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
         ).toPumpEnactResultImpl()
     }
 

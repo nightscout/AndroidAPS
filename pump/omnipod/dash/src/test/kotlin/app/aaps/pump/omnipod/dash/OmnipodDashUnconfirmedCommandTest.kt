@@ -15,6 +15,7 @@ import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
+import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
 import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
@@ -160,6 +161,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
             podAnswer().doOnSubscribe { steps += "command sent" }.doOnComplete { delivery = DeliveryStatus.BASAL_ACTIVE }
         }
         whenever(manager.silenceAlerts(any())).thenAnswer { podAnswer() }
+        whenever(manager.playBeep(any())).thenAnswer { podAnswer() }
         whenever(manager.programAlerts(any())).thenAnswer { podAnswer() }
         whenever(manager.setBasalProgram(any(), any())).thenAnswer { podAnswer() }
     }
@@ -267,6 +269,24 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     @Test
     fun `silencing the alerts is a success when the pod confirmed it`() {
         val result = plugin.executeCustomCommand(CommandSilenceAlerts())
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+    }
+
+    @Test
+    fun `a test beep with no answer is not a success`() {
+        podAnswers = false
+
+        val result = plugin.executeCustomCommand(CommandPlayTestBeep())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("not confirmed")
+    }
+
+    @Test
+    fun `a test beep is a success when the pod confirmed it`() {
+        val result = plugin.executeCustomCommand(CommandPlayTestBeep())
 
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
