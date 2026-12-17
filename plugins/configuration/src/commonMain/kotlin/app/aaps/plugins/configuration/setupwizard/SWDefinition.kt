@@ -1,6 +1,7 @@
 package app.aaps.plugins.configuration.setupwizard
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Objectives
 import app.aaps.core.interfaces.di.ApplicationScope
@@ -13,6 +14,7 @@ import app.aaps.core.interfaces.protection.PasswordHasher
 import app.aaps.core.interfaces.pump.Medtrum
 import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.interfaces.pump.OmnipodEros
+import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -374,11 +376,11 @@ class SWDefinition(
                     .visibility {
                         // Hide for Omnipod and Medtrum, because as we don't require a Pod/Patch to be paired in the setup wizard,
                         // Getting the status might not be possible
-                        activePlugin.activePump !is OmnipodEros && activePlugin.activePump !is OmnipodDash && activePlugin.activePump !is Medtrum
+                        activePlugin.activePumpInternal.let { it !is OmnipodEros && !isActivatedAfterSetup(it) }
                     })
             .add(
                 swEventListenerProvider().with(EventPumpStatusChanged::class)
-                    .visibility { activePlugin.activePumpInternal !is OmnipodEros && activePlugin.activePumpInternal !is OmnipodDash && activePlugin.activePumpInternal !is Medtrum })
+                    .visibility { activePlugin.activePumpInternal.let { it !is OmnipodEros && !isActivatedAfterSetup(it) } })
             .validator { isPumpInitialized() }
 
     private fun isPumpInitialized(): Boolean {
@@ -389,9 +391,12 @@ class SWDefinition(
         // For all others, consider the pump setup without any extra conditions
         return activePump.isInitialized()
             || (activePump is OmnipodEros && activePump.isRileyLinkReady())
-            || activePump is OmnipodDash
-            || activePump is Medtrum
+            || isActivatedAfterSetup(activePump)
     }
+
+    /** A pump whose Pod or Patch can be activated after the setup, so the setup does not wait for one. */
+    private fun isActivatedAfterSetup(pump: Pump): Boolean =
+        pump is OmnipodDash || pump.model() == PumpType.OMNIPOD_5 || pump is Medtrum
 
     private val screenAps
         get() = swScreenProvider().with(CoreUiStrings.configbuilder_aps)
