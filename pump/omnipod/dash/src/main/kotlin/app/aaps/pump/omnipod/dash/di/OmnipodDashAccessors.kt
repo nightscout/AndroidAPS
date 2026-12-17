@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.dash.di
 
-import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnectionFactory
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import dev.zacsweers.metro.AppScope
@@ -11,12 +11,15 @@ import dev.zacsweers.metro.ContributesTo
  * test, for the reasons `DanaAccessors` in `:pump:dana:common` gives, and declared here so that removing
  * `:pump:omnipod:dash` from `settings.gradle` takes it with it.
  *
- * [dashBleConnectionFactory] is where a test sees whether it got the emulator, and reaches its test hooks.
+ * [dashBleCentral] is where a test sees whether it got the emulator: it is an `EmulatedBleCentral` then, and its one
+ * device is the emulated pod with the test hooks.
  */
 @ContributesTo(AppScope::class)
 interface OmnipodDashAccessors {
 
     val omnipodDashPumpPlugin: OmnipodDashPumpPlugin
     val dashPodStateManager: OmnipodDashPodStateManager
-    val dashBleConnectionFactory: BleConnectionFactory
+
+    @OmnipodDashCentral
+    val dashBleCentral: BleCentral
 }

@@ -51,5 +51,11 @@ interface OmnipodDashManager {
     /** Closes the link and forgets it, so the next connect starts new. For a driver that stops. */
     fun closeLink()
 
+    /**
+     * Removes the bond the phone has with the pod, if it has one. For a pod that is removed from AAPS. It needs the
+     * address of the pod, so it is called before the pod state is cleared.
+     */
+    fun removeBond()
+
     fun connect(stop: CountDownLatch): Observable<PodEvent>
 }

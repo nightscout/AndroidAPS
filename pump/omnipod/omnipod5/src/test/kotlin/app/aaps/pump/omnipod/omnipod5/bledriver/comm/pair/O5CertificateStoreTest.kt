@@ -248,4 +248,110 @@ class O5CertificateStoreTest {
     fun `extractSerialNumber returns null for malformed input`() {
         assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x01, 0x02))).isNull()
     }
+
+    private val v3Pattern = byteArrayOf(0xa0.toByte(), 0x03, 0x02, 0x01, 0x02, 0x02)
+
+    @Test
+    fun `extractSerialNumber returns null when the v3 serial is cut off or has length 0`() {
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x10) + v3Pattern)).isNull()
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x10) + v3Pattern + byteArrayOf(0x00, 0x01))).isNull()
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x10) + v3Pattern + byteArrayOf(0x05, 0x01, 0x02))).isNull()
+    }
+
+    @Test
+    fun `extractSerialNumber reads a v1 certificate with long-form DER lengths`() {
+        val serial = byteArrayOf(0x7A)
+        val certDER = byteArrayOf(0x30, 0x81.toByte(), 0x05, 0x30, 0x82.toByte(), 0x00, 0x03, 0x02, 0x01) + serial
+
+        assertThat(O5CertificateStore.extractSerialNumber(certDER)).isEqualTo(serial)
+    }
+
+    @Test
+    fun `extractSerialNumber returns null for a v1 certificate without the expected structure`() {
+        // The inner element is not a SEQUENCE.
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x04, 0x31, 0x02, 0x02, 0x01, 0x01))).isNull()
+        // The first field of the TBSCertificate is not an INTEGER.
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x05, 0x30, 0x03, 0x04, 0x01, 0x01))).isNull()
+        // The serial length is 0.
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x05, 0x30, 0x03, 0x02, 0x00, 0x01))).isNull()
+        // The serial is longer than the data.
+        assertThat(O5CertificateStore.extractSerialNumber(byteArrayOf(0x30, 0x05, 0x30, 0x03, 0x02, 0x09, 0x01))).isNull()
+    }
+
+    @Test
+    fun `constructor refuses a private key that is not 32 bytes`() {
+        val controllerId = 0x55667788L
+        usedControllerIds.add(controllerId)
+        O5RegistrationData.install(
+            O5RegistrationData(controllerId, "01".repeat(31), "04", "", ""),
+            O5RegistrationData.O5RegistrationSource.IMPORTED
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        }
+    }
+
+    @Test
+    fun `constructor accepts a TLS certificate with and without a P-256 key in it`() {
+        val withKey = 0x66778899L
+        installValidRegistration(withKey)
+        val serial = byteArrayOf(0x0C, 0x0D)
+        val certWithKey = byteArrayOf(0x30, 0x10) + v3Pattern + byteArrayOf(serial.size.toByte()) + serial +
+            p256SpkiHeader + ByteArray(64) { it.toByte() }
+        O5RegistrationData.install(
+            O5RegistrationData.get(withKey)!!.copy(
+                tlsCertificateBase64 = Base64.getEncoder().encodeToString(certWithKey),
+                intermediateCABase64 = Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3))
+            ),
+            O5RegistrationData.O5RegistrationSource.IMPORTED
+        )
+
+        assertThat(O5CertificateStore(aapsLogger, keyGenerator, withKey).controllerId).isEqualTo(withKey)
+
+        // Without a key the store only logs a warning; the certificate is not used for signing.
+        val withoutKey = 0x778899AAL
+        installValidRegistration(withoutKey)
+        O5RegistrationData.install(
+            O5RegistrationData.get(withoutKey)!!.copy(tlsCertificateBase64 = Base64.getEncoder().encodeToString(ByteArray(20))),
+            O5RegistrationData.O5RegistrationSource.IMPORTED
+        )
+
+        assertThat(O5CertificateStore(aapsLogger, keyGenerator, withoutKey).controllerId).isEqualTo(withoutKey)
+    }
+
+    @Test
+    fun `derSignatureToRaw pads short integers and removes the sign byte`() {
+        val longR = ByteArray(32) { 0x80.toByte() }
+        // r = 1 (short), s = 0x80..80 (33 bytes in DER, with a leading 0x00).
+        val der = byteArrayOf(0x30, 0x26, 0x02, 0x01, 0x01, 0x02, 0x21, 0x00) + longR
+
+        val raw = O5CertificateStore.derSignatureToRaw(der)
+
+        assertThat(raw.copyOfRange(0, 32)).isEqualTo(ByteArray(31) + byteArrayOf(0x01))
+        assertThat(raw.copyOfRange(32, 64)).isEqualTo(longR)
+    }
+
+    @Test
+    fun `derSignatureToRaw refuses input that is not a SEQUENCE or has integers that are too long`() {
+        assertThrows(IllegalArgumentException::class.java) { O5CertificateStore.derSignatureToRaw(byteArrayOf()) }
+        assertThrows(IllegalArgumentException::class.java) { O5CertificateStore.derSignatureToRaw(byteArrayOf(0x31, 0x00)) }
+
+        val tooLong = ByteArray(40) { 0x11 }
+        val der = byteArrayOf(0x30, 0x81.toByte(), 0x54, 0x02, 0x28) + tooLong + byteArrayOf(0x02, 0x28) + tooLong
+        assertThrows(IllegalStateException::class.java) { O5CertificateStore.derSignatureToRaw(der) }
+    }
+
+    @Test
+    fun `rawSignatureToDer refuses a signature that is not 64 bytes`() {
+        assertThrows(IllegalArgumentException::class.java) { O5CertificateStore.rawSignatureToDer(ByteArray(63)) }
+    }
+
+    @Test
+    fun `verifySignature returns false for a signature that is neither DER nor 64 bytes`() {
+        val controllerId = 0x8899AABBL
+        val data = installValidRegistration(controllerId)
+
+        assertThat(O5CertificateStore.verifySignature(ByteArray(70) { 0x05 }, "data".toByteArray(), data.publicKey)).isFalse()
+    }
 }

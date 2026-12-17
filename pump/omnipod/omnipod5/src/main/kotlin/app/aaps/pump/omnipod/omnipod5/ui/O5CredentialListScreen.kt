@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.stringResource
-import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Settings screen for viewing/removing Omnipod 5 certificates.
@@ -51,7 +51,7 @@ private fun O5CredentialImportContent(
     importResult: ImportResult,
     installedCredentials: List<InstalledCredentialRow>,
 ) {
-    val removeBlockedMessage = stringResource(TextRef.AndroidRes(R.string.omnipod_5_certificate_store_remove_blocked))
+    val removeBlockedMessage = stringResource(TextRef.AndroidRes(O5R.string.omnipod_5_certificate_store_remove_blocked))
     val showRemoveBlockedMessage = !canRemoveCertificate || importResult == ImportResult.RemoveBlocked
 
     Column(
@@ -63,7 +63,7 @@ private fun O5CredentialImportContent(
     ) {
         when (importResult) {
             is ImportResult.Success -> Text(
-                text = stringResource(TextRef.AndroidRes(R.string.omnipod_5_certificate_store_imported), formatControllerId(importResult.controllerId)),
+                text = stringResource(TextRef.AndroidRes(O5R.string.omnipod_5_certificate_store_imported), formatControllerId(importResult.controllerId)),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge
             )
@@ -86,7 +86,7 @@ private fun O5CredentialImportContent(
                 )
             }
             Text(
-                text = stringResource(TextRef.AndroidRes(R.string.omnipod_5_certificate_store_installed_certificates)),
+                text = stringResource(TextRef.AndroidRes(O5R.string.omnipod_5_certificate_store_installed_certificates)),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -101,7 +101,7 @@ private fun O5CredentialImportContent(
                         ) {
                             Column {
                                 Text(
-                                    text = stringResource(TextRef.AndroidRes(R.string.omnipod_5_certificate_store_controller_id), formatControllerId(row.controllerId)),
+                                    text = stringResource(TextRef.AndroidRes(O5R.string.omnipod_5_certificate_store_controller_id), formatControllerId(row.controllerId)),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(

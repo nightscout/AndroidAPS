@@ -75,6 +75,29 @@ internal suspend fun vacuumOrTrim(vacuum: suspend () -> Unit, trim: suspend () -
  */
 internal fun Exception.isOutOfMemory(): Boolean = message?.startsWith("Error code: 7,") == true
 
+/**
+ * Deletes the records with a timestamp before [than], one day at a time. For the tables with big rows.
+ *
+ * One delete needs about as much memory as the data that it deletes. Measured on a PC with a 1.1 GB
+ * database: five months of APS results in one delete took about 1 GB of memory, one day at a time about
+ * 30 MB, in about the same time. On a phone that can stop the whole process (#5697). Between two days
+ * other writers get their turn too, which matters when the loop is running.
+ *
+ * Each step starts at the oldest record that is left, so a gap in the data costs nothing.
+ *
+ * @param oldest the timestamp of the oldest record, null when there is none
+ * @param deleteOlderThan deletes the records with a timestamp before its argument and returns how many
+ * @return how many records were deleted
+ */
+internal suspend fun deleteByDay(than: Long, oldest: suspend () -> Long?, deleteOlderThan: suspend (Long) -> Int): Int {
+    var deleted = 0
+    while (true) {
+        val start = oldest() ?: return deleted
+        if (start >= than) return deleted
+        deleted += deleteOlderThan(minOf(start + 1.days.inWholeMilliseconds, than))
+    }
+}
+
 /** Module-local carrier for [AppRepository.databaseMaintenanceInfo]; mapped to `DatabaseMaintenanceInfo`. */
 data class DatabaseMaintenanceRaw(
     val dbSizeBytes: Long,
@@ -200,7 +223,7 @@ class AppRepository internal constructor(
     suspend fun cleanupDatabase(than: Long, deleteTrackedChanges: Boolean): String {
         database.useWriterConnection { connection -> connection.usePrepared("PRAGMA optimize") { it.step() } }
         val removed = mutableListOf<Pair<String, Int>>()
-        removed.add(Pair("APSResult", database.apsResultDao.deleteOlderThan(than)))
+        removed.add(Pair("APSResult", deleteApsResultsOlderThan(than)))
         removed.add(Pair("GlucoseValue", database.glucoseValueDao.deleteOlderThan(than)))
         removed.add(Pair("TherapyEvent", database.therapyEventDao.deleteOlderThan(than)))
         removed.add(Pair("TemporaryBasal", database.temporaryBasalDao.deleteOlderThan(than)))
@@ -216,7 +239,6 @@ class AppRepository internal constructor(
         // keep at least one permanent PS
         if (database.profileSwitchDao.getProfileSwitchDataFromTime(than + 1).any { it.duration == 0L })
             removed.add(Pair("ProfileSwitch", database.profileSwitchDao.deleteOlderThan(than)))
-        removed.add(Pair("ApsResult", database.apsResultDao.deleteOlderThan(than)))
         // keep version history database.versionChangeDao.deleteOlderThan(than)
         removed.add(Pair("UserEntry", database.userEntryDao.deleteOlderThan(than)))
         removed.add(Pair("PreferenceChange", database.preferenceChangeDao.deleteOlderThan(than)))
@@ -226,7 +248,7 @@ class AppRepository internal constructor(
         // and helped a database grow too big for its VACUUM. Taken from the real clock, not from [than]:
         // the clock-jump limit on [than] protects treatments, and losing old statuses costs nothing.
         val deviceStatusThan = maxOf(than, Clock.System.now().toEpochMilliseconds() - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
-        removed.add(Pair("DeviceStatus", database.deviceStatusDao.deleteOlderThan(deviceStatusThan)))
+        removed.add(Pair("DeviceStatus", deleteDeviceStatusesOlderThan(deviceStatusThan)))
         // keep at least one permanent RM (don't delete if only expired temporaries exist within window)
         if (database.runningModeDao.getRunningModeDataFromTime(than + 1).any { it.duration == 0L })
             removed.add(Pair("RunningMode", database.runningModeDao.deleteOlderThan(than)))
@@ -246,7 +268,6 @@ class AppRepository internal constructor(
             removed.add(Pair("CHANGES BolusCalculatorResult", database.bolusCalculatorResultDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES EffectiveProfileSwitch", database.effectiveProfileSwitchDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES ProfileSwitch", database.profileSwitchDao.deleteTrackedChanges()))
-            removed.add(Pair("CHANGES ApsResult", database.apsResultDao.deleteTrackedChanges()))
             // keep food database.foodDao.deleteHistory()
             removed.add(Pair("CHANGES RunningMode", database.runningModeDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES HeartRate", database.heartRateDao.deleteTrackedChanges()))
@@ -299,7 +320,7 @@ class AppRepository internal constructor(
     /** What [vacuumDatabase] deletes when VACUUM ran out of memory: the old part of the two biggest tables. */
     internal suspend fun trimForVacuum() {
         deleteOldApsResults(VACUUM_TRIM_KEEP_DAYS)
-        database.deviceStatusDao.deleteOlderThan(Clock.System.now().toEpochMilliseconds() - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
+        deleteDeviceStatusesOlderThan(Clock.System.now().toEpochMilliseconds() - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
     }
 
     /**
@@ -308,20 +329,17 @@ class AppRepository internal constructor(
      * Not counted from the clock alone: with a phone clock that is ahead by more than [keepDays] days,
      * that would delete every result, also the last 24 hours that the ISF for carbs is averaged from. The
      * count never starts later than now, because a result from the future would move it in the same way.
-     *
-     * One day at a time, because a big delete needs a lot of memory too. Measured on a PC with a 1.1 GB
-     * database: five months in one delete took about 1 GB of memory, one day at a time about 30 MB, in
-     * about the same time. The next day starts at the oldest result that is left, so a gap costs nothing.
      */
     private suspend fun deleteOldApsResults(keepDays: Long) {
         val newest = database.apsResultDao.getNewestTimestamp() ?: return
-        val cutoff = minOf(newest, Clock.System.now().toEpochMilliseconds()) - keepDays.days.inWholeMilliseconds
-        while (true) {
-            val oldest = database.apsResultDao.getOldestTimestamp() ?: return
-            if (oldest >= cutoff) return
-            database.apsResultDao.deleteOlderThan(minOf(oldest + 1.days.inWholeMilliseconds, cutoff))
-        }
+        deleteApsResultsOlderThan(minOf(newest, Clock.System.now().toEpochMilliseconds()) - keepDays.days.inWholeMilliseconds)
     }
+
+    private suspend fun deleteApsResultsOlderThan(than: Long): Int =
+        deleteByDay(than, oldest = { database.apsResultDao.getOldestTimestamp() }, deleteOlderThan = { database.apsResultDao.deleteOlderThan(it) })
+
+    private suspend fun deleteDeviceStatusesOlderThan(than: Long): Int =
+        deleteByDay(than, oldest = { database.deviceStatusDao.getOldestTimestamp() }, deleteOlderThan = { database.deviceStatusDao.deleteOlderThan(it) })
 
     /**
      * Read-only diagnostics gathered before a startup VACUUM (sizes, free space, aggregate row

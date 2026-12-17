@@ -474,13 +474,6 @@ class OmnipodDashPodStateManagerImpl(
             return null
         }
 
-    override var alarmSynced: Boolean
-        get() = podState.alarmSynced
-        set(value) {
-            podState.alarmSynced = value
-            store()
-        }
-
     override var bluetoothConnectionState: OmnipodDashPodStateManager.BluetoothConnectionState
         @Synchronized
         get() = podState.bluetoothConnectionState
@@ -515,11 +508,19 @@ class OmnipodDashPodStateManagerImpl(
 
     @Synchronized
     override fun createLastBolus(requestedUnits: Double, historyId: Long, bolusType: BolusType) {
+        // The record is made after the answer that confirmed the bolus was read, so that answer is not in it. Mostly
+        // it is the answer to the bolus command, and all of the bolus is left. When that answer was lost, a later
+        // status confirms the bolus, and the pod may have given a part or all of it by then. Without this a pod that
+        // stopped with a fault before that status had its bolus counted as 0 U.
+        val unitsRemaining = podState.bolusPulsesRemaining
+            ?.let { Round.roundTo(it * PodConstants.POD_PULSE_BOLUS_UNITS, PodConstants.POD_PULSE_BOLUS_UNITS) }
+            ?.takeIf { it in 0.0..requestedUnits }
+            ?: requestedUnits
         podState.lastBolus = OmnipodDashPodStateManager.LastBolus(
             startTime = System.currentTimeMillis(),
             requestedUnits = requestedUnits,
-            bolusUnitsRemaining = requestedUnits,
-            deliveryComplete = false, // cancelled, delivered 100% or pod failure
+            bolusUnitsRemaining = unitsRemaining,
+            deliveryComplete = unitsRemaining == 0.0, // cancelled, delivered 100% or pod failure
             historyId = historyId,
             bolusType = bolusType
         )
@@ -559,7 +560,10 @@ class OmnipodDashPodStateManagerImpl(
             if (activeCommand == null) {
                 val command = OmnipodDashPodStateManager.ActiveCommand(
                     podState.messageSequenceNumber,
-                    createdRealtime = SystemClock.elapsedRealtime(),
+                    // Always later than the last status answer: that answer came before this command, so it says
+                    // nothing about it, also when both fall in the same millisecond. A status read can come right
+                    // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
+                    createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
                     historyId = historyId,
                     sendError = null,
                     basalProgram = basalProgram,
@@ -859,6 +863,7 @@ class OmnipodDashPodStateManagerImpl(
 
         podState.lastUpdatedSystem = now
         podState.lastStatusResponseReceived = nowRealtime
+        podState.bolusPulsesRemaining = bolusPulsesRemaining
         updateLastBolusFromResponse(bolusPulsesRemaining)
     }
 
@@ -1011,6 +1016,9 @@ class OmnipodDashPodStateManagerImpl(
     override fun reset() {
         podState = PodState()
         store()
+        // The pod is gone: what the overview shows of it (the reservoir, the last bolus) must go too, and not stay
+        // until the next status read (nightscout/AndroidAPS#5566).
+        rxBus.send(EventOmnipodDashPumpValuesChanged())
     }
 
     private fun store() {
@@ -1080,7 +1088,6 @@ class OmnipodDashPodStateManagerImpl(
         var timeZoneOffset: Int? = null,
         var timeZoneUpdated: Long? = null,
         var timeChangeInProgress: Boolean = false,
-        var alarmSynced: Boolean = false,
         var suspendAlertsEnabled: Boolean = false,
 
         var bleVersion: SoftwareVersion? = null,
@@ -1102,6 +1109,8 @@ class OmnipodDashPodStateManagerImpl(
 
         var pulsesDelivered: Short? = null,
         var pulsesRemaining: Short? = null,
+        /** The bolus pulses left, as the pod last reported them. Null in a state saved before this field was added. */
+        var bolusPulsesRemaining: Short? = null,
         var podStatus: PodStatus? = null,
         var deliveryStatus: DeliveryStatus? = null,
         var minutesSinceActivation: Short? = null,

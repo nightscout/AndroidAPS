@@ -1,10 +1,13 @@
 package app.aaps.pump.omnipod.dash.emulator
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
-import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManager
+import app.aaps.pump.omnipod.common.bledriver.comm.central.DashCentralConnectionFactory
 import app.aaps.pump.omnipod.common.bledriver.comm.pair.PairResult
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
@@ -19,7 +22,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
-import app.aaps.pump.omnipod.emulator.OmnipodEmulatorTransport
+import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.shared.tests.AAPSLoggerTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,9 +37,11 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The driver's real Bluetooth manager against the emulated pod: the scan, the pairing with its key exchange, the
+ * The driver's real Bluetooth manager and its real link code (`CentralBleDeviceManager`, `DashCentralConnection`)
+ * against the emulated pod, through a central with no radio: the scan, the pairing with its key exchange, the
  * EAP-AKA session and an encrypted command and its answer. Only the pod state is a mock, as a plain holder. A wrong
  * byte on either side of the pairing or of the encryption fails here, on the JVM, before any scenario runs.
  */
@@ -51,7 +56,8 @@ class DashEmulatorLinkTest {
     private var eapSqn = 0L
 
     private lateinit var emulator: PodEmulator
-    private lateinit var transport: OmnipodEmulatorTransport
+    private lateinit var central: EmulatedBleCentral
+    private lateinit var pod: PodEmulatorPeripheral
     private lateinit var manager: OmnipodDashBleManagerImpl
     private var sequence = 0
 
@@ -67,8 +73,18 @@ class DashEmulatorLinkTest {
         whenever(podState.increaseEapAkaSequenceNumber()).doAnswer { EapSqn(++eapSqn).value }
 
         emulator = PodEmulator(aapsLogger)
-        transport = OmnipodEmulatorTransport(emulator, aapsLogger, config).apply { speed = EmulatorSpeed.FAST }
-        manager = OmnipodDashBleManagerImpl(aapsLogger, podState, config, transport, transport)
+        central = EmulatedBleCentral(aapsLogger)
+        pod = PodEmulatorPeripheral(emulator, aapsLogger, config) { old ->
+            central.remove(old)
+            central.add(pod)
+        }
+        central.add(pod)
+        manager = OmnipodDashBleManagerImpl(
+            aapsLogger, podState, config,
+            DashCentralConnectionFactory(central, aapsLogger, config, podState),
+            // The preferences are a mock: bonding is off, as it is by default.
+            CentralBleDeviceManager(central, aapsLogger, mock<Preferences>(), scanDuration = SCAN_DURATION)
+        )
     }
 
     @Test
@@ -107,12 +123,12 @@ class DashEmulatorLinkTest {
         manager.pairNewPod().blockingSubscribe()
         assertTrue(send(statusCommand()) is DefaultStatusResponse)
 
-        assertTrue(transport.breakLink())
+        assertTrue(pod.breakLink())
         assertEquals(NotConnected, manager.getStatus())
-        assertFalse(transport.state().linkUp)
+        assertFalse(pod.state().linkUp)
 
         manager.connect(CONNECT_TIMEOUT_MS).blockingSubscribe()
-        assertTrue(transport.state().linkUp)
+        assertTrue(pod.state().linkUp)
         assertTrue(send(statusCommand()) is DefaultStatusResponse)
     }
 
@@ -120,11 +136,11 @@ class DashEmulatorLinkTest {
     fun `a pod out of range cannot be connected until it is back`() {
         manager.pairNewPod().blockingSubscribe()
         manager.disconnect(false)
-        assertTrue(transport.setOutOfRange(true))
+        assertTrue(pod.setOutOfRange(true))
 
         assertThrows(Exception::class.java) { manager.connect(SHORT_TIMEOUT_MS).blockingSubscribe() }
 
-        assertTrue(transport.setOutOfRange(false))
+        assertTrue(pod.setOutOfRange(false))
         manager.connect(CONNECT_TIMEOUT_MS).blockingSubscribe()
         assertTrue(send(statusCommand()) is DefaultStatusResponse)
     }
@@ -132,14 +148,14 @@ class DashEmulatorLinkTest {
     @Test
     fun `the pod counts the commands that reach it`() {
         manager.pairNewPod().blockingSubscribe()
-        val before = transport.state().commands
+        val before = pod.state().commands
 
         send(statusCommand())
         send(statusCommand())
 
-        assertEquals(before + 2, transport.state().commands)
-        assertTrue(transport.loseCommand(EmulatedCommand.STATUS))
-        assertFalse(transport.loseCommand(EmulatedCommand.EXTENDED_BOLUS_START))
+        assertEquals(before + 2, pod.state().commands)
+        assertTrue(pod.loseCommand(EmulatedCommand.STATUS))
+        assertFalse(pod.loseCommand(EmulatedCommand.EXTENDED_BOLUS_START))
     }
 
     private fun next(): Short = (sequence++ and 0x0f).toShort()
@@ -157,5 +173,8 @@ class DashEmulatorLinkTest {
         val POD_ID = Id.fromInt(OmnipodDashBleManagerImpl.CONTROLLER_ID).increment().toLong().toInt()
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val SHORT_TIMEOUT_MS = 500L
+
+        /** The real scan listens for 5 s. */
+        val SCAN_DURATION = 200.milliseconds
     }
 }

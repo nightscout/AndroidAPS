@@ -158,7 +158,7 @@ class DashOverviewViewModel(
         // Bluetooth section (Dash-specific)
         add(
             PumpInfoRow(
-                label = rh.gs(R.string.omnipod_dash_overview_bluetooth_address),
+                label = rh.gs(CommonR.string.omnipod_common_overview_bluetooth_address),
                 value = podStateManager.bluetoothAddress ?: PLACEHOLDER
             )
         )
@@ -174,7 +174,7 @@ class DashOverviewViewModel(
         }
         add(
             PumpInfoRow(
-                label = rh.gs(R.string.omnipod_dash_overview_bluetooth_connection_quality),
+                label = rh.gs(CommonR.string.omnipod_common_overview_bluetooth_connection_quality),
                 value = connQuality,
                 level = connLevel
             )
@@ -183,7 +183,7 @@ class DashOverviewViewModel(
         if (config.isEngineeringMode()) {
             add(
                 PumpInfoRow(
-                    label = rh.gs(R.string.omnipod_dash_overview_delivery_status),
+                    label = rh.gs(CommonR.string.omnipod_common_overview_delivery_status),
                     value = podStateManager.deliveryStatus?.toString() ?: PLACEHOLDER
                 )
             )
@@ -214,7 +214,7 @@ class DashOverviewViewModel(
             add(
                 PumpInfoRow(
                     label = rh.gs(CommonR.string.omnipod_common_overview_firmware_version),
-                    value = rh.gs(R.string.omnipod_dash_overview_firmware_version_value, podStateManager.firmwareVersion.toString(), podStateManager.bluetoothVersion.toString())
+                    value = rh.gs(CommonR.string.omnipod_common_overview_firmware_version_value, podStateManager.firmwareVersion.toString(), podStateManager.bluetoothVersion.toString())
                 )
             )
 
@@ -520,8 +520,8 @@ class DashOverviewViewModel(
             AlertType.EXPIRATION_IMMINENT -> CommonR.string.omnipod_common_alert_expiration
             AlertType.USER_SET_EXPIRATION -> CommonR.string.omnipod_common_alert_expiration_advisory
             AlertType.AUTO_OFF            -> CommonR.string.omnipod_common_alert_shutdown_imminent
-            AlertType.SUSPEND_IN_PROGRESS -> R.string.omnipod_common_alert_delivery_suspended
-            AlertType.SUSPEND_ENDED       -> R.string.omnipod_common_alert_delivery_suspended
+            AlertType.SUSPEND_IN_PROGRESS -> CommonR.string.omnipod_common_alert_delivery_suspended
+            AlertType.SUSPEND_ENDED       -> CommonR.string.omnipod_common_alert_delivery_suspended
             else                          -> CommonR.string.omnipod_common_alert_unknown_alert
         }
         return rh.gs(id)

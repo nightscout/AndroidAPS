@@ -14,8 +14,8 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
-import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
@@ -63,6 +63,8 @@ class OmnipodDashCommandConfirmationTest {
     @BeforeEach
     fun setUp() {
         podStateManager = mock()
+        // A mock would give 0 for this and for the next number, so every command would read the status first.
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
         history = mock()
         pumpSync = mock()
         commandQueue = mock()
@@ -79,7 +81,7 @@ class OmnipodDashCommandConfirmationTest {
             pumpSync = pumpSync,
             rxBus = rxBus,
             aapsSchedulers = mock<AapsSchedulers>(),
-            uiInteraction = mock<UiInteraction>(),
+            omnipodAlerts = mock<OmnipodAlerts>(),
             notificationManager = notificationManager,
             pumpEnactResultProvider = { mock<PumpEnactResult>() },
             bolusProgressData = mock<BolusProgressData>(),
@@ -99,7 +101,6 @@ class OmnipodDashCommandConfirmationTest {
         verifyBlocking(commandQueue, timeout(2_000)) { customCommand(any<CommandDisableSuspendAlerts>()) }
         verify(podStateManager).basalProgram = basalProgram
         verify(podStateManager).tempBasal = null
-        verify(notificationManager).dismiss(NotificationId.OMNIPOD_POD_SUSPENDED)
         verify(notificationManager).dismiss(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC)
     }
 

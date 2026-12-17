@@ -471,6 +471,81 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `an Omnipod 5 pod with a fault answers the deactivation with its alarm status`() {
+        // As a real pod with fault 0x31 did (firmware 7.5.1, 2026-12-16, RealO5PodResponseTest).
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION))
+        val number = next()
+
+        val answer = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(number).setNonce(NONCE).build()) as AlarmStatusResponse
+
+        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, answer.deliveryStatus)
+        assertEquals(AlarmType.ALARM_OCCLUDED, answer.alarmType)
+        assertEquals(number, answer.sequenceNumberOfLastProgrammingCommand)
+        assertNull(send(statusCommand()))
+    }
+
+    @Test
+    fun `a Dash pod with a fault answers the deactivation with the default status`() {
+        // UNVERIFIED: no deactivation of a real Dash pod with a fault was logged.
+        activate()
+        assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION))
+
+        val answer = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()) as DefaultStatusResponse
+
+        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+    }
+
+    @Test
+    fun `an Omnipod 5 pod stops with a fault when a temp basal comes while another one runs`() {
+        // As a real pod did (firmware 7.5.1, 2026-12-16, RealO5PodResponseTest): no NAK, the pod stops for good.
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        send(tempBasal(0.0, 120))
+        val before = status()
+        assertEquals(DeliveryStatus.TEMP_BASAL_ACTIVE, before.deliveryStatus)
+        clock += 7 * 60_000
+
+        val fault = send(tempBasal(0.85, 30)) as AlarmStatusResponse
+
+        assertEquals(PodStatus.ALARM, fault.podStatus)
+        assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, fault.alarmType)
+        assertEquals(DeliveryStatus.SUSPENDED, fault.deliveryStatus)
+        assertEquals(PodStatus.RUNNING_ABOVE_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
+        assertEquals(fault.minutesSinceActivation, fault.alarmTime)
+        // The command that made the fault is not the last programming command the pod took.
+        assertEquals(before.sequenceNumberOfLastProgrammingCommand, fault.sequenceNumberOfLastProgrammingCommand)
+        assertNull(emulator.snapshot(linkUp = false).tempBasal)
+        assertTrue(send(statusCommand()) is AlarmStatusResponse)
+    }
+
+    @Test
+    fun `an Omnipod 5 pod takes a temp basal after the one before has ended or was cancelled`() {
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        send(tempBasal(1.0, 30))
+        clock += 31 * 60_000
+        assertEquals(DeliveryStatus.TEMP_BASAL_ACTIVE, (send(tempBasal(1.5, 30)) as DefaultStatusResponse).deliveryStatus)
+
+        send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL))
+        assertEquals(DeliveryStatus.TEMP_BASAL_ACTIVE, (send(tempBasal(0.5, 30)) as DefaultStatusResponse).deliveryStatus)
+    }
+
+    @Test
+    fun `a Dash pod refuses a temp basal while another one runs`() {
+        // UNVERIFIED: not sent to a real Dash pod. An Omnipod 5 pod stops with a fault, see above.
+        activate()
+        send(tempBasal(1.0, 30))
+
+        val answer = send(tempBasal(1.5, 30)) as NakResponse
+
+        assertEquals(NakErrorType.ILLEGAL_CMD_STATE, answer.nakErrorType)
+        assertEquals(1.0, emulator.snapshot(linkUp = false).tempBasal?.absolute)
+    }
+
+    @Test
     fun `a saved pod goes on with its bolus when it is read back`() {
         activate()
         send(bolus(2.0))

@@ -122,12 +122,48 @@ class UpdatePodStateBolusTrackingTest : TestBase() {
         // correction delivered; flag cleared
         sut.basalCorrectionInProgress = false
 
-        // Now a new bolus starts
+        // Now a new bolus starts: the pod's answer to the bolus command says that all of it is left
+        statusUpdate(totalPulsesDelivered = 101, bolusPulsesRemaining = 2)
         sut.createLastBolus(requestedUnits = 0.10, historyId = 2L, bolusType = BolusType.DEFAULT)
         statusUpdate(totalPulsesDelivered = 103, bolusPulsesRemaining = 0)
 
         // 2 new pulses from the second bolus should be attributed
         assertThat(sut.podState.bolusPulsesDelivered).isEqualTo(62)
+    }
+
+    // ---- the record of a bolus starts with what the pod says is left ---------------------------
+
+    @Test fun `a bolus confirmed by the answer to its command has all of it left`() {
+        statusUpdate(totalPulsesDelivered = 100, bolusPulsesRemaining = 40)
+        sut.createLastBolus(requestedUnits = 2.0, historyId = 1L, bolusType = BolusType.DEFAULT)
+
+        assertThat(sut.podState.lastBolus!!.bolusUnitsRemaining).isEqualTo(2.0)
+        assertThat(sut.podState.lastBolus!!.deliveredUnits()).isNull()
+    }
+
+    @Test fun `a bolus confirmed late, after the pod stopped it, has what the pod gave`() {
+        // The answer to the bolus command was lost. The status that confirms the bolus comes after 10 of 40 pulses.
+        statusUpdate(totalPulsesDelivered = 110, bolusPulsesRemaining = 30)
+        sut.createLastBolus(requestedUnits = 2.0, historyId = 1L, bolusType = BolusType.DEFAULT)
+
+        assertThat(sut.podState.lastBolus!!.bolusUnitsRemaining).isEqualTo(1.5)
+        assertThat(sut.podState.lastBolus!!.markComplete()).isEqualTo(0.5)
+    }
+
+    @Test fun `a bolus confirmed late, after its end, is complete`() {
+        statusUpdate(totalPulsesDelivered = 140, bolusPulsesRemaining = 0)
+        sut.createLastBolus(requestedUnits = 2.0, historyId = 1L, bolusType = BolusType.DEFAULT)
+
+        assertThat(sut.podState.lastBolus!!.deliveredUnits()).isEqualTo(2.0)
+    }
+
+    @Test fun `a count of the pod that cannot belong to this bolus is not used`() {
+        // More pulses left than the bolus has: the count is of another bolus.
+        statusUpdate(totalPulsesDelivered = 100, bolusPulsesRemaining = 60)
+        sut.createLastBolus(requestedUnits = 2.0, historyId = 1L, bolusType = BolusType.DEFAULT)
+
+        assertThat(sut.podState.lastBolus!!.bolusUnitsRemaining).isEqualTo(2.0)
+        assertThat(sut.podState.lastBolus!!.deliveredUnits()).isNull()
     }
 
     // ---- counter seeding and accumulation ----------------------------------------------------

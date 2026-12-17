@@ -178,6 +178,10 @@ What the small screen has shown so far, all in `ScreenDriver`:
   itself, near the left edge where no slider or button is, and turns around when a step moved nothing.
 - A bottom sheet as tall as the screen covers its scrim, so "Close sheet" is not there. The drag handle is the sign
   then. The permissions sheet at the app start is that tall on a newer Android, which asks for more.
+- A tap in `openVia` can fail with a `StaleObjectException` at every try while the next screen is already there: the
+  old button went away with the step change. `openVia` then looks for the screen it waits for before it taps again,
+  and logs the screen. Seen on the Omnipod wizard ("Next" to "Initialize Pod", `O5UiTest`, 2026-12-14), now and then,
+  after `DashUiTest` on the same emulator.
 
 Shard C's logcat can rotate before CI reads it, so the UI base adds the screen to the error, which the test output keeps.
 
@@ -201,6 +205,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 - `RetryRule` runs a test once more after a timeout, never after a wrong result (an `AssertionError`). A flake shows
   only in the log: grep the logcat for `RetryRule: `. So a scenario check reports a wrong result with an assertion,
   not with `check`/`checkNotNull`, which throw `IllegalStateException` and would be retried.
+- The log buffer of the emulator is too small for a whole class: after a run of 58 minutes its first 6 minutes were
+  gone, and a retry in them would not have been seen. Write the log to a file from the start instead: after
+  `adb -s <serial> logcat -c`, run `adb -s <serial> logcat > logcat.txt` in the background until the run ends.
 - The queue drops a status read while another one waits or runs, and reports it as failed. A driver start queues one,
   and during a bolus it waits for the bolus end. The `readStatus` step waits for that one first.
 - A driver that keeps no pump state is ready (`isInitialized()`) only after its first status read, as at an app start.
@@ -295,3 +302,12 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
   answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
   before the new pairing.
+- A driver rule that compares times (`SystemClock.elapsedRealtime()`) cannot be tested on the JVM: the Android stub
+  gives 0 there, so every time is the same and a `<=` is always true. The Dash driver takes a status answer that came
+  after a command was made as the answer about that command. A status read put between "made" and "sent" broke that
+  rule, and every JVM test passed. A scenario on the emulator has the real clock: test such a rule there, with a lost
+  command and with a lost answer.
+- A pod driver reads the status before a command whose sequence number the pod already gives as its last one (the pod
+  gives 4 bits). A scenario that needs this reads the status until the numbers meet
+  (`readStatusUntilTheNextNumberIsTheLastProgrammingNumber`). Check in the log that the read came: "a status read
+  first".

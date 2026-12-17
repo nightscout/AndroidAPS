@@ -1,0 +1,251 @@
+package app.aaps.pump.omnipod.omnipod5.emulator
+
+import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PumpProfile
+import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
+import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
+import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
+import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
+import app.aaps.pump.omnipod.emulator.EmulatedPodState
+import app.aaps.pump.omnipod.emulator.PodEmulator
+import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
+import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.R as O5R
+import app.aaps.pump.omnipod.omnipod5.TestO5Clock
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
+import app.aaps.pump.omnipod.omnipod5.di.O5EmulatedPod
+import app.aaps.pump.omnipod.omnipod5.history.O5History
+import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
+import app.aaps.shared.tests.RecordingAlerts
+import app.aaps.shared.tests.TestBaseWithProfile
+import com.google.common.truth.Truth.assertThat
+import io.reactivex.rxjava3.core.Completable
+import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.Mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+
+/**
+ * The Omnipod 5 plugin, `O5PumpPlugin`, against the emulated pod on the JVM: the activation in its two parts, a bolus,
+ * a temp basal set and cancelled, and the deactivation, through the real Bluetooth manager, the real link code and the
+ * real pod state. The queue, the history, PumpSync and the alerts of the core are mocks or records.
+ *
+ * An activation waits about 52 seconds for the priming and 10 seconds for the cannula, and a bolus waits while the pod
+ * gives its pulses. All these waits go to the clock of the driver ([TestO5Clock]). Here a wait moves one test clock
+ * forward, and the emulated pod gives its pulses by the same clock, so a wait takes no real time.
+ */
+class O5PluginEmulatorTest : TestBaseWithProfile() {
+
+    @Mock lateinit var history: O5History
+    @Mock lateinit var historyDatabase: O5HistoryDatabase
+    @Mock lateinit var sync: PumpSync
+    @Mock lateinit var queue: CommandQueue
+    @Mock lateinit var progress: BolusProgressData
+    @Mock lateinit var protection: ProtectionCheck
+    @Mock lateinit var preCheck: BlePreCheck
+
+    /** The time of the pod. The driver's clock moves it when the driver waits. */
+    private val podTime = AtomicLong(1_800_000_000_000L)
+    private val driverTime = TestTimeSource()
+    private val clock = TestO5Clock().also {
+        it.timeSource = driverTime
+        it.onSleep = { ms ->
+            podTime.addAndGet(ms)
+            driverTime += ms.milliseconds
+        }
+    }
+
+    private lateinit var emulator: PodEmulator
+    private lateinit var pod: PodEmulatorPeripheral
+    private lateinit var podState: InMemoryO5PodStateManager
+    private lateinit var plugin: O5PumpPlugin
+
+    @BeforeEach
+    fun setUp() {
+        // The raise times OmnipodAlerts keeps between app starts
+        var raisedAt = ""
+        whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
+        doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
+        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
+            .thenReturn(Single.just(7L))
+        whenever(history.markSent(any())).thenReturn(Completable.complete())
+        whenever(history.markSuccess(any())).thenReturn(Completable.complete())
+        whenever(history.markSendingFailure(any())).thenReturn(Completable.complete())
+        whenever(history.markFailure(any())).thenReturn(Completable.complete())
+        whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(Completable.complete())
+        val profile = oneUnitAnHour()
+        runBlocking {
+            whenever(sync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, profile, "n/a"))
+            whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenReturn(true)
+            whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)
+            whenever(sync.syncBolusWithPumpId(any(), any(), any(), any(), any(), any())).thenReturn(true)
+        }
+
+        // The pod is made here, with the test clock. The central of the app's emulator mode then finds it.
+        val pumpEmulators = PumpEmulators()
+        emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) {
+            PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5, now = { podTime.get() })
+        }
+        val p256KeyGenerator = P256KeyGenerator()
+        val central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators, p256KeyGenerator)
+        pod = central.devices.single() as PodEmulatorPeripheral
+        podState = InMemoryO5PodStateManager()
+        // The real scan listens for 5 s.
+        val radio = O5CentralRadio(central, aapsLogger, config, preferences, podState, p256KeyGenerator, scanDuration = 200.milliseconds)
+        val bleManager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>(), p256KeyGenerator)
+        plugin = O5PumpPlugin(
+            aapsLogger, rh, preferences, queue, bleManager, podState, history, sync,
+            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase,
+            OmnipodAlerts(RecordingAlerts(), preferences, dateUtil, aapsLogger), clock
+        )
+    }
+
+    /** 1.00 U/h for the whole day. */
+    private fun oneUnitAnHour(): PumpProfile = mock<PumpProfile>().also {
+        whenever(it.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
+    }
+
+    private fun activate() {
+        assertThat(plugin.executeCustomCommand(CommandInitializePod()).success).isTrue()
+        assertThat(plugin.executeCustomCommand(CommandInsertCannula()).success).isTrue()
+    }
+
+    /** Each test pairs a pod once: a pairing is the heaviest thing the emulated link does. */
+    @Test
+    fun `the activation pairs the pod, primes it and leaves it running its basal program`() {
+        val realStart = System.nanoTime()
+        val driverStart = driverTime.markNow()
+
+        assertThat(plugin.executeCustomCommand(CommandInitializePod()).success).isTrue()
+
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.PHASE_1_COMPLETED)
+        assertThat(podState.ltk).isEqualTo(emulator.state.ltk)
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED)
+        assertThat(podState.podStatus).isEqualTo(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
+        assertThat(plugin.executeCustomCommand(CommandInsertCannula()).success).isTrue()
+
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
+        assertThat(emulator.state.running).isTrue()
+        assertThat(emulator.state.basalPulsesPerSlot).isNotNull()
+        assertThat(podState.podStatus).isEqualTo(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
+        // The driver waited a minute for the priming and the cannula, by its clock and not by the real one.
+        assertThat(driverStart.elapsedNow()).isAtLeast(ACTIVATION_WAIT)
+        assertThat((System.nanoTime() - realStart) / 1_000_000_000).isLessThan(REAL_SECONDS_LIMIT)
+    }
+
+    /** One running pod: a bolus, a temp basal set and cancelled, and at the end its deactivation. */
+    @Test
+    fun `a running pod gives a bolus and a temp basal, and is deactivated`() = runBlocking {
+        activate()
+
+        val bolus = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.5 })
+        assertThat(bolus.success).isTrue()
+        assertThat(bolus.bolusDelivered).isWithin(0.001).of(0.5)
+        assertThat(pod.state().boluses).containsExactly(0.5)
+
+        assertThat(plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL).success).isTrue()
+        assertThat(pod.state().tempBasal?.absolute).isEqualTo(1.0)
+        assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
+        assertThat(plugin.cancelTempBasal(false).success).isTrue()
+        assertThat(pod.state().tempBasal).isNull()
+        assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
+
+        assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+    }
+
+    /**
+     * A pod with a fault answers the deactivation with its alarm status, which says "deactivated": seen on a real pod
+     * on 2026-12-16. The link reports every alarm status as an error, and the driver took that for a failed
+     * deactivation, so the wizard offered only "Discard Pod".
+     */
+    @Test
+    fun `a pod with a fault is deactivated`() = runBlocking<Unit> {
+        activate()
+        // The test base formats the text of a string id with its arguments.
+        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$s %2\$s")
+        whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
+        assertThat(pod.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        plugin.getPumpStatus("test")
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result.success).isTrue()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.NOT_STARTED)
+    }
+
+    /**
+     * The pod gives only 4 bits of the sequence number of the last programming command it took, and each message moves
+     * the number by one. After some status reads the next command has the number of the last one the pod took. If the
+     * pod then does not get that command, its status still gives the number, and the lost command looked taken.
+     */
+    @Test
+    fun `a lost command with the number of the last programming command is not taken as done`() = runBlocking<Unit> {
+        activate()
+        readUntilTheNextNumberIsTheLastProgrammingNumber()
+        assertThat(pod.loseCommand(EmulatedCommand.TEMP_BASAL_START)).isTrue()
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal might have failed")
+
+        val result = plugin.setTempBasalAbsolute(1.5, 30, false, PumpSync.TemporaryBasalType.NORMAL)
+
+        assertThat(pod.state().tempBasal).isNull()
+        assertThat(result.success).isFalse()
+        verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+    }
+
+    private suspend fun readUntilTheNextNumberIsTheLastProgrammingNumber() {
+        repeat(SEQUENCE_NUMBERS) {
+            val last = checkNotNull(podState.sequenceNumberOfLastProgrammingCommand).toInt() and 0x0f
+            if ((podState.msgSequenceNumber.toInt() and 0x0f) == last) return
+            plugin.getPumpStatus("test")
+        }
+        error("The next number never was the number of the last programming command")
+    }
+
+    private companion object {
+
+        /** The pod gives 4 bits of a sequence number. */
+        const val SEQUENCE_NUMBERS = 16
+
+
+        /** The activation with real waits takes over a minute. With the test clock it takes a few seconds. */
+        const val REAL_SECONDS_LIMIT = 30L
+
+        /** The waits of the priming and the cannula on a real pod together. */
+        val ACTIVATION_WAIT = 60.seconds
+    }
+}

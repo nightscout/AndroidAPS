@@ -448,6 +448,13 @@ class EquilBLE(
             is CmdDevicesOldGet -> baseCmd.address
             else -> equilManager?.equilState?.address ?: error("Unknown MAC address")
         }
+        if (!isConnected && mac.isEmpty()) {
+            // No address to connect to. findEquil() would return without a scan and without a connect, and the command
+            // would only fail when the connect timeout ran out, with nothing in the log to say why.
+            aapsLogger.error(LTag.PUMPCOMM, "No pump address stored: $baseCmd not sent")
+            bleConnectErrorForResult()
+            return
+        }
         autoScan = baseCmd is CmdRunningModeGet || baseCmd is CmdInsulinGet
         if (isConnected) {
             notifyLock.withLock {

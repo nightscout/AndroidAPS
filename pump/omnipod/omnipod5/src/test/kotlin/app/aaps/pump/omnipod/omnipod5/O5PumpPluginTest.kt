@@ -12,9 +12,13 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
-import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
+import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
+import app.aaps.shared.tests.RecordingAlerts
 import org.mockito.verification.VerificationMode
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -39,6 +43,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramTempBasalCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramAlertsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
+import app.aaps.core.interfaces.queue.Command.CommandType
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
 import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
@@ -53,13 +58,12 @@ import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
+import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
@@ -82,6 +86,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.EnumSet
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Covers the safety-relevant gating logic and simple property surface of [O5PumpPlugin] -
@@ -106,23 +111,32 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var historyDatabase: O5HistoryDatabase
 
     private lateinit var plugin: O5PumpPlugin
+    private val alerts = RecordingAlerts()
 
     @BeforeEach
     fun setup() {
+        // The raise times OmnipodAlerts keeps between app starts
+        var raisedAt = ""
+        whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
+        doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
         plugin = O5PumpPlugin(
             aapsLogger, rh, preferences, commandQueue, bleManager, podStateManager, history, pumpSync,
-            notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, blePreCheck, config, historyDatabase
+            notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, blePreCheck, config, historyDatabase,
+            OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), TestO5Clock()
         )
-        whenever(rh.gs(R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
-        whenever(rh.gs(R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
-        whenever(rh.gs(R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
+        // No status read yet. A mock would give 0, the number of the next command, and each dose command would read the
+        // status first (avoidSequenceClash). The tests that need the number set it.
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
+        whenever(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
+        whenever(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
         whenever(rh.gs(R.string.omnipod_common_error_unsupported_custom_command)).thenReturn("Unsupported custom command: %1\$s")
-        whenever(rh.gs(R.string.omnipod_5_error_no_active_profile)).thenReturn("No active profile")
-        whenever(rh.gs(R.string.omnipod_5_error_no_active_alerts)).thenReturn("No active alerts")
-        whenever(rh.gs(R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unconfirmed")
-        whenever(rh.gs(R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain)).thenReturn("Temp basal cancellation is uncertain")
-        whenever(rh.gs(R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus delivery is uncertain")
-        whenever(rh.gs(R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Basal profile update is uncertain")
+        whenever(rh.gs(O5R.string.omnipod_5_error_no_active_profile)).thenReturn("No active profile")
+        whenever(rh.gs(O5R.string.omnipod_5_error_no_active_alerts)).thenReturn("No active alerts")
+        whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unconfirmed")
+        whenever(rh.gs(O5R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain)).thenReturn("Temp basal cancellation is uncertain")
+        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus delivery is uncertain")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Basal profile update is uncertain")
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$03d %2\$s")
         whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
         whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Single.just(1L))
@@ -135,6 +149,18 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(bleManager.connect()).thenReturn(Observable.empty())
     }
 
+
+    /**
+     * A settings export holds only the keys a plugin lists. Without the pod state in it, a restore on a new phone lost
+     * the running pod (seen on a real pod, 2026-12-13). The registration data is listed but stays out of the export.
+     */
+    @Test
+    fun `a settings export holds the pod state but not the registration data`() {
+        assertThat(plugin.ownPreferences).contains(O5StringNonPreferenceKey.PodState)
+        assertThat(O5StringNonPreferenceKey.PodState.exportable).isTrue()
+        assertThat(plugin.ownPreferences).contains(O5StringNonPreferenceKey.RegistrationData)
+        assertThat(O5StringNonPreferenceKey.RegistrationData.exportable).isFalse()
+    }
 
     /**
      * The activation runs as commands of the queue. A busy pump would keep the queue from running them, so the
@@ -248,6 +274,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun `deliverTreatment rejects a bolus larger than the reservoir without sending any command`() {
+        // A pod the phone has the key of, with 1 U left: the reservoir is what refuses the bolus, not a missing pod.
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(20)
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
         whenever(podStateManager.lastBolusStartTime).thenReturn(null)
@@ -266,6 +294,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun `deliverTreatment rejects when a bolus is already delivering without sending any command`() {
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
         whenever(podStateManager.lastBolusStartTime).thenReturn(null)
@@ -345,6 +374,70 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(podStateManager).reset()
     }
 
+    // What the overview shows of a pod goes with the pod (nightscout/AndroidAPS#5566)
+
+    /** A status read of a pod with 4 U left and a last bolus, so the plugin shows both. */
+    private suspend fun aPodWithFourUnitsIsShown() {
+        stubStatusReadOfAPodWithATempBasal(startedMinutesAgo = 5)
+        // A reset leaves a pod state with nothing in it.
+        var podGone = false
+        doAnswer { podGone = true; null }.whenever(podStateManager).reset()
+        whenever(podStateManager.ltk).thenAnswer { if (podGone) null else ByteArray(16) }
+        whenever(podStateManager.reservoirPulsesRemaining).thenAnswer { if (podGone) null else 80.toShort() }
+        whenever(podStateManager.lastBolusStartTime).thenAnswer { if (podGone) null else 1_000L }
+        whenever(podStateManager.lastBolusRequestedUnits).thenAnswer { if (podGone) null else 2.0 }
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+        plugin.getPumpStatus("KeepAlive")
+        assertThat(plugin.reservoirLevel.value.cU).isWithin(0.001).of(4.0)
+        assertThat(plugin.lastBolusTime.value).isEqualTo(1_000L)
+    }
+
+    @Test
+    fun `a discarded pod is no longer shown`() = runBlocking<Unit> {
+        aPodWithFourUnitsIsShown()
+
+        plugin.removeDiscardedPod()
+
+        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.lastBolusTime.value).isNull()
+        assertThat(plugin.lastBolusAmount.value).isNull()
+    }
+
+    @Test
+    fun `a deactivated pod is no longer shown`() = runBlocking<Unit> {
+        aPodWithFourUnitsIsShown()
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result!!.success).isTrue()
+        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.lastBolusTime.value).isNull()
+    }
+
+    /** A pod that has not reported its reservoir has more than 50 U; only no pod at all is 0 U. */
+    @Test
+    fun `a pod that has not reported its reservoir is shown as over 50 U`() = runBlocking<Unit> {
+        stubStatusReadOfAPodWithATempBasal(startedMinutesAgo = 5)
+        // A mock answers 0 for a number, and a pod above 50 U reports none.
+        whenever(podStateManager.reservoirPulsesRemaining).thenReturn(null)
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+
+        plugin.getPumpStatus("KeepAlive")
+
+        assertThat(plugin.reservoirLevel.value.cU).isGreaterThan(50.0)
+    }
+
+    /** The bond needs the address of the pod, which the reset clears. */
+    @Test
+    fun `a discarded pod loses its bond before its state is cleared`() {
+        plugin.removeDiscardedPod()
+
+        inOrder(bleManager, podStateManager) {
+            verify(bleManager).removeBond()
+            verify(podStateManager).reset()
+        }
+    }
+
     @Test
     fun `deactivation cancels all delivery first for a running pod`() {
         stubPodReadyForPreDeactivationCancel()
@@ -370,7 +463,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `deactivation reads and saves an existing fault before deactivating`() = runBlocking {
+    fun `deactivation reads an existing fault and announces it without ringing`() = runBlocking {
         val alarm = AlarmType.ALARM_OCCLUDED
         val description = "Pod Fault: 020 $alarm"
         var deactivated = false
@@ -380,6 +473,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podStatus).thenAnswer { if (deactivated) PodStatus.DEACTIVATED else PodStatus.ALARM }
         whenever(podStateManager.alarmType).thenAnswer { if (faultRead) alarm else null }
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(description)
+        // The queue counts the deactivation that runs
+        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
         val sentCommands = mutableListOf<Command>()
         whenever(bleManager.sendCommand(any(), any())).thenAnswer {
             val command = it.getArgument<Command>(0)
@@ -399,11 +494,13 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(sentCommands).hasSize(2)
         assertThat(sentCommands[0]).isInstanceOf(GetStatusCommand::class.java)
         assertThat(sentCommands[1]).isInstanceOf(DeactivateCommand::class.java)
-        val order = inOrder(bleManager, pumpSync, podStateManager)
+        val order = inOrder(bleManager, podStateManager)
         order.verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class))
-        order.verify(pumpSync).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("12345"))
         order.verify(bleManager).sendCommand(argThat { this is DeactivateCommand }, any())
         order.verify(podStateManager).reset()
+        // The user is already changing the pod: no alert, but the history says why insulin stopped
+        assertThat(alerts.raised).isEmpty()
+        verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("12345"))
     }
 
     @Test
@@ -413,7 +510,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         var faulted = false
         whenever(podStateManager.isPodKaput).thenAnswer { faulted }
         whenever(podStateManager.podStatus).thenAnswer { if (faulted) PodStatus.ALARM else PodStatus.RUNNING_ABOVE_MIN_VOLUME }
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         val sentCommands = mutableListOf<Command>()
         whenever(bleManager.sendCommand(any(), any())).thenAnswer {
             val command = it.getArgument<Command>(0)
@@ -435,6 +532,38 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class))
         verify(bleManager, never()).removeBond()
         verify(podStateManager, never()).reset()
+    }
+
+    /**
+     * Seen on a real pod with fault 0x31 (firmware 7.5.1) on 2026-12-16: it answered the deactivation with its alarm
+     * status, which said "deactivated". The link puts that answer into the pod state and then reports an error,
+     * because every alarm status is an error for it. The driver took the error as a failed deactivation, so the wizard
+     * offered only "Discard Pod" for a pod that was deactivated.
+     */
+    @Test
+    fun `a faulted pod that answers the deactivation with its alarm status is deactivated`() {
+        val alarm = AlarmType.ALARM_ILLEGAL_PUMP_STATE
+        var deactivated = false
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.podStatus).thenAnswer { if (deactivated) PodStatus.DEACTIVATED else PodStatus.ALARM }
+        whenever(podStateManager.alarmType).thenReturn(alarm)
+        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn("Pod Fault: 049 $alarm")
+        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            if (it.getArgument<Command>(0) is DeactivateCommand) {
+                deactivated = true
+                Observable.error<PodEvent>(MessageIOException("Could not read response: the pod reported a fault"))
+            } else {
+                Observable.empty<PodEvent>()
+            }
+        }
+
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+
+        assertThat(result!!.success).isTrue()
+        verify(bleManager).removeBond()
+        verify(podStateManager).reset()
     }
 
     @ParameterizedTest
@@ -471,7 +600,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `deactivation does not continue when cancel all fails`() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         whenever(bleManager.sendCommand(any(), any()))
             .thenReturn(Observable.error(RuntimeException("cancel all failed")))
 
@@ -489,7 +618,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         whenever(bleManager.sendCommand(any(), any()))
             .thenReturn(Observable.empty<PodEvent>())
             .thenReturn(Observable.error(RuntimeException("deactivation failed")))
@@ -658,6 +787,19 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.deliverySuspended).thenReturn(true)
 
         assertThat(plugin.isThisProfileSet(mock())).isFalse()
+    }
+
+    @Test
+    fun `isThisProfileSet is true on a pod that has a fault or is deactivated - no profile write, so no second alarm`() {
+        whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        // Such a pod is also suspended. Without the check this answers "not set", the keep-alive tries a write the
+        // pod refuses, and "Profile not set in the pump" rings on top of the fault. isPodKaput is ALARM,
+        // DEACTIVATED or an activation that timed out (PersistedO5PodStateManagerTest).
+        whenever(podStateManager.deliverySuspended).thenReturn(true)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+
+        assertThat(plugin.isThisProfileSet(mock())).isTrue()
     }
 
     @Test
@@ -879,9 +1021,17 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `a failed zero temp basal replacement does not queue a correction`() = runBlocking<Unit> {
         stubBasalCorrectionDrift(0.55)
         stubStopTempBasal()
+        // The pod takes the cancel, so a status read after it shows no temp basal.
+        whenever(bleManager.sendCommand(argThat { this is StopDeliveryCommand }, any())).thenAnswer {
+            whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
+            Observable.empty<PodEvent>()
+        }
+        // The last command the pod took is the cancel, not the temp basal: the sequence numbers differ.
+        whenever(podStateManager.msgSequenceNumber).thenReturn(5)
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(4)
         whenever(bleManager.sendCommand(argThat { this is ProgramTempBasalCommand }, any()))
             .thenReturn(Observable.error(IllegalStateException("Temp basal command not sent")))
-        whenever(rh.gs(R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
+        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
 
         val result = plugin.setTempBasalAbsolute(0.0, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
@@ -926,11 +1076,11 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     private fun stubBasalCorrectionDrift(initialRate: Double) {
-        plugin.scope = CoroutineScope(Dispatchers.Unconfined)
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.totalPulsesDelivered).thenReturn(20)
         whenever(podStateManager.cumulativeBolusPulsesDelivered).thenReturn(20)
         whenever(podStateManager.basalExpected).thenReturn(0.05)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(1000)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.TEMP_BASAL_ACTIVE)
@@ -964,82 +1114,79 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
 
-    @Test
-    fun `an unread fault warns the user but leaves the announcement pending`() {
-        whenever(podStateManager.alarmSynced).thenReturn(false)
-        whenever(podStateManager.isPodKaput).thenReturn(true)
-        whenever(podStateManager.alarmType).thenReturn(null)
-        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
-        whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(false)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(RuntimeException("pod unreachable")))
-
-        runBlocking {
-            plugin.checkPodFault()
-
-            verify(notificationManager).post(
-                eq(NotificationId.OMNIPOD_POD_FAULT), any<String>(), level = any(), validMinutes = any(),
-                sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-            )
-            verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
-        }
-        verify(podStateManager, never()).alarmSynced = true
-    }
+    /** The kinds of the pod's faults, to check that none rings. */
+    private val faultKinds = listOf(
+        OmnipodAlertKind.OCCLUSION, OmnipodAlertKind.EMPTY_RESERVOIR, OmnipodAlertKind.POD_EXPIRED,
+        OmnipodAlertKind.POD_SHUT_OFF, OmnipodAlertKind.POD_ERROR
+    )
 
     @Test
-    fun `an unread fault is saved with its code and reference on a later status check`() = runBlocking {
-        val alarm = AlarmType.ALARM_OCCLUDED
-        val fault = "Pod Fault: 020 $alarm"
+    fun `a fault rings as a pump alert in the words of the Omnipod 5 app`() {
         val ref = "17-00003-02251-020"
-        whenever(podStateManager.isPodKaput).thenReturn(true)
         whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
-        whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(RuntimeException("pod unreachable")))
-
-        plugin.checkPodKaput()
-
-        verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
-        verify(podStateManager, never()).alarmSynced = true
-
-        whenever(podStateManager.alarmType).thenReturn(alarm)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
         whenever(podStateManager.pdmRef).thenReturn(ref)
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(fault)
-        whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
+        whenever(podStateManager.podId).thenReturn(9999L)
 
-        plugin.checkPodKaput()
+        plugin.updateAlerts()
 
-        verify(pumpSync).insertAnnouncement(eq("$fault\nRef: $ref"), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        verify(podStateManager).alarmSynced = true
+        val alert = alerts.active.value.single()
+        assertThat(alert.kind).isEqualTo(OmnipodAlertKind.OCCLUSION)
+        assertThat(alert.title).isEqualTo(O5PodFaultTexts.title(PdmFaultCategory.OCCLUDED))
+        assertThat(alert.text).isEqualTo(O5PodFaultTexts.text(PdmFaultCategory.OCCLUDED, ref))
+        // The alert core writes the one announcement of an alert, so the driver writes none of its own
+        runBlocking { verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any()) }
     }
 
     @Test
-    fun `status polling saves a stopped pod fault once through stopped-pod handling`() = runBlocking {
-        val alarm = AlarmType.ALARM_OCCLUDED
-        val fault = "Pod Fault: 020 $alarm"
-        var alarmSynced = false
+    fun `an unread fault is read from the pod before it rings`() = runBlocking {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(podStateManager.alarmType).thenReturn(null)
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
+            Observable.empty<PodEvent>()
+        }
+
+        plugin.checkPodFault()
+        plugin.updateAlerts()
+
+        verify(bleManager).sendCommand(any(), eq(AlarmStatusResponse::class))
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.OCCLUSION)
+    }
+
+    @Test
+    fun `a fault that cannot be read still rings, as a pod error`() = runBlocking {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(podStateManager.alarmType).thenReturn(null)
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(RuntimeException("pod unreachable")))
+
+        plugin.checkPodFault()
+        plugin.updateAlerts()
+
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.POD_ERROR)
+    }
+
+    @Test
+    fun `status polling raises a stopped pod fault once`() = runBlocking {
         whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.podId).thenReturn(9999L)
         whenever(podStateManager.isPodKaput).thenReturn(true)
-        whenever(podStateManager.alarmType).thenReturn(alarm)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
         whenever(podStateManager.podActivatedAt).thenReturn(1L)
-        whenever(podStateManager.alarmSynced).thenAnswer { alarmSynced }
-        doAnswer {
-            alarmSynced = it.getArgument(0)
-            null
-        }.whenever(podStateManager).alarmSynced = any()
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
         whenever(bleManager.connect()).thenReturn(Observable.empty())
         whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(fault)
 
         plugin.getPumpStatus("Fault")
         plugin.getPumpStatus("Fault")
 
-        val order = inOrder(pumpSync, podStateManager)
-        order.verify(pumpSync).insertAnnouncement(eq(fault), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        order.verify(podStateManager).alarmSynced = true
-        verify(pumpSync, times(1)).insertAnnouncement(any(), anyOrNull(), any(), any())
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.OCCLUSION)
+        // Raised again by the second read, but the same occurrence: it does not ring again
+        assertThat(alerts.raised.map { it.raisedAt }.distinct()).hasSize(1)
+        verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
     }
 
     @Test
@@ -1052,16 +1199,12 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         assertThat(result.comment).isEqualTo(description)
-        verify(pumpSync).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        verify(podStateManager).alarmSynced = true
-        verify(notificationManager).post(
-            eq(NotificationId.OMNIPOD_POD_FAULT), eq(description), level = any(), validMinutes = any(),
-            sound = eq(AlarmSound.BOLUS_ERROR), actions = any(), validityCheck = anyOrNull()
-        )
+        // The fault found by the command rings at once
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.POD_EXPIRED)
     }
 
     @Test
-    fun `a rejected temp basal start returns and saves the fault details`() = runBlocking {
+    fun `a rejected temp basal start returns the fault details and rings`() = runBlocking {
         val description = stubExpiredPodResponse()
 
         val result = plugin.setTempBasalAbsolute(0.2, 30, false, PumpSync.TemporaryBasalType.NORMAL)
@@ -1069,20 +1212,20 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         assertThat(result.comment).isEqualTo(description)
-        verify(pumpSync).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
+        assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.POD_EXPIRED)
     }
 
     @Test
-    fun `a failed status poll still saves the returned alarm and records zero delivery`() = runBlocking {
-        val description = stubExpiredPodResponse()
+    fun `a failed status poll still raises the returned alarm and records zero delivery`() = runBlocking {
+        stubExpiredPodResponse()
         whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(bleManager.connect()).thenReturn(Observable.empty())
 
         plugin.getPumpStatus("Fault")
         plugin.getPumpStatus("Fault")
 
-        verify(pumpSync, times(1)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        verify(podStateManager, times(1)).alarmSynced = true
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.POD_EXPIRED)
+        verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
         verify(pumpSync, times(2)).syncTemporaryBasalWithPumpId(
             any(), argThat { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
             any(), eq(PumpType.OMNIPOD_5), eq("9999")
@@ -1090,16 +1233,15 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["deactivate", "suspend", "silence", "beep"])
-    fun `a rejected custom command returns and saves the fault details`(command: String) = runBlocking {
+    @ValueSource(strings = ["suspend", "silence", "beep"])
+    fun `a rejected custom command returns the fault details and rings`(command: String) = runBlocking {
         val description = stubExpiredPodResponse()
         whenever(podStateManager.activeAlerts).thenReturn(EnumSet.of(AlertType.LOW_RESERVOIR))
         val customCommand = when (command) {
-            "deactivate" -> CommandDeactivatePod()
-            "suspend"    -> CommandSuspendDelivery()
-            "silence"    -> CommandSilenceAlerts()
-            "beep"       -> CommandPlayTestBeep()
-            else         -> error("Unknown test command: $command")
+            "suspend" -> CommandSuspendDelivery()
+            "silence" -> CommandSilenceAlerts()
+            "beep"    -> CommandPlayTestBeep()
+            else      -> error("Unknown test command: $command")
         }
 
         val result = plugin.executeCustomCommand(customCommand)
@@ -1107,31 +1249,26 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         assertThat(result.comment).isEqualTo(description)
-        verify(pumpSync).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        verify(podStateManager, never()).reset()
-        verify(bleManager, never()).removeBond()
+        assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.POD_EXPIRED)
+        verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
     }
 
+    /** The user is already changing the pod: the fault does not ring, but the history still says why insulin stopped. */
     @Test
-    fun `a failed fault write does not escape the command error handler or lose its description`() = runBlocking {
+    fun `a fault found by a deactivation does not ring but is announced once`() = runBlocking {
         val description = stubExpiredPodResponse()
-        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.TEMP_BASAL_ACTIVE)
-        whenever(pumpSync.insertAnnouncement(any(), anyOrNull(), any(), any()))
-            .thenThrow(IllegalStateException("Database unavailable"))
-            .thenAnswer { Unit }
+        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
 
-        val first = plugin.cancelTempBasal(false)
+        val result = plugin.executeCustomCommand(CommandDeactivatePod())
+        plugin.updateAlerts()
 
-        assertThat(first.success).isFalse()
-        assertThat(first.comment).isEqualTo(description)
-        verify(podStateManager, never()).alarmSynced = true
-
-        val retry = plugin.cancelTempBasal(false)
-
-        assertThat(retry.success).isFalse()
-        assertThat(retry.comment).isEqualTo(description)
-        verify(pumpSync, times(2)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        verify(podStateManager).alarmSynced = true
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo(description)
+        assertThat(alerts.raised).isEmpty()
+        verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
+        verify(pumpSync, after(200).times(1)).insertAnnouncement(any(), anyOrNull(), any(), any())
+        verify(podStateManager, never()).reset()
+        verify(bleManager, never()).removeBond()
     }
 
     @Test
@@ -1145,24 +1282,17 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         assertThat(result.comment).isEqualTo("Temp basal cancellation is uncertain")
-        verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
-        verify(podStateManager, never()).alarmSynced = true
+        assertThat(alerts.activeKinds()).containsNoneIn(faultKinds)
     }
 
-    private suspend fun stubExpiredPodResponse(): String {
+    private fun stubExpiredPodResponse(): String {
         val alarm = AlarmType.ALARM_PUMP_EXPIRED
         val fault = "Pod Fault: 028 $alarm"
         val ref = "16-00000-00000-028"
         whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+        runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(pumpState()) }
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(fault)
         whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
-        var alarmSynced = false
-        whenever(podStateManager.alarmSynced).thenAnswer { alarmSynced }
-        doAnswer {
-            alarmSynced = it.getArgument(0)
-            null
-        }.whenever(podStateManager).alarmSynced = any()
         whenever(bleManager.sendCommand(any(), any())).thenAnswer {
             whenever(podStateManager.alarmType).thenReturn(alarm)
             whenever(podStateManager.pdmRef).thenReturn(ref)
@@ -1174,143 +1304,50 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a failed announcement write leaves the fault pending for retry`() = runBlocking {
-        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
-        whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(pumpSync.insertAnnouncement(any(), anyOrNull(), any(), any()))
-            .thenThrow(IllegalStateException("Database unavailable"))
-            .thenAnswer { Unit }
-
-        assertThrows(IllegalStateException::class.java) {
-            runBlocking { plugin.checkPodFault() }
-        }
-
-        verify(podStateManager, never()).alarmSynced = true
-
-        plugin.checkPodFault()
-
-        verify(pumpSync, times(2)).insertAnnouncement(any(), anyOrNull(), any(), any())
-        verify(podStateManager).alarmSynced = true
-    }
-
-    @Test
-    fun `activation timeout is saved without a fault code`() = runBlocking {
-        val description = "Pod activation time exceeded"
+    fun `an activation that took too long rings as a pod error`() {
         whenever(podStateManager.isPodKaput).thenReturn(true)
         whenever(podStateManager.isPodActivationTimeExceeded).thenReturn(true)
         whenever(podStateManager.podStatus).thenReturn(PodStatus.LUMP_OF_COAL)
         whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_common_error_pod_fault_activation_time_exceeded)).thenReturn(description)
 
-        plugin.checkPodKaput()
+        plugin.updateAlerts()
 
-        verify(pumpSync).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        verify(podStateManager).alarmSynced = true
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.POD_ERROR)
     }
 
     @Test
-    fun `a healthy pod is not reported`() {
-        whenever(podStateManager.alarmSynced).thenReturn(false)
-        whenever(podStateManager.isPodKaput).thenReturn(false)
-        whenever(podStateManager.alarmType).thenReturn(null)
-
-        runBlocking { plugin.checkPodFault() }
-
-        verify(notificationManager, never()).post(
-            any(), any<String>(), level = any(), validMinutes = any(),
-            sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-        )
-        verify(podStateManager, never()).alarmSynced = true
-    }
-
-    @Test
-    fun `checkPodFault posts a notification and records an announcement on a new alarm`() {
-        whenever(podStateManager.alarmSynced).thenReturn(false)
-        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
-        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(false)
+    fun `a healthy pod raises nothing`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
         whenever(podStateManager.podId).thenReturn(9999L)
 
-        runBlocking {
-            plugin.checkPodFault()
+        runBlocking { plugin.checkPodFault() }
+        plugin.updateAlerts()
 
-            verify(notificationManager).post(
-                eq(NotificationId.OMNIPOD_POD_FAULT), any<String>(), level = any(), validMinutes = any(),
-                sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-            )
-            verify(pumpSync).insertAnnouncement(any<String>(), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        }
-        verify(podStateManager).alarmSynced = true
+        assertThat(alerts.raised).isEmpty()
+        verify(bleManager, never()).sendCommand(any(), any())
     }
 
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun `fault notification and announcement include the unsigned code and available reference`(hasRef: Boolean) = runBlocking {
+    fun `the announcement of a silent fault has the unsigned code and the reference when there is one`(hasRef: Boolean) {
         val alarm = AlarmType.ALARM_SYNC_WITHOUT_CLOSED_LOOP
         val fault = "Pod Fault: 152 $alarm"
         val ref = "19-00006-02251-152"
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
         whenever(podStateManager.alarmType).thenReturn(alarm)
         whenever(podStateManager.pdmRef).thenReturn(ref.takeIf { hasRef })
         whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, 152, alarm.toString())).thenReturn(fault)
         whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
 
-        plugin.checkPodFault()
+        plugin.updateAlerts()
 
         val expected = if (hasRef) "$fault\nRef: $ref" else fault
-        verify(notificationManager).post(
-            eq(NotificationId.OMNIPOD_POD_FAULT), eq(expected), level = any(), validMinutes = any(),
-            sound = eq(AlarmSound.BOLUS_ERROR), actions = any(), validityCheck = anyOrNull()
-        )
-        verify(pumpSync).insertAnnouncement(eq(expected), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
+        runBlocking { verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(expected), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999")) }
     }
-
-    @Test
-    fun `checkPodFault is a no-op once the current alarm is already synced - not re-posted on every poll`() {
-        whenever(podStateManager.alarmSynced).thenReturn(true)
-
-        runBlocking { plugin.checkPodFault() }
-
-        verify(notificationManager, never()).post(
-            any(), any<String>(), level = any(), validMinutes = any(),
-            sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-        )
-    }
-
-    @Test
-    fun `checkPodFault is a no-op when there is no alarm`() {
-        whenever(podStateManager.alarmSynced).thenReturn(false)
-        whenever(podStateManager.alarmType).thenReturn(null)
-
-        runBlocking { plugin.checkPodFault() }
-
-        verify(notificationManager, never()).post(
-            any(), any<String>(), level = any(), validMinutes = any(),
-            sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-        )
-        verify(podStateManager, never()).alarmSynced = any()
-    }
-
-    @Test
-    fun `checkPodFault skips the notification but still records the announcement when deactivation is already queued`() {
-        whenever(podStateManager.alarmSynced).thenReturn(false)
-        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
-        whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
-        whenever(podStateManager.podId).thenReturn(9999L)
-
-        runBlocking {
-            plugin.checkPodFault()
-
-            verify(notificationManager, never()).post(
-                any(), any<String>(), level = any(), validMinutes = any(),
-                sound = anyOrNull(), actions = any(), validityCheck = anyOrNull()
-            )
-            verify(pumpSync).insertAnnouncement(any<String>(), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
-        }
-        verify(podStateManager).alarmSynced = true
-    }
-
 
     private fun pendingBolus(sequenceNumber: Short?) = O5PodStateManager.PendingDoseCommand(
         type = O5PodStateManager.PendingDoseType.BOLUS,
@@ -1401,31 +1438,37 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
     // On a real pod the "delivery status is uncertain" alarm stayed after the pod had answered.
     @Test
-    fun `a bolus that is settled takes the uncertain alarm away`() {
+    fun `a bolus that is settled takes the not confirmed alert away`() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(pendingBolus(sequenceNumber = 9))
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
         whenever(podStateManager.podId).thenReturn(9999L)
+        OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger).deliveryNotConfirmed(true, TextRef.Literal("not confirmed"))
+        doAnswer { whenever(podStateManager.pendingDoseCommand).thenReturn(null); null }
+            .whenever(podStateManager).pendingDoseCommand = anyOrNull()
 
         runBlocking { plugin.reconcilePendingDose() }
 
-        verify(notificationManager).dismiss(NotificationId.OMNIPOD_POD_FAULT)
+        assertThat(alerts.activeKinds()).doesNotContain(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
     }
 
-    // A pod in alarm shows its fault under the same notification id. That one must stay.
+    // A pod in alarm keeps its fault alert: settling a dose does not take it away.
     @Test
-    fun `a bolus settled on a pod in alarm keeps the fault notification`() {
+    fun `a bolus settled on a pod in alarm keeps the fault alert`() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(pendingBolus(sequenceNumber = 9))
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
         whenever(podStateManager.podId).thenReturn(9999L)
         whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
+        plugin.updateAlerts()
 
         runBlocking { plugin.reconcilePendingDose() }
 
-        verify(notificationManager, never()).dismiss(NotificationId.OMNIPOD_POD_FAULT)
+        assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.OCCLUSION)
     }
 
     // A temp basal the pod still runs after another pump was the active one for a while. AAPS ended its record then.
@@ -1474,6 +1517,110 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.getPumpStatus("KeepAlive")
 
+        verifyNoTempBasalSynced()
+    }
+
+    // A record in AAPS that the pod does not run. Seen on a real pod on 2026-12-13: a discarded pod was brought back
+    // with a settings import, and its 80 hour "no delivery" record stayed until the loop set a temp basal.
+
+    private val normalTempBasal = PumpSync.PumpState.TemporaryBasal(
+        timestamp = 1_000L, duration = 1_800_000L, rate = 0.5, isAbsolute = true, type = PumpSync.TemporaryBasalType.NORMAL, id = 1L, pumpId = 1L
+    )
+
+    /** A status read of a running pod, while AAPS has [record]. Once the record is ended, AAPS has none. */
+    private suspend fun stubStatusReadWhileAapsHas(record: PumpSync.PumpState.TemporaryBasal, podReports: DeliveryStatus) {
+        stubStatusReadOfAPodWithATempBasal(startedMinutesAgo = 5)
+        whenever(podStateManager.deliveryStatus).thenReturn(podReports)
+        whenever(podStateManager.isPodRunning).thenReturn(true)
+        var ended = false
+        whenever(pumpSync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { ended = true; true }
+        whenever(pumpSync.expectedPumpState()).thenAnswer { if (ended) pumpState() else pumpState(record) }
+    }
+
+    private suspend fun verifyRecordEnded() =
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("9999"), eq(false))
+
+    private suspend fun verifyNoRecordEnded() =
+        verify(pumpSync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
+
+    @Test
+    fun `a no-delivery record of a pod that gives its basal is ended at the status read`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyRecordEnded()
+        verifyNoTempBasalSynced()
+    }
+
+    @Test
+    fun `a no-delivery record of a pod that runs a temp basal is ended, and the rest of the temp basal is recorded`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.TEMP_BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyRecordEnded()
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            any(), argThat { this.cU == 0.5 }, argThat { this in (24 * 60_000L)..(25 * 60_000L) }, eq(true),
+            eq(PumpSync.TemporaryBasalType.NORMAL), any(), eq(PumpType.OMNIPOD_5), eq("9999")
+        )
+    }
+
+    @Test
+    fun `the no-delivery record stays while the pod is stopped`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.SUSPENDED)
+        plugin.getPumpStatus("KeepAlive")
+
+        // The driver stopped the pod itself, and an answer that says otherwise has not settled that yet.
+        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
+        whenever(podStateManager.deliverySuspended).thenReturn(true)
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+    }
+
+    @Test
+    fun `the no-delivery record stays for a pod that does not run`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), podReports = DeliveryStatus.BASAL_ACTIVE)
+        whenever(podStateManager.isPodRunning).thenReturn(false)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+    }
+
+    /** A temp basal that was set with the type of a pump suspend runs on the pod, and its record is right. */
+    @Test
+    fun `the record of a temp basal the driver set as a pump suspend stays`() = runBlocking<Unit> {
+        val start = System.currentTimeMillis() - 5 * 60_000L
+        val ownRecord = PumpSync.PumpState.TemporaryBasal(
+            timestamp = start, duration = 1_800_000L, rate = 0.0, isAbsolute = true, type = PumpSync.TemporaryBasalType.PUMP_SUSPEND, id = 1L, pumpId = 1L
+        )
+        stubStatusReadWhileAapsHas(ownRecord, podReports = DeliveryStatus.TEMP_BASAL_ACTIVE)
+        whenever(podStateManager.activeTempBasalStartTime).thenReturn(start)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
+        verifyNoTempBasalSynced()
+    }
+
+    @Test
+    fun `a temp basal record is ended when the pod runs none`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(normalTempBasal, podReports = DeliveryStatus.BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyRecordEnded()
+    }
+
+    @Test
+    fun `a temp basal record stays while the pod runs a temp basal`() = runBlocking<Unit> {
+        stubStatusReadWhileAapsHas(normalTempBasal, podReports = DeliveryStatus.TEMP_BASAL_ACTIVE)
+
+        plugin.getPumpStatus("KeepAlive")
+
+        verifyNoRecordEnded()
         verifyNoTempBasalSynced()
     }
 
@@ -1623,12 +1770,98 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
         whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_5_unconfirmed_command)).thenReturn("Unconfirmed command")
+        whenever(rh.gs(O5R.string.omnipod_5_unconfirmed_command)).thenReturn("Unconfirmed command")
 
         runBlocking { plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL) }
 
         // No wait: the read is queued before the command returns.
         runBlocking { verify(commandQueue).readStatus("Unconfirmed command") }
+    }
+
+    /**
+     * The new basal of a profile write is lost and the pod stays stopped. The read in the write came while it ran, when
+     * a stop is a step of the change, so "delivery suspended" was not raised. One read is queued to judge it at once.
+     */
+    @Test
+    fun `a profile write that leaves the pod stopped queues one status read`() = runBlocking<Unit> {
+        stubLostBasalOnStoppedPod()
+
+        assertThat(plugin.setNewBasalProfile(flatProfile()).success).isFalse()
+
+        // No wait: the read is queued before the command returns
+        verify(commandQueue).readStatus("Pod left stopped")
+    }
+
+    /**
+     * A command that changes no delivery, on a pod whose stop rings already: the alert stays, and no read is needed.
+     * (A profile write is different: while it runs the stop is a step of the change and the alert ends, so after a
+     * failed write the read above raises it again.)
+     */
+    @Test
+    fun `a stopped pod whose stop rings already queues no read after another command`() = runBlocking<Unit> {
+        stubLostBasalOnStoppedPod()
+        profileWriteRunning = false
+        plugin.updateAlerts()
+        assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED)
+
+        // No temp basal runs: the cancel ends at once, without a word to the pod
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+        plugin.cancelTempBasal(false)
+
+        verify(commandQueue, after(300).never()).readStatus(any())
+    }
+
+    /** The pod gives basal again after the resume: its answer ends the alert, with no status read after it. */
+    @Test
+    fun `a resume that works ends delivery suspended at once`() = runBlocking<Unit> {
+        stubLostBasalOnStoppedPod()
+        profileWriteRunning = false
+        plugin.updateAlerts()
+        assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED)
+        stubStopTempBasal()
+        stubAcceptedDoseCommands()
+        val profile = flatProfile()
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState(profile = profile))
+
+        profileWriteRunning = true
+        assertThat(plugin.executeCustomCommand(CommandResumeDelivery()).success).isTrue()
+
+        assertThat(alerts.active.value).isEmpty()
+        verify(commandQueue, after(300).never()).readStatus(any())
+    }
+
+    /** The answer of the pod to the silence has the slots it still holds: the silenced slot's alert ends at once. */
+    @Test
+    fun `a silenced slot ends its alert at once`() {
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        var slots = EnumSet.of(AlertType.LOW_RESERVOIR)
+        whenever(podStateManager.activeAlerts).thenAnswer { slots }
+        plugin.updateAlerts()
+        assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.LOW_RESERVOIR)
+        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+            slots = EnumSet.noneOf(AlertType::class.java)
+            Observable.empty<PodEvent>()
+        }
+
+        assertThat(plugin.executeCustomCommand(CommandSilenceAlerts(setOf(AlertType.LOW_RESERVOIR))).success).isTrue()
+
+        assertThat(alerts.active.value).isEmpty()
+    }
+
+    /** What the queue says of the profile write: it runs while the driver writes the profile, as on the real queue. */
+    private var profileWriteRunning = true
+
+    /** An activated pod that is stopped already, so the write sends no suspend, and the new basal is lost. */
+    private fun stubLostBasalOnStoppedPod() {
+        whenever(commandQueue.isRunning(CommandType.BASAL_PROFILE)).thenAnswer { profileWriteRunning }
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
+        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Command lost")))
+        whenever(rh.gs(R.string.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
     }
 
     @Test
@@ -1708,8 +1941,11 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             pending = it.getArgument(0)
             null
         }.whenever(podStateManager).pendingDoseCommand = anyOrNull()
-        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(0)
+        // As a real pod: an older number before the bolus, and the number of the bolus (0 in this mock) after it.
+        var bolusSent = false
+        whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenAnswer { if (bolusSent) 0.toShort() else 9.toShort() }
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
         whenever(podStateManager.lastBolusStartTime).thenReturn(null)
@@ -1724,6 +1960,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
                 pending = pending?.copy(confirmedByStatus = true)
+                bolusSent = true
             }
             plugin.stopBolusDelivering()
             Observable.just<PodEvent>(PodEvent.CommandSent(command))
@@ -1759,6 +1996,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.deliveryStatus).thenAnswer { if (faulted) DeliveryStatus.SUSPENDED else DeliveryStatus.BASAL_ACTIVE }
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(0)
         whenever(podStateManager.bolusPulsesRemaining).thenReturn(0)
+        whenever(podStateManager.ltk).thenReturn(ByteArray(16))
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
@@ -1788,12 +2026,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.bolusDelivered).isEqualTo(0.05)
         verifyZeroTempBasalSynced("12345")
-        verify(pumpSync).insertAnnouncement(eq("$fault\nRef: $ref"), any<Long>(), eq(PumpType.OMNIPOD_5), eq("12345"))
-        verify(podStateManager).alarmSynced = true
-        verify(notificationManager).post(
-            eq(NotificationId.OMNIPOD_POD_FAULT), eq("$fault\nRef: $ref"), level = any(), validMinutes = any(),
-            sound = eq(AlarmSound.BOLUS_ERROR), actions = any(), validityCheck = anyOrNull()
-        )
+        assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.OCCLUSION)
         if (cancel) verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
     }
 
@@ -2118,19 +2351,19 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `pod warnings report suspended delivery with sound`() {
+    fun `a suspended pod is a pump alert, not a card`() {
         whenever(podStateManager.isPodRunning).thenReturn(true)
         whenever(podStateManager.isSuspended).thenReturn(true)
-        whenever(preferences.get(DashBooleanPreferenceKey.SoundDeliverySuspendedNotification)).thenReturn(true)
-        whenever(rh.gs(R.string.omnipod_common_alert_delivery_suspended)).thenReturn("Insulin delivery is suspended")
+        whenever(podStateManager.isActivationCompleted).thenReturn(true)
+        whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
+        whenever(podStateManager.podId).thenReturn(9999L)
 
         plugin.updatePodWarnings()
+        plugin.updateAlerts()
 
         verify(notificationManager).dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
-        verify(notificationManager).post(
-            eq(NotificationId.OMNIPOD_POD_SUSPENDED), eq("Insulin delivery is suspended"), level = any(), validMinutes = any(),
-            sound = eq(AlarmSound.BOLUS_ERROR), actions = any(), validityCheck = anyOrNull()
-        )
+        verify(notificationManager, never()).post(any(), any<TextRef>(), any(), any(), any(), any(), anyOrNull(), any(), anyOrNull())
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED)
     }
 
     @Test
@@ -2141,7 +2374,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.updatePodWarnings()
 
-        verify(notificationManager).dismiss(NotificationId.OMNIPOD_POD_SUSPENDED)
         verifyTextRefPosted(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC)
     }
 

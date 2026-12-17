@@ -159,7 +159,7 @@ internal class DashOverviewViewModelTest {
         // 50% success over >50 attempts -> connPct(50) < 70 && attempts > 50 -> CRITICAL.
         whenever(podStateManager.connectionSuccessRatio()).thenReturn(0.5f)
         whenever(podStateManager.successfulConnectionAttemptsAfterRetries).thenReturn(60)
-        whenever(rh.gs(R.string.omnipod_dash_overview_bluetooth_connection_quality)).thenReturn("BT quality")
+        whenever(rh.gs(CommonR.string.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
 
         val state = createViewModel().uiState.value
 

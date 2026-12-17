@@ -5,7 +5,7 @@ import app.aaps.core.keys.PreferenceType
 import app.aaps.core.keys.interfaces.BooleanPreferenceKey
 import app.aaps.core.keys.interfaces.IntentPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 enum class O5IntentKey(
     override val key: String,
@@ -24,8 +24,8 @@ enum class O5IntentKey(
 
     CertificateStore(
         key = "omnipod_5_certificate_store",
-        title = TextRef.AndroidRes(R.string.omnipod_5_certificate_store),
-        summary = TextRef.AndroidRes(R.string.omnipod_5_certificate_store_summary)
+        title = TextRef.AndroidRes(O5R.string.omnipod_5_certificate_store),
+        summary = TextRef.AndroidRes(O5R.string.omnipod_5_certificate_store_summary)
     );
 
     companion object {

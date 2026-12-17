@@ -19,6 +19,13 @@ class EmulatedPodState : Serializable {
     /** The long term key of the pairing, or null while the pod is not paired. */
     var ltk: ByteArray? = null
 
+    /**
+     * The two ids of the pairing: the one the controller gave this pod, and the controller's own. Null while the pod
+     * is not paired. A paired pod advertises with them, see `PodEmulatorPeripheral.advertisement`.
+     */
+    var pairedPodId: Int? = null
+    var pairedControllerId: Int? = null
+
     /** The id the controller gave this pod with the "set unique id" command, or null before it. */
     var uniqueId: Int? = null
 
