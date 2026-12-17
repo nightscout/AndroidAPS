@@ -171,7 +171,11 @@ class OmnipodAlerts(
             val kind = OmnipodAlertKind.of(slot)
             wanted[kind] = (wanted[kind] ?: emptySet()) + slot
         }
-        if (state.suspended && !state.deliveryChangeRunning && OmnipodAlertKind.DELIVERY_SUSPENDED !in wanted)
+        // While a change of the delivery runs, a stop is a step of it and does not ring. A stop that rang before the
+        // change stays: it ends when the pod delivers again, not when a try to start it begins. Else a write that
+        // fails again would raise it as a new alert, without the silence the user gave.
+        val stopCounts = !state.deliveryChangeRunning || active(OmnipodAlertKind.DELIVERY_SUSPENDED) != null
+        if (state.suspended && stopCounts && OmnipodAlertKind.DELIVERY_SUSPENDED !in wanted)
             wanted[OmnipodAlertKind.DELIVERY_SUSPENDED] = emptySet()
         return wanted
     }

@@ -234,6 +234,31 @@ class OmnipodAlertsTest : TestBase() {
         assertThat(alerts.active.value).isEmpty()
     }
 
+    /** The pod was left stopped, and a new profile write fails again: the same alert stays, with its start time. */
+    @Test
+    fun aStopThatRangStaysWhileAChangeRunsAndIsNotANewOccurrence() {
+        sut.update(state(suspended = true), texts, silence)
+        now = START + 300_000
+
+        sut.update(state(suspended = true, changeRunning = true), texts, silence)
+        sut.update(state(suspended = true), texts, silence)
+
+        assertThat(alerts.resolved).isEmpty()
+        assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED)
+        assertThat(alerts.active.value.single().raisedAt).isEqualTo(START)
+    }
+
+    @Test
+    fun aStopThatRangEndsWhenTheChangeStartsThePod() {
+        sut.update(state(suspended = true), texts, silence)
+
+        sut.update(state(suspended = true, changeRunning = true), texts, silence)
+        sut.update(state(suspended = false, changeRunning = true), texts, silence)
+
+        assertThat(alerts.active.value).isEmpty()
+        assertThat(alerts.resolved).containsExactly(OmnipodAlertKind.DELIVERY_SUSPENDED.key)
+    }
+
     /** A profile write that failed left the pod stopped: its read came while it ran, so one more read must judge it. */
     @Test
     fun aStopNotRaisedYetAsksForARead() {
