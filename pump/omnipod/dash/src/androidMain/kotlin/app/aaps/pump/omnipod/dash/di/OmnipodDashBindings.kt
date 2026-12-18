@@ -21,7 +21,6 @@ import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -41,7 +40,6 @@ annotation class OmnipodDashCentral
  * The driver talks through Bluetooth version 2 ([BleCentral]). With the emulator on, only the central is another one,
  * so the driver cannot tell an emulated pod from a real one.
  */
-@ContributesTo(AppScope::class)
 @BindingContainer
 object OmnipodDashBindings {
 
