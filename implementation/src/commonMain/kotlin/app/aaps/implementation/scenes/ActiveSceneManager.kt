@@ -12,10 +12,13 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.extensions.toJson
+import app.aaps.core.objects.extensions.toScene
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -25,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -50,7 +54,8 @@ import kotlinx.serialization.json.put
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class ActiveSceneManager @Inject constructor(
+@Inject
+class ActiveSceneManager(
     private val preferences: Preferences,
     private val sceneRepository: SceneRepository,
     private val persistenceLayer: PersistenceLayer,
@@ -71,9 +76,19 @@ class ActiveSceneManager @Inject constructor(
         // records change. Symmetric: on master we have Room ids and watch for NS ids
         // to land; on client we have NS ids and watch for matching Room ids to appear.
         scope.launch { persistenceLayer.observeChanges<TT>().collect { reconcileTt(it) } }
-        scope.launch { persistenceLayer.observeChanges<PS>().collect { reconcilePs(it) } }
+        // Resilient: following an insulin copy reads the database, and an exception there must neither crash the
+        // app (this scope has no handler) nor stop the collector for good.
+        persistenceLayer.observeChanges<PS>().collectResilient(scope, aapsLogger, LTag.UI) { reconcilePs(it) }
         scope.launch { persistenceLayer.observeChanges<RM>().collect { reconcileRm(it) } }
         scope.launch { persistenceLayer.observeChanges<TE>().collect { reconcileTe(it) } }
+        // A copy written while the app was not running, or just before it was killed, came with no change event.
+        scope.launch {
+            try {
+                followInsulinCopyNow()
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.UI, "Following the insulin copy of the scene's profile switch failed", e)
+            }
+        }
     }
 
     /** Set the active scene state (called by SceneExecutor on activation) */
@@ -88,6 +103,18 @@ class ActiveSceneManager @Inject constructor(
         val current = _activeSceneState.value ?: return
         if (current.lifecycle == SceneLifecycle.EXPIRED) return
         val updated = current.copy(lifecycle = SceneLifecycle.EXPIRED)
+        _activeSceneState.value = updated
+        persistActiveState(updated)
+    }
+
+    /**
+     * Master only: record why the follow-up scene did not start, so the expired banner can say it.
+     * Call after [markExpired] - the scene is still there, only its lifecycle has changed.
+     */
+    fun setChainSkipReason(reason: String) {
+        val current = _activeSceneState.value ?: return
+        if (current.chainSkipReason == reason) return
+        val updated = current.copy(chainSkipReason = reason)
         _activeSceneState.value = updated
         persistActiveState(updated)
     }
@@ -131,7 +158,9 @@ class ActiveSceneManager @Inject constructor(
                 ttNsId = it.scopedRecords.ttNsId,
                 psNsId = it.scopedRecords.psNsId,
                 rmNsId = it.scopedRecords.rmNsId,
-                teNsId = it.scopedRecords.teNsId
+                teNsId = it.scopedRecords.teNsId,
+                chainSkipReason = it.chainSkipReason,
+                scene = it.scene
             )
         }
 
@@ -142,7 +171,8 @@ class ActiveSceneManager @Inject constructor(
             clearActive()
             return
         }
-        val scene = sceneRepository.getScene(snapshot.sceneId)
+        // The scene as it runs on the master. Only an older master sends just the id, to look the definition up.
+        val scene = snapshot.scene ?: sceneRepository.getScene(snapshot.sceneId)
         if (scene == null) {
             aapsLogger.info(LTag.UI, "ActiveSceneManager.applyActiveScene: unknown sceneId='${snapshot.sceneId}', clearing")
             if (_activeSceneState.value != null) clearActive()
@@ -160,7 +190,8 @@ class ActiveSceneManager @Inject constructor(
                 psNsId = snapshot.psNsId,
                 rmNsId = snapshot.rmNsId,
                 teNsId = snapshot.teNsId
-            )
+            ),
+            chainSkipReason = snapshot.chainSkipReason
         )
         if (initial == _activeSceneState.value) return
         aapsLogger.info(LTag.UI, "ActiveSceneManager.applyActiveScene('${scene.name}' lifecycle=${snapshot.lifecycle})")
@@ -188,10 +219,56 @@ class ActiveSceneManager @Inject constructor(
         updateScopedRecords(sr.copy(ttId = id, ttNsId = nsId))
     }
 
-    private fun reconcilePs(records: List<PS>) {
+    private suspend fun reconcilePs(records: List<PS>) {
+        followInsulinCopy(records)
         val sr = _activeSceneState.value?.scopedRecords ?: return
         val (id, nsId) = pickPair(records, sr.psId, sr.psNsId) { it.id to it.ids.nightscoutId } ?: return
         updateScopedRecords(sr.copy(psId = id, psNsId = nsId))
+    }
+
+    /**
+     * An insulin change while the scene runs puts a copy of the scene's profile switch in force: the same profile,
+     * percentage and time shift, and the same end, with the new insulin. From then on the copy is the scene's switch.
+     * Before, the scene lost track of it: ending the scene left its percentage running, and the profile chip and the
+     * watch no longer showed it as the scene's. Called for each change of profile switches.
+     */
+    internal suspend fun followInsulinCopy(records: List<PS>) {
+        val state = _activeSceneState.value ?: return
+        val psId = state.scopedRecords.psId ?: return
+        if (records.none { it.id != psId && it.timestamp > state.activatedAt }) return
+        follow(state, persistenceLayer.getProfileSwitchesFromTime(state.activatedAt, true))
+    }
+
+    /**
+     * Follows a copy the database already has, and returns the scene's profile switch id after it. For the end of
+     * the scene, which must not depend on the change event having run first, and for the start of the app.
+     */
+    suspend fun followInsulinCopyNow(): Long? {
+        val state = _activeSceneState.value ?: return null
+        if (state.scopedRecords.psId == null) return null
+        follow(state, persistenceLayer.getProfileSwitchesFromTime(state.activatedAt, true))
+        return _activeSceneState.value?.scopedRecords?.psId
+    }
+
+    /** Makes the newest copy of the scene's switch in [sinceStart], the switches from the scene's start on, the scene's switch. */
+    private fun follow(state: ActiveSceneState, sinceStart: List<PS>) {
+        val psId = state.scopedRecords.psId ?: return
+        val current = sinceStart.firstOrNull { it.id == psId } ?: return
+        val copy = sinceStart.filter { it.id != psId && it.isValid && it.referenceId == null && it.isInsulinCopyOf(current) }
+            .maxByOrNull { it.timestamp } ?: return
+        // Only while the same scene still has the same switch. The database read took a while, and another scene may
+        // have started meanwhile: writing the records read before it would put this scene's temp target and running
+        // mode ids onto that scene, whose end would then leave them running.
+        var followed: ActiveSceneState? = null
+        _activeSceneState.update { now ->
+            followed = null
+            if (now == null || now.scene.id != state.scene.id || now.activatedAt != state.activatedAt || now.scopedRecords.psId != psId) now
+            else now.copy(scopedRecords = now.scopedRecords.copy(psId = copy.id, psNsId = copy.ids.nightscoutId)).also { followed = it }
+        }
+        followed?.let {
+            aapsLogger.info(LTag.UI, "Scene '${state.scene.name}': profile switch ${current.id} replaced by ${copy.id} with the insulin ${copy.iCfg.insulinLabel}")
+            persistActiveState(it)
+        }
     }
 
     private fun reconcileRm(records: List<RM>) {
@@ -235,10 +312,13 @@ class ActiveSceneManager @Inject constructor(
     private fun persistActiveState(state: ActiveSceneState) {
         val json = buildJsonObject {
             put("sceneId", state.scene.id)
+            // The scene itself, so it runs on as it was started or changed, also when its definition changes
+            put("scene", state.scene.toJson())
             put("activatedAt", state.activatedAt)
             put("durationMs", state.durationMs)
             put("lifecycle", state.lifecycle.name)
             state.priorSmb?.let { put("priorSmb", it) }
+            state.chainSkipReason?.let { put("chainSkipReason", it) }
             put("scopedRecords", state.scopedRecords.toJson())
         }
         preferences.put(StringNonKey.ActiveScene, json.toString())
@@ -246,7 +326,8 @@ class ActiveSceneManager @Inject constructor(
 
     /**
      * Reads what [persistActiveState] wrote, and what the previous `org.json` version wrote - the field
-     * names and the json shape are unchanged, so an upgrade does not lose a running scene.
+     * names and the json shape are unchanged, so an upgrade does not lose a running scene. A state stored
+     * before the scene itself was kept in it has only `sceneId`, and then the definition is read.
      *
      * Still returns null rather than throwing on anything unreadable. Losing the record means a scene
      * that was running is never reverted, which is worth a log line, but it is not worth failing here.
@@ -257,7 +338,8 @@ class ActiveSceneManager @Inject constructor(
         return try {
             val json = Json.parseToJsonElement(raw).jsonObject
             val sceneId = json.stringOrNull("sceneId") ?: return null
-            val scene = sceneRepository.getScene(sceneId) ?: return null
+            // A state stored before the scene was kept with it has only the id: then the definition
+            val scene = json.stringOrNull("scene")?.toScene() ?: sceneRepository.getScene(sceneId) ?: return null
             ActiveSceneState(
                 scene = scene,
                 activatedAt = json.longOrNull("activatedAt") ?: return null,
@@ -266,13 +348,22 @@ class ActiveSceneManager @Inject constructor(
                     ?.let { runCatching { SceneLifecycle.valueOf(it) }.getOrNull() }
                     ?: SceneLifecycle.ACTIVE,
                 priorSmb = json.booleanOrNull("priorSmb"),
-                scopedRecords = (json["scopedRecords"] as? JsonObject)?.toScopedRecords() ?: ScopedRecords()
+                scopedRecords = (json["scopedRecords"] as? JsonObject)?.toScopedRecords() ?: ScopedRecords(),
+                chainSkipReason = json.stringOrNull("chainSkipReason")
             )
         } catch (_: Exception) {
             null
         }
     }
 }
+
+/**
+ * Whether this switch is a copy an insulin change made of [original]: newer, with the same profile, percentage and time
+ * shift, and the same end. A copy of a permanent switch is permanent as well.
+ */
+private fun PS.isInsulinCopyOf(original: PS): Boolean =
+    timestamp > original.timestamp && profileName == original.profileName && percentage == original.percentage && timeshift == original.timeshift &&
+        (if (original.duration == 0L) duration == 0L else duration > 0L && timestamp + duration == original.timestamp + original.duration)
 
 // --- ScopedRecords serialization ---
 

@@ -1,24 +1,18 @@
 package app.aaps.desktop.shell.platform
 
-import app.aaps.core.interfaces.autotune.Autotune
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.maintenance.ExportResult
 import app.aaps.core.interfaces.maintenance.Maintenance
-import app.aaps.core.interfaces.overview.OverviewData
-import app.aaps.core.interfaces.overview.graph.OverviewDataCache
-import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.implementation.maintenance.DesktopFolders
-import app.aaps.ui.compose.history.HistoryScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
 
 /**
  * Real features that are not ported to desktop yet, refusing rather than pretending.
@@ -29,34 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
  */
 
 /**
- * Autotune, which is arithmetic sitting in the wrong source set.
- *
- * `AutotunePlugin` is about 2,700 lines over treatment history and nothing in it is really Android -
- * the blockers are `Calendar`/`TimeZone` and a file dump. It should be **ported rather than written
- * again**, and the date maths deserves golden vectors first, because what it computes is basal, ISF
- * and ICR.
- *
- * A run reports failure rather than doing nothing quietly. "Autotune did not work" is recoverable;
- * "autotune finished and changed nothing" would be a lie about insulin settings.
- */
-@ContributesBinding(AppScope::class)
-@SingleIn(AppScope::class)
-class DesktopAutotune @Inject constructor(
-    private val aapsLogger: AAPSLogger
-) : Autotune {
-
-    override var lastRunSuccess: Boolean = false
-    override var calculationRunning: Boolean = false
-
-    override suspend fun aapsAutotune(daysBack: Int, autoSwitch: Boolean, profileToTune: String, weekDays: BooleanArray?) {
-        lastRunSuccess = false
-        aapsLogger.notOnDesktopYet("Autotune.aapsAutotune")
-    }
-
-    override fun atLog(message: String) = aapsLogger.notOnDesktopYet("Autotune.atLog: $message")
-}
-
-/**
  * Glucose data quality, which the overview shows as a chip and the loop reads.
  *
  * `UNKNOWN` is the one state that claims nothing. Answering `FIVE_MIN_DATA` would tell the loop the
@@ -65,7 +31,8 @@ class DesktopAutotune @Inject constructor(
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class DesktopBgQualityCheck @Inject constructor(
+@Inject
+class DesktopBgQualityCheck(
     private val aapsLogger: AAPSLogger
 ) : BgQualityCheck {
 
@@ -91,7 +58,8 @@ class DesktopBgQualityCheck @Inject constructor(
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class DesktopMaintenance @Inject constructor(
+@Inject
+class DesktopMaintenance(
     private val aapsLogger: AAPSLogger,
     /**
      * The live log, whose siblings are the rotated ones. Overridden in a test so it neither reads
@@ -136,30 +104,4 @@ class DesktopMaintenance @Inject constructor(
             if (old.delete()) aapsLogger.debug(LTag.CORE, "Deleted the old log file ${old.name}")
         }
     }
-}
-
-
-/**
- * The history browser's own calculation scope.
- *
- * Refuses outright, for the reason the Apple side gives: this must be a **second** set of
- * calculation state, separate from the live loop's. Handing back the loop's own objects would let a
- * user scrolling through history overwrite the numbers the loop is dosing from.
- */
-@ContributesBinding(AppScope::class)
-@SingleIn(AppScope::class)
-class DesktopHistoryScope @Inject constructor(
-    private val aapsLogger: AAPSLogger
-) : HistoryScope {
-
-    override val overviewData: OverviewData get() = refuse()
-    override val signals: CalculationSignalsEmitter get() = refuse()
-    override val cache: OverviewDataCache get() = refuse()
-    override val iobCobCalculator: IobCobCalculator get() = refuse()
-
-    override fun onDestroy() = aapsLogger.notOnDesktopYet("HistoryScope.onDestroy")
-
-    private fun refuse(): Nothing = aapsLogger.failNotOnDesktopYet(
-        "HistoryScope needs a scope of its own on desktop - sharing the loop's calculation state would corrupt it"
-    )
 }

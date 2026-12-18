@@ -2,11 +2,12 @@ package app.aaps.implementation.scenes
 
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneEndAction
-import app.aaps.core.interfaces.bolus.WizardBolusExecutor
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.ui.CoreUiStrings
 import dev.zacsweers.metro.AppScope
@@ -20,7 +21,8 @@ import kotlinx.coroutines.flow.map
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class SceneAutomationApiImpl @Inject constructor(
+@Inject
+class SceneAutomationApiImpl(
     private val sceneRepository: SceneRepository,
     private val sceneExecutor: SceneExecutor,
     private val activeSceneManager: ActiveSceneManager,
@@ -34,6 +36,18 @@ class SceneAutomationApiImpl @Inject constructor(
     // An expired scene keeps its slot until the user dismisses the banner, so "a scene exists" and
     // "a scene is in force" are different questions. isActive() answers the first one.
     override fun isAnySceneActive(): Boolean = activeSceneManager.isActive() && !activeSceneManager.isExpired()
+
+    override fun isSceneActive(id: String): Boolean =
+        isAnySceneActive() && activeSceneManager.getActiveState()?.scene?.id == id
+
+    override suspend fun stopScene(id: String): SceneAutomationResult {
+        // Checked here and not only by the caller: the scene can end, or another one can start,
+        // between the caller's check and this call.
+        if (!isSceneActive(id)) return SceneAutomationResult.Success
+        val result = sceneExecutor.deactivate()
+        return if (result.success) SceneAutomationResult.Success
+        else SceneAutomationResult.Failed(result.errorMessage)
+    }
 
     override fun hasSceneToStop(): Boolean = activeSceneManager.isActive()
 
@@ -69,14 +83,20 @@ class SceneAutomationApiImpl @Inject constructor(
         else SceneAutomationResult.Failed(result.errorMessage)
     }
 
-    override suspend fun prepareScene(id: String, durationMinutes: Int?): WizardBolusExecutor.PrepareResult {
-        val scene = sceneRepository.getScene(id) ?: return WizardBolusExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.clientcontrol_fail_scene_not_found))
-        if (!scene.isEnabled) return WizardBolusExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.clientcontrol_fail_scene_disabled))
-        return sceneExecutor.prepareScene(scene, durationMinutes)
+    override suspend fun prepareScene(id: String, durationMinutes: Int?, owner: String?): MasterActionExecutor.PrepareResult {
+        val scene = sceneRepository.getScene(id) ?: return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.clientcontrol_fail_scene_not_found))
+        if (!scene.isEnabled) return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.clientcontrol_fail_scene_disabled))
+        return sceneExecutor.prepareScene(scene, durationMinutes, owner)
     }
 
-    override suspend fun commitScene(bolusId: Long, onError: (String) -> Unit): WizardBolusExecutor.ConfirmResult =
-        sceneExecutor.commitScene(bolusId, onError)
+    override suspend fun commitScene(bolusId: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String?): MasterActionExecutor.ConfirmResult =
+        sceneExecutor.commitScene(bolusId, onError, owner)
+
+    override suspend fun prepareSceneChange(change: SceneChange, owner: String?): MasterActionExecutor.PrepareResult =
+        sceneExecutor.prepareChange(change, owner)
+
+    override suspend fun commitSceneChange(id: Long, onError: (MasterActionExecutor.Failure) -> Unit, owner: String?): MasterActionExecutor.ConfirmResult =
+        sceneExecutor.commitChange(id, onError, owner)
 
     override suspend fun stopActiveSceneAndStartScene(targetSceneId: String): SceneAutomationResult {
         // TOCTOU re-check: caller (dialog or wire command) captured the target id at some earlier
@@ -109,23 +129,14 @@ class SceneAutomationApiImpl @Inject constructor(
         // delegate to the single canonical stop+start path (which TOCTOU-re-checks preconditions).
         val targetId = (activeSceneManager.getActiveState()?.scene?.endAction as? SceneEndAction.ChainScene)?.sceneId
         val result = if (targetId != null) stopActiveSceneAndStartScene(targetId) else stopActiveScene()
-        // Chain-completion notification — posted here so it fires identically whether the chain was
-        // triggered from the End-Scene dialog or a client's scene.stop(triggerChain) command.
-        if (result is SceneAutomationResult.ChainCompleted) {
-            // Read into a local: the format arguments are non-null now, and a public property of
-            // another module cannot be smart cast.
-            val endedSceneName = result.endedSceneName
-            if (result.failedCount == 0 && endedSceneName != null)
-                notificationManager.post(
-                    id = NotificationId.SCENE_CHAINED,
-                    text = rh.gs(CoreUiStrings.scene_chained_format, endedSceneName, result.targetSceneName)
-                )
-            else if (result.failedCount > 0)
-                notificationManager.post(
-                    id = NotificationId.SCENE_CHAIN_ERROR,
-                    text = rh.gs(CoreUiStrings.scene_chain_error_summary, endedSceneName ?: "", result.targetSceneName, result.failedCount, result.totalCount)
-                )
-        }
+        // Only a chain that went wrong is worth a notification: a follow-up that started is its own
+        // banner. Posted here so it fires identically whether the chain was triggered from the
+        // End-Scene dialog or a client's scene.stop(triggerChain) command.
+        if (result is SceneAutomationResult.ChainCompleted && result.failedCount > 0)
+            notificationManager.post(
+                id = NotificationId.SCENE_CHAIN_ERROR,
+                text = rh.gs(CoreUiStrings.scene_chain_error_summary, result.endedSceneName ?: "", result.targetSceneName, result.failedCount, result.totalCount)
+            )
         return result
     }
 

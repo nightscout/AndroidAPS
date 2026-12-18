@@ -5,30 +5,22 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import app.aaps.di.newIntegrationWaits
-import app.aaps.di.newRxHelper
-import app.aaps.di.testGraphs
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
-import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.profile.ProfileFunction
-import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.di.newIntegrationWaits
+import app.aaps.di.newRxHelper
+import app.aaps.di.testGraphs
 import app.aaps.helpers.IntegrationWaits
 import app.aaps.helpers.RxHelper
+import app.aaps.helpers.loadTestProfileStore
 import app.aaps.implementation.profile.ProfileFunctionImpl
-import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryScheduler
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryWorker
-import app.aaps.plugins.aps.loop.runningMode.RunningModeReconciler
-import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import app.aaps.testcategories.ShardB
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.launch
@@ -73,12 +65,10 @@ class RunningModeReconcilerIntegrationTest : AapsInstrumentedTest() {
     private val runningModeReconciler get() = testGraphs.runningModeReconciler
     private val runningModeExpiryScheduler get() = testGraphs.runningModeExpiryScheduler
     private val dateUtil get() = testGraphs.dateUtil
-    private val rxHelper by lazy { newRxHelper() }
-    private val integrationWaits by lazy { newIntegrationWaits() }
+    private lateinit var rxHelper: RxHelper
+    private lateinit var integrationWaits: IntegrationWaits
     private val loop get() = testGraphs.loop
     private val profileFunction get() = testGraphs.profileFunction
-    private val profileRepository get() = testGraphs.profileRepository
-    private val nsIncomingDataProcessor get() = testGraphs.nsIncomingDataProcessor
     private val pumpSync get() = testGraphs.pumpSync
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -95,6 +85,9 @@ class RunningModeReconcilerIntegrationTest : AapsInstrumentedTest() {
 
     @Before
     fun setUp() {
+        // Per attempt: a retry runs on a new graph, see newRxHelper
+        rxHelper = newRxHelper()
+        integrationWaits = newIntegrationWaits()
         WorkManager.getInstance(context).cancelAllWork()
         runBlocking { persistenceLayer.clearDatabases() }
         (profileFunction as ProfileFunctionImpl).cache.clear()
@@ -400,8 +393,7 @@ class RunningModeReconcilerIntegrationTest : AapsInstrumentedTest() {
             pumpSync.expectedPumpState().profile != null
         ) return
 
-        nsIncomingDataProcessor.processProfile(Json.parseToJsonElement(profileData).jsonObject, true)
-        val store = profileRepository.profile.value ?: error("no profile store after NS import")
+        val store = loadTestProfileStore(Json.parseToJsonElement(profileData).jsonObject)
         val defaultName = store.getDefaultProfileName() ?: error("no default profile name")
         profileFunction.createProfileSwitch(
             profileStore = store,

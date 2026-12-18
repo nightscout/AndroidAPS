@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import app.aaps.core.interfaces.configuration.Config
 import java.awt.Image
+import java.awt.Taskbar
 import javax.imageio.ImageIO
 
 /**
@@ -24,16 +25,6 @@ internal fun appIconResource(config: Config): String = "icons/" + when {
     config.PUMPCONTROL -> "ic_pumpcontrol"
     else               -> "ic_launcher"
 } + ".png"
-
-/**
- * What the window wears when the graph could not be built and there is no config to ask.
- *
- * The main icon and the main name, because a build that cannot say what it is is not a client.
- */
-internal const val DEFAULT_APP_ICON: String = "icons/ic_launcher.png"
-
-/** @see DEFAULT_APP_ICON */
-internal const val DEFAULT_APP_NAME: String = "AAPS"
 
 /** Only here to name the class loader that holds the copied icons. */
 private object IconResources
@@ -69,3 +60,24 @@ internal fun loadAppIcon(path: String): Painter {
 internal fun loadAwtAppIcon(path: String): Image? = runCatching {
     IconResources::class.java.classLoader?.getResourceAsStream(path)?.use { ImageIO.read(it) }
 }.getOrNull()
+
+/**
+ * Puts the icon on the macOS Dock.
+ *
+ * `Window(icon = ...)` is enough on Windows and Linux, where the window icon is also the one the
+ * taskbar shows. macOS does not work that way: the Dock and the app switcher read the icon from the
+ * application bundle, not from the window, so a run that is not packaged - `./gradlew run`, or the
+ * app started from an IDE - showed the default JVM icon and the app looked like a Kotlin sample.
+ * [Taskbar] is the one way to set it from inside a running JVM.
+ *
+ * Quiet when it cannot be done. `getTaskbar` throws where there is no taskbar at all, Windows and
+ * most Linux desktops do not support this feature even though they support others, and none of that
+ * is worth failing a startup over - the window icon is already correct there.
+ */
+internal fun applyDockIcon(path: String) {
+    val image = loadAwtAppIcon(path) ?: return
+    runCatching {
+        val taskbar = Taskbar.getTaskbar()
+        if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) taskbar.iconImage = image
+    }
+}

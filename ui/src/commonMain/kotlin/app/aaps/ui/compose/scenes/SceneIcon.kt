@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.Liquor
+import androidx.compose.material.icons.filled.LocalBar
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LunchDining
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Skateboarding
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsBar
 import androidx.compose.material.icons.filled.SportsGolf
 import androidx.compose.material.icons.filled.SportsGymnastics
 import androidx.compose.material.icons.filled.SportsHandball
@@ -48,10 +51,10 @@ import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Surfing
 import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.WineBar
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcActivity
 import app.aaps.core.ui.compose.icons.IcAutomation
 import app.aaps.core.ui.compose.icons.IcBolus
 import app.aaps.core.ui.compose.icons.IcCalibration
@@ -97,7 +100,6 @@ object SceneIcons {
     private val BOLUS = SceneIconEntry("aaps_bolus", IcBolus, UiStrings.aaps_bolus_icon_label)
     private val CARBS = SceneIconEntry("aaps_carbs", IcCarbs, UiStrings.aaps_carbs_icon_label)
     private val TBR = SceneIconEntry("aaps_tbr", IcTbrHigh, UiStrings.aaps_tbr_icon_label)
-    private val ACTIVITY_AAPS = SceneIconEntry("aaps_activity", IcActivity, UiStrings.aaps_activity_icon_label)
     private val NOTE = SceneIconEntry("aaps_note", IcNote, UiStrings.aaps_note_icon_label)
     private val AUTOMATION = SceneIconEntry("aaps_automation", IcAutomation, UiStrings.aaps_automation_icon_label)
     private val CALIBRATION = SceneIconEntry("aaps_calibration", IcCalibration, UiStrings.aaps_calibration_icon_label)
@@ -133,6 +135,10 @@ object SceneIcons {
     private val CAFE = SceneIconEntry("cafe", Icons.Default.LocalCafe, UiStrings.cafe_icon_label)
     private val LUNCH = SceneIconEntry("lunch", Icons.Default.LunchDining, UiStrings.lunch_icon_label)
     private val BAKERY = SceneIconEntry("bakery", Icons.Default.BakeryDining, UiStrings.bakery_icon_label)
+    private val COCKTAIL = SceneIconEntry("cocktail", Icons.Default.LocalBar, UiStrings.cocktail_icon_label)
+    private val WINE = SceneIconEntry("wine", Icons.Default.WineBar, UiStrings.wine_icon_label)
+    private val BEER = SceneIconEntry("beer", Icons.Default.SportsBar, UiStrings.beer_icon_label)
+    private val LIQUOR = SceneIconEntry("liquor", Icons.Default.Liquor, UiStrings.liquor_icon_label)
 
     // --- Material: Sleep ---
     private val SLEEP = SceneIconEntry("sleep", Icons.Default.Bedtime, UiStrings.sleep_icon_label)
@@ -168,18 +174,20 @@ object SceneIcons {
     private val allIcons: List<SceneIconEntry> = listOf(
         // AAPS
         TT_HIGH, TT_ACTIVITY, TT_EATING, TT_HYPO, TT_MANUAL, PROFILE, LOOP, SMB, BOLUS, CARBS,
-        TBR, ACTIVITY_AAPS, NOTE, AUTOMATION, CALIBRATION,
+        TBR, NOTE, AUTOMATION, CALIBRATION,
         // Material
         EXERCISE, FITNESS, POOL, HIKING, BIKE, SKATEBOARD, TENNIS, SOCCER, RUGBY, HANDBALL, GYMNASTICS, GOLF, SCUBADIVING, ROWING, SURFING,
         HOSPITAL, MEDICATION, MONITOR_HEART, THERMOSTAT, BLOOD_TYPE, HEALTH_SAFETY, HEALING,
-        MEAL, CAFE, LUNCH, BAKERY,
+        MEAL, CAFE, LUNCH, BAKERY, COCKTAIL, WINE, BEER, LIQUOR,
         SLEEP, NIGHT, NIGHTS_STAY, HOTEL, SEAT_FLAT,
         WORK, SCHOOL, HOME, CAR, FLIGHT, SHOPPING,
         RELAX, SPA, HEART, PSYCHOLOGY,
         STAR, SPEED, ALARM, EVENT, FLAG, BOOKMARK, LABEL
     )
 
-    private val byKey: Map<String, SceneIconEntry> = allIcons.associateBy { it.key }
+    // "aaps_activity" was the Exercise treatment icon, a swimmer. Exercise is the runner now (#5443), the same as
+    // EXERCISE, so the picker offers it once; scenes saved with the old key show the runner.
+    private val byKey: Map<String, SceneIconEntry> = allIcons.associateBy { it.key } + ("aaps_activity" to EXERCISE)
 
     /** Resolve icon by persisted key, fallback to Star */
     fun fromKey(key: String): SceneIconEntry = byKey[key] ?: STAR
@@ -189,12 +197,12 @@ object SceneIcons {
         SceneIconCategory(
             UiStrings.scene_cat_aaps, listOf(
                 TT_HIGH, TT_ACTIVITY, TT_EATING, TT_HYPO, TT_MANUAL, PROFILE, LOOP, SMB, BOLUS, CARBS,
-                TBR, ACTIVITY_AAPS, NOTE, AUTOMATION, CALIBRATION
+                TBR, NOTE, AUTOMATION, CALIBRATION
             )
         ),
         SceneIconCategory(UiStrings.scene_cat_activity, listOf(EXERCISE, FITNESS, POOL, HIKING, BIKE, SKATEBOARD, TENNIS, SOCCER, RUGBY, HANDBALL, GYMNASTICS, GOLF, SCUBADIVING, ROWING, SURFING)),
         SceneIconCategory(UiStrings.scene_cat_health, listOf(HOSPITAL, MEDICATION, MONITOR_HEART, THERMOSTAT, BLOOD_TYPE, HEALTH_SAFETY, HEALING)),
-        SceneIconCategory(UiStrings.scene_cat_food, listOf(MEAL, CAFE, LUNCH, BAKERY)),
+        SceneIconCategory(UiStrings.scene_cat_food, listOf(MEAL, CAFE, LUNCH, BAKERY, COCKTAIL, WINE, BEER, LIQUOR)),
         SceneIconCategory(UiStrings.scene_cat_sleep, listOf(SLEEP, NIGHT, NIGHTS_STAY, HOTEL, SEAT_FLAT)),
         SceneIconCategory(UiStrings.scene_cat_dailylife, listOf(WORK, SCHOOL, HOME, CAR, FLIGHT, SHOPPING)),
         SceneIconCategory(UiStrings.scene_cat_wellness, listOf(RELAX, SPA, HEART, PSYCHOLOGY)),

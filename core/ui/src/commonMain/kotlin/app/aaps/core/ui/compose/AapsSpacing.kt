@@ -9,7 +9,7 @@ import app.aaps.core.ui.compose.AapsSpacing.small
 import app.aaps.core.ui.compose.AapsSpacing.xxLarge
 
 /**
- * Centralized spacing and dimension constants for AndroidAPS Compose UI.
+ * Centralized spacing and dimension constants for AAPS Compose UI.
  *
  * **Generic spacing scale** — use for padding, margins, arrangement spacing:
  * - [extraSmall] (2.dp), [small] (4.dp), [medium] (8.dp),
@@ -40,9 +40,23 @@ object AapsSpacing {
     val bgCircleSize = 126.dp
     val bgRingStrokeWidth = 8.dp
 
+    // Trend arrow drawn next to a BG value
+    val trendArrowSize = 20.dp
+
+    // Space below the last item of a list on a screen with a FloatingActionButton (56 dp button, 16 dp margin,
+    // 16 dp gap), so the button never covers that item when the list is scrolled to the end
+    val fabClearance = 88.dp
+
+    // Ring drawn inside the small FAB that shows pump communication. Smaller than the 40 dp button,
+    // so it sits between the button edge and the 24 dp icon without touching either
+    val pumpFabRingSize = 36.dp
+    val pumpFabRingStrokeWidth = 2.dp
+
     // Chip dimensions
     val chipCornerRadius = 8.dp
     val chipHeight = 35.dp
     val chipIconSize = 24.dp
-    val chipProgressHeight = 3.dp
+
+    // A small icon beside a label, as beside the IOB and COB names over their big numbers
+    val smallIconSize = 16.dp
 }

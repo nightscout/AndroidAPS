@@ -117,6 +117,83 @@ internal class ConfigurationViewModelTest {
         verify(configBuilder, never()).requestPluginSwitch(any(), any(), any())
     }
 
+    private fun plugins(vararg names: String): ArrayList<PluginBase> = ArrayList(names.map { name ->
+        mock<PluginBase>().also {
+            whenever(it.pluginDescription).thenReturn(PluginDescription())
+            whenever(it.name).thenReturn(name)
+        }
+    })
+
+    private fun namesIn(type: PluginType) = sut.uiState.value.categories.first { it.type == type }.plugins.map { it.name }
+
+    @Test
+    fun `pumps are listed in alphabetical order ignoring case`() {
+        // Built before the stubbing below: mocks stubbed inside another whenever() leave it unfinished.
+        val pumps = plugins("Virtual pump", "Medtronic", "eopatch2", "Accu-Chek Combo", "Dana-i/RS")
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(ArrayList<PluginBase>())
+        whenever(activePlugin.getSpecificPluginsVisibleInList(PluginType.PUMP)).thenReturn(pumps)
+
+        sut.dismissHardwarePumpDialog()
+
+        assertThat(namesIn(PluginType.PUMP)).containsExactly("Accu-Chek Combo", "Dana-i/RS", "eopatch2", "Medtronic", "Virtual pump").inOrder()
+    }
+
+    @Test
+    fun `BG sources are listed in alphabetical order ignoring case`() {
+        val sources = plugins("xDrip+", "Dexcom", "Random BG", "eversense", "Glimp")
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(ArrayList<PluginBase>())
+        whenever(activePlugin.getSpecificPluginsVisibleInList(PluginType.BGSOURCE)).thenReturn(sources)
+
+        sut.dismissHardwarePumpDialog()
+
+        assertThat(namesIn(PluginType.BGSOURCE)).containsExactly("Dexcom", "eversense", "Glimp", "Random BG", "xDrip+").inOrder()
+    }
+
+    @Test
+    fun `other categories keep the order of the plugins`() {
+        val general = plugins("Wear", "Automation", "Food")
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(ArrayList<PluginBase>())
+        whenever(activePlugin.getSpecificPluginsVisibleInList(PluginType.GENERAL)).thenReturn(general)
+
+        sut.dismissHardwarePumpDialog()
+
+        assertThat(namesIn(PluginType.GENERAL)).containsExactly("Wear", "Automation", "Food").inOrder()
+    }
+
+    @Test
+    fun `a master lists the BG source and the pump first, then the other categories`() {
+        // Built before the stubbing below: mocks stubbed inside another whenever() leave it unfinished.
+        val plugins = plugins("A plugin")
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(plugins)
+        whenever(config.APS).thenReturn(true)
+
+        sut.dismissHardwarePumpDialog()
+
+        assertThat(sut.uiState.value.categories.map { it.type }).containsExactly(
+            PluginType.BGSOURCE, PluginType.PUMP, PluginType.SMOOTHING, PluginType.CALIBRATION, PluginType.SENSITIVITY,
+            PluginType.APS, PluginType.LOOP, PluginType.CONSTRAINTS, PluginType.SYNC, PluginType.GENERAL
+        ).inOrder()
+    }
+
+    /** The rules of the row are in `EnabledPluginsRowTest`. This only checks that the categories carry it. */
+    @Test
+    fun `a category row lists the enabled plugin and what a tap on it opens`() {
+        val pump = mock<PluginBase>().also {
+            whenever(it.pluginDescription).thenReturn(PluginDescription())
+            whenever(it.name).thenReturn("Omnipod Dash")
+            whenever(it.isEnabled(PluginType.PUMP)).thenReturn(true)
+            whenever(it.hasComposeContent()).thenReturn(true)
+        }
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(ArrayList<PluginBase>())
+        whenever(activePlugin.getSpecificPluginsVisibleInList(PluginType.PUMP)).thenReturn(arrayListOf(pump))
+
+        sut.dismissHardwarePumpDialog()
+
+        val row = sut.uiState.value.categories.first { it.type == PluginType.PUMP }.enabledRow
+        assertThat(row.items.map { it.name to it.shortcut }).containsExactly("Omnipod Dash" to PluginShortcut.SCREEN)
+        assertThat(row.moreCount).isEqualTo(0)
+    }
+
     @Test
     fun `toggling a multi-select plugin does not open the swap confirmation`() {
         val target = mock<PluginBase>()

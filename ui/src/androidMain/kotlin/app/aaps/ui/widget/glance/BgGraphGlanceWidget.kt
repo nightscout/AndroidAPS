@@ -1,6 +1,7 @@
 package app.aaps.ui.widget.glance
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -32,8 +33,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import app.aaps.core.interfaces.configuration.awaitInitialized
 
 class BgGraphGlanceWidget : GlanceAppWidget() {
 
@@ -44,17 +44,17 @@ class BgGraphGlanceWidget : GlanceAppWidget() {
         val stateLoader = deps.bgGraphStateLoader
         val config = deps.config
 
-        val ready = config.appInitialized || withTimeoutOrNull(AWAIT_INIT_TIMEOUT_MS) {
-            config.initProgressFlow.first { it.done }
-        } != null
+        // See AapsGlanceWidget: `done` alone is true during a settings import, awaitInitialized is not.
+        val ready = config.awaitInitialized(AWAIT_INIT_TIMEOUT_MS)
         if (!ready) {
             provideContent { LoadingContent() }
             return
         }
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val state = stateLoader.loadState(appWidgetId)
+        val launchIntent = widgetLaunchIntent(context)
         provideContent {
-            BgGraphContent(state)
+            BgGraphContent(state, launchIntent)
         }
     }
 
@@ -65,9 +65,8 @@ class BgGraphGlanceWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun BgGraphContent(state: BgGraphRenderState) {
+private fun BgGraphContent(state: BgGraphRenderState, launchIntent: Intent?) {
     val context = LocalContext.current
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
     val size = LocalSize.current
     val density = context.resources.displayMetrics.density
     val widthPx = (size.width.value * density).toInt().coerceAtLeast(1)

@@ -3,6 +3,7 @@ package app.aaps.pump.medtrum
 import android.util.Base64
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -14,6 +15,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.medtrum.code.ConnectionState
 import app.aaps.pump.medtrum.comm.enums.AlarmSetting
@@ -31,19 +33,21 @@ import app.aaps.pump.medtrum.keys.MedtrumIntNonKey
 import app.aaps.pump.medtrum.keys.MedtrumLongNonKey
 import app.aaps.pump.medtrum.keys.MedtrumStringKey
 import app.aaps.pump.medtrum.keys.MedtrumStringNonKey
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import java.util.EnumSet
 import java.util.GregorianCalendar
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
+import kotlin.math.abs
 import kotlin.math.round
 
 @SingleIn(AppScope::class)
-class MedtrumPump @Inject constructor(
+@Inject
+class MedtrumPump(
     private val aapsLogger: AAPSLogger,
     private val rh: ResourceHelper,
     private val preferences: Preferences,
@@ -56,6 +60,17 @@ class MedtrumPump @Inject constructor(
     companion object {
 
         const val FAKE_TBR_LENGTH = 4800L
+        private const val MINUTES_PER_DAY = 24 * 60
+
+        // 1 U/h for one hour is 20 steps of 0.05 U/h for 60 minutes.
+        private const val STEP_MINUTES_PER_UNIT = 1200.0
+
+        // The patch gives rates in steps of 0.05 U/h. Less than half a step is the same rate.
+        private const val RATE_TOLERANCE = 0.01
+
+        // The longest time a new connect waits for the end of a disconnect. Android usually closes the link
+        // in less than 1 s. The limit is for a link that never reports its end: the connect then goes on.
+        private const val DISCONNECT_WAIT_MS = 5000L
     }
 
     // Connection state flow
@@ -66,6 +81,25 @@ class MedtrumPump @Inject constructor(
         set(value) {
             _connectionState.value = value
         }
+
+    // The time when the last disconnect started
+    private var disconnectStartTime = 0L
+
+    /** Sets the state to DISCONNECTING and keeps the time, for [disconnectInProgress]. */
+    fun startDisconnect() {
+        disconnectStartTime = dateUtil.now()
+        connectionState = ConnectionState.DISCONNECTING
+    }
+
+    /**
+     * True when a disconnect started less than 5 s ago and the link did not report its end yet.
+     *
+     * A connect must then wait. The end of the old link comes later and sets the state to DISCONNECTED and
+     * IDLE: if a new connect already started, it loses the track of it. Also Android can give back the old
+     * link that is still open, and the setup of the connection on it does not complete.
+     */
+    fun disconnectInProgress(): Boolean =
+        connectionState == ConnectionState.DISCONNECTING && dateUtil.now() - disconnectStartTime < DISCONNECT_WAIT_MS
 
     // Pump state flow
     private val _pumpState = MutableStateFlow(MedtrumPumpState.NONE)
@@ -287,6 +321,12 @@ class MedtrumPump @Inject constructor(
 
     var bolusProgressLastTimeStamp: Long = 0 // timestamp of last bolus progress message
     var bolusStopped = false // bolus stopped by user
+
+    /**
+     * True when the patch answered the cancel of the current bolus. False when the phone had no link and sent no
+     * cancel, or when no try got an answer. Set before [bolusStopped], because the bolus thread reads both.
+     */
+    @Volatile var bolusStopConfirmed = false
     var bolusDone = true // Bolus completed or stopped on pump, initialize as true as to don't show bolus on init
     var bolusErrorReason: String? = null
 
@@ -442,11 +482,50 @@ class MedtrumPump @Inject constructor(
         return basal
     }
 
+    /**
+     * The insulin of each hour of the day from midnight, in U/h, from a profile as the patch keeps it (#2454). Each
+     * rate is a number of 0.05 U/h steps; an hour with two rates counts each one for its minutes. null when the
+     * array holds no valid profile from midnight.
+     */
+    fun hourlyBasalFromMedtrumProfileArray(basalProfile: ByteArray): List<Double>? {
+        if (basalProfile.size < 4 || (basalProfile.size - 1) % 3 != 0) return null
+        val basalCount = basalProfile[0].toInt()
+        if (basalCount > 24 || basalCount != (basalProfile.size - 1) / 3) return null
+        // (steps of 0.05 U/h, start minute)
+        val entries = (0 until basalCount).map { index ->
+            val rateAndTime = basalProfile.copyOfRange(1 + index * 3, 4 + index * 3).toInt()
+            Pair(rateAndTime shr 12, rateAndTime and 0xFFF)
+        }
+        if (entries.first().second != 0) return null
+        return (0 until 24).map { hour ->
+            var stepMinutes = 0
+            entries.forEachIndexed { index, (steps, start) ->
+                val end = entries.getOrNull(index + 1)?.second ?: MINUTES_PER_DAY
+                val overlap = minOf(end, (hour + 1) * 60) - maxOf(start, hour * 60)
+                if (overlap > 0) stepMinutes += steps * overlap
+            }
+            stepMinutes / STEP_MINUTES_PER_UNIT
+        }
+    }
+
+    /**
+     * True when the current bolus was stopped before the patch gave any insulin of it: the record of the bolus can
+     * then be set to 0 U. The patch must have confirmed the cancel, and must have reported nothing given for this
+     * bolus ([bolusAmountDelivered] is set to 0 before the bolus is sent).
+     *
+     * The shared bolus progress is not used for this. For an SMB the queue clears it before the stop, so a stopped
+     * SMB was always set to 0 U. Without a link no cancel is sent, and the patch gives the full dose.
+     * In all other cases the record keeps the full dose until the history read writes the amount the patch gave.
+     */
+    fun stoppedBolusGaveNothing(): Boolean = bolusStopped && bolusStopConfirmed && bolusAmountDelivered == 0.0
+
     fun handleBolusStatusUpdate(bolusType: Int, bolusCompleted: Boolean, amountDelivered: Double) {
         aapsLogger.debug(LTag.PUMP, "handleBolusStatusUpdate: bolusType: $bolusType bolusCompleted: $bolusCompleted amountDelivered: $amountDelivered")
         bolusProgressLastTimeStamp = dateUtil.now()
         _bolusAmountDelivered.value = amountDelivered
-        bolusProgressData.updateProgress(PumpInsulin(amountDelivered))
+        // The pump sends the state of its last bolus on every connection. When that bolus is already done, this is
+        // an old bolus: the queue may already show the progress of a new bolus, which must not get the old amount.
+        if (!bolusDone) bolusProgressData.updateProgress(PumpInsulin(amountDelivered))
         bolusDone = bolusCompleted
     }
 
@@ -466,9 +545,10 @@ class MedtrumPump @Inject constructor(
             basalType.isTempBasal() && expectedTemporaryBasal?.pumpId != basalStartTime                                                                     -> {
                 // Note: temporaryBasalInfo will be removed from temporaryBasalStorage after this call
                 val temporaryBasalInfo = temporaryBasalStorage.findTemporaryBasal(basalStartTime, basalRate)
+                val continued = if (temporaryBasalInfo == null) continuedAfterMidnight(basalType, basalRate, basalPatchId, basalStartTime, expectedTemporaryBasal) else null
 
                 // If duration is unknown, no way to get it now, set patch lifetime as duration
-                val duration = temporaryBasalInfo?.duration ?: T.mins(FAKE_TBR_LENGTH).msecs()
+                val duration = temporaryBasalInfo?.duration ?: continued?.let { it.end - basalStartTime } ?: T.mins(FAKE_TBR_LENGTH).msecs()
                 durationInMin = T.msecs(duration).mins().toInt()
                 val adjustedBasalRate = if (basalType == BasalType.ABSOLUTE_TEMP) {
                     basalRate
@@ -481,7 +561,7 @@ class MedtrumPump @Inject constructor(
                         rate = PumpRate(adjustedBasalRate),
                         duration = duration,
                         isAbsolute = (basalType == BasalType.ABSOLUTE_TEMP),
-                        type = temporaryBasalInfo?.type,
+                        type = temporaryBasalInfo?.type ?: continued?.type,
                         pumpId = basalStartTime,
                         pumpType = pumpType(),
                         pumpSerial = pumpSN.toString(radix = 16)
@@ -489,7 +569,7 @@ class MedtrumPump @Inject constructor(
                 }
                 aapsLogger.debug(
                     LTag.PUMPCOMM,
-                    "handleBasalStatusUpdate: ${newRecordInfo(newRecord)}EVENT TEMP_START ($basalType) ${dateUtil.dateAndTimeString(basalStartTime)} ($basalStartTime) " + "Rate: $basalRate Duration: $duration temporaryBasalInfo: $temporaryBasalInfo, expectedTemporaryBasal: $expectedTemporaryBasal"
+                    "handleBasalStatusUpdate: ${newRecordInfo(newRecord)}EVENT TEMP_START ($basalType) ${dateUtil.dateAndTimeString(basalStartTime)} ($basalStartTime) " + "Rate: $basalRate Duration: $duration temporaryBasalInfo: $temporaryBasalInfo, expectedTemporaryBasal: $expectedTemporaryBasal, continuedAfterMidnight: ${continued != null}"
                 )
             }
 
@@ -551,6 +631,45 @@ class MedtrumPump @Inject constructor(
         }
         _lastBasalStartTime = basalStartTime
         _lastBasalDuration = durationInMin
+    }
+
+    /**
+     * The running temporary basal when the patch reports it again as a new record at local midnight.
+     *
+     * At midnight the patch ends its running basal record and starts a new one. The new record has
+     * the same rate and the start time 00:00:00. The patch keeps the end of the temporary basal that
+     * AAPS sent. The status gives no duration, and AAPS found the request of this temporary basal at
+     * the first report, so no request matches the new record. Without this function the new record
+     * gets [FAKE_TBR_LENGTH] as duration. The loop then does not send a temporary basal again, and the
+     * patch goes back to the profile basal at the real end with no record of that in AAPS, until the
+     * next connection.
+     *
+     * All of these must be true:
+     * - the new record starts at local midnight, before the end of the running temporary basal
+     * - the previous report of the patch was the running temporary basal: same patch, same start time
+     * - the previous report and the new record are absolute temporary basals with the same rate, in
+     *   pump units, so the insulin concentration has no effect
+     * - the running temporary basal is not the fake one of a stopped patch
+     *
+     * @return the running temporary basal, or null when the new record is not its continuation
+     */
+    private fun continuedAfterMidnight(
+        basalType: BasalType,
+        basalRate: Double,
+        basalPatchId: Long,
+        basalStartTime: Long,
+        expectedTemporaryBasal: PumpSync.PumpState.TemporaryBasal?
+    ): PumpSync.PumpState.TemporaryBasal? {
+        val running = expectedTemporaryBasal ?: return null
+        val isContinuation = basalType == BasalType.ABSOLUTE_TEMP &&
+            MidnightTime.millisFromMidnight(basalStartTime, SystemTimeZone.current()) == 0L &&
+            basalStartTime > running.timestamp && basalStartTime < running.end &&
+            running.isAbsolute && running.duration != T.mins(FAKE_TBR_LENGTH).msecs() &&
+            running.pumpId == _lastBasalStartTime &&
+            _lastBasalType.value == BasalType.ABSOLUTE_TEMP &&
+            _lastBasalPatchId == basalPatchId &&
+            abs(_lastBasalRate.value - basalRate) < RATE_TOLERANCE
+        return if (isContinuation) running else null
     }
 
     fun handleStopStatusUpdate(stopSequence: Int, stopPatchId: Long) {

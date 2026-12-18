@@ -27,11 +27,16 @@ sealed class ClientControlMessage {
      * counter = 1 (the first envelope after pairing).
      *
      * `protocolVersion` lets either side reject a peer it cannot speak to.
+     *
+     * [publicKey] starts the key exchange that replaces the pairing secret (`ClientControlKeyExchangeCrypto`): the
+     * master answers with a [KeyExchangeEnvelope]. A paired client whose secret was not replaced yet sends a hello again
+     * on each connection until it is, so a client paired before this existed gets a new secret too.
      */
     @Serializable
     @SerialName("hello")
     data class Hello(
-        val protocolVersion: Int = 1
+        val protocolVersion: Int = 1,
+        val publicKey: String? = null
     ) : ClientControlMessage()
 
     /**
@@ -65,6 +70,30 @@ sealed class ClientControlMessage {
     @Serializable
     @SerialName("scene_commit")
     data class SceneCommit(
+        val bolusId: Long
+    ) : ClientControlMessage()
+
+    /**
+     * Client asks the master to PREPARE a change of the running scene: the master checks it against ITS running scene,
+     * authors the confirmation lines, parks it, and returns the preview in the signed ack. TWO-STEP — a
+     * [SceneChangeCommit] follows and actually changes it. A null field leaves that part as it is: [endsAt] the new end
+     * (epoch ms, the master's clock), [profilePercentage], [targetMgdl], [smb] the scene's own SMB setting.
+     *
+     * A master older than this message cannot read it and answers with a plain failure.
+     */
+    @Serializable
+    @SerialName("scene_change_prepare")
+    data class SceneChangePrepare(
+        val endsAt: Long? = null,
+        val profilePercentage: Int? = null,
+        val targetMgdl: Double? = null,
+        val smb: Boolean? = null
+    ) : ClientControlMessage()
+
+    /** Client confirms a prepared change: the master applies the change parked under [bolusId] EXACTLY once. */
+    @Serializable
+    @SerialName("scene_change_commit")
+    data class SceneChangeCommit(
         val bolusId: Long
     ) : ClientControlMessage()
 
@@ -179,6 +208,17 @@ sealed class ClientControlMessage {
     @Serializable
     @SerialName("stop_bolus")
     data object StopBolus : ClientControlMessage()
+
+    /**
+     * Client asks the master to stop or extend its "time to eat" timer. [action] is `EatReminderAction` by name
+     * ("STOP", "EXTEND"); the master refuses a name it does not know. The changed timer reaches the client with
+     * the running configuration.
+     */
+    @Serializable
+    @SerialName("eat_reminder")
+    data class EatReminderControl(
+        val action: String
+    ) : ClientControlMessage()
 }
 
 /** One synced preference on the wire: its value (serialized as a string) and edit timestamp. */
@@ -238,7 +278,25 @@ data class BatchActionDto(
     val eCarbsDelayMinutes: Int = 0,
     val eCarbsDurationHours: Int = 0,
     // bolus: originating QuickWizard guid (INSULIN/CARBS mode) so the master marks the entry used on commit (lastUsed)
-    val quickWizardGuid: String? = null
+    val quickWizardGuid: String? = null,
+    // bolus: start the master's "time to eat" timer for carbsTimeOffsetMinutes once the entry is done
+    val alarm: Boolean = false,
+    // remove: the record type and the Nightscout ids of the records, the only ids every instance shares.
+    // [localOnlyCount] counts the records without a Nightscout id: only the client has them, the master names them
+    // in its confirmation. calibration reuses [glucoseMgdl] (the fingerstick value).
+    val recordKind: String? = null,
+    val nsIds: List<String> = emptyList(),
+    val localOnlyCount: Int = 0,
+    // food_save: the food's values. [nsIds] holds the Nightscout id of the food to change, and is empty for a new
+    // food. Reuses [carbs].
+    val foodName: String? = null,
+    val foodCategory: String? = null,
+    val foodSubCategory: String? = null,
+    val portion: Double = 0.0,
+    val unit: String? = null,
+    val fat: Int? = null,
+    val protein: Int? = null,
+    val energy: Int? = null
 ) {
 
     companion object {
@@ -263,5 +321,17 @@ data class BatchActionDto(
         // therapy_event_edit: the master UPDATES an existing TherapyEvent it locates by teType+timestamp (reuses the
         // teType/timestamp/location/arrow/notes/source fields). Distinct from create so it never insert-if-news.
         const val TYPE_THERAPY_EVENT_EDIT = "therapy_event_edit"
+
+        // remove: the master removes its own copies of [nsIds] of [recordKind]; ids it does not have are skipped.
+        const val TYPE_REMOVE = "remove"
+
+        // remove_start_events: the master removes every "AndroidAPS started" event, matched by its own text. No fields.
+        const val TYPE_REMOVE_START_EVENTS = "remove_start_events"
+
+        // calibration: the master stores the fingerstick [glucoseMgdl] paired with its own latest sensor reading.
+        const val TYPE_CALIBRATION = "calibration"
+
+        // food_save: the master adds a food, or changes its own copy of the food with the Nightscout id in [nsIds].
+        const val TYPE_FOOD_SAVE = "food_save"
     }
 }

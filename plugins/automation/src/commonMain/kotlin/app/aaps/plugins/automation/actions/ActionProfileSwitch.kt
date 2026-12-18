@@ -1,8 +1,5 @@
 package app.aaps.plugins.automation.actions
 
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -12,10 +9,16 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcProfile
 import app.aaps.core.utils.lenientString
+import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.plugins.automation.elements.InputProfileName
+import app.aaps.plugins.automation.triggers.Trigger
+import app.aaps.plugins.automation.triggers.TriggerDeps
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -25,11 +28,16 @@ class ActionProfileSwitch(
     pumpEnactResultProvider: () -> PumpEnactResult,
     private val profileRepository: ProfileRepository,
     private val profileFunction: ProfileFunction,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    // Only to build the Trigger precondition below.
+    private val triggerDeps: TriggerDeps,
+    private val sceneApi: SceneAutomationApi
 ) : Action(aapsLogger, rh, pumpEnactResultProvider) {
 
-
     var inputProfileName: InputProfileName = InputProfileName("")
+
+    /** A running scene owns the profile until it ends */
+    override fun precondition(preceding: List<Action>): Trigger? = noSceneRunning(preceding, triggerDeps, sceneApi)
 
     override fun friendlyName(): TextRef = AutomationStrings.profilename
     override fun shortDescription(): String = rh.gs(AutomationStrings.changengetoprofilename, inputProfileName.value)
@@ -77,7 +85,11 @@ class ActionProfileSwitch(
             ),
             iCfg = iCfg
         )
-        return pumpEnactResultProvider().success(result != null).comment(CoreUiStrings.ok)
+        if (result != null) return pumpEnactResultProvider().success(true).comment(CoreUiStrings.ok)
+        // Say why in the automation log, not "OK" next to a failure.
+        val reason = profileFunction.profileSwitchRefusal(profileStore, inputProfileName.value, 0, 100, 0, iCfg) ?: rh.gs(CoreUiStrings.invalid_profile)
+        aapsLogger.error(LTag.AUTOMATION, "Profile switch to ${inputProfileName.value} refused: $reason")
+        return pumpEnactResultProvider().success(false).comment(reason)
     }
 
     override fun hasDialog(): Boolean = true

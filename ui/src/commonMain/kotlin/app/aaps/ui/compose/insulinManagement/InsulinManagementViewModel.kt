@@ -4,23 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.ICfg
-import app.aaps.core.data.ue.Action
+import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
-import app.aaps.core.interfaces.clientcontrol.FailureReason
+import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.compensateForClockSkew
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.insulin.ConcentrationType
 import app.aaps.core.interfaces.insulin.InsulinManager
+import app.aaps.core.interfaces.insulin.InsulinManager.UpdateResult
 import app.aaps.core.interfaces.insulin.InsulinType
-import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.resources.TextResolver
@@ -41,8 +40,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,27 +53,29 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
 // unscoped so each screen gets its own.
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @OptIn(ExperimentalAtomicApi::class)
-class InsulinManagementViewModel @Inject constructor(
+@Inject
+class InsulinManagementViewModel(
     val insulinManager: InsulinManager,
     private val preferences: Preferences,
     private val profileFunction: ProfileFunction,
     private val dateUtil: DateUtil,
     private val hardLimits: HardLimits,
-    private val uel: UserEntryLogger,
     val rh: TextResolver,
     private val rxBus: RxBus,
     private val persistenceLayer: PersistenceLayer,
     private val profileRepository: ProfileRepository,
     private val config: Config,
     private val batchExecutor: BatchExecutor,
-    // Unqualified: @ApplicationScope is a javax qualifier and cannot appear in commonMain. The graph
-    // binds the same instance under both names.
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope
+    // (AppCoroutineBindings), so this is the same instance.
     private val appScope: CoroutineScope
 ) : ViewModel() {
 
@@ -124,7 +123,6 @@ class InsulinManagementViewModel @Inject constructor(
             if (reload) insulinManager.loadSettings()
             val insulins = insulinManager.insulins.map { it.deepClone() }
             val activeICfg = profileFunction.getProfile()?.iCfg
-            val activeLabel = activeICfg?.insulinLabel
             // Only insulin with the currently-active concentration can be activated from Insulin Management.
             // null = no/unknown active profile → never matches a real concentration (avoids a defaulted 1.0
             // masquerading as U100 and lighting the Activate FAB for a just-saved U100 card).
@@ -141,7 +139,7 @@ class InsulinManagementViewModel @Inject constructor(
                 it.copy(
                     insulins = insulins,
                     currentCardIndex = currentIndex,
-                    activeInsulinLabel = activeLabel,
+                    activeInsulinLabel = insulins.labelOfInsulin(activeICfg),
                     activeConcentration = activeConcentration,
                     editorNickname = editorNickname,
                     editorTemplate = template,
@@ -181,7 +179,7 @@ class InsulinManagementViewModel @Inject constructor(
         val activeIcfg = persistenceLayer.getEffectiveProfileSwitchActiveAt(now)?.iCfg
         _uiState.update {
             it.copy(
-                activeInsulinLabel = activeIcfg?.insulinLabel,
+                activeInsulinLabel = it.insulins.labelOfInsulin(activeIcfg),
                 activeConcentration = activeIcfg?.concentration
             )
         }
@@ -207,9 +205,10 @@ class InsulinManagementViewModel @Inject constructor(
         // external (client→master) push arrives via putRemote and never sets it, so it still falls through.
         if (incoming == lastAppliedConfig || incoming == insulinManager.lastStoredConfiguration) return
         lastAppliedConfig = incoming
-        // reload = true: the apply that triggered this ran insulinManager.loadSettings()/reloadInternalState()
-        // on a background (WS) thread, so the in-memory list isn't reliably visible here — re-read the
-        // pref via the synchronized loadSettings(). lastAppliedConfig keeps the re-store from looping.
+        // InsulinImpl adopts this change by itself, but on the app scope, so it may not have run yet.
+        // loadSettings() re-reads the pref under the manager's lock, so the list below matches the value
+        // just seen. On the master, InsulinImpl may then store a normalized form; that comes here as one
+        // more change and is loaded the same way. lastAppliedConfig keeps the re-store from looping.
         when {
             // Client defers to the master: adopt the new definitions silently (discards unsaved edits).
             config.AAPSCLIENT   -> loadData(reload = true)
@@ -247,7 +246,7 @@ class InsulinManagementViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     insulins = insulins,
-                    activeInsulinLabel = activeICfg?.insulinLabel,
+                    activeInsulinLabel = insulins.labelOfInsulin(activeICfg),
                     activeConcentration = activeICfg?.concentration
                 )
             }
@@ -375,7 +374,7 @@ class InsulinManagementViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 editorTemplate = preset,
-                editorPeakMinutes = preset.iCfg.peak,
+                editorPeakMinutes = preset.peakMinutes,
                 editorNickname = rh.gs(preset.label),
                 autoNameEnabled = true
             )
@@ -398,31 +397,8 @@ class InsulinManagementViewModel @Inject constructor(
             return false
         }
 
-        // Resolve the write target in the AUTHORITATIVE live list by the identity (label) of the entry
-        // the editor was bound to — never by a raw index into the UI snapshot. An external sync push the
-        // master chose to keep editing over can have reordered or removed entries underneath us, so an
-        // index into the stale snapshot could otherwise redirect the edit onto a different insulin or
-        // drop it silently. buildFullName/uniqueness below use this same live-list index.
-        val originalLabel = state.insulins.getOrNull(state.currentCardIndex)?.insulinLabel
-        val targetIndex = insulinManager.insulins.indexOfFirst { it.insulinLabel == originalLabel }
-        if (targetIndex < 0) {
-            // The insulin we were editing no longer exists (removed by an external sync). Surface it and
-            // reload rather than silently reporting success on a write that goes nowhere.
-            showSnackbar(rh.gs(UiStrings.insulin_edit_target_gone))
-            loadData(reload = true)
-            return false
-        }
-
-        val fullName = insulinManager.buildFullName(
-            nickname = nickname,
-            peak = state.editorPeakMinutes,
-            dia = state.editorDiaHours,
-            concentration = state.editorConcentration.value,
-            excludeIndex = targetIndex
-        )
-
         val editedICfg = ICfg(
-            insulinLabel = fullName,
+            insulinLabel = "", // the manager builds the label
             insulinEndTime = 0,
             insulinPeakTime = 0,
             concentration = state.editorConcentration.value
@@ -441,26 +417,28 @@ class InsulinManagementViewModel @Inject constructor(
             return false
         }
 
-        // Check name uniqueness against the live list (same source as the write target).
-        val existingIndex = insulinManager.insulins.indexOfFirst { it.insulinLabel == editedICfg.insulinLabel }
-        if (existingIndex >= 0 && existingIndex != targetIndex) {
-            showSnackbar(rh.gs(UiStrings.insulin_name_exists, editedICfg.insulinLabel))
-            return false
+        // The target is the insulin the editor was bound to, found by its label - never by an index into
+        // the UI snapshot. A sync can replace the manager's list at any moment (on the master too, and also
+        // while the user keeps editing over an external change), so the manager finds it, builds the new
+        // label and stores the result in one step.
+        val originalLabel = state.insulins.getOrNull(state.currentCardIndex)?.insulinLabel
+        val result = originalLabel?.let { insulinManager.updateInsulin(it, editedICfg) } ?: UpdateResult.NotFound
+        when (result) {
+            is UpdateResult.Updated    -> Unit
+            // Removed by a sync. Say so and reload, rather than report success on a write that went nowhere.
+            UpdateResult.NotFound      -> {
+                showSnackbar(rh.gs(UiStrings.insulin_edit_target_gone))
+                loadData(reload = true)
+                return false
+            }
+
+            is UpdateResult.LabelTaken -> {
+                showSnackbar(rh.gs(UiStrings.insulin_name_exists, result.label))
+                return false
+            }
         }
 
-        // Apply to plugin
-        val stored = insulinManager.insulins[targetIndex]
-        stored.insulinLabel = editedICfg.insulinLabel
-        stored.insulinEndTime = editedICfg.insulinEndTime
-        stored.insulinPeakTime = editedICfg.insulinPeakTime
-        stored.concentration = editedICfg.concentration
-        stored.insulinNickname = editedICfg.insulinNickname
-
-        // Sync UI state before store to avoid FAB lag/blocking and ensure hasUnsavedChanges() is false
         _uiState.update { it.copy(insulins = insulinManager.insulins.map { it.deepClone() }) }
-
-        uel.log(Action.STORE_INSULIN, Sources.Insulin, value = ValueWithUnit.SimpleString(editedICfg.insulinLabel))
-        insulinManager.storeSettings()
         lastAppliedConfig = preferences.get(StringNonKey.InsulinConfiguration) // mark as our own write
         loadData(reload = false)
         return true
@@ -469,7 +447,7 @@ class InsulinManagementViewModel @Inject constructor(
     fun addNewInsulin() {
         val state = uiState.value
         val source = state.insulins.getOrNull(state.currentCardIndex)
-        val newICfg = source?.deepClone() ?: InsulinType.OREF_RAPID_ACTING.iCfg
+        val newICfg = source?.deepClone() ?: InsulinType.OREF_RAPID_ACTING.getICfg(rh)
         newICfg.insulinLabel = ""
         insulinManager.addNewInsulin(newICfg)
 
@@ -493,7 +471,9 @@ class InsulinManagementViewModel @Inject constructor(
             return false
         }
 
-        insulinManager.removeInsulin(state.currentCardIndex) // persists internally (storeSettings)
+        // By label, not by index, for the same reason as in saveCurrentInsulin. If a sync already removed
+        // it, this does nothing and the reload below shows the list as it is.
+        insulinManager.removeInsulin(currentICfg.insulinLabel) // persists internally
 
         lastAppliedConfig = preferences.get(StringNonKey.InsulinConfiguration) // mark as our own write
         // Full resync in one atomic update: insulins + coerced index + editor for the new current card.
@@ -519,10 +499,10 @@ class InsulinManagementViewModel @Inject constructor(
                 when (val prepared = batchExecutor.prepare(listOf(BatchAction.InsulinActivate(iCfg)), Sources.Insulin, label)) {
                     is ActionProgress.Prepared -> _sideEffect.emit(SideEffect.ShowConfirmation(prepared.id, prepared.lines))
                     // Offline block (and a master-local failure, e.g. no active profile) surface here; a client round-trip
-                    // failure already showed on the app-level modal.
+                    // failure already showed on the app-level modal, with the master's own text.
                     is ActionProgress.Rejected ->
-                        if (prepared.reason == FailureReason.NotReachable || prepared.reason == FailureReason.ControlDisabled) showSnackbar(rh.gs(prepared.reason.failText()))
-                        else prepared.detail?.let { showSnackbar(it) }
+                        if (prepared.reason.isNotDeliveryError()) showSnackbar(rh.gs(prepared.reason.failText()))
+                        else if (!config.AAPSCLIENT) prepared.detail?.let { showSnackbar(it) }
 
                     else                       -> Unit // Unconfirmed → app-level modal
                 }
@@ -542,8 +522,9 @@ class InsulinManagementViewModel @Inject constructor(
                     refreshData()
                 }
 
-                result is ActionProgress.Rejected && (result.reason == FailureReason.NotReachable || result.reason == FailureReason.ControlDisabled) -> showSnackbar(rh.gs(result.reason.failText()))
-                result is ActionProgress.Rejected                                                -> result.detail?.let { showSnackbar(it) }
+                result is ActionProgress.Rejected && (result.reason.isNotDeliveryError()) -> showSnackbar(rh.gs(result.reason.failText()))
+                // A client's app-level modal has shown the master's own text already.
+                result is ActionProgress.Rejected && !config.AAPSCLIENT                          -> result.detail?.let { showSnackbar(it) }
             }
         }
     }

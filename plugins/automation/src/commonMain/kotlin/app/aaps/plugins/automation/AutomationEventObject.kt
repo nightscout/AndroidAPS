@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.icons.IcUserOptions
 import app.aaps.core.utils.lenientBoolean
 import app.aaps.core.utils.lenientString
+import app.aaps.core.utils.lenientStringOrNull
 import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.actions.ActionFactory
 import app.aaps.plugins.automation.actions.ActionStopProcessing
@@ -91,15 +92,26 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
         }
     }
 
+    /**
+     * What must be true before this rule starts. Each action is asked with the actions that run before it: a
+     * condition an earlier action makes true, like "no temp target" after Stop temp target, is not needed here.
+     * The rule checks each action's condition again right before the action runs.
+     */
     internal fun getPreconditions(): TriggerConnector {
         val trigger = TriggerConnector(triggerDeps, TriggerConnector.Type.AND)
-        for (action in actions) {
-            action.precondition?.let { trigger.list.add(it) }
+        actions.forEachIndexed { index, action ->
+            action.precondition(actions.take(index))?.let { trigger.list.add(it) }
         }
         return trigger
     }
 
     fun addAction(action: Action) = actions.add(action)
+
+    /** Moves an action to another place. The order in the list is the order the rule runs its actions in. */
+    fun moveAction(from: Int, to: Int) {
+        if (from !in actions.indices || to !in actions.indices || from == to) return
+        actions.add(to, actions.removeAt(from))
+    }
 
     /**
      * Whether every action of this rule can run.
@@ -142,14 +154,20 @@ class AutomationEventObject(private val factory: AutomationEventFactory) : Autom
         readOnly = d.lenientBoolean("readOnly", false)
         autoRemove = d.lenientBoolean("autoRemove", false)
         userAction = d.lenientBoolean("userAction", false)
-        trigger = triggerFactory.instantiate(jsonOf(d.lenientString("trigger", "{}"))) as TriggerConnector
+        // The stored top level is always a connector. Anything else - a type this version does not
+        // know, or data that does not parse - is put inside one. The rule still loads, and the
+        // unknown part keeps it from firing. No trigger at all stays an empty connector, as before.
+        trigger = d.lenientStringOrNull("trigger")?.let { stored ->
+            when (val t = triggerFactory.instantiate(jsonOf(stored))) {
+                is TriggerConnector -> t
+                else                -> TriggerConnector(triggerDeps, TriggerConnector.Type.AND).also { it.list.add(t) }
+            }
+        } ?: TriggerConnector(triggerDeps)
         val array = d["actions"] as? JsonArray ?: JsonArray(emptyList())
         actions.clear()
         for (element in array) {
             val child = (element as? JsonPrimitive)?.content ?: continue
-            actionFactory.instantiate(jsonOf(child))?.let {
-                actions.add(it)
-            }
+            actionFactory.instantiate(jsonOf(child))?.let { addAction(it) }
         }
         return this
     }

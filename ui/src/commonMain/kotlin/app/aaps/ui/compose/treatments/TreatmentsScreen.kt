@@ -65,7 +65,7 @@ fun TreatmentsScreen(
                 IconButton(onClick = onNavigateBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null
+                        contentDescription = stringResource(CoreUiStrings.back)
                     )
                 }
             },
@@ -254,7 +254,6 @@ fun TreatmentsScreen(
                     CoreUiStrings.careportal               ->
                         CareportalScreen(
                             viewModel = viewModel.careportalViewModel,
-                            persistenceLayer = viewModel.persistenceLayer,
                             translator = viewModel.translator,
                             setToolbarConfig = setConfig,
                             onNavigateBack = onNavigateBack

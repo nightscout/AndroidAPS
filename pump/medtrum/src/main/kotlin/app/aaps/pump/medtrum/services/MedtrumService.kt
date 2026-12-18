@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -31,6 +32,7 @@ import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.medtrum.MedtrumPlugin
 import app.aaps.pump.medtrum.MedtrumPump
 import app.aaps.pump.medtrum.R
@@ -65,8 +67,7 @@ import app.aaps.pump.medtrum.keys.MedtrumIntKey
 import app.aaps.pump.medtrum.keys.MedtrumStringKey
 import app.aaps.pump.medtrum.keys.MedtrumStringNonKey
 import app.aaps.pump.medtrum.util.MedtrumSnUtil
-import app.aaps.core.objects.workflow.MetroService
-import app.aaps.core.interfaces.di.MetroMemberInjector
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -76,7 +77,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import dev.zacsweers.metro.Inject
 import kotlin.math.abs
 
 class MedtrumService : MetroService(), MedtrumBleCallback {
@@ -208,6 +208,9 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
 
     override fun onDestroy() {
         super.onDestroy()
+        // The transport is one instance for the whole app and lives longer than this service. Without
+        // this it kept the destroyed service as its callback (a leak) and could still call into it.
+        bleTransport.setMedtrumCallback(null)
         scope.cancel()
     }
 
@@ -224,6 +227,10 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                 if (isConnected) {
                     aapsLogger.debug(LTag.PUMP, "connect: already connected")
                     true
+                } else if (medtrumPump.disconnectInProgress()) {
+                    // The queue calls connect again 1 s later, after the end of the old link
+                    aapsLogger.debug(LTag.PUMP, "connect: the old link is still closing, connect later")
+                    false
                 } else {
                     aapsLogger.debug(LTag.PUMP, "connect: not connected, resetting state and trying to connect")
                     toState(IdleState())
@@ -243,7 +250,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         return sendPacketAndGetResponse(PrimePacket(injector))
     }
 
-    fun startActivate(): Boolean {
+    /**
+     * @param concentration the concentration of the insulin in the new patch, from the insulin chosen in the
+     * patch wizard. Null when no insulin was chosen: then the concentration of the running profile is used.
+     */
+    fun startActivate(concentration: Double?): Boolean {
         val pumpProfile = runBlocking { pumpSync.expectedPumpState() }.profile ?: run {
             aapsLogger.error(LTag.PUMP, "startActivate: no requested profile, cannot activate patch")
             return false
@@ -252,7 +263,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
             aapsLogger.error(LTag.PUMP, "startActivate: failed to build basal byte array")
             return false
         }
-        return sendPacketAndGetResponse(ActivatePacket(injector, bytes))
+        return sendPacketAndGetResponse(ActivatePacket(injector, bytes, concentration ?: ch.concentration))
     }
 
     fun deactivatePatch(): Boolean {
@@ -271,7 +282,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
     }
 
     fun disconnect(from: String) {
-        medtrumPump.connectionState = ConnectionState.DISCONNECTING
+        medtrumPump.startDisconnect()
         bleTransport.disconnect(from)
     }
 
@@ -378,6 +389,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         // (bolusDone/bolusErrorReason stay below: canSetBolus reads bolusDone and sets bolusErrorReason on rejection.)
         medtrumPump.bolusAmountDelivered = 0.0
         medtrumPump.bolusStopped = false
+        medtrumPump.bolusStopConfirmed = false
         if (!canSetBolus()) return false
 
         val insulin = detailedBolusInfo.insulin
@@ -421,7 +433,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
 
         waitForBolusProgress()
 
-        if (medtrumPump.bolusStopped && (bolusProgressData.state.value?.delivered?.cU ?: 0.0) == 0.0) {
+        if (medtrumPump.stoppedBolusGaveNothing()) {
             // In this case we don't get a bolus end event, so need to remove all the stuff added previously
             val syncOk = pumpSync.syncBolusWithTempId(
                 timestamp = bolusStart,
@@ -535,8 +547,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                 SystemClock.sleep(200)
             }
             aapsLogger.debug(LTag.PUMPCOMM, "bolusStop success: $success")
+            medtrumPump.bolusStopConfirmed = success
             medtrumPump.bolusStopped = true
         } else {
+            aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: not connected, no cancel sent")
+            medtrumPump.bolusStopConfirmed = false
             medtrumPump.bolusStopped = true
         }
     }
@@ -785,10 +800,14 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
     private fun notifyPumpWarning(alarmState: AlarmState) {
         // Notification on pump warning
         if (medtrumPump.desiredPumpWarning && alarmState != AlarmState.NONE) {
+            // No level here: PUMP_WARNING already declares NORMAL. It used to be overridden to
+            // ANNOUNCEMENT, which is the LOWEST tier of all - below INFO - so the notification badge took
+            // the colour of any routine INFO message instead. A low reservoir warning was left showing
+            // the green "Basal profile in pump updated" colour, which reads as "nothing is wrong".
             notificationManager.post(
                 NotificationId.PUMP_WARNING,
-                TextRef.AndroidRes(R.string.pump_warning, listOf(medtrumPump.alarmStateToString(alarmState))),
-                level = NotificationLevel.ANNOUNCEMENT)
+                TextRef.AndroidRes(R.string.pump_warning, listOf(medtrumPump.alarmStateToString(alarmState)))
+            )
             runBlocking {
                 pumpSync.insertAnnouncement(
                     medtrumPump.alarmStateToString(alarmState),
@@ -804,10 +823,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         if (medtrumPump.desiredPatchExpiration && medtrumPump.desiredPumpWarning) {
             val warningAt = medtrumPump.patchStartTime + T.hours(medtrumPump.desiredPumpWarningExpiryThresholdHours.toLong()).msecs()
             if (dateUtil.now() >= warningAt && dateUtil.now() <= warningAt + CHECK_EXPIRY_WARNING_TIME_MS) {
+                // Keep the id's own NORMAL level, for the same reason as notifyPumpWarning above.
                 notificationManager.post(
                     NotificationId.PUMP_WARNING,
-                    TextRef.AndroidRes(R.string.alarm_pump_expires_soon),
-                    level = NotificationLevel.ANNOUNCEMENT)
+                    TextRef.AndroidRes(R.string.alarm_pump_expires_soon)
+                )
                 runBlocking {
                     pumpSync.insertAnnouncement(
                         rh.gs(R.string.alarm_pump_expires_soon),

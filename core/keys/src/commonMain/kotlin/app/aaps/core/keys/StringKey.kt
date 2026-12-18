@@ -18,9 +18,9 @@ enum class StringKey(
     override val preferenceType: PreferenceType = PreferenceType.TEXT_FIELD,
     private val entriesRefs: Map<String, TextRef> = emptyMap(),
     /**
-     * Entry labels that are not a resource in this module. Only the units preference needs this:
-     * "mg/dL" and "mmol/L" read the same in every language, and the `units_*` strings themselves
-     * now live in `:core:ui`, which this module cannot depend on.
+     * Entry labels that are not a resource and are the same in every language: "mg/dL" and "mmol/L"
+     * (the `units_*` strings live in `:core:ui`, which this module cannot depend on), and the language
+     * names. They follow the [entriesRefs] entries in the list.
      */
     private val entriesLiterals: Map<String, String> = emptyMap(),
     override val defaultedBySM: Boolean = false,
@@ -48,39 +48,49 @@ enum class StringKey(
     GeneralLanguage(
         key = "language",
         defaultValue = "default",
-        title = KeysStrings.pref_title_language,
+        // Not translated on purpose: a user who selected a language they cannot read must still be able
+        // to find this setting and their own language. Each language is written in that language.
+        title = TextRef.Literal("Language"),
         preferenceType = PreferenceType.LIST,
-        entriesRefs = mapOf(
-            "default" to KeysStrings.lang_default,
-            "en" to KeysStrings.lang_en,
-            "af" to KeysStrings.lang_af,
-            "bg" to KeysStrings.lang_bg,
-            "cs" to KeysStrings.lang_cs,
-            "de" to KeysStrings.lang_de,
-            "dk" to KeysStrings.lang_dk,
-            "fr" to KeysStrings.lang_fr,
-            "nl" to KeysStrings.lang_nl,
-            "es" to KeysStrings.lang_es,
-            "el" to KeysStrings.lang_el,
-            "ga" to KeysStrings.lang_ga,
-            "it" to KeysStrings.lang_it,
-            "ko" to KeysStrings.lang_ko,
-            "lt" to KeysStrings.lang_lt,
-            "nb" to KeysStrings.lang_nb,
-            "pl" to KeysStrings.lang_pl,
-            "pt" to KeysStrings.lang_pt,
-            "pt_BR" to KeysStrings.lang_pt_br,
-            "ro" to KeysStrings.lang_ro,
-            "ru" to KeysStrings.lang_ru,
-            "sk" to KeysStrings.lang_sk,
-            "sv" to KeysStrings.lang_sv,
-            "tr" to KeysStrings.lang_tr,
-            "zh_TW" to KeysStrings.lang_zh_tw,
-            "zh_CN" to KeysStrings.lang_zh_cn
+        entriesRefs = mapOf("default" to KeysStrings.lang_default),
+        // English first, then the Latin script in alphabetical order, then the other scripts
+        entriesLiterals = mapOf(
+            "en" to "English",
+            "af" to "Afrikaans",
+            "cs" to "Čeština",
+            "dk" to "Dansk",
+            "de" to "Deutsch",
+            "es" to "Español",
+            "fr" to "Français",
+            "ga" to "Gaeilge",
+            "it" to "Italiano",
+            "lt" to "Lietuvių",
+            "nl" to "Nederlands",
+            "nb" to "Norsk bokmål",
+            "pl" to "Polski",
+            "pt" to "Português",
+            "pt_BR" to "Português (Brasil)",
+            "ro" to "Română",
+            "sk" to "Slovenčina",
+            "sv" to "Svenska",
+            "tr" to "Türkçe",
+            "el" to "Ελληνικά",
+            "bg" to "Български",
+            "ru" to "Русский",
+            "he" to "עברית",
+            "ko" to "한국어",
+            "zh_TW" to "繁體中文",
+            "zh_CN" to "简体中文"
         ),
-        defaultedBySM = true
+        defaultedBySM = true,
+        // Android 12 has no app languages: AAPS follows the phone there
+        visibility = ElementVisibility { it.supportsAppLanguage }
     ),
-    GeneralPatientName(
+    // Not the patient: the person using THIS phone. It names this AAPS instance (export file names,
+    // the OTP label, the watch), so it stays device-local and carries no SyncSpec - a client must not
+    // take the master's name. The stored key keeps its old "patient_name" spelling on purpose, so no
+    // installation loses its value.
+    GeneralInstanceName(
         key = "patient_name",
         defaultValue = "",
         title = KeysStrings.pref_title_patient_name,
@@ -169,6 +179,25 @@ enum class StringKey(
     ),
 
     VirtualPumpType(key = "virtualpump_type", defaultValue = "Generic AAPS", title = KeysStrings.pref_title_virtual_pump_type, preferenceType = PreferenceType.LIST),
+
+    /**
+     * Which embedded Watch Face Format face the wear app installs through Watch Face Push on a
+     * Wear OS 6+ watch. Watch Face Push gives an app one slot, so this is a choice, not a set.
+     * Values in [PushedWatchfaceId]. Older watches receive and keep the value but cannot act on it.
+     *
+     * Not in any preference screen: the Wear plugin's main page shows it as a card, and only once
+     * the watch has reported that it has Watch Face Push. No summary for that reason.
+     */
+    WearPushedWatchface(
+        key = "wear_pushed_watchface",
+        defaultValue = PushedWatchfaceId.CWF,
+        title = KeysStrings.pref_title_wear_pushed_watchface,
+        preferenceType = PreferenceType.LIST,
+        entriesRefs = mapOf(
+            PushedWatchfaceId.WFS to KeysStrings.wear_pushed_watchface_wfs,
+            PushedWatchfaceId.CWF to KeysStrings.wear_pushed_watchface_cwf
+        )
+    ),
 
     NsClientUrl(
         key = "nsclientinternal_url",

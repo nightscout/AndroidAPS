@@ -1,7 +1,5 @@
 package app.aaps.plugins.sync.openhumans
 
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.plugins.sync.SyncStrings
 import android.content.Context
 import android.content.Intent
 import android.util.DisplayMetrics
@@ -16,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import app.aaps.core.data.model.HasIDs
 import app.aaps.core.data.model.data.Block
+import app.aaps.core.data.model.data.TargetBlock
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -28,9 +27,10 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.sync.Sync
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginOpenHumans
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.plugins.sync.SyncStrings
 import app.aaps.plugins.sync.di.OpenHumansScope
 import app.aaps.plugins.sync.openhumans.compose.OHComposeContent
 import app.aaps.plugins.sync.openhumans.delegates.OHAppIDDelegate
@@ -41,15 +41,6 @@ import app.aaps.plugins.sync.openhumans.keys.OhStringKey
 import app.aaps.plugins.sync.openhumans.ui.OHLoginActivity
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.ByteArrayOutputStream
-import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
-import java.util.concurrent.TimeUnit
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -63,16 +54,26 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.time.Duration.Companion.hours
 
 @SingleIn(OpenHumansScope::class)
-class OpenHumansUploaderPlugin @Inject internal constructor(
+@Inject
+class OpenHumansUploaderPlugin internal constructor(
     override val rh: ResourceHelper,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     internal val context: Context,
     private val persistenceLayer: PersistenceLayer,
     private val openHumansAPI: OpenHumansAPI,
-    private val notificationManager: NotificationManager,
+    notificationManager: NotificationManager,
     internal val stateDelegate: OHStateDelegate,
     counterDelegate: OHCounterDelegate,
     appIdDelegate: OHAppIDDelegate,
@@ -81,7 +82,6 @@ class OpenHumansUploaderPlugin @Inject internal constructor(
         .mainType(PluginType.SYNC)
         .icon(IcPluginOpenHumans)
         .pluginName(SyncStrings.open_humans)
-        .shortName(SyncStrings.open_humans_short)
         .description(SyncStrings.open_humans_description)
         .composeContent { plugin ->
             OHComposeContent(
@@ -90,7 +90,7 @@ class OpenHumansUploaderPlugin @Inject internal constructor(
             )
         },
     ownPreferences = OhStringKey.entries + OhLongKey.entries,
-    aapsLogger, rh, preferences
+    aapsLogger, rh, preferences, notificationManager
 ) {
 
     private var openHumansState by stateDelegate
@@ -187,6 +187,19 @@ class OpenHumansUploaderPlugin @Inject internal constructor(
             val jsonObject = JSONObject()
             jsonObject.put("duration", it.duration)
             jsonObject.put("amount", it.amount)
+            jsonArray.put(jsonObject)
+        }
+        return jsonArray
+    }
+
+    @JvmName("serializeTargets")
+    private fun List<TargetBlock>.serialize(): JSONArray {
+        val jsonArray = JSONArray()
+        forEach {
+            val jsonObject = JSONObject()
+            jsonObject.put("duration", it.duration)
+            jsonObject.put("lowTarget", it.lowTarget)
+            jsonObject.put("highTarget", it.highTarget)
             jsonArray.put(jsonObject)
         }
         return jsonArray
@@ -381,23 +394,12 @@ class OpenHumansUploaderPlugin @Inject internal constructor(
                 put("basalBlocks", it.basalBlocks.serialize())
                 put("isfBlocks", it.isfBlocks.serialize())
                 put("icBlocks", it.icBlocks.serialize())
-                put("icBlocks", it.icBlocks.serialize())
-                val targetBlocks = JSONArray()
-                it.targetBlocks.forEach { block ->
-                    val jsonObject = JSONObject()
-                    jsonObject.put("duration", block.duration)
-                    jsonObject.put("lowTarget", block.lowTarget)
-                    jsonObject.put("highTarget", block.highTarget)
-                    targetBlocks.put(jsonObject)
-                }
-                put("targetBlocks", it.targetBlocks)
+                put("targetBlocks", it.targetBlocks.serialize())
                 put("glucoseUnit", it.glucoseUnit.toString())
                 put("originalTimeshift", it.originalTimeshift)
                 put("originalPercentage", it.originalPercentage)
-                put("originalDuration", it.originalDuration)
-                put("originalEnd", it.originalEnd)
                 put("insulinEndTime", it.iCfg.insulinEndTime)
-                put("insulinEndTime", it.iCfg.insulinPeakTime)
+                put("peak", it.iCfg.insulinPeakTime)
             }
             tags.add("EffectiveProfileSwitches")
         }
@@ -466,17 +468,9 @@ class OpenHumansUploaderPlugin @Inject internal constructor(
                 put("timestamp", it.timestamp)
                 put("utcOffset", it.utcOffset)
                 put("basalBlocks", it.basalBlocks.serialize())
-                put("isfBlocks", it.basalBlocks.serialize())
+                put("isfBlocks", it.isfBlocks.serialize())
                 put("icBlocks", it.icBlocks.serialize())
-                put("basalBlocks", it.basalBlocks.serialize())
-                val targetBlocks = JSONArray()
-                it.targetBlocks.forEach { block ->
-                    val jsonObject = JSONObject()
-                    jsonObject.put("duration", block.duration)
-                    jsonObject.put("lowTarget", block.lowTarget)
-                    jsonObject.put("highTarget", block.highTarget)
-                    targetBlocks.put(jsonObject)
-                }
+                put("targetBlocks", it.targetBlocks.serialize())
                 put("glucoseUnit", it.glucoseUnit.toString())
                 put("timeshift", it.timeshift)
                 put("percentage", it.percentage)

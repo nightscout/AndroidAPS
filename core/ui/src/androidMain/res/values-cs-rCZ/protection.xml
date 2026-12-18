@@ -5,12 +5,6 @@
     <string name="settings_protection">Ochrana nastavení</string>
     <string name="application_protection">Ochrana aplikace</string>
     <string name="bolus_protection">Ochrana bolusu</string>
-    <string name="settings_password">Heslo pro nastavení</string>
-    <string name="settings_pin">PIN pro nastavení</string>
-    <string name="application_password">Heslo aplikace</string>
-    <string name="application_pin">PIN pro aplikaci</string>
-    <string name="bolus_password">Heslo pro bolus</string>
-    <string name="bolus_pin">PIN pro bolus</string>
     <string name="protection_timeout_title">Uchování hesla a PINu [s]</string>
     <string name="protection_timeout_summary">Doba před zadáním hesla nebo PINu</string>
     <!-- Protection type entries moved to core/keys/strings.xml -->
@@ -33,4 +27,5 @@
     <string name="current_master_password">Aktuální hlavní heslo</string>
     <string name="master_password_not_set">Hlavní heslo není nastaveno</string>
     <string name="aaps_directory_not_selected">Nebyl vybrán adresář AAPS</string>
+    <string name="aaps_directory_access_lost">Přístup do adresáře AAPS byl ztracen, takže nastavení již nejsou v telefonu uložena. Vyberte adresář znovu.</string>
 </resources>

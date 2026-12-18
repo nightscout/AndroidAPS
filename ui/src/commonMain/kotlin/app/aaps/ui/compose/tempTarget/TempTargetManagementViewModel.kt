@@ -8,11 +8,11 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
-import app.aaps.core.interfaces.clientcontrol.FailureReason
+import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
@@ -35,16 +35,11 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.failText
 import app.aaps.core.ui.compose.ScreenMode
 import app.aaps.core.ui.compose.navigation.icon
-import app.aaps.ui.UiStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -62,6 +57,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * ViewModel for TempTargetManagementScreen managing TT presets and activation.
@@ -71,7 +69,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @Stable
-class TempTargetManagementViewModel @Inject constructor(
+@Inject
+class TempTargetManagementViewModel(
     private val persistenceLayer: PersistenceLayer,
     private val profileFunction: ProfileFunction,
     val profileUtil: ProfileUtil,
@@ -82,23 +81,13 @@ class TempTargetManagementViewModel @Inject constructor(
     private val rxBus: RxBus,
     private val batchExecutor: BatchExecutor,
     private val config: Config,
-    // Unqualified: @ApplicationScope is a javax qualifier and cannot appear in commonMain. The graph
-    // binds the same instance under both names.
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope
+    // (AppCoroutineBindings), so this is the same instance.
     private val appScope: CoroutineScope
 ) : ViewModel() {
 
     val units: GlucoseUnit
         get() = profileFunction.getUnits()
-
-    /**
-     * Round value for user display - 0.1 for mmol/L, 1.0 for mg/dL
-     */
-    private fun roundForDisplay(value: Double, units: GlucoseUnit): Double {
-        return when (units) {
-            GlucoseUnit.MMOL -> (value * 10).roundToInt() / 10.0
-            GlucoseUnit.MGDL -> value.roundToInt().toDouble()
-        }
-    }
 
     private val _uiState = MutableStateFlow(TempTargetManagementUiState())
     val uiState: StateFlow<TempTargetManagementUiState> = _uiState.asStateFlow()
@@ -116,6 +105,26 @@ class TempTargetManagementViewModel @Inject constructor(
 
     fun setScreenMode(mode: ScreenMode) {
         _uiState.update { it.copy(screenMode = mode) }
+    }
+
+    /**
+     * Set while a confirmed activate/cancel commits. The screen is about to close, so reloading on
+     * the TT change the commit causes would only flash the new state (yellow card, cancel button)
+     * during the exit animation. Cleared again if the commit fails, so the screen keeps updating,
+     * or by [onScreenClosed], which then does the skipped reload out of sight.
+     */
+    private var closing = false
+
+    /**
+     * Called when the screen leaves the composition. This view model is activity scoped, so without
+     * the reload skipped by [closing] the next visit would open on the old selection instead of the
+     * target that was just activated.
+     */
+    fun onScreenClosed() {
+        if (closing) {
+            closing = false
+            loadData()
+        }
     }
 
     init {
@@ -137,12 +146,6 @@ class TempTargetManagementViewModel @Inject constructor(
                 val now = dateUtil.now()
                 val activeTT = persistenceLayer.getTemporaryTargetActiveAt(now)
 
-                // Calculate remaining time
-                val remainingTime = activeTT?.let { tt ->
-                    val endTime = tt.timestamp + tt.duration
-                    if (endTime > now) endTime - now else 0L
-                }
-
                 // Check if notes field should be shown
                 val showNotes = preferences.get(BooleanKey.OverviewShowNotesInDialogs)
 
@@ -163,22 +166,29 @@ class TempTargetManagementViewModel @Inject constructor(
 
                 // If active TT shown (standalone or matched preset), mirror its values; else use preset values
                 val initialTargetMgdl = activeTT?.lowTarget ?: initialPreset?.targetValue ?: 100.0
-                val initialDurationMs = activeTT?.duration ?: initialPreset?.duration ?: (60L * 60L * 1000L)
+                // A target without an end (a scene without a duration) has no duration to copy. Copying its
+                // Long.MAX_VALUE would start a new target that never ends, so the editor takes the preset's.
+                val initialDurationMs = activeTT?.takeIf { it.hasEnd }?.duration ?: initialPreset?.duration ?: (60L * 60L * 1000L)
 
                 // Convert target from mg/dL (storage) to user units (display) with proper rounding
-                val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(initialTargetMgdl, units), units)
+                val targetInUserUnits = profileUtil.targetInUnitsForDisplay(initialTargetMgdl, units)
 
                 _uiState.update {
                     it.copy(
                         activeTT = activeTT,
                         activePresetIndex = activePresetIndex,
                         currentCardIndex = activePresetIndex ?: 0,
-                        remainingTimeMs = remainingTime,
                         presets = presets,
                         selectedPreset = initialPreset,
                         editorName = initialPreset?.name ?: "",
                         editorTarget = targetInUserUnits,
                         editorDuration = initialDurationMs,
+                        // The activation time has to be set here, not left to selectPreset: this already assigns
+                        // selectedPreset, so the screen's later selectPreset(index) returns early on "same preset"
+                        // and never runs. Without this the state keeps its 0L default, the screen shows 1/1/70,
+                        // and a user who only changes the time gets a target stamped in 1970 that never runs.
+                        eventTime = dateUtil.now(),
+                        eventTimeChanged = false,
                         showNotesField = showNotes,
                         isLoading = false
                     )
@@ -202,11 +212,6 @@ class TempTargetManagementViewModel @Inject constructor(
                 val now = dateUtil.now()
                 val activeTT = persistenceLayer.getTemporaryTargetActiveAt(now)
 
-                val remainingTime = activeTT?.let { tt ->
-                    val endTime = tt.timestamp + tt.duration
-                    if (endTime > now) endTime - now else 0L
-                }
-
                 val showNotes = preferences.get(BooleanKey.OverviewShowNotesInDialogs)
 
                 val activePresetIndex = activeTT?.let { tt ->
@@ -220,7 +225,6 @@ class TempTargetManagementViewModel @Inject constructor(
                     it.copy(
                         activeTT = activeTT,
                         activePresetIndex = activePresetIndex,
-                        remainingTimeMs = remainingTime,
                         presets = presets,
                         showNotesField = showNotes
                     )
@@ -238,8 +242,8 @@ class TempTargetManagementViewModel @Inject constructor(
         persistenceLayer
             .observeChanges<TT>()
             .onEach {
-                // Reload data when TT changes in database
-                loadData()
+                // Reload data when TT changes in database, unless that change is our own commit
+                if (!closing) loadData()
             }
             .launchIn(viewModelScope)
     }
@@ -419,8 +423,8 @@ class TempTargetManagementViewModel @Inject constructor(
         val activeTT = uiState.value.activeTT
         val isActive = activeTT != null && index == uiState.value.activePresetIndex
         val targetMgdl = if (isActive) activeTT.lowTarget else preset?.targetValue ?: 100.0
-        val durationMs = if (isActive) activeTT.duration else preset?.duration ?: (60L * 60L * 1000L)
-        val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(targetMgdl, units), units)
+        val durationMs = activeTT?.takeIf { isActive && it.hasEnd }?.duration ?: preset?.duration ?: (60L * 60L * 1000L)
+        val targetInUserUnits = profileUtil.targetInUnitsForDisplay(targetMgdl, units)
 
         _uiState.update {
             it.copy(
@@ -443,13 +447,13 @@ class TempTargetManagementViewModel @Inject constructor(
     fun selectActiveTT() {
         val tt = uiState.value.activeTT ?: return
         if (uiState.value.selectedPreset == null) return // already on active card
-        val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(tt.lowTarget, units), units)
+        val targetInUserUnits = profileUtil.targetInUnitsForDisplay(tt.lowTarget, units)
         _uiState.update {
             it.copy(
                 selectedPreset = null,
                 editorName = "",
                 editorTarget = targetInUserUnits,
-                editorDuration = tt.duration,
+                editorDuration = if (tt.hasEnd) tt.duration else 60L * 60L * 1000L,
                 eventTime = dateUtil.now(),
                 eventTimeChanged = false,
                 notes = ""
@@ -599,7 +603,7 @@ class TempTargetManagementViewModel @Inject constructor(
      * stored value the same way instead, and compare in display units.
      */
     private fun editorTargetDiffers(storedMgdl: Double, editorTarget: Double): Boolean {
-        val storedForDisplay = roundForDisplay(profileUtil.fromMgdlToUnits(storedMgdl, units), units)
+        val storedForDisplay = profileUtil.targetInUnitsForDisplay(storedMgdl, units)
         return abs(editorTarget - storedForDisplay) > DISPLAY_TARGET_EPSILON
     }
 
@@ -653,7 +657,7 @@ class TempTargetManagementViewModel @Inject constructor(
 
                 // Update presets list, selected preset, and editor fields with default values
                 val reselectedPreset = updatedPresets.find { it.id == selectedPreset.id }
-                val targetInUserUnits = roundForDisplay(profileUtil.fromMgdlToUnits(defaultTargetMgdl, units), units)
+                val targetInUserUnits = profileUtil.targetInUnitsForDisplay(defaultTargetMgdl, units)
 
                 _uiState.update {
                     it.copy(
@@ -749,17 +753,18 @@ class TempTargetManagementViewModel @Inject constructor(
                             icon = ElementType.TEMP_TARGET_MANAGEMENT.icon(),
                             onOk = {
                                 appScope.launch {
+                                    closing = true
                                     if (batchExecutor.commit(prepared.id, Sources.TTDialog, label) is ActionProgress.Applied) {
                                         if (durationMinutes == 10) preferences.put(BooleanNonKey.ObjectivesTempTargetUsed, true)
                                         withContext(Dispatchers.Main) { onSuccess() }
-                                    }
+                                    } else closing = false
                                 }
                             }
                         )
                     )
                 // Master-local failure (no modal) or a client offline pre-check; a client round-trip failure already showed on the app modal.
                 is ActionProgress.Rejected ->
-                    if (!config.AAPSCLIENT || prepared.reason == FailureReason.NotReachable || prepared.reason == FailureReason.ControlDisabled)
+                    if (!config.AAPSCLIENT || prepared.reason.isNotDeliveryError())
                         rxBus.send(EventShowDialog.Ok(title = rh.gs(CoreUiStrings.temporary_target), message = prepared.detail ?: rh.gs(prepared.reason.failText())))
 
                 else                       -> Unit
@@ -785,15 +790,17 @@ class TempTargetManagementViewModel @Inject constructor(
                             icon = ElementType.TEMP_TARGET_MANAGEMENT.icon(),
                             onOk = {
                                 appScope.launch {
+                                    closing = true
                                     if (batchExecutor.commit(prepared.id, Sources.TTDialog, label) is ActionProgress.Applied)
                                         withContext(Dispatchers.Main) { onSuccess() }
+                                    else closing = false
                                 }
                             }
                         )
                     )
 
                 is ActionProgress.Rejected ->
-                    if (!config.AAPSCLIENT || prepared.reason == FailureReason.NotReachable || prepared.reason == FailureReason.ControlDisabled)
+                    if (!config.AAPSCLIENT || prepared.reason.isNotDeliveryError())
                         rxBus.send(EventShowDialog.Ok(title = rh.gs(CoreUiStrings.temporary_target), message = prepared.detail ?: rh.gs(prepared.reason.failText())))
 
                 else                       -> Unit

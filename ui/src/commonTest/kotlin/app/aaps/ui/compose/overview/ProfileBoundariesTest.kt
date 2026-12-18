@@ -33,15 +33,13 @@ class ProfileBoundariesTest {
         originalCustomizedName = "test",
         originalTimeshift = 0,
         originalPercentage = 100,
-        originalDuration = 0,
-        originalEnd = 0,
         iCfg = ICfg("test", 0, 0)
     )
 
     private val windowStart = 1_000_000L
 
     @Test
-    fun `no switches means the profile is read once, before the loop`() {
+    fun `no switches means the profile is read once before the loop`() {
         assertEquals(emptyList(), profileBoundariesIn(emptyList(), windowStart))
     }
 

@@ -13,7 +13,7 @@ import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
-import app.aaps.core.interfaces.clientcontrol.FailureReason
+import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.compensateForClockSkew
@@ -32,7 +32,6 @@ import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.failText
-import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.overview.chips.toIcon
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -59,7 +58,8 @@ import kotlinx.coroutines.launch
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @Stable
-class RunningModeManagementViewModel @Inject constructor(
+@Inject
+class RunningModeManagementViewModel(
     private val loop: Loop,
     private val activePlugin: ActivePlugin,
     private val profileFunction: ProfileFunction,
@@ -72,8 +72,8 @@ class RunningModeManagementViewModel @Inject constructor(
     private val dateUtil: DateUtil,
     private val config: Config,
     private val batchExecutor: BatchExecutor,
-    // Unqualified: @ApplicationScope is a javax qualifier and cannot appear in commonMain. The graph
-    // binds the same instance under both names.
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope
+    // (AppCoroutineBindings), so this is the same instance.
     private val appScope: CoroutineScope
 ) : ViewModel() {
 
@@ -176,7 +176,7 @@ class RunningModeManagementViewModel @Inject constructor(
 
                 // Master-local validation failure, or a client offline; a client round-trip failure already showed on the app modal.
                 is ActionProgress.Rejected -> {
-                    if (!config.AAPSCLIENT || prepared.reason == FailureReason.NotReachable || prepared.reason == FailureReason.ControlDisabled)
+                    if (!config.AAPSCLIENT || prepared.reason.isNotDeliveryError())
                         rxBus.send(EventShowSnackbar(prepared.detail ?: rh.gs(prepared.reason.failText()), EventShowSnackbar.Type.Error))
                 }
 

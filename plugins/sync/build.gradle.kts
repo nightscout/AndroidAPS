@@ -1,34 +1,15 @@
 plugins {
-    id("kmp-test-defaults")
-    kotlin("multiplatform")
-    // NOT com.android.library. AGP 9 refuses that plugin together with the multiplatform plugin.
-    alias(libs.plugins.android.kmp.library)
+    id("kmp-android-library")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
 }
 
-// Generates SyncStrings (commonMain) and SyncStringIds (androidMain) from this module's res/values,
-// the same generator the other plugins use. The strings themselves do not move, and AAPT keeps
-// resolving them on Android exactly as before.
-val generateSyncStrings = tasks.register<GenerateKeyStringsTask>("generateSyncStrings") {
-    resDir.set(layout.projectDirectory.dir("src/androidMain/res"))
-    packageName.set("app.aaps.plugins.sync")
-    owner.set("sync")
-    objectName.set("SyncStrings")
-    idsObjectName.set("SyncStringIds")
-    reportFile.set(layout.buildDirectory.file("reports/syncStrings/translations.txt"))
-    // Set explicitly: addGeneratedSourceDirectory only derives a convention from the task name, so
-    // both properties would land on one directory and the second file written would delete the first.
-    commonOutputDir.set(layout.buildDirectory.dir("generated/syncStrings/common"))
-    androidOutputDir.set(layout.buildDirectory.dir("generated/syncStrings/android"))
-}
+registerKeyStrings("sync")
 
 kotlin {
     android {
         namespace = "app.aaps.plugins.sync"
-        compileSdk = Versions.compileSdk
-        minSdk = Versions.minSdk
         androidResources { enable = true }
         withHostTest {
             isIncludeAndroidResources = true
@@ -39,24 +20,11 @@ kotlin {
         withDeviceTest {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
-        compilerOptions { jvmTarget.set(Versions.jvmTarget) }
-
-        lint {
-            checkReleaseBuilds = false
-            disable += "MissingTranslation"
-            disable += "ExtraTranslation"
-        }
     }
 
-    // Declared so an Android import cannot quietly reach shared code. Most of this module stays on
-    // Android for now - okhttp, retrofit, appauth, Play Services and Garmin have no Apple artifacts.
-    // The client-control screens are what needs to move: :appshell routes to them.
-    iosArm64()
-    iosSimulatorArm64()
-
-    // Desktop (Windows/macOS/Linux). Compose Multiplatform resolves its `desktop` variant from a
-    // plain jvm() target, so no special target name is needed.
-    jvm()
+    // Most of this module stays on Android for now - okhttp, retrofit, appauth, Play Services and
+    // Garmin have no Apple artifacts. The client-control screens are what needs to move: :appshell
+    // routes to them.
 
     // Android and desktop share the socket.io client. Applied explicitly, because the manual
     // dependsOn below would otherwise switch the automatic hierarchy off and silently unwire iosMain.
@@ -71,6 +39,9 @@ kotlin {
         // phone and on a desktop. Only the JSON implementation under it differs - see jvmMain.
         jvmSharedMain.dependencies {
             implementation(libs.io.socket.client)
+            // The client set-up QR code on the master (and the SMS Communicator OTP code on Android). Plain Java, so
+            // the same on a desktop.
+            implementation(libs.com.google.zxing.core)
         }
 
         // Tests of shared code belong here, not in a per-target set: NsWsPayloadTest lived in
@@ -83,7 +54,6 @@ kotlin {
         }
 
         commonMain {
-            kotlin.srcDir(generateSyncStrings.flatMap { it.commonOutputDir })
             dependencies {
                 implementation(project(":core:data"))
                 implementation(project(":core:interfaces"))
@@ -93,16 +63,16 @@ kotlin {
                 implementation(project(":core:utils"))
                 implementation(project(":core:nssdk"))
 
-                api(libs.cmp.runtime)
-                api(libs.cmp.foundation)
-                api(libs.cmp.ui)
-                api(libs.cmp.material3)
-                api(libs.cmp.material.icons.extended)
+                api(libs.jetbrains.compose.runtime)
+                api(libs.jetbrains.compose.foundation)
+                api(libs.jetbrains.compose.ui)
+                api(libs.jetbrains.compose.material3)
+                api(libs.jetbrains.compose.material.icons.extended)
                 // NavigationBackHandler: the multiplatform replacement for androidx.activity BackHandler.
-                implementation(libs.androidx.navigationevent.compose)
+                implementation(libs.jetbrains.androidx.navigationevent.compose)
                 api(libs.jetbrains.lifecycle.viewmodel.compose)
                 api(libs.jetbrains.lifecycle.runtime.compose)
-                implementation(libs.cmp.ui.tooling.preview)
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
                 implementation(libs.kotlinx.datetime)
             }
         }
@@ -117,17 +87,14 @@ kotlin {
         }
 
         androidMain {
-            // Android only: the string name to R.string id map.
-            kotlin.srcDir(generateSyncStrings.flatMap { it.androidOutputDir })
             dependencies {
                 implementation(project(":shared:impl"))
 
-                api(project.dependencies.platform(libs.androidx.compose.bom))
-                api(libs.androidx.compose.material3)
-                api(libs.androidx.compose.material.icons.extended)
+                api(libs.jetbrains.compose.material3)
+                api(libs.jetbrains.compose.material.icons.extended)
                 api(libs.androidx.lifecycle.runtime.compose)
-                api(libs.androidx.ui.tooling.preview)
-                implementation(libs.androidx.compose.ui.tooling)
+                api(libs.jetbrains.compose.ui.tooling.preview)
+                implementation(libs.jetbrains.compose.ui.tooling)
 
                 // OpenHumans
                 api(libs.com.squareup.okhttp3.okhttp)
@@ -144,12 +111,15 @@ kotlin {
                 // DataLayerListenerService
                 api(libs.com.google.android.gms.playservices.wearable)
 
-                // SMS Communicator (OTP + QR code)
+                // SMS Communicator (OTP + QR code). ZXing itself comes from jvmSharedMain.
                 implementation(libs.com.eatthepath.java.otp)
                 implementation(libs.com.github.kenglxn.qrgen.android)
-                // ZXing is pulled transitively by qrgen but SmsCommunicatorOtpScreen imports
-                // ErrorCorrectionLevel directly - declare it so a qrgen upgrade cannot drop it.
-                implementation(libs.com.google.zxing.core)
+
+                // The camera of a client reading the master's set-up QR code
+                implementation(libs.androidx.camera.camera2)
+                implementation(libs.androidx.camera.core)
+                implementation(libs.androidx.camera.lifecycle)
+                implementation(libs.androidx.camera.view)
 
                 // Garmin
             }
@@ -174,12 +144,14 @@ kotlin {
                 implementation(libs.joda.time)
                 implementation(libs.org.skyscreamer.jsonassert)
                 implementation(libs.org.robolectric)
-                implementation(project.dependencies.platform(libs.androidx.compose.bom))
-                implementation(libs.androidx.compose.ui.test.junit4)
+                implementation(libs.jetbrains.compose.ui.test.junit4)
                 implementation(libs.androidx.compose.ui.test.manifest)
                 // The real org.json: isReturnDefaultValues makes the platform stub answer null
                 // rather than throwing, which NPEs the shared profile fixtures.
                 implementation(libs.org.json.android)
+                // The Robolectric and Compose tests are JUnit 4 (@RunWith, createComposeRule). Without the
+                // vintage engine the JUnit Platform skips them without any error.
+                runtimeOnly(libs.org.junit.vintage.engine)
                 runtimeOnly(libs.org.junit.platform.launcher)
             }
         }
@@ -197,15 +169,6 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
-    }
-}
-
-tasks.withType<Test> {
-    // useJUnitPlatform() and the heap cap come from kmp-test-defaults; only the JaCoCo part is
-    // specific here. Restated from jacoco-module-dependencies, which applies com.android.library.
-    extensions.configure<JacocoTaskExtension> {
-        isIncludeNoLocationClasses = true
-        excludes = listOf("jdk.internal.*")
     }
 }
 

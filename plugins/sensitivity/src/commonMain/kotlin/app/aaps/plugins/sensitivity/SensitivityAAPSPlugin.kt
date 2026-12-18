@@ -3,25 +3,27 @@ package app.aaps.plugins.sensitivity
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.Sensitivity.SensitivityType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcAs
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
-import app.aaps.core.utils.MidnightUtils
 import app.aaps.core.utils.Percentile
 import app.aaps.plugins.sensitivity.extensions.isPSEvent5minBack
 import app.aaps.plugins.sensitivity.extensions.isTherapyEventEvent5minBack
@@ -44,21 +46,22 @@ class SensitivityAAPSPlugin(
     rh: TextResolver,
     preferences: Preferences,
     private val dateUtil: DateUtil,
-    private val activePlugin: ActivePlugin
+    private val activePlugin: ActivePlugin,
+    notificationManager: NotificationManager
 ) : AbstractSensitivityPlugin(
     PluginDescription()
         .mainType(PluginType.SENSITIVITY)
         .icon(IcAs)
         .pluginName(SensitivityStrings.sensitivity_aaps)
-        .shortName(SensitivityStrings.sensitivity_plugin_shortname)
+        // Only meaningful with the AMA algorithm, so it is hidden while another APS is active. Still shown
+        // when no APS is elected yet, so the plugin does not vanish during start-up.
+        .showInList {
+            val aps = activePlugin.activeAPS
+            aps == null || aps.algorithm == APSResult.Algorithm.AMA
+        }
         .description(SensitivityStrings.description_sensitivity_aaps),
-    aapsLogger, rh, preferences
+    aapsLogger, rh, preferences, notificationManager
 ) {
-
-    override fun specialShowInListCondition(): Boolean {
-        val aps = activePlugin.activeAPS ?: return true
-        return aps.algorithm == APSResult.Algorithm.AMA
-    }
 
     override fun detectSensitivity(
         ads: AutosensDataStore,
@@ -115,7 +118,7 @@ class SensitivityAAPSPlugin(
             if (autosensData.validDeviation) if (autosensData.time > toTime - hoursForDetection * 60 * 60 * 1000L) deviationsArray.add(deviation)
             if (deviationsArray.size > hoursForDetection * 60 / 5) deviationsArray.removeAt(0)
             pastSensitivity.append(autosensData.pastSensitivity)
-            val secondsFromMidnight = MidnightUtils.secondsFromMidnight(autosensData.time)
+            val secondsFromMidnight = MidnightTime.secondsFromMidnight(autosensData.time, SystemTimeZone.current())
             if (secondsFromMidnight % 3600 < 2.5 * 60 || secondsFromMidnight % 3600 > 57.5 * 60) {
                 pastSensitivity.append("(").append((secondsFromMidnight / 3600.0).roundToInt()).append(")")
             }

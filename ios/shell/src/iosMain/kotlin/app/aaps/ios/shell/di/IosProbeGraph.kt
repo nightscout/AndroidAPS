@@ -1,40 +1,15 @@
 package app.aaps.ios.shell.di
 
-import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.L
-import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.notifications.SystemNotificationPlatform
-import app.aaps.core.interfaces.pump.BolusProgressData
-import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.objects.di.CoreObjectsGraph
-import app.aaps.shared.clientbindings.ClientGraphBindings
-import app.aaps.workflow.CalculationExecutor
-import app.aaps.workflow.CoroutineCalculationExecutor
-import app.aaps.workflow.PostCalculationRunner
-import app.aaps.workflow.PrepareGraphDataRunner
-import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.interfaces.utils.fabric.CrashReporter
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.di.CoreObjectsGraph
 import app.aaps.database.AppRepository
 import app.aaps.database.di.IosAppDatabaseBuilder
-import app.aaps.ios.shell.prefs.IosSp
-import app.aaps.shared.impl.utils.DateUtilImpl
-import app.aaps.ios.shell.config.IosClientConfig
-import app.aaps.shared.impl.logging.LImpl
-import app.aaps.shared.impl.rx.bus.RxBusImpl
-import app.aaps.implementation.notifications.CommonNotificationManager
-import app.aaps.implementation.notifications.IosSystemNotificationPlatform
-import app.aaps.shared.impl.utils.IosDateFormatPlatform
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import app.aaps.implementation.logging.AAPSLoggerIos
 import app.aaps.plugins.calibration.LinearCalibrationPlugin
 import app.aaps.plugins.calibration.NoCalibrationPlugin
 import app.aaps.plugins.sensitivity.SensitivityAAPSPlugin
@@ -44,9 +19,9 @@ import app.aaps.plugins.smoothing.AvgSmoothingPlugin
 import app.aaps.plugins.smoothing.ExponentialSmoothingPlugin
 import app.aaps.plugins.smoothing.NoSmoothingPlugin
 import app.aaps.plugins.smoothing.UnscentedKalmanFilterPlugin
+import app.aaps.shared.clientbindings.ClientGraphBindings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
-import dev.zacsweers.metro.Includes
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
@@ -76,8 +51,12 @@ import dev.zacsweers.metro.SingleIn
  *
  * To find what is still missing, add an accessor for it and read the `[Metro/MissingBinding]` error.
  * `_docs/ios_blockers.md` holds the current list and the procedure.
+ *
+ * [CoreObjectsGraph] is named in `bindingContainers` because it is a plain binding container, the same
+ * way `AppRootGraph` takes it on Android. Without it, four shared classes it builds (the bolus wizard,
+ * the quick wizard and its entry, and the running mode guard) look like missing bindings.
  */
-@DependencyGraph(AppScope::class)
+@DependencyGraph(AppScope::class, bindingContainers = [CoreObjectsGraph::class, ClientGraphBindings::class])
 interface IosProbeGraph {
 
     val noSmoothing: NoSmoothingPlugin
@@ -124,15 +103,13 @@ interface IosProbeGraph {
     @DependencyGraph.Factory
     fun interface Factory {
 
-        /**
-         * [CoreObjectsGraph] is a `@BindingContainer`, so its `@Provides` are only visible to a graph
-         * that includes it - the same way `AppRootGraph` takes it on Android. Without this, four
-         * shared classes it already builds (the bolus wizard, the quick wizard and its entry, and the
-         * running mode guard) look like missing bindings rather than ones Metro cannot see.
-         */
         fun create(
-            @Includes coreObjects: CoreObjectsGraph,
-            @Includes clientBindings: ClientGraphBindings
+            /**
+             * Needed only because this graph exposes [fabricPrivacy], which now reports through it.
+             * The probes pass [NoCrashReporter]: nothing a startup check does belongs in a crash
+             * dashboard.
+             */
+            @Provides crashReporter: CrashReporter
         ): IosProbeGraph
     }
 }

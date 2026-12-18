@@ -1,5 +1,6 @@
 package app.aaps.implementation.androidNotification
 
+import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
@@ -13,16 +14,16 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
+import app.aaps.core.interfaces.notifications.DoNotDisturbRule
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.rawRes
+import app.aaps.implementation.notifications.AlarmVolumeRamp
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlin.math.ln
-import kotlin.math.pow
 
 /**
  * Activity-less, foreground-service-less alarm audio player. Extracted from the old
@@ -30,13 +31,17 @@ import kotlin.math.pow
  * internal-notification alarm share one implementation. See [AlarmSoundPlayer].
  *
  * Thread confinement: [play] and [stop] are thin shims that post their work to the **main looper**;
- * ALL access to [player] / [currentSound] / [currentOwner] / [currentVolumeLevel] and every
+ * ALL access to [player] / [currentSound] / [currentOwner] / [ramp] and every
  * MediaPlayer call + callback runs on that single thread. This makes the player race-free even
  * though [play] may be invoked from any thread (e.g. NotificationManagerImpl's IO dispatcher).
+ *
+ * Do Not Disturb: with the override off the sound is not started while Do Not Disturb is on, see
+ * [DoNotDisturbRule]. With it on the alarm stream is used, and the Do Not Disturb profile decides.
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class AlarmSoundPlayerImpl @Inject constructor(
+@Inject
+class AlarmSoundPlayerImpl(
     private val context: Context,
     private val aapsLogger: AAPSLogger,
     private val preferences: Preferences,
@@ -44,12 +49,15 @@ class AlarmSoundPlayerImpl @Inject constructor(
 ) : AlarmSoundPlayer {
 
     private val handler = Handler(Looper.getMainLooper())
+    private val notificationManager get() = context.getSystemService(NotificationManager::class.java)
 
     // --- main-looper-confined state ---
     private var player: MediaPlayer? = null
     private var currentSound: AlarmSound? = null
     private var currentOwner: String? = null
-    private var currentVolumeLevel = 0
+
+    /** The volume of the sound when "Gradually increase notification volume" is on. */
+    private val ramp = AlarmVolumeRamp()
 
     // Stable reference so a deferred start can be cancelled by doStop() during the channel-sound guard.
     private val startRunnable = Runnable { startMediaPlayer() }
@@ -109,6 +117,10 @@ class AlarmSoundPlayerImpl @Inject constructor(
         val soundRes = currentSound?.rawRes ?: return
 
         val overrideDnd = preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
+        if (DoNotDisturbRule.staysQuiet(overrideDnd, notificationManager.currentInterruptionFilter)) {
+            aapsLogger.debug(LTag.CORE, "AlarmSoundPlayer: Do Not Disturb is on and the override is off, the alarm stays quiet")
+            return
+        }
         val audioAttrs = AudioAttributes.Builder()
             .setUsage(if (overrideDnd) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -130,9 +142,9 @@ class AlarmSoundPlayerImpl @Inject constructor(
             afd.close()
             mp.isLooping = true
             if (preferences.get(BooleanKey.AlertIncreaseVolume)) {
-                currentVolumeLevel = 0
-                mp.setVolume(0f, 0f)
-                handler.postDelayed(volumeRamp, VOLUME_INCREASE_INITIAL_SILENT_TIME_MILLIS)
+                val volume = ramp.start()
+                mp.setVolume(volume, volume)
+                handler.postDelayed(volumeRamp, AlarmVolumeRamp.FIRST_STEP_MS)
             } else {
                 mp.setVolume(1f, 1f)
             }
@@ -180,26 +192,9 @@ class AlarmSoundPlayerImpl @Inject constructor(
 
     private val volumeRamp = object : Runnable {
         override fun run() {
-            currentVolumeLevel++
-            val volumePercentage = 100.0.coerceAtMost(currentVolumeLevel / VOLUME_INCREASE_STEPS.toDouble() * 100)
-            val volume = (1 - (ln(1.0.coerceAtLeast(100.0 - volumePercentage)) / ln(100.0))).toFloat()
+            val volume = ramp.next()
             player?.setVolume(volume, volume)
-            if (currentVolumeLevel < VOLUME_INCREASE_STEPS) {
-                val delay = VOLUME_INCREASE_MIN_DELAY_MILLIS.coerceAtLeast(
-                    VOLUME_INCREASE_BASE_DELAY_MILLIS -
-                        ((currentVolumeLevel - 1).toDouble().pow(VOLUME_INCREASE_DELAY_DECREMENT_EXPONENT) * 1000).toLong()
-                )
-                handler.postDelayed(this, delay)
-            }
+            if (ramp.hasMore()) handler.postDelayed(this, ramp.delayMillis())
         }
-    }
-
-    private companion object {
-
-        const val VOLUME_INCREASE_STEPS = 40
-        const val VOLUME_INCREASE_INITIAL_SILENT_TIME_MILLIS = 3_000L
-        const val VOLUME_INCREASE_BASE_DELAY_MILLIS = 15_000L
-        const val VOLUME_INCREASE_MIN_DELAY_MILLIS = 2_000L
-        const val VOLUME_INCREASE_DELAY_DECREMENT_EXPONENT = 2.0
     }
 }

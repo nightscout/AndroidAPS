@@ -1,7 +1,7 @@
 package app.aaps
 
-import app.aaps.di.GeneratedStringOwners
 import android.app.Application
+import android.app.LocaleManager
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.content.IntentFilter
@@ -10,112 +10,61 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
-import androidx.lifecycle.Lifecycle
+import android.os.LocaleList
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
-import app.aaps.core.data.model.ICfg
-import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.data.ue.ValueWithUnit
-import app.aaps.core.interfaces.alerts.LocalAlertUtils
-import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.configuration.ExternalOptions
-import app.aaps.core.interfaces.constraints.ConstraintsChecker
-import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.di.ApplicationScope
+import app.aaps.core.interfaces.configuration.PLUGIN_SETTLE_WAIT
+import app.aaps.core.interfaces.db.VacuumResult
 import app.aaps.core.interfaces.di.MetroMemberInjector
-import app.aaps.core.interfaces.insulin.InsulinManager
-import app.aaps.core.interfaces.insulin.InsulinType
-import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.maintenance.FileListProvider
 import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.plugin.ActivePlugin
-import app.aaps.core.interfaces.plugin.PluginBase
-import app.aaps.core.interfaces.profile.ProfileFunction
-import app.aaps.core.interfaces.profile.ProfileRepository
-import app.aaps.core.interfaces.profile.ProfileUtil
-import app.aaps.core.interfaces.protection.ExportPasswordDataStore
-import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.rx.events.EventAppInitialized
-import app.aaps.core.interfaces.rx.events.EventShowSnackbar
-import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.interfaces.tempTargets.toJson
-import app.aaps.core.interfaces.ui.UiInteraction
-import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.interfaces.utils.HardLimits
-import app.aaps.core.interfaces.utils.SafeParse
-import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
-import app.aaps.core.interfaces.versionChecker.VersionCheckerUtils
-import app.aaps.core.interfaces.widget.WidgetUpdater
-import app.aaps.core.keys.BooleanComposedKey
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
-import app.aaps.core.keys.IntKey
-import app.aaps.core.keys.LongComposedKey
 import app.aaps.core.keys.LongNonKey
-import app.aaps.core.keys.ProfileComposedBooleanKey
-import app.aaps.core.keys.ProfileComposedStringKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
-import app.aaps.core.keys.UnitDoubleKey
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.objects.crypto.CryptoUtil
-import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
-import app.aaps.core.ui.locale.LocaleHelper
-import app.aaps.database.AppRepository
-import app.aaps.di.metro.MetroGraphs
+import app.aaps.core.utils.gitRemoteShort
 import app.aaps.database.di.DatabaseConfig
 import app.aaps.di.ExternalOptionsOverride
+import app.aaps.di.GeneratedStringOwners
+import app.aaps.di.metro.MetroGraphs
 import app.aaps.di.metro.MetroWorkerFactory
-import app.aaps.implementation.lifecycle.ProcessLifecycleListener
-import app.aaps.implementation.plugin.PluginStore
-import app.aaps.implementation.resources.ResourceHelperImpl
-import app.aaps.implementation.utils.fabric.FabricPrivacyImpl
-import app.aaps.implementation.profile.ProfileSwitchExpiryScheduler
+import app.aaps.implementation.maintenance.migration.InsulinMigration
+import app.aaps.implementation.maintenance.migration.InsulinMigrationPlan
+import app.aaps.implementation.maintenance.migration.LegacyInsulin
+import app.aaps.implementation.maintenance.migration.PreferenceMigrations
+import app.aaps.implementation.maintenance.migration.ProfileDiaHarvest
 import app.aaps.implementation.receivers.BTReceiver
 import app.aaps.implementation.receivers.ChargingStateReceiver
 import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
-import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryScheduler
-import app.aaps.plugins.aps.loop.runningMode.RunningModeReconciler
-import app.aaps.plugins.automation.AutomationRuntime
-import app.aaps.plugins.aps.ApsStringIds
-import app.aaps.plugins.automation.AutomationStringIds
-import app.aaps.plugins.calibration.CalibrationStringIds
-import app.aaps.plugins.configuration.ConfigurationStringIds
-import app.aaps.plugins.constraints.ConstraintsStringIds
-import app.aaps.plugins.constraints.objectives.keys.ObjectivesLongComposedKey
-import app.aaps.plugins.constraints.signatureVerifier.SignatureVerifierPlugin
-import app.aaps.plugins.main.MainStringIds
-import app.aaps.plugins.sensitivity.SensitivityStringIds
-import app.aaps.plugins.sync.SyncStringIds
-import app.aaps.plugins.source.SourceStringIds
-import app.aaps.plugins.smoothing.SmoothingStringIds
-import app.aaps.pump.virtual.VirtualStringIds
-import app.aaps.ui.UiStringIds
-import app.aaps.ui.activityMonitor.ActivityMonitor
+import app.aaps.settingsstore.AndroidStorage
+import app.aaps.settingsstore.IdleWorkerFactory
+import app.aaps.settingsstore.SettingsUnreadableNotification
 import app.aaps.utils.configureLeakCanary
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import com.google.firebase.remoteconfig.remoteConfig
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.reactivex.rxjava3.exceptions.UndeliverableException
@@ -124,6 +73,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -132,45 +86,61 @@ import kotlinx.serialization.json.jsonObject
 import rxdogtag2.RxDogTag
 import java.io.IOException
 import java.util.Locale
-import dev.zacsweers.metro.Inject
 import kotlin.reflect.KMutableProperty
 import kotlin.reflect.full.declaredMemberProperties
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import android.content.res.Configuration as ResourcesConfiguration
+import app.aaps.core.interfaces.R as InterfacesR
+import app.aaps.core.ui.R as CoreUiR
 
 class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, Configuration.Provider {
 
-    override fun injectMembers(target: Any): Boolean = metroGraphs.injectMembers(target)
+    companion object {
+
+    }
+
+    // When the settings cannot be opened, ComposeMainActivity only hands over to SettingsUnreadableActivity and
+    // finishes. Filling its fields would build some 40 objects - plugins, the command queue - for nothing,
+    // and on settings that are not the user's.
+    override fun injectMembers(target: Any): Boolean =
+        if (AndroidStorage.failure != null && target is ComposeMainActivity) true
+        else metroGraphs.injectMembers(target)
 
     override val metroViewModelFactory: MetroViewModelFactory get() = metroGraphs.viewModelFactory
 
     /**
      * `by lazy` so nothing is resolved before `onCreate` runs - the graph reaches Android services, and
      * an Application field initialiser runs before the framework is ready for that.
-     * The last two arguments are the only things an instrumented test does differently; see
-     * `AppRootGraph.Factory`. Production wants the real database and no forced options.
+     * The last three arguments are the only things an instrumented test does differently; see
+     * `AppRootGraph.Factory`. Production wants the real database, no forced options and new emulated pumps.
      */
     private val metroGraphs by lazy {
         MetroGraphs(
             context = this,
             memberInjector = this,
             databaseConfig = DatabaseConfig.PRODUCTION,
-            externalOptionsOverride = ExternalOptionsOverride.NONE
+            externalOptionsOverride = ExternalOptionsOverride.NONE,
+            pumpEmulators = PumpEmulators()
         )
     }
     // WorkManager on-demand initialization. `MetroWorkerFactory` builds every worker in the app; what
     // it does not know returns null and falls back to WorkManager's default reflective factory, which
     // is what builds WorkManager's own internal workers. The default androidx.startup
     // WorkManagerInitializer is removed in AndroidManifest.xml so this config wins.
+    // While the settings cannot be opened, the app's jobs do nothing (see IdleWorkerFactory).
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            .setWorkerFactory(MetroWorkerFactory(metroGraphs))
+            .setWorkerFactory(
+                if (AndroidStorage.failure == null) MetroWorkerFactory(metroGraphs)
+                else IdleWorkerFactory { metroGraphs.workerCreators().keys }
+            )
             .build()
 
     private val pluginStore get() = metroGraphs.pluginStore
     private val aapsLogger get() = metroGraphs.aapsLogger
-    private val activityMonitor get() = metroGraphs.activityMonitor
     private val versionCheckersUtils get() = metroGraphs.versionCheckerUtils
-    private val sp get() = metroGraphs.sp
+    private val sp get() = metroGraphs.keyValueStore
     private val preferences get() = metroGraphs.preferences
     private val config get() = metroGraphs.config
     private val configBuilder get() = metroGraphs.configBuilder
@@ -205,13 +175,35 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     private val widgetUpdater get() = metroGraphs.widgetUpdater
     private val runningModeReconciler get() = metroGraphs.runningModeReconciler
     private val runningModeExpiryScheduler get() = metroGraphs.runningModeExpiryScheduler
-    private val profileSwitchExpiryScheduler get() = metroGraphs.profileSwitchExpiryScheduler
+    private val profileSwitchScheduler get() = metroGraphs.profileSwitchScheduler
     private val automationRuntime get() = metroGraphs.automationRuntime
+    private val snackbarNotificationFallback get() = metroGraphs.snackbarNotificationFallback
+    private val eatReminder get() = metroGraphs.eatReminder
     private val appScope get() = metroGraphs.applicationScope
+    private val uiRestart get() = metroGraphs.uiRestart
 
-    private lateinit var insulinLabel: String
-    private var insulinPeakTime: Long = 0L
-    private var profileNameToDia: Map<String, Double> = emptyMap()
+    /** The rules; the two fields below are what this app's start-up sequence carries between its steps. */
+    private val insulinMigration get() = InsulinMigration(aapsLogger, hardLimits, rh)
+
+    /**
+     * The v3 insulin plugin selection, read before the migrations delete its keys. Null when there was none.
+     */
+    private var legacyInsulin: LegacyInsulin? = null
+
+    /**
+     * The DIA each v3 profile was using, with the raw keys those values came from still in the old store.
+     *
+     * `doMigrations` used to remove those keys as it read them, which put the only copy of the DIA values
+     * in a field, in memory. `dataMigrations` is the only consumer, and it used to run much later, after
+     * `vacuumDatabaseIfDue` (which documents that it can take the process down below the JVM, where no
+     * `catch` reaches) and after the plugins start. A death anywhere in that gap lost the DIA values for
+     * good: the next start finds no keys and stamps the old records with a guess instead. That is wrong IOB
+     * on historical records and it is one-way - the sentinel is consumed and those rows are never revisited.
+     *
+     * It now runs right after `doMigrations`, so the gap is short, but there still is one. So they are
+     * removed only once the value they carry is safely in the insulin list.
+     */
+    private var profileDia: ProfileDiaHarvest = ProfileDiaHarvest(emptyMap(), emptyList())
 
     private var handler = Handler(HandlerThread(this::class.simpleName + "Handler").also { it.start() }.looper)
     private lateinit var refreshWidget: Runnable
@@ -220,62 +212,76 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     override fun onCreate() {
         super.onCreate()
 
+        // The settings first: everything below reads them. Opened here on purpose, not on first use, so a
+        // store that cannot be read is found at once and handled in one place.
+        val storage = AndroidStorage.open(this)
+        storage.failure?.let { failure ->
+            startWithoutSettings(failure, storage.notes)
+            return
+        }
         GeneratedStringOwners.registerAll()
         resourceHelperImpl.start()
+        // As early as possible, so the first screen is already in it
+        applyAppLanguage()
+        appLocales = resources.configuration.locales
         // Applies the analytics opt-out. Must come before configureLeakCanary below, which reports
         // through fabricPrivacy.
         fabricPrivacyImpl.start()
+        // Build identity goes on the crash report here, not in setUserStats() near the end of doInit.
+        // A crash during plugin initialization happens seconds before that runs, so those reports carried
+        // no HEAD and no Committed - exactly the ones where the build has to be known to tell a stale
+        // local build from a live bug. Collection is already gated by the call above, so an opted-out
+        // user still uploads nothing.
+        setBuildIdentityKeys()
 
         // Here should be everything injected
         aapsLogger.debug("onCreate")
+        storage.notes.forEach { aapsLogger.info(LTag.CORE, it) }
+        AndroidStorage.onSaveFailure = { aapsLogger.error(LTag.CORE, "Settings could not be saved, the next change tries again: ${it.message}") }
+        // Left by an earlier start whose settings could not be opened.
+        SettingsUnreadableNotification.cancel(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleListener)
 
-        // Background fallback for EventShowSnackbar: when no activity is STARTED
-        // (app in background / process alive but UI offscreen), promote the
-        // snackbar to a system Notification so the message is not lost.
-        // Visible activities host their own GlobalSnackbarHost that also
-        // subscribes; those win while UI is present.
-        appScope.launch {
-            rxBus.toFlow(EventShowSnackbar::class).collect { event ->
-                val uiVisible = ProcessLifecycleOwner.get().lifecycle.currentState
-                    .isAtLeast(Lifecycle.State.STARTED)
-                if (!uiVisible) {
-                    notificationManager.post(
-                        id = NotificationId.SNACKBAR_FALLBACK,
-                        text = event.message,
-                        // URGENT is reserved for pump/loop alarms that play alarm-stream
-                        // sounds and wake users. Generic snackbar errors — "failed to save
-                        // preference", etc. — route through NORMAL instead.
-                        level = when (event.type) {
-                            EventShowSnackbar.Type.Error   -> NotificationLevel.NORMAL
-                            EventShowSnackbar.Type.Warning -> NotificationLevel.NORMAL
-                            EventShowSnackbar.Type.Success -> NotificationLevel.INFO
-                            EventShowSnackbar.Type.Info    -> NotificationLevel.INFO
-                        },
-                        validMinutes = 30
-                    )
-                }
-            }
-        }
-        // Configure LeakCanary with Firebase reporting
-        // Memory leaks will be uploaded to Firebase Crashlytics via FabricPrivacy.logException
-        configureLeakCanary(
-            isEnabled = !config.isEnabled(ExternalOptions.DISABLE_LEAK_CANARY),
-            fabricPrivacy = fabricPrivacy
-        )
+        // Background fallback for EventShowSnackbar: when no GlobalSnackbarHost is collecting,
+        // promote the snackbar to a system Notification so the message is not lost. Shared code -
+        // the iOS and desktop shells start the same class. Started here, before the migrations
+        // below, so messages sent during startup are covered too.
+        snackbarNotificationFallback.start()
 
         // All initialization in background thread to avoid blocking main thread
         // (ComposeMainActivity shows splash screen until initProgress.done)
         scope.launch {
             try {
+                // Configure LeakCanary with Firebase reporting. Memory leaks are uploaded to Firebase
+                // Crashlytics via FabricPrivacy.logException. Not on the main thread: reading the
+                // DISABLE_LEAK_CANARY marker lists the AAPS directory through SAF, and on slow phones
+                // that held up app start long enough for an ANR (4.0.0-rc1).
+                configureLeakCanary(
+                    isEnabled = { !config.isEnabled(ExternalOptions.DISABLE_LEAK_CANARY) },
+                    fabricPrivacy = fabricPrivacy
+                )
+
                 config.updateInitProgress(getString(R.string.migrating_preferences))
                 doMigrations()
 
-                // ProfileRepository is a @Singleton, so it already loaded during field injection —
-                // before doMigrations() converted the ancient raw SharedPreferences profile keys into
-                // the numbered ones. Re-read now, otherwise that upgrade would be picked up only on
-                // the next start (and the profile-to-JSON conversion with it).
+                // Re-read the profiles now that doMigrations() has converted the ancient raw
+                // SharedPreferences profile keys into the numbered ones. Without this the upgrade
+                // would only be picked up on the next start, and the profile-to-JSON conversion
+                // with it.
+                //
+                // This used to say the repository "already loaded during field injection". There is
+                // no field injection any more - it is a lazy `metroGraphs` accessor, so whether it
+                // was built before this line depends on what else happened to pull it in. Which is
+                // exactly why the call stays: it costs a re-read when nothing was loaded, and it is
+                // the difference between a right and a stale profile when something was.
                 profileRepository.reset()
+
+                // Data migrations (DB I/O). Before the plugins, and that is the point: NSClient syncs as
+                // soon as it starts, and a record from Nightscout that has no insulin gets the running
+                // insulin. Until the records below are stamped that is the v33 sentinel, so they got the 8 h
+                // default instead, for good (#5625). It needs only the database, the old preferences and the
+                // insulin list. Before the VACUUM too, so it defragments what this changed.
+                dataMigrations()
 
                 // Defragment the DB while it is quiescent: plugins, loop, sync and UI all start
                 // later, so the (memory heavy) VACUUM has the DB to itself. Runs at most monthly.
@@ -284,7 +290,13 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 // Register and initialize plugins
                 config.updateInitProgress(getString(R.string.initializing_plugins))
                 pluginStore.plugins = plugins
-                configBuilder.initialize()
+                // Wait for the plugins to actually start, not just to be marked enabled. initialize()
+                // only schedules onStart, and everything below reads plugin state - the reconciler asks
+                // for the active pump on the next line. Bounded for the same reason applyConfiguration
+                // bounds it: a driver whose onStart will not settle must not hold up start up for ever.
+                val started = configBuilder.initialize()
+                if (withTimeoutOrNull(PLUGIN_SETTLE_WAIT) { started.joinAll() } == null)
+                    aapsLogger.warn(LTag.CORE, "Plugins did not finish starting within $PLUGIN_SETTLE_WAIT")
 
                 // Running-mode reconciler + expiry scheduler. Start after plugins are registered:
                 // the reconciler's startup-drift check reads the active pump, which requires
@@ -293,14 +305,14 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 runningModeExpiryScheduler.start()
                 // Fires a profile change at the exact end of a temporary ProfileSwitch (master-only),
                 // removing the up-to-5-min KeepAlive latency. KeepAlive remains the backstop.
-                profileSwitchExpiryScheduler.start()
+                profileSwitchScheduler.start()
 
                 // Standalone automation runtime (no longer a plugin). Loads definitions on all
                 // flavors; the processing loop + location service are master-only (gated internally).
                 automationRuntime.start()
-
-                // Data migrations (DB I/O)
-                dataMigrations()
+                // A reboot or a force stop removes the alarm of a running "time to eat" timer; set it again.
+                // Master only (gated internally).
+                eatReminder.restore()
 
                 config.updateInitProgress(getString(R.string.initializing))
                 doInit()
@@ -309,6 +321,23 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 config.initFailed(e.message ?: "Unknown error")
             }
         }
+    }
+
+    /**
+     * The settings could not be opened ([AndroidStorage] says why), so AAPS does not start: no plugins, so no
+     * loop, and nothing written to the database. The app runs on an empty store that lives in memory only,
+     * which keeps its parts from crashing without writing over the unreadable file. An ongoing notification
+     * says so, and SettingsUnreadableActivity shows the way out.
+     */
+    private fun startWithoutSettings(failure: Exception, notes: List<String>) {
+        GeneratedStringOwners.registerAll()
+        // The user's answer about analytics and crash reports is in the settings that cannot be read, so it
+        // is "no" now - in memory only, like everything else.
+        sp.putBoolean(BooleanKey.MaintenanceEnableFabric.key, false)
+        fabricPrivacyImpl.start()
+        notes.forEach { aapsLogger.info(LTag.CORE, it) }
+        aapsLogger.error(LTag.CORE, "The settings cannot be opened, so AAPS does not start", failure)
+        SettingsUnreadableNotification.show(this, metroGraphs.iconsProvider.getNotificationIcon())
     }
 
     // Perform a full VACUUM at most once a month. VACUUM defragments the DB file and reclaims
@@ -354,13 +383,26 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
             // Commit the marker synchronously BEFORE running: a plain put() uses apply() and may not
             // reach disk before an early native abort (e.g. during the wal_checkpoint VACUUM starts with).
             sp.edit(commit = true) { putBoolean(BooleanNonKey.VacuumInProgress.key, true) }
-            persistenceLayer.vacuumDatabase()
-            // Only advance the timestamp on success, so a transient failure (e.g. DB busy because a
-            // persisted worker is running) is retried on a future launch instead of suppressed for a month.
+            val result = persistenceLayer.vacuumDatabase()
+            // Advance the timestamp on every result here, and only here: a thrown failure (e.g. DB busy
+            // because a persisted worker is running) is retried on a future launch instead of suppressed
+            // for a month. OUT_OF_MEMORY is not one of those: the next launch would fail the same way, so
+            // it waits a month too.
             preferences.put(LongNonKey.LastVacuumRun, dateUtil.now())
-            aapsLogger.debug(LTag.CORE, "Startup VACUUM done")
-            // Fleet overview of DB size / cleanup backlog / change-row volume across users.
-            fabricPrivacy.logCustom("db_vacuum_ok", mapOf("db_mb" to dbMb, "deletable" to info.deletableRows, "changes" to info.changeRows))
+            when (result) {
+                VacuumResult.DONE, VacuumResult.DONE_AFTER_TRIM -> {
+                    aapsLogger.debug(LTag.CORE, "Startup VACUUM done: $result")
+                    // Fleet overview of DB size / cleanup backlog / change-row volume across users.
+                    fabricPrivacy.logCustom("db_vacuum_ok", mapOf("db_mb" to dbMb, "deletable" to info.deletableRows, "changes" to info.changeRows))
+                    // How many databases only fit after the old APS results and device statuses were deleted.
+                    if (result == VacuumResult.DONE_AFTER_TRIM) fabricPrivacy.logCustom("db_vacuum_trimmed", mapOf("db_mb" to dbMb))
+                }
+
+                VacuumResult.OUT_OF_MEMORY                      -> {
+                    aapsLogger.error(LTag.CORE, "Startup VACUUM ran out of memory, even after trimming. Next try in 30 days.")
+                    fabricPrivacy.logCustom("db_vacuum_out_of_memory", mapOf("db_mb" to dbMb))
+                }
+            }
         } catch (e: Throwable) {
             // Throwable, not just Exception: a JVM OutOfMemoryError here must not abort app init.
             aapsLogger.error(LTag.CORE, "Startup VACUUM failed", e)
@@ -371,11 +413,67 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         }
     }
 
+    /**
+     * Gives Android the language picked in AAPS as this app's language (Android 13 and newer). Android then shows
+     * the whole app in it - every screen, the notifications, the widget - and keeps the default locale on it, so
+     * numbers and dates are formatted in it too.
+     *
+     * AAPS used to move the default locale itself. Android sets the default locale back from the app's resources
+     * on many configuration updates, often without calling [onConfigurationChanged], so a Czech AAPS on an English
+     * phone showed "4.5" instead of "4,5" after its alarm screen had been shown.
+     *
+     * Android 12 has no app languages: there AAPS follows the phone's language, and the setting is hidden. Simple
+     * mode follows the phone too. Nothing is sent when Android has this language already.
+     */
+    private fun applyAppLanguage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val tag = appLanguageTag(preferences.get(StringKey.GeneralLanguage), preferences.get(BooleanKey.GeneralSimpleMode))
+        val wanted = tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
+        val localeManager = getSystemService(LocaleManager::class.java)
+        if (localeManager.applicationLocales == wanted) return
+        aapsLogger.debug(LTag.CORE, "App language: ${tag ?: "the phone's"}")
+        localeManager.applicationLocales = wanted
+    }
+
+    /** A change of the AAPS language or of Simple mode goes to Android. What follows is in [onConfigurationChanged]. */
+    private fun followLanguage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        appScope.launch {
+            merge(preferences.observe(StringKey.GeneralLanguage), preferences.observe(BooleanKey.GeneralSimpleMode))
+                .map { appLanguageTag(preferences.get(StringKey.GeneralLanguage), preferences.get(BooleanKey.GeneralSimpleMode)) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { applyAppLanguage() }
+        }
+    }
+
+    /** The app's language as Android applies it, to notice a change. Null until the app has started. */
+    private var appLocales: LocaleList? = null
+
+    /**
+     * The app's language changed: the one picked in AAPS ([applyAppLanguage]), or the phone's while AAPS follows it.
+     * Android recreates the screens itself, but text built before - in the overview cache and in the view models -
+     * is in the old language. So the screens are rebuilt through `UiRestart`, as iOS and the desktop do, and the home
+     * screen widget draws again; it would otherwise wait up to a minute.
+     *
+     * Here and not where the language is picked: Android delivers the new language a moment later, and text read
+     * before that would still come out in the old one.
+     */
+    override fun onConfigurationChanged(newConfig: ResourcesConfiguration) {
+        super.onConfigurationChanged(newConfig)
+        val previous = appLocales ?: return
+        if (newConfig.locales == previous) return
+        appLocales = newConfig.locales
+        aapsLogger.debug(LTag.CORE, "App language changed to ${newConfig.locales.toLanguageTags()}")
+        uiRestart.request()
+        widgetUpdater.update("LanguageChanged")
+    }
+
     private suspend fun doInit() {
         aapsLogger.debug("doInit")
         RxDogTag.install()
         setRxErrorHandler()
-        LocaleHelper.update(this@MainApp)
+        followLanguage()
 
         var gitRemote: String? = config.REMOTE
         var commitHash: String? = BuildConfig.HEAD
@@ -383,7 +481,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
             gitRemote = null
             commitHash = null
         }
-        registerActivityLifecycleCallbacks(activityMonitor)
         aapsLogger.debug("Version: " + config.VERSION_NAME)
         aapsLogger.debug("BuildVersion: " + config.BUILD_VERSION)
         aapsLogger.debug("Remote: " + config.REMOTE)
@@ -408,7 +505,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                             therapyEvent = TE(
                                 timestamp = dateUtil.now(),
                                 type = TE.Type.NOTE,
-                                note = rh.gs(app.aaps.core.ui.R.string.androidaps_start) + " - " + Build.MANUFACTURER + " " + Build.MODEL,
+                                note = rh.gs(InterfacesR.string.values_with_dash, rh.gs(CoreUiR.string.androidaps_start), "${Build.MANUFACTURER} ${Build.MODEL}"),
                                 glucoseUnit = GlucoseUnit.MGDL
                             ),
                             action = Action.START_AAPS,
@@ -436,21 +533,33 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         aapsLogger.debug("doInit end")
     }
 
+    /** The build this is, in short form - "github:owner/repo". Shared with iOS, which sends the same key. */
+    private val remoteShort: String
+        get() = gitRemoteShort(config.REMOTE)
+
+    /**
+     * Which build is running. All of it is known from BuildConfig before anything starts, so it is set as
+     * early as collection is allowed - see the call in [onCreate].
+     */
+    private fun setBuildIdentityKeys() {
+        FirebaseCrashlytics.getInstance().apply {
+            setCustomKey("HEAD", BuildConfig.HEAD)
+            setCustomKey("Version", config.VERSION_NAME)
+            setCustomKey("BuildType", config.BUILD_TYPE)
+            setCustomKey("BuildFlavor", config.FLAVOR)
+            setCustomKey("Remote", remoteShort)
+            setCustomKey("Committed", config.COMMITTED)
+        }
+    }
+
     private suspend fun setUserStats() {
         if (!fabricPrivacy.fabricEnabled()) return
         val closedLoopEnabled = if (constraintChecker.isClosedLoopAllowed().value()) "CLOSED_LOOP_ENABLED" else "CLOSED_LOOP_DISABLED"
-        val remote = config.REMOTE.lowercase(Locale.getDefault())
-            .replace("https://", "")
-            .replace("http://", "")
-            .replace(".git", "")
-            .replace(".com/", ":")
-            .replace(".org/", ":")
-            .replace(".net/", ":")
         fabricPrivacy.setUserProperty("Mode", config.APPLICATION_ID + "-" + closedLoopEnabled)
         fabricPrivacy.setUserProperty("Language", preferences.getIfExists(StringKey.GeneralLanguage) ?: Locale.getDefault().language)
         fabricPrivacy.setUserProperty("Version", config.VERSION_NAME)
         fabricPrivacy.setUserProperty("HEAD", BuildConfig.BUILDVERSION)
-        fabricPrivacy.setUserProperty("Remote", remote)
+        fabricPrivacy.setUserProperty("Remote", remoteShort)
         val hashes: List<String> = signatureVerifierPlugin.shortHashes()
         if (hashes.isNotEmpty()) fabricPrivacy.setUserProperty("Hash", hashes[0])
         activePlugin.activePumpInternal.let { fabricPrivacy.setUserProperty("Pump", it::class.java.simpleName) }
@@ -458,12 +567,8 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
             activePlugin.activeAPS?.let { fabricPrivacy.setUserProperty("Aps", it::class.java.simpleName) }
         activePlugin.activeBgSource.let { fabricPrivacy.setUserProperty("BgSource", it::class.java.simpleName) }
         activePlugin.activeSensitivity.let { fabricPrivacy.setUserProperty("Sensitivity", it::class.java.simpleName) }
-        FirebaseCrashlytics.getInstance().setCustomKey("HEAD", BuildConfig.HEAD)
-        FirebaseCrashlytics.getInstance().setCustomKey("Version", config.VERSION_NAME)
-        FirebaseCrashlytics.getInstance().setCustomKey("BuildType", config.BUILD_TYPE)
-        FirebaseCrashlytics.getInstance().setCustomKey("BuildFlavor", config.FLAVOR)
-        FirebaseCrashlytics.getInstance().setCustomKey("Remote", remote)
-        FirebaseCrashlytics.getInstance().setCustomKey("Committed", config.COMMITTED)
+        // HEAD/Version/BuildType/BuildFlavor/Remote/Committed are set in setBuildIdentityKeys() during
+        // onCreate. These two are not known that early.
         if (hashes.isNotEmpty()) FirebaseCrashlytics.getInstance().setCustomKey("Hash", hashes[0])
         FirebaseCrashlytics.getInstance().setCustomKey("Email", preferences.get(StringKey.MaintenanceIdentification))
     }
@@ -471,7 +576,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     private suspend fun passwordResetCheck() {
         val fh = fileListProvider.ensureExtraDirExists()?.findFile("PasswordReset")
         if (fh?.exists() == true) {
-            config.updateInitProgress(getString(app.aaps.core.ui.R.string.waiting_for_pump))
+            config.updateInitProgress(getString(CoreUiR.string.waiting_for_pump))
             val serialNumber = withTimeoutOrNull(30_000.milliseconds) {
                 while (activePlugin.activePump.serialNumber().isEmpty()) {
                     delay(100.milliseconds)
@@ -526,6 +631,21 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 actions = listOf(NotificationAction(TextRef.AndroidRes(R.string.select)) {}),
                 validityCheck = { preferences.getIfExists(StringKey.AapsDirectoryUri).isNullOrEmpty() }
             )
+        // AAPS directory selected, but the permission behind it is gone.
+        //
+        // The check above only ever looked at whether the URI string is there, so this case was
+        // completely silent: the directory is still "selected", the folder and the old exports are
+        // still on the phone, and the Local export button simply goes grey. Android drops a persisted
+        // SAF grant on reinstall and on "clear storage", so it happens to people who did nothing
+        // wrong. Found on a real phone where the last local backup was four months old and nobody
+        // knew - and a user with no cloud set up has, at that point, no backup at all.
+        else if (!fileListProvider.isDirectoryAccessGranted())
+            notificationManager.post(
+                id = NotificationId.AAPS_DIR_ACCESS_LOST,
+                TextRef.AndroidRes(app.aaps.core.ui.R.string.aaps_directory_access_lost),
+                actions = listOf(NotificationAction(TextRef.AndroidRes(R.string.select)) {}),
+                validityCheck = { !fileListProvider.isDirectoryAccessGranted() }
+            )
     }
 
     private fun setRxErrorHandler() {
@@ -557,312 +677,82 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     }
 
     private suspend fun doMigrations() {
-        // set values for different builds
-        // 3.3
-        if (preferences.get(UnitDoubleKey.OverviewLowMark) == 0.0) preferences.remove(UnitDoubleKey.OverviewLowMark)
-        if (preferences.get(UnitDoubleKey.OverviewHighMark) == 0.0) preferences.remove(UnitDoubleKey.OverviewHighMark)
-        // These three migrate bidirectionally-synced keys. Skip on a client: it adopts the value from
-        // the master via sync, and a local put here would now trigger a client→master round-trip (modal)
-        // at startup. The master migrates and publishes; the client follows.
+        // Which insulin curve the old records were delivered with, for the database migration in
+        // dataMigrations(). Read BEFORE the migrations, because the migration that deletes these dead
+        // ConfigBuilder rows is one of them now. InsulinMigrationTest pins that order.
+        legacyInsulin = insulinMigration.readLegacyInsulin(sp)
+
+        // The preference migrations, in order, against this device's store.
+        //
+        // They live in :implementation and take the store to work on, because the settings IMPORT runs
+        // exactly the same functions over the imported file. An old backup's names never reach this
+        // store any more - PreferenceImportApplier drops what it cannot resolve - so a start-up only
+        // pass can no longer see them, and the user loses their profiles, plugin selection, objectives
+        // and loop mode. See PreferenceMigrations for what is in the list and what is deliberately not.
+        PreferenceMigrations(aapsLogger, config, persistenceLayer, dateUtil, profileUtil).migrate(sp)
+        // Those writes go below Preferences, so the cached flows have not seen them.
+        preferences.reloadFromStore()
+
+        // Seeds simple mode for an install that predates the key.
+        //
+        // NOT a migration and deliberately not in the list above: it invents a value rather than moving
+        // one, and `simple_mode` feeds PreferencesImpl.calculatedDefaultValue, so a wrong guess changes
+        // the effective value of a whole family of settings. Skipped on a client, which adopts the
+        // value from the master via sync - a local put here would trigger a client→master round-trip
+        // (modal) at startup. The master seeds and publishes; the client follows.
         if (!config.AAPSCLIENT && preferences.getIfExists(BooleanKey.GeneralSimpleMode) == null)
             preferences.put(BooleanKey.GeneralSimpleMode, !preferences.get(BooleanNonKey.GeneralSetupWizardProcessed))
-        // Migrate from OpenAPSSMBDynamicISFPlugin
-        if (sp.getBoolean("ConfigBuilder_APS_OpenAPSSMBDynamicISFPlugin_Enabled", false)) {
-            sp.remove("ConfigBuilder_APS_OpenAPSSMBDynamicISFPlugin_Enabled")
-            sp.remove("ConfigBuilder_APS_OpenAPSSMBDynamicISFPlugin_Visible")
-            sp.putBoolean("ConfigBuilder_APS_OpenAPSSMB_Enabled", true)
-            if (!config.AAPSCLIENT) preferences.put(BooleanKey.ApsUseDynamicSensitivity, true)
-        }
-        // convert Double to Int
-        try {
-            val dynIsf = sp.getDouble("DynISFAdjust", 0.0)
-            if (!config.AAPSCLIENT && dynIsf != 0.0 && dynIsf.toInt() != preferences.get(IntKey.ApsDynIsfAdjustmentFactor))
-                preferences.put(IntKey.ApsDynIsfAdjustmentFactor, dynIsf.toInt())
-        } catch (_: Exception) { /* ignore */
-        }
-        // Clear SmsOtpPassword if wrongly replaced
-        if (preferences.get(StringKey.SmsOtpPassword).length > 10) preferences.put(StringKey.SmsOtpPassword, "")
 
-        val keys: Map<String, *> = sp.getAll()
-        // Migrate ActivityMonitor
-        for ((key, value) in keys) {
-            if (key.startsWith("Monitor") && key.endsWith("total")) {
-                val activity = key.split("_")[1]
-                if (value is String)
-                    preferences.put(LongComposedKey.ActivityMonitorTotal, activity, value = SafeParse.stringToLong(value))
-                else
-                    preferences.put(LongComposedKey.ActivityMonitorTotal, activity, value = value as Long)
-                sp.remove(key)
-            }
-            if (key.startsWith("Monitor") && key.endsWith("resumed")) {
-                val activity = key.split("_")[1]
-                if (value is String)
-                    preferences.put(LongComposedKey.ActivityMonitorResumed, activity, value = SafeParse.stringToLong(value))
-                else
-                    preferences.put(LongComposedKey.ActivityMonitorResumed, activity, value = value as Long)
-                sp.remove(key)
-            }
-            if (key.startsWith("Monitor") && key.endsWith("start")) {
-                val activity = key.split("_")[1]
-                if (value is String)
-                    preferences.put(LongComposedKey.ActivityMonitorStart, activity, value = SafeParse.stringToLong(value))
-                else
-                    preferences.put(LongComposedKey.ActivityMonitorStart, activity, value = value as Long)
-                sp.remove(key)
-            }
-        }
-        // Migrate Objectives
-        for ((key, value) in keys) {
-            if (key.startsWith("Objectives_") && key.endsWith("_started")) {
-                val objective = key.split("_")[1]
-                if (value is String)
-                    preferences.put(ObjectivesLongComposedKey.Started, objective, value = SafeParse.stringToLong(value))
-                else
-                    preferences.put(ObjectivesLongComposedKey.Started, objective, value = value as Long)
-                sp.remove(key)
-            }
-            if (key.startsWith("Objectives_") && key.endsWith("_accomplished")) {
-                val objective = key.split("_")[1]
-                if (value is String)
-                    preferences.put(ObjectivesLongComposedKey.Accomplished, objective, value = SafeParse.stringToLong(value))
-                else
-                    preferences.put(ObjectivesLongComposedKey.Accomplished, objective, value = value as Long)
-                sp.remove(key)
-            }
-        }
-        // Migrate ConfigBuilder
-        for ((key, value) in keys) {
-            if (key.startsWith("ConfigBuilder_") && key.endsWith("_Enabled")) {
-                val plugin = key.split("_")[1] + "_" + key.split("_")[2]
-                preferences.put(BooleanComposedKey.ConfigBuilderEnabled, plugin, value = value as Boolean)
-                sp.remove(key)
-            }
-            if (key.startsWith("ConfigBuilder_") && key.endsWith("_Visible")) {
-                // Legacy fragment-visibility pref — no longer tracked; drop during migration.
-                sp.remove(key)
-            }
-        }
-        // Migrate Profile
-        val indexToName = mutableMapOf<Int, String>()
-        val indexToDia = mutableMapOf<Int, Double>()
-        for ((key, value) in keys) {
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_mgdl")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedBooleanKey.LocalProfileNumberedMgdl, SafeParse.stringToInt(number), value = value as Boolean)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_isf")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedIsf, SafeParse.stringToInt(number), value = value as String)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_ic")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedIc, SafeParse.stringToInt(number), value = value as String)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_ic")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedIc, SafeParse.stringToInt(number), value = value as String)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_basal")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedBasal, SafeParse.stringToInt(number), value = value as String)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_targetlow")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedTargetLow, SafeParse.stringToInt(number), value = value as String)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_targethigh")) {
-                val number = key.split("_")[1]
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedTargetHigh, SafeParse.stringToInt(number), value = value as String)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_name")) {
-                val number = key.split("_")[1]
-                indexToName[SafeParse.stringToInt(number)] = value as String
-                preferences.put(ProfileComposedStringKey.LocalProfileNumberedName, SafeParse.stringToInt(number), value = value)
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_name_")) {
-                val number = key.split("_")[2]
-                indexToName[SafeParse.stringToInt(number)] = value as String
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_") && key.endsWith("_dia")) {
-                val number = SafeParse.stringToInt(key.split("_")[1])
-                indexToDia[number] = SafeParse.stringToDouble(value.toString())
-                sp.remove(key)
-            }
-            if (key.startsWith(Constants.LOCAL_PROFILE + "_dia_")) {
-                val number = SafeParse.stringToInt(key.split("_")[2])
-                indexToDia[number] = SafeParse.stringToDouble(value.toString())
-                sp.remove(key)
-            }
-        }
-        profileNameToDia = indexToDia.mapNotNull { (index, dia) ->
-            indexToName[index]?.let { name -> name to dia }
-        }.toMap()
+        // Harvest the DIA each old profile was using, for the database migration in dataMigrations().
+        //
+        // NOT a key migration and deliberately not in PreferenceMigrations: it fills a field this class
+        // reads much later. The migration writes the new `_name` key but leaves the raw one, exactly so
+        // this can still pair a profile with its DIA - see profileDia, whose keys are dropped in
+        // dataMigrations(), once the values they carry are safely in the insulin list.
+        profileDia = insulinMigration.harvestProfileDia(sp)
 
-        // Migrate Tidepool from username/password to OAuth2
-        if (sp.contains("tidepool_username") || sp.contains("tidepool_password")) {
-            sp.remove("tidepool_username")
-            sp.remove("tidepool_password")
-            sp.remove("tidepool_test_login")
-            // Clear OAuth2 state to force re-authentication
-            sp.remove("tidepool_auth_state")
-            sp.remove("tidepool_service_configuration")
-            sp.remove("tidepool_subscription_id")
-        }
-
-        // Migrate loop mode
-        if (config.APS && sp.contains("aps_mode")) {
-            val mode = when (sp.getString("aps_mode", "CLOSED")) {
-                "OPEN"   -> RM.Mode.OPEN_LOOP
-                "CLOSED" -> RM.Mode.CLOSED_LOOP
-                "LGS"    -> RM.Mode.CLOSED_LOOP_LGS
-                else     -> RM.Mode.CLOSED_LOOP
-            }
-            persistenceLayer.insertOrUpdateRunningMode(
-                runningMode = RM(
-                    timestamp = dateUtil.now(),
-                    mode = mode,
-                    autoForced = false,
-                    duration = 0
-                ),
-                action = Action.CLOSED_LOOP_MODE,
-                source = Sources.Aaps,
-                listValues = listOf(ValueWithUnit.SimpleString("Migration"))
-            )
-            sp.remove("aps_mode")
-        }
-
-        // Migrate temp target presets from old preference keys to JSON array
-        migrateTempTargetPresets()
-
-        // Get Insulin plugin information for database migration
-        insulinLabel = rh.gs(
-            when {
-                sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefRapidActingPlugin", false)      -> InsulinType.OREF_RAPID_ACTING.label
-                sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefUltraRapidActingPlugin", false) -> InsulinType.OREF_ULTRA_RAPID_ACTING.label
-                sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefFreePeakPlugin", false)         -> InsulinType.OREF_FREE_PEAK.label
-                sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinLyumjevPlugin", false)              -> InsulinType.OREF_LYUMJEV.label
-                else                                                                                    -> InsulinType.OREF_RAPID_ACTING.label
-            }
-        )
-        insulinPeakTime = when {
-            sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefRapidActingPlugin", false)      -> InsulinType.OREF_RAPID_ACTING.insulinPeakTime
-            sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefUltraRapidActingPlugin", false) -> InsulinType.OREF_ULTRA_RAPID_ACTING.insulinPeakTime
-            sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefFreePeakPlugin", false)         -> (sp.getInt("insulin_oref_peak", 75) * 60 * 1000).toLong()
-            sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinLyumjevPlugin", false)              -> InsulinType.OREF_LYUMJEV.insulinPeakTime
-            else                                                                                    -> InsulinType.OREF_RAPID_ACTING.insulinPeakTime
-        }
-        // Migrate Insulin Plugins
-        if (sp.getBoolean("ConfigBuilder_INSULIN_InsulinOrefRapidActingPlugin_Enabled", false) || sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefRapidActingPlugin", false) ||
-            sp.getBoolean("ConfigBuilder_INSULIN_InsulinOrefUltraRapidActingPlugin_Enabled", false) || sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefUltraRapidActingPlugin", false) ||
-            sp.getBoolean("ConfigBuilder_INSULIN_InsulinOrefFreePeakPlugin_Enabled", false) || sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinOrefFreePeakPlugin", false) ||
-            sp.getBoolean("ConfigBuilder_INSULIN_InsulinLyumjevPlugin_Enabled", false) || sp.getBoolean("ConfigBuilder_Enabled_INSULIN_InsulinLyumjevPlugin", false)
-        ) {
-            sp.remove("ConfigBuilder_INSULIN_InsulinOrefRapidActingPlugin_Enabled")
-            sp.remove("ConfigBuilder_INSULIN_InsulinOrefRapidActingPlugin_Visible")
-            sp.remove("ConfigBuilder_Enabled_INSULIN_InsulinOrefRapidActingPlugin")
-            sp.remove("ConfigBuilder_INSULIN_InsulinOrefUltraRapidActingPlugin_Enabled")
-            sp.remove("ConfigBuilder_INSULIN_InsulinOrefUltraRapidActingPlugin_Visible")
-            sp.remove("ConfigBuilder_Enabled_INSULIN_InsulinOrefUltraRapidActingPlugin")
-            sp.remove("ConfigBuilder_INSULIN_InsulinOrefFreePeakPlugin_Enabled")
-            sp.remove("ConfigBuilder_INSULIN_InsulinOrefFreePeakPlugin_Visible")
-            sp.remove("ConfigBuilder_Enabled_INSULIN_InsulinOrefFreePeakPlugin")
-            sp.remove("ConfigBuilder_INSULIN_InsulinLyumjevPlugin_Enabled")
-            sp.remove("ConfigBuilder_INSULIN_InsulinLyumjevPlugin_Visible")
-            sp.remove("ConfigBuilder_Enabled_INSULIN_InsulinLyumjevPlugin")
-            sp.remove("insulin_oref_peak")
-        }
+        // Rebuilding them from the old keys is a migration and has already run above. This only fills
+        // in the three factory presets for an install that has none.
+        seedTempTargetPresets()
     }
 
     /**
-     * Migrates temp target presets from old individual preference keys to unified JSON storage.
-     * Creates 3 default presets (Eating Soon, Activity, Hypo) for new installations.
-     * For existing installations, migrates values from old keys.
-     * Old keys are kept for backward compatibility during migration period.
+     * Creates the three factory temp target presets for an install that has none.
+     *
+     * New-install bootstrap only. Rebuilding the presets from an older AAPS's keys is a migration and
+     * lives in `PreferenceMigrations`; this half cannot, because it INVENTS values, and over an
+     * imported file it would write factory presets on top of the ones the user actually has.
+     *
+     * Skipped on a client, which adopts the presets from the master over the sync channel - a local
+     * put here would trigger a client-to-master round trip at startup.
      */
-    private fun migrateTempTargetPresets() {
-        // Clean up zero-value old preferences (3.3 migration)
-        if (sp.getInt("eatingsoon_duration", 45) == 0) sp.remove("eatingsoon_duration")
-        if (sp.getDouble("eatingsoon_target", 90.0) == 0.0) sp.remove("eatingsoon_target")
-        if (sp.getInt("activity_duration", 90) == 0) sp.remove("activity_duration")
-        if (sp.getDouble("activity_target", 140.0) == 0.0) sp.remove("activity_target")
-        if (sp.getInt("hypo_duration", 60) == 0) sp.remove("hypo_duration")
-        if (sp.getDouble("hypo_target", 160.0) == 0.0) sp.remove("hypo_target")
-
-        // Seeds the bidirectionally-synced TempTargetPresets. Skip on a client: it adopts the presets
-        // from the master via sync, and a local put here would trigger a client→master round-trip
-        // (modal) at startup. The master seeds and publishes; the client follows.
+    private fun seedTempTargetPresets() {
         if (config.AAPSCLIENT) return
-
-        // Check if migration already completed
         val existing = preferences.get(StringNonKey.TempTargetPresets)
-        if (existing != "[]" && existing.isNotEmpty()) {
-            return // Already migrated
-        }
+        if (existing != "[]" && existing.isNotEmpty()) return
+        // Only when there is nothing to migrate from. PreferenceMigrations has already run and would
+        // have written the document if the old keys were there.
+        if (sp.contains("eatingsoon_target")) return
 
-        // Check if old preferences exist (existing installation vs new installation)
-        val hasOldPreferences = sp.contains("eatingsoon_target")
-
-        // Create 3 default presets - values always stored in mg/dL
         val presets = listOf(
             TTPreset(
-                id = "eatingsoon",
-                reason = TT.Reason.EATING_SOON,
-                targetValue = if (hasOldPreferences) {
-                    profileUtil.convertToMgdlDetect(sp.getDouble("eatingsoon_target", 90.0))
-                } else {
-                    Constants.DEFAULT_TT_EATING_SOON_TARGET
-                },
-                duration = if (hasOldPreferences) {
-                    sp.getInt("eatingsoon_duration", 45) * 60L * 1000L
-                } else {
-                    Constants.DEFAULT_TT_EATING_SOON_DURATION * 60L * 1000L
-                },
-                isDeletable = false
+                id = "eatingsoon", reason = TT.Reason.EATING_SOON,
+                targetValue = Constants.DEFAULT_TT_EATING_SOON_TARGET,
+                duration = Constants.DEFAULT_TT_EATING_SOON_DURATION * 60L * 1000L, isDeletable = false
             ),
             TTPreset(
-                id = "activity",
-                reason = TT.Reason.ACTIVITY,
-                targetValue = if (hasOldPreferences) {
-                    profileUtil.convertToMgdlDetect(sp.getDouble("activity_target", 140.0))
-                } else {
-                    Constants.DEFAULT_TT_ACTIVITY_TARGET
-                },
-                duration = if (hasOldPreferences) {
-                    sp.getInt("activity_duration", 90) * 60L * 1000L
-                } else {
-                    Constants.DEFAULT_TT_ACTIVITY_DURATION * 60L * 1000L
-                },
-                isDeletable = false
+                id = "activity", reason = TT.Reason.ACTIVITY,
+                targetValue = Constants.DEFAULT_TT_ACTIVITY_TARGET,
+                duration = Constants.DEFAULT_TT_ACTIVITY_DURATION * 60L * 1000L, isDeletable = false
             ),
             TTPreset(
-                id = "hypo",
-                reason = TT.Reason.HYPOGLYCEMIA,
-                targetValue = if (hasOldPreferences) {
-                    profileUtil.convertToMgdlDetect(sp.getDouble("hypo_target", 160.0))
-                } else {
-                    Constants.DEFAULT_TT_HYPO_TARGET
-                },
-                duration = if (hasOldPreferences) {
-                    sp.getInt("hypo_duration", 60) * 60L * 1000L
-                } else {
-                    Constants.DEFAULT_TT_HYPO_DURATION * 60L * 1000L
-                },
-                isDeletable = false
+                id = "hypo", reason = TT.Reason.HYPOGLYCEMIA,
+                targetValue = Constants.DEFAULT_TT_HYPO_TARGET,
+                duration = Constants.DEFAULT_TT_HYPO_DURATION * 60L * 1000L, isDeletable = false
             )
         )
-
-        // Save to new JSON format
         preferences.put(StringNonKey.TempTargetPresets, presets.toJson())
-
-        aapsLogger.debug(LTag.CORE, "Migrated temp target presets to JSON storage")
+        aapsLogger.debug(LTag.CORE, "Seeded default temp target presets")
     }
 
     private suspend fun dataMigrations() {
@@ -872,27 +762,50 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // is computed from the clamped math floors in ICfg.iobCalcForTreatment — which under-counts IOB.
         // Stamping them makes the insulin curve a property of the record, as v33 intends.
         //
-        // The value must be the insulin those records were actually delivered with. Legacy preferences
-        // (below) reconstruct it; failing that the running profile owns the authoritative iCfg. Only when
-        // there is neither is a substitute used — declared to the user rather than guessed silently, and
-        // never taken from the insulin list, whose first entry is a positional accident, not "the current
-        // insulin". Note this is one-way: once stamped the sentinel is consumed and these records are not
-        // revisited, which is why the notification says so.
-        val runningICfg = if (profileNameToDia.isEmpty())
-            profileFunction.getRunningOrRequestedICfg() ?: substituteICfgForMigration()
-        else {
-            val dia = (profileFunction.getProfile() as ProfileSealed.EPS?)?.profileName?.let { profileName ->
-                profileNameToDia[profileName]
-            }
-            val insulinEndTime = ((dia ?: hardLimits.diaRange().endInclusive) * 3600 * 1000).toLong()
-            ICfg("", insulinEndTime, insulinPeakTime, 1.0).also {
-                it.insulinNickname = insulinLabel
-                it.insulinLabel = "$insulinLabel ${localInsulinManager.buildSuffix(it.peak, it.dia, it.concentration)}"
-            }
-        }
+        // The value must be the insulin those records were actually delivered with, and InsulinMigration
+        // owns that decision - see its KDoc for the order it asks in and why. The record's own insulin wins:
+        // migration32to33 carries the v3 columns across, so for a profile switch the row already knows. The
+        // legacy preferences answer the rows that have nothing, boluses above all - v3 never stamped one.
+        //
+        // The record, not profileFunction.getProfile(): this runs before app init completes, and no profile
+        // is handed out until then. getRunningOrRequestedICfg() rejects an unusable iCfg, so a running row
+        // that still carries the sentinel falls through instead of writing the sentinel back over itself.
+        //
+        // First the rows that kept their own DIA but lost the peak: what a 3.x AAPSClient stored for every
+        // profile switch it got from Nightscout. Each keeps its DIA and gets the peak of the v3 insulin
+        // selection. Before the plan, so that the running record is a whole insulin again and answers it -
+        // on a client it is the only answer, because a client has no local profile to harvest (#5625).
+        val missingPeak = insulinMigration.insulinForMissingPeak(legacyInsulin)
+        val filledPs = repository.fillMissingProfileSwitchInsulinPeak(missingPeak.nickname, missingPeak.peakTime)
+        val filledEps = repository.fillMissingEffectiveProfileSwitchInsulinPeak(missingPeak.nickname, missingPeak.peakTime)
 
-        if (!localInsulinManager.insulinAlreadyExists(runningICfg))
-            localInsulinManager.addNewInsulin(runningICfg, keepName = true)
+        val plan = insulinMigration.plan(
+            recordICfg = profileFunction.getRunningOrRequestedICfg(),
+            legacy = legacyInsulin,
+            harvest = profileDia,
+            activeProfileName = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())?.originalProfileName
+        )
+        // Puts it in the catalogue and gives back the stored copy, whose label the records are stamped with.
+        // On a v3 install this REPLACES the default the first load invented, so the user does not come out
+        // of the upgrade with an insulin they never had sitting in front of their own.
+        //
+        // NO_LEGACY_DATA is the exception, and a fresh install is why: nothing from v3, no profile yet and
+        // no records to stamp all look the same from here. So that plan is used for the stamping below -
+        // which then changes nothing - and the catalogue is left alone, because the default already in it
+        // is just as good and a second invented insulin beside the first is not.
+        //
+        // A client is the other exception. Its list is the master's: InsulinConfiguration syncs both ways, so
+        // seeding it here sent the client's own result to the master's list. The client takes the list from
+        // the master, and only its records are stamped.
+        val runningICfg =
+            if (plan.source == InsulinMigrationPlan.Source.NO_LEGACY_DATA || config.AAPSCLIENT) plan.iCfg
+            else localInsulinManager.seedFromMigration(plan.iCfg)
+
+        // The DIA these keys carry is now in the insulin list, so the old copies can go. This is the
+        // first point where losing them costs nothing - see profileDia for why they were not dropped
+        // when they were read.
+        profileDia.keysToRemove.forEach { sp.remove(it) }
+        profileDia = ProfileDiaHarvest(emptyMap(), emptyList())
 
         val label = runningICfg.insulinLabel
         val end = runningICfg.insulinEndTime
@@ -908,8 +821,13 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         config.updateInitProgress(rh.gs(R.string.migrating_boluses))
         val migratedBoluses = repository.bulkMigrateBolusInsulinConfig(label, end, peak, conc)
 
-        val totalMigrated = migratedPs + migratedEps + migratedBoluses
+        val totalMigrated = filledPs + filledEps + migratedPs + migratedEps + migratedBoluses
         if (totalMigrated > 0) {
+            // Part of the value was invented, and records really were stamped with it, so say so. The count
+            // is what makes this quiet on an install with nothing to migrate - a fresh one above all, which
+            // used to be told its "older records" had no insulin configuration. It is one-way: the sentinel
+            // is consumed, so these records are not revisited, which is why the notification says that too.
+            if (plan.isGuess) reportGuessedInsulinMigration(plan)
             profileFunction.invalidateCache()
             aapsLogger.debug(LTag.CORE, "Migration to DB 33 complete: $totalMigrated records updated")
             persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
@@ -928,29 +846,28 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     }
 
     /**
-     * Insulin config stamped onto legacy records when neither legacy preferences nor a running profile
-     * can tell us what was actually used: no active profile switch at first start, or — the case that
-     * matters — a running profile whose own row still carries the v33 sentinel.
-     * That second case is why this must not read the running profile unguarded. The SQL step of the
-     * migration stamps `insulinEndTime = -1` onto every pre-ICfg row *including the active one*, so
-     * reading it back yields a DIA of 0.0 and writes the sentinel straight back over itself. The rows stay
-     * unmigrated, the profile keeps reporting a zero DIA, and the APS hard-limit check aborts every loop
-     * cycle. [app.aaps.core.interfaces.profile.ProfileFunction.getRunningOrRequestedICfg] rejects an
-     * unusable [ICfg] so that path lands here instead — and because the repair re-runs on every start and
-     * still matches the sentinel rows, an install already broken this way heals on its next launch.
-     * Ultra-rapid: an 8h DIA is the same across every [InsulinType] template, so the only real choice is
-     * the peak. Concentration is 1.0 by construction, which is not a guess — these records predate
-     * concentration entirely, so 1.0 is the identity that leaves historical doses unscaled.
+     * Tells the user that part of the insulin stamped onto their old records was invented.
+     *
+     * Both cases are permanent: the stamp consumes the v33 sentinel, so these records are never revisited
+     * and the value is not corrected later. That is why this is a notification and not only a log line.
+     *
+     * [InsulinMigrationPlan.Source.GUESSED_DIA] is the one that used to be silent. The insulin itself is
+     * right - the v3 plugin selection said so - but no DIA could be found for it, so the hard-limit maximum
+     * stands in, which is 9 h for an adult. On an install with one local profile, or several that agree,
+     * `ProfileDiaHarvest.diaFor` now answers and this does not fire at all.
      */
-    private fun substituteICfgForMigration(): ICfg =
-        InsulinType.OREF_ULTRA_RAPID_ACTING.getICfg(rh).also {
-            aapsLogger.warn(LTag.CORE, "Migration to DB 33: no profile and no legacy DIA, substituting ${it.insulinLabel}")
-            notificationManager.post(
-                id = NotificationId.INSULIN_MIGRATION_DEFAULT_USED,
-                rh.gs(R.string.insulin_migration_default_used, it.insulinLabel),
-                level = NotificationLevel.IMPORTANT
-            )
-        }
+    private fun reportGuessedInsulinMigration(plan: InsulinMigrationPlan) {
+        val label = plan.iCfg.insulinLabel.ifBlank { plan.iCfg.insulinNickname }
+        aapsLogger.warn(LTag.CORE, "Migration to DB 33: ${plan.source}, stamping $label with ${plan.iCfg.dia} h DIA")
+        val text =
+            if (plan.source == InsulinMigrationPlan.Source.GUESSED_DIA) rh.gs(R.string.insulin_migration_default_dia_used, plan.iCfg.dia, label)
+            else rh.gs(R.string.insulin_migration_default_used, label)
+        notificationManager.post(
+            id = NotificationId.INSULIN_MIGRATION_DEFAULT_USED,
+            text,
+            level = NotificationLevel.IMPORTANT
+        )
+    }
 
     private val timeDateReceiver = TimeDateOrTZChangeReceiver()
     private val networkReceiver = NetworkChangeReceiver()
@@ -1002,6 +919,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 .addOnCompleteListener { task ->
                     if (task.isSuccessful) {
                         aapsLogger.debug("RemoteConfig received successfully")
+                        val remote = remoteVersionDefinitions(firebaseRemoteConfig.getValue("defs")) ?: return@addOnCompleteListener
                         @Suppress("UNCHECKED_CAST")
                         (versionCheckersUtils::class.declaredMemberProperties.find { it.name == "definition" } as KMutableProperty<Any>?)
                             ?.let {
@@ -1011,7 +929,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                                 // fetch actually succeeded - which needs network and Play Services, so no test or
                                 // CI build ever reached it. Keep the two types here in step by hand.
                                 val current = it.getter.call(versionCheckersUtils) as JsonObject
-                                val remote = Json.parseToJsonElement(firebaseRemoteConfig.getString("defs")).jsonObject
                                 // Plus on the maps is a shallow merge with the remote keys winning.
                                 it.setter.call(versionCheckersUtils, JsonObject(current + remote))
                             }
@@ -1020,12 +937,33 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         }
     }
 
+    /**
+     * The version definitions from the remote config, or null to keep the ones built into the app.
+     *
+     * A fetch can succeed with no value for `defs`, and then `getString` gives "". Parsing that threw and crashed the app
+     * on every start (Crashlytics, 2026-11, an emulator build; why it got no value is not known, the template has a
+     * default value). A value that is no JSON object, after a typo in the console, would crash every app at once, so it
+     * is refused the same way.
+     */
+    private fun remoteVersionDefinitions(defs: FirebaseRemoteConfigValue): JsonObject? {
+        if (defs.source == FirebaseRemoteConfig.VALUE_SOURCE_STATIC) {
+            aapsLogger.error("RemoteConfig has no version definitions, keeping the built-in ones")
+            return null
+        }
+        return try {
+            Json.parseToJsonElement(defs.asString()).jsonObject
+        } catch (e: IllegalArgumentException) {
+            // Also SerializationException, which is an IllegalArgumentException.
+            aapsLogger.error("RemoteConfig version definitions are not a JSON object, keeping the built-in ones", e)
+            null
+        }
+    }
+
     override fun onTerminate() {
         aapsLogger.debug(LTag.CORE, "onTerminate")
         handler.removeCallbacksAndMessages(null)
         handler.looper.quitSafely()
         unregisterReceivers()
-        unregisterActivityLifecycleCallbacks(activityMonitor)
         uiInteraction.stopAlarm("onTerminate")
         super.onTerminate()
     }
@@ -1037,7 +975,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
      * `:core:ui` are resolved directly because `:core:ui` sits above them, but a plugin or pump
      * module sits ABOVE `:core:ui`, so it can only be reached from here - `:app` is the one place
      * that depends on all of them.
-     * Without this the lookup answers null and the raw name is drawn: `virtual_pump_shortname`
-     * instead of "Virtual Pump".
+     * Without this the lookup answers null and the raw name is drawn: `virtualpump_settings`
+     * instead of "Virtual pump settings".
      */
 }

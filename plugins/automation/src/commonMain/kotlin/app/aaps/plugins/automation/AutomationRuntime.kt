@@ -2,14 +2,11 @@ package app.aaps.plugins.automation
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.InterfacesStrings
-import app.aaps.core.interfaces.alerts.ReminderScheduler
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.automation.AutomationEvent
@@ -30,6 +27,7 @@ import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
+import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventBTChange
 import app.aaps.core.interfaces.rx.events.EventWearUpdateTiles
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
@@ -40,6 +38,8 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
+import app.aaps.core.ui.compose.StyledArg
+import app.aaps.core.ui.compose.styledString
 import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.actions.ActionFactory
 import app.aaps.plugins.automation.compose.AutomationComposeContent
@@ -98,6 +98,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -126,7 +128,8 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoSet(AppScope::class, binding = binding<PermissionProvider>())
 @SingleIn(AppScope::class)
 @OptIn(ExperimentalAtomicApi::class)
-class AutomationRuntime @Inject constructor(
+@Inject
+class AutomationRuntime(
     private val locationPermissions: LocationPermissions,
     private val automationEventFactory: AutomationEventFactory,
     private val aapsLogger: AAPSLogger,
@@ -139,7 +142,6 @@ class AutomationRuntime @Inject constructor(
     private val locationServiceController: LocationServiceController,
     private val dateUtil: DateUtil,
     private val activePlugin: ActivePlugin,
-    private val reminderScheduler: ReminderScheduler,
     private val actionFactory: ActionFactory,
     private val triggerFactory: TriggerFactory,
     private val triggerDeps: TriggerDeps,
@@ -185,15 +187,39 @@ class AutomationRuntime @Inject constructor(
      */
     private val eventsLock = AapsLock()
 
+    /**
+     * One [processActions] run at a time. A rule's [AutomationEventObject.lastRun] is set only after all
+     * of its actions finished, and the actions suspend (temp targets, profile switches, pump commands).
+     * Two overlapping runs would both see the rule as due and execute it twice.
+     *
+     * Before 3.1.0 `processActions()` was `@Synchronized`. That was dropped to fix an ANR - it held the
+     * instance monitor for the whole run, and the UI took the same monitor - and nothing replaced it.
+     * A separate suspending lock serializes the runs without blocking any thread or touching
+     * [eventsLock], which the UI takes. Overlaps became more likely once new BG data started runs too.
+     */
+    private val processActionsMutex = Mutex()
+
     // AnnotatedString, not HTML in a String: the only entry that carries formatting is built below, and
     // the screen renders this list directly. Nothing here ever leaves the app.
     var executionLog: MutableList<AnnotatedString> = ArrayList()
 
-    /** BT connect/disconnect events accumulated between processActions() runs (master only). The
-     *  single external reader is TriggerBTDevice, via [recentBtConnects]. */
-    private val btConnects: MutableList<EventBTChange> = ArrayList()
+    /**
+     * Adds a status line that every run repeats while the state lasts (loop suspended, loop not enabled,
+     * a constraint). Skipped when it is already among the last few entries: runs now come with every BG
+     * calculation too, and a loop disabled for days would otherwise fill the log. Checking a few
+     * entries, not only the last one, covers two or three of these lines alternating.
+     */
+    private fun addStatusToLog(text: String) {
+        if (executionLog.takeLast(3).none { it.text == text }) executionLog.add(AnnotatedString(text))
+    }
 
-    override fun recentBtConnects(): List<EventBTChange> = ArrayList(btConnects)
+    /** BT connect/disconnect events accumulated between processActions() runs (master only). The
+     *  single external reader is TriggerBTDevice, via [recentBtConnects]. Guarded by [btConnectsLock]:
+     *  the BT collector adds on one thread while a run reads and trims on another. */
+    private val btConnects: MutableList<EventBTChange> = ArrayList()
+    private val btConnectsLock = AapsLock()
+
+    override fun recentBtConnects(): List<EventBTChange> = btConnectsLock.withLock { ArrayList(btConnects) }
 
     /**
      * Snapshot stream of [automationEvents]. Replaces the old `EventAutomationDataChanged` RxBus
@@ -336,6 +362,10 @@ class AutomationRuntime @Inject constructor(
         // location service, no event processing.
         if (!config.APS) return
 
+        // The timer below is not enough on its own. delay() runs on a clock that stops while the phone is
+        // in deep sleep, so with the screen off 150 seconds can take ten minutes and more, and a
+        // fixed-time rule's 5-minute window closes unchecked (issue #5137). The new-BG subscription
+        // further down is what keeps rules checked at CGM pace.
         newScope.launch {
             delay(1.minutes)
             while (isActive) {
@@ -365,11 +395,9 @@ class AutomationRuntime @Inject constructor(
             updateLocationService()
         }.launchIn(newScope)
 
-        // processActions() stays launched rather than called inline. A Flow collector is sequential, so
-        // calling it directly would serialize rule processing, which the Rx version did not do - it
-        // fired scope.launch and returned. That may well be an improvement, but changing when
-        // automation rules can run concurrently is not something to do as a side effect of swapping
-        // the subscription mechanism.
+        // processActions() stays launched rather than called inline, so a slow run never holds up the
+        // collector that delivers the next event. Runs do not overlap: processActionsMutex serializes
+        // them.
         rxBus.toFlow(EventLocationChange::class)
             .collectResilient(newScope, aapsLogger, LTag.AUTOMATION, start = CoroutineStart.UNDISPATCHED) {
                 aapsLogger.debug(LTag.AUTOMATION, "Grabbed location: ${it.position.latitude} ${it.position.longitude} Provider: ${it.provider}")
@@ -378,7 +406,16 @@ class AutomationRuntime @Inject constructor(
         rxBus.toFlow(EventBTChange::class)
             .collectResilient(newScope, aapsLogger, LTag.AUTOMATION, start = CoroutineStart.UNDISPATCHED) {
                 aapsLogger.debug(LTag.AUTOMATION, "Grabbed new BT event: $it")
-                btConnects.add(it)
+                btConnectsLock.withLock { btConnects.add(it) }
+                scope?.launch { processActions() }
+            }
+        // New BG data. Every new reading ends in a calculation that sends this event, in the background
+        // too - it is the one wake-up that is always there while the loop runs. Automation listened to it
+        // until 3.1.0, when the calculation moved into a workflow and this subscription was dropped
+        // without a replacement; since then only the timer above and the odd charging, network,
+        // location or BT event started runs, and fixed-time rules were missed in deep sleep.
+        rxBus.toFlow(EventAutosensCalculationFinished::class)
+            .collectResilient(newScope, aapsLogger, LTag.AUTOMATION, start = CoroutineStart.UNDISPATCHED) {
                 scope?.launch { processActions() }
             }
     }
@@ -429,24 +466,37 @@ class AutomationRuntime @Inject constructor(
     // Id-backfill + the EMPTY_EVENT starter happen once in [bootstrap] (master); a master push is already
     // canonical, so applying it is a pure reparse → no store → no echo. @VisibleForTesting + internal:
     // production reaches this only via start()/self-observe; tests drive it to assert the load behavior.
-    internal fun loadFromSP() {
+    // Returns false if anything stored could not be read: the whole list, or one event. One bad event is
+    // skipped, so the events after it still load. [bootstrap] must not write back after such a load (#5214).
+    internal fun loadFromSP(): Boolean {
         eventsLock.withLock {
             // Carry run-timers across the reparse: lastRun isn't serialized, so a naive reload would reset
             // every event's timer and (on a master that executes) risk re-firing automations right after a
             // remote push. Preserve it by id for events that still exist; new/changed ids start fresh.
             val previousLastRun = automationEvents.associate { it.id to it.lastRun }
             automationEvents.clear()
+            var clean = true
             val data = preferences.get(StringNonKey.AutomationEvents)
-            if (data != "")
-                runCatching {
-                    val array = Json.parseToJsonElement(data).jsonArray
-                    for (element in array) {
+            if (data != "") {
+                val array = runCatching { Json.parseToJsonElement(data).jsonArray }
+                    .onFailure {
+                        aapsLogger.error(LTag.AUTOMATION, "Cannot parse stored automation list", it)
+                        clean = false
+                    }
+                    .getOrNull()
+                for (element in array ?: emptyList()) {
+                    runCatching {
                         val event = automationEventFactory.fromJSON(element.toString())
                         previousLastRun[event.id]?.let { event.lastRun = it }
                         automationEvents.add(event)
+                    }.onFailure {
+                        aapsLogger.error(LTag.AUTOMATION, "Cannot parse stored automation event: $element", it)
+                        clean = false
                     }
-                }.onFailure { aapsLogger.error(LTag.AUTOMATION, "Cannot parse stored automation list", it) }
+                }
+            }
             notifyChanged() // fan out to UI/wear collectors; does NOT persist
+            return clean
         }
     }
 
@@ -456,6 +506,9 @@ class AutomationRuntime @Inject constructor(
     // MASTER: id-backfill legacy id-less events (fromJSON assigns ids in-memory) and seed the EMPTY_EVENT
     // starter on a fresh install (pref never initialized = ""), then persist once via putRemote if the
     // canonical form changed. Idempotent for already-canonical data.
+    // Nothing is written if the stored data could not be fully read. The list in memory then misses what
+    // failed, and writing it back would delete that from disk at every start - all rules, if the whole
+    // list failed (#5214). Neither the id-backfill nor the starter is worth that.
     private fun bootstrap() {
         eventsLock.withLock {
             if (config.AAPSCLIENT) {
@@ -463,7 +516,7 @@ class AutomationRuntime @Inject constructor(
                 return
             }
             val before = preferences.get(StringNonKey.AutomationEvents)
-            loadFromSP()
+            if (!loadFromSP()) return
             if (before == "") automationEvents.add(automationEventFactory.fromJSON(EMPTY_EVENT))
             notifyChanged()
             val after = eventsToJson()
@@ -476,8 +529,14 @@ class AutomationRuntime @Inject constructor(
     }
 
     internal suspend fun processActions() {
+        processActionsMutex.withLock { processActionsLocked() }
+    }
+
+    private suspend fun processActionsLocked() {
         if (!config.appInitialized) return
         if (!config.APS) return // execution is master-only — clients never run automation
+        // BT events this run is responsible for; see the end of the run.
+        val seenBtConnects = btConnectsLock.withLock { btConnects.size }
         // Reconcile the location service each tick: retries a start that earlier no-op'd because the
         // location permission wasn't granted yet, and stops it if the last location event was removed.
         updateLocationService()
@@ -492,7 +551,7 @@ class AutomationRuntime @Inject constructor(
         val runningMode = loop.runningMode()
         if (runningMode.pausesLoopExecution() || !runningMode.isLoopRunning()) {
             aapsLogger.debug(LTag.AUTOMATION, "Loop suspended")
-            executionLog.add(AnnotatedString(rh.gs(InterfacesStrings.loopsuspended)))
+            addStatusToLog(rh.gs(InterfacesStrings.loopsuspended))
             rxBus.send(EventAutomationUpdateGui())
             commonEventsEnabled = false
         }
@@ -501,7 +560,7 @@ class AutomationRuntime @Inject constructor(
          */
         if (!(loop as PluginBase).isEnabled()) {
             aapsLogger.debug(LTag.AUTOMATION, "Loop not enabled")
-            executionLog.add(AnnotatedString(rh.gs(CoreUiStrings.disconnected)))
+            addStatusToLog(rh.gs(CoreUiStrings.disconnected))
             rxBus.send(EventAutomationUpdateGui())
             commonEventsEnabled = false
         }
@@ -510,8 +569,7 @@ class AutomationRuntime @Inject constructor(
          */
         val enabled = constraintChecker.isAutomationEnabled()
         if (!enabled.value()) {
-            val reason = enabled.getMostLimitedReasons()
-            if (executionLog.lastOrNull()?.text != reason) executionLog.add(AnnotatedString(reason))
+            addStatusToLog(enabled.getMostLimitedReasons())
             rxBus.send(EventAutomationUpdateGui())
             commonEventsEnabled = false
         }
@@ -520,11 +578,16 @@ class AutomationRuntime @Inject constructor(
         val iterator = eventsLock.withLock { automationEvents.toMutableList().iterator() }
         while (iterator.hasNext()) {
             val event = iterator.next()
-            if (event.isEnabled && !event.userAction && event.shouldRun())
-                if (event.systemAction || commonEventsEnabled) {
-                    processEvent(event)
-                    if (event.hasStopProcessing()) break
-                }
+            if (!event.isEnabled || event.userAction) continue
+            if (!event.systemAction && !commonEventsEnabled) continue
+            val ran = event.shouldRun() && runEvent(event)
+            // "Stop processing" stops the rules below for as long as this rule's conditions are true.
+            // It used to stop them after every check of the rule, so the rules below never ran while
+            // the conditions were false, and they did run in the 5 minutes after the rule ran, because
+            // shouldRun() skips the rule then. The 5 minute limit is for the actions, not for the stop.
+            // A rule that ran stops the rest without a second check: its own actions can have changed
+            // its conditions. A rule switched off by runEvent (an action that cannot run) stops nothing.
+            if (event.isEnabled && event.hasStopProcessing() && (ran || event.canRun() && event.preconditionCanRun())) break
         }
 
         /*
@@ -532,15 +595,25 @@ class AutomationRuntime @Inject constructor(
          * So, let's collect all connection/disconnections between 2 runs of processActions()
          * TriggerBTDevice can pick up and process these events
          * after processing clear events to prevent repeated actions
+         *
+         * Only the events that were there when this run started. One that arrived during the run
+         * belongs to the run waiting behind this one on processActionsMutex - clearing everything
+         * would leave that run an empty list, and the connect would never fire its rule.
          */
-        btConnects.clear()
-
-        requestPersist() // persist last-run time (edit-driven trigger; master only)
+        btConnectsLock.withLock { btConnects.subList(0, seenBtConnects).clear() }
+        // No persist here. lastRun is not part of the stored JSON, so a write after every run stored
+        // the same definitions again - and each write of this synced key moves its "last modified"
+        // stamp, which made a client's automation edit lose to the master more often. A run that does
+        // change a definition persists it where it happens (processEvent, remove).
     }
 
     override suspend fun processEvent(someEvent: AutomationEvent) {
-        if (!config.APS) return // execution is master-only — guards every UI entry point (wear, quick launch, scenes, run-now)
-        val event = someEvent as AutomationEventObject
+        runEvent(someEvent as AutomationEventObject)
+    }
+
+    /** Runs the actions of [event] when its conditions are true. Returns true when they ran. */
+    private suspend fun runEvent(event: AutomationEventObject): Boolean {
+        if (!config.APS) return false // execution is master-only — guards every UI entry point (wear, quick launch, scenes, run-now)
 
         // A rule with an action that cannot run is switched off here, before any of it runs, rather
         // than half-executed. This decision used to live in `areActionsValid()`, which the Compose
@@ -551,36 +624,48 @@ class AutomationRuntime @Inject constructor(
         if (!event.areActionsValid()) {
             event.isEnabled = false
             for (action in event.actions.filterNot { it.isValid() }) {
-                executionLog.add(AnnotatedString("Invalid action: ${action.shortDescription()}"))
+                executionLog.add(AnnotatedString(rh.gs(InterfacesStrings.confirmation_line, rh.gs(CoreUiStrings.invalid), action.shortDescription())))
                 aapsLogger.debug(LTag.AUTOMATION, "Invalid action: ${action.shortDescription()}")
             }
+            markEdited() // the rule is now disabled - store that and refresh the list
             rxBus.send(EventAutomationUpdateGui())
-            return
+            return false
         }
 
         if (event.canRun() && event.preconditionCanRun()) {
             val actions = event.actions
             for (action in actions) {
                 action.title = event.title
-                val result = action.doAction()
-                val entry = buildAnnotatedString {
-                    append(dateUtil.timeString(dateUtil.now()))
-                    append(" ")
-                    append(if (result.success) "☺" else "▼")
-                    append(" ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${event.title}:") }
-                    append(" ")
-                    append(action.shortDescription())
-                    append(": ")
-                    append(result.comment)
+                // The rule may have started because an earlier action ends what this one needs ended, see
+                // getPreconditions(). Whether it did is the state now: if that action failed, stop here.
+                val notTrue = action.precondition(emptyList())?.takeIf { !it.shouldRun() }
+                if (notTrue != null) {
+                    log(event, action, success = false, rh.gs(AutomationStrings.precondition_not_true_now, notTrue.friendlyDescription()), "Stopped")
+                    break
                 }
-                executionLog.add(entry)
-                aapsLogger.debug(LTag.AUTOMATION, "Executed: ${entry.text}")
-                rxBus.send(EventAutomationUpdateGui())
+                val result = action.doAction()
+                log(event, action, result.success, result.comment, "Executed")
             }
             event.lastRun = dateUtil.now()
             if (event.autoRemove) remove(event)
+            return true
         }
+        return false
+    }
+
+    /** One line in the automation log for [action] of [event]. [what] goes to the debug log only. */
+    private fun log(event: AutomationEventObject, action: Action, success: Boolean, comment: String, what: String) {
+        val entry = rh.styledString(
+            AutomationStrings.automation_log_entry,
+            StyledArg(dateUtil.timeString(dateUtil.now())),
+            StyledArg(if (success) "☺" else "▼"),
+            StyledArg(event.title, SpanStyle(fontWeight = FontWeight.Bold)),
+            StyledArg(action.shortDescription()),
+            StyledArg(comment)
+        )
+        executionLog.add(entry)
+        aapsLogger.debug(LTag.AUTOMATION, "$what: ${entry.text}")
+        rxBus.send(EventAutomationUpdateGui())
     }
 
     fun add(event: AutomationEventObject) {
@@ -660,6 +745,7 @@ class AutomationRuntime @Inject constructor(
             actionFactory.actionSMBMaxMinutesChange(),
             actionFactory.actionUAMSMBMaxMinutesChange(),
             actionFactory.actionRunScene(),
+            actionFactory.actionStopScene(),
             actionFactory.actionEnableScene(),
             actionFactory.actionDisableScene()
         )
@@ -713,14 +799,6 @@ class AutomationRuntime @Inject constructor(
 
         return triggers.toList()
     }
-
-    /**
-     * Generate reminder via [ReminderScheduler]
-     *
-     * @param seconds seconds to the future
-     */
-    override fun scheduleTimeToEatReminder(seconds: Int) =
-        reminderScheduler.scheduleReminder(seconds, rh.gs(AutomationStrings.time_to_eat))
 
     /**
      * Create new Automation event to alarm when is time to eat

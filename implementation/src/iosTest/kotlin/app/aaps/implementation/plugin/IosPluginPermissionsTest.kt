@@ -1,26 +1,36 @@
 package app.aaps.implementation.plugin
 
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.aps.APS
-import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.aps.Sensitivity
+import app.aaps.core.interfaces.calibration.Calibration
+import app.aaps.core.interfaces.constraints.Objectives
+import app.aaps.core.interfaces.constraints.Safety
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.constraints.Objectives
+import app.aaps.core.interfaces.notifications.AapsNotification
+import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.NotificationAction
+import app.aaps.core.interfaces.notifications.NotificationHandle
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PermissionProvider
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
-import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpWithConcentration
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.aps.Sensitivity
 import app.aaps.core.interfaces.smoothing.Smoothing
-import app.aaps.core.interfaces.calibration.Calibration
+import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.sync.Sync
-import app.aaps.core.interfaces.constraints.Safety
+import app.aaps.core.keys.interfaces.TextRef
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,14 +79,26 @@ class IosPluginPermissionsTest {
         override fun gs(ref: TextRef): String = ""
         override fun gs(ref: TextRef, vararg args: Any?): String = ""
         override fun gsNotLocalised(ref: TextRef): String = ""
-        override fun shortTextMode(): Boolean = false
+    }
+
+    /** PluginBase needs one; nothing here posts a notification, so every call is a no-op. */
+    private object NoNotifications : NotificationManager {
+
+        override val notifications: StateFlow<List<AapsNotification>> = MutableStateFlow(emptyList())
+        override fun cleanUp() {}
+        override fun post(id: NotificationId, text: String, level: NotificationLevel, validMinutes: Int, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
+        override fun post(id: NotificationId, text: String, level: NotificationLevel, date: Long, validTo: Long, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
+        override fun post(id: NotificationId, textRef: TextRef, level: NotificationLevel, validMinutes: Int, date: Long, validTo: Long, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
+        override fun dismiss(id: NotificationId) {}
+        override fun dismiss(handle: NotificationHandle) {}
+        override fun muteAllAlarms() {}
     }
 
     private class FakePlugin(
         logger: AAPSLogger,
         private val enabled: Boolean,
         private val groups: List<PermissionGroup>
-    ) : PluginBase(PluginDescription().also { it.mainType = PluginType.GENERAL }, logger, SilentText) {
+    ) : PluginBase(PluginDescription().also { it.mainType = PluginType.GENERAL }, logger, SilentText, NoNotifications) {
 
         override fun isEnabled(): Boolean = enabled
         override fun requiredPermissions(): List<PermissionGroup> = groups
@@ -101,7 +123,7 @@ class IosPluginPermissionsTest {
         override val activeSyncs: ArrayList<Sync> get() = unused()
         override fun getSpecificPluginsVisibleInList(type: PluginType): ArrayList<PluginBase> = unused()
         override fun getSpecificPluginsListByInterface(interfaceClass: KClass<*>): ArrayList<PluginBase> = unused()
-        override fun verifySelectionInCategories() = unused()
+        override fun verifySelectionInCategories(): List<Job> = unused()
         override fun getSpecificPluginsList(type: PluginType): ArrayList<PluginBase> = unused()
         override fun beforeImport() = unused()
         override fun afterImport() = unused()

@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
@@ -33,7 +34,6 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -81,7 +81,8 @@ import kotlin.time.Clock
 @IntKey(1000)
 @ContributesBinding(AppScope::class, binding = binding<VirtualPump>())
 @SingleIn(AppScope::class)
-open class VirtualPumpPlugin @Inject constructor(
+@Inject
+open class VirtualPumpPlugin(
     aapsLogger: AAPSLogger,
     private val rxBus: RxBus,
     override val rh: TextResolver,
@@ -99,7 +100,8 @@ open class VirtualPumpPlugin @Inject constructor(
     private val ch: ConcentrationHelper,
     private val profileFunction: ProfileFunction,
     private val bolusProgressData: BolusProgressData,
-    private val appScope: CoroutineScope
+    private val appScope: CoroutineScope,
+    notificationManager: NotificationManager
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -118,12 +120,16 @@ open class VirtualPumpPlugin @Inject constructor(
         }
         .icon(IcPluginVirtualPump)
         .pluginName(CoreUiStrings.virtual_pump)
-        .shortName(VirtualStrings.virtual_pump_shortname)
         .description(VirtualStrings.description_pump_virtual)
         .setDefault()
         .showInList { !config.AAPSCLIENT },
-    ownPreferences = VirtualBooleanNonPreferenceKey.entries,
-    aapsLogger, rh, preferences, commandQueue
+    // The core-enum key is claimed here on purpose. Ownership is what decides whether an import's
+    // "keep pump settings" protects a key, and the pump type to emulate is this pump's own
+    // configuration, even though it lives in StringKey rather than in a driver enum. Without it an
+    // import replaced the virtual pump's settings in the very mode that promises not to.
+    // `registerPreferences` takes a Set, so naming a key the core list already seeds costs nothing.
+    ownPreferences = VirtualBooleanNonPreferenceKey.entries + StringKey.VirtualPumpType,
+    aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, VirtualPump {
 
     private var scope: CoroutineScope? = null
@@ -146,28 +152,12 @@ open class VirtualPumpPlugin @Inject constructor(
     private val _lastBolusAmount = MutableStateFlow<PumpInsulin?>(null)
     override val lastBolusAmount: StateFlow<PumpInsulin?> = _lastBolusAmount
 
-    override val pumpDescription = PumpDescription().also {
-        it.isBolusCapable = true
-        it.bolusStep = 0.1
-        it.isExtendedBolusCapable = true
-        it.extendedBolusStep = 0.05
-        it.extendedBolusDurationStep = 30.0
-        it.extendedBolusMaxDuration = 8 * 60.0
-        it.isTempBasalCapable = true
-        it.tempBasalStyle = PumpDescription.PERCENT or PumpDescription.ABSOLUTE
-        it.maxTempPercent = 500
-        it.tempPercentStep = 10
-        it.tempDurationStep = 30
-        it.tempDurationStep15mAllowed = true
-        it.tempDurationStep30mAllowed = true
-        it.tempMaxDuration = 24 * 60
-        it.isSetBasalProfileCapable = true
-        it.basalStep = 0.01
-        it.basalMinimumRate = 0.01
-        it.isRefillingCapable = true
-        //it.storesCarbInfo = false
-        it.is30minBasalRatesCapable = true
-    }
+    /**
+     * Filled for the emulated pump type in [refreshConfiguration] at start. Until then it is the generic
+     * virtual pump. It used to be set by hand to percent AND absolute temp basals. The safety checks test
+     * for exactly one style, so in that time no pump limit was applied to a temp basal.
+     */
+    override val pumpDescription = PumpDescription().fillFor(PumpType.GENERIC_AAPS)
 
     override fun requiredPermissions(): List<PermissionGroup> = emptyList()
 
@@ -443,11 +433,10 @@ open class VirtualPumpPlugin @Inject constructor(
         items = listOf(
             StringKey.VirtualPumpType.withEntries(
                 PumpType.entries
-                    .filter { it.description != "USER" }
+                    .filter { it !in PumpType.RECORD_TAGS }
                     .sortedBy { it.description }
                     .associate { it.description to TextRef.Literal(it.description) }
-            ),
-            BooleanKey.VirtualPumpStatusUpload
+            )
         ),
         icon = pluginDescription.icon
     )

@@ -6,42 +6,19 @@ import app.aaps.core.interfaces.overview.graph.SeriesType
 import com.google.common.truth.Truth.assertThat
 import com.patrykandpatrick.vico.compose.cartesian.CartesianDrawingContext
 import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
-import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartRanges
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 
 /**
- * Regression coverage for [SecondaryGraphCompose]'s dual-axis / windowing helper functions,
- * extracted (private -> internal) during the Step 4 graph-scale refactor specifically so they
- * could be unit tested. Each test ties back to a specific bug found and fixed during that work —
- * see the KDoc on the function under test for the full rationale.
+ * Regression coverage for the axis and windowing helpers of [SecondaryGraphCompose] and
+ * SecondaryGraphAxes.kt. Each test ties back to a specific bug or rule — see the KDoc on the
+ * function under test for the full rationale.
  */
 internal class SecondaryGraphScaleHelpersTest {
-
-    @Nested
-    inner class WindowedYTest {
-
-        @Test
-        fun `filters points to the visible window`() {
-            val points = listOf(0.0 to 1.0, 5.0 to 2.0, 10.0 to 3.0)
-            assertThat(windowedY(points, 4.0, 11.0)).containsExactly(2.0, 3.0)
-        }
-
-        @Test
-        fun `falls back to the full list when the window has no points`() {
-            val points = listOf(0.0 to 1.0, 5.0 to 2.0)
-            assertThat(windowedY(points, 100.0, 200.0)).containsExactly(1.0, 2.0)
-        }
-
-        @Test
-        fun `null window bounds return every point unfiltered`() {
-            val points = listOf(0.0 to 1.0, 5.0 to 2.0)
-            assertThat(windowedY(points, null, null)).containsExactly(1.0, 2.0)
-        }
-    }
 
     @Nested
     inner class StepValueAtTest {
@@ -125,239 +102,337 @@ internal class SecondaryGraphScaleHelpersTest {
     }
 
     @Nested
-    inner class WindowedPrimaryYTest {
+    inner class ProcessStepsColumnsTest {
+
+        private fun min(m: Long) = m * 60_000L
 
         @Test
-        fun `unions y-values across all primary-layer series, windowed`() {
-            val iob = listOf(0.0 to 1.0, 10.0 to 2.0)
-            val cob = listOf(0.0 to 5.0, 10.0 to 6.0)
-            val simple = listOf(SeriesType.BGI to listOf(0.0 to 7.0, 10.0 to 8.0))
-            val devSlopeMin = listOf(0.0 to -1.0, 10.0 to -2.0)
-            val deviations = ProcessedDeviationLines(allX = listOf(0.0, 10.0), series = mapOf(DeviationType.POSITIVE to listOf(3.0, 4.0)))
-
-            val result = windowedPrimaryY(5.0, 10.0, iob, cob, simple, devSlopeMin, deviations)
-
-            assertThat(result).containsExactly(2.0, 6.0, 8.0, -2.0, 4.0)
+        fun `points close together make one column each, and the last one ends after its five minutes`() {
+            val points = listOf(GraphDataPoint(min(0), 10.0), GraphDataPoint(min(1), 10.0), GraphDataPoint(min(2), 30.0))
+            val result = processStepsColumns(points, minTimestamp = 0L, minX = 0.0, maxX = 60.0)
+            assertThat(result).containsExactly(0.0 to 10.0, 1.0 to 10.0, 2.0 to 30.0, 7.0 to 0.0).inOrder()
         }
 
         @Test
-        fun `a series with nothing in-window contributes nothing, without triggering a whole-set fallback`() {
-            // Documents the key property: windowed points from one series are never mixed with
-            // unwindowed points from another. IOB has no point in [5,10]; COB does. The union as a
-            // whole is non-empty (thanks to COB), so IOB must NOT fall back to its own full range.
-            val iob = listOf(0.0 to 1.0, 2.0 to 1.5)
-            val cob = listOf(0.0 to 5.0, 10.0 to 6.0)
-
-            val result = windowedPrimaryY(5.0, 10.0, iob, cob, emptyList(), emptyList(), null)
-
-            assertThat(result).containsExactly(6.0)
+        fun `a gap goes down to zero after five minutes instead of holding the last count`() {
+            // The watch was not connected from minute 5 to 40. Square holds a value up to the next
+            // point, so without the zero the gap would be drawn as 35 minutes of walking.
+            val points = listOf(GraphDataPoint(min(0), 50.0), GraphDataPoint(min(40), 20.0))
+            val result = processStepsColumns(points, minTimestamp = 0L, minX = 0.0, maxX = 60.0)
+            assertThat(result).containsExactly(0.0 to 50.0, 5.0 to 0.0, 40.0 to 20.0, 45.0 to 0.0).inOrder()
         }
 
         @Test
-        fun `falls back to the full union only when every series is empty in-window`() {
-            val iob = listOf(0.0 to 1.0, 10.0 to 2.0)
-            val cob = listOf(0.0 to 5.0, 10.0 to 6.0)
+        fun `a point exactly five minutes later continues the column`() {
+            val points = listOf(GraphDataPoint(min(0), 50.0), GraphDataPoint(min(5), 20.0))
+            val result = processStepsColumns(points, minTimestamp = 0L, minX = 0.0, maxX = 60.0)
+            assertThat(result).containsExactly(0.0 to 50.0, 5.0 to 20.0, 10.0 to 0.0).inOrder()
+        }
 
-            val result = windowedPrimaryY(1000.0, 2000.0, iob, cob, emptyList(), emptyList(), null)
+        @Test
+        fun `points on the same minute keep only the newer one`() {
+            // The watch sends every 40 seconds, and x is whole minutes
+            val points = listOf(GraphDataPoint(min(0), 10.0), GraphDataPoint(min(0) + 40_000L, 25.0))
+            val result = processStepsColumns(points, minTimestamp = 0L, minX = 0.0, maxX = 60.0)
+            assertThat(result).containsExactly(0.0 to 25.0, 5.0 to 0.0).inOrder()
+        }
 
-            assertThat(result).containsExactly(1.0, 2.0, 5.0, 6.0)
+        @Test
+        fun `the last column stops at the right edge`() {
+            val points = listOf(GraphDataPoint(min(58), 10.0))
+            val result = processStepsColumns(points, minTimestamp = 0L, minX = 0.0, maxX = 60.0)
+            assertThat(result).containsExactly(58.0 to 10.0, 60.0 to 0.0).inOrder()
+        }
+
+        @Test
+        fun `a point on the right edge gets no closing point`() {
+            val points = listOf(GraphDataPoint(min(60), 10.0))
+            val result = processStepsColumns(points, minTimestamp = 0L, minX = 0.0, maxX = 60.0)
+            assertThat(result).containsExactly(60.0 to 10.0)
+        }
+
+        @Test
+        fun `no points, no columns`() {
+            assertThat(processStepsColumns(emptyList(), minTimestamp = 0L, minX = 0.0, maxX = 60.0)).isEmpty()
         }
     }
 
     @Nested
-    inner class FractionAlignedRangeTest {
+    inner class WindowedValuesTest {
+
+        private fun spec(vararg points: Pair<Double, Double>, slot: SeriesSlot = SeriesSlot.IobLine) =
+            SeriesSpec(points.map { it.first }, points.map { it.second }, slot)
 
         @Test
-        fun `zero-floor data (min 0) is stretched downward to hit the target fraction`() {
-            val (min, max) = fractionAlignedRange(dataMin = 0.0, dataMax = 82.0, targetFraction = 0.2)
-            assertThat(min).isEqualTo(-20.5)
-            assertThat(max).isEqualTo(82.0)
+        fun `unions the values of the series of one axis, windowed`() {
+            val deviations = SeriesSpec(listOf(0.0, 10.0), listOf(3.0, 4.0), SeriesSlot.DeviationLine(DeviationType.POSITIVE))
+            val bgi = spec(0.0 to 7.0, 10.0 to 8.0, slot = SeriesSlot.SimpleLine(SeriesType.BGI))
+
+            assertThat(windowedValues(listOf(deviations, bgi), 5.0, 10.0)).containsExactly(4.0, 8.0)
         }
 
         @Test
-        fun `tighten-at-min branch keeps the real min and only expands the max`() {
-            val (min, max) = fractionAlignedRange(dataMin = -5.0, dataMax = 100.0, targetFraction = 0.03)
-            assertThat(min).isEqualTo(-5.0)
-            assertThat(max).isWithin(1e-9).of(161.66666666666666)
+        fun `a series with nothing in-window contributes nothing, without triggering a whole-set fallback`() {
+            // Windowed points from one series are never mixed with unwindowed points from another.
+            // IOB has no point in [5,10]; COB does. The union as a whole is non-empty (thanks to COB),
+            // so IOB must NOT fall back to its own full range.
+            val iob = spec(0.0 to 1.0, 2.0 to 1.5)
+            val cob = spec(0.0 to 5.0, 10.0 to 6.0, slot = SeriesSlot.CobLine)
+
+            assertThat(windowedValues(listOf(iob, cob), 5.0, 10.0)).containsExactly(6.0)
+        }
+
+        /**
+         * Every series counts towards the axis, also one that is only drawn at its amount, like an
+         * extended bolus on IOB. The carbs markers that were on COB showed why. Carbs came straight from the database while COB
+         * waited for the calculation, and an axis sized without them cut them off after a restart.
+         */
+        @Test
+        fun `an extended bolus alone still gives the axis something to scale to`() {
+            val extended = spec(6.0 to 3.0, 8.0 to 3.0, slot = SeriesSlot.ExtBolus)
+
+            assertThat(windowedValues(listOf(extended), 5.0, 10.0)).containsExactly(3.0, 3.0)
         }
 
         @Test
-        fun `zero target fraction keeps the real data unchanged (except coercing a positive min to 0)`() {
-            assertThat(fractionAlignedRange(5.0, 82.0, 0.0)).isEqualTo(0.0 to 82.0)
-            assertThat(fractionAlignedRange(-3.0, 82.0, 0.0)).isEqualTo(-3.0 to 82.0)
+        fun `falls back to the full union only when every series is empty in-window`() {
+            val iob = spec(0.0 to 1.0, 10.0 to 2.0)
+            val cob = spec(0.0 to 5.0, 10.0 to 6.0, slot = SeriesSlot.CobLine)
+
+            assertThat(windowedValues(listOf(iob, cob), 1000.0, 2000.0)).containsExactly(1.0, 2.0, 5.0, 6.0)
+        }
+    }
+
+    @Nested
+    inner class GraphSidesTest {
+
+        /** The series a user can put on a graph below BG. */
+        private val configurable = SeriesType.entries - SeriesType.PREDICTIONS
+
+        // #5376: DEV was moved to the left, COB drew a plain line on the right and the numbers were DEV's
+        @Test
+        fun `the first series takes the left axis and the second the right one`() {
+            assertThat(graphSides(listOf(SeriesType.COB, SeriesType.DEVIATIONS))).isEqualTo(GraphSides(listOf(SeriesType.COB), listOf(SeriesType.DEVIATIONS)))
+            assertThat(graphSides(listOf(SeriesType.DEVIATIONS, SeriesType.COB))).isEqualTo(GraphSides(listOf(SeriesType.DEVIATIONS), listOf(SeriesType.COB)))
         }
 
         @Test
-        fun `never clips the real data, across a range of fractions and data shapes`() {
-            val cases = listOf(
-                Triple(0.0, 82.0, 0.2),
-                Triple(-5.0, 100.0, 0.03),
-                Triple(-1.0, 1.0, 0.5),
-                Triple(0.0, 0.1, 0.4),
-            )
-            for ((dataMin, dataMax, fraction) in cases) {
-                val (min, max) = fractionAlignedRange(dataMin, dataMax, fraction)
-                assertThat(min).isAtMost(dataMin)
-                assertThat(max).isAtLeast(dataMax)
+        fun `two series with the same unit share the left axis`() {
+            assertThat(graphSides(listOf(SeriesType.BGI, SeriesType.DEVIATIONS))).isEqualTo(GraphSides(listOf(SeriesType.BGI, SeriesType.DEVIATIONS), emptyList()))
+            assertThat(graphSides(listOf(SeriesType.DEVIATIONS, SeriesType.BGI))).isEqualTo(GraphSides(listOf(SeriesType.DEVIATIONS, SeriesType.BGI), emptyList()))
+        }
+
+        @Test
+        fun `one series takes the left axis`() {
+            assertThat(graphSides(listOf(SeriesType.IOB))).isEqualTo(GraphSides(listOf(SeriesType.IOB), emptyList()))
+        }
+
+        @Test
+        fun `every pair keeps both series, the first one on the left`() {
+            for (first in configurable) for (second in configurable - first) {
+                val sides = graphSides(listOf(first, second))
+                assertThat(sides.left.first()).isEqualTo(first)
+                assertThat(sides.left + sides.right).containsExactly(first, second)
             }
         }
     }
 
     @Nested
-    inner class FractionAlignedNiceRangeTest {
+    inner class AxisRangeTest {
 
         @Test
-        fun `stretched bound is nice-ified, not left as a raw fraction result`() {
-            val (min, max) = fractionAlignedNiceRange(niceMin = 0.0, niceMax = 100.0, targetFraction = 0.2)
-            assertThat(min).isEqualTo(-25.0)
-            assertThat(max).isEqualTo(100.0)
+        fun `a zero-floor axis starts at zero`() {
+            assertThat(axisRange(AxisRule.ZeroFloor, listOf(12.0, 82.0))).isEqualTo(AxisRange(0.0, 90.0, 0.0))
         }
 
         @Test
-        fun `larger fraction stretches further, still nice`() {
-            val (min, max) = fractionAlignedNiceRange(niceMin = 0.0, niceMax = 50.0, targetFraction = 0.5)
-            assertThat(min).isEqualTo(-50.0)
-            assertThat(max).isEqualTo(50.0)
+        fun `a zero-floor axis keeps a small negative part`() {
+            assertThat(axisRange(AxisRule.ZeroFloor, listOf(-0.5, 12.0))).isEqualTo(AxisRange(-0.5, 12.0, 0.0))
+        }
+
+        // BGI is mostly below zero: its axis has to show the zero it is measured from
+        @Test
+        fun `a zero-floor axis of values all below zero still reaches zero`() {
+            val range = axisRange(AxisRule.ZeroFloor, listOf(-10.0, -2.0))!!
+
+            assertThat(range.min).isEqualTo(-10.0)
+            // Rounding up to the grid gives -0.0 here, which is the same number
+            assertThat(range.max).isWithin(0.0).of(0.0)
         }
 
         @Test
-        fun `zero target fraction leaves the nice range untouched`() {
-            assertThat(fractionAlignedNiceRange(0.0, 100.0, 0.0)).isEqualTo(0.0 to 100.0)
+        fun `a pivot axis is centered on its pivot`() {
+            assertThat(axisRange(axisRuleOf(SeriesType.SENSITIVITY), listOf(60.0, 108.0))).isEqualTo(AxisRange(60.0, 140.0, 100.0))
         }
 
         @Test
-        fun `never clips the original nice bounds`() {
-            val (min, max) = fractionAlignedNiceRange(niceMin = -10.0, niceMax = 100.0, targetFraction = 0.3)
-            assertThat(min).isAtMost(-10.0)
-            assertThat(max).isAtLeast(100.0)
-        }
-    }
-
-    @Nested
-    inner class PivotZeroFloorPairingTest {
-
-        @Test
-        fun `SENS pivot flat at 100 paired with COB snaps to 95-100-105, COB half covers its own max`() {
-            val pairing = pivotZeroFloorPairing(
-                pivotY = listOf(100.0, 100.0), zeroFloorY = listOf(0.0, 82.0), pivot = 100.0, minDeviation = 5.0, pivotTickCount = 3
-            )
-            assertThat(pairing.pivotNice.min).isEqualTo(95.0)
-            assertThat(pairing.pivotNice.max).isEqualTo(105.0)
-            assertThat(pairing.zeroFloorHalf).isEqualTo(100.0)
-            assertThat(pairing.zeroFloorMin).isEqualTo(0.0)
+        fun `a free axis follows the values only`() {
+            assertThat(axisRange(axisRuleOf(SeriesType.HEART_RATE), listOf(62.0, 118.0))).isEqualTo(AxisRange(60.0, 120.0, null))
         }
 
         @Test
-        fun `DEV_SLOPE pivot paired with a BGI-style series that has its own small negative sliver`() {
-            val pairing = pivotZeroFloorPairing(
-                pivotY = listOf(-2.0, 3.0), zeroFloorY = listOf(-0.5, 12.0), pivot = 0.0, minDeviation = 0.0, pivotTickCount = 5
-            )
-            assertThat(pairing.pivotNice.min).isEqualTo(-6.0)
-            assertThat(pairing.pivotNice.max).isEqualTo(6.0)
-            assertThat(pairing.zeroFloorHalf).isEqualTo(20.0)
-            // The zero-floor side's own negative sliver must be preserved, not silently discarded
-            assertThat(pairing.zeroFloorMin).isEqualTo(-0.5)
+        fun `no values, no range`() {
+            assertThat(axisRange(AxisRule.ZeroFloor, emptyList())).isNull()
+        }
+
+        // #5525: min() and max() pass a NaN on, and the whole axis was NaN
+        @Test
+        fun `a value that is not a finite number does not count`() {
+            val withBadValues = listOf(62.0, Double.NaN, 118.0, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)
+            assertThat(axisRange(axisRuleOf(SeriesType.HEART_RATE), withBadValues)).isEqualTo(AxisRange(60.0, 120.0, null))
         }
 
         @Test
-        fun `pivot side is always exactly centered on its own pivot`() {
-            val pairing = pivotZeroFloorPairing(
-                pivotY = listOf(60.0, 108.0), zeroFloorY = listOf(0.0, 20.0), pivot = 100.0, minDeviation = 5.0, pivotTickCount = 5
-            )
-            assertThat((pairing.pivotNice.min + pairing.pivotNice.max) / 2.0).isEqualTo(100.0)
+        fun `only values that are not finite, no range`() {
+            assertThat(axisRange(AxisRule.ZeroFloor, listOf(Double.NaN, Double.POSITIVE_INFINITY))).isNull()
         }
     }
 
     @Nested
-    inner class AlignZerosTest {
+    inner class FilterToRangeTest {
 
         @Test
-        fun `both series crossing zero symmetrize independently, zero at 50 percent of each own axis`() {
-            val result = alignZerosAtOrigin(aMin = -2.0, aMax = 8.0, bMin = -1.0, bMax = 1.0)
-            assertThat(result).isEqualTo(AlignedRanges(-8.0, 8.0, -1.0, 1.0))
-        }
-
-        @Test
-        fun `both strictly positive pins zero to the bottom of both axes`() {
-            val result = alignZerosAtOrigin(aMin = 1.0, aMax = 5.0, bMin = 2.0, bMax = 10.0)
-            assertThat(result).isEqualTo(AlignedRanges(0.0, 5.0, 0.0, 10.0))
-        }
-
-        @Test
-        fun `both strictly negative pins zero to the top of both axes`() {
-            val result = alignZerosAtOrigin(aMin = -5.0, aMax = -1.0, bMin = -10.0, bMax = -2.0)
-            assertThat(result).isEqualTo(AlignedRanges(-5.0, 0.0, -10.0, 0.0))
-        }
-
-        @Test
-        fun `one all-positive and one all-negative has no useful shared alignment`() {
-            assertThat(alignZerosAtOrigin(aMin = 1.0, aMax = 5.0, bMin = -10.0, bMax = -2.0)).isNull()
-        }
-
-        @Test
-        fun `both completely flat at zero is degenerate and returns null`() {
-            assertThat(alignZerosAtOrigin(aMin = 0.0, aMax = 0.0, bMin = 0.0, bMax = 0.0)).isNull()
-        }
-
-        @Test
-        fun `one side flat at zero borrows the other side's half so the zero line still lands at mid`() {
-            val result = alignZerosAtOrigin(aMin = 0.0, aMax = 0.0, bMin = -5.0, bMax = 5.0)
-            assertThat(result).isEqualTo(AlignedRanges(-5.0, 5.0, -5.0, 5.0))
-        }
-
-        @Test
-        fun `pivot-shifted alignment lands the pivot and the zero at the same fraction`() {
-            // SENS (90-110%, pivot 100) combined with IOB (-5..50, pivot 0)
-            val result = alignZeros(aMin = 90.0, aMax = 110.0, bMin = -5.0, bMax = 50.0, aPivot = 100.0, bPivot = 0.0)
-            assertThat(result).isEqualTo(AlignedRanges(90.0, 110.0, -50.0, 50.0))
-            val nonNull = requireNotNull(result)
-            val pivotFraction = (100.0 - nonNull.aMin) / (nonNull.aMax - nonNull.aMin)
-            val zeroFraction = (0.0 - nonNull.bMin) / (nonNull.bMax - nonNull.bMin)
-            assertThat(pivotFraction).isWithin(1e-9).of(zeroFraction)
+        fun `a point whose value is not a finite number is dropped`() {
+            val points = listOf(0.0 to 1.0, 5.0 to Double.NaN, 10.0 to 2.0, 15.0 to Double.POSITIVE_INFINITY)
+            assertThat(filterToRange(points, 0.0, 20.0)).containsExactly(0.0 to 1.0, 10.0 to 2.0).inOrder()
         }
     }
 
     @Nested
-    inner class ClampedVerticalAxisItemPlacerTest {
+    inner class AlignReferencesTest {
 
-        private val context = mock<CartesianDrawingContext>()
+        private fun AxisBounds.fractionOf(value: Double) = (value - min) / (max - min)
 
         @Test
-        fun `visibleMax clamp drops labels and lines above the bound`() {
-            val delegate = mock<VerticalAxis.ItemPlacer>()
-            whenever(delegate.getLabelValues(any(), any(), any(), any())).thenReturn(listOf(0.0, 1.0, 2.0, 3.0))
-            whenever(delegate.getLineValues(any(), any(), any(), any())).thenReturn(listOf(0.0, 1.0, 2.0, 3.0))
-            val placer = ClampedVerticalAxisItemPlacer(delegate, visibleMax = { 2.0 })
+        fun `both zeros meet halfway, one axis stretched down and the other up`() {
+            val cob = AxisRange(0.0, 90.0, 0.0)
+            val deviations = AxisRange(-10.0, 20.0, 0.0)
 
-            assertThat(placer.getLabelValues(context, 100f, 20f, Axis.Position.Vertical.Start)).containsExactly(0.0, 1.0, 2.0)
-            assertThat(placer.getLineValues(context, 100f, 20f, Axis.Position.Vertical.Start)).containsExactly(0.0, 1.0, 2.0)
+            val (left, right) = alignReferences(cob, deviations)
+
+            assertThat(left.min).isWithin(1e-9).of(-18.0)
+            assertThat(left.max).isEqualTo(90.0)
+            assertThat(right.min).isEqualTo(-10.0)
+            assertThat(right.max).isWithin(1e-9).of(50.0)
         }
 
         @Test
-        fun `visibleMin clamp drops labels below the bound (hides a fake negative tick)`() {
-            val delegate = mock<VerticalAxis.ItemPlacer>()
-            whenever(delegate.getLabelValues(any(), any(), any(), any())).thenReturn(listOf(-82.0, -41.0, 0.0, 41.0, 82.0))
-            val placer = ClampedVerticalAxisItemPlacer(delegate, visibleMin = { 0.0 })
+        fun `a pivot meets the zero of the other axis`() {
+            val sensitivity = AxisRange(60.0, 140.0, 100.0)
+            val cob = AxisRange(0.0, 90.0, 0.0)
 
-            assertThat(placer.getLabelValues(context, 100f, 20f, Axis.Position.Vertical.Start)).containsExactly(0.0, 41.0, 82.0)
+            val (left, right) = alignReferences(sensitivity, cob)
+
+            assertThat(left.fractionOf(100.0)).isWithin(1e-9).of(right.fractionOf(0.0))
         }
 
         @Test
-        fun `no bounds configured passes everything through unfiltered`() {
-            val delegate = mock<VerticalAxis.ItemPlacer>()
-            whenever(delegate.getLabelValues(any(), any(), any(), any())).thenReturn(listOf(-5.0, 0.0, 5.0))
-            val placer = ClampedVerticalAxisItemPlacer(delegate)
+        fun `the references end on one height and nothing is cut off`() {
+            val ranges = listOf(
+                AxisRange(0.0, 90.0, 0.0), AxisRange(-10.0, 20.0, 0.0), AxisRange(-10.0, 0.0, 0.0),
+                AxisRange(60.0, 140.0, 100.0), AxisRange(-0.5, 12.0, 0.0), AxisRange(-3.0, 3.0, 0.0)
+            )
+            for (a in ranges) for (b in ranges) {
+                val (left, right) = alignReferences(a, b)
+                assertThat(left.fractionOf(a.reference!!)).isWithin(1e-9).of(right.fractionOf(b.reference!!))
+                assertThat(left.min).isAtMost(a.min)
+                assertThat(left.max).isAtLeast(a.max)
+                assertThat(right.min).isAtMost(b.min)
+                assertThat(right.max).isAtLeast(b.max)
+            }
+        }
 
-            assertThat(placer.getLabelValues(context, 100f, 20f, Axis.Position.Vertical.Start)).containsExactly(-5.0, 0.0, 5.0)
+        // A heart rate of 60..120 has no zero worth lining up with anything
+        @Test
+        fun `an axis without a reference is not moved`() {
+            val heartRate = AxisRange(60.0, 120.0, null)
+            val cob = AxisRange(0.0, 90.0, 0.0)
+
+            assertThat(alignReferences(heartRate, cob)).isEqualTo(heartRate.bounds to cob.bounds)
+        }
+    }
+
+    @Nested
+    inner class GraphAxesTest {
+
+        @Test
+        fun `a graph without values gets an empty frame`() {
+            assertThat(graphAxes(null, null)).isEqualTo(GraphAxes(EMPTY_AXIS, null))
         }
 
         @Test
-        fun `null line values from the delegate pass through as null`() {
-            val delegate = mock<VerticalAxis.ItemPlacer>()
-            whenever(delegate.getLineValues(any(), any(), any(), any())).thenReturn(null)
-            val placer = ClampedVerticalAxisItemPlacer(delegate, visibleMax = { 2.0 })
+        fun `one series keeps its own range`() {
+            assertThat(graphAxes(AxisRange(0.0, 90.0, 0.0), null)).isEqualTo(GraphAxes(AxisBounds(0.0, 90.0), null))
+        }
 
-            assertThat(placer.getLineValues(context, 100f, 20f, Axis.Position.Vertical.Start)).isNull()
+        @Test
+        fun `two series are lined up at their zeros`() {
+            val cob = AxisRange(0.0, 90.0, 0.0)
+            val deviations = AxisRange(-10.0, 20.0, 0.0)
+
+            val (left, right) = alignReferences(cob, deviations)
+
+            assertThat(graphAxes(cob, deviations)).isEqualTo(GraphAxes(left, right))
+        }
+    }
+
+    @Nested
+    inner class NiceVerticalAxisItemPlacerTest {
+
+        /** A drawing context whose start axis goes from [minY] to [maxY]. */
+        private fun context(minY: Double, maxY: Double): CartesianDrawingContext {
+            val yRange = mock<CartesianChartRanges.YRange> {
+                on { this.minY } doReturn minY
+                on { this.maxY } doReturn maxY
+            }
+            val ranges = mock<CartesianChartRanges> { on { getYRange(any()) } doReturn yRange }
+            return mock { on { this.ranges } doReturn ranges }
+        }
+
+        @Test
+        fun `labels come from the axis range and stop at labelMax`() {
+            // An IOB axis of 0..4 for a 2.9 U IOB, the IOB itself up to 3
+            val placer = NiceVerticalAxisItemPlacer(labelMax = 3.0)
+
+            assertThat(placer.getLabelValues(context(0.0, 4.0), 200f, 20f, Axis.Position.Vertical.Start)).containsExactly(0.0, 1.0, 2.0, 3.0).inOrder()
+        }
+
+        @Test
+        fun `labelMin hides a fake negative label`() {
+            val placer = NiceVerticalAxisItemPlacer(labelMin = 0.0)
+
+            assertThat(placer.getLabelValues(context(-82.0, 82.0), 200f, 20f, Axis.Position.Vertical.Start)).containsExactly(0.0, 50.0).inOrder()
+        }
+
+        @Test
+        fun `the axis is measured for its width with the same labels it draws`() {
+            val placer = NiceVerticalAxisItemPlacer(labelMax = 3.0)
+            val context = context(0.0, 4.0)
+
+            assertThat(placer.getWidthMeasurementLabelValues(context, 200f, 20f, Axis.Position.Vertical.Start))
+                .isEqualTo(placer.getLabelValues(context, 200f, 20f, Axis.Position.Vertical.Start))
+        }
+
+        @Test
+        fun `grid lines are left to Vico, which draws them at the labels`() {
+            assertThat(NiceVerticalAxisItemPlacer().getLineValues(context(0.0, 4.0), 200f, 20f, Axis.Position.Vertical.Start)).isNull()
+        }
+
+        // The placer is part of the extras of the chart model: equal placers must not make Vico redraw
+        @Test
+        fun `placers with the same limits are equal`() {
+            assertThat(NiceVerticalAxisItemPlacer(labelMax = 3.0)).isEqualTo(NiceVerticalAxisItemPlacer(labelMax = 3.0))
+            assertThat(NiceVerticalAxisItemPlacer(labelMax = 3.0)).isNotEqualTo(NiceVerticalAxisItemPlacer(labelMax = 4.0))
+        }
+
+        // Seen on the phone: an empty heart rate graph showed 0, 0.5 and 1 next to a series on the right,
+        // which read as that series' scale
+        @Test
+        fun `an axis without values shows no labels but keeps its width`() {
+            val context = context(0.0, 1.0)
+
+            assertThat(NoLabelsAxisItemPlacer.getLabelValues(context, 200f, 20f, Axis.Position.Vertical.Start)).isEmpty()
+            assertThat(NoLabelsAxisItemPlacer.getWidthMeasurementLabelValues(context, 200f, 20f, Axis.Position.Vertical.Start)).containsExactly(0.0)
         }
     }
 }

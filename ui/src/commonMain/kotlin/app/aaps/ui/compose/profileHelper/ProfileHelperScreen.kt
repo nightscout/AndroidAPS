@@ -21,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -56,7 +57,6 @@ import app.aaps.core.graph.profile.buildIsfRows
 import app.aaps.core.graph.profile.buildTargetRows
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsTopAppBar
@@ -67,20 +67,40 @@ import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.UiStrings
+import app.aaps.ui.compose.profileHelper.defaultProfile.DefaultProfile
 import app.aaps.ui.compose.profileManagement.viewmodels.ProfileHelperViewModel
 import app.aaps.ui.compose.stats.TddStatsCompose
 
 /**
  * Enumeration of available profile calculation/source types.
+ *
+ * @property takesWeight its tab asks for the weight as the other choice to the TDD, because the profile can work out
+ *   the TDD from it. Only Motol can. DPV takes the basal as a share of the TDD and never reads the weight, so with only
+ *   a weight entered it made a profile with no basal at all.
  */
-enum class ProfileType {
+enum class ProfileType(val takesWeight: Boolean = false) {
 
-    MOTOL_DEFAULT,
+    MOTOL_DEFAULT(takesWeight = true),
     DPV_DEFAULT,
     CURRENT,
     AVAILABLE_PROFILE,
     PROFILE_SWITCH
 }
+
+/**
+ * True when a tab of [type] asks for the weight as the other choice to the TDD: only a profile that can work out the
+ * TDD from it ([ProfileType.takesWeight]), and not for an adult ([DefaultProfile.estimatesTddFromWeight]).
+ */
+internal fun asksForWeight(type: ProfileType, age: Int): Boolean =
+    type.takesWeight && DefaultProfile.estimatesTddFromWeight(age)
+
+/**
+ * True when a Motol or DPV tab has what its profile needs: a TDD, or a weight where the weight is asked for. The
+ * weight is kept per tab, so one left from another type or age must not count: it let the button copy a DPV profile
+ * with no basal, or do nothing at all for an adult.
+ */
+internal fun hasProfileInput(type: ProfileType, age: Int, tdd: Double, weight: Double): Boolean =
+    tdd > 0 || (asksForWeight(type, age) && weight > 0)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,11 +129,11 @@ fun ProfileHelperScreen(
     // Check if comparison data is valid (both profiles have sufficient data)
     val isCompareTabValid = run {
         val profile0Valid = when (profileTypes[0]) {
-            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> tdds[0] > 0 || weights[0] > 0
+            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> hasProfileInput(profileTypes[0], ages[0], tdds[0], weights[0])
             else                                               -> true
         }
         val profile1Valid = when (profileTypes[1]) {
-            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> tdds[1] > 0 || weights[1] > 0
+            ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> hasProfileInput(profileTypes[1], ages[1], tdds[1], weights[1])
             else                                               -> true
         }
         profile0Valid && profile1Valid
@@ -170,11 +190,11 @@ fun ProfileHelperScreen(
                     profile1 = sealed1,
                     profile2 = sealed2,
                     icsRows = buildIcRows(sealed1, sealed2, viewModel.dateUtil),
-                    icUnits = viewModel.rh.gs(InterfacesStrings.profile_carbs_per_unit),
+                    icUnits = stringResource(InterfacesStrings.profile_carbs_per_unit),
                     isfsRows = buildIsfRows(sealed1, sealed2, viewModel.profileUtil, viewModel.dateUtil),
-                    isfUnits = viewModel.rh.gs(if (viewModel.getUnits() == GlucoseUnit.MGDL) InterfacesStrings.profile_isf_units_mgdl else InterfacesStrings.profile_isf_units_mmol),
+                    isfUnits = stringResource(if (viewModel.getUnits() == GlucoseUnit.MGDL) InterfacesStrings.profile_isf_units_mgdl else InterfacesStrings.profile_isf_units_mmol),
                     basalsRows = buildBasalRows(sealed1, sealed2, viewModel.dateUtil),
-                    basalUnits = viewModel.rh.gs(InterfacesStrings.profile_ins_units_per_hour),
+                    basalUnits = stringResource(InterfacesStrings.profile_ins_units_per_hour),
                     targetsRows = buildTargetRows(sealed1, sealed2, viewModel.dateUtil, viewModel.profileUtil),
                     targetUnits = viewModel.getUnits().displayLabel,
                     profileName1 = name0,
@@ -204,6 +224,7 @@ fun ProfileHelperScreen(
             ) {
                 when (profileTypes[tabIndex]) {
                     ProfileType.MOTOL_DEFAULT, ProfileType.DPV_DEFAULT -> {
+                        val weightAsked = asksForWeight(profileTypes[tabIndex], ages[tabIndex])
                         DefaultProfileContent(
                             age = ages[tabIndex],
                             onAgeChange = { ages[tabIndex] = it },
@@ -214,8 +235,9 @@ fun ProfileHelperScreen(
                             pct = pcts[tabIndex],
                             onPctChange = { pcts[tabIndex] = it },
                             showPct = profileTypes[tabIndex] == ProfileType.DPV_DEFAULT,
-                            showWeight = tdds[tabIndex] == 0.0,
-                            showTdd = weights[tabIndex] == 0.0,
+                            showWeight = weightAsked && tdds[tabIndex] == 0.0,
+                            // A TDD that is set is always shown, also when an age or type change brought back the weight
+                            showTdd = !weightAsked || weights[tabIndex] == 0.0 || tdds[tabIndex] > 0.0,
                             modifier = Modifier.padding(16.dp)
                         )
                     }

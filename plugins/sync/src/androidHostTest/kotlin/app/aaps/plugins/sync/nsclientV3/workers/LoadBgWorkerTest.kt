@@ -20,10 +20,10 @@ import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.ui.UiInteraction
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
@@ -32,7 +32,9 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -42,6 +44,8 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.reflect.KClass
 import kotlin.test.assertIs
@@ -60,6 +64,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
     @Mock lateinit var l: L
     @Mock lateinit var nsIncomingDataProcessor: NsIncomingDataProcessor
     @Mock lateinit var nsClientRepository: NSClientRepository
+    @Mock lateinit var fullSyncSources: FullSyncSources
     @Mock lateinit var uiInteraction: UiInteraction
     @Mock lateinit var uel: UserEntryLogger
 
@@ -73,8 +78,8 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
                     LoadBgWorker(
                         appContext, workerParameters, aapsLogger, fabricPrivacy,
-                        LoadBgRunner(aapsLogger, preferences, dateUtil,
-                        nsClientV3Plugin, nsClientSource, nsIncomingDataProcessor, storeDataForDb, nsClientRepository)
+                        LoadBgRunner(aapsLogger, dateUtil,
+                        nsClientV3Plugin, nsClientSource, nsIncomingDataProcessor, storeDataForDb, nsClientRepository, fullSyncSources)
                     )
             })
             .build()
@@ -90,9 +95,18 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
         nsClientV3Plugin = NSClientV3Plugin(
             aapsLogger, rh, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
-            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock()
+            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock(), mock(), mock(), mock()
         )
         nsClientV3Plugin.newestDataOnServer = LastModified(LastModified.Collections())
+    }
+
+    // The plugin starts a coroutine scope on the IO dispatcher the moment it is constructed, so a
+    // plugin built per test keeps background work alive after the test method ends. Mockito then
+    // disables the mocks, the leftover coroutine touches one, and the throw lands on whatever test
+    // runs next as UncaughtExceptionsBeforeTest. onStop cancels that scope and waits for it.
+    @AfterEach
+    fun stopPlugin() {
+        runBlocking { nsClientV3Plugin.shutdownForTest() }
     }
 
     @Test
@@ -103,11 +117,11 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
         assertIs<ListenableWorker.Result.Failure>(result)
     }
 
+    /** A master with another BG source takes no BG from Nightscout, outside a Full sync. */
     @Test
     fun notEnabledNSClientSource() = runTest(timeout = 30.seconds) {
         sut = buildSut()
         whenever(nsClientSource.isEnabled()).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(false)
 
         val result = sut.doWorkAndLog()
         assertIs<ListenableWorker.Result.Success>(result)
@@ -139,7 +153,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
             value = 99.0,
             trendArrow = TrendArrow.DOUBLE_UP,
             noise = 1.0,
-            sourceSensor = SourceSensor.DEXCOM_G6_NATIVE,
+            sourceSensor = SourceSensor.DEXCOM_G6,
             ids = IDs(
                 nightscoutId = "nightscoutId"
             )
@@ -181,7 +195,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
             value = 99.0,
             trendArrow = TrendArrow.DOUBLE_UP,
             noise = 1.0,
-            sourceSensor = SourceSensor.DEXCOM_G6_NATIVE,
+            sourceSensor = SourceSensor.DEXCOM_G6,
             ids = IDs(nightscoutId = "nightscoutId")
         )
 
@@ -255,15 +269,17 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun testLoadEnabledWhenAcceptCgmDataIsTrue() = runTest(timeout = 30.seconds) {
+    fun testLoadEnabledWhenNsClientIsBgSource() = runTest(timeout = 30.seconds) {
         whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
         whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
         sut = buildSut()
-        whenever(nsClientSource.isEnabled()).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(true)
+        whenever(nsClientSource.isEnabled()).thenReturn(true)
+        nsClientV3Plugin.doingFullSync = false
         nsClientV3Plugin.nsAndroidClient = nsAndroidClient
         nsClientV3Plugin.lastLoadedSrvModified.collections.entries = 0L
         nsClientV3Plugin.firstLoadContinueTimestamp.collections.entries = now - 1000
+        // Newer data on the server, so the load really asks for it.
+        nsClientV3Plugin.newestDataOnServer?.collections?.entries = now
         whenever(nsAndroidClient.getSgvsNewerThan(anyLong(), anyInt()))
             .thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
 
@@ -272,15 +288,16 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
         assertIs<ListenableWorker.Result.Success>(result)
         // Should not return early with "Load not enabled"
         assertThat(result.outputData.getString("Result")).isNull()
+        verify(nsAndroidClient).getSgvsNewerThan(anyLong(), anyInt())
     }
 
+    /** A Full sync takes BG from Nightscout also on a master with another BG source. */
     @Test
     fun testLoadEnabledDuringFullSync() = runTest(timeout = 30.seconds) {
         whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
         whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
         sut = buildSut()
         whenever(nsClientSource.isEnabled()).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientAcceptCgmData)).thenReturn(false)
         nsClientV3Plugin.nsAndroidClient = nsAndroidClient
         nsClientV3Plugin.lastLoadedSrvModified.collections.entries = 0L
         nsClientV3Plugin.firstLoadContinueTimestamp.collections.entries = now - 1000
@@ -309,7 +326,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
         val result = sut.doWorkAndLog()
 
         assertIs<ListenableWorker.Result.Success>(result)
-        org.mockito.kotlin.verify(storeDataForDb).storeGlucoseValuesToDb()
+        verify(storeDataForDb).storeGlucoseValuesToDb()
     }
 
     @Test
@@ -321,7 +338,7 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
             value = 99.0,
             trendArrow = TrendArrow.DOUBLE_UP,
             noise = 1.0,
-            sourceSensor = SourceSensor.DEXCOM_G6_NATIVE,
+            sourceSensor = SourceSensor.DEXCOM_G6,
             ids = IDs(nightscoutId = "nightscoutId")
         )
 
@@ -339,6 +356,6 @@ internal class LoadBgWorkerTest : TestBaseWithProfile() {
 
         assertIs<ListenableWorker.Result.Success>(result)
         // Should only call once, not continue loading
-        org.mockito.kotlin.verify(nsAndroidClient, org.mockito.kotlin.times(1)).getSgvsModifiedSince(anyLong(), anyInt())
+        verify(nsAndroidClient, times(1)).getSgvsModifiedSince(anyLong(), anyInt())
     }
 }

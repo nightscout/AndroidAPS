@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scenes</string>
     <string name="action_run_scene">Run scene</string>
     <string name="action_run_scene_short">Run scene: %1$s</string>
+    <string name="action_stop_scene">Stop scene</string>
+    <string name="action_stop_scene_short">Stop scene: %1$s</string>
+    <string name="action_scene_not_running">Scene is not running</string>
+    <string name="precondition_scene_running_name">Scene running</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scene %1$s is running</string>
     <string name="action_enable_scene">Enable scene</string>
     <string name="action_enable_scene_short">Enable scene: %1$s</string>
     <string name="action_disable_scene">Disable scene</string>
@@ -56,8 +61,8 @@
     <string name="sendsmsactiondescription">Send SMS to all numbers</string>
     <string name="sendsmsactiontext">Send SMS with text</string>
     <string name="starttemptarget">Start temp target</string>
-    <string name="islesser">is lesser than</string>
-    <string name="isequalorlesser">is equal or lesser than</string>
+    <string name="islesser">is less than</string>
+    <string name="isequalorlesser">is equal or less than</string>
     <string name="isequal">is equal to</string>
     <string name="isequalorgreater">is equal or greater than</string>
     <string name="isgreater">is greater than</string>
@@ -88,7 +93,7 @@
     <string name="add_short">ADD</string>
     <string name="temptargetcompared">Temp target %1$s</string>
     <string name="btdevicecompared">Bluetooth connection to device %1$s %2$s</string>
-    <string name="btdevice">Connection to Bluetooth device </string>
+    <string name="btdevice">Connection to Bluetooth device</string>
     <string name="wifissidcompared">WiFi SSID %1$s %2$s</string>
     <string name="autosenscompared">Autosens %1$s %2$s %%</string>
     <string name="autosenslabel">Autosens %</string>
@@ -108,6 +113,8 @@
     <string name="triggerCannulaAgeDesc">Cannula age %1$s %2$.1f hour</string>
     <string name="triggerPodChangeLabel">Pod activation</string>
     <string name="triggerPodChangeDesc">Pod activated</string>
+    <string name="triggerUnknownLabel">Unknown trigger</string>
+    <string name="triggerUnknownDesc" comment="%1$s=stored trigger type name, not translated. Example: Unknown trigger TriggerFromTheFuture - never true">Unknown trigger %1$s - never true</string>
     <string name="triggerInsulinAgeLabel">Insulin age</string>
     <string name="triggerInsulinAgeDesc">Insulin age %1$s %2$.1f hour</string>
     <string name="triggerPumpBatteryAgeLabel">Pump battery age</string>
@@ -124,6 +131,7 @@
     <string name="taskname">Task name</string>
     <string name="edit_short">EDIT</string>
     <string name="preconditions">Preconditions:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Stopped, not true now: %1$s</string>
     <string name="user_action">User action</string>
     <string name="system_automation">System automation</string>
     <string name="run_automations">Run automations</string>
@@ -147,7 +155,7 @@
     <string name="triggerStepsCountLabel">Steps Count</string>
     <string name="triggerStepsCountDesc">Steps count per %1$s minutes %2$s %3$.0f</string>
     <string name="triggerStepsCountDropdownLabel">Measurement Duration</string>
-
+    <string name="automation_log_entry" comment="One line of the automation run log. %1$s=time, %2$s=a symbol for success or failure, %3$s=rule name (bold), %4$s=what the action did, %5$s=its result. Example: 21:15 ☺ Night low: Start temp target: 8.0mmol/L@60 min(Automation): OK">%1$s %2$s %3$s: %4$s: %5$s</string>
     <!--    SMB mode-->
     <string name="changeSmbState">Enable/disable SMB</string>
     <string name="changeSmbTo">Change SMB to %1$s</string>

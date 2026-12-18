@@ -24,7 +24,6 @@ import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.implementation.maintenance.PeriodicMaintenance
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.queue.Command
@@ -34,11 +33,11 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
-import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.objects.workflow.LoggingWorker
 import app.aaps.core.objects.workflow.MetroWorkerCreator
+import app.aaps.implementation.maintenance.PeriodicMaintenance
 import com.google.common.util.concurrent.ListenableFuture
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -48,7 +47,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.math.abs
 
-class KeepAliveWorker @AssistedInject constructor(
+@AssistedInject
+class KeepAliveWorker(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     aapsLogger: AAPSLogger,
@@ -159,6 +159,8 @@ class KeepAliveWorker @AssistedInject constructor(
         // the WorkManager telemetry below.
         periodicMaintenance.runOnce()
         checkPump()
+        // Retries a missing zero TBR while the pump is disconnected - nothing else does, as the loop is paused
+        loop.verifyZeroDelivery()
         checkAPS()
         workerDbStatus()
         workerActiveStatus()
@@ -246,7 +248,10 @@ class KeepAliveWorker @AssistedInject constructor(
         val lastConnection = pump.lastDataTime.value
         val now = dateUtil.now()
         val isStatusOutdated = lastConnection + STATUS_UPDATE_FREQUENCY < now
-        val isBasalOutdated = abs(requestedProfile.getBasal() - ch.fromPump(pump.baseBasalRate)) > pump.pumpDescription.basalStep
+        // Against the running profile: it holds the rate the pump really gives, which can be rounded to its step
+        // (#2454). The requested one differed by up to a step, and a pump that rounds was read every 5 minutes.
+        // A requested profile that is not running yet is caught first, by the profile check below.
+        val isBasalOutdated = abs((runningProfile ?: requestedProfile).getBasal() - ch.fromPump(pump.baseBasalRate)) > pump.pumpDescription.basalStep
         aapsLogger.debug(LTag.CORE, "Last connection: " + dateUtil.dateAndTimeString(lastConnection))
         // Sometimes it can happen that keepalive is not triggered every 5 minutes as it should.
         // In some cases, it may not even have been started at all.
@@ -259,6 +264,12 @@ class KeepAliveWorker @AssistedInject constructor(
         // last read status attempt and the current time can be slightly over 5 minutes (for example,
         // 300041 milliseconds instead of exactly 300000). Add 30 extra seconds to allow for
         // plenty of tolerance.
+        // The running EPS was made for a switch that is no longer in force. A temporary switch that ended on the
+        // same values as the profile under it is the case that needs this: nothing else differs, and the EPS has
+        // no end of its own. The pump is not set again for an equal profile, only a new EPS is written. Master
+        // only: on a client the link is the master's id, and a client writes no EPS.
+        val fromAnotherSwitch = !config.AAPSCLIENT && runningProfile is ProfileSealed.EPS &&
+            runningProfile.value.originalPsId.let { it != null && it != ps.id }
         val runningMode = loop.runningMode()
         if (lastReadStatus != 0L && (now - lastReadStatus).coerceIn(minimumValue = 0, maximumValue = null) <= T.secs(5 * 60 + 30).msecs()) {
             localAlertUtils.checkPumpUnreachableAlarm(lastConnection, isStatusOutdated, runningMode == RM.Mode.DISCONNECTED_PUMP)
@@ -269,8 +280,8 @@ class KeepAliveWorker @AssistedInject constructor(
             runningProfile == null ||
             (
                 (!pump.isThisProfileSet(requestedProfile) ||
-                    !requestedProfile.isEqual(runningProfile) ||
-                    (runningProfile is ProfileSealed.EPS && runningProfile.value.originalEnd < dateUtil.now() && runningProfile.value.originalDuration != 0L)
+                    !requestedProfile.isAppliedAs(runningProfile) ||
+                    fromAnotherSwitch
                     )
                     && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)
                 )

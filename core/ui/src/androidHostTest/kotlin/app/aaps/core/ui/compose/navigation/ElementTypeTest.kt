@@ -87,12 +87,40 @@ class ElementTypeTest {
         val expectedPreferences = setOf(
             ElementType.SETTINGS,
             ElementType.SETUP_WIZARD,
-            ElementType.MAINTENANCE,
-            ElementType.CONFIGURATION,
-            ElementType.SCENE_MANAGEMENT
+            ElementType.MAINTENANCE
         )
         expectedPreferences.forEach { type ->
             assertThat(type.protection).isEqualTo(ProtectionCheck.Protection.PREFERENCES)
+        }
+    }
+
+    /**
+     * Configuration opens without a password. Its list only shows the active plugins and opens their
+     * screens, which search and quick launch open without one too. Switching a plugin still asks for
+     * the settings password, on the category screen (see `ElementNavigatorTest`).
+     */
+    @Test
+    fun configuration_opensWithoutAuth() {
+        assertThat(ElementType.CONFIGURATION.protection).isEqualTo(ProtectionCheck.Protection.NONE)
+    }
+
+    /**
+     * These screens open read only with bolus protection, so a preset or a scene can be used. Changing
+     * one asks for settings protection on the screen. Starting a scene changes therapy, so it needs bolus
+     * protection too (#5429).
+     */
+    @Test
+    fun managementScreensAndScenes_requireBolusAuth() {
+        val expectedBolusProtected = setOf(
+            ElementType.PROFILE_MANAGEMENT,
+            ElementType.TEMP_TARGET_MANAGEMENT,
+            ElementType.INSULIN_MANAGEMENT,
+            ElementType.QUICK_WIZARD_MANAGEMENT,
+            ElementType.SCENE_MANAGEMENT,
+            ElementType.SCENE
+        )
+        expectedBolusProtected.forEach { type ->
+            assertThat(type.protection).isEqualTo(ProtectionCheck.Protection.BOLUS)
         }
     }
 

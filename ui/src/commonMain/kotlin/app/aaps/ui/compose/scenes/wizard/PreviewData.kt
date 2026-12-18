@@ -4,7 +4,6 @@ import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
-import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.scenes.SceneTemplate
 
 internal val previewState = SceneWizardViewModel.WizardState(
@@ -14,7 +13,7 @@ internal val previewState = SceneWizardViewModel.WizardState(
     smbEnabled = false,
     runningModeEnabled = false,
     carePortalEnabled = true,
-    ttAction = SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0),
+    ttAction = SceneAction.TempTarget(targetMgdl = 140.0),
     carePortalAction = SceneAction.CarePortalEvent(type = TE.Type.EXERCISE),
     durationMinutes = 60,
     name = "Exercise",

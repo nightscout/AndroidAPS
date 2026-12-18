@@ -11,6 +11,7 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.plugin.PluginDescription
@@ -78,16 +79,16 @@ class UnscentedKalmanFilterPlugin(
     aapsLogger: AAPSLogger,
     rh: TextResolver,
     preferences: Preferences,
-    private val persistenceLayer: PersistenceLayer
+    private val persistenceLayer: PersistenceLayer,
+    notificationManager: NotificationManager
 ) : PluginBaseWithPreferences(
     pluginDescription = PluginDescription()
         .mainType(PluginType.SMOOTHING)
         .icon(Icons.Default.Timeline)
         .pluginName(SmoothingStrings.UKF_name)
-        .shortName(SmoothingStrings.smoothing_shortname)
         .description(SmoothingStrings.description_UKF),
     ownPreferences = UkfLongNonKey.entries + UkfIntNonKey.entries + UkfDoubleNonKey.entries,
-    aapsLogger, rh, preferences
+    aapsLogger, rh, preferences, notificationManager
 ), Smoothing {
 
     // ============================================================
@@ -822,14 +823,14 @@ class UnscentedKalmanFilterPlugin(
                 r = adaptMeasurementNoise(r, innovations, rawInnovationVariance)
             }
 
-            // Diagnostics on outliers, using effective covariance.
-            if (mahalSqEff > chiSquaredThreshold || abs(innovation) > outlierAbsolute) {
-                aapsLogger.debug(
-                    LTag.GLUCOSE,
+            // Diagnostics on outliers, using effective covariance. Only for new measurements: the
+            // whole history is replayed on every call (see the log below).
+            if (isNewData && (mahalSqEff > chiSquaredThreshold || abs(innovation) > outlierAbsolute)) {
+                aapsLogger.debug(LTag.GLUCOSE) {
                     "UKF: Outlier detected - χ²=${mahalSqEff.fmt(2)}, " +
                         "innovation=${innovation.fmt(1)}, " +
                         "P[0]=${p[0].fmt(1)}"
-                )
+                }
             }
 
             if (isNewData) {
@@ -842,8 +843,10 @@ class UnscentedKalmanFilterPlugin(
             }
 
             // Logging with effective parameters (just switch to xPredEff for consistency).
-            aapsLogger.warn(
-                LTag.GLUCOSE,
+            // Only for new measurements, at debug level, and built only when debug logging is on.
+            // The whole history is replayed on every call, so logging every point at warn level
+            // wrote about 2,400 lines per minute with one-minute CGM values.
+            if (isNewData) aapsLogger.debug(LTag.GLUCOSE) {
                 "UKF: live R=${r.fmt(1)}, " +
                     "R_eff=${rEff.fmt(1)}, " +
                     "BG=${z.fmt(0)}, " +
@@ -853,7 +856,7 @@ class UnscentedKalmanFilterPlugin(
                     "qScale=${qScale.fmt(1)}, " +
                     "P[0]=${p[0].fmt(1)}, " +
                     "P[3]=${p[3].fmt(4)}"
-            )
+            }
 
             val resultIdx = i - startIdx
             forwardResults[resultIdx] = x[0]

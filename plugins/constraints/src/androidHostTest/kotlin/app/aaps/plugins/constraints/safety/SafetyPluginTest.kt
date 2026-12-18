@@ -1,9 +1,9 @@
 package app.aaps.plugins.constraints.safety
 
-import app.aaps.plugins.constraints.ConstraintsStrings
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
@@ -11,21 +11,22 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.profiling.Profiler
 import app.aaps.core.interfaces.pump.PumpWithConcentration
+import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.objects.constraints.ConstraintObject
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.plugins.aps.ApsStrings
 import app.aaps.plugins.aps.openAPSAMA.DetermineBasalAMA
 import app.aaps.plugins.aps.openAPSAMA.OpenAPSAMAPlugin
 import app.aaps.plugins.aps.openAPSSMB.DetermineBasalSMB
 import app.aaps.plugins.aps.openAPSSMB.GlucoseStatusCalculatorSMB
 import app.aaps.plugins.aps.openAPSSMB.OpenAPSSMBPlugin
+import app.aaps.plugins.constraints.ConstraintsStringsValues
 import app.aaps.plugins.source.GlimpPlugin
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -33,6 +34,8 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 class SafetyPluginTest : TestBaseWithProfile() {
@@ -49,6 +52,12 @@ class SafetyPluginTest : TestBaseWithProfile() {
     @Mock lateinit var determineBasalSMB: DetermineBasalSMB
     @Mock lateinit var loop: Loop
 
+    /**
+     * Real English for every reason these plugins build, so the sentences asserted below are the ones the
+     * user reads. `:shared:tests` cannot see this module, so the generated map is handed over here.
+     */
+    private val text = generatedTextResolver("constraints" to ConstraintsStringsValues::textOf)
+
     private lateinit var safetyPlugin: SafetyPlugin
     private lateinit var openAPSAMAPlugin: OpenAPSAMAPlugin
     private lateinit var openAPSSMBPlugin: OpenAPSSMBPlugin
@@ -62,46 +71,25 @@ class SafetyPluginTest : TestBaseWithProfile() {
             whenever(persistenceLayer.getApsResults(any(), any())).thenReturn(emptyList())
         }
 
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.hardlimit)).thenReturn("hard limit")
-        whenever(rh.gs(CoreUiStrings.itmustbepositivevalue)).thenReturn("it must be positive value")
-        whenever(rh.gs(CoreUiStrings.pumplimit)).thenReturn("pump limit")
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.maxvalueinpreferences)).thenReturn("max value in preferences")
-        // :plugins:aps resolves its own strings through TextRef, so these need the ApsStrings key, not ConstraintsStrings.
-        whenever(rh.gs(ApsStrings.hardlimit)).thenReturn("hard limit")
-        whenever(rh.gs(CoreUiStrings.limitingbasalratio)).thenReturn("Limiting max basal rate to %1\$.2f U/h because of %2\$s")
-        whenever(rh.gs(ApsStrings.maxvalueinpreferences)).thenReturn("max value in preferences")
-        whenever(rh.gs(ApsStrings.limiting_iob)).thenReturn("Limiting IOB to %1\$.1f U because of %2\$s")
-        whenever(rh.gs(ApsStrings.max_daily_basal_multiplier)).thenReturn("max daily basal multiplier")
-        whenever(rh.gs(ApsStrings.max_basal_multiplier)).thenReturn("max basal multiplier")
-        whenever(rh.gs(CoreUiStrings.limitingbolus)).thenReturn("Limiting bolus to %1\$.1f U because of %2\$s")
-        whenever(rh.gs(CoreUiStrings.limitingbasalratio)).thenReturn("Limiting max basal rate to %1\$.2f U/h because of %2\$s")
-        whenever(rh.gs(CoreUiStrings.limiting_iob)).thenReturn("Limiting IOB to %1\$.1f U because of %2\$s")
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.limitingcarbs)).thenReturn("Limiting carbs to %1\$d g because of %2\$s")
-        whenever(rh.gs(CoreUiStrings.limitingpercentrate)).thenReturn("Limiting max percent rate to %1\$d%% because of %2\$s")
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.pumpisnottempbasalcapable)).thenReturn("Pump is not temp basal capable")
-        whenever(rh.gs(ApsStrings.increasing_max_basal)).thenReturn("Increasing max basal value because setting is lower than your max basal in profile")
-        whenever(rh.gs(ApsStrings.smb_disabled_in_preferences)).thenReturn("SMB disabled in preferences")
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.closed_loop_disabled_on_dev_branch)).thenReturn("Running dev version. Closed loop is disabled.")
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.smbalwaysdisabled)).thenReturn("SMB always and after carbs disabled because active BG source doesn\\'t support advanced filtering")
-        whenever(rh.gs(app.aaps.plugins.constraints.ConstraintsStrings.smbnotallowedinopenloopmode)).thenReturn("SMB not allowed in open loop mode")
-        whenever(rh.gs(CoreUiStrings.lowglucosesuspend)).thenReturn("Low Glucose Suspend")
 
         whenever(activePlugin.activePump).thenReturn(pumpWithConcentration)
         whenever(pumpWithConcentration.pumpDescription).thenReturn(pumpDescription)
+        // The step is the interface default, read from the description above. A plain mock would answer 0.0.
+        whenever(pumpWithConcentration.bolusStepSize(any())).thenCallRealMethod()
         whenever(config.APS).thenReturn(true)
-        safetyPlugin = SafetyPlugin(aapsLogger, rh, preferences, constraintChecker, activePlugin, hardLimits, config, persistenceLayer, dateUtil, notificationManager, decimalFormatter)
+        safetyPlugin = SafetyPlugin(aapsLogger, text, preferences, constraintChecker, activePlugin, hardLimits, config, persistenceLayer, dateUtil, notificationManager, decimalFormatter)
         openAPSSMBPlugin =
             OpenAPSSMBPlugin(
-                aapsLogger, rxBus, constraintChecker, rh, profileFunction, profileUtil, config, activePlugin, iobCobCalculator,
+                aapsLogger, rxBus, constraintChecker, text, profileFunction, profileUtil, config, activePlugin, iobCobCalculator,
                 hardLimits, preferences, dateUtil, processedTbrEbData, persistenceLayer, glucoseStatusProvider, tddCalculator, bgQualityCheck,
                 notificationManager, determineBasalSMB, profiler, GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch,
-                fabricPrivacy
+                fabricPrivacy, smbSwitch
             )
         openAPSAMAPlugin =
             OpenAPSAMAPlugin(
-                aapsLogger, rxBus, constraintChecker, rh, config, profileFunction, activePlugin, iobCobCalculator, processedTbrEbData,
+                aapsLogger, rxBus, constraintChecker, text, config, profileFunction, activePlugin, iobCobCalculator, processedTbrEbData,
                 hardLimits, dateUtil, persistenceLayer, glucoseStatusProvider, preferences, determineBasalAMA,
-                GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch, fabricPrivacy
+                GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch, fabricPrivacy, mock()
             )
     }
 
@@ -144,7 +132,9 @@ class SafetyPluginTest : TestBaseWithProfile() {
     fun bgSourceShouldPreventSMBAlways() = runTest {
         whenever(persistenceLayer.isAdvancedFilteringSupported()).thenReturn(false)
         val c = safetyPlugin.isAdvancedFilteringEnabled(ConstraintObject(true, aapsLogger))
-        assertThat(c.getReasons()).isEqualTo("Safety: SMB always and after carbs disabled because active BG source doesn\\'t support advanced filtering")
+        // A plain apostrophe. `strings.xml` writes it `\'` because AAPT needs the escape, and the old stub
+        // repeated the escape into the expected value - so the test asserted text no user ever saw.
+        assertThat(c.getReasons()).isEqualTo("Safety: SMB always and after carbs disabled because active BG source doesn't support advanced filtering")
         assertThat(c.value()).isFalse()
     }
 
@@ -191,7 +181,6 @@ class SafetyPluginTest : TestBaseWithProfile() {
 Safety: Percent rate 2147483647% recalculated to 21474836.47 U/h with current basal 1.00 U/h
 Safety: Limiting max basal rate to 2.00 U/h because of hard limit
 Safety: Limiting max percent rate to 200% because of pump limit
-Safety: Limiting max basal rate to 500.00 U/h because of pump limit
     """.trimIndent()
         )
         assertThat(i.getMostLimitedReasons()).isEqualTo(
@@ -259,6 +248,78 @@ Safety: Limiting max basal rate to 500.00 U/h because of pump limit
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
         val d = safetyPlugin.applyBolusConstraints(ConstraintObject(Double.MAX_VALUE, aapsLogger))
         assertThat(d.value()).isWithin(0.001).of(2.2)
+    }
+
+    @Test
+    fun bolusIsFlooredToTheStepThePumpReported() {
+        // #946: a Dana RS set to a 0.1 U step. The pump type says 0.05 U, the description says 0.1 U.
+        whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(3.0)
+        whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
+        pumpDescription.fillFor(PumpType.DANA_RS).bolusStep = 0.1
+        val d = safetyPlugin.applyBolusConstraints(ConstraintObject(1.55, aapsLogger))
+        assertThat(d.value()).isWithin(0.001).of(1.5)
+    }
+
+    @Test
+    fun bolusIsFlooredToTheStepInInsulinUnits() {
+        // A bolus is in insulin units, so the step comes from the active pump, which converts the pump's step:
+        // U20 insulin on a 0.05 U pump steps by 0.01 U. On the step of the pump itself 1.23 would become 1.2,
+        // and the wizard (which compares with 0.01) would call that rounding a constraint.
+        whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(3.0)
+        whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
+        // doReturn: the setup made bolusStepSize call the real method, which whenever() would run.
+        doReturn(0.01).whenever(pumpWithConcentration).bolusStepSize(any())
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS)
+        val d = safetyPlugin.applyBolusConstraints(ConstraintObject(1.23, aapsLogger))
+        assertThat(d.value()).isWithin(0.001).of(1.23)
+    }
+
+    @Test
+    fun percentRateIsLimitedByTheMaxPercentInTheDescription() {
+        // The description is the truth, not the pump type behind it (GENERIC_AAPS allows 500 %).
+        whenever(preferences.get(DoubleKey.ApsMaxBasal)).thenReturn(1.0)
+        whenever(preferences.get(DoubleKey.ApsMaxCurrentBasalMultiplier)).thenReturn(4.0)
+        whenever(preferences.get(DoubleKey.ApsMaxDailyMultiplier)).thenReturn(3.0)
+        whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
+        pumpDescription.tempBasalStyle = PumpDescription.PERCENT
+        pumpDescription.maxTempPercent = 150
+        val i = ConstraintObject(Int.MAX_VALUE, aapsLogger)
+        safetyPlugin.applyBasalPercentConstraints(i, validProfile)
+        assertThat(i.value()).isEqualTo(150)
+        // A percent limit, said in percent - it used to be "Limiting max basal rate to 150.00 U/h".
+        assertThat(i.getMostLimitedReasons()).isEqualTo("Safety: Limiting max percent rate to 150% because of pump limit")
+    }
+
+    @Test
+    fun extendedBolusIsFlooredToTheStepInTheDescription() {
+        // The description of the active pump is in insulin units: a 0.1 U step at U200 is 0.2 here.
+        // The pump type behind it (GENERIC_AAPS) says 0.05 U, which would give 1.55.
+        whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(10.0)
+        whenever(preferences.get(StringKey.SafetyAge)).thenReturn("adult")
+        pumpDescription.extendedBolusStep = 0.2
+        val d = safetyPlugin.applyExtendedBolusConstraints(ConstraintObject(1.55, aapsLogger))
+        assertThat(d.value()).isWithin(0.001).of(1.4)
+    }
+
+    @Test
+    fun extendedBolusIsLimitedByTheMaxInTheDescription() {
+        whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(10.0)
+        whenever(preferences.get(StringKey.SafetyAge)).thenReturn("adult")
+        pumpDescription.extendedBolusStep = 0.1
+        pumpDescription.extendedBolusMaxAmount = 2.0
+        val d = safetyPlugin.applyExtendedBolusConstraints(ConstraintObject(3.0, aapsLogger))
+        assertThat(d.value()).isWithin(0.001).of(2.0)
+    }
+
+    @Test
+    fun extendedBolusStepWithAFloatTailDoesNotMakeTheMaxNegative() {
+        // 0.05 * 0.2 (a 0.05 U step at U20) is 0.010000000000000002. Round used to overflow on it above about
+        // 9.2 U, and the max extended bolus came out as -8.45 U.
+        whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(10.0)
+        whenever(preferences.get(StringKey.SafetyAge)).thenReturn("adult")
+        pumpDescription.extendedBolusStep = 0.05 * 0.2
+        val d = safetyPlugin.applyExtendedBolusConstraints(ConstraintObject(Double.MAX_VALUE, aapsLogger))
+        assertThat(d.value()).isWithin(0.001).of(10.0)
     }
 
     @Test

@@ -32,7 +32,6 @@ import app.aaps.core.ui.compose.icons.Pump
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.search.SearchableItem
 import app.aaps.core.ui.search.SearchableProvider
-import app.aaps.ui.UiStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
@@ -50,7 +49,8 @@ import dev.zacsweers.metro.binding
  */
 @ContributesIntoSet(AppScope::class, binding = binding<SearchableProvider>())
 @SingleIn(AppScope::class)
-class BuiltInSearchables @Inject constructor(
+@Inject
+class BuiltInSearchables(
     private val rh: TextResolver,
     private val insulinManager: InsulinManager,
     private val profileFunction: ProfileFunction,
@@ -83,7 +83,7 @@ class BuiltInSearchables @Inject constructor(
                     else null
                 },
                 BooleanKey.OverviewKeepScreenOn,
-                StringKey.GeneralPatientName,
+                StringKey.GeneralInstanceName,
             ),
             icon = Icons.Default.Settings
         )

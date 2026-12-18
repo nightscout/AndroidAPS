@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 import org.skyscreamer.jsonassert.JSONAssert
 
 private const val STRING_JSON = """{"data":{"minutes":30},"type":"ActionSMBMaxMinutesChange"}"""
@@ -18,9 +17,7 @@ class ActionSMBMaxMinutesChangeTest : ActionsTestBase() {
     private lateinit var sut: ActionSMBMaxMinutesChange
 
     @BeforeEach fun setUp() {
-        whenever(rh.gs(AutomationStrings.changeSmbMaxMinutesTo)).thenReturn("Change SMB max minutes to %1\$d min")
-
-        sut = ActionSMBMaxMinutesChange(aapsLogger, rh, { pumpEnactResultProvider() }, preferences)
+        sut = ActionSMBMaxMinutesChange(aapsLogger, text, { pumpEnactResultProvider() }, preferences)
     }
 
     @Test fun friendlyName() = runTest {

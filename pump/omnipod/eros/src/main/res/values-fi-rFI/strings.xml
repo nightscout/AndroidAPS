@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Omnipod Eros - Description -->
+    <string name="omnipod_eros_pump_description">Pumppuintegraatio Omnipod Eros -pumpulle (vanhempi malli, jossa on läpinäkyvä neulansuojus). Vaatii RileyLink-laitteen, jonka laiteohjelmiston versio on vähintään 2.0.</string>
+    <!-- Omnipod Eros - Overview -->
+    <!-- Omnipod Eros - Errors -->
+    <string name="omnipod_eros_error_riley_link_address_invalid">RileyLink-osoite on virheellinen.</string>
+    <!-- Omnipod Eros - Preferences -->
+    <string name="omnipod_eros_preferences_pulse_log_button_enabled">Näytä Pulssiloki-painike Podin hallinta -valikossa</string>
+    <string name="omnipod_eros_preferences_riley_link_stats_button_enabled">Näytä RileyLink-tilastot-painike Podin hallinta -valikossa</string>
+    <string name="omnipod_eros_preferences_battery_change_logging_enabled">Ota pariston vaihdon kirjaus käyttöön Toiminnoissa</string>
+    <string name="omnipod_eros_preferences_category_riley_link">RileyLink</string>
+    <string name="omnipod_eros_history_bolus_value">%1$.2f U</string>
+    <string name="omnipod_eros_history_bolus_value_with_carbs">%1$.2f U, HH=%2$.1f g</string>
+    <string name="omnipod_eros_history_tbr_value">Taso: %1$.2f U/h, kesto: %2$d minuuttia</string>
+    <!-- Omnipod Eros - Error -->
+    <string name="omnipod_eros_error_crc_mismatch">Tiedonsiirto epäonnistui: viestin eheyden tarkistus epäonnistui</string>
+    <string name="omnipod_eros_error_invalid_packet_type">Tiedonsiirto epäonnistui: podilta saatiin virheellinen paketti</string>
+    <string name="omnipod_eros_error_invalid_progress_state">Tiedonsiirto epäonnistui: podi on väärässä tilassa</string>
+    <string name="omnipod_eros_error_invalid_response">Tiedonsiirto epäonnistui: podilta saatiin virheellinen vastaus</string>
+    <string name="omnipod_eros_error_invalid_message_sequence_number">Tiedonsiirto epäonnistui: podilta saatiin viesti, jonka järjestysnumero on virheellinen</string>
+    <string name="omnipod_eros_error_invalid_message_address">Tiedonsiirto epäonnistui: podilta saatiin viesti, jonka osoite on virheellinen</string>
+    <string name="omnipod_eros_error_message_decoding_failed">Tiedonsiirto epäonnistui: podin viestin purkaminen epäonnistui</string>
+    <string name="omnipod_eros_error_nonce_resync_failed">Tiedonsiirto epäonnistui: noncen uudelleensynkronointi epäonnistui</string>
+    <string name="omnipod_eros_error_nonce_out_of_sync">Tiedonsiirto epäonnistui: nonce ei ole synkronissa</string>
+    <string name="omnipod_eros_error_not_enough_data">Tiedonsiirto epäonnistui: podilta saatiin liian vähän tietoja</string>
+    <string name="omnipod_eros_error_pod_fault">Podin vika (%1$03d %2$s) havaittu. Deaktivoi podi ja aktivoi uusi</string>
+    <string name="omnipod_eros_error_pod_returned_error_response">Tiedonsiirto epäonnistui: podi palautti virhevastauksen</string>
+    <string name="omnipod_eros_error_communication_failed_no_response_from_riley_link">Ei vastausta RileyLinkiltä</string>
+    <string name="omnipod_eros_error_communication_failed_riley_link_interrupted">RileyLink keskeytyi</string>
+    <string name="omnipod_eros_error_communication_failed_no_response_from_pod">Ei vastausta podilta</string>
+    <string name="omnipod_eros_error_set_basal_failed_delivery_might_be_suspended">Basaaliprofiilin asettaminen epäonnistui. Annostelu voi olla keskeytetty! Päivitä podin tila käsin pumppunäkymässä ja jatka annostelua tarvittaessa.</string>
+    <string name="omnipod_eros_error_set_basal_might_have_failed_delivery_might_be_suspended">Basaaliprofiilin asettaminen on ehkä epäonnistunut. Annostelu voi olla keskeytetty! Päivitä podin tila käsin pumppunäkymässä ja jatka annostelua tarvittaessa.</string>
+    <string name="omnipod_eros_error_set_basal_failed_delivery_suspended">Basaaliprofiilin asettaminen epäonnistui. Annostelu on keskeytetty! Jatka annostelua käsin pumppunäkymässä.</string>
+    <string name="omnipod_eros_error_cancel_temp_basal_failed_uncertain">Tilapäisen basaalin peruminen on ehkä epäonnistunut. Päivitä podin tila käsin pumppunäkymässä.</string>
+    <string name="omnipod_eros_error_set_temp_basal_failed_old_tbr_might_be_cancelled">Tilapäisen basaalin asettaminen epäonnistui. Jos tilapäinen basaali oli jo käynnissä, se on ehkä peruttu. Päivitä podin tila käsin pumppunäkymässä.</string>
+    <string name="omnipod_eros_error_set_temp_basal_failed_old_tbr_cancelled_new_might_have_failed">Tilapäisen basaalin asettaminen on ehkä epäonnistunut. Jos tilapäinen basaali oli jo käynnissä, se on peruttu. Päivitä podin tila käsin pumppunäkymässä.</string>
+    <string name="omnipod_eros_error_set_temp_basal_failed_validation">TBR:n keston on oltava suurempi kuin nolla ja %1$s minuutin monikerta.</string>
+    <string name="omnipod_eros_error_set_time_failed_delivery_might_be_suspended">Ajan asettaminen saattoi epäonnistua. Annostelu saattaa olla keskeytetty! Päivitä podin tila käsin pumppunäkymässä ja jatka annostelua tarvittaessa.</string>
+    <string name="omnipod_eros_error_set_time_failed_delivery_suspended">Ajan asettaminen epäonnistui. Annostelu on keskeytetty! Jatka annostelua käsin pumppunäkymässä.</string>
+    <string name="omnipod_eros_error_automatic_time_or_timezone_change_failed">Podin ajan automaattinen muuttaminen epäonnistui. Synkronoi aika käsin pumppunäkymässä.</string>
+    <string name="omnipod_eros_error_bolus_failed_uncertain">Boluksen onnistumista ei voitu varmistaa. Tarkista itse kuuntelemalla naksahduksia, annosteleeko podi bolusta. <b>Jos olet varma, että bolus ei onnistunut, poista bolusmerkintä itse Hoidoista, vaikka napsauttaisit nyt ”Peru bolus”!</b></string>
+    <string name="omnipod_eros_error_bolus_failed_uncertain_smb">SMB-boluksen (%1$.2f U) onnistumista ei voitu varmistaa. <b>Jos olet varma, että bolus ei onnistunut, poista SMB-merkintä itse Hoidoista.</b></string>
+    <string name="omnipod_eros_error_tbr_running_but_aaps_not_aware">Podissa on käynnissä tilapäinen basaali, mutta AAPS ei tiedä tästä tilapäisestä basaalista. Peru tilapäinen basaali itse.</string>
+    <!-- Omnipod Eros - Pod Management -->
+    <string name="omnipod_eros_pod_management_button_riley_link_stats">RileyLink-tilastot</string>
+    <string name="omnipod_eros_pod_management_button_reset_riley_link_config">Nollaa RileyLink</string>
+    <string name="omnipod_eros_pod_management_pulse_log">Pulssiloki</string>
+    <string name="omnipod_eros_pod_management_pulse_log_value">Pulssiloki (kopioitu leikepöydälle)</string>
+    <!-- Omnipod Eros - Pod Activation Wizard -->
+    <string name="omnipod_eros_pod_activation_wizard_start_pod_activation_text">Täytä uusi podi insuliinilla, joka riittää 3 päiväksi.\n\nKuuntele täytön aikana podin kahta piippausta. Ne kertovat, että vähimmäismäärä 80 U on täytetty. Tyhjennä täyttöruisku kokonaan, myös kahden piippauksen jälkeen.\n\nKun olet täyttänyt podin, paina <b>Seuraava</b>.\n\n<b>Huom.:</b> älä poista podin neulansuojusta vielä.\n<b>Huom.:</b> aseta RileyLink pystyasentoon ja podi muutaman senttimetrin päähän siitä.</string>
+    <string name="omnipod_eros_pod_activation_wizard_initialize_pod_text">Yritetään yhdistää uusi podi pariksi ja esitäyttää se.\n\nKun alustus on onnistunut, voit painaa <b>Seuraava</b>.\n\n<b>Huom.:</b> aseta RileyLink pystyasentoon ja podi muutaman senttimetrin päähän siitä.</string>
+</resources>

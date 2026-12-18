@@ -4,6 +4,7 @@ import app.aaps.core.data.model.DS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -12,15 +13,18 @@ import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.mapper.convertToRemoteAndBack
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
 import app.aaps.plugins.sync.nsclientV3.data.ProcessedDeviceStatusDataImpl
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 
 @Suppress("SpellCheckingInspection")
@@ -35,6 +39,7 @@ internal class DeviceStatusExtensionKtTest : TestBase() {
     @Mock lateinit var overviewData: OverviewData
     @Mock lateinit var calculationWorkflow: CalculationWorkflow
     @Mock lateinit var nsClientV3Plugin: NSClientV3Plugin
+    @Mock lateinit var iobCobCalculator: IobCobCalculator
     private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
     private lateinit var nsDeviceStatusHandler: NSDeviceStatusHandler
     private val testScope = CoroutineScope(Dispatchers.Unconfined)
@@ -45,9 +50,13 @@ internal class DeviceStatusExtensionKtTest : TestBase() {
         nsDeviceStatusHandler = NSDeviceStatusHandler(
             preferences, config, dateUtil, processedDeviceStatusData, aapsLogger,
             persistenceLayer, overviewData, calculationWorkflow, rxBus, testScope,
-            { nsClientV3Plugin }
+            { nsClientV3Plugin }, { apsResult }, { iobCobCalculator }, NsWorkCounter()
         )
         whenever(config.AAPSCLIENT).thenReturn(true)
+        // The handler stores the loop result of the device status
+        whenever(apsResult.with(any())).thenReturn(apsResult)
+        whenever(apsResult.algorithm).thenReturn(APSResult.Algorithm.SMB)
+        runBlocking { whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(emptyList()) }
     }
 
     @Test
@@ -85,5 +94,25 @@ internal class DeviceStatusExtensionKtTest : TestBase() {
         assertThat(nsDeviceStatus2.uploader?.battery).isEqualTo(nsDeviceStatus.uploader?.battery)
         assertThat(nsDeviceStatus2.pump?.battery).isEqualTo(nsDeviceStatus.pump?.battery)
         assertThat(nsDeviceStatus2.openaps?.enacted?.toString()).isEqualTo(nsDeviceStatus.openaps?.enacted?.toString())
+    }
+
+    /**
+     * What the master sends for a pod above its measuring range (`PumpStatusProviderImpl`) goes through
+     * Nightscout and reaches a client with the override, so the client can show "50+ U" (#5572).
+     */
+    @Test
+    fun `a reservoir above the measuring range reaches the client with its override`() {
+        val deviceStatus = DS(
+            timestamp = 10000,
+            device = "openaps://samsung SM-G970F",
+            pump = """{"reservoir":50,"reservoir_display_override":"50+ U","clock":"2023-01-02T15:25:05.826Z"}""",
+            uploaderBattery = 60,
+            isCharging = false
+        )
+
+        nsDeviceStatusHandler.handleNewData(arrayOf(deviceStatus.toNSDeviceStatus().convertToRemoteAndBack()))
+
+        assertThat(processedDeviceStatusData.pumpData!!.reservoir).isEqualTo(50.0)
+        assertThat(processedDeviceStatusData.pumpData!!.reservoirDisplayOverride).isEqualTo("50+ U")
     }
 }

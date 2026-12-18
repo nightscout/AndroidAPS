@@ -10,13 +10,15 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
-import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
+import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.plugin.PluginBase
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
+import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
+import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -56,6 +58,12 @@ import app.aaps.pump.diaconn.keys.DiaconnIntNonKey
 import app.aaps.pump.diaconn.keys.DiaconnIntentKey
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.pump.diaconn.service.DiaconnG8Service
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.IntKey
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -63,20 +71,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.IntKey
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
 @IntKey(1100)
 @SingleIn(AppScope::class)
-class DiaconnG8Plugin @Inject constructor(
+@Inject
+class DiaconnG8Plugin(
     aapsLogger: AAPSLogger,
     override val rh: ResourceHelper,
     preferences: Preferences,
@@ -91,7 +95,8 @@ class DiaconnG8Plugin @Inject constructor(
     private val diaconnHistoryDatabase: DiaconnHistoryDatabase,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
-    private val blePreCheck: BlePreCheck
+    private val blePreCheck: BlePreCheck,
+    notificationManager: NotificationManager
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -104,11 +109,10 @@ class DiaconnG8Plugin @Inject constructor(
         }
         .icon(IcPluginDiaconn)
         .pluginName(TextRef.AndroidRes(R.string.diaconn_g8_pump))
-        .shortName(TextRef.AndroidRes(R.string.diaconn_g8_pump_shortname))
         .description(TextRef.AndroidRes(R.string.description_pump_diaconn_g8)),
     ownPreferences = DiaconnIntentKey.entries + DiaconnIntKey.entries + DiaconnBooleanKey.entries + DiaconnStringNonKey.entries +
         DiaconnIntNonKey.entries,
-    aapsLogger, rh, preferences, commandQueue
+    aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, Diaconn, PumpPluginConstraints, OwnDatabasePlugin {
 
     private var scope: CoroutineScope? = null
@@ -142,6 +146,9 @@ class DiaconnG8Plugin @Inject constructor(
         scope?.cancel()
         scope = null
         context.unbindService(mConnection)
+        // onServiceDisconnected is not called after unbindService, so drop the reference here.
+        // Otherwise the destroyed service stays alive after a pump switch or config change.
+        diaconnG8Service = null
         super.onStop()
     }
 
@@ -210,9 +217,8 @@ class DiaconnG8Plugin @Inject constructor(
 
     override suspend fun getPumpStatus(reason: String) {
         diaconnG8Service?.readPumpStatus()
-        pumpDescription.basalStep = diaconnG8Pump.basalStep
-        pumpDescription.bolusStep = diaconnG8Pump.bolusStep
-        pumpDescription.basalMaximumRate = diaconnG8Pump.maxBasalPerHours
+        // Only once the pump reported it: before that it is 0, and a max basal of 0 makes every profile invalid.
+        if (diaconnG8Pump.maxBasalPerHours > 0) pumpDescription.basalMaximumRate = diaconnG8Pump.maxBasalPerHours
     }
 
     // Diaconn Pump Interface
@@ -249,11 +255,17 @@ class DiaconnG8Plugin @Inject constructor(
 
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         val result = pumpEnactResultProvider()
+        // Not read since the app start: read the pump first, the queue has connected for this write. Refused without a
+        // read, the write saved no EffectiveProfileSwitch, KeepAlive then asked only for the profile again and never for
+        // a status read, and the pump was never read.
+        if (!isInitialized()) diaconnG8Service?.readPumpStatus()
         if (!isInitialized()) {
-            // Not initialized yet — deferred, not a genuine error; re-pushed on reconnect. success=true keeps it
-            // out of the central failure alarm; enacted stays false so nothing is shown. Profile-set notifications
+            // Still not initialized after the read: nothing was written. success=false, so no EffectiveProfileSwitch is
+            // saved for a profile the pump does not run (#5487). cancelled=true keeps it quiet: it is not a failed write,
+            // and KeepAlive sends the profile again while the requested switch is not running. Profile-set notifications
             // (OK / clear-failed) are owned centrally by CommandQueueImplementation.onProfileChanged.
-            result.success = true
+            result.success = false
+            result.cancelled = true
             result.comment = rh.gs(app.aaps.core.ui.R.string.pump_not_initialized_profile_not_set)
             return result
         }
@@ -285,6 +297,15 @@ class DiaconnG8Plugin @Inject constructor(
         return true
     }
 
+    /**
+     * The 24 hourly rates the pump itself reports: it is read again after each set (#2454). If that read failed, they
+     * are still the old ones; then [isThisProfileSet] fails too, and the profile is set again. null before the pump
+     * was read: the profile counts as it was sent.
+     */
+    override fun deliveredBasal(): List<Profile.ProfileValue>? =
+        if (!isInitialized()) null
+        else diaconnG8Pump.pumpProfiles?.get(diaconnG8Pump.activeProfile)?.take(24)?.mapIndexed { hour, rate -> Profile.ProfileValue(T.hours(hour.toLong()).secs().toInt(), rate) }
+
     override val lastDataTime: StateFlow<Long> = diaconnG8Pump.lastConnectionFlow
     override val lastBolusTime: StateFlow<Long?> = diaconnG8Pump.lastBolusTimeFlow
     override val lastBolusAmount: StateFlow<PumpInsulin?> = diaconnG8Pump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
@@ -308,7 +329,9 @@ class DiaconnG8Plugin @Inject constructor(
 
         if (result.success) result.enacted = true
         if (!result.success) {
-            setErrorMsg(diaconnG8Pump.resultErrorCode, result)
+            if (diaconnG8Pump.bolusStoppedByPump)
+                result.comment = rh.gs(app.aaps.core.ui.R.string.pump_stopped_bolus, rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, diaconnG8Pump.lastBolusAmount))
+            else setErrorMsg(diaconnG8Pump.resultErrorCode, result)
         } else result.comment = rh.gs(app.aaps.core.ui.R.string.ok)
         aapsLogger.debug(LTag.PUMP, "deliverTreatment: OK. Asked: " + detailedBolusInfo.insulin + " Delivered: " + result.bolusDelivered)
         return result
@@ -359,15 +382,13 @@ class DiaconnG8Plugin @Inject constructor(
                     }
                 }
             }
-            temporaryBasalStorage.add(PumpSync.PumpState.TemporaryBasal(dateUtil.now(), T.mins(durationInMinutes.toLong()).msecs(), absoluteRate, true, tbrType, 0L, 0L))
-            // Convert duration from minutes to hours
-            aapsLogger.debug(LTag.PUMP, "setTempBasalAbsolute: Setting temp basal $absoluteRate U for $durationInMinutes mins (doLowTemp || doHighTemp)")
-            val connectionOK: Boolean = if (durationInMinutes == 15 || durationInMinutes == 30) {
-                diaconnG8Service?.tempBasalShortDuration(absoluteRate, durationInMinutes) == true
-            } else {
-                val durationInHours = max(durationInMinutes / 60.0, 1.0)
-                diaconnG8Service?.tempBasal(absoluteRate, durationInHours) == true
-            }
+            // The G8 runs a temp basal in whole 30-minute steps (2..96 quarters of an hour in its log). A 15-minute one
+            // was sent as 30 minutes and a 45-minute one as 60, but stored as asked: AAPS counted the base rate while the
+            // pump still gave the temp basal. It is sent and stored as the pump runs it.
+            val pumpMinutes = max(ceil(durationInMinutes / TBR_STEP_MINUTES).toInt(), 1) * TBR_STEP_MINUTES.toInt()
+            temporaryBasalStorage.add(PumpSync.PumpState.TemporaryBasal(dateUtil.now(), T.mins(pumpMinutes.toLong()).msecs(), absoluteRate, true, tbrType, 0L, 0L))
+            aapsLogger.debug(LTag.PUMP, "setTempBasalAbsolute: Setting temp basal $absoluteRate U for $pumpMinutes mins, asked $durationInMinutes (doLowTemp || doHighTemp)")
+            val connectionOK = diaconnG8Service?.tempBasal(absoluteRate, pumpMinutes / 60.0) == true
 
             if (connectionOK && diaconnG8Pump.isTempBasalInProgress && diaconnG8Pump.tempBasalAbsoluteRate == absoluteRate) {
                 result.enacted = true
@@ -471,7 +492,11 @@ class DiaconnG8Plugin @Inject constructor(
 
     override fun manufacturer(): ManufacturerType = ManufacturerType.G2e
     override fun model(): PumpType = PumpType.DIACONN_G8
-    override fun serialNumber(): String = diaconnG8Pump.serialNo.toString()
+    // `serialNo` is 0 until the pump has been connected to and asked, so "0" is not a serial, it is
+    // "not read yet". Reporting it as text made callers compare a real stored serial against "0" and
+    // conclude the pump had been swapped. Only this driver knows what its own unset value looks like,
+    // so it is translated here into the blank that means unknown everywhere else.
+    override fun serialNumber(): String = if (diaconnG8Pump.serialNo == 0) "" else diaconnG8Pump.serialNo.toString()
     override val isFakingTempsByExtendedBoluses: Boolean = false
     override suspend fun loadTDDs(): PumpEnactResult = loadHistory()
     override fun getCustomActions(): List<CustomAction>? = null
@@ -524,4 +549,9 @@ class DiaconnG8Plugin @Inject constructor(
         icon = pluginDescription.icon
     )
 
+    private companion object {
+
+        /** The temp basal step of the G8, in minutes. */
+        const val TBR_STEP_MINUTES = 30.0
+    }
 }

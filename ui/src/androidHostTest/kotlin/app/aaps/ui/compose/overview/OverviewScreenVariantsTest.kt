@@ -3,17 +3,19 @@ package app.aaps.ui.compose.overview
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.RM
-import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import app.aaps.ui.compose.testing.OverviewViewModelFixture
 import app.aaps.ui.compose.testing.setAapsContent
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,8 +48,10 @@ private const val WIDE = "w1280dp-h800dp"
  *  - the status card starts **collapsed** in the stacked (phone portrait) layout and **expanded** in
  *    the two wide ones. Collapsed shows an "expand" affordance and no heading; expanded shows the
  *    "Status" heading and a "collapse" affordance.
- *  - the two wide layouts carry a [LargeClock] and the stacked one does not.
+ *  - only the tablet layout carries a [LargeClock], the night display of clock and BG. The split layout
+ *    (lower than 600 dp) and the stacked one do not: there it took height the screen does not have.
  *  - the tablet layout hides the BG circle's "time ago" line, because its clock already carries one.
+ *    The split layout keeps it in the circle.
  *  - with no BG reading, the BG circle shows the "---" placeholder rather than nothing.
  *
  * Every label is read from the real resources, so a translation edit cannot make the test lie.
@@ -68,6 +72,8 @@ class OverviewScreenVariantsTest {
     private lateinit var statusHeading: String
     private lateinit var expandLabel: String
     private lateinit var collapseLabel: String
+    private lateinit var menuLabel: String
+    private lateinit var settingsLabel: String
 
     private val clockText = OverviewViewModelFixture.CLOCK_TIME + OverviewViewModelFixture.CLOCK_AGO
 
@@ -80,6 +86,8 @@ class OverviewScreenVariantsTest {
         statusHeading = context.getString(app.aaps.core.ui.R.string.status)
         expandLabel = context.getString(app.aaps.core.ui.R.string.expand)
         collapseLabel = context.getString(app.aaps.core.ui.R.string.collapse)
+        menuLabel = context.getString(app.aaps.core.ui.R.string.open_navigation)
+        settingsLabel = context.getString(app.aaps.core.ui.R.string.settings)
     }
 
     @After
@@ -92,7 +100,7 @@ class OverviewScreenVariantsTest {
 
     private enum class Variant { STACKED, SPLIT, TABLET }
 
-    private fun setScreen(variant: Variant) {
+    private fun setScreen(variant: Variant, compactTopBar: CompactTopBar? = null) {
         val graph = viewModels.graphViewModel
         val chips = viewModels.chipsViewModel
         val manage = viewModels.manageViewModel
@@ -104,12 +112,12 @@ class OverviewScreenVariantsTest {
                     tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.None,
                     tempTargetProgress = 0f, tempTargetReason = null,
                     runningMode = RM.Mode.OPEN_LOOP, runningModeText = RM_TEXT,
-                    runningModeRemaining = "", runningModeProgress = 0f,
-                    tbrState = TbrState.NONE, smbEnabled = false, isSimpleMode = true,
+                    runningModeRemaining = "",
+                    smbState = SmbState.OFF, isSimpleMode = true,
                     graphViewModel = graph, chipsViewModel = chips, manageViewModel = manage,
                     statusViewModel = status, statusLightsDef = statusLightsDef,
                     onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
-                    paddingValues = PaddingValues(0.dp)
+                    paddingValues = PaddingValues(0.dp), compactTopBar = compactTopBar
                 )
 
                 Variant.SPLIT   -> OverviewScreenSplit(
@@ -117,12 +125,12 @@ class OverviewScreenVariantsTest {
                     tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.None,
                     tempTargetProgress = 0f, tempTargetReason = null,
                     runningMode = RM.Mode.OPEN_LOOP, runningModeText = RM_TEXT,
-                    runningModeRemaining = "", runningModeProgress = 0f,
-                    tbrState = TbrState.NONE, smbEnabled = false, isSimpleMode = true,
+                    runningModeRemaining = "",
+                    smbState = SmbState.OFF, isSimpleMode = true,
                     graphViewModel = graph, chipsViewModel = chips, manageViewModel = manage,
                     statusViewModel = status, statusLightsDef = statusLightsDef,
                     onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
-                    paddingValues = PaddingValues(0.dp)
+                    paddingValues = PaddingValues(0.dp), compactTopBar = compactTopBar
                 )
 
                 Variant.TABLET  -> OverviewScreenTablet(
@@ -130,12 +138,12 @@ class OverviewScreenVariantsTest {
                     tempTargetText = TT_TEXT, tempTargetState = TempTargetChipState.None,
                     tempTargetProgress = 0f, tempTargetReason = null,
                     runningMode = RM.Mode.OPEN_LOOP, runningModeText = RM_TEXT,
-                    runningModeRemaining = "", runningModeProgress = 0f,
-                    tbrState = TbrState.NONE, smbEnabled = false, isSimpleMode = true,
+                    runningModeRemaining = "",
+                    smbState = SmbState.OFF, isSimpleMode = true,
                     graphViewModel = graph, chipsViewModel = chips, manageViewModel = manage,
                     statusViewModel = status, statusLightsDef = statusLightsDef,
                     onNavigate = {}, onTbrChipClick = {}, onIobChipClick = {},
-                    paddingValues = PaddingValues(0.dp)
+                    paddingValues = PaddingValues(0.dp), compactTopBar = compactTopBar
                 )
             }
         }
@@ -193,11 +201,14 @@ class OverviewScreenVariantsTest {
 
     @Test
     @Config(qualifiers = WIDE)
-    fun `split layout shows the clock with the age of the BG reading`() {
+    fun `split layout has no large clock`() {
         viewModels.withBg()
         setScreen(Variant.SPLIT)
 
-        compose.onNodeWithText(clockText).assertIsDisplayed()
+        // The BG circle shows the age, see `split layout keeps the BG time ago line`, and the time is in the
+        // status bar
+        compose.onNodeWithText(OverviewViewModelFixture.CLOCK_TIME).assertDoesNotExist()
+        compose.onNodeWithText(clockText).assertDoesNotExist()
     }
 
     @Test
@@ -207,6 +218,70 @@ class OverviewScreenVariantsTest {
         setScreen(Variant.TABLET)
 
         compose.onNodeWithText(clockText).assertIsDisplayed()
+    }
+
+    // ---------------------------------------------------------------- menu and settings buttons while the top bar is hidden
+
+    private val noActions = CompactTopBar(onMenuClick = {}, onSettingsClick = {})
+
+    /**
+     * The menu left of the pill, the settings right of it, both in the middle of its height: here the running mode's
+     * name is the start of the pill and the profile name its end. The profile name is still shown beside the two
+     * buttons, also on the narrow screen of the stacked layout.
+     *
+     * One button only is named "Settings": the gear of the status card, open in the split and tablet layouts, has its
+     * own name. With two, a screen reader said "Settings" for both, and they open different things.
+     */
+    private fun assertButtonsBesideThePill() {
+        val menu = compose.onNodeWithContentDescription(menuLabel).assertIsDisplayed().getBoundsInRoot()
+        val settings = compose.onNodeWithContentDescription(settingsLabel).assertIsDisplayed().getBoundsInRoot()
+        val pillStart = compose.onNodeWithText(RM_TEXT).getBoundsInRoot()
+        val pillEnd = compose.onNodeWithText(PROFILE_NAME).assertIsDisplayed().getBoundsInRoot()
+        assertThat(menu.right).isAtMost(pillStart.left)
+        assertThat(settings.left).isAtLeast(pillEnd.right)
+        val pillMiddle = (pillStart.top + pillStart.bottom) / 2
+        assertThat(((menu.top + menu.bottom) / 2 - pillMiddle).value).isWithin(1f).of(0f)
+        assertThat(((settings.top + settings.bottom) / 2 - pillMiddle).value).isWithin(1f).of(0f)
+    }
+
+    @Test
+    fun `stacked layout puts the menu button left and the settings button right of the pill while the top bar is hidden`() {
+        setScreen(Variant.STACKED, noActions)
+        assertButtonsBesideThePill()
+    }
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun `split layout puts the menu button left and the settings button right of the pill while the top bar is hidden`() {
+        setScreen(Variant.SPLIT, noActions)
+        assertButtonsBesideThePill()
+    }
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun `tablet layout puts the menu button left and the settings button right of the pill while the top bar is hidden`() {
+        setScreen(Variant.TABLET, noActions)
+        assertButtonsBesideThePill()
+    }
+
+    @Test
+    fun `the settings button opens the settings and the menu button the menu`() {
+        var settingsClicks = 0
+        var menuClicks = 0
+        setScreen(Variant.STACKED, CompactTopBar(onMenuClick = { menuClicks++ }, onSettingsClick = { settingsClicks++ }))
+
+        compose.onNodeWithContentDescription(settingsLabel).performClick()
+        assertThat(settingsClicks).isEqualTo(1)
+        assertThat(menuClicks).isEqualTo(0)
+        compose.onNodeWithContentDescription(menuLabel).performClick()
+        assertThat(menuClicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `no menu or settings button while the top bar shows`() {
+        setScreen(Variant.STACKED)
+        compose.onNodeWithContentDescription(menuLabel).assertDoesNotExist()
+        compose.onNodeWithContentDescription(settingsLabel).assertDoesNotExist()
     }
 
     // ---------------------------------------------------------------- status card

@@ -6,19 +6,46 @@
     <string name="start_eating_soon_tt">Start Eating soon TT</string>
     <string name="start_hypo_tt">Start Hypo TT</string>
     <string name="time_offset">Time offset</string>
+    <string name="values_with_plus" comment="Two items with a plus between them. Example: Bolus + Carbs, or 20 g + eCarbs 10 g / 3 h (+60 min)">%1$s + %2$s</string>
+    <string name="status_age_short" comment="Age of a sensor, cannula or battery, short. d=days, h=hours. %1$d=days, %2$d=hours. Example: 2d5h">%1$dd%2$dh</string>
+    <string name="status_age_short_hours" comment="Age of a sensor, cannula or battery, short, used on the first day when there are no full days yet. h=hours. %1$d=hours. Example: 5h">%1$dh</string>
 
 
     <!--    Widget-->
     <string name="configure">Configure opacity</string>
     <string name="widget_description">AAPS widget</string>
     <string name="widget_bg_graph_description">AAPS BG graph</string>
+    <string name="widget_glucose_circle_description">AAPS glucose circle</string>
     <string name="widget_compact_bg_description">AAPS BG + IOB + COB (compact)</string>
     <string name="widget_small_description">AAPS Small</string>
 
     <!--     Activities-->
-    <string name="activity_monitor">Activity monitor</string>
-    <string name="time_range">Time range</string>
     <string name="dexcom_tir">Dexcom TIR</string>
+    <string name="agp" comment="Section title: Ambulatory Glucose Profile">AGP</string>
+    <string name="agp_title">Ambulatory Glucose Profile</string>
+    <string name="agp_glycemic_overview">Glycemic overview</string>
+    <string name="agp_today">Today</string>
+    <string name="agp_hours" comment="%1$d=number of hours. Example: 24h">%1$dh</string>
+    <string name="agp_days" comment="%1$d=number of days. Example: 7d">%1$dd</string>
+    <string name="agp_no_data">No glucose data is available for this range.</string>
+    <string name="agp_load_failed">Could not load AGP statistics. Please try again.</string>
+    <string name="agp_chart_description">Glucose percentile chart</string>
+    <string name="agp_tir_chart">Time in range chart</string>
+    <string name="agp_percentile_10_90" comment="Glucose percentile band from the 10th to the 90th percentile">10–90%</string>
+    <string name="agp_percentile_25_75" comment="Glucose percentile band from the 25th to the 75th percentile">25–75%</string>
+    <string name="agp_percent" comment="%1$.1f=percentage value. Example: 72.4%">%1$.1f%%</string>
+    <string name="agp_range" comment="%1$s=lower glucose value, %2$s=upper glucose value. Example: 3.9–10.0">%1$s–%2$s</string>
+    <string name="agp_above" comment="%1$s=upper glucose limit. Example: &gt; 10.0">&gt; %1$s</string>
+    <string name="agp_below" comment="%1$s=lower glucose limit. Example: &lt; 3.9">&lt; %1$s</string>
+    <string name="agp_average">Average</string>
+    <string name="agp_median">Median</string>
+    <string name="agp_ea1c" comment="Estimated HbA1c">eA1c</string>
+    <string name="agp_gmi" comment="Glucose management indicator">GMI</string>
+    <string name="agp_standard_deviation" comment="Standard deviation of glucose values">SD</string>
+    <string name="agp_cv" comment="Coefficient of variation of glucose values">CV</string>
+    <string name="agp_available_days">Days</string>
+    <string name="agp_decimal" comment="%1$.1f=numeric AGP value without units, such as days of glucose data. Example: 13.8">%1$.1f</string>
+    <string name="hba1c_mmol_mol" comment="%1$d=HbA1c (or eA1c, GMI) in the IFCC unit mmol/mol, a whole number. Shown under the same value in percent. Example: 48 mmol/mol">%1$d mmol/mol</string>
     <string name="cgp_title">Glucose Pentagon (CGP) — 14 days</string>
     <string name="cgp_tor" comment="Glucose Pentagon axis: Time out of Range">ToR</string>
     <string name="cgp_cv" comment="Glucose Pentagon axis: Coefficient of Variation">\%CV</string>
@@ -33,7 +60,6 @@
     <string name="cgp_pgr_moderate">Moderate risk</string>
     <string name="cgp_pgr_high">High risk</string>
     <string name="cgp_pgr_extremely_high">Extremely high risk</string>
-    <string name="do_you_want_reset_stats">Do you want to reset activity stats?</string>
     <string name="do_you_want_recalculate_tdd_stats">Do you want to recalculate TDD stats?</string>
     <string name="calculation_in_progress">Calculation in progress</string>
     <string name="age">Age</string>
@@ -83,7 +109,6 @@
     <string name="aaps_bolus_icon_label">Bolus</string>
     <string name="aaps_carbs_icon_label">Carbs</string>
     <string name="aaps_tbr_icon_label">Temp Basal</string>
-    <string name="aaps_activity_icon_label">Exercise</string>
     <string name="aaps_note_icon_label">Note</string>
     <string name="aaps_automation_icon_label">Automation</string>
     <string name="aaps_calibration_icon_label">Calibration</string>
@@ -113,6 +138,10 @@
     <string name="cafe_icon_label">Coffee</string>
     <string name="lunch_icon_label">Lunch</string>
     <string name="bakery_icon_label">Bakery</string>
+    <string name="cocktail_icon_label">Cocktail</string>
+    <string name="wine_icon_label">Wine</string>
+    <string name="beer_icon_label">Beer</string>
+    <string name="liquor_icon_label">Liquor</string>
     <string name="sleep_icon_label">Sleep</string>
     <string name="night_icon_label">Night</string>
     <string name="nights_stay_icon_label">Nights Stay</string>
@@ -159,6 +188,9 @@
     <string name="a11y_add_new_insulin">Add new insulin</string>
     <string name="a11y_delete_current_insulin">Delete current insulin</string>
     <string name="load_peak_from">Load peak from</string>
+    <string name="load_target_from">Load target from</string>
+    <string name="status_lights_settings">Status lights settings</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">Cannot delete the last insulin</string>
     <string name="cannot_delete_active_insulin">Cannot delete the active insulin</string>
 
@@ -178,8 +210,12 @@
 
     <!-- WizardDialog -->
     <string name="missing_carbs">Missing %1$d g</string>
+    <string name="wizard_percentage_and_correction" comment="Bolus wizard result, shown after the amounts when both are changed. %1$s=percentage, %2$s=correction with its sign and unit. Example: 71% +1.00 U">%1$s %2$s</string>
+    <string name="wizard_calc_with_isf" comment="Line of the bolus wizard calculation. %1$s=what the insulin is for, %2$s=insulin sensitivity factor used. Example: BG (ISF: 3.0)">%1$s (ISF: %2$s)</string>
+    <string name="wizard_calc_with_ic" comment="Line of the bolus wizard calculation. %1$s=what the insulin is for, %2$s=insulin to carb ratio used. Example: COB (IC: 10.0)">%1$s (IC: %2$s)</string>
+    <string name="wizard_calc_carbs_with_ic" comment="Line of the bolus wizard calculation for the carbs eaten now. %1$s=Carbs, %2$s=amount with unit, %3$s=insulin to carb ratio used. Example: Carbs 20 g (IC: 10.0)">%1$s %2$s (IC: %3$s)</string>
     <string name="wizard_carbs_type_bread_desc">100% immediate carbs, no extended carbs</string>
-    <string name="wizard_carbs_type_desc">Carbs reduced by %1$d%%, added eCarbs %2$d%% delayed %3$dmin for %4$dh</string>
+    <string name="wizard_carbs_type_desc" comment="What the cake or pizza carb type does. %1$d=percent the carbs are reduced by, %2$d=percent added as eCarbs, %3$d=minutes until the eCarbs start, %4$d=hours they are spread over. Example: Carbs reduced by 10%, added eCarbs 20% delayed 60 min for 2 h">Carbs reduced by %1$d%%, added eCarbs %2$d%% delayed %3$d min for %4$d h</string>
     <string name="wizard_include_info">Tap to include/exclude from calculation:\n• BG — blood glucose (ON at start)\n• TT — temp target (ON at start)\n• Trend — BG trend (last state remembered)\n• IOB — insulin on board (ON at start)\n• COB — carbs on board (last state remembered)</string>
 
     <!-- Treatments -->
@@ -191,6 +227,29 @@
     <string name="careportal_remove_started_events">Remove AAPS started entries</string>
     <string name="user_entry">User entry</string>
     <string name="clone_label">Clone</string>
+    <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Glucose graph. Recent values %1$s. %2$s. %3$s</string>
+    <string name="a11y_show_controls" comment="Screen-reader action of the overview that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Show controls</string>
+    <string name="a11y_notifications" comment="Screen-reader name of the notification button on the main screen. %1$d=number of notifications. Example: Notifications: 3">Notifications: %1$d</string>
+    <string name="a11y_tt_none" comment="Screen-reader state of the temp target chip when no temp target is running; the chip then shows the profile target.">no temp target, profile target</string>
+    <string name="a11y_tt_adjusted" comment="Screen-reader state of the temp target chip when the loop has changed the target; on screen this is only a colour.">adjusted by the loop</string>
+    <string name="a11y_profile_entry" comment="Screen-reader name of one value field in the profile editor. %1$s=the list it belongs to, with its unit (e.g. Basal [U/h]), %2$s=the start time of that entry. Example: Basal [U/h] at 08:00">%1$s at %2$s</string>
+    <string name="widget_delta" translatable="false">Δ %1$s</string>
+    <string name="a11y_bg_delta" comment="Screen-reader text for the change since the previous glucose reading. %1$s=the change with its sign and unit. Example: delta +0.3">delta %1$s</string>
+    <string name="a11y_bg_old_reading" comment="Screen-reader word added to a glucose reading that is too old to trust. On screen the value is struck through.">old reading</string>
+    <string name="a11y_bg_age_old" comment="Screen-reader text for the age of a glucose reading that is too old to trust. %1$s=the age, %2$s=a11y_bg_old_reading. Example: (12 min), old reading">%1$s, %2$s</string>
+    <string name="a11y_bg_graph_summary_values_only" comment="Same as a11y_bg_graph_summary but for the history browser, where insulin and carbs on board are current values and would be wrong beside a past day. %1$s=the glucose values newest first, already joined and carrying their unit.">Glucose graph. Recent values %1$s</string>
+    <string name="a11y_predictions" comment="Screen-reader description of the predicted glucose curves, which are drawn on the graph and cannot be read otherwise. %1$s=one sentence per prediction, already joined. Example: Predictions. COB prediction rises to 11.2 mmol/l. IOB prediction falls to 4.8 mmol/l.">Predictions. %1$s</string>
+    <string name="a11y_prediction_rises" comment="One predicted curve that ends higher than the current glucose. %1$s=the name of the prediction, %2$s=the highest value it reaches, with its unit. Example: COB prediction rises to 11.2 mmol/l">%1$s rises to %2$s.</string>
+    <string name="a11y_prediction_falls" comment="One predicted curve that ends lower than the current glucose. %1$s=the name of the prediction, %2$s=the lowest value it reaches, with its unit. Example: IOB prediction falls to 4.8 mmol/l">%1$s falls to %2$s.</string>
+    <string name="a11y_prediction_flat" comment="One predicted curve that stays level. %1$s=the name of the prediction, %2$s=the value it holds, with its unit. Example: Zero temp prediction stays at 6.1 mmol/l">%1$s stays at %2$s.</string>
+    <string name="a11y_prediction_name_iob" comment="Spoken name of the prediction from insulin on board. IOB is the term AAPS users know.">IOB prediction</string>
+    <string name="a11y_prediction_name_cob" comment="Spoken name of the prediction from carbs on board. COB is the term AAPS users know.">COB prediction</string>
+    <string name="a11y_prediction_name_acob" comment="Spoken name of the prediction from already absorbed carbs, shown by the AMA algorithm only.">Absorbed COB prediction</string>
+    <string name="a11y_prediction_name_uam" comment="Spoken name of the prediction for a meal the user did not enter. UAM is the term AAPS users know.">UAM prediction</string>
+    <string name="a11y_prediction_name_zt" comment="Spoken name of the prediction for what happens with no insulin at all, the zero-temp curve.">Zero temp prediction</string>
+    <string name="a11y_badge_attention" comment="Screen-reader state of a navigation button that carries a warning badge. On screen the badge is a dot or an exclamation mark, which a screen reader cannot see at all.">action needed</string>
+    <string name="a11y_objectives_progress" comment="Screen-reader state of the Objectives navigation button, whose badge shows progress. %1$d=objectives finished, %2$d=objectives in total. Example: 9 of 10 done">%1$d of %2$d done</string>
+    <string name="execute_label" comment="Button that runs the selected quick wizard, which delivers its bolus.">Execute</string>
     <string name="add_new_profile">Add new profile</string>
     <string name="edit_label">Edit</string>
     <string name="activate_label">Activate</string>
@@ -213,7 +272,7 @@
     <string name="profile_switches">Profile Switches</string>
     <string name="basal_pct_from_tdd_label">% of basal</string>
     <string name="selected_profile">Selected:</string>
-    <string name="comparation">Comparation</string>
+    <string name="comparation">Comparison</string>
     <string name="profile_tab_1">Profile 1</string>
     <string name="profile_tab_2">Profile 2</string>
     <string name="motol_default_profile">Default profile</string>
@@ -277,6 +336,7 @@
     <string name="permission_nav_label">Permissions</string>
 
     <!--    TDD Cycle Pattern -->
+    <string name="stats_tab_cycle" comment="Short tab label on the Statistics screen. The tab shows daily insulin totals laid over 28-day cycles (TDD Cycle Pattern).">Cycle</string>
     <string name="cycle_offset">Cycle offset</string>
     <string name="raw_tdd">Raw TDD</string>
     <string name="cleaned_tdd">Cleaned TDD</string>
@@ -295,6 +355,8 @@
 
     <!-- Toolbar configuration -->
     <string name="quick_launch_selected_actions">Selected actions</string>
+    <string name="a11y_quick_launch_add" comment="Screen-reader label of the button that adds an action to the QuickLaunch bar. %1$s=the action name. Example: Add Bolus wizard">Add %1$s</string>
+    <string name="a11y_quick_launch_remove" comment="Screen-reader label of the button that removes an action from the QuickLaunch bar. %1$s=the action name. Example: Remove Bolus wizard">Remove %1$s</string>
     <string name="quick_launch_no_dynamic_items">No items available</string>
     <string name="quick_launch_category_treatment">Treatment</string>
     <string name="quick_launch_category_care">Care Portal</string>
@@ -320,17 +382,33 @@
     <string name="widget_rm_suspended">Suspended</string>
     <string name="widget_rm_resume">Resume</string>
 
-    <!-- Calibration entry rejection reasons -->
-    <string name="cal_reject_delta_too_high">Calibration not saved: BG is changing too fast (Δ %1$s %3$s per 5 min, limit %2$s). Try again when glucose is stable.</string>
-    <string name="cal_reject_no_pair">Calibration not saved: no CGM reading found in the 10 minutes before now.</string>
-    <string name="cal_reject_warmup">Calibration not saved: sensor is still in the 2-hour warm-up window.</string>
-    <string name="cal_reject_no_session">Calibration not saved: no sensor session is active. Mark a sensor change first.</string>
-
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">Sensor still in warm-up. Calibration available at %1$s.</string>
     <string name="cal_precheck_no_session">No sensor session is active.</string>
     <string name="cal_precheck_no_pair">No CGM reading in the last 10 minutes. Check sensor connection.</string>
     <string name="cal_precheck_delta_too_high">Glucose is changing too fast (Δ %1$s %3$s per 5 min, limit %2$s). Wait for stability.</string>
     <string name="cal_precheck_mark_sensor_change">Mark sensor change</string>
+    <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
+    <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">Change %1$s</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">None</string>
+
+    <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">Resistant +%1$d%%</string>
+    <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">Sensitive −%1$d%%</string>
+    <string name="sensitivity_normal" comment="Sensitivity chip in the overview: insulin works as the profile expects (less than 5% away). One short word.">Normal</string>
+    <string name="sensitivity_off" comment="Sensitivity chip in the overview: autosens is switched off or has no result yet. One short word.">Off</string>
+    <string name="sensitivity_summary_resistant" comment="First line of the sensitivity dialog, after a tap on the chip Resistant +5%. %1$d = how much, in percent. Example: Insulin works about 5% weaker than your profile expects. The loop uses about 5% more.">Insulin works about %1$d%% weaker than your profile expects. The loop uses about %1$d%% more.</string>
+    <string name="sensitivity_summary_sensitive" comment="First line of the sensitivity dialog, after a tap on the chip Sensitive −10%. %1$d = how much, in percent. Example: Insulin works about 10% stronger than your profile expects. The loop uses about 10% less.">Insulin works about %1$d%% stronger than your profile expects. The loop uses about %1$d%% less.</string>
+    <string name="sensitivity_summary_normal" comment="First line of the sensitivity dialog, after a tap on the chip Normal.">Insulin works as your profile expects.</string>
+    <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Autosens is off. The loop uses your profile as it is.</string>
+    <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">There is no autosens result yet. The loop uses your profile as it is.</string>
+    <string name="sensitivity_summary_variable_isf" comment="Last line of the sensitivity dialog when Dynamic ISF is used: the ISF in use changes with the glucose level, which is not the same as being resistant.">With Dynamic ISF the ISF in use also changes with your BG.</string>
+
+    <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">Loop adds insulin</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">Loop removes insulin</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">No change to insulin</string>
 
 </resources>

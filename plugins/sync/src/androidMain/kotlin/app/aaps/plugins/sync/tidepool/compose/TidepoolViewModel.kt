@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.interfaces.sync.SyncLogEntry
 import app.aaps.plugins.sync.tidepool.auth.AuthFlowOut
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -18,14 +19,17 @@ import kotlinx.coroutines.launch
 
 @Immutable
 data class TidepoolUiState(
-    val connectionStatus: String = "",
-    val logList: List<TidepoolLog> = emptyList()
+    val connectionStatus: AuthFlowOut.ConnectionStatus = AuthFlowOut.ConnectionStatus.NONE,
+    /** A login is saved and can still be used: the toolbar offers Logout, otherwise Login. */
+    val loggedIn: Boolean = false,
+    val logList: List<SyncLogEntry> = emptyList()
 )
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @Stable
-class TidepoolViewModel @Inject constructor(
+@Inject
+class TidepoolViewModel(
     private val tidepoolRepository: TidepoolRepository,
     private val authFlowOut: AuthFlowOut
 ) : ViewModel() {
@@ -36,7 +40,9 @@ class TidepoolViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             tidepoolRepository.connectionStatus.collect { status ->
-                _uiState.update { it.copy(connectionStatus = status.name) }
+                // NOT_LOGGED_IN is also set when the saved token stopped working. Then only a new login helps.
+                val loggedIn = status != AuthFlowOut.ConnectionStatus.NOT_LOGGED_IN && authFlowOut.hasSavedLogin
+                _uiState.update { it.copy(connectionStatus = status, loggedIn = loggedIn) }
             }
         }
         viewModelScope.launch {

@@ -1,22 +1,23 @@
 package app.aaps.ios.shell.config
 
-import app.aaps.core.keys.interfaces.AppPlatform
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.configuration.InitProgress
+import app.aaps.core.keys.interfaces.AppPlatform
+import app.aaps.core.keys.interfaces.TextRef
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.flow.update
 import platform.Foundation.NSBundle
-import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSDocumentDirectory
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIDevice
 
 /**
@@ -43,7 +44,7 @@ class IosClientConfig(
     private val extraDir: String? = defaultExtraDir()
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION: Int = 150000
+    override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
 
     // No loop and no pump drivers on iOS: this is a follower.
     override val APS: Boolean = false
@@ -84,11 +85,13 @@ class IosClientConfig(
     /** Anything that is not a release build is treated as a debug one, which is the safe way round. */
     override val DEBUG: Boolean = BUILD_TYPE != "release"
 
-    // Filled by the build on Android. iOS has no equivalent wired up yet, and saying so plainly is
-    // better than inventing a commit hash.
-    override val HEAD: String = "unknown"
-    override val COMMITTED: Boolean = true
-    override val REMOTE: String = "unknown"
+    // Filled by the build, the same three facts Android has sent since 2019: which commit, which
+    // repository, and whether the tree was clean. Together they are what tells a crash report from
+    // upstream apart from one out of a fork. A build with no git says "NoGitSystemAvailable" and
+    // reports not-committed, rather than inventing a commit or claiming a clean tree.
+    override val HEAD: String = GeneratedBuildInfo.HEAD
+    override val COMMITTED: Boolean = GeneratedBuildInfo.COMMITTED
+    override val REMOTE: String = GeneratedBuildInfo.REMOTE
 
     override val currentDeviceModelString: String =
         UIDevice.currentDevice.let { "${it.model} ${it.systemName} ${it.systemVersion}" }
@@ -124,16 +127,30 @@ class IosClientConfig(
     private val _initSnackbarFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val initSnackbarFlow: SharedFlow<String> = _initSnackbarFlow.asSharedFlow()
 
+    // Each of these replaces the whole value rather than copying it, which is how they were written
+    // and what the start-up progress wants. The one field that must survive is the reconfigure depth:
+    // it belongs to whoever opened the window, not to init progress, and clobbering it here would
+    // close a window that `whileReconfiguring` still believes is open - reopening the app to readers
+    // in the middle of an import. It matters more on iOS than anywhere else, because iOS starts at
+    // `done = true` and has no start-up sequence that would put the state right again afterwards.
     override fun updateInitProgress(step: String, current: Int, total: Int) {
-        _initProgressFlow.value = InitProgress(step = step, current = current, total = total)
+        _initProgressFlow.update { InitProgress(step = step, current = current, total = total, reconfiguringDepth = it.reconfiguringDepth) }
     }
 
     override fun initCompleted() {
-        _initProgressFlow.value = InitProgress(done = true)
+        _initProgressFlow.update { InitProgress(done = true, reconfiguringDepth = it.reconfiguringDepth) }
     }
 
     override fun initFailed(error: String) {
-        _initProgressFlow.value = InitProgress(done = true, error = error)
+        _initProgressFlow.update { InitProgress(done = true, error = error, reconfiguringDepth = it.reconfiguringDepth) }
+    }
+
+    override fun beginReconfiguring() {
+        _initProgressFlow.update { it.enteringReconfigure() }
+    }
+
+    override fun endReconfiguring() {
+        _initProgressFlow.update { it.leavingReconfigure() }
     }
 
     override fun showInitSnackbar(message: String) {
@@ -170,6 +187,16 @@ class IosClientConfig(
     override fun isEnabled(option: ExternalOptions): Boolean {
         val directory = extraDir ?: return false
         return NSFileManager.defaultManager.fileExistsAtPath("$directory/${option.filename}")
+    }
+
+    // removeItemAtPath takes an NSError pointer, which is foreign API; null as here means "do not report".
+    @OptIn(ExperimentalForeignApi::class)
+    override fun useOnce(option: ExternalOptions): Boolean {
+        val directory = extraDir ?: return false
+        val path = "$directory/${option.filename}"
+        if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return false
+        NSFileManager.defaultManager.removeItemAtPath(path, null)
+        return true
     }
 
     companion object {

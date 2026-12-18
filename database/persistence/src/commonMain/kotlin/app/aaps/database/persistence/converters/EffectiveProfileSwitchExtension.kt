@@ -24,8 +24,6 @@ fun EffectiveProfileSwitch.fromDb(): EPS =
         originalCustomizedName = this.originalCustomizedName,
         originalTimeshift = this.originalTimeshift,
         originalPercentage = this.originalPercentage,
-        originalDuration = this.originalDuration,
-        originalEnd = this.originalEnd,
         originalPsId = this.originalPsId,
         iCfg = this.insulinConfiguration.fromDb()
     )
@@ -49,8 +47,9 @@ fun EPS.toDb(): EffectiveProfileSwitch =
         originalCustomizedName = this.originalCustomizedName,
         originalTimeshift = this.originalTimeshift,
         originalPercentage = this.originalPercentage,
-        originalDuration = this.originalDuration,
-        originalEnd = this.originalEnd,
+        // An EPS has no duration, see EPS. The columns stay only so the schema does not change.
+        originalDuration = 0L,
+        originalEnd = this.timestamp,
         originalPsId = this.originalPsId,
         insulinConfiguration = this.iCfg.toDb()
     )

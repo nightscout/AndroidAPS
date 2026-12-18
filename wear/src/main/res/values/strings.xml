@@ -3,6 +3,7 @@
     <string name="label_watchface_circle">AAPS(Circle)</string>
     <string name="label_watchface_digital_style">AAPS(DigitalStyle)</string>
     <string name="label_watchface_custom">AAPS(Custom)</string>
+    <string name="label_watchface_custom_ambient" comment="Name of the data source that draws the Custom watch face without seconds, for the always-on display. Shown in the watch's complication list.">AAPS(Custom) always-on</string>
     <string name="label_actions_tile">Actions</string>
     <string name="label_temp_target_tile">Temp Target</string>
     <string name="label_quick_wizard_tile">Quick Wizard</string>
@@ -60,6 +61,8 @@
     <string name="pref_prime_in_menu">Prime in Menu</string>
     <string name="pref_single_target">Single Target</string>
     <string name="pref_wizard_percentage">Calculator Percentage</string>
+    <string name="pref_wizard_carbs_type">Calculator Meal Type</string>
+    <string name="pref_wizard_carb_time">Calculator Carb Time</string>
     <string name="pref_complication_tap_action">Complication Tap Action</string>
     <string name="pref_complication_bg_graph_hours">BG graph time range</string>
     <string name="duration_1_hour">1 hour</string>
@@ -96,6 +99,7 @@
     <string name="action_user_action_confirmation">User Action Requested</string>
     <string name="action_scene_confirmation">Scene Requested</string>
     <string name="scene_end">End</string>
+    <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Skip</string>
     <string name="action_treatment_confirmation">Treatment Requested</string>
     <string name="action_bolus_confirmation">Bolus Requested</string>
     <string name="action_wizard_confirmation">Calculation Requested</string>
@@ -159,8 +163,23 @@
     <string name="pref_simplify_ui">Simplify UI</string>
     <string name="pref_vibrate_hourly">Vibrate hourly</string>
     <string name="pref_show_weeknumber">Show Week number</string>
+    <string name="pref_complication_1">Complication 1</string>
+    <string name="pref_complication_2">Complication 2</string>
+    <string name="pref_complication_3">Complication 3</string>
+    <string name="pref_complication_4">Complication 4</string>
+    <string name="pref_complication_5">Complication 5</string>
+    <string name="complication_summary_none">Tap to select a data source</string>
+    <string name="pref_complication_type_priority">Complication type priority</string>
+    <string name="pref_complication_type_priority_all">Default for all slots</string>
+    <string name="pref_complication_type_priority_warning" comment="Shown at the top of the complication type priority screen. Explains that a change only takes effect when the data source actually changes, so re-picking the same one does nothing.">A change here applies the next time you pick a data source. Picking the same one again is not enough: pick a different data source first, then pick the one you want.</string>
+    <string name="complication_type_priority_value">Value or gauge</string>
+    <string name="complication_type_priority_text">Text</string>
+    <string name="complication_type_priority_icon">Icon</string>
+    <string name="complication_type_priority_use_default">Use default</string>
+    <string name="cwf_complication_layout">Complication layout</string>
+    <string name="cwf_complication_layout_description">Position and size of the complications, taken from the loaded custom watch face.</string>
     <string name="pref_include_external">Include external views in template</string>
-    <string name="pref_switch_external">Switch external datas in Watchface</string>
+    <string name="pref_switch_external">Switch external data in Watchface</string>
     <string name="custom_pref_show_seconds">Show seconds</string>
     <string name="digitalstyle_pref_your_style">Your style</string>
     <string name="digitalstyle_style_none">no style</string>
@@ -174,6 +193,8 @@
     <string name="bolus_progress_silent_channel_name">AAPS Bolus Progress Silent</string>
     <string name="bolus_progress_channel_description">Bolus progress and cancel</string>
     <string name="bolus_progress_silent_channel_description">Bolus progress and cancel with less vibrations</string>
+    <string name="open_loop_channel_name">AAPS Open Loop</string>
+    <string name="open_loop_channel_description">Open Loop request notification</string>
     <string name="simple_ui_off">Off</string>
     <string name="simple_ui_charging">During Charging</string>
     <string name="simple_ui_always_on">Always On Mode</string>
@@ -197,10 +218,18 @@
     <string name="key_user_action_data" translatable="false">user_action_data</string>
     <string name="key_scene_data" translatable="false">scene_data</string>
     <string name="key_active_scene_state" translatable="false">active_scene_state</string>
+    <string name="key_temp_target_active" translatable="false">temp_target_active</string>
     <string name="key_prime_fill" translatable="false">primefill</string>
     <string name="key_show_wizard" translatable="false">showWizard</string>
     <string name="key_single_target" translatable="false">singletarget</string>
     <string name="key_wizard_percentage" translatable="false">wizardpercentage</string>
+    <string name="key_wizard_carbs_type" translatable="false">wizardcarbstype</string>
+    <string name="key_wizard_carb_time" translatable="false">wizardcarbtime</string>
+    <string name="key_eat_reminder_ends_at" translatable="false">eat_reminder_ends_at</string>
+    <string name="key_phone_alarm_title" translatable="false">phone_alarm_title</string>
+    <string name="key_phone_alarm_text" translatable="false">phone_alarm_text</string>
+    <string name="key_phone_alarm_since" translatable="false">phone_alarm_since</string>
+    <string name="key_phone_alarm_can_mute" translatable="false">phone_alarm_can_mute</string>
     <string name="key_show_graph_basal" translatable="false">show_graph_basal</string>
     <string name="key_show_graph_temp_basal" translatable="false">show_graph_temp_basal</string>
     <string name="key_show_graph_carbs" translatable="false">show_graph_carbs</string>
@@ -240,9 +269,27 @@
     <string name="key_complication_tap_action" translatable="false">complication_tap_action</string>
     <string name="key_complication_bg_graph_hours" translatable="false">complication_bg_graph_hours</string>
     <string name="key_show_seconds" translatable="false">show_second</string>
+    <string name="key_show_complication_1" translatable="false">show_complication_1</string>
+    <string name="key_show_complication_2" translatable="false">show_complication_2</string>
+    <string name="key_show_complication_3" translatable="false">show_complication_3</string>
+    <string name="key_show_complication_4" translatable="false">show_complication_4</string>
+    <string name="key_show_complication_5" translatable="false">show_complication_5</string>
     <string name="key_include_external" translatable="false">include_external</string>
     <string name="key_switch_external" translatable="false">switch_external</string>
     <string name="key_last_selected_watchface" translatable="false">last_selected_watchface</string>
+    <string name="key_complication_1" translatable="false">complication_1</string>
+    <string name="key_complication_2" translatable="false">complication_2</string>
+    <string name="key_complication_3" translatable="false">complication_3</string>
+    <string name="key_complication_4" translatable="false">complication_4</string>
+    <string name="key_complication_5" translatable="false">complication_5</string>
+    <string name="key_complication_type_priority_screen" translatable="false">complication_type_priority_screen</string>
+    <string name="key_complication_type_priority_warning" translatable="false">complication_type_priority_warning</string>
+    <string name="key_complication_type_priority_default" translatable="false">complication_type_priority_default</string>
+    <string name="key_complication_type_priority_1" translatable="false">complication_type_priority_1</string>
+    <string name="key_complication_type_priority_2" translatable="false">complication_type_priority_2</string>
+    <string name="key_complication_type_priority_3" translatable="false">complication_type_priority_3</string>
+    <string name="key_complication_type_priority_4" translatable="false">complication_type_priority_4</string>
+    <string name="key_complication_type_priority_5" translatable="false">complication_type_priority_5</string>
     <string name="abbreviation_average">avg</string>
     <string name="no_iob_u">--U</string>
     <string name="no_cob_g">--g</string>
@@ -290,11 +337,17 @@
     <string name="complication_blood_glucose_ext1">Blood Glucose Ext1</string>
     <string name="complication_blood_glucose_ext2">Blood Glucose Ext2</string>
     <string name="complication_bg_graph">BG Graph</string>
+    <string name="complication_cwf_image">Custom Watchface</string>
+    <string name="complication_cwf_ambient_bg">Custom Watchface ambient glucose</string>
+    <string name="complication_cwf_ambient_status">Custom Watchface ambient status</string>
+    <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
+    <string name="complication_cwf_lower">Custom Watchface background</string>
+    <string name="complication_cwf_upper">Custom Watchface clock</string>
     <string name="complication_br_cob_iob">BR, CoB &amp; IoB</string>
     <string name="complication_br_cob_iob_ext1">BR, CoB &amp; IoB Ext1</string>
     <string name="complication_br_cob_iob_ext2">BR, CoB &amp; IoB Ext2</string>
     <string name="complication_br_iob">BR &amp; IoB</string>
-    <string name="complication_br">Basal rate</string>"
+    <string name="complication_br">Basal rate</string>
     <string name="complication_br_tt">BR &amp; Target</string>
     <string name="complication_target">Target</string>
     <string name="complication_cob_iob">CoB &amp; IoB</string>
@@ -317,6 +370,27 @@
     <string name="title_activity_disconnect_pump">Disconnect pump</string>
     <string name="title_activity_suspend_loop">Suspend Loop</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="wizard_carbs_type">Meal type</string>
+    <string name="wizard_carbs_type_bread">Bread</string>
+    <string name="wizard_carbs_type_cake">Cake</string>
+    <string name="wizard_carbs_type_pizza">Pizza</string>
+    <string name="wizard_carb_time" comment="Label under the carb time value on the watch, between the - and + buttons, so it must stay short: two lines of about 9 characters each, \n is the line break. Example: Carb time / [min]">Carb time\n[min]</string>
+    <string name="wizard_carb_time_now">Now</string>
+    <string name="wizard_carb_time_offset" comment="Minutes from now until the carbs are eaten, with the sign. %1$d=minutes. Example: +15">%1$+d</string>
+    <string name="wizard_result_carb_time" comment="The carb time on the request page. %1$d=minutes with the sign. Example: +15 min">%1$+d min</string>
+    <string name="wizard_set_alarm">Set alarm</string>
+    <string name="eat_reminder_title">Time to eat</string>
+    <string name="eat_reminder_silence">Silence</string>
+    <string name="eat_reminder_stop">Stop</string>
+    <string name="eat_reminder_rings_at" comment="The running eat reminder in the notification stream. %1$s=time of day. Example: Rings at 19:25">Rings at %1$s</string>
+    <string name="eat_reminder_countdown_channel">Time to eat, running</string>
+    <string name="eat_reminder_channel_silent">Time to eat during Do Not Disturb</string>
+    <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d min</string>
+    <string name="phone_alarm_channel">Alarms from the phone</string>
+    <string name="phone_alarm_channel_silent">Alarms from the phone during Do Not Disturb</string>
+    <string name="phone_alarm_silence">Silence</string>
+    <string name="phone_alarm_mute" comment="Button on the phone alarm's notification: silence now, the alarm rings again after the minutes. %1$d=minutes. Example: Mute 5 min">Mute %1$d min</string>
+    <string name="wizard_carbs_split" comment="Carbs of a cake or pizza meal: the part eaten now plus the eCarbs part. %1$d=grams now, %2$d=grams as eCarbs. Example: 52+22 g">%1$d+%2$d g</string>
     <string name="insulin_unit_short">U</string>
     <string name="quick_wizard_tile_carbs" comment="QuickWizard tile sub-label, carbs amount. %1$d=grams. Example: 30 g">%1$d g</string>
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
@@ -355,6 +429,18 @@
     <string name="loop_status_target_range">Range</string>
     <string name="loop_status_target">Target</string>
     <string name="loop_status_adjusted_target">Adjusted target</string>
+    <string name="loop_status_scene_until_ended" comment="Shown under a scene that has no end time and runs until the user ends it">Until ended</string>
+    <string name="loop_status_scene_ended">Ended</string>
+    <string name="loop_status_scene_follow_up" comment="Row label; the value is the name of the scene that starts when the active one ends">Follow-up</string>
+    <string name="loop_status_profile">Profile</string>
+    <string name="loop_status_no_profile">No profile set</string>
+    <string name="loop_status_profile_percentage">Percentage</string>
+    <string name="loop_status_profile_timeshift">Timeshift</string>
+    <string name="loop_status_profile_returns_to" comment="Row label; the value is the name of the profile that is in force again when the temporary profile switch ends">Returns to</string>
+    <string name="loop_status_profile_percentage_value" comment="%1$d=percentage. Example: 120%">%1$d%%</string>
+    <string name="loop_status_profile_timeshift_value" comment="%1$d=whole hours, shown with its sign. Example: +2h or -1h">%1$+dh</string>
+    <string name="loop_status_sensitivity">Sensitivity</string>
+    <string name="loop_status_set_by_scene" comment="Content description of the small scene icon shown beside a temp target or profile switch that the active scene made">Set by the active scene</string>
     <string name="loop_status">Loop status</string>
     <string name="loop_status_refresh">Refresh</string>
     <string name="confirm">Confirm</string>

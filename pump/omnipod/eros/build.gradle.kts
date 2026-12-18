@@ -28,12 +28,11 @@ dependencies {
     implementation(project(":pump:rileylink"))
 
     api(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.rxjava3)
 
     implementation(libs.kotlinx.coroutines.rx3)
 
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.jetbrains.compose.ui.tooling.preview)
+    debugImplementation(libs.jetbrains.compose.ui.tooling)
 
     androidTestImplementation(project(":shared:tests"))
     // optional - Test helpers

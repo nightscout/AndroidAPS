@@ -1,6 +1,5 @@
 package app.aaps.plugins.sync.openhumans.ui
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -13,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.ui.SnackbarHostPresence
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalPreferences
@@ -20,7 +20,6 @@ import app.aaps.core.ui.compose.LocalSnackbarHostState
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
 import app.aaps.core.ui.compose.dialogs.GlobalSnackbarHost
-import app.aaps.core.ui.locale.LocaleHelper
 import app.aaps.plugins.sync.di.AuthUrl
 import app.aaps.plugins.sync.openhumans.compose.OHLoginScreen
 import dev.zacsweers.metro.Inject
@@ -37,12 +36,11 @@ class OHLoginActivity : MetroAppCompatActivity() {
     @Inject
     lateinit var rxBus: RxBus
 
+    @Inject
+    lateinit var snackbarHostPresence: SnackbarHostPresence
+
     private val viewModel by viewModels<OHLoginViewModel> {
         (applicationContext as MetroViewModelFactoryOwner).metroViewModelFactory
-    }
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +67,7 @@ class OHLoginActivity : MetroAppCompatActivity() {
                         )
                         GlobalSnackbarHost(
                             rxBus = rxBus,
+                            snackbarHostPresence = snackbarHostPresence,
                             hostState = snackbarHostState,
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )

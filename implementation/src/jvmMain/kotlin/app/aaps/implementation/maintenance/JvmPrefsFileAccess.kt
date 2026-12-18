@@ -1,5 +1,7 @@
 package app.aaps.implementation.maintenance
 
+import app.aaps.implementation.maintenance.DesktopFolders.data
+import app.aaps.implementation.maintenance.DesktopFolders.root
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -21,7 +23,8 @@ import java.util.Locale
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class JvmPrefsFileAccess @Inject constructor(
+@Inject
+class JvmPrefsFileAccess(
     /** Overridden in a test so it neither reads the user's exports nor leaves files behind. */
     private val directory: File = DesktopFolders.preferences,
     /** The CSV goes elsewhere, for the reason given on [write]. */
@@ -125,6 +128,9 @@ object DesktopFolders {
 
     /** Everything else that is exported - the user-entry CSV, and watchfaces on a phone. */
     val exports: File get() = File(root, "exports")
+
+    /** The files of an Autotune run and their zips. A phone keeps them in its log folder. */
+    val autotune: File get() = File(root, "autotune")
 
     /**
      * Marker files that switch options on, read by `DesktopClientConfig.isEnabled`.

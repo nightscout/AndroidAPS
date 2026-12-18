@@ -159,7 +159,7 @@ internal fun DeactivatingContent(
 ) {
     WizardStepLayout(
         primaryButton = if (isError) WizardButton(
-            text = stringResource(app.aaps.core.ui.R.string.discard),
+            text = stringResource(app.aaps.core.ui.R.string.discard_device),
             onClick = onDiscard
         ) else null,
         secondaryButton = if (isError) WizardButton(

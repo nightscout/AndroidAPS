@@ -2,6 +2,7 @@ package app.aaps.database
 
 import androidx.room.Transactor.SQLiteTransactionType
 import androidx.room.useWriterConnection
+import app.aaps.database.daos.ApsResultVariableSens
 import app.aaps.database.entities.APSResult
 import app.aaps.database.entities.Bolus
 import app.aaps.database.entities.BolusCalculatorResult
@@ -26,7 +27,6 @@ import app.aaps.database.entities.embedments.InterfaceIDs
 import app.aaps.database.entities.interfaces.DBEntry
 import app.aaps.database.transactions.Transaction
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -39,8 +39,64 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+
+/** Module-local result of [AppRepository.vacuumDatabase]; mapped to `VacuumResult`, which explains each value. */
+enum class VacuumOutcome { DONE, DONE_AFTER_TRIM, OUT_OF_MEMORY }
+
+/**
+ * The decision in [AppRepository.vacuumDatabase]: [vacuum], and if that runs out of memory, [trim] and
+ * [vacuum] once more. Any other failure is thrown, and then nothing is trimmed.
+ *
+ * Kept apart from the database so a test can drive it. SQLite cannot be made to run out of memory on
+ * purpose there: the bundled build has `DEFAULT_MEMSTATUS=0`, so `PRAGMA hard_heap_limit` is accepted
+ * but never enforced.
+ */
+internal suspend fun vacuumOrTrim(vacuum: suspend () -> Unit, trim: suspend () -> Unit): VacuumOutcome {
+    try {
+        vacuum()
+        return VacuumOutcome.DONE
+    } catch (e: Exception) {
+        if (!e.isOutOfMemory()) throw e
+    }
+    trim()
+    return try {
+        vacuum()
+        VacuumOutcome.DONE_AFTER_TRIM
+    } catch (e: Exception) {
+        if (e.isOutOfMemory()) VacuumOutcome.OUT_OF_MEMORY else throw e
+    }
+}
+
+/**
+ * SQLITE_NOMEM. The bundled driver gives the code only in the text, as in the Crashlytics report this
+ * was written for: "Error code: 7, message: out of memory". The comma keeps codes like 70 out.
+ */
+internal fun Exception.isOutOfMemory(): Boolean = message?.startsWith("Error code: 7,") == true
+
+/**
+ * Deletes the records with a timestamp before [than], one day at a time. For the tables with big rows.
+ *
+ * One delete needs about as much memory as the data that it deletes. Measured on a PC with a 1.1 GB
+ * database: five months of APS results in one delete took about 1 GB of memory, one day at a time about
+ * 30 MB, in about the same time. On a phone that can stop the whole process (#5697). Between two days
+ * other writers get their turn too, which matters when the loop is running.
+ *
+ * Each step starts at the oldest record that is left, so a gap in the data costs nothing.
+ *
+ * @param oldest the timestamp of the oldest record, null when there is none
+ * @param deleteOlderThan deletes the records with a timestamp before its argument and returns how many
+ * @return how many records were deleted
+ */
+internal suspend fun deleteByDay(than: Long, oldest: suspend () -> Long?, deleteOlderThan: suspend (Long) -> Int): Int {
+    var deleted = 0
+    while (true) {
+        val start = oldest() ?: return deleted
+        if (start >= than) return deleted
+        deleted += deleteOlderThan(minOf(start + 1.days.inWholeMilliseconds, than))
+    }
+}
 
 /** Module-local carrier for [AppRepository.databaseMaintenanceInfo]; mapped to `DatabaseMaintenanceInfo`. */
 data class DatabaseMaintenanceRaw(
@@ -159,11 +215,15 @@ class AppRepository internal constructor(
 
     suspend fun clearApsResults() = database.apsResultDao.deleteAllEntries()
 
-    suspend fun cleanupDatabase(keepDays: Long, deleteTrackedChanges: Boolean): String {
+    /**
+     * Delete records with a timestamp before [than] (epoch ms).
+     *
+     * Device statuses have their own, much shorter limit: [DEVICE_STATUS_KEEP_DAYS] days before now.
+     */
+    suspend fun cleanupDatabase(than: Long, deleteTrackedChanges: Boolean): String {
         database.useWriterConnection { connection -> connection.usePrepared("PRAGMA optimize") { it.step() } }
-        val than = Clock.System.now().toEpochMilliseconds() - keepDays.days.inWholeMilliseconds
         val removed = mutableListOf<Pair<String, Int>>()
-        removed.add(Pair("APSResult", database.apsResultDao.deleteOlderThan(than)))
+        removed.add(Pair("APSResult", deleteApsResultsOlderThan(than)))
         removed.add(Pair("GlucoseValue", database.glucoseValueDao.deleteOlderThan(than)))
         removed.add(Pair("TherapyEvent", database.therapyEventDao.deleteOlderThan(than)))
         removed.add(Pair("TemporaryBasal", database.temporaryBasalDao.deleteOlderThan(than)))
@@ -173,18 +233,22 @@ class AppRepository internal constructor(
         removed.add(Pair("Carbs", database.carbsDao.deleteOlderThan(than)))
         removed.add(Pair("TemporaryTarget", database.temporaryTargetDao.deleteOlderThan(than)))
         removed.add(Pair("BolusCalculatorResult", database.bolusCalculatorResultDao.deleteOlderThan(than)))
-        // keep at least one permanent EPS (don't delete if only expired temporaries exist within window)
-        if (database.effectiveProfileSwitchDao.getEffectiveProfileSwitchDataFromTime(than + 1).any { it.originalDuration == 0L })
+        // An EPS runs until the next one, so any EPS after the cut keeps the profile known: keep at least one
+        if (database.effectiveProfileSwitchDao.getEffectiveProfileSwitchDataFromTime(than + 1).isNotEmpty())
             removed.add(Pair("EffectiveProfileSwitch", database.effectiveProfileSwitchDao.deleteOlderThan(than)))
         // keep at least one permanent PS
         if (database.profileSwitchDao.getProfileSwitchDataFromTime(than + 1).any { it.duration == 0L })
             removed.add(Pair("ProfileSwitch", database.profileSwitchDao.deleteOlderThan(than)))
-        removed.add(Pair("ApsResult", database.apsResultDao.deleteOlderThan(than)))
         // keep version history database.versionChangeDao.deleteOlderThan(than)
         removed.add(Pair("UserEntry", database.userEntryDao.deleteOlderThan(than)))
         removed.add(Pair("PreferenceChange", database.preferenceChangeDao.deleteOlderThan(than)))
         // keep foods database.foodDao.deleteOlderThan(than)
-        removed.add(Pair("DeviceStatus", database.deviceStatusDao.deleteOlderThan(than)))
+        // A device status is only queued for the Nightscout upload. Nothing reads it again after that, and
+        // Nightscout shows only the newest one. At about 4 kB a row, six months of them were some 300 MB
+        // and helped a database grow too big for its VACUUM. Taken from the real clock, not from [than]:
+        // the clock-jump limit on [than] protects treatments, and losing old statuses costs nothing.
+        val deviceStatusThan = maxOf(than, Clock.System.now().toEpochMilliseconds() - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
+        removed.add(Pair("DeviceStatus", deleteDeviceStatusesOlderThan(deviceStatusThan)))
         // keep at least one permanent RM (don't delete if only expired temporaries exist within window)
         if (database.runningModeDao.getRunningModeDataFromTime(than + 1).any { it.duration == 0L })
             removed.add(Pair("RunningMode", database.runningModeDao.deleteOlderThan(than)))
@@ -204,13 +268,11 @@ class AppRepository internal constructor(
             removed.add(Pair("CHANGES BolusCalculatorResult", database.bolusCalculatorResultDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES EffectiveProfileSwitch", database.effectiveProfileSwitchDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES ProfileSwitch", database.profileSwitchDao.deleteTrackedChanges()))
-            removed.add(Pair("CHANGES ApsResult", database.apsResultDao.deleteTrackedChanges()))
             // keep food database.foodDao.deleteHistory()
             removed.add(Pair("CHANGES RunningMode", database.runningModeDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES HeartRate", database.heartRateDao.deleteTrackedChanges()))
             removed.add(Pair("CHANGES StepsCount", database.stepsCountDao.deleteTrackedChanges()))
         }
-        repositoryScope.launch { _databaseClearedFlow.emit(Unit) }
         val ret = StringBuilder()
         removed
             .filter { it.second > 0 }
@@ -228,13 +290,56 @@ class AppRepository internal constructor(
      * plugins/loop/sync start). [cleanupDatabase] only deletes; this reclaims and defragments.
      * May throw if the DB is busy/locked; callers must handle that and treat only a clean return
      * as success.
+     *
+     * ## The database must fit in memory
+     *
+     * The bundled SQLite is built with `SQLITE_TEMP_STORE=3`, so VACUUM always builds its copy of the
+     * database in memory, and `PRAGMA temp_store` cannot change that. Nearly all of a big database is
+     * APS results: about 20 kB a row, so six months of a 5 minute loop are about 1 GB. A 1.6 GB
+     * database ran out of memory. With a 1.2 GB one the whole process died. Nothing was thrown, so no
+     * code here could make room, and the next try a month later would have died the same way (#5697).
+     *
+     * So APS results older than [VACUUM_KEEP_DAYS] days are deleted before every VACUUM, not only after
+     * a failure. Only the history browser reads results that old.
+     *
+     * If VACUUM still runs out of memory, APS results older than [VACUUM_TRIM_KEEP_DAYS] days and device
+     * statuses older than [DEVICE_STATUS_KEEP_DAYS] days are deleted, and it is tried once more.
      */
-    suspend fun vacuumDatabase() {
+    suspend fun vacuumDatabase(): VacuumOutcome {
+        deleteOldApsResults(VACUUM_KEEP_DAYS)
+        return vacuumOrTrim(vacuum = ::vacuum, trim = ::trimForVacuum)
+    }
+
+    private suspend fun vacuum() {
         database.useWriterConnection { connection ->
             connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() }
             connection.usePrepared("VACUUM") { it.step() }
         }
     }
+
+    /** What [vacuumDatabase] deletes when VACUUM ran out of memory: the old part of the two biggest tables. */
+    internal suspend fun trimForVacuum() {
+        deleteOldApsResults(VACUUM_TRIM_KEEP_DAYS)
+        deleteDeviceStatusesOlderThan(Clock.System.now().toEpochMilliseconds() - DEVICE_STATUS_KEEP_DAYS.days.inWholeMilliseconds)
+    }
+
+    /**
+     * Keeps the last [keepDays] days of APS results, counted back from the newest one.
+     *
+     * Not counted from the clock alone: with a phone clock that is ahead by more than [keepDays] days,
+     * that would delete every result, also the last 24 hours that the ISF for carbs is averaged from. The
+     * count never starts later than now, because a result from the future would move it in the same way.
+     */
+    private suspend fun deleteOldApsResults(keepDays: Long) {
+        val newest = database.apsResultDao.getNewestTimestamp() ?: return
+        deleteApsResultsOlderThan(minOf(newest, Clock.System.now().toEpochMilliseconds()) - keepDays.days.inWholeMilliseconds)
+    }
+
+    private suspend fun deleteApsResultsOlderThan(than: Long): Int =
+        deleteByDay(than, oldest = { database.apsResultDao.getOldestTimestamp() }, deleteOlderThan = { database.apsResultDao.deleteOlderThan(it) })
+
+    private suspend fun deleteDeviceStatusesOlderThan(than: Long): Int =
+        deleteByDay(than, oldest = { database.deviceStatusDao.getOldestTimestamp() }, deleteOlderThan = { database.deviceStatusDao.deleteOlderThan(it) })
 
     /**
      * Read-only diagnostics gathered before a startup VACUUM (sizes, free space, aggregate row
@@ -297,6 +402,9 @@ class AppRepository internal constructor(
     suspend fun findBgReadingByNSId(nsId: String): GlucoseValue? =
         database.glucoseValueDao.findByNSId(nsId)
 
+    suspend fun findBgReadingById(id: Long): GlucoseValue? =
+        database.glucoseValueDao.findById(id)
+
     suspend fun getLastGlucoseValueId(): Long? =
         database.glucoseValueDao.getLastId()
 
@@ -334,6 +442,9 @@ class AppRepository internal constructor(
     suspend fun findCalibrationEntryByNSId(nsId: String): CalibrationEntry? =
         database.calibrationEntryDao.findByNSId(nsId)
 
+    suspend fun findCalibrationEntryById(id: Long): CalibrationEntry? =
+        database.calibrationEntryDao.findById(id)
+
     suspend fun getNextSyncElementCalibrationEntry(id: Long): Pair<CalibrationEntry, CalibrationEntry>? {
         val nextIdElement = database.calibrationEntryDao.getNextModifiedOrNewAfter(id) ?: return null
         val nextIdElemReferenceId = nextIdElement.referenceId
@@ -348,6 +459,9 @@ class AppRepository internal constructor(
     // TEMP TARGETS
     suspend fun findTemporaryTargetByNSId(nsId: String): TemporaryTarget? =
         database.temporaryTargetDao.findByNSId(nsId)
+
+    suspend fun findTemporaryTargetById(id: Long): TemporaryTarget? =
+        database.temporaryTargetDao.findById(id)
 
     /*
        * returns a Pair of the next entity to sync and the ID of the "update".
@@ -376,6 +490,9 @@ class AppRepository internal constructor(
     suspend fun getTemporaryTargetActiveAt(timestamp: Long): TemporaryTarget? =
         database.temporaryTargetDao.getTemporaryTargetActiveAt(timestamp)
 
+    suspend fun getTemporaryTargetsActiveAt(timestamp: Long): List<TemporaryTarget> =
+        database.temporaryTargetDao.getTemporaryTargetsActiveAt(timestamp)
+
     suspend fun getLastTempTargetId(): Long? =
         database.temporaryTargetDao.getLastId()
 
@@ -394,6 +511,9 @@ class AppRepository internal constructor(
 
     suspend fun findProfileSwitchByNSId(nsId: String): ProfileSwitch? =
         database.profileSwitchDao.findByNSId(nsId)
+
+    suspend fun findProfileSwitchById(id: Long): ProfileSwitch? =
+        database.profileSwitchDao.findById(id)
 
     suspend fun getNextSyncElementProfileSwitch(id: Long): Pair<ProfileSwitch, ProfileSwitch>? {
         val nextIdElement = database.profileSwitchDao.getNextModifiedOrNewAfter(id) ?: return null
@@ -424,6 +544,9 @@ class AppRepository internal constructor(
     suspend fun bulkMigrateProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, conc: Double): Int =
         database.profileSwitchDao.bulkMigrateInsulinConfig(label, end, peak, conc)
 
+    suspend fun fillMissingProfileSwitchInsulinPeak(label: String, peak: Long): Int =
+        database.profileSwitchDao.fillMissingInsulinPeak(label, peak)
+
     suspend fun getProfileSwitchesFromTime(timestamp: Long, ascending: Boolean): List<ProfileSwitch> =
         database.profileSwitchDao.getProfileSwitchDataFromTime(timestamp).reversedIf(!ascending)
 
@@ -437,6 +560,9 @@ class AppRepository internal constructor(
 
     suspend fun findRunningModeByNSId(nsId: String): RunningMode? =
         database.runningModeDao.findByNSId(nsId)
+
+    suspend fun findRunningModeById(id: Long): RunningMode? =
+        database.runningModeDao.findById(id)
 
     suspend fun getNextSyncElementRunningMode(id: Long): Pair<RunningMode, RunningMode>? {
         val nextIdElement = database.runningModeDao.getNextModifiedOrNewAfter(id) ?: return null
@@ -522,6 +648,9 @@ class AppRepository internal constructor(
     suspend fun bulkMigrateEffectiveProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, conc: Double): Int =
         database.effectiveProfileSwitchDao.bulkMigrateInsulinConfig(label, end, peak, conc)
 
+    suspend fun fillMissingEffectiveProfileSwitchInsulinPeak(label: String, peak: Long): Int =
+        database.effectiveProfileSwitchDao.fillMissingInsulinPeak(label, peak)
+
     // THERAPY EVENT
     /*
        * returns a Pair of the next entity to sync and the ID of the "update".
@@ -532,6 +661,9 @@ class AppRepository internal constructor(
        * */
     suspend fun findTherapyEventByNSId(nsId: String): TherapyEvent? =
         database.therapyEventDao.findByNSId(nsId)
+
+    suspend fun findTherapyEventById(id: Long): TherapyEvent? =
+        database.therapyEventDao.findById(id)
 
     suspend fun getNextSyncElementTherapyEvent(id: Long): Pair<TherapyEvent, TherapyEvent>? {
         val nextIdElement = database.therapyEventDao.getNextModifiedOrNewAfter(id) ?: return null
@@ -592,6 +724,9 @@ class AppRepository internal constructor(
     suspend fun getBolusByNSId(nsId: String): Bolus? =
         database.bolusDao.getByNSId(nsId)
 
+    suspend fun findBolusById(id: Long): Bolus? =
+        database.bolusDao.findById(id)
+
     /*
       * returns a Pair of the next entity to sync and the ID of the "update".
       * The update id might either be the entry id itself if it is a new entry - or the id
@@ -640,6 +775,9 @@ class AppRepository internal constructor(
 
     suspend fun getCarbsByNSId(nsId: String): Carbs? =
         database.carbsDao.getByNSId(nsId)
+
+    suspend fun findCarbsById(id: Long): Carbs? =
+        database.carbsDao.findById(id)
 
     private fun expandCarbs(carbs: Carbs): List<Carbs> =
         if (carbs.duration == 0L) {
@@ -710,6 +848,9 @@ class AppRepository internal constructor(
     suspend fun findBolusCalculatorResultByNSId(nsId: String): BolusCalculatorResult? =
         database.bolusCalculatorResultDao.findByNSId(nsId)
 
+    suspend fun findBolusCalculatorResultById(id: Long): BolusCalculatorResult? =
+        database.bolusCalculatorResultDao.findById(id)
+
     /*
       * returns a Pair of the next entity to sync and the ID of the "update".
       * The update id might either be the entry id itself if it is a new entry - or the id
@@ -762,6 +903,9 @@ class AppRepository internal constructor(
     suspend fun findTemporaryBasalByNSId(nsId: String): TemporaryBasal? =
         database.temporaryBasalDao.findByNSId(nsId)
 
+    suspend fun findTemporaryBasalById(id: Long): TemporaryBasal? =
+        database.temporaryBasalDao.findById(id)
+
     /*
         * returns a Pair of the next entity to sync and the ID of the "update".
         * The update id might either be the entry id itself if it is a new entry - or the id
@@ -784,8 +928,8 @@ class AppRepository internal constructor(
     suspend fun getTemporaryBasalActiveAt(timestamp: Long): TemporaryBasal? =
         database.temporaryBasalDao.getTemporaryBasalActiveAt(timestamp)
 
-    suspend fun getTemporaryBasalsActiveBetweenTimeAndTime(from: Long, to: Long): List<TemporaryBasal> =
-        database.temporaryBasalDao.getTemporaryBasalActiveBetweenTimeAndTime(from, to)
+    suspend fun getTemporaryBasalsActiveAt(timestamp: Long): List<TemporaryBasal> =
+        database.temporaryBasalDao.getTemporaryBasalsActiveAt(timestamp)
 
     suspend fun getTemporaryBasalsStartingFromTime(timestamp: Long, ascending: Boolean): List<TemporaryBasal> =
         database.temporaryBasalDao.getTemporaryBasalDataFromTime(timestamp).reversedIf(!ascending)
@@ -805,6 +949,9 @@ class AppRepository internal constructor(
     // EXTENDED BOLUS
     suspend fun findExtendedBolusByNSId(nsId: String): ExtendedBolus? =
         database.extendedBolusDao.findByNSId(nsId)
+
+    suspend fun findExtendedBolusById(id: Long): ExtendedBolus? =
+        database.extendedBolusDao.findById(id)
 
     /*
        * returns a Pair of the next entity to sync and the ID of the "update".
@@ -827,6 +974,9 @@ class AppRepository internal constructor(
 
     suspend fun getExtendedBolusActiveAt(timestamp: Long): ExtendedBolus? =
         database.extendedBolusDao.getExtendedBolusActiveAt(timestamp)
+
+    suspend fun getExtendedBolusesActiveAt(timestamp: Long): List<ExtendedBolus> =
+        database.extendedBolusDao.getExtendedBolusesActiveAt(timestamp)
 
     suspend fun getExtendedBolusesStartingFromTime(timestamp: Long, ascending: Boolean): List<ExtendedBolus> =
         database.extendedBolusDao.getExtendedBolusesStartingFromTime(timestamp).reversedIf(!ascending)
@@ -893,6 +1043,9 @@ class AppRepository internal constructor(
     suspend fun getApsResults(start: Long, end: Long): List<APSResult> =
         database.apsResultDao.getApsResults(start, end)
 
+    suspend fun getApsResultVariableSens(start: Long, end: Long): List<ApsResultVariableSens> =
+        database.apsResultDao.getVariableSens(start, end)
+
     suspend fun getGlucoseValueByPumpIdAndSource(source: String, pumpId: Long): GlucoseValue? =
         database.glucoseValueDao.getGlucoseValueByPumpIdAndSource(source, pumpId)
 
@@ -920,4 +1073,21 @@ class AppRepository internal constructor(
     }
 
     fun <T> Iterable<T>.reversedIf(reverse: Boolean): List<T> = if (reverse) this.reversed() else this.toList()
+
+    companion object {
+
+        /** How many days of device statuses [cleanupDatabase] keeps, whatever cutoff it is given. */
+        const val DEVICE_STATUS_KEEP_DAYS = 2L
+
+        /** How many days of APS results [vacuumDatabase] keeps. */
+        const val VACUUM_KEEP_DAYS = 31L
+
+        /**
+         * How many days of APS results [vacuumDatabase] keeps when VACUUM ran out of memory.
+         *
+         * After a start the COB calculation reads the results of about the last 58 hours: it loads 34 hours
+         * of BG readings, and the ISF for carbs of the oldest one needs the 24 hours before it.
+         */
+        const val VACUUM_TRIM_KEEP_DAYS = 3L
+    }
 }

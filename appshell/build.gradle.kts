@@ -1,8 +1,5 @@
 plugins {
-    id("kmp-test-defaults")
-    kotlin("multiplatform")
-    // NOT com.android.library. AGP 9 refuses that plugin together with the multiplatform plugin.
-    alias(libs.plugins.android.kmp.library)
+    id("kmp-android-library")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.metro)
 }
@@ -34,29 +31,12 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.appshell"
-        compileSdk = Versions.compileSdk
-        minSdk = Versions.minSdk
         androidResources { enable = true }
         withHostTest {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
         }
-        compilerOptions { jvmTarget.set(Versions.jvmTarget) }
-
-        lint {
-            checkReleaseBuilds = false
-            disable += "MissingTranslation"
-            disable += "ExtraTranslation"
-        }
     }
-
-
-    iosArm64()
-    iosSimulatorArm64()
-
-    // Desktop (Windows/macOS/Linux). Compose Multiplatform resolves its `desktop` variant from a
-    // plain jvm() target, so no special target name is needed.
-    jvm()
 
     sourceSets {
         commonMain {
@@ -75,21 +55,20 @@ kotlin {
                     .filter { it.path.startsWith(":plugins:") && it.buildFile.exists() }
                     .forEach { api(project(it.path)) }
 
-                api(libs.cmp.runtime)
-                api(libs.cmp.foundation)
-                api(libs.cmp.ui)
-                api(libs.cmp.material3)
-                api(libs.cmp.material.icons.extended)
+                api(libs.jetbrains.compose.runtime)
+                api(libs.jetbrains.compose.foundation)
+                api(libs.jetbrains.compose.ui)
+                api(libs.jetbrains.compose.material3)
+                api(libs.jetbrains.compose.material.icons.extended)
                 // The JetBrains republishes, not the plain androidx ones: same package names, with
                 // Apple targets. Same choice as :core:ui and :ui.
-                api(libs.androidx.compose.navigation)
+                api(libs.jetbrains.androidx.compose.navigation)
                 api(libs.jetbrains.lifecycle.runtime.compose)
             }
         }
 
         androidMain {
             dependencies {
-                api(project.dependencies.platform(libs.androidx.compose.bom))
                 implementation(libs.androidx.activity.compose)
             }
         }
@@ -101,6 +80,16 @@ kotlin {
                 implementation(libs.org.mockito.kotlin)
                 implementation(libs.com.google.truth)
                 implementation(libs.kotlinx.coroutines.test)
+                // Compose UI tests on the JVM via Robolectric. Declared here rather than through
+                // `compose-test-module-dependencies`, because that convention plugin applies
+                // com.android.library, which AGP 9 refuses next to the multiplatform plugin.
+                // createComposeRule() is a JUnit4 rule, so the vintage engine bridges these onto the
+                // JUnit Platform beside the Jupiter tests.
+                implementation(libs.jetbrains.compose.ui.test.junit4)
+                implementation(libs.org.robolectric)
+                // Supplies the manifest holding the activity createComposeRule() launches.
+                implementation(libs.androidx.compose.ui.test.manifest)
+                runtimeOnly(libs.org.junit.vintage.engine)
                 runtimeOnly(libs.org.junit.platform.launcher)
             }
         }

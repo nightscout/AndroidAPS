@@ -1,18 +1,13 @@
 package app.aaps.ui.compose.insulinManagement
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -21,12 +16,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -45,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,10 +55,15 @@ import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.graph.InsulinGraphCompose
 import app.aaps.core.interfaces.insulin.InsulinType
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsFab
+import app.aaps.core.ui.compose.AapsFloatingToolbar
+import app.aaps.core.ui.compose.AapsFloatingToolbarDeleteButton
+import app.aaps.core.ui.compose.AapsFloatingToolbarRow
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTopAppBar
+import app.aaps.core.keys.interfaces.ClientRole
+import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.MasterOfflineBanner
 import app.aaps.core.ui.compose.NumberInputRow
 import app.aaps.core.ui.compose.ScreenMode
@@ -77,7 +76,9 @@ import app.aaps.core.ui.compose.insulin.ConcentrationDropdown
 import app.aaps.core.ui.compose.masterEditingEnabled
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
+import app.aaps.ui.compose.components.LoadFromChips
 import app.aaps.ui.compose.components.ManagementCarousel
+import kotlinx.coroutines.flow.first
 
 /**
  * Main insulin management screen with carousel and editor.
@@ -103,7 +104,10 @@ fun InsulinManagementScreen(
     // startup and flips the instant reachability changes. Master is never gated. Both edits AND the
     // master-bound Activate FAB (a client→master command) are gated by this on a client.
     val editingEnabled = masterEditingEnabled()
-    val isPlayMode = uiState.screenMode == ScreenMode.PLAY || !editingEnabled
+    // Activating an insulin needs a caregiver, which this screen already needs to open; changing the insulin list is an
+    // admin's. Below admin the screen stays VIEW-ONLY, like an unreachable master.
+    val canDefine = LocalClientRole.current.allows(ClientRole.Admin)
+    val isPlayMode = uiState.screenMode == ScreenMode.PLAY || !editingEnabled || !canDefine
 
     // Set initial mode
     LaunchedEffect(initialMode) {
@@ -219,12 +223,23 @@ fun InsulinManagementScreen(
                     IconButton(onClick = { viewModel.requestBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null
+                            contentDescription = stringResource(CoreUiStrings.back)
                         )
                     }
                 },
                 actions = {
-                    if (!isPlayMode) {
+                    if (isPlayMode) {
+                        // Without this the screen is a dead end: it opens read only, and the caller
+                        // hands down the mode it was itself in, so arriving from a screen in PLAY
+                        // left no way to ask for EDIT and no way to reach the protection check.
+                        // Only for a role that may change the insulin list.
+                        if (canDefine) IconButton(onClick = onRequestEditMode, enabled = editingEnabled) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = stringResource(CoreUiStrings.switch_to_edit)
+                            )
+                        }
+                    } else {
                         IconButton(
                             onClick = {
                                 focusManager.clearFocus()
@@ -234,7 +249,7 @@ fun InsulinManagementScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Save,
-                                contentDescription = null
+                                contentDescription = stringResource(CoreUiStrings.save)
                             )
                         }
                     }
@@ -281,9 +296,13 @@ fun InsulinManagementScreen(
                     // Snap pager back when pending navigation is dismissed (Cancel)
                     // pendingNavigation becoming null means dialog was dismissed without switching
                     LaunchedEffect(uiState.pendingNavigation) {
-                        if (uiState.pendingNavigation == null && pagerState.currentPage != uiState.currentCardIndex) {
-                            pagerState.animateScrollToPage(uiState.currentCardIndex)
-                        }
+                        if (uiState.pendingNavigation != null) return@LaunchedEffect
+                        if (pagerState.currentPage == uiState.currentCardIndex) return@LaunchedEffect
+                        // Wait for the first measure: this effect runs after the composition, the pager
+                        // is measured after that, and animateScrollToPage takes the last page the pager
+                        // has laid out. See the same wait in ProfileManagementScreen.
+                        snapshotFlow { pagerState.layoutInfo.visiblePagesInfo.isNotEmpty() }.first { it }
+                        pagerState.animateScrollToPage(uiState.currentCardIndex)
                     }
 
                     // Handle programmatic scroll
@@ -408,7 +427,7 @@ fun InsulinManagementScreen(
                             )
 
                             // Bottom spacing for floating toolbar
-                            Spacer(modifier = Modifier.height(80.dp))
+                            Spacer(modifier = Modifier.height(AapsSpacing.fabClearance))
                         }
                     } else {
                         // In PLAY mode, fill the remaining space
@@ -419,39 +438,22 @@ fun InsulinManagementScreen(
 
             // Floating toolbar + FAB at bottom
             if (cardCount > 0) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                AapsFloatingToolbarRow(modifier = Modifier.align(Alignment.BottomCenter)) {
                     if (!isPlayMode) {
                         // Toolbar pill (only in EDIT mode)
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            tonalElevation = 3.dp,
-                            shadowElevation = 3.dp
-                        ) {
-                            Row(modifier = Modifier.padding(horizontal = 4.dp)) {
-                                // Add
-                                IconButton(onClick = { viewModel.addNewInsulin() }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = stringResource(UiStrings.a11y_add_new_insulin)
-                                    )
-                                }
-                                // Delete
-                                IconButton(
-                                    onClick = { showDeleteDialog = true },
-                                    enabled = canDelete
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = stringResource(UiStrings.a11y_delete_current_insulin)
-                                    )
-                                }
+                        AapsFloatingToolbar {
+                            // Add
+                            IconButton(onClick = { viewModel.addNewInsulin() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(UiStrings.a11y_add_new_insulin)
+                                )
                             }
+                            AapsFloatingToolbarDeleteButton(
+                                onClick = { showDeleteDialog = true },
+                                enabled = canDelete,
+                                contentDescription = stringResource(UiStrings.a11y_delete_current_insulin)
+                            )
                         }
                     }
                     val currentIcfgConcentration = uiState.insulins.getOrNull(uiState.currentCardIndex)?.concentration ?: 0.0
@@ -474,7 +476,7 @@ fun InsulinManagementScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null
+                                contentDescription = stringResource(CoreUiStrings.activate_insulin)
                             )
                         }
                 }
@@ -516,7 +518,6 @@ private fun UnsavedChangesDialog(
 
 // --- "Load peak from" preset chips ---
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PeakPresetChips(
     presets: List<InsulinType>,
@@ -526,7 +527,7 @@ private fun PeakPresetChips(
 
     if (showInfo) {
         val parts = presets.map { preset ->
-            Triple(stringResource(preset.label), stringResource(preset.comment), stringResource(CoreUiStrings.format_mins, preset.iCfg.peak))
+            Triple(stringResource(preset.label), stringResource(preset.comment), stringResource(CoreUiStrings.format_mins, preset.peakMinutes))
         }
         val message = buildAnnotatedString {
             parts.forEachIndexed { index, (label, comment, peak) ->
@@ -543,40 +544,12 @@ private fun PeakPresetChips(
         )
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
-        ) {
-            Text(
-                text = stringResource(UiStrings.load_peak_from),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(16.dp)
-                    .clickable { showInfo = true },
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            presets.forEach { preset ->
-                AssistChip(
-                    onClick = { onPresetClick(preset) },
-                    label = { Text(stringResource(preset.label)) }
-                )
-            }
-        }
-    }
+    LoadFromChips(
+        title = stringResource(UiStrings.load_peak_from),
+        labels = presets.map { stringResource(it.label) },
+        onClick = { onPresetClick(presets[it]) },
+        onInfo = { showInfo = true }
+    )
 }
 
 // --- Concentration Dropdown ---

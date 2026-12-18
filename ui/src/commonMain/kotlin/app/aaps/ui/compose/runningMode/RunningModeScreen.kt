@@ -1,12 +1,14 @@
 package app.aaps.ui.compose.runningMode
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -23,19 +25,24 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.ue.Action
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
@@ -45,7 +52,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Running Mode management screen - replacement for LoopDialog.
- * Compact card-based design with single-row button layout.
+ * Cards with the buttons of each choice in columns, fewer of them at a large font.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,92 +84,95 @@ fun RunningModeScreen(
             )
         }
     ) { paddingValues ->
-        Column(
+        RunningModeContent(
+            state = state,
+            onAction = { action ->
+                // The master-authored confirmation lines are shown as the single confirm dialog (emitted by
+                // the ViewModel via EventShowDialog); navigate back immediately — the modal is app-level.
+                executeAction(viewModel, action); onNavigateBack()
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Reasons card (if any)
-            if (!state.reasons.isNullOrEmpty()) {
-                SectionCard(title = stringResource(CoreUiStrings.constraints)) {
-                    Text(
-                        text = state.reasons!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        )
+    }
+}
 
-            // No valid profile — show explanation instead of empty screen. Gate on the actual profile-validity
-            // flag, not on an empty allowedNextModes (which is also empty when the pump force-suspends — that case
-            // is already explained by the reasons card above and must not show "no profile set").
-            if (!state.isLoading && !state.profileSet) {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Text(
-                        text = stringResource(CoreUiStrings.no_profile_set),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            // Loop Control Section
-            val showLoopSection = state.allowedNextModes.any {
-                it in listOf(RM.Mode.DISABLED_LOOP, RM.Mode.OPEN_LOOP, RM.Mode.CLOSED_LOOP, RM.Mode.CLOSED_LOOP_LGS)
-            }
-            if (showLoopSection) {
-                LoopControlSection(
-                    allowedModes = state.allowedNextModes,
-                    onAction = { action ->
-                        // The master-authored confirmation lines are shown as the single confirm dialog (emitted by
-                        // the ViewModel via EventShowDialog); navigate back immediately — the modal is app-level.
-                        executeAction(viewModel, action); onNavigateBack()
-                    }
+/** The cards of [RunningModeScreen], without its ViewModel, so a test can show them for any state. */
+@Composable
+internal fun RunningModeContent(
+    state: RunningModeManagementUiState,
+    onAction: (PendingRunningModeAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Reasons card (if any)
+        if (!state.reasons.isNullOrEmpty()) {
+            SectionCard(title = stringResource(CoreUiStrings.constraints)) {
+                Text(
+                    text = state.reasons!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
 
-            // Suspend Section
-            val showSuspendSection = state.allowedNextModes.contains(RM.Mode.SUSPENDED_BY_USER) ||
-                (state.allowedNextModes.contains(RM.Mode.RESUME) && state.currentMode == RM.Mode.SUSPENDED_BY_USER)
-            if (showSuspendSection) {
-                SuspendSection(
-                    currentMode = state.currentMode,
-                    allowedModes = state.allowedNextModes,
-                    onAction = { action ->
-                        // The master-authored confirmation lines are shown as the single confirm dialog (emitted by
-                        // the ViewModel via EventShowDialog); navigate back immediately — the modal is app-level.
-                        executeAction(viewModel, action); onNavigateBack()
-                    }
+        // No valid profile — show explanation instead of empty screen. Gate on the actual profile-validity
+        // flag, not on an empty allowedNextModes (which is also empty when the pump force-suspends — that case
+        // is already explained by the reasons card above and must not show "no profile set").
+        if (!state.isLoading && !state.profileSet) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Text(
+                    text = stringResource(CoreUiStrings.no_profile_set),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
+        }
 
-            // Pump Disconnect Section. Available on follower (AAPSCLIENT) too — the mode write
-            // propagates via NS sync to the main phone whose reconciler enacts it on the pump.
-            val showPumpSection =
-                state.allowedNextModes.contains(RM.Mode.DISCONNECTED_PUMP) ||
-                    (state.allowedNextModes.contains(RM.Mode.RESUME) && state.currentMode == RM.Mode.DISCONNECTED_PUMP)
-            if (showPumpSection) {
-                PumpDisconnectSection(
-                    currentMode = state.currentMode,
-                    allowedModes = state.allowedNextModes,
-                    tempDurationStep15mAllowed = state.tempDurationStep15mAllowed,
-                    tempDurationStep30mAllowed = state.tempDurationStep30mAllowed,
-                    onAction = { action ->
-                        // The master-authored confirmation lines are shown as the single confirm dialog (emitted by
-                        // the ViewModel via EventShowDialog); navigate back immediately — the modal is app-level.
-                        executeAction(viewModel, action); onNavigateBack()
-                    }
-                )
-            }
+        // Loop Control Section
+        val showLoopSection = state.allowedNextModes.any {
+            it in listOf(RM.Mode.DISABLED_LOOP, RM.Mode.OPEN_LOOP, RM.Mode.CLOSED_LOOP, RM.Mode.CLOSED_LOOP_LGS)
+        }
+        if (showLoopSection) {
+            LoopControlSection(allowedModes = state.allowedNextModes, onAction = onAction)
+        }
+
+        // Suspend Section
+        val showSuspendSection = state.allowedNextModes.contains(RM.Mode.SUSPENDED_BY_USER) ||
+            (state.allowedNextModes.contains(RM.Mode.RESUME) && state.currentMode == RM.Mode.SUSPENDED_BY_USER)
+        if (showSuspendSection) {
+            SuspendSection(
+                currentMode = state.currentMode,
+                allowedModes = state.allowedNextModes,
+                onAction = onAction
+            )
+        }
+
+        // Pump Disconnect Section. Available on follower (AAPSCLIENT) too — the mode write
+        // propagates via NS sync to the main phone whose reconciler enacts it on the pump.
+        val showPumpSection =
+            state.allowedNextModes.contains(RM.Mode.DISCONNECTED_PUMP) ||
+                (state.allowedNextModes.contains(RM.Mode.RESUME) && state.currentMode == RM.Mode.DISCONNECTED_PUMP)
+        if (showPumpSection) {
+            PumpDisconnectSection(
+                currentMode = state.currentMode,
+                allowedModes = state.allowedNextModes,
+                tempDurationStep15mAllowed = state.tempDurationStep15mAllowed,
+                tempDurationStep30mAllowed = state.tempDurationStep30mAllowed,
+                onAction = onAction
+            )
         }
     }
 }
@@ -171,25 +181,29 @@ private fun executeAction(viewModel: RunningModeManagementViewModel, action: Pen
     viewModel.executeAction(action.targetMode, action.action, action.durationMinutes)
 }
 
+/**
+ * The title of the section a [CompactButton] sits in. The same duration buttons ("1h", "2h") are in
+ * both "Suspend loop" and "Disconnect pump", so on their own a screen reader could not tell them
+ * apart; each button says its section.
+ */
+private val LocalSectionTitle = staticCompositionLocalOf<String?> { null }
+
 @Composable
 private fun SectionCard(
     title: String,
     content: @Composable () -> Unit
 ) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
+    AapsCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
             )
             Spacer(modifier = Modifier.height(8.dp))
-            content()
+            CompositionLocalProvider(LocalSectionTitle provides title) { content() }
         }
     }
 }
@@ -205,39 +219,22 @@ private fun LoopControlSection(
     val disableLoopText = stringResource(CoreUiStrings.disableloop)
 
     SectionCard(title = stringResource(CoreUiStrings.running_mode)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (allowedModes.contains(RM.Mode.CLOSED_LOOP)) {
-                CompactButton(
-                    closedLoopText, RM.Mode.CLOSED_LOOP,
-                    { onAction(PendingRunningModeAction(RM.Mode.CLOSED_LOOP, Action.CLOSED_LOOP_MODE, 0)) },
-                    Modifier.weight(1f)
-                )
-            }
-            if (allowedModes.contains(RM.Mode.CLOSED_LOOP_LGS)) {
-                CompactButton(
-                    lgsText, RM.Mode.CLOSED_LOOP_LGS,
-                    { onAction(PendingRunningModeAction(RM.Mode.CLOSED_LOOP_LGS, Action.LGS_LOOP_MODE, 0)) },
-                    Modifier.weight(1f)
-                )
-            }
-            if (allowedModes.contains(RM.Mode.OPEN_LOOP)) {
-                CompactButton(
-                    openLoopText, RM.Mode.OPEN_LOOP,
-                    { onAction(PendingRunningModeAction(RM.Mode.OPEN_LOOP, Action.OPEN_LOOP_MODE, 0)) },
-                    Modifier.weight(1f)
-                )
-            }
-            if (allowedModes.contains(RM.Mode.DISABLED_LOOP)) {
-                CompactButton(
-                    disableLoopText, RM.Mode.DISABLED_LOOP,
-                    { onAction(PendingRunningModeAction(RM.Mode.DISABLED_LOOP, Action.LOOP_DISABLED, 0)) },
-                    Modifier.weight(1f)
-                )
-            }
-        }
+        ModeButtonGrid(
+            listOfNotNull(
+                ModeButton(closedLoopText, RM.Mode.CLOSED_LOOP) {
+                    onAction(PendingRunningModeAction(RM.Mode.CLOSED_LOOP, Action.CLOSED_LOOP_MODE, 0))
+                }.takeIf { allowedModes.contains(RM.Mode.CLOSED_LOOP) },
+                ModeButton(lgsText, RM.Mode.CLOSED_LOOP_LGS) {
+                    onAction(PendingRunningModeAction(RM.Mode.CLOSED_LOOP_LGS, Action.LGS_LOOP_MODE, 0))
+                }.takeIf { allowedModes.contains(RM.Mode.CLOSED_LOOP_LGS) },
+                ModeButton(openLoopText, RM.Mode.OPEN_LOOP) {
+                    onAction(PendingRunningModeAction(RM.Mode.OPEN_LOOP, Action.OPEN_LOOP_MODE, 0))
+                }.takeIf { allowedModes.contains(RM.Mode.OPEN_LOOP) },
+                ModeButton(disableLoopText, RM.Mode.DISABLED_LOOP) {
+                    onAction(PendingRunningModeAction(RM.Mode.DISABLED_LOOP, Action.LOOP_DISABLED, 0))
+                }.takeIf { allowedModes.contains(RM.Mode.DISABLED_LOOP) }
+            )
+        )
     }
 }
 
@@ -248,7 +245,6 @@ private fun SuspendSection(
     onAction: (PendingRunningModeAction) -> Unit
 ) {
     val isSuspended = currentMode == RM.Mode.SUSPENDED_BY_USER
-    val title = if (isSuspended) stringResource(CoreUiStrings.resumeloop) else stringResource(CoreUiStrings.suspendloop)
 
     val resumeText = stringResource(UiStrings.resume)
     val duration1hText = stringResource(UiStrings.duration1h)
@@ -256,36 +252,25 @@ private fun SuspendSection(
     val duration3hText = stringResource(UiStrings.duration3h)
     val duration10hText = stringResource(UiStrings.duration10h)
 
-    SectionCard(title = title) {
+    // While suspended both rows are shown: Resume, and the durations to extend the suspend.
+    // A duration picked while suspended starts a new suspend from now.
+    SectionCard(title = stringResource(CoreUiStrings.suspendloop)) {
         if (isSuspended && allowedModes.contains(RM.Mode.RESUME)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 CompactButton(
                     resumeText, RM.Mode.RESUME,
                     { onAction(PendingRunningModeAction(RM.Mode.RESUME, Action.RESUME, 0)) })
             }
-        } else if (allowedModes.contains(RM.Mode.SUSPENDED_BY_USER)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                CompactButton(
-                    duration1hText, RM.Mode.SUSPENDED_BY_USER,
-                    { onAction(PendingRunningModeAction(RM.Mode.SUSPENDED_BY_USER, Action.SUSPEND, 60)) },
-                    Modifier.weight(1f)
-                )
-                CompactButton(
-                    duration2hText, RM.Mode.SUSPENDED_BY_USER,
-                    { onAction(PendingRunningModeAction(RM.Mode.SUSPENDED_BY_USER, Action.SUSPEND, 120)) },
-                    Modifier.weight(1f)
-                )
-                CompactButton(
-                    duration3hText, RM.Mode.SUSPENDED_BY_USER,
-                    { onAction(PendingRunningModeAction(RM.Mode.SUSPENDED_BY_USER, Action.SUSPEND, 180)) },
-                    Modifier.weight(1f)
-                )
-                CompactButton(
-                    duration10hText, RM.Mode.SUSPENDED_BY_USER,
-                    { onAction(PendingRunningModeAction(RM.Mode.SUSPENDED_BY_USER, Action.SUSPEND, 600)) },
-                    Modifier.weight(1f)
-                )
-            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (allowedModes.contains(RM.Mode.SUSPENDED_BY_USER)) {
+            ModeButtonGrid(
+                listOf(60 to duration1hText, 120 to duration2hText, 180 to duration3hText, 600 to duration10hText).map { (minutes, label) ->
+                    ModeButton(label, RM.Mode.SUSPENDED_BY_USER) {
+                        onAction(PendingRunningModeAction(RM.Mode.SUSPENDED_BY_USER, Action.SUSPEND, minutes))
+                    }
+                }
+            )
         }
     }
 }
@@ -299,7 +284,6 @@ private fun PumpDisconnectSection(
     onAction: (PendingRunningModeAction) -> Unit
 ) {
     val isDisconnected = currentMode == RM.Mode.DISCONNECTED_PUMP
-    val title = if (isDisconnected) stringResource(UiStrings.reconnect) else stringResource(UiStrings.disconnectpump)
 
     val reconnectText = stringResource(UiStrings.reconnect)
     val duration15mText = stringResource(UiStrings.duration15m)
@@ -308,48 +292,65 @@ private fun PumpDisconnectSection(
     val duration2hText = stringResource(UiStrings.duration2h)
     val duration3hText = stringResource(UiStrings.duration3h)
 
-    SectionCard(title = title) {
+    // While disconnected both rows are shown: Reconnect, and the durations to extend the disconnect.
+    // A duration picked while disconnected starts a new disconnect from now.
+    SectionCard(title = stringResource(UiStrings.disconnectpump)) {
         if (isDisconnected && allowedModes.contains(RM.Mode.RESUME)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 CompactButton(
                     reconnectText, RM.Mode.RESUME,
                     { onAction(PendingRunningModeAction(RM.Mode.RESUME, Action.RECONNECT, 0)) })
             }
-        } else if (allowedModes.contains(RM.Mode.DISCONNECTED_PUMP)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (tempDurationStep15mAllowed) {
-                    CompactButton(
-                        duration15mText, RM.Mode.DISCONNECTED_PUMP,
-                        { onAction(PendingRunningModeAction(RM.Mode.DISCONNECTED_PUMP, Action.DISCONNECT, 15)) },
-                        Modifier.weight(1f)
-                    )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (allowedModes.contains(RM.Mode.DISCONNECTED_PUMP)) {
+            val durations = listOfNotNull(
+                (15 to duration15mText).takeIf { tempDurationStep15mAllowed },
+                (30 to duration30mText).takeIf { tempDurationStep30mAllowed },
+                60 to duration1hText,
+                120 to duration2hText,
+                180 to duration3hText
+            )
+            ModeButtonGrid(
+                durations.map { (minutes, label) ->
+                    ModeButton(label, RM.Mode.DISCONNECTED_PUMP) {
+                        onAction(PendingRunningModeAction(RM.Mode.DISCONNECTED_PUMP, Action.DISCONNECT, minutes))
+                    }
                 }
-                if (tempDurationStep30mAllowed) {
-                    CompactButton(
-                        duration30mText, RM.Mode.DISCONNECTED_PUMP,
-                        { onAction(PendingRunningModeAction(RM.Mode.DISCONNECTED_PUMP, Action.DISCONNECT, 30)) },
-                        Modifier.weight(1f)
-                    )
+            )
+        }
+    }
+}
+
+/** One button of a section: its label, the mode its icon shows, and what a tap does. */
+private class ModeButton(val text: String, val mode: RM.Mode, val onClick: () -> Unit)
+
+/**
+ * The buttons of a section in equal columns, as many as fit. At a large font there are fewer columns,
+ * so every label has room. In one row they were cut, and "2 ho…" beside "3 ho…" could not be told
+ * apart on the button that suspends the loop.
+ */
+@Composable
+private fun ModeButtonGrid(buttons: List<ModeButton>) {
+    if (buttons.isEmpty()) return
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val buttonMinWidth = MODE_BUTTON_MIN_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val columns = ((maxWidth + MODE_BUTTON_SPACING) / (buttonMinWidth + MODE_BUTTON_SPACING)).toInt().coerceIn(1, buttons.size)
+        Column(verticalArrangement = Arrangement.spacedBy(MODE_BUTTON_SPACING)) {
+            buttons.chunked(columns).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MODE_BUTTON_SPACING)) {
+                    row.forEach { button -> CompactButton(button.text, button.mode, button.onClick, Modifier.weight(1f)) }
+                    // A short last row keeps the width of the columns above it
+                    repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
-                CompactButton(
-                    duration1hText, RM.Mode.DISCONNECTED_PUMP,
-                    { onAction(PendingRunningModeAction(RM.Mode.DISCONNECTED_PUMP, Action.DISCONNECT, 60)) },
-                    Modifier.weight(1f)
-                )
-                CompactButton(
-                    duration2hText, RM.Mode.DISCONNECTED_PUMP,
-                    { onAction(PendingRunningModeAction(RM.Mode.DISCONNECTED_PUMP, Action.DISCONNECT, 120)) },
-                    Modifier.weight(1f)
-                )
-                CompactButton(
-                    duration3hText, RM.Mode.DISCONNECTED_PUMP,
-                    { onAction(PendingRunningModeAction(RM.Mode.DISCONNECTED_PUMP, Action.DISCONNECT, 180)) },
-                    Modifier.weight(1f)
-                )
             }
         }
     }
 }
+
+/** Least width of a button at the normal font. Five fit beside each other on a 360 dp phone. */
+private val MODE_BUTTON_MIN_WIDTH = 56.dp
+private val MODE_BUTTON_SPACING = 4.dp
 
 @Composable
 private fun CompactButton(
@@ -362,7 +363,8 @@ private fun CompactButton(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.height(80.dp),
+        // A least height, not a fixed one: a label on two or three lines must not be cut
+        modifier = modifier.heightIn(min = 80.dp),
         shape = MaterialTheme.shapes.small,
         color = Color.Transparent
     ) {
@@ -373,15 +375,15 @@ private fun CompactButton(
         ) {
             Icon(
                 imageVector = mode.toIcon(),
-                contentDescription = null,
+                // Merged into the button before its text: "Disconnect pump, 1h".
+                contentDescription = LocalSectionTitle.current,
                 modifier = Modifier.size(48.dp),
                 tint = iconColor
             )
             Spacer(modifier = Modifier.height(2.dp))
+            // As many lines as it needs: a duration cut to "2 ho…" is not readable
             Text(
                 text = text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center
             )
@@ -389,7 +391,7 @@ private fun CompactButton(
     }
 }
 
-private data class PendingRunningModeAction(
+internal data class PendingRunningModeAction(
     val targetMode: RM.Mode,
     val action: Action,
     val durationMinutes: Int = 0

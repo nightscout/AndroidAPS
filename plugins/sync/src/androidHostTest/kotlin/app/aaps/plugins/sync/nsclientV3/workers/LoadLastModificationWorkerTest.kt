@@ -25,7 +25,9 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyString
@@ -74,9 +76,18 @@ internal class LoadLastModificationWorkerTest : TestBaseWithProfile() {
         nsClientV3Plugin = NSClientV3Plugin(
             aapsLogger, rh, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
-            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock()
+            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock(), mock(), mock(), mock()
         )
         nsClientV3Plugin.newestDataOnServer = null
+    }
+
+    // The plugin starts a coroutine scope on the IO dispatcher the moment it is constructed, so a
+    // plugin built per test keeps background work alive after the test method ends. Mockito then
+    // disables the mocks, the leftover coroutine touches one, and the throw lands on whatever test
+    // runs next as UncaughtExceptionsBeforeTest. onStop cancels that scope and waits for it.
+    @AfterEach
+    fun stopPlugin() {
+        runBlocking { nsClientV3Plugin.shutdownForTest() }
     }
 
     @Test
@@ -102,7 +113,7 @@ internal class LoadLastModificationWorkerTest : TestBaseWithProfile() {
                 treatments = now - 2000,
                 devicestatus = now - 3000,
                 profile = now - 4000,
-                foods = 5
+                food = 5
             )
         )
         whenever(nsAndroidClient.getLastModified()).thenReturn(lastModified)
@@ -115,7 +126,7 @@ internal class LoadLastModificationWorkerTest : TestBaseWithProfile() {
         assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.treatments).isEqualTo(now - 2000)
         assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.devicestatus).isEqualTo(now - 3000)
         assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.profile).isEqualTo(now - 4000)
-        assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.foods).isEqualTo(5)
+        assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.food).isEqualTo(5)
     }
 
     @Test

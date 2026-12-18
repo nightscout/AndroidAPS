@@ -3,13 +3,30 @@ package app.aaps.ios.shell
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.AapsNotification
+import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.NotificationAction
+import app.aaps.core.interfaces.notifications.NotificationHandle
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PluginBase
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.Event
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.TextRef
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlin.reflect.KClass
 
 /**
  * Start up, which is two calls that have to happen in one order.
@@ -36,7 +53,13 @@ class IosAppStartupTest {
         override fun gs(ref: TextRef): String = ""
         override fun gs(ref: TextRef, vararg args: Any?): String = ""
         override fun gsNotLocalised(ref: TextRef): String = ""
-        override fun shortTextMode(): Boolean = false
+    }
+
+    /** The startup sends EventAppInitialized; this test does not look at it. */
+    private object SilentBus : RxBus {
+
+        override fun send(event: Event) = Unit
+        override fun <T : Event> toFlow(eventType: KClass<T>): Flow<T> = emptyFlow()
     }
 
     private object SilentLogger : AAPSLogger {
@@ -62,9 +85,22 @@ class IosAppStartupTest {
         override fun error(className: String, methodName: String, lineNumber: Int, tag: LTag, message: String) {}
     }
 
+    /** PluginBase needs one; nothing here posts a notification, so every call is a no-op. */
+    private object NoNotifications : NotificationManager {
+
+        override val notifications: StateFlow<List<AapsNotification>> = MutableStateFlow(emptyList())
+        override fun cleanUp() {}
+        override fun post(id: NotificationId, text: String, level: NotificationLevel, validMinutes: Int, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
+        override fun post(id: NotificationId, text: String, level: NotificationLevel, date: Long, validTo: Long, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
+        override fun post(id: NotificationId, textRef: TextRef, level: NotificationLevel, validMinutes: Int, date: Long, validTo: Long, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
+        override fun dismiss(id: NotificationId) {}
+        override fun dismiss(handle: NotificationHandle) {}
+        override fun muteAllAlarms() {}
+    }
+
     private class NamedPlugin(val id: String) : PluginBase(
         PluginDescription().also { it.mainType = PluginType.GENERAL },
-        SilentLogger, SilentText
+        SilentLogger, SilentText, NoNotifications
     )
 
     /** Records what happened and in which order, which is the whole contract under test. */
@@ -73,20 +109,58 @@ class IosAppStartupTest {
         val calls = mutableListOf<String>()
         var registered: List<PluginBase> = emptyList()
 
+        /**
+         * The steps already done when the automation runtime was started, or null when it never was.
+         * A snapshot rather than another entry in [calls], which two tests below assert exactly.
+         */
+        var automationStartedAfter: List<String>? = null
+
         override fun register(plugins: List<PluginBase>) {
             calls.add("register")
             registered = plugins
         }
 
-        override fun initializeConfig() {
+        override fun initializeConfig(): List<Job> {
             calls.add("initialize")
+            return emptyList()
         }
     }
 
     private fun run(plugins: Map<Int, PluginBase>): RecordingRegistry {
         val registry = RecordingRegistry()
-        IosAppStartup(SilentLogger, registry, plugins, startPeriodicWork = {}).run()
+        // A bus and a scope that record nothing: this test is about the order of the startup
+        // steps. The announcement itself is covered by StartPluginsTest in :core:interfaces.
+        IosAppStartup(
+            SilentLogger, registry, plugins, SilentBus, CoroutineScope(Dispatchers.Unconfined),
+            startPeriodicWork = {}, startAutomation = { registry.automationStartedAfter = registry.calls.toList() }
+        ).run()
         return registry
+    }
+
+    /**
+     * The automation runtime loads the stored rules in its own `start()`, and nothing else reads
+     * them. iOS used to skip the call on purpose, in the belief that starting the runtime would let a
+     * client fire rules; it does not - execution is gated on `config.APS` inside the runtime - and
+     * the only effect was that the Automation screen was empty on every start, master pushes were
+     * never picked up and local edits were never written back. Assert the call, so the screen cannot
+     * go quietly dead again.
+     */
+    @Test
+    fun `the automation runtime is started`() {
+        val registry = run(mapOf(1 to NamedPlugin("a")))
+
+        assertTrue(registry.automationStartedAfter != null, "automation runtime was not started")
+    }
+
+    /** After the plugins: an automation action's description can name the active pump. */
+    @Test
+    fun `automation starts after the plugins are initialized`() {
+        val registry = run(mapOf(1 to NamedPlugin("a")))
+
+        assertTrue(
+            registry.automationStartedAfter?.contains("initialize") == true,
+            "automation started before the plugins: ${registry.automationStartedAfter}"
+        )
     }
 
     @Test

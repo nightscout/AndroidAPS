@@ -9,7 +9,7 @@ import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.bolus.WizardBolusExecutor
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
@@ -30,18 +30,19 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.reactivex.rxjava3.disposables.CompositeDisposable
-import java.time.Clock
-import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.time.Clock
+import java.time.Instant
 
 /**
  * Interface to the functionality of the looping algorithm and storage systems.
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class LoopHubImpl @Inject constructor(
+@Inject
+class LoopHubImpl(
     private val aapsLogger: AAPSLogger,
     private val commandQueue: CommandQueue,
     private val constraintChecker: ConstraintsChecker,
@@ -52,7 +53,7 @@ class LoopHubImpl @Inject constructor(
     private val persistenceLayer: PersistenceLayer,
     private val preferences: Preferences,
     private val processedTbrEbData: ProcessedTbrEbData,
-    private val wizardBolusExecutor: WizardBolusExecutor,
+    private val masterActionExecutor: MasterActionExecutor,
     @ApplicationScope private val appScope: CoroutineScope
 ) : LoopHub {
 
@@ -90,8 +91,9 @@ class LoopHubImpl @Inject constructor(
     /** Returns true if the current profile is set of a limited amount of time. */
     override val isTemporaryProfile: Boolean
         get() {
-            val ps = runBlocking { persistenceLayer.getEffectiveProfileSwitchActiveAt(clock.millis()) }
-            return ps != null && ps.originalDuration > 0
+            // The duration is the requested switch's: the effective one has none
+            val ps = runBlocking { persistenceLayer.getProfileSwitchActiveAt(clock.millis()) }
+            return ps != null && ps.duration > 0
         }
 
     /** Returns the factor by which the basal rate is currently raised (> 1) or lowered (< 1). */
@@ -150,23 +152,28 @@ class LoopHubImpl @Inject constructor(
             carbohydrates.coerceAtMost(constraintChecker.getMaxCarbsAllowed().value())
         // Instant carbs now ride the shared executor (one audited path); it logs the user entry + delivers.
         appScope.launch {
-            wizardBolusExecutor.deliverCarbs(
+            masterActionExecutor.deliverCarbs(
                 carbs = carbsAfterConstraints,
                 note = null,
                 source = Sources.Garmin,
-                onError = { aapsLogger.error(LTag.GARMIN, "carbs delivery failed: $it") }
+                onError = { aapsLogger.error(LTag.GARMIN, "carbs delivery failed: ${it.comment}") }
             )
         }
     }
 
-    /** Stores hear rate readings that a taken and averaged of the given interval. */
+    /**
+     * Stores the average heart rate of the given interval.
+     *
+     * [HR.timestamp] is the end of the interval. The heart rate trigger only looks at rows that
+     * end in the last few minutes, so the start time here made it miss them. See issue #5731.
+     */
     override fun storeHeartRate(
         samplingStart: Instant, samplingEnd: Instant,
         avgHeartRate: Int,
         device: String?
     ) {
         val hr = HR(
-            timestamp = samplingStart.toEpochMilli(),
+            timestamp = samplingEnd.toEpochMilli(),
             duration = samplingEnd.toEpochMilli() - samplingStart.toEpochMilli(),
             dateCreated = clock.millis(),
             beatsPerMinute = avgHeartRate.toDouble(),

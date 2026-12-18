@@ -31,7 +31,7 @@
     <string name="rileylink_configured_device_model">配置的设备型号：</string>
     <string name="rileylink_connected_device_model">连接的设备型号：</string>
     <string name="rileylink_last_used_frequency">上次使用频率:</string>
-    <string name="rileylink_last_device_contact">上传连接设备：</string>
+    <string name="rileylink_last_device_contact">上次设备通讯：</string>
     <string name="rileylink_firmware_version">固件版本：</string>
     <string name="rileylink_firmware_version_value">BLE113: %1$s\nCC110: %2$s</string>
     <string name="rileylink_firmware_version_value_orange">Fw: %1$s\nHw: %2$s</string>
@@ -41,8 +41,8 @@
     <!-- RL State -->
     <string name="rileylink_state_bt_init">蓝牙初始化…</string>
     <string name="rileylink_state_bt_error">蓝牙错误</string>
-    <string name="rileylink_state_bt_ready">Bluetooth 已配对</string>
-    <string name="rileylink_state_not_started">尚未提交</string>
+    <string name="rileylink_state_bt_ready">蓝牙就绪</string>
+    <string name="rileylink_state_not_started">未启动</string>
     <string name="rileylink_state_rl_init">RileyLink 初始化…</string>
     <string name="rileylink_state_rl_error">RileyLink 错误</string>
     <string name="rileylink_state_pc_tune_up">调整 RileyLink 和泵</string>
@@ -55,7 +55,7 @@
     <string name="rileylink_error_bt_disabled">蓝牙已禁用</string>
     <string name="rileylink_error_no_bt_adapter">未找到蓝牙适配器</string>
     <string name="rileylink_error_tuneup_failed">调整失败</string>
-    <string name="rileylink_error_pod_unreachable">无法连接主机</string>
+    <string name="rileylink_error_pod_unreachable">无法连接 Pod</string>
     <!-- RileyLink - Common -->
     <string name="rileylink_target_device_medtronic">美敦力泵</string>
     <string name="rileylink_target_device_omnipod">Omnipod (Eros)</string>

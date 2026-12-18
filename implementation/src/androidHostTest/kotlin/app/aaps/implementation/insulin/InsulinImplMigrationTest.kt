@@ -6,18 +6,19 @@ import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.insulin.InsulinManager.UpdateResult
 import app.aaps.core.interfaces.insulin.InsulinType
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.profile.ProfileFunction
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.json.JSONObject
 import org.junit.jupiter.api.BeforeEach
@@ -51,7 +52,8 @@ import kotlin.reflect.KClass
 class InsulinImplMigrationTest : TestBase() {
 
     @Mock lateinit var preferences: Preferences
-    @Mock lateinit var rh: ResourceHelper
+    /** Real English, so "nickname == template label" is asserted against the text a user sees. */
+    private val rh = generatedTextResolver()
     @Mock lateinit var profileFunction: ProfileFunction
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var config: Config
@@ -71,21 +73,10 @@ class InsulinImplMigrationTest : TestBase() {
         whenever(persistenceLayer.observeChanges(any<KClass<*>>())).thenReturn(emptyFlow())
         // getProfile() is suspend & returns a nullable type → an unstubbed mock already returns null,
         // which is the "no active profile" case (iCfg then falls back to insulins[0]).
-        // Deterministic, unique string per resource id — avoids depending on real translations while
-        // still letting us assert "nickname == template label" by calling the same stub.
-        whenever(rh.gs(any<Int>())).thenAnswer { "S" + it.getArgument<Int>(0) }
-        // InsulinType.label is a TextRef now, and gs(TextRef) is a DEFAULT interface method: a mock
-        // intercepts it and returns null instead of running the body that would delegate to gs(id).
-        // So it needs its own stub, following the same "unique string per reference" rule.
-        whenever(rh.gs(any<TextRef>())).thenAnswer {
-            when (val ref = it.getArgument<TextRef>(0)) {
-                is TextRef.Named      -> "S" + ref.name
-                is TextRef.AndroidRes -> "S" + ref.id
-                is TextRef.Literal    -> ref.text
-            }
-        }
-
         whenever(preferences.get(StringNonKey.InsulinConfiguration)).thenAnswer { storedConfig }
+        // InsulinImpl observes the key on the master too now. A flow that never emits keeps these tests
+        // about the init-time migration only; adopting a change at runtime is InsulinImplSyncTest's job.
+        whenever(preferences.observe(StringNonKey.InsulinConfiguration)).thenReturn(MutableStateFlow("{}"))
         doAnswer { storedConfig = it.getArgument(1); null }
             .whenever(preferences).put(eq(StringNonKey.InsulinConfiguration), any<String>())
         // The one-time init normalize persists via putRemote (master-wins, no echo) — route it to storage too.
@@ -183,11 +174,125 @@ class InsulinImplMigrationTest : TestBase() {
     }
 
     @Test
-    fun sameParamsDifferentLabelsProduceUniqueLabels() {
-        // Both normalize to the same base name → collision rename must keep the persisted labels distinct.
-        val sut = create(cfg(ins(label = "A", peak = freePeak30Ms), ins(label = "B", peak = freePeak30Ms)))
+    fun differentNicknamesWithTheSameCurveAreBothKept() {
+        // The user may want two names for the same action. Only the same nickname makes a duplicate.
+        val sut = create(cfg(ins(label = "A", peak = freePeak30Ms, nickname = "A"), ins(label = "B", peak = freePeak30Ms, nickname = "B")))
         assertThat(sut.insulins).hasSize(2)
         assertThat(sut.insulins[0].insulinLabel).isNotEqualTo(sut.insulins[1].insulinLabel)
+    }
+
+    @Test
+    fun sameCurveWithoutNicknamesCollapsesToOne() {
+        // Both blank nicknames are filled with the same template name, so the two entries would differ only
+        // by a "(1)" in the label. That is the same insulin twice.
+        val sut = create(cfg(ins(label = "A", peak = freePeak30Ms), ins(label = "B", peak = freePeak30Ms)))
+        assertThat(sut.insulins).hasSize(1)
+    }
+
+    @Test
+    fun numberedCopiesOfOneInsulinCollapseToOne() {
+        // What older versions left behind: one copy of the running insulin added at every start, numbered by
+        // the label rebuild, plus the newest copy still under the running profile's own label.
+        val copies = listOf("Novorapid 75m 8h U100", "Novorapid (1) 75m 8h U100", "Novorapid (2) 75m 8h U100", "Novorapid")
+            .map { ins(label = it, peak = rapidPeakMs, endTime = rapidEndMs, nickname = "Novorapid") }
+        val other = ins(label = "Lyumjev 45m 8h U100", peak = lyumjevPeakMs, endTime = rapidEndMs, nickname = "Lyumjev")
+
+        val sut = create(cfg(*(copies + other).toTypedArray()))
+
+        assertThat(sut.insulins.map { it.insulinLabel }).containsExactly("Novorapid 75m 8h U100", "Lyumjev 45m 8h U100").inOrder()
+        assertThat(storedInsulinCount()).isEqualTo(2)
+    }
+
+    @Test
+    fun runningInsulinWithAnOldLabelIsAddedOnlyOnce() {
+        // MainApp.dataMigrations() does this at every start. The running profile keeps its old label
+        // "Novorapid", which the label rebuild at start never produces, so a match by label failed at every
+        // start and added one more copy each time.
+        val running = ICfg(insulinLabel = "Novorapid", insulinEndTime = rapidEndMs, insulinPeakTime = rapidPeakMs, concentration = 1.0)
+            .also { it.insulinNickname = "Novorapid" }
+        var sut = create(cfg(ins(label = "Lyumjev 45m 8h U100", peak = lyumjevPeakMs, endTime = rapidEndMs, nickname = "Lyumjev")))
+
+        repeat(5) {
+            if (!sut.insulinWithSameCurveExists(running)) sut.addNewInsulin(running.deepClone(), keepName = true)
+            sut = create(storedConfig) // next start
+        }
+
+        assertThat(sut.insulins).hasSize(2)
+        assertThat(sut.insulinWithSameCurveExists(running)).isTrue()
+    }
+
+    // ── seedFromMigration: a v3 upgrade must not end up with an insulin the user never had ──────────
+
+    @Test
+    fun seedFromMigrationReplacesTheInventedDefault() {
+        // A v3 install has no stored catalogue, so the first load invents a default to have something to
+        // offer the pickers. The migration then knows the real insulin, and it used to be ADDED BESIDE that
+        // default - so the user came out of the upgrade with an insulin they never had, at insulins[0],
+        // which is what an activation wizard offers first.
+        val sut = create("{}")
+        assertThat(sut.insulins).hasSize(1)
+        val invented = sut.insulins[0]
+
+        val seeded = sut.seedFromMigration(ICfg(insulinLabel = "", insulinEndTime = 21_600_000, insulinPeakTime = lyumjevPeakMs, concentration = 1.0))
+
+        assertThat(sut.insulins).hasSize(1)
+        assertThat(sut.insulins[0].insulinPeakTime).isEqualTo(lyumjevPeakMs)
+        assertThat(sut.insulins[0]).isNotEqualTo(invented)
+        assertThat(seeded.insulinLabel).isNotEmpty() // the caller stamps the records with it
+        assertThat(storedInsulinCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun seedFromMigrationKeepsARealCatalogueAndAddsToIt() {
+        val sut = create(cfg(ins(peak = rapidPeakMs, endTime = rapidEndMs)))
+
+        sut.seedFromMigration(ICfg(insulinLabel = "", insulinEndTime = rapidEndMs, insulinPeakTime = lyumjevPeakMs, concentration = 1.0))
+
+        // Nothing was invented here, so the stored insulin stays and the migrated one joins it.
+        assertThat(sut.insulins).hasSize(2)
+        assertThat(sut.insulins[0].insulinPeakTime).isEqualTo(rapidPeakMs)
+        assertThat(sut.insulins[1].insulinPeakTime).isEqualTo(lyumjevPeakMs)
+    }
+
+    @Test
+    fun seedFromMigrationAddsNothingOnASecondStart() {
+        // It runs at every start for as long as any record carries the v33 sentinel, so it has to be
+        // idempotent. By curve, not by label: a migrated record keeps the name v3 gave it, which the label
+        // rebuild never produces, and a label match added one more copy of the same insulin at each start.
+        val running = ICfg(insulinLabel = "Novorapid", insulinEndTime = 21_600_000, insulinPeakTime = rapidPeakMs, concentration = 1.0)
+        var sut = create("{}")
+
+        repeat(5) {
+            sut.seedFromMigration(running.deepClone())
+            sut = create(storedConfig) // next start
+        }
+
+        assertThat(sut.insulins).hasSize(1)
+        assertThat(sut.insulins[0].insulinPeakTime).isEqualTo(rapidPeakMs)
+        assertThat(sut.insulins[0].dia).isEqualTo(6.0)
+    }
+
+    @Test
+    fun seedFromMigrationDoesNotRenameTheCallersInsulin() {
+        // The caller passes the running profile's own iCfg, which ProfileFunction handed it. Filling the
+        // label and the nickname in place would rename an insulin this class does not own.
+        val sut = create("{}")
+        val running = ICfg(insulinLabel = "", insulinEndTime = 21_600_000, insulinPeakTime = rapidPeakMs, concentration = 1.0)
+
+        sut.seedFromMigration(running)
+
+        assertThat(running.insulinLabel).isEmpty()
+        assertThat(running.insulinNickname).isEmpty()
+    }
+
+    @Test
+    fun seedFromMigrationKeepsTheLabelARecordAlreadyCarries() {
+        // The insulin that came off a profile switch row keeps the name v3 gave it, suffix and all.
+        val sut = create("{}")
+
+        val seeded = sut.seedFromMigration(ICfg(insulinLabel = "Rapid-Acting Oref", insulinEndTime = 21_600_000, insulinPeakTime = rapidPeakMs, concentration = 1.0))
+
+        assertThat(seeded.insulinLabel).isEqualTo("Rapid-Acting Oref")
     }
 
     @Test
@@ -277,10 +382,10 @@ class InsulinImplMigrationTest : TestBase() {
     }
 
     @Test
-    fun removeInsulinRemovesTheOneAtTheGivenIndexPersistsAndLogs() {
+    fun removeInsulinRemovesTheOneWithTheGivenLabelPersistsAndLogs() {
         val sut = create(cfg(ins(peak = rapidPeakMs, endTime = rapidEndMs), ins(peak = lyumjevPeakMs, endTime = rapidEndMs)))
 
-        sut.removeInsulin(1)
+        sut.removeInsulin(sut.insulins[1].insulinLabel)
 
         assertThat(sut.insulins).hasSize(1)
         assertThat(sut.insulins[0].insulinPeakTime).isEqualTo(rapidPeakMs) // the other one survived
@@ -295,18 +400,71 @@ class InsulinImplMigrationTest : TestBase() {
         val sut = create("{}") // one seeded default
         assertThat(sut.insulins).hasSize(1)
 
-        sut.removeInsulin(0)
+        sut.removeInsulin(sut.insulins[0].insulinLabel)
 
         assertThat(sut.insulins).hasSize(1)
     }
 
     @Test
-    fun removeInsulinIgnoresAnOutOfRangeIndex() {
+    fun removeInsulinIgnoresAnUnknownLabel() {
+        // A sync removed it already, for example.
         val sut = create(cfg(ins(peak = rapidPeakMs, endTime = rapidEndMs), ins(peak = lyumjevPeakMs, endTime = rapidEndMs)))
 
-        sut.removeInsulin(5)
+        sut.removeInsulin("no such insulin")
 
         assertThat(sut.insulins).hasSize(2)
+    }
+
+    // ── update: found by label, relabelled and stored in one step ────────────────────────────────────
+
+    @Test
+    fun updateInsulinReplacesTheOneWithTheGivenLabelPersistsAndLogs() {
+        val sut = create(cfg(ins(peak = rapidPeakMs, endTime = rapidEndMs), ins(peak = lyumjevPeakMs, endTime = rapidEndMs)))
+        val untouched = sut.insulins[0]
+        val edited = ICfg(insulinLabel = "", insulinEndTime = rapidEndMs, insulinPeakTime = freePeak30Ms, concentration = 1.0)
+            .also { it.insulinNickname = "Edited" }
+
+        val result = sut.updateInsulin(sut.insulins[1].insulinLabel, edited)
+
+        assertThat(result).isInstanceOf(UpdateResult.Updated::class.java)
+        val label = (result as UpdateResult.Updated).label
+        assertThat(label).startsWith("Edited ") // the manager builds the label from nickname and curve
+        assertThat(sut.insulins).hasSize(2)
+        assertThat(sut.insulins[0]).isEqualTo(untouched)
+        assertThat(sut.insulins[1].insulinLabel).isEqualTo(label)
+        assertThat(sut.insulins[1].insulinNickname).isEqualTo("Edited")
+        assertThat(sut.insulins[1].insulinPeakTime).isEqualTo(freePeak30Ms)
+        assertThat(JSONObject(storedConfig).getJSONArray("insulin").getJSONObject(1).getString("insulinLabel")).isEqualTo(label)
+        verify(uel).log(eq(Action.STORE_INSULIN), any<Sources>(), any<String>(), any<ValueWithUnit>())
+    }
+
+    @Test
+    fun updateInsulinOfAnUnknownLabelStoresNothing() {
+        // The insulin the editor was bound to was removed by a sync.
+        val sut = create(cfg(ins(peak = rapidPeakMs, endTime = rapidEndMs)))
+        val before = storedConfig
+
+        val result = sut.updateInsulin("no such insulin", ICfg(insulinLabel = "", insulinEndTime = rapidEndMs, insulinPeakTime = lyumjevPeakMs, concentration = 1.0))
+
+        assertThat(result).isEqualTo(UpdateResult.NotFound)
+        assertThat(storedConfig).isEqualTo(before)
+        verify(preferences, never()).put(eq(StringNonKey.InsulinConfiguration), any<String>())
+    }
+
+    @Test
+    fun editsNeverChangeThePublishedListInPlace() {
+        // The pickers iterate `insulins` on the UI thread without the lock, while a reload may run in the
+        // background. So every edit must swap in a new list and leave the one a reader holds as it was.
+        val sut = create(cfg(ins(peak = rapidPeakMs, endTime = rapidEndMs), ins(peak = lyumjevPeakMs, endTime = rapidEndMs)))
+        val published = sut.insulins
+        val snapshot = published.map { it.deepClone() }
+
+        sut.addNewInsulin(ICfg(insulinLabel = "", insulinEndTime = rapidEndMs, insulinPeakTime = freePeak30Ms, concentration = 1.0), ue = false)
+        sut.updateInsulin(published[0].insulinLabel, ICfg(insulinLabel = "", insulinEndTime = rapidEndMs, insulinPeakTime = freePeak30Ms, concentration = 2.0))
+        sut.removeInsulin(published[1].insulinLabel)
+
+        assertThat(published).isEqualTo(snapshot)
+        assertThat(sut.insulins).isNotSameInstanceAs(published)
     }
 
     // ── iCfg sourcing: profile-driven, list only as fallback (orthogonal to the config cache) ────────

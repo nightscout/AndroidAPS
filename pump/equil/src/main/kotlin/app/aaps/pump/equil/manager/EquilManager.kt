@@ -1,14 +1,14 @@
 package app.aaps.pump.equil.manager
 
 import android.os.SystemClock
-import android.text.TextUtils
+import androidx.annotation.VisibleForTesting
+import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -19,8 +19,10 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.utils.waitMillis
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.BolusProfile
@@ -41,6 +43,8 @@ import app.aaps.pump.equil.events.EventEquilAlarm
 import app.aaps.pump.equil.events.EventEquilDataChanged
 import app.aaps.pump.equil.events.EventEquilInsulinChanged
 import app.aaps.pump.equil.events.EventEquilModeChanged
+import app.aaps.pump.equil.events.EventEquilResumed
+import app.aaps.pump.equil.keys.EquilIntPreferenceKey
 import app.aaps.pump.equil.keys.EquilStringKey
 import app.aaps.pump.equil.manager.Utils.bytesToInt
 import app.aaps.pump.equil.manager.Utils.internalDecodeSpeedToUH
@@ -59,20 +63,30 @@ import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
 import com.google.gson.JsonPrimitive
 import com.google.gson.JsonSerializer
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.apache.commons.lang3.StringUtils
 import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
 import org.joda.time.format.ISODateTimeFormat
 import java.util.Calendar
 import java.util.Optional
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 @SingleIn(AppScope::class)
-class EquilManager @Inject constructor(
+@Inject
+class EquilManager(
     private val aapsLogger: AAPSLogger,
     private val rxBus: RxBus,
     private val preferences: Preferences,
@@ -83,17 +97,19 @@ class EquilManager @Inject constructor(
     private val equilHistoryPumpDao: EquilHistoryPumpDao,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val dateUtil: DateUtil,
-    private val notificationManager: NotificationManager,
     private val ch: ConcentrationHelper,
-    private val bolusProgressData: BolusProgressData
+    private val bolusProgressData: BolusProgressData,
+    @ApplicationScope private val appScope: CoroutineScope
 ) {
 
     private val gsonInstance: Gson = createGson()
+    private val runModeSyncMutex = Mutex()
     var equilState: EquilState? = null
         private set
 
     /** Guards the one-time read in [init]. */
     private var podStateLoaded = false
+    private val podStateLock = Any()
 
     val lastConnectionFlow = MutableStateFlow(0L)
     val lastBolusTimeFlow = MutableStateFlow<Long?>(null)
@@ -115,9 +131,11 @@ class EquilManager @Inject constructor(
      * [equilBLE] still initialises on every start; only the read is once.
      */
     fun init() {
-        if (!podStateLoaded) {
-            loadPodState()
-            podStateLoaded = true
+        synchronized(podStateLock) {
+            if (!podStateLoaded) {
+                loadPodState()
+                podStateLoaded = true
+            }
         }
         equilBLE.init(this)
     }
@@ -129,6 +147,11 @@ class EquilManager @Inject constructor(
         equilBLE.closeBleAuto()
     }
 
+    /** The driver stops: the link closes and no new one opens until [startLink], see `EquilBLE.stop`. */
+    fun stopLink() = equilBLE.stop()
+
+    fun startLink() = equilBLE.start()
+
     fun connect() {
         equilBLE.connect("EquilManager::connect")
     }
@@ -138,9 +161,7 @@ class EquilManager @Inject constructor(
         try {
             val command = CmdTempBasalGet(aapsLogger, preferences, this)
             equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
-            }
+            awaitAnswer(command)
             result.success = command.cmdSuccess
             result.enacted(command.time != 0)
             SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
@@ -151,6 +172,51 @@ class EquilManager @Inject constructor(
         return result
     }
 
+    /**
+     * Waits for the answer of [command], at most its timeout. The answer can come before this wait begins: its wake-up
+     * then reached nobody, and a plain wait slept the whole timeout for a command that was done. Found by the pump
+     * scenario tests, where pairing hung at the password step. So the wait is for the answer itself, and a wake-up
+     * without one does not end it.
+     */
+    internal fun awaitAnswer(command: BaseCmd, timeoutMs: Long = command.timeOut.toLong()) {
+        val end = System.currentTimeMillis() + timeoutMs
+        synchronized(command) {
+            while (!command.cmdSuccess && !command.failed) {
+                val left = end - System.currentTimeMillis()
+                if (left <= 0) break
+                command.waitMillis(left)
+            }
+        }
+    }
+
+    /** Whether the pump runs a temp basal now, or null when it does not answer. */
+    private fun tempBasalRunsOnPump(): Boolean? = getTempBasalPump().takeIf { it.success }?.enacted
+
+    /**
+     * Ends the temp basal that AAPS keeps when the pump runs none. A cancel whose answer is lost, and then a lost read
+     * of what the pump runs, leave AAPS with a temp basal the pump has ended, and nothing else corrects it. The pump is
+     * read only while AAPS has a temp basal. A suspend is a PUMP_SUSPEND record that the run mode ends, so it is left
+     * alone. Found by the pump scenario tests.
+     */
+    suspend fun endTempBasalThePumpDoesNotRun() {
+        val tempBasal = pumpSync.expectedPumpState().temporaryBasal ?: return
+        if (tempBasal.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND) return
+        endTempBasalWhenThePumpRunsNone(tempBasalRunsOnPump(), tempBasal.timestamp)
+    }
+
+    /**
+     * @param runsOnPump what the pump said, null when it did not answer: then nothing is decided
+     * @param since when the temp basal of AAPS started, for the log
+     */
+    internal suspend fun endTempBasalWhenThePumpRunsNone(runsOnPump: Boolean?, since: Long) {
+        if (runsOnPump != false) return
+        // The pump gives no end time, so the temp basal ends at this read.
+        val now = dateUtil.now()
+        if (!pumpSync.syncStopTemporaryBasalWithPumpId(now, now, PumpType.EQUIL, getSerialNumber())) return
+        setTempBasal(null)
+        aapsLogger.warn(LTag.PUMPCOMM, "Status: the pump runs no temp basal, but AAPS had one since ${dateUtil.dateAndTimeString(since)}. Ended it now.")
+    }
+
     suspend fun setTempBasal(insulin: Double, time: Int, cancel: Boolean): PumpEnactResult {
         val result = pumpEnactResultProvider()
         try {
@@ -158,11 +224,21 @@ class EquilManager @Inject constructor(
             command.cancel = cancel
             val equilHistoryRecord = addHistory(command)
             equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
+            awaitAnswer(command)
+            var applied = command.cmdSuccess
+            // Without its answer AAPS knew nothing, while the pump may have done it: what the pump runs now decides.
+            var currentTime = System.currentTimeMillis()
+            if (!applied && command.commandSent) {
+                SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
+                val runs = tempBasalRunsOnPump()
+                aapsLogger.warn(LTag.PUMPCOMM, "Temp basal ${if (cancel) "cancel" else "start"} got no answer. The pump runs a temp basal: $runs")
+                if (runs != null && runs != cancel) {
+                    applied = true
+                    // It took effect when it reached the pump, not now.
+                    currentTime = command.createTime
+                }
             }
-            if (command.cmdSuccess) {
-                val currentTime = System.currentTimeMillis()
+            if (applied) {
                 if (cancel) {
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         currentTime,
@@ -193,8 +269,8 @@ class EquilManager @Inject constructor(
             }
             updateHistory(equilHistoryRecord, command.resolvedResult)
             loadEquilHistory()
-            result.success = command.cmdSuccess
-            result.enacted(command.cmdSuccess)
+            result.success = applied
+            result.enacted(applied)
         } catch (ex: Exception) {
             ex.printStackTrace()
             result.success(false).enacted(false).comment(ex.message ?: "Exception")
@@ -205,14 +281,26 @@ class EquilManager @Inject constructor(
     suspend fun setExtendedBolus(insulin: Double, time: Int, cancel: Boolean): PumpEnactResult {
         val result = pumpEnactResultProvider()
         try {
+            val indexBefore = getHistoryIndex()
             val command = CmdExtendedBolusSet(insulin, time, cancel, aapsLogger, preferences, this)
             val equilHistoryRecord = addHistory(command)
             equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
-            }
+            awaitAnswer(command)
 
             result.success = command.cmdSuccess
+            // Without an answer the pump may have done it. AAPS keeps what counts more insulin, and the log decides later.
+            val unanswered = !command.cmdSuccess && command.commandSent
+            if (unanswered) {
+                aapsLogger.warn(LTag.PUMPCOMM, "Extended bolus ${if (cancel) "cancel" else "start"} got no answer: decided from the pump log")
+                if (indexBefore != null)
+                    uncertainExtended = UncertainExtended(start = !cancel, largeRate = extendedLargeRate(command), indexBefore = indexBefore, sentAt = command.createTime)
+                if (!cancel) {
+                    pumpSync.syncExtendedBolusWithPumpId(
+                        command.createTime, PumpRate(insulin), time.toLong() * 60 * 1000, false, command.createTime, PumpType.EQUIL, getSerialNumber()
+                    )
+                    result.enacted(true)
+                }
+            }
             if (command.cmdSuccess) {
                 command.resolvedResult = ResolvedResult.SUCCESS
                 val currentTimeMillis = System.currentTimeMillis()
@@ -228,7 +316,9 @@ class EquilManager @Inject constructor(
                         currentTimeMillis,
                         PumpRate(insulin),
                         time.toLong() * 60 * 1000,
-                        true,
+                        // A real extended bolus: Equil has its own temp basals. With true, NS sync could upload it as a
+                        // temp basal and autotune counted it as basal.
+                        false,
                         currentTimeMillis,
                         PumpType.EQUIL,
                         getSerialNumber()
@@ -247,59 +337,261 @@ class EquilManager @Inject constructor(
         return result
     }
 
+    /** See [UncertainExtended]. Set by [setExtendedBolus], decided by [decideUncertainExtended]. */
+    @Volatile internal var uncertainExtended: UncertainExtended? = null
+
+    /**
+     * The speed of an extended bolus [command] as the pump log shows it, in steps of 0.00625 U/h: the command has 1/160 U
+     * steps and seconds. A real pump logged 160 for 0.5 U in 30 min.
+     */
+    private fun extendedLargeRate(command: CmdExtendedBolusSet): Int =
+        if (command.pumpTime <= 0) 0
+        else (command.step / COMMAND_STEPS_PER_UNIT / command.pumpTime * SECONDS_PER_HOUR / LOG_SPEED_UNIT).roundToInt() and 0xFFFF
+
+    /**
+     * Decides the [uncertainExtended] from the log read just now. A start in the log keeps the record, a cancel in the log
+     * ends the extended bolus at its time. Nothing in the log after a read that reached the advertised index at a
+     * connection made after [UncertainExtended.notDoneAfter]: the command did not reach the pump, so a start is taken
+     * back and a cancel leaves the extended bolus running.
+     * @param complete the read reached the advertised index
+     */
+    @VisibleForTesting
+    internal fun decideUncertainExtended(complete: Boolean) {
+        val extended = uncertainExtended ?: return
+        val doneAt = extended.doneAt
+        if (doneAt == null && (!complete || advertisedAt < extended.notDoneAfter)) return
+        uncertainExtended = null
+        val serial = getSerialNumber()
+        aapsLogger.debug(LTag.PUMPCOMM, "Extended bolus ${if (extended.start) "start" else "cancel"} from the pump log: ${if (doneAt != null) "done" else "not done"}")
+        // Stored before the read ends, so the status read that decided it shows it (a scenario checked 0.3 s later and
+        // found the extended bolus still running).
+        runBlocking {
+            runModeSyncMutex.withLock {
+                when {
+                    extended.start && doneAt == null  -> pumpSync.syncStopExtendedBolusWithPumpId(extended.sentAt, extended.sentAt + 1, PumpType.EQUIL, serial)
+                    !extended.start && doneAt != null -> {
+                        // The log has whole seconds of the pump clock, which can be behind the phone (5 s on a real pump):
+                        // a cancel soon after the start can be logged before the start AAPS recorded, and nothing ran then.
+                        // The end must be after the start, or the database refuses it.
+                        val since = pumpSync.expectedPumpState().extendedBolus?.timestamp ?: doneAt
+                        val end = max(doneAt, since + 1)
+                        pumpSync.syncStopExtendedBolusWithPumpId(end, end, PumpType.EQUIL, serial)
+                    }
+                    else                              -> Unit
+                }
+            }
+        }
+    }
+
+    /** What came of a bolus command, as far as the driver can know it. */
+    internal enum class BolusStart {
+
+        /** The pump answered: it gives the bolus. */
+        STARTED,
+
+        /** The command never went to the pump, so it gives nothing. */
+        NOT_SENT,
+
+        /** The command went out, and its answer did not come: the pump may give the bolus. */
+        NO_ANSWER
+    }
+
+    internal fun bolusStart(command: BaseCmd): BolusStart = when {
+        command.cmdSuccess  -> BolusStart.STARTED
+        command.commandSent -> BolusStart.NO_ANSWER
+        else                -> BolusStart.NOT_SENT
+    }
+
     suspend fun bolus(detailedBolusInfo: DetailedBolusInfo, bolusProfile: BolusProfile): PumpEnactResult {
         val result = pumpEnactResultProvider()
         try {
-            val command = CmdLargeBasalSet(detailedBolusInfo.insulin, aapsLogger, preferences, this)
+            // Clamped to the tested range: a broken value must never send a bolus faster than 12 U/min.
+            val speedKey = EquilIntPreferenceKey.EquilBolusSpeed
+            val secondsPerUnit = preferences.get(speedKey).coerceIn(speedKey.min, speedKey.max)
+            val command = CmdLargeBasalSet(detailedBolusInfo.insulin, aapsLogger, preferences, this, secondsPerUnit)
             val equilHistoryRecord = addHistory(command)
-            equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
-            }
+            lastDeliveryStoppedAt = null
+            // Before the command: a stop that comes while it waits for its answer must not be undone.
+            bolusProfile.stoppedAt = 0
             bolusProfile.stop = false
+            bolusProfile.stopRequested = false
+            // The log entries of this bolus come after this index, see UncertainBolus.
+            val indexBefore = getHistoryIndex()
+            equilBLE.writeCmd(command)
+            awaitAnswer(command)
+            // The pump starts when the command reaches it, before its answer. Counted from the sending, so a stop
+            // never makes AAPS count less than was given.
+            val bolusStart = command.commandSentAt.takeIf { it > 0 } ?: System.currentTimeMillis()
+            val unitsPerSecond = detailedBolusInfo.insulin / command.stepTime
+            var stoppedAmount: Double? = null
             val sleep = 2000
-            val percent1 = (5f / detailedBolusInfo.insulin).toFloat()
+            // The pump gives the bolus in command.stepTime seconds; the progress follows that time.
+            val percent1 = 100f * (sleep / 1000f) / command.stepTime
             aapsLogger.debug(LTag.PUMPCOMM, "sleep===" + detailedBolusInfo.insulin + "===" + percent1)
             var percent = 0f
-            if (command.cmdSuccess) {
-                result.success = true
-                result.enacted(true)
-                while (!bolusProfile.stop && percent < 100) {
-                    bolusProgressData.updateProgress(percent.toInt())
-                    SystemClock.sleep(sleep.toLong())
-                    percent += percent1
-                    aapsLogger.debug(LTag.PUMPCOMM, "isCmdStatus===" + percent + "====" + bolusProfile.stop)
+            val start = bolusStart(command)
+            // The pump gives the whole bolus also when the app is killed meanwhile, so it is recorded now with the whole
+            // amount and corrected at the end. Recorded only at the end, a killed app left no record at all (found by the
+            // app restart scenario). The bolus time is its start.
+            if (start != BolusStart.NOT_SENT) recordBolus(bolusStart, detailedBolusInfo.insulin, detailedBolusInfo)
+            when (start) {
+                BolusStart.STARTED   -> {
+                    result.success = true
+                    result.enacted(true)
+                    while (!bolusProfile.stop && percent < 100) {
+                        bolusProgressData.updateProgress(percent.toInt())
+                        SystemClock.sleep(sleep.toLong())
+                        percent += percent1
+                        aapsLogger.debug(LTag.PUMPCOMM, "isCmdStatus===" + percent + "====" + bolusProfile.stop)
+                    }
+                    // constraint percent.
+                    percent = min(percent, 100.0f)
+                    // A stop the pump answered: what it gave until then comes from the times, not from the timer, which
+                    // steps every 2 s. A stop without an answer is no stop: the whole amount counts.
+                    val stoppedAt = bolusProfile.stoppedAt
+                    if (bolusProfile.stop && stoppedAt > 0)
+                        stoppedAmount = unitsGivenUntil(bolusStart, stoppedAt, unitsPerSecond, detailedBolusInfo.insulin)
+                    if (bolusProfile.stopRequested && !bolusProfile.stop) {
+                        // The user pressed stop and the pump did not answer it: "delivered successfully" would hide that
+                        // the stop may not have worked. The pump log decides later, see UncertainBolus.
+                        val requested = PumpInsulin(detailedBolusInfo.insulin)
+                        val text = rh.gs(R.string.equil_stop_not_answered, ch.insulinAmountString(requested))
+                        bolusProgressData.updateProgress(100, TextRef.Literal(text), requested)
+                        result.comment = text
+                    } else {
+                        bolusProgressData.updateProgress(percent = 100)
+                        result.comment = rh.gs(app.aaps.core.ui.R.string.virtualpump_resultok)
+                    }
                 }
-                // constraint percent.
-                percent = min(percent, 100.0f)
-                bolusProgressData.updateProgress(percent = 100)
-                result.comment = rh.gs(app.aaps.core.ui.R.string.virtualpump_resultok)
-            } else {
-                result.success = false
-                result.enacted(false)
-                result.comment = rh.gs(R.string.equil_command_connect_error)
+
+                // The pump may give it: the whole amount counts, and the user must not bolus again.
+                BolusStart.NO_ANSWER -> {
+                    aapsLogger.warn(LTag.PUMPCOMM, "The bolus command went out and got no answer: the pump may give it")
+                    result.success = false
+                    result.enacted(true)
+                    percent = 100f
+                    result.comment = rh.gs(R.string.equil_bolus_outcome_unknown, ch.insulinAmountString(PumpInsulin(detailedBolusInfo.insulin)))
+                }
+
+                BolusStart.NOT_SENT  -> {
+                    result.success = false
+                    result.enacted(false)
+                    result.comment = rh.gs(R.string.equil_command_connect_error)
+                }
             }
-            result.bolusDelivered = percent / 100.0 * detailedBolusInfo.insulin
-            if (result.success) {
-                command.resolvedResult = ResolvedResult.SUCCESS
-                val currentTime = System.currentTimeMillis()
-                pumpSync.syncBolusWithPumpId(
-                    currentTime,
-                    PumpInsulin(result.bolusDelivered),
-                    detailedBolusInfo.bolusType,
-                    detailedBolusInfo.timestamp,
-                    PumpType.EQUIL,
-                    getSerialNumber()
-                )
-                val equilBolusRecord = EquilBolusRecord(result.bolusDelivered, BolusType.SMB, currentTime)
-                setBolusRecord(equilBolusRecord)
+            result.bolusDelivered = stoppedAmount ?: (percent / 100.0 * detailedBolusInfo.insulin)
+            if (result.enacted) {
+                if (start == BolusStart.STARTED) command.resolvedResult = ResolvedResult.SUCCESS
+                recordBolus(bolusStart, result.bolusDelivered, detailedBolusInfo)
+                // The start got no answer, or a stop had none yet when the bolus ended: the pump log tells what was
+                // given, once the bolus is over. A stop that never reached the pump leaves the whole bolus in the log.
+                val stopNotAnswered = bolusProfile.stopRequested && !bolusProfile.stop
+                if (indexBefore != null && (start == BolusStart.NO_ANSWER || stopNotAnswered)) {
+                    aapsLogger.debug(LTag.PUMPCOMM, "Bolus outcome not known: decided from the pump log after the bolus")
+                    uncertainBolus = UncertainBolus(
+                        requested = detailedBolusInfo.insulin,
+                        unitsPerSecond = unitsPerSecond,
+                        indexBefore = indexBefore,
+                        sentAt = bolusStart,
+                        decideAfter = bolusStart + command.stepTime * 1000L + UNCERTAIN_BOLUS_MARGIN_MS,
+                        bolusType = detailedBolusInfo.bolusType,
+                        pumpId = detailedBolusInfo.timestamp,
+                        recordTime = bolusStart
+                    )
+                }
             }
             updateHistory(equilHistoryRecord, command.resolvedResult)
-            loadEquilHistory()
+            // The pump closes the link about 10 s after the bolus command, so after a longer bolus there is
+            // no link left. Then connect again and read the run mode and history now: otherwise a pump alarm
+            // during the bolus (e.g. empty reservoir) was only seen at the next loop run (#3467).
+            if (equilBLE.isConnected) loadEquilHistory() else readModeAndHistory()
+            if (result.success) correctBolusIfDeliveryStopped(result, detailedBolusInfo, bolusStart, bolusStart, unitsPerSecond)
         } catch (ex: Exception) {
             result.success(false).enacted(false).comment(ex.message ?: "Exception")
         }
         return result
+    }
+
+    /** The AAPS record of the bolus of [detailedBolusInfo], at [time], with [units]. Called again, it corrects the same record. */
+    private suspend fun recordBolus(time: Long, units: Double, detailedBolusInfo: DetailedBolusInfo) {
+        pumpSync.syncBolusWithPumpId(time, PumpInsulin(units), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
+        setBolusRecord(EquilBolusRecord(units, BolusType.SMB, time))
+    }
+
+    /**
+     * What a bolus given at [unitsPerSecond] from [start] gave until [end]. Rounded up to the 0.05 U step and at most
+     * [requested]: AAPS must never count less insulin than was given.
+     */
+    internal fun unitsGivenUntil(start: Long, end: Long, unitsPerSecond: Double, requested: Double): Double {
+        val units = (end - start).coerceAtLeast(0) / 1000.0 * unitsPerSecond
+        return min(requested, ceil(units * BOLUS_STEPS_PER_UNIT - 1e-9) / BOLUS_STEPS_PER_UNIT)
+    }
+
+    /**
+     * The progress above runs from a timer, so the full amount was recorded even if the reservoir ran
+     * empty or the pump stopped it during the bolus. The pump then stops and rewinds (#3467). If the
+     * history read right after the bolus has such a record, record only what was given until then:
+     * [unitsPerSecond] (the speed this bolus was sent with) x time. It is rounded up to the 0.05 U step,
+     * so AAPS never counts less insulin than was given.
+     */
+    @VisibleForTesting
+    internal suspend fun correctBolusIfDeliveryStopped(result: PumpEnactResult, detailedBolusInfo: DetailedBolusInfo, bolusStart: Long, bolusTime: Long, unitsPerSecond: Double) {
+        val stoppedAt = lastDeliveryStoppedAt ?: return
+        // Pump time has whole seconds and may be a little off; an older stop is not about this bolus.
+        if (stoppedAt < bolusStart - T.secs(10).msecs()) return
+        val requested = result.bolusDelivered
+        val given = unitsGivenUntil(bolusStart, stoppedAt, unitsPerSecond, requested)
+        if (given >= requested) return
+        aapsLogger.debug(LTag.PUMPCOMM, "Delivery stopped during the bolus: $given of $requested U")
+        result.bolusDelivered = given
+        pumpSync.syncBolusWithPumpId(bolusTime, PumpInsulin(given), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
+        setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolusTime))
+        val text = rh.gs(R.string.equil_bolus_stopped, ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
+        // The progress dialog is still open and said "delivered successfully" at 100 %.
+        bolusProgressData.updateProgress((given / requested * 100).toInt(), TextRef.Literal(text), PumpInsulin(given))
+        rxBus.send(EventEquilAlarm(text))
+        // Not given in full: so the bolus alarm of AAPS rings too, as for any bolus the pump did not give.
+        result.success = false
+        result.comment = text
+    }
+
+    /** See [UncertainBolus]. Set by [bolus], decided by [decideUncertainBolus]. */
+    @Volatile internal var uncertainBolus: UncertainBolus? = null
+
+    /** Phone time of the last advertisement, which brings the newest log index. Answers set lastDataTime too. */
+    @Volatile private var advertisedAt: Long = 0
+
+    /**
+     * Decides the [uncertainBolus] after a read that reached the newest index the pump advertised at a connection made
+     * after the bolus was over. No bolus in the log after the command: not given. A start and an end: (end - start + 1 s)
+     * x the speed of the command, as the pump time has whole seconds. It is rounded up and at most the amount asked for,
+     * so AAPS never counts less than was given. A start without an end yet waits for the next read, and "not given"
+     * waits for an advertisement from [UncertainBolus.notGivenAfter] on.
+     * @param complete the read reached the advertised index
+     */
+    @VisibleForTesting
+    internal fun decideUncertainBolus(complete: Boolean) {
+        val bolus = uncertainBolus ?: return
+        if (!complete || advertisedAt < bolus.decideAfter) return
+        val logged = bolus.inLog()
+        val end = logged?.end
+        if (logged != null && end == null) return
+        if (logged == null && advertisedAt < bolus.notGivenAfter) return
+        uncertainBolus = null
+        val given = if (logged == null || end == null) 0.0
+        else unitsGivenUntil(logged.start, end + T.secs(1).msecs(), bolus.unitsPerSecond, bolus.requested)
+        aapsLogger.debug(LTag.PUMPCOMM, "Bolus outcome from the pump log: $given of ${bolus.requested} U")
+        if (given >= bolus.requested) return
+        val serial = getSerialNumber()
+        launchPumpSync {
+            pumpSync.syncBolusWithPumpId(bolus.recordTime, PumpInsulin(given), bolus.bolusType, bolus.pumpId, PumpType.EQUIL, serial)
+        }
+        setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolus.recordTime))
+        val requested = ch.insulinAmountString(PumpInsulin(bolus.requested))
+        val text = if (given == 0.0) rh.gs(R.string.equil_bolus_not_given, requested)
+        else rh.gs(R.string.equil_bolus_stopped, ch.insulinAmountString(PumpInsulin(given)), requested)
+        // Information, not an alarm: the pump did less than AAPS counted, never more.
+        rxBus.send(EventEquilAlarm(text, sound = false))
     }
 
     fun stopBolus(bolusProfile: BolusProfile): PumpEnactResult {
@@ -307,10 +599,11 @@ class EquilManager @Inject constructor(
         try {
             val command: BaseCmd = CmdLargeBasalSet(0.0, aapsLogger, preferences, this)
             val equilHistoryRecord = addHistory(command)
+            bolusProfile.stopRequested = true
             equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
-            }
+            awaitAnswer(command)
+            // The pump stopped when the stop reached it, at the latest now. Counted from now: never less than was given.
+            if (command.cmdSuccess) bolusProfile.stoppedAt = System.currentTimeMillis()
             bolusProfile.stop = command.cmdSuccess
             aapsLogger.debug(LTag.PUMPCOMM, "stopBolus===")
             result.success = command.cmdSuccess
@@ -330,10 +623,9 @@ class EquilManager @Inject constructor(
         try {
             aapsLogger.debug(LTag.PUMPCOMM, "loadHistory start: ")
             val historyGet = CmdHistoryGet(index, aapsLogger, preferences, dateUtil, this)
-            equilBLE.readHistory(historyGet)
-            synchronized(historyGet) {
-                historyGet.waitMillis(historyGet.timeOut.toLong())
-            }
+            // Nothing was sent, so no answer will come: do not wait the full timeout for it.
+            if (!equilBLE.readHistory(historyGet)) return -1
+            awaitAnswer(historyGet)
             aapsLogger.debug(LTag.PUMPCOMM, "loadHistory end: ")
             if (!historyGet.cmdSuccess) return -1
             return historyGet.currentIndex
@@ -381,17 +673,17 @@ class EquilManager @Inject constructor(
         if (equilHistoryRecord.type != null) {
             val id = equilHistoryRecordDao.insert(equilHistoryRecord)
             equilHistoryRecord.id = id
-            aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord is {}", id)
+            aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord is $id")
         }
         return equilHistoryRecord
     }
 
     fun updateHistory(equilHistoryRecord: EquilHistoryRecord, result: ResolvedResult) {
-        aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord2 is {} {}", equilHistoryRecord.id, result)
+        aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord2 is ${equilHistoryRecord.id} $result")
         equilHistoryRecord.resolvedAt = System.currentTimeMillis()
         equilHistoryRecord.resolvedStatus = result
         val status = equilHistoryRecordDao.update(equilHistoryRecord)
-        aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord3== is {} {} status {}", equilHistoryRecord.id, equilHistoryRecord.resolvedStatus, status)
+        aapsLogger.debug(LTag.PUMPCOMM, "equilHistoryRecord3== is ${equilHistoryRecord.id} ${equilHistoryRecord.resolvedStatus} status $status")
     }
 
     fun readModeAndHistory(): PumpEnactResult {
@@ -399,9 +691,7 @@ class EquilManager @Inject constructor(
         try {
             val command: BaseCmd = CmdRunningModeGet(aapsLogger, preferences, this)
             equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
-            }
+            awaitAnswer(command)
             if (command.cmdSuccess) {
                 command.resolvedResult = ResolvedResult.SUCCESS
                 SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
@@ -434,13 +724,17 @@ class EquilManager @Inject constructor(
             SystemClock.sleep(EquilConst.EQUIL_BLE_NEXT_CMD)
             val currentIndex = loadEquilHistory(startIndex)
             aapsLogger.debug(LTag.PUMPCOMM, "while index===$startIndex===$index===$currentIndex")
-            if (currentIndex > 1) {
+            // -1 is a failed read. Index 1 is an entry like any other: with "> 1" the read stopped there every time,
+            // so after the log started again at 1 the driver read no more of it (found by the pump scenario tests).
+            if (currentIndex > 0) {
                 setStartHistoryIndex(currentIndex)
                 allCount++
             } else {
                 break
             }
         }
+        decideUncertainBolus(complete = startIndex == index)
+        decideUncertainExtended(complete = startIndex == index)
         return pumpEnactResult.success(true)
     }
 
@@ -449,14 +743,12 @@ class EquilManager @Inject constructor(
         try {
             val equilHistoryRecord = addHistory(command)
             equilBLE.writeCmd(command)
-            synchronized(command) {
-                command.waitMillis(command.timeOut.toLong())
-            }
+            awaitAnswer(command)
             if (command.cmdSuccess) {
                 command.resolvedResult = ResolvedResult.SUCCESS
             }
             updateHistory(equilHistoryRecord, command.resolvedResult)
-            aapsLogger.debug(LTag.PUMPCOMM, "executeCmd result {}", command.resolvedResult)
+            aapsLogger.debug(LTag.PUMPCOMM, "executeCmd result ${command.resolvedResult}")
             result.success = command.cmdSuccess
             result.enacted(command.enacted)
         } catch (ex: Exception) {
@@ -494,6 +786,9 @@ class EquilManager @Inject constructor(
                 EquilState()
             }
         }
+        // The connection state is stored with the rest, but no BLE link survives an app restart. A stored
+        // CONNECTING made the queue wait for a connect that was never started, until its 2 min timeout.
+        loaded.bluetoothConnectionState = BluetoothConnectionState.DISCONNECTED
 
         equilState = loaded
         syncOverviewFlows()
@@ -512,16 +807,28 @@ class EquilManager @Inject constructor(
 
     fun storePodState() {
         val podState = gsonInstance.toJson(this.equilState)
-        aapsLogger.debug(LTag.PUMP, "storePodState: storing podState: {}", podState)
+        aapsLogger.debug(LTag.PUMP, "storePodState: storing podState: $podState")
         storePodState(podState)
     }
 
+    /**
+     * Resets the pod state, in memory and in preferences.
+     *
+     * Under the same lock as the load in [init], and it counts as that load. Without this, `onStart` on
+     * its background coroutine could read the old state before the reset and publish it after, or read
+     * something stale after it. Memory then says COMPLETED while preferences hold the clean state.
+     */
     fun clearPodState() {
-        this.equilState = EquilState()
-        val podState = gsonInstance.toJson(equilState)
-        aapsLogger.debug(LTag.PUMP, "storePodState: storing podState: {}", podState)
-        storePodState(podState)
-        syncOverviewFlows()
+        synchronized(podStateLock) {
+            this.equilState = EquilState()
+            // The log of another pump says nothing about it.
+            uncertainBolus = null
+            podStateLoaded = true
+            val podState = gsonInstance.toJson(equilState)
+            aapsLogger.debug(LTag.PUMP, "storePodState: storing podState: $podState")
+            storePodState(podState)
+            syncOverviewFlows()
+        }
     }
 
     private fun storePodState(podState: String) {
@@ -545,10 +852,8 @@ class EquilManager @Inject constructor(
 
     fun getSerialNumber(): String = equilState?.serialNumber ?: "UNKNOWN"
 
-    fun getResistanceThreshold(): Int {
-        val firstChar = getSerialNumber().substringAfterLast(" - ").firstOrNull()?.uppercaseChar()
-        return if (firstChar in OLD_PUMP_SERIAL_PREFIXES) 500 else 220
-    }
+    /** The piston resistance of a filled reservoir for this pump, or null when AAPS does not support the pump. */
+    fun getResistanceThreshold(): Int? = EquilSupport.resistanceThreshold(equilState?.serialNumber, equilState?.firmwareVersion)
 
     fun setBolusRecord(bolusRecord: EquilBolusRecord?) {
         equilState?.bolusRecord = bolusRecord
@@ -584,8 +889,10 @@ class EquilManager @Inject constructor(
         storePodState()
     }
 
-    fun setBasalSchedule(basalSchedule: BasalSchedule) {
+    /** Stores the schedule the pump accepted, with the hourly rates it reported for it, or null when they were not read. */
+    fun setBasalSchedule(basalSchedule: BasalSchedule, reportedBasal: List<Double>? = null) {
         equilState?.basalSchedule = basalSchedule
+        equilState?.reportedBasal = reportedBasal
         storePodState()
     }
 
@@ -602,20 +909,86 @@ class EquilManager @Inject constructor(
     }
 
     fun setStartInsulin(startInsulin: Int) {
-        aapsLogger.debug(LTag.PUMPCOMM, "startInsulin {}", startInsulin)
+        aapsLogger.debug(LTag.PUMPCOMM, "startInsulin $startInsulin")
         equilState?.startInsulin = startInsulin
         storePodState()
     }
 
-    fun setBattery(battery: Int) {
+    /** null = not known, e.g. after a reservoir change, where the battery may have been swapped (#4477). */
+    fun setBattery(battery: Int?) {
         equilState?.battery = battery
         storePodState()
         batteryFlow.value = battery
     }
 
+    /**
+     * Stores the new run mode. When the pump stops delivering (SUSPEND or STOP), a 0 U/h
+     * PUMP_SUSPEND temp basal is recorded, so IOB does not count basal that was never given (#3830).
+     * When the pump runs again, that record is ended and [EventEquilResumed] is sent. The first mode
+     * after a fresh state is not a change, so nothing is recorded for it.
+     */
     fun setRunMode(runMode: RunMode) {
+        val previous = equilState?.runMode
         equilState?.runMode = runMode
+        // AAPS ends the temp basal at a stop (syncRunMode), and after a resume the driver cancels it on the pump: the
+        // driver's own record ends here too, or the Equil screen goes on showing it.
+        if (runMode.isStopped() && previous?.isStopped() == false) equilState?.tempBasal = null
         storePodState()
+        val time = dateUtil.now()
+        val serial = getSerialNumber()
+        // A stop for a reservoir change or a removal ends all the pod gives, also an extended bolus. Left running, AAPS
+        // counted it after the pod was removed, also when the pod could not be reached any more (D9).
+        if (runMode == RunMode.STOP) launchPumpSync { endExtendedBolus(time, serial) }
+        if (previous == null || previous.isStopped() == runMode.isStopped()) return
+        launchPumpSync {
+            // A "delivery stopped" gap that is still open ends here at the latest: the pump delivers again.
+            val deliveryStoppedAt = if (runMode.isStopped()) null else equilState?.deliveryStoppedAt
+            if (deliveryStoppedAt != null) {
+                equilState?.deliveryStoppedAt = null
+                storePodState()
+                syncDeliveryStoppedRecord(deliveryStoppedAt, time - deliveryStoppedAt, serial)
+            }
+            syncRunMode(runMode.isStopped(), time, serial)
+        }
+        if (!runMode.isStopped()) rxBus.send(EventEquilResumed())
+    }
+
+    /**
+     * Writes to pumpSync in the order the pump events happened. UNDISPATCHED takes the lock in the
+     * calling thread, so a quick suspend and resume are not written the other way round.
+     */
+    private fun launchPumpSync(block: suspend () -> Unit) {
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            runModeSyncMutex.withLock { block() }
+        }
+    }
+
+    private fun RunMode.isStopped() = this == RunMode.SUSPEND || this == RunMode.STOP
+
+    private suspend fun endExtendedBolus(time: Long, serial: String) {
+        if (pumpSync.expectedPumpState().extendedBolus == null) return
+        aapsLogger.debug(LTag.PUMP, "Pump stopped, ending the extended bolus")
+        pumpSync.syncStopExtendedBolusWithPumpId(time, time, PumpType.EQUIL, serial)
+    }
+
+    private suspend fun syncRunMode(stopped: Boolean, time: Long, serial: String) {
+        val suspendRunning = pumpSync.expectedPumpState().temporaryBasal?.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND
+        if (stopped && !suspendRunning) {
+            aapsLogger.debug(LTag.PUMP, "Pump stopped delivery, recording 0 U/h PUMP_SUSPEND temp basal")
+            pumpSync.syncTemporaryBasalWithPumpId(
+                time,
+                PumpRate(0.0),
+                T.mins(4800).msecs(),
+                true,
+                PumpSync.TemporaryBasalType.PUMP_SUSPEND,
+                time,
+                PumpType.EQUIL,
+                serial
+            )
+        } else if (!stopped && suspendRunning) {
+            aapsLogger.debug(LTag.PUMP, "Pump runs again, ending PUMP_SUSPEND temp basal")
+            pumpSync.syncStopTemporaryBasalWithPumpId(time, time, PumpType.EQUIL, serial)
+        }
     }
 
     fun setFirmwareVersion(firmwareVersion: String) {
@@ -668,16 +1041,22 @@ class EquilManager @Inject constructor(
         var lastDataTime: Long = 0
         var currentInsulin = 0
         var startInsulin = 0
-        var battery = 0
+        var battery: Int? = null
         var tempBasal: EquilTempBasalRecord? = null
         var bolusRecord: EquilBolusRecord? = null
         var runMode: RunMode? = null
+
+        /** Pump time of a "battery/reservoir empty" record whose 0 U/h gap is not ended yet, see syncDeliveryStoppedGap. */
+        var deliveryStoppedAt: Long? = null
         var rate = 0f
         var historyIndex = 0
 
         var bluetoothConnectionState: BluetoothConnectionState? = BluetoothConnectionState.DISCONNECTED
         var startHistoryIndex = 0
         var basalSchedule: BasalSchedule? = null
+
+        /** The hourly rates the pump reported for [basalSchedule] after it was set, see CmdBasalGet. null when not read. */
+        var reportedBasal: List<Double>? = null
     }
 
     fun setRunMode(mode: Int) {
@@ -710,7 +1089,8 @@ class EquilManager @Inject constructor(
         val battery = data[12].toInt() and 0xff
         val insulin = data[13].toInt() and 0xff
         val rate = bytesToInt(data[15], data[14])
-        val largeRate = bytesToInt(data[17], data[16])
+        // All 16 bits: bytesToInt drops the top one, and a speed of 6 U/min (57600) needs it.
+        val largeRate = ((data[17].toInt() and 0xff) shl 8) or (data[16].toInt() and 0xff)
         val index = bytesToInt(data[19], data[18])
 
         val port = data[20].toInt() and 0xff
@@ -731,6 +1111,9 @@ class EquilManager @Inject constructor(
         equilHistoryPump.rate = rate
         equilHistoryPump.largeRate = largeRate
         equilHistoryPump.timestamp = System.currentTimeMillis()
+        // The pump time has whole seconds only, and several events often share one second. Adding the
+        // event index as milliseconds keeps their timestamps different. The index is the absolute history
+        // index, so the stored time is late by index ms (about 2 s at index 1700, at most 65 s).
         equilHistoryPump.eventTimestamp = (calendar.getTimeInMillis() + index)
         equilHistoryPump.port = port
         equilHistoryPump.type = type
@@ -739,58 +1122,125 @@ class EquilManager @Inject constructor(
         equilHistoryPump.eventIndex = index
         equilHistoryPump.serialNumber = getSerialNumber()
         val id = equilHistoryPumpDao.insert(equilHistoryPump)
-        aapsLogger.debug(LTag.PUMPCOMM, "decodeHistory insert id {}", id)
+        aapsLogger.debug(LTag.PUMPCOMM, "decodeHistory insert id $id")
+        val eventTime = calendar.timeInMillis
+        uncertainBolus?.onLogEntry(index, port, type, level, largeRate, eventTime)
+        uncertainExtended?.onLogEntry(index, port, type, largeRate, eventTime)
+        val errorTips = getEquilError(port, type, level)
+        if (errorTips.isNotEmpty()) raiseAlarm(errorTips, eventTime)
+        syncDeliveryStoppedGap(port, type, level, rate, eventTime)
+        recordInCareportal(port, type, level, errorTips, eventTime)
         rxBus.send(EventEquilDataChanged())
     }
 
-    fun decodeData(data: ByteArray, saveData: Boolean) {
-        var year = data[11].toInt() and 0xFF
-        year += 2000
-        val month = data[12].toInt() and 0xff
-        val day = data[13].toInt() and 0xff
-        val hour = data[14].toInt() and 0xff
-        val min = data[15].toInt() and 0xff
-        val second = data[16].toInt() and 0xff
+    /**
+     * Pump alarms come from the pump history: every record is read once, in order, after a connection.
+     * The advertisement is caught only some of the time, and it showed the same alarm again on every
+     * connection (#5077). An alarm that is only read late does not sound as if it had just happened.
+     */
+    private fun raiseAlarm(text: String, eventTime: Long) {
+        val record = EquilHistoryRecord(EquilHistoryRecord.EventType.EQUIL_ALARM, eventTime, getSerialNumber())
+        record.resolvedAt = System.currentTimeMillis()
+        record.resolvedStatus = ResolvedResult.SUCCESS
+        record.note = text
+        equilHistoryRecordDao.insert(record)
+        val recent = dateUtil.now() - eventTime < T.mins(ALARM_SOUND_MAX_AGE_MINUTES).msecs()
+        rxBus.send(EventEquilAlarm(text, sound = recent))
+    }
+
+    /**
+     * Pump alarms and events that stop delivery are also written to the careportal as an announcement,
+     * at the pump's own time, so the user can see later when and why the pump stopped (#4132). Battery
+     * empty is not an alarm (the pump is dead then), but it is recorded. Reading the same record again
+     * does not create a second entry: the event is only inserted if none exists at that time.
+     */
+    private fun recordInCareportal(port: Int, type: Int, level: Int, errorTips: String, eventTime: Long) {
+        val note = errorTips.ifEmpty {
+            if (PumpEvent.stopsDelivery(port, type, level)) PumpEvent.getEventStringRes(port, type, level)?.let { rh.gs(it) } ?: "" else ""
+        }
+        if (note.isEmpty()) return
+        val serial = getSerialNumber()
+        launchPumpSync {
+            pumpSync.insertTherapyEventIfNewWithTimestamp(eventTime, TE.Type.ANNOUNCEMENT, note, null, PumpType.EQUIL, serial)
+        }
+    }
+
+    /**
+     * Pump time of the last "battery empty" or "reservoir empty" record read, for the bolus check in
+     * [bolus]. Not stored: it only matters right after the bolus, in the same process.
+     */
+    @Volatile private var lastDeliveryStoppedAt: Long? = null
+
+    /**
+     * When the battery dies or the reservoir runs empty, the pump logs it and stops all delivery in the
+     * same second, basal too. AAPS kept counting basal that was never given (#3830, #3467). Record a
+     * 0 U/h PUMP_SUSPEND temp basal from that moment until the first later record that shows delivery
+     * again (rate > 0), or until the next RUN. The start is the pump's own time, so the gap is never
+     * made longer than it was.
+     */
+    private fun syncDeliveryStoppedGap(port: Int, type: Int, level: Int, rate: Int, eventTime: Long) {
+        val serial = getSerialNumber()
+        val stops = PumpEvent.stopsDelivery(port, type, level)
+        if (stops) lastDeliveryStoppedAt = eventTime
+        // In the pumpSync lock, so records are handled one after the other, in pump order.
+        launchPumpSync {
+            val state = equilState ?: return@launchPumpSync
+            if (stops) {
+                // The run mode read before this history (STOP after an empty reservoir) may already have
+                // recorded a suspend a few seconds later. Then fill only the time before it, no overlap.
+                val suspend = pumpSync.expectedPumpState().temporaryBasal
+                    ?.takeIf { it.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND && it.timestamp > eventTime }
+                if (suspend != null) {
+                    syncDeliveryStoppedRecord(eventTime, suspend.timestamp - eventTime, serial)
+                } else {
+                    state.deliveryStoppedAt = eventTime
+                    storePodState()
+                    syncDeliveryStoppedRecord(eventTime, T.mins(4800).msecs(), serial)
+                }
+                return@launchPumpSync
+            }
+            val start = state.deliveryStoppedAt ?: return@launchPumpSync
+            if (rate > 0 && eventTime > start) {
+                state.deliveryStoppedAt = null
+                storePodState()
+                syncDeliveryStoppedRecord(start, eventTime - start, serial)
+            }
+        }
+    }
+
+    /** Same pump id for the open record and for its end, so the second call only sets the duration. */
+    private suspend fun syncDeliveryStoppedRecord(start: Long, duration: Long, serial: String) {
+        aapsLogger.debug(LTag.PUMP, "Delivery stopped: 0 U/h PUMP_SUSPEND temp basal from ${dateUtil.dateAndTimeString(start)} for ${duration / 60000} min")
+        pumpSync.syncTemporaryBasalWithPumpId(
+            start,
+            PumpRate(0.0),
+            duration,
+            true,
+            PumpSync.TemporaryBasalType.PUMP_SUSPEND,
+            start,
+            PumpType.EQUIL,
+            serial
+        )
+    }
+
+    fun decodeData(data: ByteArray) {
+        // data[11..16] = pump date and time (year - 2000, month, day, hour, minute, second), not used here
         val battery = data[17].toInt() and 0xff
         val insulin = data[18].toInt() and 0xff
         val rate1 = bytesToInt(data[20], data[19])
         val rate = internalDecodeSpeedToUH(rate1)
         //val largeRate = bytesToInt(data[22], data[21]).toFloat()
         val historyIndex = bytesToInt(data[24], data[23])
-        val currentIndex = getHistoryIndex()
+        // data[25..27] = port, type, level of the newest history event. Alarms are not raised from here
+        // but from the history record itself (see raiseAlarm), so each one only once.
         val port = data[25].toInt() and 0xff
-        val level = data[26].toInt() and 0xff
-        val parm = data[27].toInt() and 0xff
-        val errorTips = getEquilError(port, level, parm)
-        if (!TextUtils.isEmpty(errorTips) && currentIndex != historyIndex) {
-            notificationManager.post(NotificationId.PUMP_ERROR, errorTips, sound = AlarmSound.ALARM)
-            if (saveData) {
-                val time = System.currentTimeMillis()
-                val equilHistoryRecord = EquilHistoryRecord(EquilHistoryRecord.EventType.EQUIL_ALARM, time, getSerialNumber())
-                equilHistoryRecord.resolvedAt = System.currentTimeMillis()
-                equilHistoryRecord.resolvedStatus = ResolvedResult.SUCCESS
-                equilHistoryRecord.note = errorTips
-                equilHistoryRecordDao.insert(equilHistoryRecord)
-            }
-
-        }
-        if (!TextUtils.isEmpty(errorTips)) {
-            rxBus.send(EventEquilAlarm(errorTips))
-        }
-        aapsLogger.debug(
-            LTag.PUMPCOMM, "decodeData historyIndex {} errorTips {} port:{} level:{} " +
-                "parm:{}",
-            historyIndex,
-            errorTips, port, level, parm
-        )
+        val type = data[26].toInt() and 0xff
+        val level = data[27].toInt() and 0xff
+        aapsLogger.debug(LTag.PUMPCOMM, "decodeData historyIndex $historyIndex newest event port:$port type:$type level:$level")
+        // Index 0 is no log at all (the pump counts from 1), so it says nothing about the newest entry. Such an
+        // advertisement once made a given bolus look "not given" (an emulator that handed out an old advertisement).
+        if (historyIndex > 0) advertisedAt = System.currentTimeMillis()
         setHistoryIndex(historyIndex)
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.YEAR, year)
-        calendar.set(Calendar.MONTH, month - 1)
-        calendar.set(Calendar.DAY_OF_MONTH, day)
-        calendar.set(Calendar.HOUR_OF_DAY, hour)
-        calendar.set(Calendar.MINUTE, min)
-        calendar.set(Calendar.SECOND, second)
         setLastDataTime(System.currentTimeMillis())
         setCurrentInsulin(insulin)
         setBattery(battery)
@@ -800,7 +1250,21 @@ class EquilManager @Inject constructor(
 
     companion object {
 
-        val OLD_PUMP_SERIAL_PREFIXES = setOf('0', '1', '3', 'A', 'D')
+        /** A pump alarm read later than this after it happened is shown without sound. */
+        const val ALARM_SOUND_MAX_AGE_MINUTES = 30L
+
+        /** Bolus step 0.05 U. */
+        private const val BOLUS_STEPS_PER_UNIT = 20.0
+
+        /** The steps of a bolus or extended bolus command, see `Utils.unitsToSteps`. */
+        private const val COMMAND_STEPS_PER_UNIT = 160.0
+        private const val SECONDS_PER_HOUR = 3600.0
+
+        /** The speed unit of the pump log: 0.00625 U/h. */
+        private const val LOG_SPEED_UNIT = 0.00625
+
+        /** After the end a bolus would have, by the phone clock: its last log entry is written by then. */
+        private const val UNCERTAIN_BOLUS_MARGIN_MS = 3_000L
 
         private fun createGson(): Gson {
             val gsonBuilder = GsonBuilder()

@@ -164,6 +164,42 @@ class CmdResistanceGetTest : TestBaseWithProfile() {
         assertTrue(cmd.enacted)
     }
 
+    /** A pump AAPS does not support has no threshold. "Not reached" would make the fill push on, so the read fails. */
+    @Test
+    fun `without a threshold the read fails instead of saying not reached`() {
+        whenever(equilManager.getResistanceThreshold()).thenReturn(null)
+        val cmd = CmdResistanceGet(aapsLogger, preferences, equilManager)
+        val testData = ByteArray(10)
+        testData[6] = 0x64 // 100
+
+        val thread = Thread {
+            cmd.decodeConfirmData(testData)
+        }
+        thread.start()
+        thread.join(1000)
+
+        assertFalse(cmd.cmdSuccess)
+        assertTrue(cmd.failed)
+        assertFalse(cmd.enacted)
+    }
+
+    @Test
+    fun `a pump with threshold 220 is full at 220`() {
+        whenever(equilManager.getResistanceThreshold()).thenReturn(220)
+        val cmd = CmdResistanceGet(aapsLogger, preferences, equilManager)
+        val testData = ByteArray(10)
+        testData[6] = 0xDC.toByte() // 220
+
+        val thread = Thread {
+            cmd.decodeConfirmData(testData)
+        }
+        thread.start()
+        thread.join(1000)
+
+        assertTrue(cmd.cmdSuccess)
+        assertTrue(cmd.enacted)
+    }
+
     @Test
     fun `multiple getFirstData calls should increment index each time`() {
         val cmd = CmdResistanceGet(aapsLogger, preferences, equilManager)

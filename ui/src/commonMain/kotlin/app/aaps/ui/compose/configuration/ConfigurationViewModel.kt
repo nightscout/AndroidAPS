@@ -44,7 +44,8 @@ data class ConfigurationUiState(
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @Stable
-class ConfigurationViewModel @Inject constructor(
+@Inject
+class ConfigurationViewModel(
     private val activePlugin: ActivePlugin,
     private val configBuilder: ConfigBuilder,
     private val config: Config,
@@ -140,8 +141,11 @@ class ConfigurationViewModel @Inject constructor(
             if (plugins.isEmpty()) return
             val titleRes = pluginCategoryTitle(type)
             val isMultiSelect = isMultiSelect(type)
+            // The pump and BG source lists are long and were in the order the plugins are built in. Alphabetical, an
+            // item is easy to find.
+            val ordered = if (type in alphabeticalTypes) plugins.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }) else plugins
 
-            val pluginModels = plugins.map { plugin ->
+            val pluginModels = ordered.map { plugin ->
                 val id = plugin::class.simpleName.orEmpty()
                 lookup[id] = plugin
                 val pluginEnabled = plugin.isEnabled(type)
@@ -152,20 +156,13 @@ class ConfigurationViewModel @Inject constructor(
                     description = plugin.description,
                     composeIcon = plugin.pluginDescription.icon,
                     isEnabled = pluginEnabled,
-                    canToggle = !plugin.pluginDescription.alwaysEnabled && (isMultiSelect || !pluginEnabled),
+                    canToggle = plugin.enforcedState() == null && (isMultiSelect || !pluginEnabled),
                     showPreferences = hasPreferences && pluginEnabled && (!isSimpleMode || plugin.pluginDescription.preferencesVisibleInSimpleMode),
                     hasContent = plugin.hasComposeContent()
                 )
             }
 
-            val enabledPlugins = pluginModels.filter { it.isEnabled }
-            val subtitle = when {
-                enabledPlugins.size == 1                     -> enabledPlugins.first().name
-                isMultiSelect && enabledPlugins.isNotEmpty() -> "${enabledPlugins.size}"
-                else                                         -> "-"
-            }
-
-            val singleEnabled = enabledPlugins.singleOrNull()
+            val singleEnabled = pluginModels.singleOrNull { it.isEnabled }
             val defaultIcon = when (type) {
                 PluginType.SYNC    -> Icons.Default.Sync
                 PluginType.GENERAL -> Icons.Default.Extension
@@ -178,7 +175,7 @@ class ConfigurationViewModel @Inject constructor(
                     titleRes = titleRes,
                     plugins = pluginModels,
                     isMultiSelect = isMultiSelect,
-                    subtitle = subtitle,
+                    enabledRow = enabledPluginsRow(pluginModels),
                     categoryIcon = singleEnabled?.composeIcon ?: defaultIcon,
                     synced = clientSynced(type)
                 )
@@ -187,10 +184,11 @@ class ConfigurationViewModel @Inject constructor(
 
         // A category is also shown on a client when its selection syncs (clientSynced, SSOT-derived) — folded
         // into each existing gate (rather than appended) so client and master keep the same category order.
+        // The two devices first: the BG source, then the pump.
         if (!config.AAPSCLIENT) addCategory(PluginType.BGSOURCE)
+        if (!config.AAPSCLIENT) addCategory(PluginType.PUMP)
         if (!config.AAPSCLIENT || clientSynced(PluginType.SMOOTHING)) addCategory(PluginType.SMOOTHING)
         if (!config.AAPSCLIENT || clientSynced(PluginType.CALIBRATION)) addCategory(PluginType.CALIBRATION)
-        if (!config.AAPSCLIENT) addCategory(PluginType.PUMP)
         if (config.APS || config.PUMPCONTROL || config.isEngineeringMode() || clientSynced(PluginType.SENSITIVITY)) {
             addCategory(PluginType.SENSITIVITY)
         }
@@ -209,6 +207,9 @@ class ConfigurationViewModel @Inject constructor(
     }
 
     companion object {
+
+        /** Categories listed by name. The others keep their plugin order. */
+        private val alphabeticalTypes = setOf(PluginType.PUMP, PluginType.BGSOURCE)
 
         private fun isMultiSelect(type: PluginType): Boolean = !type.singleSelect
     }

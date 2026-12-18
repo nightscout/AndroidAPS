@@ -2,7 +2,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 plugins {
-    alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
     id("com.android.application")
     id("com.google.gms.google-services")
@@ -22,32 +21,6 @@ repositories {
     google()
 }
 
-fun generateGitBuild(): String {
-    try {
-        val processBuilder = ProcessBuilder("git", "describe", "--always", "--abbrev=7")
-        val output = File.createTempFile("git-build", "")
-        processBuilder.redirectOutput(output)
-        val process = processBuilder.start()
-        process.waitFor()
-        return output.readText().trim()
-    } catch (_: Exception) {
-        return "NoGitSystemAvailable"
-    }
-}
-
-fun generateGitRemote(): String {
-    try {
-        val processBuilder = ProcessBuilder("git", "remote", "get-url", "origin")
-        val output = File.createTempFile("git-remote", "")
-        processBuilder.redirectOutput(output)
-        val process = processBuilder.start()
-        process.waitFor()
-        return output.readText().trim()
-    } catch (_: Exception) {
-        return "NoGitSystemAvailable"
-    }
-}
-
 fun generateDate(): String {
     val stringBuilder: StringBuilder = StringBuilder()
     // showing only date prevents app to rebuild everytime
@@ -57,33 +30,10 @@ fun generateDate(): String {
 
 fun isMaster(): Boolean = !Versions.appVersion.contains("-")
 
-fun gitAvailable(): Boolean {
-    try {
-        val processBuilder = ProcessBuilder("git", "--version")
-        val output = File.createTempFile("git-version", "")
-        processBuilder.redirectOutput(output)
-        val process = processBuilder.start()
-        process.waitFor()
-        return output.readText().isNotEmpty()
-    } catch (_: Exception) {
-        return false
-    }
-}
-
-fun allCommitted(): Boolean {
-    try {
-        val processBuilder = ProcessBuilder("git", "status", "-s")
-        val output = File.createTempFile("git-comited", "")
-        processBuilder.redirectOutput(output)
-        val process = processBuilder.start()
-        process.waitFor()
-        return output.readText().replace(Regex("""(?m)^\s*(M|A|D|\?\?)\s*.*?\.idea\/codeStyles\/.*?\s*$"""), "")
-            // ignore all files added to project dir but not staged/known to GIT
-            .replace(Regex("""(?m)^\s*(\?\?)\s*.*?\s*$"""), "").trim().isEmpty()
-    } catch (_: Exception) {
-        return false
-    }
-}
+// The git facts come from buildSrc `Git.kt`, shared with the other shells. Read once each, because
+// every read starts git.
+val gitBuild = providers.gitDescribe()
+val gitAllCommitted = providers.gitAllCommitted()
 
 
 /**
@@ -117,10 +67,10 @@ android {
         targetSdk = Versions.targetSdk
 
         buildConfigField("String", "VERSION", "\"$version\"")
-        buildConfigField("String", "BUILDVERSION", "\"${generateGitBuild()}-${generateDate()}\"")
-        buildConfigField("String", "REMOTE", "\"${generateGitRemote()}\"")
-        buildConfigField("String", "HEAD", "\"${generateGitBuild()}\"")
-        buildConfigField("String", "COMMITTED", "\"${allCommitted()}\"")
+        buildConfigField("String", "BUILDVERSION", "\"$gitBuild-${generateDate()}\"")
+        buildConfigField("String", "REMOTE", "\"${providers.gitRemoteUrl()}\"")
+        buildConfigField("String", "HEAD", "\"$gitBuild\"")
+        buildConfigField("String", "COMMITTED", "\"$gitAllCommitted\"")
 
         // Runner for instrumentation tests in this module.
         testInstrumentationRunner = "app.aaps.runners.AapsTestRunner"
@@ -157,7 +107,7 @@ android {
             applicationId = "info.nightscout.aapsclient2"
             dimension = "standard"
             resValue("string", "app_name", "AAPSClient2")
-            versionName = Versions.appVersion + "-aapsclient"
+            versionName = Versions.appVersion + "-aapsclient2"
             manifestPlaceholders["appIcon"] = "@mipmap/ic_blueowl"
             manifestPlaceholders["appIconRound"] = "@mipmap/ic_blueowl"
         }
@@ -181,10 +131,34 @@ android {
 
 
     sourceSets {
-        getByName("full") { kotlin.directories.add("src/withPumps/kotlin") }
-        getByName("pumpcontrol") { kotlin.directories.add("src/withPumps/kotlin") }
         getByName("aapsclient2") { kotlin.directories.add("src/aapsclient/kotlin") }
         getByName("aapsclient3") { kotlin.directories.add("src/aapsclient/kotlin") }
+
+        // Instrumented tests that drive one pump, added only where that pump is in the build. An e2e
+        // test for a Dana emulator has nothing to test without :pump:dana:danar, so it should not compile
+        // there - and before this it did not compile for a follower either, it just failed unnoticed
+        // because CI only builds `full`: :app:compileAapsclientDebugAndroidTestKotlin was red on dev
+        // with "Unresolved reference 'dana'".
+        //
+        // Keyed on the module being in settings.gradle, the same single source of truth the driver
+        // dependencies above are derived from, so removing a pump takes its tests with it. Dana R and
+        // Dana RS are separate keys so either one can be removed alone; `dana/common` holds the base
+        // class both use and needs only :pump:dana:common.
+        val pumpTestSources = mapOf(
+            ":pump:carelevo" to "src/androidTestPumps/carelevo/kotlin",
+            ":pump:dana:common" to "src/androidTestPumps/dana/common/kotlin",
+            ":pump:dana:danar" to "src/androidTestPumps/dana/danar/kotlin",
+            ":pump:dana:danars" to "src/androidTestPumps/dana/danars/kotlin",
+            ":pump:diaconn" to "src/androidTestPumps/diaconn/kotlin",
+            ":pump:equil" to "src/androidTestPumps/equil/kotlin"
+        )
+        listOf("androidTestFull", "androidTestPumpcontrol").forEach { name ->
+            findByName(name)?.let { set ->
+                pumpTestSources.forEach { (path, dir) ->
+                    if (rootProject.findProject(path) != null) set.kotlin.directories.add(dir)
+                }
+            }
+        }
     }
 }
 
@@ -213,12 +187,21 @@ dependencies {
     implementation(project(":workflow"))
 
     // Pump drivers — only for full + pumpcontrol flavors. Derived from the :pump:* modules included
-    // in settings.gradle (single source of truth) minus two exceptions:
-    //  - :pump:virtual is @AllConfigs (all flavors) and is wired above as a plain implementation
-    //  - :pump:combov2:comboctl is a support lib pulled in transitively by :pump:combov2
-    // buildFile.exists() skips the phantom :pump:omnipod container Gradle auto-creates from the
-    // nested :pump:omnipod:* includes (it has no build script / no consumable variant).
-    val pumpExclusions = setOf(":pump:virtual", ":pump:combov2:comboctl")
+    // in settings.gradle (single source of truth) minus one exception:
+    //  - :pump:virtual is @AllConfigs (all flavors) and is wired above as a plain implementation,
+    //    so listing it again per flavor would declare it twice for different configurations.
+    // buildFile.exists() skips the phantom :pump:omnipod and :pump:dana containers Gradle
+    // auto-creates from the nested :pump:omnipod:* and :pump:dana:* includes (they have no build
+    // script / no consumable variant).
+    //
+    // Support modules nested under a driver (:pump:combov2:comboctl, :pump:omnipod:common,
+    // :pump:dana:common, and the :protocol and :emulator modules of carelevo, equil and the Dana
+    // drivers) need NO exception. They arrive transitively through their driver anyway, and naming
+    // the same project path twice resolves to one node in the graph rather than two copies -
+    // verified by building an APK with comboctl un-excluded. Keeping
+    // them out of this list would only be tidiness, and it is tidiness that has to be maintained by
+    // hand every time a module is added.
+    val pumpExclusions = setOf(":pump:virtual")
     rootProject.subprojects
         .filter { it.path.startsWith(":pump:") && it.path !in pumpExclusions && it.buildFile.exists() }
         .forEach {
@@ -226,6 +209,7 @@ dependencies {
             "pumpcontrolImplementation"(project(it.path))
         }
 
+    implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)
 
     testImplementation(project(":shared:tests"))
@@ -253,19 +237,19 @@ dependencies {
     // Remote config
     api(libs.com.google.firebase.config)
     // Navigation Compose
-    api(libs.androidx.compose.navigation)
+    api(libs.jetbrains.androidx.compose.navigation)
 }
 
 
 println("-------------------")
 println("isMaster: ${isMaster()}")
-println("gitAvailable: ${gitAvailable()}")
-println("allCommitted: ${allCommitted()}")
+val gitAvailable = providers.gitAvailable()
+println("gitAvailable: $gitAvailable")
+println("allCommitted: $gitAllCommitted")
 println("-------------------")
-if (!gitAvailable()) {
+if (!gitAvailable) {
     throw GradleException("GIT system is not available. On Windows try to run Android Studio as an Administrator. Check if GIT is installed and Studio have permissions to use it")
 }
-if (isMaster() && !allCommitted()) {
+if (isMaster() && !gitAllCommitted) {
     throw GradleException("There are uncommitted changes. Clone sources again as described in wiki and do not allow gradle update")
 }
-

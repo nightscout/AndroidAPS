@@ -58,6 +58,7 @@ enum class Sources {
     DanaRv2,
     DanaRS,
     DanaI,
+    DanaI2,
     DiaconnG8,
     Insight,
     Combo,
@@ -83,6 +84,8 @@ enum class Sources {
     Garmin,
     Scene,              //From Scene activation
     Database,           // for PersistenceLayer
+
+    Carelevo,
     Unknown             //if necessary
     ;
 }

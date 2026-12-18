@@ -34,7 +34,8 @@ import kotlinx.serialization.json.put
  * `StateFlow` the UI collects, so the outcome is handed back rather than written here.
  */
 @SingleIn(AppScope::class)
-class NsConnectHandler @Inject constructor(
+@Inject
+class NsConnectHandler(
     private val aapsLogger: AAPSLogger,
     private val preferences: Preferences,
     private val nsClientRepository: NSClientRepository,
@@ -61,7 +62,7 @@ class NsConnectHandler @Inject constructor(
             val response = NsWsPayload.parse(raw)
             val ok = response?.let { NsWsPayload.boolean(it, "success") } == true
             if (ok) {
-                nsClientRepository.addLog("◄ WS", "Subscribed for: ${response?.let { NsWsPayload.text(it, "collections") }}")
+                nsClientRepository.addLog("◄ WS", "Subscribed for: ${NsWsPayload.text(response, "collections")}")
                 // Nothing arrives while disconnected, so the next round has to be a catch-up one.
                 nsClientV3Plugin().initialLoadFinished = false
                 nsClientV3Plugin().executeLoop("WS_CONNECT")
@@ -121,7 +122,10 @@ class NsConnectHandler @Inject constructor(
          *
          * One list, because the two copies of it were the reason `settings` reached Android and not
          * the other platforms. Adding a name here adds it everywhere, which is the point.
+         *
+         * The names are those of Nightscout: "food", not "foods". Nightscout leaves out a name it does
+         * not know and gives no error, so food was never pushed while this said "foods" (#5675).
          */
-        val COLLECTIONS = listOf("devicestatus", "entries", "profile", "treatments", "foods", "settings")
+        val COLLECTIONS = listOf("devicestatus", "entries", "profile", "treatments", "food", "settings")
     }
 }

@@ -3,12 +3,12 @@ package app.aaps.plugins.source
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.kotlin.mock
 
 class TomatoPluginTest : TestBase() {
 
@@ -20,7 +20,7 @@ class TomatoPluginTest : TestBase() {
 
     @BeforeEach
     fun setup() {
-        tomatoPlugin = TomatoPlugin(rh, aapsLogger, preferences, config)
+        tomatoPlugin = TomatoPlugin(rh, aapsLogger, preferences, config, mock())
     }
 
     @Test
@@ -29,8 +29,9 @@ class TomatoPluginTest : TestBase() {
     }
 
     @Test
-    fun `preference screen content is provided`() {
-        // exercises AbstractBgSourcePlugin.getPreferenceScreenContent
-        assertThat(tomatoPlugin.getPreferenceScreenContent()).isInstanceOf(PreferenceSubScreenDef::class.java)
+    fun `a plain BG source has no settings screen`() {
+        // AbstractBgSourcePlugin had only "Upload BG to NS", which is gone: the master always uploads BG.
+        assertThat(tomatoPlugin.getPreferenceScreenContent()).isNull()
+        assertThat(tomatoPlugin.hasPreferences()).isFalse()
     }
 }

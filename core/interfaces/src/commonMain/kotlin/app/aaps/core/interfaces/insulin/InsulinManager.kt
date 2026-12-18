@@ -9,20 +9,23 @@ import app.aaps.core.data.model.ICfg
  */
 interface InsulinManager {
 
-    /** All configured insulins */
+    /**
+     * All configured insulins. Read it, do not change it: a sync can replace the whole list at any
+     * moment. Change the catalogue only through [addNewInsulin], [updateInsulin] and [removeInsulin],
+     * which find their target and store the result in one step. For the same reason, do not keep an
+     * index into this list across calls.
+     */
     val insulins: ArrayList<ICfg>
 
     /** Reload insulin list from persisted settings */
     fun loadSettings()
 
-    /** Persist current insulin list */
-    fun storeSettings()
-
     /**
-     * The exact serialized configuration string of the most recent LOCAL [storeSettings] write.
-     * Lets a UI observing `InsulinConfiguration` recognize its own echoes (which equal this) and
-     * tell them apart from a genuine external (client→master) push — which arrives via putRemote and
-     * never updates this — independent of write-ordering / coroutine-dispatch timing.
+     * The exact serialized configuration string of the most recent LOCAL edit ([addNewInsulin],
+     * [updateInsulin], [removeInsulin]). Lets a UI observing `InsulinConfiguration` recognize its own
+     * echoes (which equal this) and tell them apart from a genuine external (client→master) push —
+     * which arrives via putRemote and never updates this — independent of write-ordering /
+     * coroutine-dispatch timing.
      */
     val lastStoredConfiguration: String
 
@@ -30,13 +33,31 @@ interface InsulinManager {
     fun addNewInsulin(newICfg: ICfg, ue: Boolean = true, keepName: Boolean = false): ICfg
 
     /**
-     * Remove the insulin at [index]. No-op for an out-of-range [index], and on a single-element list —
-     * the list is never emptied.
+     * Replace the insulin labelled [originalLabel] with the curve, concentration and nickname of
+     * [edited], under a new label built from them, and store the list. The label of [edited] is ignored.
+     */
+    fun updateInsulin(originalLabel: String, edited: ICfg): UpdateResult
+
+    sealed interface UpdateResult {
+
+        /** Stored under [label]. */
+        data class Updated(val label: String) : UpdateResult
+
+        /** No insulin has the original label any more: a sync removed or renamed it. Nothing was stored. */
+        data object NotFound : UpdateResult
+
+        /** Another insulin already has [label]. Nothing was stored. */
+        data class LabelTaken(val label: String) : UpdateResult
+    }
+
+    /**
+     * Remove the insulin labelled [label]. No-op when no insulin has that label, and on a
+     * single-element list — the list is never emptied.
      *
      * Which insulin is "selected" is the caller's business: this is a catalogue, and the insulin actually
      * in use is derived from the running profile, never from a position in this list.
      */
-    fun removeInsulin(index: Int)
+    fun removeInsulin(label: String)
 
     /** Available insulin type presets (templates) */
     fun insulinTemplateList(): List<InsulinType>
@@ -56,15 +77,34 @@ interface InsulinManager {
     fun buildSuffix(peak: Int, dia: Double, concentration: Double): String
 
     /**
-     * Check if an iCfg already exists in the list.
-     * @param iCfg
-     * @param excludeIndex index to exclude for duplicated name identification (-1 for none)
+     * True when the list has an insulin with the same DIA, peak and concentration as [iCfg]. The label is
+     * ignored: the list rebuilds every label at start, so a label alone can never prove that an insulin
+     * is missing.
      */
-    fun insulinAlreadyExists(iCfg: ICfg, excludeIndex: Int = -1): Boolean
+    fun insulinWithSameCurveExists(iCfg: ICfg): Boolean
 
     /**
-     * Return index of the insulin within InsulinManager. -1 if iCFg is not found
-     * @param iCfg
+     * Puts the insulin the v3 to v4 migration worked out into the catalogue, and returns the stored copy
+     * (with its label, which the caller stamps onto the historical records).
+     *
+     * This exists because of the order the two run in. A v3 install has no stored catalogue, so the first
+     * load has nothing to show the insulin pickers and invents a default - and the migration, which knows
+     * the real insulin, then added it BESIDE that default. The user came out of the upgrade with an insulin
+     * they never had, sitting at `insulins[0]`, which is what an activation wizard offers first.
+     *
+     * So an invented default is REPLACED here rather than kept. A catalogue that was really stored is left
+     * alone and [iCfg] is only added to it when its curve is missing, which is what makes this safe to call
+     * at every start: the migration runs again on every launch for as long as any record still carries the
+     * v33 sentinel.
+     *
+     * A blank label is built from the nickname and the curve, like any other entry; a label that is already
+     * set is kept, because a record migrated by `migration32to33` carries the name v3 gave it.
+     */
+    fun seedFromMigration(iCfg: ICfg): ICfg
+
+    /**
+     * Index of the list entry for [iCfg], or -1. Same label and curve first, then the first entry with
+     * the same curve. See [app.aaps.core.data.model.indexOfInsulin].
      */
     fun insulinIndex(iCfg: ICfg?): Int
 

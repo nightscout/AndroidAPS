@@ -8,23 +8,25 @@ import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
-import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
-import kotlin.concurrent.Volatile
-import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -35,9 +37,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.Inject
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 /**
  * App-owned host for the pump command loop. Replaces the WorkManager `QueueWorker`.
@@ -58,7 +59,8 @@ import dev.zacsweers.metro.Inject
  *     arrives during the linger keeps draining instead of forcing a disconnect+reconnect.
  */
 @SingleIn(AppScope::class)
-class CommandExecutor @Inject constructor(
+@Inject
+class CommandExecutor(
     private val aapsLogger: AAPSLogger,
     private val fabricPrivacy: FabricPrivacy,
     private val queue: CommandQueue,
@@ -68,7 +70,8 @@ class CommandExecutor @Inject constructor(
     private val preferences: Preferences,
     private val config: Config,
     private val bolusProgressData: BolusProgressData,
-    private val platform: CommandExecutionPlatform
+    private val platform: CommandExecutionPlatform,
+    private val notificationManager: NotificationManager
 ) {
 
     // One command at a time: guarantees strict command ordering and isolates long blocking BLE I/O
@@ -92,6 +95,13 @@ class CommandExecutor @Inject constructor(
 
     @Volatile private var loopJob: Job? = null
     @Volatile private var draining = false
+
+    /**
+     * How long the loop waits for a link before it gives up on the queue. Only tests lower it, so a scenario with a
+     * pump out of range takes the same path without the real two minutes. The app never changes it, and it is not
+     * stored: a new graph starts with the real limit.
+     */
+    @Volatile var maxConnectionSeconds: Long = Constants.PUMP_MAX_CONNECTION_TIME_IN_SECONDS.toLong()
 
     /** True while a drain is actively processing the queue (used by e2e idle detection). */
     fun isProcessing(): Boolean = draining
@@ -133,8 +143,8 @@ class CommandExecutor @Inject constructor(
         var connectLogged = false
         val wakeLock = platform.acquireWakeLock(rh.gs(config.appName) + ":CommandExecutor", T.mins(10).msecs())
         rxBus.send(EventQueueChanged())
+        // The end of the last command, or the start of this drain. The connection limit counts from here.
         var lastCommandTime = Clock.System.now().toEpochMilliseconds()
-        var connectionStartTime = lastCommandTime
         // When the current hold started, so its duration can be given back to the timers above.
         var heldSince: Long? = null
         try {
@@ -150,8 +160,13 @@ class CommandExecutor @Inject constructor(
                 // Connecting is not a command in flight, so applying is safe, and treating it as busy
                 // would stall the apply behind a driver that cannot connect at all - the case that
                 // prompted this, where a pump was selected with no hardware to answer.
-                if (queue.isHeld()) {
-                    aapsLogger.debug(LTag.PUMPQUEUE, "queue held")
+                //
+                // An app that has not finished starting counts as held too. Until then there is no
+                // profile, so the pump records a command brings - a status read's history above all - were
+                // dropped by PumpSync for good. A driver can queue a command from `onStart`, and every one
+                // does through `PumpPluginBase.onStart`, before the app has finished starting.
+                if (queue.isHeld() || !config.appInitialized) {
+                    aapsLogger.debug(LTag.PUMPQUEUE, if (queue.isHeld()) "queue held" else "waiting for the app to start")
                     heldSince = heldSince ?: Clock.System.now().toEpochMilliseconds()
                     delay(500)
                     continue
@@ -162,28 +177,59 @@ class CommandExecutor @Inject constructor(
                     // after release takes the "timed out" branch and clears the queue - cancelling
                     // commands that were only ever waiting for the apply to finish.
                     val holdDuration = Clock.System.now().toEpochMilliseconds() - it
-                    connectionStartTime += holdDuration
                     lastCommandTime += holdDuration
                     heldSince = null
                 }
-                val secondsElapsed = (Clock.System.now().toEpochMilliseconds() - connectionStartTime) / 1000
+                // From the end of the last command, not from the start of the drain. Counted from the start, the time
+                // of the commands already run was charged to the connection: after a long bolus with the pump out of
+                // range, the next command was dropped at once as "timed out", with no try to connect.
+                val secondsElapsed = (Clock.System.now().toEpochMilliseconds() - lastCommandTime) / 1000
                 val pump = activePlugin.activePump
                 if (!pump.isConfigured()) {
-                    aapsLogger.debug(LTag.PUMPQUEUE, "pump not configured - completing queue as no-op")
-                    queue.completeAllAsNoOp(CoreUiStrings.pump_not_configured)
+                    aapsLogger.debug(LTag.PUMPQUEUE, "pump not configured - dropping the queue")
+                    // success = false: nothing reached the pump, so no caller may be told it did.
+                    // `cancelAll` passes cancelled = true, and that is what keeps this quiet - a pump
+                    // selected but not yet paired is a normal setup state, not a delivery failure. The
+                    // older comment here kept success = true to avoid the alarm; that reason went away
+                    // when PumpEnactResult.cancelled arrived and the consumers learned to check it.
+                    queue.cancelAll(CoreUiStrings.pump_not_configured, success = false)
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
                     return
                 }
-                if (config.PUMPDRIVERS && pump.selectedActivePump() !is VirtualPump)
-                    if (!platform.hasBluetoothPermission()) {
-                        rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.need_connect_permission), EventShowSnackbar.Type.Error))
-                        aapsLogger.debug(LTag.PUMPQUEUE, "no permission")
-                        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTING))
-                        delay(5000)
-                        continue
-                    }
-                if (!pump.isConnected() && secondsElapsed > Constants.PUMP_MAX_CONNECTION_TIME_IN_SECONDS) {
-                    bolusProgressData.clear()
+                if (config.PUMPDRIVERS && pump.selectedActivePump() !is VirtualPump && !platform.hasBluetoothPermission()) {
+                    // No command can reach the pump, so fail them now, with the real reason (#5440). This used to
+                    // wait in a loop with a snackbar every 5 s, and a bolus that waited was given whenever the
+                    // permission came back, maybe hours late. Waiting does not help: Android stops the app when a
+                    // permission is taken away, so it only comes back when the user allows it.
+                    aapsLogger.debug(LTag.PUMPQUEUE, "no Bluetooth permission - failing the queue")
+                    // Posted only when not shown yet: posting again replaces it with a new date and raises the
+                    // Android notification again. It removes itself once the permission is back.
+                    if (notificationManager.notifications.value.none { it.id == NotificationId.BLUETOOTH_PERMISSION_MISSING })
+                        notificationManager.post(
+                            NotificationId.BLUETOOTH_PERMISSION_MISSING, CoreUiStrings.need_connect_permission,
+                            validityCheck = { !platform.hasBluetoothPermission() }
+                        )
+                    queue.clear(CoreUiStrings.need_connect_permission)
+                    rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
+                    return
+                }
+                if (queue.size() == 0 && queue.performing() == null &&
+                    !pump.isConnected() && !pump.isConnecting() && !pump.isHandshakeInProgress()
+                ) {
+                    // Nothing to send and no link: it closed while the loop waited to disconnect after the last
+                    // command, or the command went before the link was up. Connecting now only leads to a disconnect.
+                    // With a pump that could not connect at the moment (a stopped driver) the loop went on trying
+                    // until the connection timeout, and the Bluetooth watchdog then switched the phone's Bluetooth
+                    // off and on for no command at all. A command that comes later sends a wake: the next drain.
+                    // No disconnect() either: there is no link to close, and a pump whose link someone else is opening
+                    // (its own driver, or in the instrumented tests a second app graph's queue on the same pump) would
+                    // lose it. In the Dana RS UI tests such a disconnect reached the live link of the next test.
+                    if (wake.tryReceive().isSuccess) continue
+                    aapsLogger.debug(LTag.PUMPQUEUE, "queue empty and no link: nothing to do")
+                    rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
+                    return
+                }
+                if (!pump.isConnected() && secondsElapsed > maxConnectionSeconds) {
                     rxBus.send(EventPumpStatusChanged(rh.gs(CoreUiStrings.connectiontimedout)))
                     aapsLogger.debug(LTag.PUMPQUEUE, "timed out")
                     pump.stopConnecting()
@@ -197,6 +243,10 @@ class CommandExecutor @Inject constructor(
                     watchdog = watchdog && platform.canRestartBluetooth &&
                         Clock.System.now().toEpochMilliseconds() - lastWatchdog > Constants.MIN_WATCHDOG_INTERVAL_IN_SECONDS * 1000
                     if (watchdog) {
+                        // The commands stay in the queue and run once the pump is connected again, so a bolus among
+                        // them keeps its progress. The drivers count the insulin given from it: cleared here, a bolus
+                        // the pump gave in full read as 0 U and raised the delivery error alarm (Dana-i, 2026-12-10),
+                        // and it ran with no dialog and no Stop button.
                         aapsLogger.debug(LTag.PUMPQUEUE, "BT watchdog - toggling the phone bluetooth")
                         preferences.put(LongNonKey.BtWatchdogLastBark, Clock.System.now().toEpochMilliseconds())
                         pump.disconnect("watchdog")
@@ -204,9 +254,10 @@ class CommandExecutor @Inject constructor(
                         platform.restartBluetooth()
                         // start over again once after watchdog barked
                         lastCommandTime = Clock.System.now().toEpochMilliseconds()
-                        connectionStartTime = lastCommandTime
                         pump.connect("watchdog")
                     } else {
+                        // The queue is dropped: no bolus will run, so its progress goes too
+                        bolusProgressData.clear()
                         queue.clear()
                         aapsLogger.debug(LTag.PUMPQUEUE, "no connection possible")
                         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTING))
@@ -254,12 +305,15 @@ class CommandExecutor @Inject constructor(
                             rxBus.send(EventQueueChanged())
                             rxBus.send(EventPumpStatusChanged(cmd.status()))
                             try {
-                                cmd.executeWithCallback()
+                                cmd.executeAndComplete()
                             } catch (e: CancellationException) {
                                 throw e // honor coroutine cancellation (app shutdown)
-                            } catch (e: Exception) {
+                            } catch (e: Throwable) {
                                 // A pump-driver throw must not kill the loop. Complete the caller with a
                                 // failure result and carry on so the remaining queue + disconnect run.
+                                // Throwable, not Exception: a driver can throw an Error (Combo does when it
+                                // has no pump). Caught as Exception, the command never completed, and the
+                                // loop waited for it with its lock held until the app restarted (#5724).
                                 aapsLogger.error(LTag.PUMPQUEUE, "Command threw during execution: " + cmd.log(), e)
                                 fabricPrivacy.logException(e)
                                 cmd.cancel(CoreUiStrings.error, success = false)

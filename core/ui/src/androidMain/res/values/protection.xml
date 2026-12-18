@@ -5,12 +5,6 @@
     <string name="settings_protection">Settings protection</string>
     <string name="application_protection">Application protection</string>
     <string name="bolus_protection">Bolus protection</string>
-    <string name="settings_password">Settings password</string>
-    <string name="settings_pin">Settings PIN</string>
-    <string name="application_password">Application password</string>
-    <string name="application_pin">Application PIN</string>
-    <string name="bolus_password">Bolus password</string>
-    <string name="bolus_pin">Bolus PIN</string>
     <string name="protection_timeout_title">Password and PIN retention [s]</string>
     <string name="protection_timeout_summary">Time before the password or PIN should be entered</string>
     <!-- Protection type entries moved to core/keys/strings.xml -->
@@ -35,4 +29,5 @@
     <string name="current_master_password">Current master password</string>
     <string name="master_password_not_set">Master password not set</string>
     <string name="aaps_directory_not_selected">AAPS directory not selected</string>
+    <string name="aaps_directory_access_lost">Access to the AAPS directory was lost, so settings are no longer saved to the phone. Select the directory again.</string>
 </resources>

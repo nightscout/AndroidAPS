@@ -4,24 +4,26 @@ import androidx.collection.LongSparseArray
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.Sensitivity.SensitivityType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.PreferenceItem
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.icons.IcAs
-import app.aaps.core.utils.MidnightUtils
 import app.aaps.plugins.sensitivity.extensions.isPSEvent5minBack
 import app.aaps.plugins.sensitivity.extensions.isTherapyEventEvent5minBack
 import dev.zacsweers.metro.AppScope
@@ -43,21 +45,21 @@ class SensitivityWeightedAveragePlugin(
     rh: TextResolver,
     preferences: Preferences,
     private val dateUtil: DateUtil,
-    private val activePlugin: ActivePlugin
+    private val activePlugin: ActivePlugin,
+    notificationManager: NotificationManager
 ) : AbstractSensitivityPlugin(
     PluginDescription()
         .mainType(PluginType.SENSITIVITY)
         .icon(IcAs)
         .pluginName(SensitivityStrings.sensitivity_weighted_average)
-        .shortName(SensitivityStrings.sensitivity_plugin_shortname)
+        // Only meaningful with the AMA algorithm - see SensitivityAAPSPlugin, same rule.
+        .showInList {
+            val aps = activePlugin.activeAPS
+            aps == null || aps.algorithm == APSResult.Algorithm.AMA
+        }
         .description(SensitivityStrings.description_sensitivity_weighted_average),
-    aapsLogger, rh, preferences
+    aapsLogger, rh, preferences, notificationManager
 ) {
-
-    override fun specialShowInListCondition(): Boolean {
-        val aps = activePlugin.activeAPS ?: return true
-        return aps.algorithm == APSResult.Algorithm.AMA
-    }
 
     override fun detectSensitivity(
         ads: AutosensDataStore,
@@ -120,7 +122,7 @@ class SensitivityWeightedAveragePlugin(
             val reverseWeight = (toTime - autosensData.time) / (5 * 60 * 1000L)
             if (autosensData.validDeviation) data.append(reverseWeight, deviation)
             pastSensitivity.append(autosensData.pastSensitivity)
-            val secondsFromMidnight = MidnightUtils.secondsFromMidnight(autosensData.time)
+            val secondsFromMidnight = MidnightTime.secondsFromMidnight(autosensData.time, SystemTimeZone.current())
             if (secondsFromMidnight % 3600 < 2.5 * 60 || secondsFromMidnight % 3600 > 57.5 * 60) {
                 pastSensitivity.append("(").append((secondsFromMidnight / 3600.0).roundToInt()).append(")")
             }

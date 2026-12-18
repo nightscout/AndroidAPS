@@ -5,7 +5,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.TrendCalculator
-import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.extensions.directionToDescription
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -13,7 +13,8 @@ import dev.zacsweers.metro.SingleIn
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class TrendCalculatorImpl @Inject constructor(
+@Inject
+class TrendCalculatorImpl(
     private val rh: TextResolver
 ) : TrendCalculator {
 
@@ -31,19 +32,8 @@ class TrendCalculatorImpl @Inject constructor(
         return calculateDirection(data)
     }
 
-    override fun getTrendDescription(autosensDataStore: AutosensDataStore): String {
-        return when (getTrendArrow(autosensDataStore)) {
-            TrendArrow.DOUBLE_DOWN     -> rh.gs(CoreUiStrings.a11y_arrow_double_down)
-            TrendArrow.SINGLE_DOWN     -> rh.gs(CoreUiStrings.a11y_arrow_single_down)
-            TrendArrow.FORTY_FIVE_DOWN -> rh.gs(CoreUiStrings.a11y_arrow_forty_five_down)
-            TrendArrow.FLAT            -> rh.gs(CoreUiStrings.a11y_arrow_flat)
-            TrendArrow.FORTY_FIVE_UP   -> rh.gs(CoreUiStrings.a11y_arrow_forty_five_up)
-            TrendArrow.SINGLE_UP       -> rh.gs(CoreUiStrings.a11y_arrow_single_up)
-            TrendArrow.DOUBLE_UP       -> rh.gs(CoreUiStrings.a11y_arrow_double_up)
-            TrendArrow.NONE            -> rh.gs(CoreUiStrings.a11y_arrow_none)
-            else                       -> rh.gs(CoreUiStrings.a11y_arrow_unknown)
-        }
-    }
+    override fun getTrendDescription(autosensDataStore: AutosensDataStore): String =
+        rh.gs(getTrendArrow(autosensDataStore).directionToDescription())
 
     private fun calculateDirection(readings: MutableList<InMemoryGlucoseValue>): TrendArrow {
 
@@ -59,15 +49,6 @@ class TrendCalculatorImpl @Inject constructor(
 
         val slopeByMinute = slope * 60000
 
-        return when {
-            slopeByMinute <= -3.5 -> TrendArrow.DOUBLE_DOWN
-            slopeByMinute <= -2   -> TrendArrow.SINGLE_DOWN
-            slopeByMinute <= -1   -> TrendArrow.FORTY_FIVE_DOWN
-            slopeByMinute <= 1    -> TrendArrow.FLAT
-            slopeByMinute <= 2    -> TrendArrow.FORTY_FIVE_UP
-            slopeByMinute <= 3.5  -> TrendArrow.SINGLE_UP
-            slopeByMinute <= 40   -> TrendArrow.DOUBLE_UP
-            else                  -> TrendArrow.NONE
-        }
+        return TrendArrow.fromSlope(slopeByMinute)
     }
 }

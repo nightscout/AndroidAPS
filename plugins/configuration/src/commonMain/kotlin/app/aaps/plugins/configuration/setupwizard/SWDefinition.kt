@@ -1,8 +1,5 @@
 package app.aaps.plugins.configuration.setupwizard
 
-import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.plugins.configuration.ConfigurationStrings
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Objectives
@@ -12,6 +9,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
+import app.aaps.core.interfaces.protection.PasswordHasher
 import app.aaps.core.interfaces.pump.Medtrum
 import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.interfaces.pump.OmnipodEros
@@ -31,8 +29,12 @@ import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.interfaces.protection.PasswordHasher
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.qrScannerAvailable
+import app.aaps.plugins.configuration.ConfigurationStrings
 import app.aaps.plugins.configuration.setupwizard.elements.SWBreak
 import app.aaps.plugins.configuration.setupwizard.elements.SWButton
 import app.aaps.plugins.configuration.setupwizard.elements.SWEditEncryptedPassword
@@ -56,7 +58,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 @SingleIn(AppScope::class)
-class SWDefinition @Inject constructor(
+@Inject
+class SWDefinition(
     @ApplicationScope private val appScope: CoroutineScope,
     private val rxBus: RxBus,
     private val rh: TextResolver,
@@ -96,7 +99,7 @@ class SWDefinition @Inject constructor(
     var onProfileSwitch: (() -> Unit)? = null
     var onOpenAuthorizedClients: (() -> Unit)? = null
     var onPairWithMaster: (() -> Unit)? = null
-    var onOpenNsReceiveSettings: (() -> Unit)? = null
+    var onScanMasterQr: (() -> Unit)? = null
     var onRunObjectives: (() -> Unit)? = null
     var onRequestDirectoryAccess: (() -> Unit)? = null
     var onRequestPermission: ((PermissionGroup) -> Unit)? = null
@@ -182,12 +185,21 @@ class SWDefinition @Inject constructor(
                     .comment(ConfigurationStrings.high_mark_comment)
             )
 
+    /**
+     * Android only: runtime permissions are an Android idea and the other shells have nothing to ask
+     * for. The desktop shell answers `onRequestPermission` with `notWiredYet` and the iOS one with
+     * `reportNotAvailable`, so on those two this screen cannot do anything - it asked the user to
+     * grant permissions that do not exist, and every button on it was dead. It was `.skippable(true)`,
+     * so it could be clicked past, which is why it survived unnoticed until a desktop client was run
+     * through the wizard on 2026-10-14.
+     */
     private val screenPermissions
         get() = swScreenProvider().with(ConfigurationStrings.setupwizard_permissions)
             .skippable(true)
             .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_permissions_info))
             .add(swBreakProvider())
             .add(swPermissionsProvider().with(this))
+            .visibility { config.platform in AppPlatform.ANDROID_ONLY }
 
     private val screenImport
         get() = swScreenProvider().with(CoreUiStrings.import_setting)
@@ -208,8 +220,8 @@ class SWDefinition @Inject constructor(
             .add(swEventListenerProvider().with(EventSWSyncStatus::class).label(ConfigurationStrings.status_label).initialStatus(nsClient.status))
             .validator { nsClient.connected && nsClient.hasWritePermission }
 
-    // Master side: explain the paired client-control channel, open the pairing (Authorized clients) screen,
-    // and offer the old "accept data from NS" settings (now off by default).
+    // Master side: explain the paired client-control channel, open the pairing (Authorized clients) screen, and
+    // say what the main phone takes from Nightscout.
     private val screenClientControl
         get() = swScreenProvider().with(ConfigurationStrings.setupwizard_client_control_title)
             .skippable(true)
@@ -219,19 +231,34 @@ class SWDefinition @Inject constructor(
             .add(
                 swButtonProvider()
                     .text(CoreUiStrings.authorized_clients_manage_label)
-                    .visibility { preferences.get(BooleanKey.NsClient3UseWs) }
                     .action { onOpenAuthorizedClients?.invoke() }
             )
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_pairing_ws_warning).visibility { !preferences.get(BooleanKey.NsClient3UseWs) })
             .add(swBreakProvider())
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_ns_receive_info))
+            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_master_ns_info))
+
+    // Client side, before Nightscout: the master can show a QR code with the Nightscout address and the client's own
+    // token, and the pairing too. One scan does this step and the next two, so a used code finishes the wizard
+    // (AppNavGraph). Shown wherever the camera can read a code, which is what qrScannerAvailable answers - not which
+    // shell is running. Asking it that way is deliberate: AppPlatform says of itself that it is not a device
+    // capability, after a desktop build once asked for a Bluetooth permission because the question had been put that
+    // way. A device that has no camera to offer right now still reaches the step, and the scanner says so there,
+    // where there is room to explain it.
+    private val screenSetupFromMaster
+        get() = swScreenProvider().with(ConfigurationStrings.setupwizard_setup_from_master_title)
+            .skippable(true)
+            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_setup_from_master_info))
+            .add(swBreakProvider())
             .add(
                 swButtonProvider()
-                    .text(ConfigurationStrings.setupwizard_open_ns_receive_settings)
-                    .action { onOpenNsReceiveSettings?.invoke() }
+                    .text(ConfigurationStrings.setupwizard_scan_master_qr)
+                    .action { onScanMasterQr?.invoke() }
             )
+            .add(swBreakProvider())
+            .add(swPairingStatusProvider())
+            .visibility { qrScannerAvailable }
 
-    // Client side: explain pairing with a master and open the "Pair with master" (PIN entry) screen.
+    // Client side: explain pairing with a master and open the "Pair with master" (PIN entry) screen. After Nightscout,
+    // because the PIN offer comes through Nightscout. A pairing finishes the wizard (AppNavGraph).
     private val screenPairWithMaster
         get() = swScreenProvider().with(CoreUiStrings.pair_with_master_manage_label)
             .skippable(true)
@@ -240,18 +267,18 @@ class SWDefinition @Inject constructor(
             .add(
                 swButtonProvider()
                     .text(CoreUiStrings.pair_with_master_manage_label)
-                    .visibility { preferences.get(BooleanKey.NsClient3UseWs) }
                     .action { onPairWithMaster?.invoke() }
             )
             .add(swBreakProvider())
             .add(swPairingStatusProvider())
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_pairing_ws_warning).visibility { !preferences.get(BooleanKey.NsClient3UseWs) })
 
-    private val screenPatientName
-        get() = swScreenProvider().with(StringKey.GeneralPatientName.title)
+    // Asks as a question rather than with the preference title ("Instance name"), which reads badly as
+    // a wizard heading. The setting is device-local, so every role asks it.
+    private val screenInstanceName
+        get() = swScreenProvider().with(ConfigurationStrings.setupwizard_instance_name_title)
             .skippable(true)
-            .add(swInfoTextProvider().label(StringKey.GeneralPatientName.summary!!))
-            .add(swEditStringProvider().validator(String::isNotEmpty).preference(StringKey.GeneralPatientName))
+            .add(swInfoTextProvider().label(StringKey.GeneralInstanceName.summary!!))
+            .add(swEditStringProvider().validator(String::isNotEmpty).preference(StringKey.GeneralInstanceName))
 
     private val screenMasterPassword
         get() = swScreenProvider().with(StringKey.ProtectionMasterPassword.title)
@@ -402,7 +429,7 @@ class SWDefinition @Inject constructor(
 
             .add(screenNsClient)
             .add(screenClientControl)
-            .add(screenPatientName)
+            .add(screenInstanceName)
             .add(screenAge)
             .add(screenInsulin)
             .add(screenBgSource)
@@ -424,7 +451,7 @@ class SWDefinition @Inject constructor(
             .add(displaySettings)
 
             .add(screenNsClient)
-            .add(screenPatientName)
+            .add(screenInstanceName)
             .add(screenAge)
             .add(screenInsulin)
             .add(screenBgSource)
@@ -434,17 +461,24 @@ class SWDefinition @Inject constructor(
             .add(screenPump)
             .add(screenSensitivity)
 
+    // A client asks only for what it owns itself. Units and the low/high marks are deliberately NOT
+    // here: they carry SyncSpec(Cold, Bidirectional), so the master's cold running-config doc
+    // overwrites whatever the user sets (applySyncedPrefs adopts with putRemote(.., 0L)) as soon as
+    // the Nightscout connection is up - pairing is not even needed for that. Asking would be wasted
+    // work, and on a re-run of the wizard an edit here would instead push to the master. They stay
+    // editable in Settings, where the sync badge says they are shared with the main phone.
+    // There is no BG source screen either: a client reads BG from Nightscout.
     private fun swDefinitionNSClient() = // List all the screens here
         add(screenSetupWizard)
             .add(screenEula)
             .add(screenPermissions)
             .add(screenMasterPassword)
             .add(screenImport)
-            .add(screenUnits)
-            .add(displaySettings)
 
+            .add(screenSetupFromMaster)
             .add(screenNsClient)
             .add(screenPairWithMaster)
-            //.add(screenBgSource)
-            .add(screenPatientName)
+            // Last, so a QR code or a PIN pairing never shows it: they finish the wizard and the client takes the name
+            // it was added with on the master. Only a client set up by hand gets here.
+            .add(screenInstanceName)
 }

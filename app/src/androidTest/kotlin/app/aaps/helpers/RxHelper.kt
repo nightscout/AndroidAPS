@@ -7,13 +7,13 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.Event
 import app.aaps.core.interfaces.utils.DateUtil
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import java.util.concurrent.atomic.AtomicBoolean
-import dev.zacsweers.metro.Inject
 import kotlin.reflect.KClass
 
 /**
@@ -22,7 +22,8 @@ import kotlin.reflect.KClass
  * @property listen Register class for listening
  * @property waitFor Wait until event doesn't appear on bus
  */
-class RxHelper @Inject constructor(
+@Inject
+class RxHelper(
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
     private val aapsLogger: AAPSLogger
@@ -110,5 +111,9 @@ class RxHelper @Inject constructor(
         // Cancels the running collectors but keeps the scope usable, the way CompositeDisposable.clear()
         // left its container usable. A plain scope.cancel() would make every later listen() do nothing.
         scope.coroutineContext.cancelChildren()
+        // And forgets them. listen() returns a class it already knows without subscribing again, so a
+        // listen() after clear() kept the cancelled collector and never saw an event (LoopTest retries).
+        hashMap.clear()
+        eventHashMap.clear()
     }
 }

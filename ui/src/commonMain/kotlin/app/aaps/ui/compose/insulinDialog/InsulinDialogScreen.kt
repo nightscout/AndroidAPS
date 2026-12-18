@@ -1,10 +1,8 @@
 package app.aaps.ui.compose.insulinDialog
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -29,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -42,21 +38,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.model.ICfg
-import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.DateTimeSection
 import app.aaps.core.ui.compose.InsulinSelector
+import app.aaps.core.ui.compose.LabeledSwitch
 import app.aaps.core.ui.compose.NumberInputRow
+import app.aaps.core.ui.compose.TimeOffsetRow
 import app.aaps.core.ui.compose.bottomBarSafeArea
 import app.aaps.core.ui.compose.clearFocusOnTap
 import app.aaps.core.ui.compose.consumeOverscroll
@@ -71,6 +69,8 @@ import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.EventDatePicker
 import app.aaps.ui.compose.EventTimePicker
 import app.aaps.ui.compose.components.DialogStatusBar
+import app.aaps.ui.compose.components.RecordOnlyBanner
+import app.aaps.ui.compose.components.SmbBeingDeliveredBanner
 import app.aaps.ui.compose.overview.chips.CobUiState
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.graphs.BgInfoUiState
@@ -93,7 +93,7 @@ fun InsulinDialogScreen(
 
     // Dialog states
     // The master's prepared confirmation (bolusId + its merged lines), set via the ShowConfirmation side effect.
-    var confirmation by remember { mutableStateOf<Pair<Long, List<ConfirmationLine>>?>(null) }
+    var confirmation by remember { mutableStateOf<InsulinDialogViewModel.SideEffect.ShowConfirmation?>(null) }
     var showNoAction by rememberSaveable { mutableStateOf(false) }
 
     // Observe side effects
@@ -109,7 +109,9 @@ fun InsulinDialogScreen(
                 }
 
                 is InsulinDialogViewModel.SideEffect.ShowConfirmation -> {
-                    confirmation = effect.bolusId to effect.lines
+                    // A newer prepare replaces one still shown (a second tap): drop the old one on the master.
+                    confirmation?.let { viewModel.discard(it.bolusId) }
+                    confirmation = effect
                 }
             }
         }
@@ -119,16 +121,20 @@ fun InsulinDialogScreen(
     var showButtonSettings by rememberSaveable { mutableStateOf(false) }
 
     // Confirmation dialog — renders the MASTER's prepared lines (set via the ShowConfirmation side effect after prepare()).
-    confirmation?.let { (bolusId, lines) ->
+    confirmation?.let { shown ->
         ElementConfirmationDialog(
             elementType = ElementType.INSULIN,
-            lines = lines,
+            lines = shown.lines,
             onConfirm = {
-                viewModel.commit(bolusId)
+                viewModel.commit(shown.bolusId)
                 confirmation = null
                 onNavigateBack()
             },
-            onDismiss = { confirmation = null }
+            onDismiss = {
+                viewModel.discard(shown.bolusId)
+                confirmation = null
+            },
+            closeAt = shown.closeAt
         )
     }
 
@@ -178,7 +184,7 @@ fun InsulinDialogScreen(
         cob = cob,
         dateString = viewModel.dateUtil.dateString(uiState.eventTime),
         timeString = viewModel.dateUtil.timeString(uiState.eventTime),
-        bolusFormat = viewModel.decimalFormatter.pumpSupportedBolusFormat(uiState.bolusStep),
+        bolusFormat = viewModel.decimalFormatter.pumpSupportedBolusFormat(uiState.displayStep),
         formatAmount = { viewModel.decimalFormatter.toPumpSupportedBolus(it, uiState.bolusStep) },
         onEatingSoonChange = viewModel::updateEatingSoonTt,
         onRecordOnlyChange = viewModel::updateRecordOnly,
@@ -227,30 +233,43 @@ internal fun InsulinDialogContent(
 
     Scaffold(
         topBar = {
-            AapsTopAppBar(
-                title = { Text((stringResourceOrNull(ElementType.INSULIN.label()) ?: "")) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(CoreUiStrings.close)
-                        )
-                    }
-                },
-                actions = {
-                    if (onSettingsClick != null) {
-                        IconButton(onClick = onSettingsClick) {
+            Column {
+                AapsTopAppBar(
+                    title = { Text((stringResourceOrNull(ElementType.INSULIN.label()) ?: "")) },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
                             Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = stringResource(CoreUiStrings.settings),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(CoreUiStrings.close)
                             )
                         }
+                    },
+                    actions = {
+                        if (onSettingsClick != null) {
+                            IconButton(onClick = onSettingsClick) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = stringResource(CoreUiStrings.settings),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
-                }
-            )
+                )
+                // Same as the treatment dialog. Here it was only a red label, so a screen reader user
+                // was never told that this insulin will be recorded and NOT given by the pump.
+                if (uiState.forcedRecordOnly) RecordOnlyBanner()
+                if (uiState.waitsForSmb) SmbBeingDeliveredBanner()
+            }
         },
         bottomBar = {
+            // One text for both the visible label and the screen reader, so the two cannot drift apart.
+            // A Button merges its children, so a bare "Confirm" would hide the amount. Carry the amount in it.
+            val confirmLabel =
+                if (uiState.insulin > 0.0) stringResource(InterfacesStrings.format_insulin_units, uiState.insulin)
+                else stringResource(CoreUiStrings.ok)
+            val confirmDescription =
+                stringResource(CoreUiStrings.confirm)
             Button(
                 onClick = {
                     focusManager.clearFocus()
@@ -261,6 +280,7 @@ internal fun InsulinDialogContent(
                     .fillMaxWidth()
                     .bottomBarSafeArea()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .semantics { contentDescription = confirmDescription }
             ) {
                 Icon(
                     imageVector = Icons.Filled.Check,
@@ -268,20 +288,10 @@ internal fun InsulinDialogContent(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                if (uiState.insulin > 0.0) {
-                    Text(stringResource(InterfacesStrings.format_insulin_units, uiState.insulin))
-                } else {
-                    Text(stringResource(CoreUiStrings.ok))
-                }
+                Text(confirmLabel)
             }
         }
     ) { paddingValues ->
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -304,45 +314,19 @@ internal fun InsulinDialogContent(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Eating Soon TT
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onEatingSoonChange(!uiState.eatingSoonTtChecked) },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(UiStrings.start_eating_soon_tt),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(checked = uiState.eatingSoonTtChecked, onCheckedChange = { onEatingSoonChange(it) })
-                    }
-
-                    // Record Only
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = uiState.recordOnlyEnabled) {
-                                onRecordOnlyChange(!uiState.recordOnlyChecked)
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(InterfacesStrings.bolus_recorded_only),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (uiState.forcedRecordOnly) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = uiState.recordOnlyChecked,
-                            onCheckedChange = { onRecordOnlyChange(it) },
-                            enabled = uiState.recordOnlyEnabled
-                        )
-                    }
+                    if (uiState.canSetTempTarget) LabeledSwitch(
+                        label = stringResource(UiStrings.start_eating_soon_tt),
+                        checked = uiState.eatingSoonTtChecked,
+                        onCheckedChange = onEatingSoonChange
+                    )
+                    LabeledSwitch(
+                        label = stringResource(InterfacesStrings.bolus_recorded_only),
+                        checked = uiState.recordOnlyChecked,
+                        onCheckedChange = onRecordOnlyChange,
+                        enabled = uiState.recordOnlyEnabled,
+                        labelColor = if (uiState.forcedRecordOnly) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
@@ -394,28 +378,29 @@ internal fun InsulinDialogContent(
             }
 
             // --- Card 4: Time Selection (visible when recordOnly) ---
+            // Folded at "Now" like the carb time: most doses are recorded when they are given.
             if (uiState.timeLayoutVisible) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        NumberInputRow(
-                            labelRef = CoreUiStrings.time,
-                            value = uiState.timeOffsetMinutes.toDouble(),
-                            onValueChange = onTimeOffsetChange,
-                            valueRange = -12.0 * 60..12.0 * 60,
-                            step = 5.0,
-                            unitLabel = CoreUiStrings.units_min
-                        )
-                        DateTimeSection(
-                            dateString = dateString,
-                            timeString = timeString,
-                            eventTimeChanged = uiState.eventTimeChanged,
-                            onDateClick = onDateClick,
-                            onTimeClick = onTimeClick
-                        )
-                    }
+                    TimeOffsetRow(
+                        labelRef = CoreUiStrings.time,
+                        offsetMinutes = uiState.timeOffsetMinutes,
+                        onOffsetChange = { onTimeOffsetChange(it.toDouble()) },
+                        resolvedTimeText = if (uiState.timeOffsetMinutes != 0) timeString else null,
+                        offsetRange = -12 * 60..12 * 60,
+                        dateTimeContent = {
+                            DateTimeSection(
+                                dateString = dateString,
+                                timeString = timeString,
+                                eventTimeChanged = uiState.eventTimeChanged,
+                                onDateClick = onDateClick,
+                                onTimeClick = onTimeClick
+                            )
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                 }
             }
 
@@ -456,14 +441,16 @@ private fun InsulinQuickAddButtons(
 
     val focusManager = LocalFocusManager.current
 
-    Row(
+    // A FlowRow, so that with a big font a button that does not fit moves to the next line
+    // instead of being squeezed until its text breaks.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         increments.forEach { amount ->
             val formatted = formatAmount(amount)
-            val label = if (amount > 0) "+$formatted" else formatted
+            val label = if (amount > 0) stringResource(CoreUiStrings.value_with_plus_sign, formatted) else formatted
             FilledTonalButton(onClick = {
                 focusManager.clearFocus()
                 onAddInsulin(amount)

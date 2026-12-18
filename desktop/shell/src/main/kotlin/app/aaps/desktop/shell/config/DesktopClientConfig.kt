@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 
 /**
@@ -44,7 +45,7 @@ class DesktopClientConfig(
         else -> "info.nightscout.aapsclient"
     }
 
-    override val SUPPORTED_NS_VERSION: Int = 150000
+    override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
 
     // No loop and no pump drivers on desktop: this is a follower.
     override val APS: Boolean = false
@@ -85,18 +86,19 @@ class DesktopClientConfig(
      * window title both show it, and a follower claiming to be the master is exactly the kind of
      * confusion the flavour names exist to prevent.
      *
-     * A literal rather than a resource: desktop has no resource table, and the name is not
-     * translated on Android either.
+     * Plain text as well as [appName], because the window title is set before the graph, and with it
+     * any text resolver, exists.
      */
-    override val appName: TextRef = TextRef.Literal(
-        when {
-            AAPSCLIENT3 -> "AAPSClient3"
-            AAPSCLIENT2 -> "AAPSClient2"
-            AAPSCLIENT1 -> "AAPSClient"
-            PUMPCONTROL -> "Pumpcontrol"
-            else        -> "AAPS"
-        }
-    )
+    val appNameText: String = when {
+        AAPSCLIENT3 -> "AAPSClient3"
+        AAPSCLIENT2 -> "AAPSClient2"
+        AAPSCLIENT1 -> "AAPSClient"
+        PUMPCONTROL -> "Pumpcontrol"
+        else        -> "AAPS"
+    }
+
+    /** [appNameText]. A literal rather than a resource: desktop has no resource table, and the name is not translated on Android either. */
+    override val appName: TextRef = TextRef.Literal(appNameText)
 
     private val _initProgressFlow = MutableStateFlow(InitProgress(done = true))
     override val initProgressFlow: StateFlow<InitProgress> = _initProgressFlow.asStateFlow()
@@ -104,16 +106,27 @@ class DesktopClientConfig(
     private val _initSnackbarFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val initSnackbarFlow: SharedFlow<String> = _initSnackbarFlow.asSharedFlow()
 
+    // See IosClientConfig: these replace the whole value, and the reconfigure depth must survive it -
+    // it belongs to whoever opened the window, not to init progress. Clobbering it would reopen the
+    // app to readers while an import still believes the window is held.
     override fun updateInitProgress(step: String, current: Int, total: Int) {
-        _initProgressFlow.value = InitProgress(step = step, current = current, total = total)
+        _initProgressFlow.update { InitProgress(step = step, current = current, total = total, reconfiguringDepth = it.reconfiguringDepth) }
     }
 
     override fun initCompleted() {
-        _initProgressFlow.value = InitProgress(done = true)
+        _initProgressFlow.update { InitProgress(done = true, reconfiguringDepth = it.reconfiguringDepth) }
     }
 
     override fun initFailed(error: String) {
-        _initProgressFlow.value = InitProgress(done = true, error = error)
+        _initProgressFlow.update { InitProgress(done = true, error = error, reconfiguringDepth = it.reconfiguringDepth) }
+    }
+
+    override fun beginReconfiguring() {
+        _initProgressFlow.update { it.enteringReconfigure() }
+    }
+
+    override fun endReconfiguring() {
+        _initProgressFlow.update { it.leavingReconfigure() }
     }
 
     override fun showInitSnackbar(message: String) {
@@ -153,4 +166,11 @@ class DesktopClientConfig(
      */
     override fun isEnabled(option: ExternalOptions): Boolean =
         File(extraDir, option.filename).exists()
+
+    override fun useOnce(option: ExternalOptions): Boolean {
+        val file = File(extraDir, option.filename)
+        if (!file.exists()) return false
+        file.delete()
+        return true
+    }
 }

@@ -18,18 +18,26 @@ import dev.zacsweers.metro.SingleIn
  * This is NOT about user preference toggles (e.g., "show carbs button") — those are separate.
  */
 @SingleIn(AppScope::class)
-class ElementAvailability @Inject constructor(
+@Inject
+class ElementAvailability(
     private val xDripSource: XDripSource,
     private val dexcomBoyda: DexcomBoyda,
     private val activePlugin: ActivePlugin
 ) {
 
     fun isAvailable(elementType: ElementType): Boolean = when (elementType) {
-        ElementType.CALIBRATION -> xDripSource.isEnabled() || isCalibrationOverrideActive()
-        ElementType.CGM_XDRIP   -> xDripSource.isEnabled()
-        ElementType.CGM_DEX     -> dexcomBoyda.isEnabled()
+        ElementType.CALIBRATION    -> xDripSource.isEnabled() || isCalibrationOverrideActive()
+        ElementType.CGM_XDRIP      -> xDripSource.isEnabled()
+        ElementType.CGM_DEX        -> dexcomBoyda.isEnabled()
 
-        else                    -> true
+        // Patch pumps fill and change the battery in their own activation wizard, so they have no
+        // Refill / ReplaceBattery capability. Same rule as the Manage sheet, but without its
+        // isInitialized check: this is a capability, not a connection state, and QuickLaunch removes
+        // unavailable entries from the saved toolbar for good.
+        ElementType.FILL           -> activePlugin.activePump.pumpDescription.isRefillingCapable
+        ElementType.BATTERY_CHANGE -> activePlugin.activePump.let { it.pumpDescription.isBatteryReplaceable || it.isBatteryChangeLoggingEnabled() }
+
+        else                       -> true
     }
 
     /**

@@ -1,5 +1,6 @@
 package app.aaps.implementation.stats
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.stats.DexcomTIR
 import app.aaps.core.interfaces.stats.DexcomTirCalculator
@@ -34,7 +35,8 @@ import dev.zacsweers.metro.SingleIn
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class DexcomTirCalculatorImpl @Inject constructor(
+@Inject
+class DexcomTirCalculatorImpl(
     private val dateUtil: DateUtil,
     private val persistenceLayer: PersistenceLayer
 ) : DexcomTirCalculator {
@@ -57,8 +59,8 @@ class DexcomTirCalculatorImpl @Inject constructor(
      *         mean glucose, standard deviation, and estimated HbA1c
      */
     override suspend fun calculate(): DexcomTIR {
-        val startTime = MidnightTime.calcDaysBack(days)
-        val endTime = MidnightTime.calc(dateUtil.now())
+        val startTime = MidnightTime.daysBack(days, SystemTimeZone.current())
+        val endTime = MidnightTime.before(dateUtil.now(), SystemTimeZone.current())
 
         val bgReadings = persistenceLayer.getBgReadingsDataFromTimeToTime(startTime, endTime, true)
         val result = DexcomTirImpl()

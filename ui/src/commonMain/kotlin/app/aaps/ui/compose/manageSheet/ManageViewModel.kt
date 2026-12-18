@@ -8,12 +8,12 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
-import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
-import app.aaps.core.interfaces.clientcontrol.FailureReason
+import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
@@ -29,8 +29,6 @@ import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.failText
@@ -61,7 +59,8 @@ import kotlinx.coroutines.withContext
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 @Stable
-class ManageViewModel @Inject constructor(
+@Inject
+class ManageViewModel(
     private val rh: TextResolver,
     private val activePlugin: ActivePlugin,
     private val profileFunction: ProfileFunction,
@@ -71,12 +70,11 @@ class ManageViewModel @Inject constructor(
     private val persistenceLayer: PersistenceLayer,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
-    private val preferences: Preferences,
     private val batchExecutor: BatchExecutor,
     private val nsClient: NsClient,
     private val visibilityContext: VisibilityContext,
-    // Unqualified: @ApplicationScope is a javax qualifier and cannot appear in commonMain. The graph
-    // binds the same instance under both names.
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope
+    // (AppCoroutineBindings), so this is the same instance.
     private val appScope: CoroutineScope
 ) : ViewModel() {
 
@@ -190,11 +188,11 @@ class ManageViewModel @Inject constructor(
                     showHistoryBrowser = profile != null,
                     showBatteryChange = pumpDescription.isBatteryReplaceable || pump.isBatteryChangeLoggingEnabled(),
                     showFill = pumpDescription.isRefillingCapable && isInitialized,
-                    showAuthorizedClients = preferences.get(BooleanKey.NsClient3UseWs) && !config.AAPSCLIENT,
-                    showPairWithMaster = config.AAPSCLIENT && preferences.get(BooleanKey.NsClient3UseWs),
+                    showAuthorizedClients = !config.AAPSCLIENT,
+                    showPairWithMaster = config.AAPSCLIENT,
                     showMutatingActions = !config.AAPSCLIENT || nsClient.masterOrPairedClientFlow.value,
                     // General gate: PUMP declares its own visibility (!isClient → full + pumpcontrol, not aapsclient).
-                    showPump = ElementType.PUMP.visibility.isVisible(visibilityContext),
+                    showPump = ElementType.PUMP.isAvailable(visibilityContext),
                     cancelTempBasalText = cancelTempBasalText,
                     cancelExtendedBolusText = cancelExtendedBolusText,
                     isPatchPump = pumpDescription.isPatchPump,
@@ -220,13 +218,11 @@ class ManageViewModel @Inject constructor(
         appScope.launch {
             when (val prepared = batchExecutor.prepare(listOf(action), Sources.Actions, label)) {
                 is ActionProgress.Prepared -> _sideEffect.tryEmit(SideEffect.ShowConfirmation(elementType, prepared.id, prepared.lines, label))
-                // Offline block (and a master-local failure) surface here; a client round-trip failure already showed on the modal.
+                // Offline block (and a master-local failure) surface here; a client round-trip failure already showed on the
+                // modal, with the master's own text.
                 is ActionProgress.Rejected ->
-                    if (prepared.reason == FailureReason.NotReachable || prepared.reason == FailureReason.ControlDisabled) rxBus.send(EventShowDialog.Ok(title = label, message = rh.gs(prepared.reason.failText())))
-                    else prepared.detail?.let { detail ->
-                        if (config.AAPSCLIENT) rxBus.send(EventShowDialog.Ok(title = label, message = detail))
-                        else _sideEffect.tryEmit(SideEffect.ShowError(elementType, detail))
-                    }
+                    if (prepared.reason.isNotDeliveryError()) rxBus.send(EventShowDialog.Ok(title = label, message = rh.gs(prepared.reason.failText())))
+                    else if (!config.AAPSCLIENT) prepared.detail?.let { _sideEffect.tryEmit(SideEffect.ShowError(elementType, it)) }
 
                 else                       -> Unit // Unconfirmed → app-level modal
             }
@@ -237,13 +233,11 @@ class ManageViewModel @Inject constructor(
     fun commitCancel(bolusId: Long, elementType: ElementType, label: String) {
         appScope.launch {
             // NoPendingBolus (a double-tapped dialog already consumed it) stays silent — the cancel ran once.
+            // A client's modal has shown the master's own text already.
             val result = batchExecutor.commit(bolusId, Sources.Actions, label, pumpDirect = true)
             if (result is ActionProgress.Rejected)
-                if (result.reason == FailureReason.NotReachable || result.reason == FailureReason.ControlDisabled) rxBus.send(EventShowDialog.Ok(title = label, message = rh.gs(result.reason.failText())))
-                else result.detail?.let { detail ->
-                    if (config.AAPSCLIENT) rxBus.send(EventShowDialog.Ok(title = label, message = detail))
-                    else _sideEffect.tryEmit(SideEffect.ShowError(elementType, detail))
-                }
+                if (result.reason.isNotDeliveryError()) rxBus.send(EventShowDialog.Ok(title = label, message = rh.gs(result.reason.failText())))
+                else if (!config.AAPSCLIENT) result.detail?.let { _sideEffect.tryEmit(SideEffect.ShowError(elementType, it)) }
         }
     }
 

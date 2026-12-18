@@ -1,7 +1,5 @@
 package app.aaps.plugins.constraints.objectives.compose
 
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.plugins.constraints.ConstraintsStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.time.T
@@ -17,6 +15,8 @@ import app.aaps.core.interfaces.rx.events.EventSWUpdate
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.plugins.constraints.ConstraintsStrings
 import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
 import app.aaps.plugins.constraints.objectives.SntpClient
 import app.aaps.plugins.constraints.objectives.events.EventObjectivesUpdateGui
@@ -47,7 +47,8 @@ import kotlinx.coroutines.withContext
 // a view model belongs to one screen and must be built fresh each time.
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class ObjectivesViewModel @Inject constructor(
+@Inject
+class ObjectivesViewModel(
     private val objectivesPlugin: ObjectivesPlugin,
     private val rxBus: RxBus,
     private val rh: TextResolver,
@@ -114,7 +115,6 @@ class ObjectivesViewModel @Inject constructor(
     private suspend fun updateState() = withContext(Dispatchers.Default) {
         val objectives = objectivesPlugin.objectives.mapIndexed { index, objective ->
             val tasks = objective.tasks
-                .filter { !it.shouldBeIgnored() }
                 .mapIndexed { taskIndex, task ->
                     TaskUiItem(
                         index = taskIndex,
@@ -323,8 +323,8 @@ class ObjectivesViewModel @Inject constructor(
 
     private suspend fun openExamTask(objectiveIndex: Int, taskIndex: Int) {
         val objective = objectivesPlugin.objectives[objectiveIndex]
-        val visibleTasks = objective.tasks.filter { !it.shouldBeIgnored() }
-        val task = visibleTasks[taskIndex] as? ExamTask ?: return
+        val tasks = objective.tasks
+        val task = tasks[taskIndex] as? ExamTask ?: return
         val allCompleted = objective.isCompleted()
         _uiState.value = _uiState.value.copy(
             examSheet = ExamSheetState(
@@ -341,12 +341,12 @@ class ObjectivesViewModel @Inject constructor(
                     )
                 },
                 hints = task.hints.map { HintUiItem(rh.gs(it.hint)) },
-                totalTasks = visibleTasks.size,
+                totalTasks = tasks.size,
                 isAnswered = task.answered,
                 disabledUntil = if (!task.isEnabledAnswer()) rh.gs(ConstraintsStrings.answerdisabledto, dateUtil.timeString(task.disabledTo)) else null,
                 canAnswer = !task.answered && task.isEnabledAnswer(),
                 canGoBack = taskIndex > 0,
-                canGoNext = taskIndex < visibleTasks.size - 1,
+                canGoNext = taskIndex < tasks.size - 1,
                 allCompleted = allCompleted
             )
         )
@@ -364,8 +364,8 @@ class ObjectivesViewModel @Inject constructor(
     fun onExamVerify() {
         val examSheet = _uiState.value.examSheet ?: return
         val objective = objectivesPlugin.objectives[examSheet.objectiveIndex]
-        val visibleTasks = objective.tasks.filter { !it.shouldBeIgnored() }
-        val task = visibleTasks[examSheet.currentTaskIndex] as? ExamTask ?: return
+        val tasks = objective.tasks
+        val task = tasks[examSheet.currentTaskIndex] as? ExamTask ?: return
 
         val currentOptions = examSheet.options
         var allCorrect = true
@@ -391,8 +391,8 @@ class ObjectivesViewModel @Inject constructor(
     fun onExamReset() {
         val examSheet = _uiState.value.examSheet ?: return
         val objective = objectivesPlugin.objectives[examSheet.objectiveIndex]
-        val visibleTasks = objective.tasks.filter { !it.shouldBeIgnored() }
-        val task = visibleTasks[examSheet.currentTaskIndex] as? ExamTask ?: return
+        val tasks = objective.tasks
+        val task = tasks[examSheet.currentTaskIndex] as? ExamTask ?: return
         task.answered = false
         scope.launch {
             openExamTask(examSheet.objectiveIndex, examSheet.currentTaskIndex)
@@ -411,17 +411,17 @@ class ObjectivesViewModel @Inject constructor(
     fun onExamNextUnanswered() {
         val examSheet = _uiState.value.examSheet ?: return
         val objective = objectivesPlugin.objectives[examSheet.objectiveIndex]
-        val visibleTasks = objective.tasks.filter { !it.shouldBeIgnored() }
+        val tasks = objective.tasks
         scope.launch {
             // Search from current+1 to end, then wrap from 0
-            for (i in (examSheet.currentTaskIndex + 1) until visibleTasks.size) {
-                if (!visibleTasks[i].isCompleted()) {
+            for (i in (examSheet.currentTaskIndex + 1) until tasks.size) {
+                if (!tasks[i].isCompleted()) {
                     openExamTask(examSheet.objectiveIndex, i)
                     return@launch
                 }
             }
             for (i in 0..examSheet.currentTaskIndex) {
-                if (!visibleTasks[i].isCompleted()) {
+                if (!tasks[i].isCompleted()) {
                     openExamTask(examSheet.objectiveIndex, i)
                     return@launch
                 }
@@ -436,8 +436,8 @@ class ObjectivesViewModel @Inject constructor(
     /** Invoke UITask code (e.g. password check) */
     fun onInvokeUITask(objectiveIndex: Int, taskIndex: Int) {
         val objective = objectivesPlugin.objectives[objectiveIndex]
-        val visibleTasks = objective.tasks.filter { !it.shouldBeIgnored() }
-        val task = visibleTasks[taskIndex] as? UITask ?: return
+        val tasks = objective.tasks
+        val task = tasks[taskIndex] as? UITask ?: return
         task.code.invoke(task, { scope.launch { updateState() } }) { message ->
             _snackbarMessage.value = message
         }

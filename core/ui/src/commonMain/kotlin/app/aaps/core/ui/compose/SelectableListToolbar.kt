@@ -13,6 +13,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.ui.CoreUiStrings
 
 /**
@@ -33,7 +35,8 @@ import app.aaps.core.ui.CoreUiStrings
  * @param selectedCount Number of items selected (shown in selection mode)
  * @param onExitRemovingMode Called when user exits selection mode
  * @param onNavigateBack Called when user presses back button (normal mode)
- * @param onDelete Called when user presses delete button (selection mode)
+ * @param onDelete Called when user presses delete button (selection mode). The button is disabled on a client
+ *        that cannot reach the master, because every removal is done by the master.
  * @param rh Resource helper for string resources
  * @param title Title to display in normal mode
  * @param showInvalidated Optional: Current state of show/hide invalidated toggle (null to hide toggle)
@@ -66,17 +69,19 @@ fun SelectableListToolbar(
                 IconButton(onClick = onExitRemovingMode) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = rh.gs(CoreUiStrings.close)
+                        contentDescription = stringResource(CoreUiStrings.close)
                     )
                 }
             },
             actions = {
-                // Delete button
-                IconButton(onClick = onDelete) {
+                // Delete button. Removing goes through the master, so a client can delete only while it reaches it,
+                // and only with a caregiver's role (removing records is not in a meal assistant's role).
+                val deleteEnabled = masterEditingEnabled(ClientRole.Caregiver)
+                IconButton(onClick = onDelete, enabled = deleteEnabled) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = rh.gs(CoreUiStrings.delete),
-                        tint = MaterialTheme.colorScheme.error
+                        contentDescription = stringResource(CoreUiStrings.delete),
+                        tint = if (deleteEnabled) MaterialTheme.colorScheme.error else LocalContentColor.current
                     )
                 }
             }
@@ -89,7 +94,7 @@ fun SelectableListToolbar(
                 IconButton(onClick = onNavigateBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = rh.gs(CoreUiStrings.back)
+                        contentDescription = stringResource(CoreUiStrings.back)
                     )
                 }
             },
@@ -100,9 +105,9 @@ fun SelectableListToolbar(
                         Icon(
                             imageVector = if (showInvalidated) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                             contentDescription = if (showInvalidated)
-                                rh.gs(CoreUiStrings.hide_invalidated)
+                                stringResource(CoreUiStrings.hide_invalidated)
                             else
-                                rh.gs(CoreUiStrings.show_invalidated)
+                                stringResource(CoreUiStrings.show_invalidated)
                         )
                     }
                 }
@@ -112,14 +117,14 @@ fun SelectableListToolbar(
                     IconButton(onClick = onToggleLoop) {
                         Icon(
                             imageVector = if (showLoop) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = rh.gs(CoreUiStrings.show_hide_records)
+                            contentDescription = stringResource(CoreUiStrings.show_hide_records)
                         )
                     }
                 }
 
                 // Dropdown menu (if menu items provided)
                 if (menuItems.isNotEmpty()) {
-                    MenuDropdown(menuItems = menuItems, rh = rh)
+                    MenuDropdown(menuItems = menuItems)
                 }
 
                 // Settings button (if provided)
@@ -127,7 +132,7 @@ fun SelectableListToolbar(
                     IconButton(onClick = onSettings) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = rh.gs(CoreUiStrings.nav_plugin_preferences)
+                            contentDescription = stringResource(CoreUiStrings.nav_plugin_preferences)
                         )
                     }
                 }
@@ -141,8 +146,7 @@ fun SelectableListToolbar(
  */
 @Composable
 private fun MenuDropdown(
-    menuItems: List<MenuItemData>,
-    rh: TextResolver
+    menuItems: List<MenuItemData>
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -150,7 +154,7 @@ private fun MenuDropdown(
         IconButton(onClick = { showMenu = true }) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
-                contentDescription = rh.gs(CoreUiStrings.more_options)
+                contentDescription = stringResource(CoreUiStrings.more_options)
             )
         }
         DropdownMenu(

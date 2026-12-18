@@ -4,9 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.aaps.di.newIntegrationWaits
-import app.aaps.di.newRxHelper
-import app.aaps.di.testGraphs
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.RM
@@ -15,25 +12,17 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
-import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.profile.ProfileFunction
-import app.aaps.core.interfaces.profile.ProfileRepository
-import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.rx.events.EventAPSCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
-import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.di.newRxHelper
+import app.aaps.di.testGraphs
 import app.aaps.helpers.RxHelper
+import app.aaps.helpers.loadTestProfileStore
 import app.aaps.implementation.profile.ProfileFunctionImpl
 import app.aaps.plugins.aps.events.EventOpenAPSUpdateGui
 import app.aaps.plugins.aps.events.EventResetOpenAPSGui
 import app.aaps.plugins.aps.loop.events.EventLoopSetLastRunGui
-import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
-import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -50,10 +39,8 @@ class LoopTest : AapsInstrumentedTest() {
 
     private val loop get() = testGraphs.loop
     private val profileFunction get() = testGraphs.profileFunction
-    private val nsIncomingDataProcessor get() = testGraphs.nsIncomingDataProcessor
-    private val profileRepository get() = testGraphs.profileRepository
     private val dateUtil get() = testGraphs.dateUtil
-    private val rxHelper by lazy { newRxHelper() }
+    private lateinit var rxHelper: RxHelper
     private val l get() = testGraphs.l
     private val config get() = testGraphs.config
     private val objectivesPlugin get() = testGraphs.objectivesPlugin
@@ -68,11 +55,18 @@ class LoopTest : AapsInstrumentedTest() {
 
     @Before
     fun inject() {
+        // Per attempt: a retry runs on a new graph, see newRxHelper
+        rxHelper = newRxHelper()
         // Cancel background workers from previous tests, clear all caches and DB
         androidx.work.WorkManager.getInstance(context).cancelAllWork()
         iobCobCalculator.clearCache()
         runBlocking { persistenceLayer.clearDatabases() }
         (profileFunction as ProfileFunctionImpl).cache.clear()
+        // Step 1 needs the first objective not started. tearDown sets that too, but preferences are saved in
+        // the background: a process that ends right after the test, or crashes in it, kept it started, and
+        // the loop then ran open instead of disabled.
+        objectivesPlugin.objectives.forEach { it.startedOn = 0 }
+        loop.lastRun = null
     }
 
     @After
@@ -132,14 +126,14 @@ class LoopTest : AapsInstrumentedTest() {
         // saying so; kotlinx refuses trailing content, so the first one is now picked explicitly.
         // Same document as before - only the choice is written down now.
         val firstProfile = Json.parseToJsonElement("[$profileData]").jsonArray.first().jsonObject
-        nsIncomingDataProcessor.processProfile(firstProfile, true)
-        assertThat(profileRepository.profile.value).isNotNull()
+        val store = loadTestProfileStore(firstProfile)
+        val profileName = store.getDefaultProfileName() ?: error("No profile")
 
         // Create a profile switch
         assertThat(profileFunction.getProfile()).isNull()
         val result = profileFunction.createProfileSwitch(
-            profileStore = profileRepository.profile.value ?: error("No profile"),
-            profileName = profileRepository.profile.value?.getDefaultProfileName() ?: error("No profile"),
+            profileStore = store,
+            profileName = profileName,
             durationInMinutes = 0,
             percentage = 100,
             timeShiftInHours = 0,
@@ -148,7 +142,7 @@ class LoopTest : AapsInstrumentedTest() {
             source = Sources.ProfileSwitchDialog,
             note = "Test profile switch",
             listValues = listOf(
-                ValueWithUnit.SimpleString(profileRepository.profile.value?.getDefaultProfileName() ?: ""),
+                ValueWithUnit.SimpleString(profileName),
                 ValueWithUnit.Percent(100)
             ),
             iCfg = ICfg("Test", insulinEndTime = 5 * 3600 * 1000L, insulinPeakTime = 75 * 60 * 1000L)
@@ -188,7 +182,8 @@ class LoopTest : AapsInstrumentedTest() {
         // The IOB/COB autosens phase may exit early ("No bucketed data") so EventAutosensCalculationFinished
         // is not guaranteed. Wait for EventAPSCalculationFinished which fires when loop runs.
         assertThat(rxHelper.waitFor(EventAPSCalculationFinished::class, maxSeconds = 60, comment = "step6").first).isTrue()
-        Thread.sleep(5000)
-        assertThat(loop.lastRun).isNotNull()
+        // The loop runs after the calculation, in its own time: under CI load a fixed 5 s were not always enough
+        // (CircleCI 42446).
+        assertThat(rxHelper.waitUntil("step7: loop ran", maxSeconds = 60) { loop.lastRun != null }).isTrue()
     }
 }
