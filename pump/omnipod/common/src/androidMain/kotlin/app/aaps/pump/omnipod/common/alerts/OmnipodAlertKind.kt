@@ -7,7 +7,7 @@ import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.interfaces.alerts.levels
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
@@ -21,66 +21,65 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
  * One kind per title the user sees. Protected when its effect affects dosing ([DosingEffect.affectsDosing]): the user
  * cannot set it to Silent or Off. In the settings it is in the pump's group of its effect ([AlertGroup.of]).
  *
- * [id] is written out, not taken from the title: the title is an Android resource id, and that number changes with
- * each build. Never change an id: the user's choice for the kind is stored under it.
+ * [id] is written out, not taken from the title. Never change an id: the user's choice for the kind is stored under it.
  */
 enum class OmnipodAlertKind(
     /** The alert's key inside [SOURCE], and the end of [id]. */
     val key: String,
-    private val titleRes: Int,
+    private val titleText: TextRef,
     /** What its alerts do to dosing. Each title has one. */
     val effect: DosingEffect
 ) : AlertKind {
 
     // Pod faults ([AlarmType], grouped by PdmFaultCategory). The pod has stopped for good.
-    OCCLUSION("occlusion", R.string.omnipod_common_alert_kind_occlusion, DosingEffect.NOW),
-    EMPTY_RESERVOIR("empty_reservoir", R.string.omnipod_common_alert_kind_empty_reservoir, DosingEffect.NOW),
-    POD_EXPIRED("pod_expired", R.string.omnipod_common_alert_kind_pod_expired, DosingEffect.NOW),
+    OCCLUSION("occlusion", OmnipodCommonStrings.omnipod_common_alert_kind_occlusion, DosingEffect.NOW),
+    EMPTY_RESERVOIR("empty_reservoir", OmnipodCommonStrings.omnipod_common_alert_kind_empty_reservoir, DosingEffect.NOW),
+    POD_EXPIRED("pod_expired", OmnipodCommonStrings.omnipod_common_alert_kind_pod_expired, DosingEffect.NOW),
 
     /**
      * `ALARM_ALERT0` to `ALARM_ALERT7`: an alert slot that was not answered stopped the pod. Not expected, because
      * AAPS does not program the slot that does this (`AUTO_OFF`). Kept so that every fault has a kind and rings.
      */
-    POD_SHUT_OFF("pod_shut_off", R.string.omnipod_common_alert_kind_pod_shut_off, DosingEffect.NOW),
+    POD_SHUT_OFF("pod_shut_off", OmnipodCommonStrings.omnipod_common_alert_kind_pod_shut_off, DosingEffect.NOW),
 
     /** Every other fault code. The code is in the text. */
-    POD_ERROR("pod_error", R.string.omnipod_common_alert_kind_pod_error, DosingEffect.NOW),
+    POD_ERROR("pod_error", OmnipodCommonStrings.omnipod_common_alert_kind_pod_error, DosingEffect.NOW),
 
     // The pod's alert slots ([AlertType]). The insulin still flows.
-    LOW_RESERVOIR("low_reservoir", R.string.omnipod_common_alert_low_reservoir, DosingEffect.SOON),
+    LOW_RESERVOIR("low_reservoir", OmnipodCommonStrings.omnipod_common_alert_low_reservoir, DosingEffect.SOON),
 
     /** The `EXPIRATION` slot: plan a pod change. Not during the activation, where the slot is the timer to finish it. */
-    POD_EXPIRES("pod_expires", R.string.omnipod_common_alert_expiration_advisory, DosingEffect.SOON),
+    POD_EXPIRES("pod_expires", OmnipodCommonStrings.omnipod_common_alert_expiration_advisory, DosingEffect.SOON),
 
     /** The `EXPIRATION_IMMINENT` slot: the insulin stops soon. A kind of its own, so it is not silenced with the first. */
-    POD_SHUTS_OFF_SOON("pod_shuts_off_soon", R.string.omnipod_common_alert_kind_pod_shuts_off_soon, DosingEffect.SOON),
+    POD_SHUTS_OFF_SOON("pod_shuts_off_soon", OmnipodCommonStrings.omnipod_common_alert_kind_pod_shuts_off_soon, DosingEffect.SOON),
 
     /** The `USER_SET_EXPIRATION` slot: the reminder the user set. */
-    EXPIRY_REMINDER("expiry_reminder", R.string.omnipod_common_alert_kind_expiry_reminder, DosingEffect.ACTION),
+    EXPIRY_REMINDER("expiry_reminder", OmnipodCommonStrings.omnipod_common_alert_kind_expiry_reminder, DosingEffect.ACTION),
 
     /** The `AUTO_OFF` slot. Not expected, because AAPS does not program it. Kept so that every slot has a kind. */
-    AUTO_OFF_SOON("auto_off_soon", R.string.omnipod_common_alert_shutdown_imminent, DosingEffect.SOON),
+    AUTO_OFF_SOON("auto_off_soon", OmnipodCommonStrings.omnipod_common_alert_shutdown_imminent, DosingEffect.SOON),
 
     /** The pod is suspended and nobody means it to be, or it reports one of the two suspend slots. */
-    DELIVERY_SUSPENDED("delivery_suspended", R.string.omnipod_common_alert_delivery_suspended, DosingEffect.NOW),
+    DELIVERY_SUSPENDED("delivery_suspended", OmnipodCommonStrings.omnipod_common_alert_delivery_suspended, DosingEffect.NOW),
 
     /** The `MULTI_COMMAND` slot and a slot AAPS does not know. Not known to do no harm, so NOW until seen on a pod. */
-    UNKNOWN_POD_ALERT("unknown_pod_alert", R.string.omnipod_common_alert_unknown_alert, DosingEffect.NOW),
+    UNKNOWN_POD_ALERT("unknown_pod_alert", OmnipodCommonStrings.omnipod_common_alert_unknown_alert, DosingEffect.NOW),
 
     // Raised by the driver, not reported by the pod.
     /** A dose command whose result is not known yet. Resolved when a status read settles it. */
-    DELIVERY_NOT_CONFIRMED("delivery_not_confirmed", R.string.omnipod_common_alert_kind_delivery_not_confirmed, DosingEffect.NOW),
+    DELIVERY_NOT_CONFIRMED("delivery_not_confirmed", OmnipodCommonStrings.omnipod_common_alert_kind_delivery_not_confirmed, DosingEffect.NOW),
 
     /** The pod time is wrong and AAPS could not set it: the basal runs at the wrong time of day. */
-    TIME_DIFFERENCE("time_difference", R.string.omnipod_common_alert_kind_time_difference, DosingEffect.NOW),
+    TIME_DIFFERENCE("time_difference", OmnipodCommonStrings.omnipod_common_alert_kind_time_difference, DosingEffect.NOW),
 
     /** Omnipod 5 only: this phone has no certificate of the pod, so AAPS cannot reach it and cannot dose. */
-    CERTIFICATE_MISSING("certificate_missing", R.string.omnipod_common_alert_kind_certificate_missing, DosingEffect.NOW);
+    CERTIFICATE_MISSING("certificate_missing", OmnipodCommonStrings.omnipod_common_alert_kind_certificate_missing, DosingEffect.NOW);
 
     override val id: String get() = "$SOURCE.$key"
     override val source: String get() = SOURCE
     override val origin: AlertOrigin get() = AlertOrigin.PUMP
-    override val title: TextRef get() = TextRef.AndroidRes(titleRes)
+    override val title: TextRef get() = titleText
     override val isProtected: Boolean get() = effect.affectsDosing
     override val group: AlertGroup get() = AlertGroup.of(origin, listOf(effect))
     override val levels: Set<AlertSeverity> get() = listOf(effect).levels()

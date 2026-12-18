@@ -1,10 +1,10 @@
 package app.aaps.pump.omnipod.common.ui.compose
 
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import kotlin.time.Duration.Companion.hours
 
 private const val PLACEHOLDER = "-"
@@ -30,7 +30,7 @@ private val WARNING_TIME = 4.hours.inWholeMilliseconds
  * @param formatTime formats [expiresAt] and [hardEndAt] for display. Each driver shows times on the pod in its own way.
  */
 fun podExpiryRows(
-    rh: ResourceHelper,
+    rh: TextResolver,
     dateUtil: DateUtil,
     now: Long,
     expiresAt: Long?,
@@ -41,17 +41,17 @@ fun podExpiryRows(
     val hardEndValue = when {
         hardEndAt == null                                     -> PLACEHOLDER
         hardEndLevel != StatusLevel.NORMAL && now < hardEndAt ->
-            rh.gs(R.string.omnipod_common_overview_pod_hard_end_value, formatTime(hardEndAt), dateUtil.timeRemainingString(hardEndAt - now, rh))
+            rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_value, formatTime(hardEndAt), dateUtil.timeRemainingString(hardEndAt - now, rh))
 
         else                                                  -> formatTime(hardEndAt)
     }
     return listOf(
         PumpInfoRow(
-            label = rh.gs(R.string.omnipod_common_overview_pod_expiry_date),
+            label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_expiry_date),
             value = expiresAt?.let(formatTime) ?: PLACEHOLDER,
             level = expiryLevel(now, expiresAt)
         ),
-        PumpInfoRow(label = rh.gs(R.string.omnipod_common_overview_pod_hard_end_date), value = hardEndValue, level = hardEndLevel)
+        PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_date), value = hardEndValue, level = hardEndLevel)
     )
 }
 

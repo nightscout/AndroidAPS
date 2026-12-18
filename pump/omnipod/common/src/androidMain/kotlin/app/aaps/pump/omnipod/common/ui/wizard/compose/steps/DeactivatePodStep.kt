@@ -14,18 +14,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.banner.ErrorBanner
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.omnipod.common.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActionState
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
-import app.aaps.core.ui.R as CoreUiR
 
 /**
  * DeactivatePod action step with discard-pod branching on failure.
@@ -37,7 +38,7 @@ import app.aaps.core.ui.R as CoreUiR
 @Composable
 fun DeactivatePodStep(
     viewModel: OmnipodWizardViewModel,
-    textResId: Int,
+    text: TextRef,
     onCancel: () -> Unit
 ) {
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
@@ -52,8 +53,8 @@ fun DeactivatePodStep(
 
     if (showDiscardDialog) {
         OkCancelDialog(
-            title = stringResource(R.string.omnipod_common_pod_deactivation_wizard_discard_pod),
-            message = stringResource(R.string.omnipod_common_pod_deactivation_wizard_discard_pod_confirmation),
+            title = stringResource(OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_discard_pod),
+            message = stringResource(OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_discard_pod_confirmation),
             onConfirm = {
                 showDiscardDialog = false
                 viewModel.discardPod()
@@ -65,7 +66,7 @@ fun DeactivatePodStep(
 
     DeactivatePodStepContent(
         actionState = actionState,
-        text = stringResource(textResId),
+        text = stringResource(text),
         onNext = { viewModel.moveToNext() },
         onDiscard = { showDiscardDialog = true },
         onCancel = onCancel
@@ -91,19 +92,19 @@ internal fun DeactivatePodStepContent(
             is ActionState.Executing -> null
 
             is ActionState.Success   -> WizardButton(
-                text = stringResource(CoreUiR.string.next),
+                text = stringResource(CoreUiStrings.next),
                 onClick = onNext
             )
 
             is ActionState.Error     -> WizardButton(
-                text = stringResource(R.string.omnipod_common_pod_deactivation_wizard_discard_pod),
+                text = stringResource(OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_discard_pod),
                 onClick = onDiscard
             )
         },
         secondaryButton = when (actionState) {
             is ActionState.Success -> null
             else                   -> WizardButton(
-                text = stringResource(CoreUiR.string.cancel),
+                text = stringResource(CoreUiStrings.cancel),
                 onClick = onCancel,
                 enabled = actionState !is ActionState.Executing
             )

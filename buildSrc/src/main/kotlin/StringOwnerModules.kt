@@ -85,7 +85,8 @@ object StringOwnerModules {
         StringOwnerModule("carelevo", "app.aaps.pump.carelevo", pumpDriver = true),
         StringOwnerModule("dana", "app.aaps.pump.dana", pumpDriver = true),
         StringOwnerModule("diaconn", "app.aaps.pump.diaconn", pumpDriver = true),
-        StringOwnerModule("equil", "app.aaps.pump.equil", pumpDriver = true)
+        StringOwnerModule("equil", "app.aaps.pump.equil", pumpDriver = true),
+        StringOwnerModule("omnipodCommon", "app.aaps.pump.omnipod.common", pumpDriver = true)
     )
 }
 

@@ -7,14 +7,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.insulin.SelectInsulin
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
-import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Insulin selection step — shown when more than one insulin is configured.
@@ -33,17 +33,17 @@ fun SelectInsulinStep(
 
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(CoreUiR.string.next),
+            text = stringResource(CoreUiStrings.next),
             onClick = { viewModel.moveToNext() },
             enabled = selectedInsulin != null
         ),
         secondaryButton = WizardButton(
-            text = stringResource(CoreUiR.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {
         Text(
-            text = stringResource(CoreUiR.string.select_insulin_description),
+            text = stringResource(CoreUiStrings.select_insulin_description),
             style = MaterialTheme.typography.bodyLarge
         )
 

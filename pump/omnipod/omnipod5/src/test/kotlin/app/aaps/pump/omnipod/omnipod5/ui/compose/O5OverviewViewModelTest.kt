@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
@@ -71,6 +72,8 @@ internal class O5OverviewViewModelTest {
 
         whenever(rh.gs(any<Int>())).thenReturn("label")
         whenever(rh.gs(any<Int>(), any(), any())).thenReturn("label")
+        whenever(rh.gs(any<TextRef>())).thenReturn("label")
+        whenever(rh.gs(any<TextRef>(), any(), any())).thenReturn("label")
         whenever(dateUtil.dateAndTimeString(any())).thenReturn("date")
         whenever(ch.insulinAmountString(any())).thenReturn("0 U")
     }
@@ -171,8 +174,8 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.podLifeInHours).thenReturn(16.toShort())
         whenever(podStateManager.minutesSinceActivation).thenReturn(0.toShort())
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_pod_expiry_date)).thenReturn("Pod expires")
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_pod_hard_end_date)).thenReturn("Pod hard end")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_expiry_date)).thenReturn("Pod expires")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_date)).thenReturn("Pod hard end")
         whenever(dateUtil.dateAndTimeString(any())).thenAnswer { invocation -> invocation.getArgument<Long>(0).toString() }
 
         val rows = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>()

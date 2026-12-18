@@ -7,26 +7,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.omnipod.common.R
-import app.aaps.core.ui.R as CoreUiR
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 
 /**
  * AttachPod info step with a confirmation dialog before proceeding to cannula insertion.
  * Matches the existing behavior in AttachPodFragment.
  *
- * @param titleResId Title string resource (also used as dialog title)
- * @param textResId Body text string resource
+ * @param title Title (also used as dialog title)
+ * @param text Body text
  * @param onNext Called when user confirms to proceed
  * @param onCancel Called when Cancel is pressed
  */
 @Composable
 fun AttachPodStep(
-    titleResId: Int,
-    textResId: Int,
+    title: TextRef,
+    text: TextRef,
     onNext: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -34,8 +35,8 @@ fun AttachPodStep(
 
     if (showConfirmDialog) {
         OkCancelDialog(
-            title = stringResource(titleResId),
-            message = stringResource(R.string.omnipod_common_pod_activation_wizard_attach_pod_confirm_insert_cannula_text),
+            title = stringResource(title),
+            message = stringResource(OmnipodCommonStrings.omnipod_common_pod_activation_wizard_attach_pod_confirm_insert_cannula_text),
             onConfirm = {
                 showConfirmDialog = false
                 onNext()
@@ -45,7 +46,7 @@ fun AttachPodStep(
     }
 
     AttachPodStepContent(
-        text = stringResource(textResId),
+        text = stringResource(text),
         onNext = { showConfirmDialog = true },
         onCancel = onCancel
     )
@@ -62,11 +63,11 @@ internal fun AttachPodStepContent(
 ) {
     WizardStepLayout(
         primaryButton = WizardButton(
-            text = stringResource(CoreUiR.string.next),
+            text = stringResource(CoreUiStrings.next),
             onClick = onNext
         ),
         secondaryButton = WizardButton(
-            text = stringResource(CoreUiR.string.cancel),
+            text = stringResource(CoreUiStrings.cancel),
             onClick = onCancel
         )
     ) {

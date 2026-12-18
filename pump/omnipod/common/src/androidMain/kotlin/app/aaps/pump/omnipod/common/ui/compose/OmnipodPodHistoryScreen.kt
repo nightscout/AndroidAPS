@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,12 +40,15 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.LocalDateUtil
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.history.data.BasalValuesRecord
@@ -55,7 +57,6 @@ import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.ResolvedResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
-import app.aaps.core.ui.R as CoreUiR
 
 @Composable
 fun OmnipodPodHistoryScreen(
@@ -71,12 +72,12 @@ fun OmnipodPodHistoryScreen(
             modifier = modifier,
             topBar = {
                 AapsTopAppBar(
-                    title = { Text(stringResource(R.string.omnipod_common_pod_management_button_pod_history)) },
+                    title = { Text(stringResource(OmnipodCommonStrings.omnipod_common_pod_management_button_pod_history)) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(CoreUiR.string.back)
+                                contentDescription = stringResource(CoreUiStrings.back)
                             )
                         }
                     }
@@ -182,11 +183,11 @@ private fun OmnipodHistoryCard(
     pumpType: PumpType
 ) {
     HistoryCardContent(
-        commandName = stringResource(record.commandType.resourceId),
+        commandName = stringResource(record.commandType.text),
         time = dateUtil.timeString(record.displayTimestamp()),
         isSuccess = record.isSuccess(),
         description = formatValue(record, rh, profileUtil, pumpType),
-        extra = record.totalAmountDelivered?.let { stringResource(R.string.omnipod_common_history_total_delivered, it) }
+        extra = record.totalAmountDelivered?.let { stringResource(OmnipodCommonStrings.omnipod_common_history_total_delivered, it) }
     )
 }
 
@@ -205,7 +206,7 @@ internal fun HistoryCardContent(
         ) {
             Icon(
                 imageVector = if (isSuccess) Icons.Filled.CheckCircle else Icons.Filled.Error,
-                contentDescription = stringResource(if (isSuccess) CoreUiR.string.success else CoreUiR.string.error),
+                contentDescription = stringResource(if (isSuccess) CoreUiStrings.success else CoreUiStrings.error),
                 modifier = Modifier
                     .size(20.dp)
                     .padding(top = AapsSpacing.extraSmall),
@@ -269,18 +270,18 @@ private fun formatValue(
     return when (record.commandType) {
         OmnipodCommandType.SET_TEMPORARY_BASAL -> {
             val tbr = record.record as? TempBasalRecord
-            tbr?.let { rh.gs(R.string.omnipod_common_history_tbr_value, it.rate, it.duration) } ?: ""
+            tbr?.let { rh.gs(OmnipodCommonStrings.omnipod_common_history_tbr_value, it.rate, it.duration) } ?: ""
         }
 
         OmnipodCommandType.SET_BOLUS           -> {
             val bolus = record.record as? BolusRecord
             bolus?.let {
-                val amount = rh.gs(R.string.omnipod_common_history_bolus_value, it.amount)
+                val amount = rh.gs(OmnipodCommonStrings.omnipod_common_history_bolus_value, it.amount)
                 when (it.bolusType) {
                     BolusType.DEFAULT          -> amount
-                    BolusType.SMB              -> rh.gs(R.string.omnipod_common_history_bolus_value_labeled, amount, rh.gs(R.string.omnipod_common_bolus_type_smb))
-                    BolusType.BASAL_CORRECTION -> rh.gs(R.string.omnipod_common_history_bolus_value_labeled, amount, rh.gs(R.string.omnipod_common_bolus_type_basal_correction))
-                    BolusType.PRIMING          -> rh.gs(R.string.omnipod_common_history_bolus_value_labeled, amount, rh.gs(R.string.omnipod_common_bolus_type_priming))
+                    BolusType.SMB              -> rh.gs(OmnipodCommonStrings.omnipod_common_history_bolus_value_labeled, amount, rh.gs(OmnipodCommonStrings.omnipod_common_bolus_type_smb))
+                    BolusType.BASAL_CORRECTION -> rh.gs(OmnipodCommonStrings.omnipod_common_history_bolus_value_labeled, amount, rh.gs(OmnipodCommonStrings.omnipod_common_bolus_type_basal_correction))
+                    BolusType.PRIMING          -> rh.gs(OmnipodCommonStrings.omnipod_common_history_bolus_value_labeled, amount, rh.gs(OmnipodCommonStrings.omnipod_common_bolus_type_priming))
                 }
             } ?: ""
         }
@@ -297,11 +298,11 @@ private fun formatValue(
     }
 }
 
-private fun translatedFailure(record: HistoryRecord): Int = when {
-    record.initialResult == InitialResult.FAILURE_SENDING                                         -> R.string.omnipod_common_failed_to_send
-    record.initialResult == InitialResult.NOT_SENT                                                -> R.string.omnipod_common_command_not_sent
-    record.initialResult == InitialResult.SENT && record.resolvedResult == ResolvedResult.FAILURE -> R.string.omnipod_common_command_not_received_by_the_pod
-    else                                                                                          -> R.string.omnipod_common_unknown
+private fun translatedFailure(record: HistoryRecord): TextRef = when {
+    record.initialResult == InitialResult.FAILURE_SENDING                                         -> OmnipodCommonStrings.omnipod_common_failed_to_send
+    record.initialResult == InitialResult.NOT_SENT                                                -> OmnipodCommonStrings.omnipod_common_command_not_sent
+    record.initialResult == InitialResult.SENT && record.resolvedResult == ResolvedResult.FAILURE -> OmnipodCommonStrings.omnipod_common_command_not_received_by_the_pod
+    else                                                                                          -> OmnipodCommonStrings.omnipod_common_unknown
 }
 
 private fun groupForCommandType(type: OmnipodCommandType): PumpHistoryEntryGroup = when (type) {

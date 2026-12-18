@@ -9,7 +9,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
@@ -128,7 +128,7 @@ class OmnipodAlerts(
      */
     @Synchronized
     fun timeDifference(active: Boolean) {
-        if (active) raise(OmnipodAlertKind.TIME_DIFFERENCE, TextRef.AndroidRes(R.string.omnipod_common_automatic_time_update_failed), action = null)
+        if (active) raise(OmnipodAlertKind.TIME_DIFFERENCE, OmnipodCommonStrings.omnipod_common_automatic_time_update_failed, action = null)
         else end(OmnipodAlertKind.TIME_DIFFERENCE)
     }
 
@@ -195,7 +195,7 @@ class OmnipodAlerts(
     private fun silenceAction(slots: Set<AlertType>, silence: suspend (Set<AlertType>) -> Boolean): AlertAction? =
         // UNKNOWN is 0xff on the wire, which names every slot: never send it
         (slots - AlertType.UNKNOWN).takeIf { it.isNotEmpty() }?.let { known ->
-            AlertAction(TextRef.AndroidRes(R.string.omnipod_common_alert_action_silence)) { silence(known) }
+            AlertAction(OmnipodCommonStrings.omnipod_common_alert_action_silence) { silence(known) }
         }
 
     private fun raise(kind: OmnipodAlertKind, text: TextRef?, action: AlertAction?, title: TextRef = kind.title) {

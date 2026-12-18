@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.common.ui.wizard.compose
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,9 +15,10 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.ProfileGateStepHost
 import app.aaps.core.ui.compose.pump.activateProfileFromGate
 import app.aaps.core.ui.compose.pump.switchToWizardInsulin
@@ -76,7 +76,7 @@ abstract class OmnipodWizardViewModel(
     protected val profileRepository: ProfileRepository,
     private val insulinManager: InsulinManager,
     private val persistenceLayer: PersistenceLayer,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val rxBus: RxBus
 ) : ViewModel(), SiteLocationStepHost, ProfileGateStepHost {
 
@@ -390,11 +390,11 @@ abstract class OmnipodWizardViewModel(
     /** Whether the pod can be deactivated (has progressed far enough in activation). */
     abstract fun isPodDeactivatable(): Boolean
 
-    /** Get the title string resource for a given step. */
-    @StringRes abstract fun getTitleForStep(step: OmnipodWizardStep): Int
+    /** The title of a step. */
+    abstract fun getTitleForStep(step: OmnipodWizardStep): TextRef
 
-    /** Get the body text string resource for a given step. */
-    @StringRes abstract fun getTextForStep(step: OmnipodWizardStep): Int
+    /** The body text of a step. */
+    abstract fun getTextForStep(step: OmnipodWizardStep): TextRef
 
     /**
      * Execute insulin profile switch if insulin was changed during activation. Called once the pod is

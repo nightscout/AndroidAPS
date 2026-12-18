@@ -1,4 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5.ui.wizard.compose
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActionState
@@ -145,7 +146,7 @@ internal class O5OmnipodWizardViewModelTest {
 
     @Test
     fun profileGateStep_hasNoBodyTextResource() {
-        assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(0)
+        assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(TextRef.Literal(""))
     }
 
     @Test

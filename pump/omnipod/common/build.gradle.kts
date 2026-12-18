@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.metro)
 }
 
+registerKeyStrings("omnipodCommon")
+
 // The code that Omnipod Dash and Omnipod 5 share, and that Eros uses in part. It moves from androidMain to commonMain
 // step by step.
 kotlin {

@@ -167,7 +167,7 @@ internal class DashOmnipodWizardViewModelTest {
     @Test
     fun profileGateStep_hasNoBodyTextResource() {
         // PROFILE_GATE uses its own composable and returns the literal 0 (deterministic, no R lookup).
-        assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(0)
+        assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(TextRef.Literal(""))
     }
 
     @Test

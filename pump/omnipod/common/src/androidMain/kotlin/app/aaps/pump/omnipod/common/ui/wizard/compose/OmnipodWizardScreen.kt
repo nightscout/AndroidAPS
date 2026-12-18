@@ -5,14 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.pump.ProfileGateWizardStep
 import app.aaps.core.ui.compose.pump.WizardScreen
-import app.aaps.pump.omnipod.common.R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.ui.wizard.compose.steps.ActionStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.steps.AttachPodStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.steps.DeactivatePodStep
@@ -58,19 +58,19 @@ fun OmnipodWizardScreen(
         currentStepIndex = currentStepIndex,
         canGoBack = canGoBack,
         onBack = onFinish,
-        cancelDialogTitle = stringResource(R.string.omnipod_common_wizard_exit_confirmation_title),
-        cancelDialogText = stringResource(R.string.omnipod_common_wizard_exit_confirmation_text),
+        cancelDialogTitle = stringResource(OmnipodCommonStrings.omnipod_common_wizard_exit_confirmation_title),
+        cancelDialogText = stringResource(OmnipodCommonStrings.omnipod_common_wizard_exit_confirmation_text),
         title = title,
         setToolbarConfig = setToolbarConfig
     ) { step, onCancel ->
-        val textResId = viewModel.getTextForStep(step)
+        val text = viewModel.getTextForStep(step)
 
         when (step) {
             OmnipodWizardStep.PROFILE_GATE           -> ProfileGateWizardStep(viewModel)
 
             // Activation info steps
             OmnipodWizardStep.START_POD_ACTIVATION   -> InfoStep(
-                textResId = textResId,
+                text = text,
                 isFinishStep = false,
                 onNext = { viewModel.moveToNext() },
                 onCancel = onCancel
@@ -84,15 +84,15 @@ fun OmnipodWizardScreen(
             // Activation action steps
             OmnipodWizardStep.INITIALIZE_POD         -> ActionStep(
                 viewModel = viewModel,
-                textResId = textResId,
+                text = text,
                 onCancel = onCancel,
                 showDeactivateOnFailure = true,
                 onDeactivatePod = onFinish
             )
 
             OmnipodWizardStep.ATTACH_POD             -> AttachPodStep(
-                titleResId = viewModel.getTitleForStep(step),
-                textResId = textResId,
+                title = viewModel.getTitleForStep(step),
+                text = text,
                 onNext = { viewModel.moveToNext() },
                 onCancel = onCancel
             )
@@ -103,14 +103,14 @@ fun OmnipodWizardScreen(
 
             OmnipodWizardStep.INSERT_CANNULA         -> ActionStep(
                 viewModel = viewModel,
-                textResId = textResId,
+                text = text,
                 onCancel = onCancel,
                 showDeactivateOnFailure = true,
                 onDeactivatePod = onFinish
             )
 
             OmnipodWizardStep.POD_ACTIVATED          -> InfoStep(
-                textResId = textResId,
+                text = text,
                 isFinishStep = true,
                 onNext = {
                     viewModel.executeInsulinProfileSwitch()
@@ -127,8 +127,8 @@ fun OmnipodWizardScreen(
                 var showConfirm by remember { mutableStateOf(false) }
                 if (showConfirm) {
                     OkCancelDialog(
-                        title = stringResource(R.string.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_title),
-                        message = stringResource(R.string.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_confirmation),
+                        title = stringResource(OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_title),
+                        message = stringResource(OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_confirmation),
                         onConfirm = {
                             showConfirm = false
                             viewModel.moveToNext()
@@ -137,7 +137,7 @@ fun OmnipodWizardScreen(
                     )
                 }
                 InfoStep(
-                    textResId = textResId,
+                    text = text,
                     isFinishStep = false,
                     onNext = { showConfirm = true },
                     onCancel = onCancel
@@ -147,19 +147,19 @@ fun OmnipodWizardScreen(
             // Deactivation action step
             OmnipodWizardStep.DEACTIVATE_POD         -> DeactivatePodStep(
                 viewModel = viewModel,
-                textResId = textResId,
+                text = text,
                 onCancel = onCancel
             )
 
             OmnipodWizardStep.POD_DEACTIVATED        -> InfoStep(
-                textResId = textResId,
+                text = text,
                 isFinishStep = true,
                 onNext = { viewModel.finish() },
                 onCancel = null
             )
 
             OmnipodWizardStep.POD_DISCARDED          -> InfoStep(
-                textResId = textResId,
+                text = text,
                 isFinishStep = true,
                 onNext = { viewModel.finish() },
                 onCancel = null

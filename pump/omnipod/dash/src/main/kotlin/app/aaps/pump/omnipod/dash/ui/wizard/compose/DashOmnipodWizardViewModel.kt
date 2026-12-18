@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.dash.ui.wizard.compose
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.ue.Sources
@@ -18,7 +17,10 @@ import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.siteRotation.BodyType
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
@@ -33,7 +35,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.rx3.rxSingle
-import app.aaps.pump.omnipod.common.R as CommonR
 
 @Stable
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
@@ -117,37 +118,35 @@ class DashOmnipodWizardViewModel(
 
     // region String resources per step
 
-    @StringRes
-    override fun getTitleForStep(step: OmnipodWizardStep): Int = when (step) {
-        OmnipodWizardStep.PROFILE_GATE           -> app.aaps.core.ui.R.string.pump_wizard_profile_gate_title
-        OmnipodWizardStep.START_POD_ACTIVATION   -> CommonR.string.omnipod_common_pod_activation_wizard_start_pod_activation_title
-        OmnipodWizardStep.SELECT_INSULIN         -> app.aaps.core.ui.R.string.select_insulin
-        OmnipodWizardStep.INITIALIZE_POD         -> CommonR.string.omnipod_common_pod_activation_wizard_initialize_pod_title
-        OmnipodWizardStep.SITE_LOCATION          -> app.aaps.core.ui.R.string.site_location
-        OmnipodWizardStep.ATTACH_POD             -> CommonR.string.omnipod_common_pod_activation_wizard_attach_pod_title
-        OmnipodWizardStep.INSERT_CANNULA         -> CommonR.string.omnipod_common_pod_activation_wizard_insert_cannula_title
-        OmnipodWizardStep.POD_ACTIVATED          -> CommonR.string.omnipod_common_pod_activation_wizard_pod_activated_title
-        OmnipodWizardStep.START_POD_DEACTIVATION -> CommonR.string.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_title
-        OmnipodWizardStep.DEACTIVATE_POD         -> CommonR.string.omnipod_common_pod_deactivation_wizard_deactivating_pod_title
-        OmnipodWizardStep.POD_DEACTIVATED        -> CommonR.string.omnipod_common_pod_deactivation_wizard_pod_deactivated_title
-        OmnipodWizardStep.POD_DISCARDED          -> CommonR.string.omnipod_common_pod_deactivation_wizard_pod_discarded_title
+    override fun getTitleForStep(step: OmnipodWizardStep): TextRef = when (step) {
+        OmnipodWizardStep.PROFILE_GATE           -> CoreUiStrings.pump_wizard_profile_gate_title
+        OmnipodWizardStep.START_POD_ACTIVATION   -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_start_pod_activation_title
+        OmnipodWizardStep.SELECT_INSULIN         -> CoreUiStrings.select_insulin
+        OmnipodWizardStep.INITIALIZE_POD         -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_initialize_pod_title
+        OmnipodWizardStep.SITE_LOCATION          -> CoreUiStrings.site_location
+        OmnipodWizardStep.ATTACH_POD             -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_attach_pod_title
+        OmnipodWizardStep.INSERT_CANNULA         -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_insert_cannula_title
+        OmnipodWizardStep.POD_ACTIVATED          -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_pod_activated_title
+        OmnipodWizardStep.START_POD_DEACTIVATION -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_title
+        OmnipodWizardStep.DEACTIVATE_POD         -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_deactivating_pod_title
+        OmnipodWizardStep.POD_DEACTIVATED        -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_pod_deactivated_title
+        OmnipodWizardStep.POD_DISCARDED          -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_pod_discarded_title
     }
 
-    @StringRes
-    override fun getTextForStep(step: OmnipodWizardStep): Int = when (step) {
-        // PROFILE_GATE has its own composable that doesn't consume textResId — returned value is unused.
-        OmnipodWizardStep.PROFILE_GATE           -> 0
-        OmnipodWizardStep.START_POD_ACTIVATION   -> R.string.omnipod_dash_pod_activation_wizard_start_pod_activation_text
-        OmnipodWizardStep.SELECT_INSULIN         -> app.aaps.core.ui.R.string.select_insulin_description
-        OmnipodWizardStep.INITIALIZE_POD         -> R.string.omnipod_dash_pod_activation_wizard_initialize_pod_text
-        OmnipodWizardStep.SITE_LOCATION          -> app.aaps.core.ui.R.string.select_site_location
-        OmnipodWizardStep.ATTACH_POD             -> CommonR.string.omnipod_common_pod_activation_wizard_attach_pod_text
-        OmnipodWizardStep.INSERT_CANNULA         -> CommonR.string.omnipod_common_pod_activation_wizard_insert_cannula_text
-        OmnipodWizardStep.POD_ACTIVATED          -> CommonR.string.omnipod_common_pod_activation_wizard_pod_activated_text
-        OmnipodWizardStep.START_POD_DEACTIVATION -> CommonR.string.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_text
-        OmnipodWizardStep.DEACTIVATE_POD         -> CommonR.string.omnipod_common_pod_deactivation_wizard_deactivating_pod_text
-        OmnipodWizardStep.POD_DEACTIVATED        -> CommonR.string.omnipod_common_pod_deactivation_wizard_pod_deactivated_text
-        OmnipodWizardStep.POD_DISCARDED          -> CommonR.string.omnipod_common_pod_deactivation_wizard_pod_discarded_text
+    override fun getTextForStep(step: OmnipodWizardStep): TextRef = when (step) {
+        // PROFILE_GATE has its own composable that doesn't show it — returned value is unused.
+        OmnipodWizardStep.PROFILE_GATE           -> TextRef.Literal("")
+        OmnipodWizardStep.START_POD_ACTIVATION   -> TextRef.AndroidRes(R.string.omnipod_dash_pod_activation_wizard_start_pod_activation_text)
+        OmnipodWizardStep.SELECT_INSULIN         -> CoreUiStrings.select_insulin_description
+        OmnipodWizardStep.INITIALIZE_POD         -> TextRef.AndroidRes(R.string.omnipod_dash_pod_activation_wizard_initialize_pod_text)
+        OmnipodWizardStep.SITE_LOCATION          -> CoreUiStrings.select_site_location
+        OmnipodWizardStep.ATTACH_POD             -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_attach_pod_text
+        OmnipodWizardStep.INSERT_CANNULA         -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_insert_cannula_text
+        OmnipodWizardStep.POD_ACTIVATED          -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_pod_activated_text
+        OmnipodWizardStep.START_POD_DEACTIVATION -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_start_pod_deactivation_text
+        OmnipodWizardStep.DEACTIVATE_POD         -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_deactivating_pod_text
+        OmnipodWizardStep.POD_DEACTIVATED        -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_pod_deactivated_text
+        OmnipodWizardStep.POD_DISCARDED          -> OmnipodCommonStrings.omnipod_common_pod_deactivation_wizard_pod_discarded_text
     }
 
     // endregion

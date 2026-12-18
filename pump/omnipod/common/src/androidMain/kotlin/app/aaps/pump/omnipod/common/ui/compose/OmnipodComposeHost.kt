@@ -13,12 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.dialogs.OkDialog
@@ -26,6 +26,8 @@ import app.aaps.core.ui.compose.pump.BlePreCheckHost
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodOverviewEvent
@@ -33,7 +35,6 @@ import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardScreen
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import app.aaps.core.ui.R as CoreUiR
 
 /** Shared overview and wizard host for BLE pods only. */
 @Composable
@@ -69,13 +70,13 @@ fun OmnipodComposeHost(
 
     val overviewNavIcon: @Composable () -> Unit = {
         IconButton(onClick = onNavigateBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiR.string.back))
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
         }
     }
     val settingsAction: @Composable RowScope.() -> Unit = {
         onSettings?.let { action ->
             IconButton(onClick = action) {
-                Icon(Icons.Filled.Settings, contentDescription = stringResource(CoreUiR.string.settings))
+                Icon(Icons.Filled.Settings, contentDescription = stringResource(CoreUiStrings.settings))
             }
         }
     }

@@ -1,10 +1,10 @@
 package app.aaps.pump.omnipod.common.ui.compose
 
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -25,14 +25,14 @@ class PodExpiryRowsTest {
     private val expiresAt = 72 * hour
     private val hardEndAt = 80 * hour
 
-    private val rh: ResourceHelper = mock()
+    private val rh: TextResolver = mock()
     private val dateUtil: DateUtil = mock()
 
     @BeforeEach
     fun setUp() {
-        whenever(rh.gs(R.string.omnipod_common_overview_pod_expiry_date)).thenReturn("Pod Expires")
-        whenever(rh.gs(R.string.omnipod_common_overview_pod_hard_end_date)).thenReturn("Pod Hard End")
-        whenever(rh.gs(eq(R.string.omnipod_common_overview_pod_hard_end_value), anyVararg<Any>()))
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_expiry_date)).thenReturn("Pod Expires")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_date)).thenReturn("Pod Hard End")
+        whenever(rh.gs(eq(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_value), anyVararg<Any>()))
             .thenAnswer { "${it.getArgument<Any>(1)} (${it.getArgument<Any>(2)})" }
         whenever(dateUtil.timeRemainingString(any(), any())).thenAnswer { "${it.getArgument<Long>(0) / minute}m remaining" }
     }
