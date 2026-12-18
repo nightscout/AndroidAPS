@@ -1,4 +1,4 @@
-package app.aaps.pump.equil.manager
+package app.aaps.core.data.time
 
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.datetime.TimeZone
@@ -7,11 +7,11 @@ import java.util.Calendar
 import kotlin.random.Random
 
 /**
- * [EquilTime.pumpMillis] against the code it replaced: `java.util.Calendar`, set field by field from the pump bytes, as
- * `EquilManager.decodeHistory` and `CmdHistoryGet` did. Android's calendar handles a summer time change as this one
- * does (see `adjustDstOffsetForInvalidWallClock` in the SDK source).
+ * [CalendarTime.millis] against the code it replaced: `java.util.Calendar`, set field by field from the pump bytes, as
+ * the Equil history, the Diaconn log and the Omnipod 5 activation time did. Android's calendar handles a summer time
+ * change as this one does (see `adjustDstOffsetForInvalidWallClock` in the SDK source).
  */
-class EquilTimeParityTest {
+class CalendarTimeParityTest {
 
     private fun calendarMillis(zone: String, year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Long {
         val calendar = Calendar.getInstance(java.util.TimeZone.getTimeZone(zone))
@@ -27,7 +27,7 @@ class EquilTimeParityTest {
 
     private fun check(zone: String, year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) {
         val expected = calendarMillis(zone, year, month, day, hour, minute, second)
-        val actual = EquilTime.pumpMillis(year, month, day, hour, minute, second, TimeZone.of(zone))
+        val actual = CalendarTime.millis(year, month, day, hour, minute, second, TimeZone.of(zone))
         assertWithMessage("$zone $year-$month-$day $hour:$minute:$second").that(actual).isEqualTo(expected)
     }
 
@@ -77,10 +77,10 @@ class EquilTimeParityTest {
     fun `a skipped time is standard time and a twice-run time is the second`() {
         val zone = TimeZone.of("Europe/Prague")
         // 29 March, 02:30 is skipped: as 02:30 standard time, 01:30 UTC
-        assertWithMessage("skipped").that(EquilTime.pumpMillis(2026, 3, 29, 2, 30, 0, zone))
+        assertWithMessage("skipped").that(CalendarTime.millis(2026, 3, 29, 2, 30, 0, zone))
             .isEqualTo(calendarMillis("UTC", 2026, 3, 29, 1, 30, 0))
         // 25 October, 02:30 runs twice: the second one, 01:30 UTC
-        assertWithMessage("twice").that(EquilTime.pumpMillis(2026, 10, 25, 2, 30, 0, zone))
+        assertWithMessage("twice").that(CalendarTime.millis(2026, 10, 25, 2, 30, 0, zone))
             .isEqualTo(calendarMillis("UTC", 2026, 10, 25, 1, 30, 0))
     }
 
