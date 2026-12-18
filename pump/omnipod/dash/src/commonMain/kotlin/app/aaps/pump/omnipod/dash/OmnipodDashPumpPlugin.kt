@@ -52,7 +52,6 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
-import app.aaps.core.utils.DateTimeUtil
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
@@ -133,6 +132,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
 @SingleIn(AppScope::class)
@@ -292,7 +292,7 @@ class OmnipodDashPumpPlugin(
                         level = NotificationLevel.NORMAL)
                 }
             }
-            nextPodWarningCheck = DateTimeUtil.getTimeInFutureFromMinutes(15)
+            nextPodWarningCheck = currentTimeMillis() + 15.minutes.inWholeMilliseconds
         }
     }
 

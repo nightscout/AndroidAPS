@@ -4,7 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.profile.ProfileUtil
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import dev.zacsweers.metro.Inject
@@ -20,7 +20,7 @@ import kotlin.time.Clock
 @Inject
 class DashPodHistoryViewModel(
     private val dashHistory: DashHistory,
-    val rh: ResourceHelper,
+    val rh: TextResolver,
     val profileUtil: ProfileUtil
 ) : ViewModel() {
 

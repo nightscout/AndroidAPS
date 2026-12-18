@@ -38,6 +38,7 @@ kotlin {
                 implementation(project(":core:utils"))
                 implementation(project(":core:ui"))
                 implementation(project(":pump:omnipod:common"))
+                implementation(project(":pump:omnipod:emulator"))
                 // The pod history. The entity, the DAO and the database class are common; each platform opens its own
                 // file (Android: OmnipodDashHistoryBindings, iOS: DashHistoryIosBindings).
                 api(libs.androidx.room.runtime)
@@ -49,7 +50,6 @@ kotlin {
             dependencies {
                 // The in-tree pod emulator, picked by the `emulate_omnipod_dash` option (OmnipodDashBindings). An
                 // Android library: the code that uses it stays in androidMain until that module is multiplatform.
-                implementation(project(":pump:omnipod:emulator"))
                 implementation(libs.jetbrains.compose.ui.tooling)
             }
         }
