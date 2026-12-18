@@ -1,0 +1,256 @@
+<resources>
+    <string name="dexcom_g7_native">Dexcom G7 / ONE+</string>
+    <string name="description_source_dexcom_g7_native">Direct Bluetooth connection to a Dexcom G7 or ONE+ sensor.</string>
+    <string name="dexcom_g7_alert_sensor_failed">Sensor failed</string>
+    <string name="dexcom_g7_alert_failed_error_text">The CGM sensor reports an error. Glucose readings may stop. Check the sensor and replace it if needed.</string>
+    <string name="dexcom_g7_alert_failed_early_text">The CGM sensor stopped before the end of its life. Replace the sensor.</string>
+    <string name="dexcom_g7_alert_failed_other_text">The CGM sensor cannot be used. Open the BG source screen to see why.</string>
+    <string name="dexcom_g7_alert_sensor_ended">Sensor ended</string>
+    <string name="dexcom_g7_alert_ended_text" comment="%1$s = date and time when the usable time of the sensor ended, e.g. 29.10.2026 14:05">The CGM sensor has ended. Replace the sensor. End of its usable time: %1$s.</string>
+    <string name="dexcom_g7_alert_ending_soon">Sensor ending soon</string>
+    <string name="dexcom_g7_alert_ending_soon_text" comment="%1$s = date and time when the usable time of the sensor ends, e.g. 29.10.2026 14:05">The usable time of the CGM sensor ends at %1$s. Prepare a new sensor.</string>
+    <string name="dexcom_g7_alert_sensor_issue">Sensor issue</string>
+    <string name="dexcom_g7_alert_issue_text" comment="%1$s = time since when the sensor sends no usable value, e.g. 14:05">The CGM sensor sends no usable glucose value since %1$s. This often passes by itself. Check your glucose with a meter if you need to.</string>
+    <string name="dexcom_g7_alert_switch_not_complete" comment="Title of an alarm: the pre-soak sensor is the sensor in use now, but a step after the switch failed">Sensor switch not complete</string>
+    <string name="dexcom_g7_alert_watch_only">Phone lost the sensor</string>
+    <string name="dexcom_g7_alert_watch_only_text" comment="%1$s = time of day the phone lost the sensor. Example: Since 16:05 the loop uses the readings of the watch.">Since %1$s the loop uses the readings of the watch. Keep the watch on you and near the phone.</string>
+    <string name="dexcom_g7_alert_pre_soak_ready">Pre-soak sensor ready</string>
+    <string name="dexcom_g7_alert_pre_soak_ready_text" comment="%1$s = time when the pre-soak sensor became ready, e.g. 14:05">The pre-soak CGM sensor has been ready since %1$s. You can switch to it now.</string>
+    <string name="dexcom_g7_alert_switched" comment="Title of a message: the pre-soak sensor became the sensor in use by itself">Switched to the pre-soak sensor</string>
+    <string name="dexcom_g7_alert_warmup_done">Warm-up done</string>
+    <string name="dexcom_g7_alert_warmup_done_text" comment="%1$s = time of the first usable reading, e.g. 14:05">Warm-up finished. The CGM sensor is active, first usable reading at %1$s.</string>
+    <string name="dexcom_g7_plugin_summary">Pre-soak sensor and watch</string>
+    <string name="dexcom_g7_tab_status" comment="Tab at the top of the G7 / ONE+ plugin: the sensor status">Status</string>
+    <string name="dexcom_g7_tab_readings" comment="Tab at the top of the G7 / ONE+ plugin: the list of received glucose values">Readings</string>
+    <string name="dexcom_g7_start_title">Start sensor</string>
+    <string name="dexcom_g7_start_leave">The sensor is not connected yet. Leave?</string>
+    <string name="dexcom_g7_start_which">Which sensor do you start?</string>
+    <string name="dexcom_g7_start_main_text">AAPS uses its readings for the loop.</string>
+    <string name="dexcom_g7_start_presoak_text">It warms up next to the main sensor. The loop does not use it until you switch to it.</string>
+    <string name="dexcom_g7_start_presoak_needs_main">Only possible next to a main sensor. Start the main sensor first.</string>
+    <string name="dexcom_g7_start_replaces" comment="%1$s=sensor name. Example: Replaces DX02AB">Replaces %1$s</string>
+    <string name="dexcom_g7_start_before">Before you start</string>
+    <string name="dexcom_g7_start_permission">Bluetooth permission</string>
+    <string name="dexcom_g7_start_bluetooth">Bluetooth</string>
+    <string name="dexcom_g7_start_turn_on">Turn on Bluetooth</string>
+    <string name="dexcom_g7_start_code">Sensor code</string>
+    <string name="dexcom_g7_start_code_for" comment="%1$s=sensor name. The sensor has refused the code it got before. Example: New code for DX02AB">New code for %1$s</string>
+    <string name="dexcom_g7_start_serial" comment="%1$s=serial number read from the applicator code. Example: Serial number 123456789012">Serial number %1$s</string>
+    <string name="dexcom_g7_start_find">Find the sensor</string>
+    <string name="dexcom_g7_start_find_scanned">AAPS looks for the sensor you have scanned. This can take up to 5 minutes. You do not have to tap anything.</string>
+    <string name="dexcom_g7_start_find_pick">Tap the sensor you have just applied. It can take up to 5 minutes until it is in the list.</string>
+    <string name="dexcom_g7_start_is_main" comment="Short label under a sensor in the list">your main sensor</string>
+    <string name="dexcom_g7_start_check">Check and connect</string>
+    <string name="dexcom_g7_start_connect_main">Connect as main sensor</string>
+    <string name="dexcom_g7_start_connect_presoak">Connect as pre-soak</string>
+    <string name="dexcom_g7_start_replaces_main" comment="%1$s=sensor name. Example: DX01CD">AAPS stops reading %1$s, your main sensor now.</string>
+    <string name="dexcom_g7_start_replaces_presoak" comment="%1$s=sensor name. Example: DX01CD">AAPS stops reading %1$s, your pre-soak sensor now, and deletes what it has collected.</string>
+    <string name="dexcom_g7_start_old_code" comment="%1$s=name of the sensor used before. Example: DX01CD">This is the code of %1$s. Each sensor has its own code: check the code on the new applicator.</string>
+    <string name="dexcom_g7_start_change_code">Change code</string>
+    <string name="dexcom_g7_emulated_new_sensor" comment="Button, only when the sensors are emulated for tests. %1$s=name of an emulated sensor that was just applied and warms up first. Example: Emulated new sensor DX021002">Emulated new sensor %1$s</string>
+    <string name="dexcom_g7_emulated_running_sensor" comment="Button, only when the sensors are emulated for tests. %1$s=name of an emulated sensor that already runs and has readings at once. Example: Emulated running sensor DX022002">Emulated running sensor %1$s</string>
+    <string name="dexcom_g7_start_in_background">Continue in the background</string>
+    <string name="dexcom_g7_start_background_note">Keep the phone close to the sensor. If the phone asks to pair, accept it. This can take up to 5 minutes.\n\nYou can leave this screen, AAPS goes on connecting.</string>
+    <string name="dexcom_g7_pairing_code_label">4-digit code</string>
+    <string name="dexcom_g7_pairing_code_hint">Type the 4-digit code from the applicator.</string>
+    <string name="dexcom_g7_pairing_code_hint_or_type">Or type the 4-digit code from the applicator.</string>
+    <string name="dexcom_g7_scan_scanning">Searching…</string>
+    <string name="dexcom_g7_scan_unnamed">Unnamed Dexcom device</string>
+    <string name="dexcom_g7_pairing_code_invalid">Enter a valid 4-digit sensor pairing code</string>
+    <string name="dexcom_g7_request_permissions">Allow Bluetooth</string>
+    <string name="dexcom_g7_permissions_needed">Bluetooth permission is required before starting the sensor</string>
+    <string name="dexcom_g7_calibration_refused_range">The sensor accepts a finger prick value from 40 to 400 mg/dL (2.2 to 22.2 mmol/L) only.</string>
+    <string name="dexcom_g7_calibration_refused_too_old">This finger prick value is more than one hour old. Measure again.</string>
+    <string name="dexcom_g7_calibration_refused_not_ready">The sensor is still warming up, or has stopped. Calibrate when it shows readings again.</string>
+    <string name="dexcom_g7_calibration_refused_no_reading">No sensor reading in the last 10 minutes. Wait for the next reading, then try again.</string>
+    <string name="dexcom_g7_calibration_refused_rate_unknown">The sensor did not give a trend with its last reading. Wait for the next reading, then try again.</string>
+    <string name="dexcom_g7_calibration_refused_too_fast">Glucose is changing too fast. Calibrate when it is stable.</string>
+    <string name="dexcom_g7_calibration_not_sent">The value could not be sent to the sensor. The sensor may be out of range, still warming up, or another value may still be on its way.</string>
+    <string name="dexcom_g7_calibration_note">This value goes to the sensor. The sensor keeps it, and it cannot be removed later. Make sure it is right.</string>
+    <string name="dexcom_g7_calibration_heading">Sensor calibration</string>
+    <string name="dexcom_g7_calibration_none">No finger prick value has been sent to this sensor yet.</string>
+    <string name="dexcom_g7_calibration_waiting">Your value is waiting to be sent to the sensor. It goes out the next time the app and the sensor talk, which is usually within a few minutes.</string>
+    <string name="dexcom_g7_calibration_accepted">The sensor says it took your value.</string>
+    <string name="dexcom_g7_calibration_refused">The sensor says it did not take your value. Your reading was not changed.</string>
+    <string name="dexcom_g7_calibration_unknown">The sensor did not give a clear answer, so it is not possible to say whether your value was used. It is not an app error and it is not a success. Do not send the value again. Compare the sensor with a finger prick within the next hour before you rely on its readings, and ask your care team if you are unsure.</string>
+    <string name="dexcom_g7_calibration_unknown_asking">The sensor did not give a clear answer yet. The app asks the sensor again with the next readings, and this card will then say if your value arrived. Do not send the value again before that.</string>
+    <string name="dexcom_g7_calibration_dropped">Your value was not sent to the sensor. Nothing reached the sensor, so you can enter the value again.</string>
+    <string name="dexcom_g7_calibration_dropped_sensor_changed">The sensor or its connection changed before the value went out.</string>
+    <string name="dexcom_g7_calibration_accepted_working">The sensor took your value and is still working it in. The next readings can still be as before.</string>
+    <string name="dexcom_g7_calibration_accepted_done">The sensor took your value and is done with it.</string>
+    <string name="dexcom_g7_calibration_not_arrived">Your value did not reach the sensor. The sensor does not use it, so you can enter the value again.</string>
+    <string name="dexcom_g7_calibration_last_sent" comment="%1$s=the finger prick value with its unit, %2$s=date and time of that value. Example: Last value sent to the sensor: 9.5 mmol/L, 05.12.2026 14:32">Last value sent to the sensor: %1$s, %2$s</string>
+    <string name="dexcom_g7_calibration_detail" comment="%1$s=what the sensor answered, as a short technical line, often raw bytes.">Sensor answer: %1$s</string>
+    <string name="dexcom_g7_calibration_state_needs">The sensor is asking for a calibration.</string>
+    <string name="dexcom_g7_calibration_state_needs_first">The sensor is asking for its first calibration.</string>
+    <string name="dexcom_g7_calibration_state_needs_second">The sensor is asking for a second calibration.</string>
+    <string name="dexcom_g7_calibration_state_sent">The sensor reports that a calibration has reached it.</string>
+    <string name="dexcom_g7_start_action">Start new sensor</string>
+    <string name="dexcom_g7_status_message_none">No message</string>
+    <string name="dexcom_g7_session_up">Connected</string>
+    <string name="dexcom_g7_session_down">Not connected</string>
+    <string name="dexcom_g7_session_between_readings">Closed between readings (normal)</string>
+    <string name="dexcom_g7_session_bluetooth_off">Bluetooth is off</string>
+    <string name="dexcom_g7_bluetooth_off">Bluetooth is off on the phone. Turn it on to read the sensor.</string>
+    <string name="dexcom_g7_banner_next_reading_in" comment="%1$s=minutes with unit. Example: Sensor OK. Next reading in about 3 min">Sensor OK. Next reading in about %1$s</string>
+    <string name="dexcom_g7_banner_next_reading_due">Sensor OK. The next reading is due now.</string>
+    <string name="dexcom_g7_banner_first_reading_at" comment="%1$s=time of day, %2$s=minutes with unit. Example: Warming up. First reading at about 21:28, in 12 min">Warming up. First reading at about %1$s, in %2$s</string>
+    <string name="dexcom_g7_banner_first_reading_due">The warm-up is over. The first reading is due now.</string>
+    <string name="dexcom_g7_banner_no_reading_for" comment="%1$s=minutes with unit. Example: No reading for 14 min">No reading for %1$s</string>
+    <string name="dexcom_g7_banner_ok_left" comment="%1$s=time left before the sensor ends, with units. Example: Sensor OK, 6 days, 4 hours left">Sensor OK, %1$s left</string>
+    <string name="dexcom_g7_banner_left_next_reading_in" comment="%1$s=time left before the sensor ends, with units, %2$s=minutes with unit. Example: Sensor OK, 6 days, 4 hours left. Next reading in about 3 min">Sensor OK, %1$s left. Next reading in about %2$s</string>
+    <string name="dexcom_g7_banner_left_next_reading_due" comment="%1$s=time left before the sensor ends, with units. Example: Sensor OK, 6 days, 4 hours left. The next reading is due now.">Sensor OK, %1$s left. The next reading is due now.</string>
+    <string name="dexcom_g7_banner_grace" comment="%1$s=time left before the sensor stops, with units. Example: Grace period: the sensor stops in 5 hours. Change it now.">Grace period: the sensor stops in %1$s. Change it now.</string>
+    <string name="dexcom_g7_time_ago" comment="%1$s=minutes with unit. Example: 3 min ago">%1$s ago</string>
+    <string name="dexcom_g7_just_now">Just now</string>
+    <string name="dexcom_g7_row_last_connection">Last connection</string>
+    <string name="dexcom_g7_row_sensor">Sensor</string>
+    <string name="dexcom_g7_sensor_name_g7_days" comment="%1$s=Bluetooth name of the sensor, %2$d=number of days, always 15 or more. Only a Dexcom G7 runs that long, so the name says G7. Example: DXCM1A, G7 15-day sensor">%1$s, G7 %2$d-day sensor</string>
+    <string name="dexcom_g7_sensor_name_days" comment="%1$s=Bluetooth name of the sensor, %2$d=number of days. Example: DXCM1A, 15-day sensor">%1$s, %2$d-day sensor</string>
+    <string name="dexcom_g7_row_started">Started</string>
+    <string name="dexcom_g7_row_ends" comment="Label: when the sensor reaches the end of its normal life">Ends</string>
+    <string name="dexcom_g7_ends_in" comment="%1$s=date and time, %2$s=time left with units. Example: 12/11 14:32 (in 6 days, 4 hours)">%1$s (in %2$s)</string>
+    <string name="dexcom_g7_row_grace_ends">Grace period ends</string>
+    <string name="dexcom_g7_row_serial">Serial number</string>
+    <string name="dexcom_g7_row_pairing_code">Pairing code</string>
+    <string name="dexcom_g7_row_sensor_state">Sensor state</string>
+    <string name="dexcom_g7_sensor_state_ok">OK</string>
+    <string name="dexcom_g7_sensor_state_warming">Warming up</string>
+    <string name="dexcom_g7_sensor_state_noise">Noisy signal, readings paused</string>
+    <string name="dexcom_g7_sensor_state_failed_code" comment="%1$d=the state number the sensor sent. Example: Sensor failed (code 25). Replace the sensor.">Sensor failed (code %1$d). Replace the sensor.</string>
+    <string name="dexcom_g7_sensor_state_transmitter_failed_code" comment="%1$d=the state number the sensor sent. Example: Transmitter failed (code 27). Replace the sensor.">Transmitter failed (code %1$d). Replace the sensor.</string>
+    <string name="dexcom_g7_sensor_state_transmitter_code" comment="%1$d=the state number the sensor sent. Example: The sensor reports a transmitter problem (code 17).">The sensor reports a transmitter problem (code %1$d).</string>
+    <string name="dexcom_g7_sensor_state_temporary_code" comment="%1$d=the state number the sensor sent. Example: Temporary sensor problem, readings paused (code 18).">Temporary sensor problem, readings paused (code %1$d).</string>
+    <string name="dexcom_g7_sensor_state_calibration_problem_code" comment="%1$d=the state number the sensor sent. Example: The sensor did not accept the calibration (code 8).">The sensor did not accept the calibration (code %1$d).</string>
+    <string name="dexcom_g7_sensor_state_unknown_code" comment="%1$d=the state number the sensor sent. Example: The sensor reports a state the app does not know (code 31).">The sensor reports a state the app does not know (code %1$d).</string>
+    <string name="dexcom_g7_sensor_state_ended">Sensor ended</string>
+    <string name="dexcom_g7_sensor_state_stopped">Session stopped</string>
+    <string name="dexcom_g7_phase_idle">Inactive</string>
+    <string name="dexcom_g7_phase_pairing">Pairing</string>
+    <string name="dexcom_g7_phase_connecting">Connecting</string>
+    <string name="dexcom_g7_phase_reconnecting">Reconnecting</string>
+    <string name="dexcom_g7_phase_warming">Warming up</string>
+    <string name="dexcom_g7_phase_ready">Active</string>
+    <string name="dexcom_g7_phase_failed">Failed</string>
+    <string name="dexcom_g7_warmup_connecting_note">Keep the app open and the phone close to the sensor. If your phone asks to pair, accept it. This can take up to 5 minutes.</string>
+    <string name="dexcom_g7_warmup_no_loop_bg">No loop glucose yet — wait until warm-up finishes.</string>
+    <string name="dexcom_g7_msg_pairing">Pairing with sensor…</string>
+    <string name="dexcom_g7_msg_auth_ok">The sensor accepted the code. Starting readings…</string>
+    <string name="dexcom_g7_msg_tx_session">The sensor is already running.</string>
+    <string name="dexcom_g7_msg_session_down">The connection to the sensor ended.</string>
+    <string name="dexcom_g7_error_auth_bond">The sensor did not accept the code, or Bluetooth pairing failed. Accept the Android pairing request and try again.</string>
+    <string name="dexcom_g7_error_refused_stopped" comment="%1$d=how many refusals in a row, for example 3">The sensor refused this phone %1$d times in a row. AAPS stopped trying, because one more refusal locks the sensor for a while. Check the pairing code, close the Dexcom app, xDrip+ or Juggluco if one of them uses the sensor, then start the sensor again.</string>
+    <string name="dexcom_g7_msg_refused_pause">The sensor refused this phone. AAPS waits 15 minutes before it asks again, because refusals in a row lock the sensor. Check the pairing code and close other apps that use the sensor.</string>
+    <string name="dexcom_g7_error_connection">Connection or sensor session error. Check the Bluetooth connection and try again.</string>
+    <string name="dexcom_g7_status_message_generic">If the problem continues, open the driver log on this screen.</string>
+    <string name="dexcom_g7_slot_conflict_title">This sensor is already your pre-soak sensor</string>
+    <string name="dexcom_g7_slot_conflict_message">It is running as your pre-soak sensor. One sensor cannot be paired twice at the same time: the two connections would disturb each other and the pairing fails for both.\n\nIf it is ready, switch to it. That keeps everything it has collected. Otherwise cancel the pre-soak, which deletes what it has collected, and start it here instead.</string>
+    <string name="dexcom_g7_slot_conflict_promote">Switch to it instead</string>
+    <string name="dexcom_g7_slot_conflict_restart">Cancel pre-soak and start here</string>
+    <string name="dexcom_g7_slot_conflict_dismiss">Keep the pre-soak</string>
+    <string name="dexcom_g7_plugin_stopped">Dexcom G7 / ONE+ is switched off. Select it as BG source in Configuration first, then try again.</string>
+    <string name="dexcom_g7_staging_is_production">This sensor already feeds the loop. Start it as the main sensor, not as a pre-soak.</string>
+    <string name="dexcom_g7_state_connecting">Connecting to sensor…</string>
+    <string name="dexcom_g7_state_no_signal" comment="%1$d = whole minutes the sensor has been silent. Example: No signal from the sensor for 7 min">No signal from the sensor for %1$d min — keep the phone close</string>
+    <string name="dexcom_g7_state_wrong_sensor">The paired sensor has been silent for a long time. If you have put on another sensor, start that one.</string>
+    <string name="dexcom_g7_staging_state_warmup">Warming up</string>
+    <string name="dexcom_g7_staging_state_settling">Settling</string>
+    <string name="dexcom_g7_staging_state_ready">Ready to switch</string>
+    <string name="dexcom_g7_presoak_not_in_loop">The loop does not use this sensor yet.</string>
+    <string name="dexcom_g7_presoak_settling_until" comment="%1$s=time of day, %2$s=time left with units. Example: Settling until 22:40, 8 hours left">Settling until %1$s, %2$s left</string>
+    <string name="dexcom_g7_presoak_settling_readings">Settling. A few more readings are needed.</string>
+    <string name="dexcom_g7_presoak_ready_line">The pre-soak sensor is ready to switch</string>
+    <string name="dexcom_g7_presoak_early_line">The pre-soak sensor already reads and can replace this one now. It has not settled yet.</string>
+    <string name="dexcom_g7_presoak_cancel_title">Cancel the pre-soak?</string>
+    <string name="dexcom_g7_presoak_cancel_message">AAPS forgets this sensor and the readings it has collected. To use the sensor later, start it again with its code.</string>
+    <string name="dexcom_g7_staging_cancel">Cancel pre-soak</string>
+    <string name="dexcom_g7_staging_promote">Switch to this sensor</string>
+    <string name="dexcom_g7_staging_promote_confirm_title">Switch to the pre-soak sensor?</string>
+    <string name="dexcom_g7_staging_promote_confirm_message">The loop will use the pre-soak sensor from now on, and the sensor in use is stopped. This cannot be undone.</string>
+    <string name="dexcom_g7_staging_promote_early">Switch to it now (not settled)</string>
+    <string name="dexcom_g7_staging_promote_early_hint">Use this only if the sensor in use has stopped or has to be replaced now. The pre-soak sensor is reading, but it has not finished its 12 hour settling time.</string>
+    <string name="dexcom_g7_staging_promote_early_confirm_title">Switch to a sensor that is not settled?</string>
+    <string name="dexcom_g7_staging_promote_early_confirm_message">The pre-soak sensor is sending readings, but it has not finished its 12 hour settling time. Its readings can be less accurate for the first hours, so the loop may dose on values that are too high or too low. Only do this if the sensor in use has stopped or must be replaced now. This switches the loop\'s glucose source and cannot be undone.</string>
+    <string name="dexcom_g7_staging_promote_confirm">Switch</string>
+    <string name="dexcom_g7_staging_promote_dismiss">Cancel</string>
+    <string name="dexcom_g7_staging_promote_ok">The pre-soak sensor now feeds the loop.</string>
+    <string name="dexcom_g7_staging_promote_follow_up_failed">The switch was made, but reconnecting the sensor failed. The sensor in use is now the one that was the pre-soak sensor. Open the G7 / ONE+ status screen and bring the sensor back in range. This is not a complete success.</string>
+    <string name="dexcom_g7_staging_promote_follow_up_failed_no_identity">A step after the switch failed, and the app does not know which sensor is in use. This is not a complete success. Open the G7 / ONE+ status screen and check which sensor is in use.</string>
+    <string name="dexcom_g7_staging_promote_rejected_absent">There is no pre-soak sensor to switch to.</string>
+    <string name="dexcom_g7_staging_promote_rejected_not_settled">The pre-soak sensor has not settled long enough yet.</string>
+    <string name="dexcom_g7_staging_promote_rejected_no_glucose">The pre-soak sensor has not sent enough valid readings yet.</string>
+    <string name="dexcom_g7_staging_promote_rejected_no_recent_glucose">The pre-soak sensor has not sent a reading in the last minutes. Wait until it reads again before switching to it.</string>
+    <string name="dexcom_g7_staging_promote_rejected_sensor_failed">The pre-soak sensor has failed or its session is over. It cannot replace the sensor in use.</string>
+    <string name="dexcom_g7_slot_production_short">Main sensor</string>
+    <string name="dexcom_g7_slot_staging_short">Pre-soak</string>
+    <string name="dexcom_g7_scan_last_used">last used</string>
+    <string name="dexcom_g7_scan_slot_held" comment="Short label under a sensor in the scan list. Another phone or app is connected to this sensor now.">in use by another phone</string>
+    <string name="dexcom_g7_scan_barcode_mismatch" comment="Short label under a sensor in the scan list whose Bluetooth serial checksum does not match the scanned applicator barcode.">different sensor</string>
+    <string name="dexcom_g7_competing_apps_title">Other sensor apps on this phone</string>
+    <string name="dexcom_g7_competing_apps_message">These apps are installed and can connect to the sensor themselves. A sensor talks to one app at a time, so the sensor may refuse AAPS while one of them uses it. Close it or turn off its sensor connection before you start. AAPS joins a running sensor and does not end it. It is not certain that the Dexcom app can use the sensor again afterwards.</string>
+    <string name="dexcom_g7_scan_signal" comment="%1$d=signal strength in dBm, always negative. Example: Signal −67 dBm">Signal %1$d dBm</string>
+    <string name="dexcom_g7_scan_empty">No sensor found yet. Keep the phone right next to the sensor.</string>
+    <string name="dexcom_g7_warmup_retry">Try connecting again</string>
+    <string name="dexcom_g7_production_no_reading">No reading received yet.</string>
+    <string name="dexcom_g7_row_last_reading">Last reading</string>
+    <string name="dexcom_g7_reading_at_ago" comment="%1$s=glucose value with unit, %2$s=time, %3$s=minutes with unit. Example: 5.6 mmol/l at 14:32 (3 min ago)">%1$s at %2$s (%3$s ago)</string>
+    <string name="dexcom_g7_reading_trend_at_ago" comment="%1$s=glucose value with unit, %2$s=trend in words, %3$s=time, %4$s=minutes with unit. Example: 5.6 mmol/l, rising slowly, at 14:32 (3 min ago)">%1$s, %2$s, at %3$s (%4$s ago)</string>
+    <string name="dexcom_g7_row_sensor_age">Sensor age</string>
+    <string name="dexcom_g7_row_message">Status message</string>
+    <string name="dexcom_g7_log_note_file">These are the lines of this driver in the app log file. They are kept when the app restarts.</string>
+    <string name="dexcom_g7_applicator_scan">Scan the applicator code</string>
+    <string name="dexcom_g7_applicator_scan_hint">Place the QR code on the sensor applicator inside the box.</string>
+    <string name="dexcom_g7_applicator_scan_camera_refused">The app may not use the camera, so the code cannot be scanned.</string>
+    <string name="dexcom_g7_certs_missing_message">A new sensor asks the app for certificates, and AAPS does not contain them. Scan a QR code that has them, for example the one in the xDrip+ guide for the Dexcom G7. You need to do this only once on this phone.</string>
+    <string name="dexcom_g7_certs_scan">Scan the certificate code</string>
+    <string name="dexcom_g7_certs_scan_hint">Place the QR code with the certificates inside the box. The code on the sensor applicator does not work here.</string>
+    <string name="dexcom_g7_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Press \"Start new sensor\" and scan them there, then connect the sensor again.</string>
+    <string name="dexcom_g7_help_certs">Pairing certificates</string>
+    <string name="dexcom_g7_applicator_scan_retry">Ask again</string>
+    <string name="dexcom_g7_applicator_scan_torch_on">Turn flashlight on</string>
+    <string name="dexcom_g7_applicator_scan_torch_off">Turn flashlight off</string>
+    <string name="dexcom_g7_staging_readings_label">Readings collected</string>
+    <string name="dexcom_g7_end_of_life_title">Sensor is near its end</string>
+    <string name="dexcom_g7_end_of_life_text">Starting a pre-soak sensor now means the next one is already warm when this one stops.</string>
+    <string name="dexcom_g7_bond_title">Phone link to the sensor is broken</string>
+    <string name="dexcom_g7_bond_broken_text">The sensor accepts the phone, then closes the link at once. The Bluetooth pairing saved on the phone is probably out of date. When you can watch the phone for a few minutes, open the sensor screen and tap Repair.</string>
+    <string name="dexcom_g7_bond_repairing_text">Repair started. In the next minutes Android asks to pair with the sensor: accept it at once, it only waits a few seconds. It can take a few sensor cycles.</string>
+    <string name="dexcom_g7_bond_repair">Repair</string>
+    <string name="dexcom_g7_start_presoak">Start a pre-soak sensor</string>
+
+    <!-- The pre-soak sensor switches by itself -->
+    <string name="staging_auto_promote_title">Switch to the pre-soak sensor automatically</string>
+    <string name="staging_auto_promote_summary">When the pre-soak sensor has been on the body for the set number of hours, it feeds the loop if its recent readings are good. The sensor in use is stopped. You can still switch by hand before that.</string>
+    <string name="staging_auto_promote_hours_title">Hours before the automatic switch</string>
+    <string name="staging_auto_promote_done" comment="%1$s=hours since the pre-soak sensor was applied, with unit. Example: The pre-soak sensor now feeds the loop. Automatic switch after 10 h.">The pre-soak sensor now feeds the loop. Automatic switch after %1$s.</string>
+    <string name="dexcom_g7_staging_needs_reconnect">No recent reading. This sensor has to connect again before it can replace the one in use.</string>
+
+    <!-- Direct-to-watch: a Wear OS watch also reads the G7 / ONE+ sensor itself (Android only) -->
+    <string name="dexcom_g7_watch_direct">Direct to watch</string>
+    <string name="dexcom_g7_watch_direct_summary">Your Wear OS watch also reads the sensor itself, next to the phone. The watch face keeps showing values when the phone is away. Watch readings stay on the watch, unless you let the loop use them.</string>
+    <string name="dexcom_g7_watch_direct_battery">The watch may put AAPS to sleep in the background and miss readings. Allow unrestricted battery use for AAPS on the watch.</string>
+    <string name="dexcom_g7_watch_readings_to_loop">Loop uses watch readings</string>
+    <string name="dexcom_g7_watch_readings_to_loop_summary">When the phone misses a sensor reading but the watch has it, the watch sends it to the phone and the loop uses it. Only readings of the same sensor are used. Turn it on only if your phone often loses the sensor.</string>
+    <string name="dexcom_g7_watch_state_waiting_sensor">Waiting for a sensor</string>
+    <string name="dexcom_g7_watch_state_unknown">No answer from the watch yet</string>
+    <string name="dexcom_g7_watch_state_off">Off</string>
+    <string name="dexcom_g7_watch_state_not_supported">Not possible on this watch (needs Wear OS 3 or newer)</string>
+    <string name="dexcom_g7_watch_state_permission">Allow Bluetooth on the watch</string>
+    <string name="dexcom_g7_watch_state_bluetooth_off">Bluetooth is off on the watch</string>
+    <string name="dexcom_g7_watch_state_pairing">Pairing: accept the request on the watch</string>
+    <string name="dexcom_g7_watch_state_waiting">Paired, waiting for the next reading</string>
+    <string name="dexcom_g7_feed_phone">Glucose comes from the phone.</string>
+    <string name="dexcom_g7_feed_watch_only" comment="%1$s = time of day the phone lost the sensor. Example: Glucose comes from the watch only. The phone lost the sensor at 16:05.">Glucose comes from the watch only. The phone lost the sensor at %1$s.</string>
+    <string name="dexcom_g7_feed_starting">Waiting for the first reading since the app started.</string>
+    <string name="dexcom_g7_feed_none">No recent glucose from the phone or the watch.</string>
+    <string name="dexcom_g7_watch_state_connected">Connected</string>
+    <string name="dexcom_g7_watch_state_refused">The sensor refused the watch</string>
+    <!-- General parts of the screens: the bar, the help cards and the driver log -->
+    <string name="cgm_session_label">Bluetooth connection</string>
+    <string name="cgm_driver_log_title">Sensor driver log</string>
+    <string name="cgm_driver_log_refresh">Refresh</string>
+    <string name="cgm_driver_log_share">Share the log</string>
+    <string name="cgm_driver_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
+    <string name="cgm_driver_log_count" comment="%1$d=how many lines are shown. Example: 320 lines">%1$d lines</string>
+    <string name="cgm_driver_log_open">Driver log</string>
+</resources>

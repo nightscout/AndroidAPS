@@ -36,7 +36,7 @@ enum class UnitDoubleKey(
 
     // The urgent low BG alarm (`_docs/ALARMS.md`, step 2): always on and protected, the user sets only its threshold. Not
     // used while the readings come from another app: there is no urgent low then (decision 20).
-    // One value for every phone, so a silence given everywhere is for the same alarm (step 2f): the master's, which an
+    // One value for every phone, so Dismiss is for the same alarm on each of them (step 2f): the master's, which an
     // Admin client may change too (Bidirectional); each phone decides only how it rings.
     AlertUrgentLow(
         key = "bg_alarm_urgent_low",

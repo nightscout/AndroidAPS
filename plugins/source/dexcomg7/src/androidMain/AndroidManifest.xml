@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <!-- The start wizard reads the applicator barcode. Typing the code still works without it. -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <application>
+        <!-- Keeps the Bluetooth session with the sensor alive with the screen off. The type is what
+             grants the privilege on Android 14+; "dataSync" (the persistent-notification service)
+             grants nothing for Bluetooth. -->
+        <service
+            android:name=".DexcomG7SessionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+    </application>
+
+</manifest>

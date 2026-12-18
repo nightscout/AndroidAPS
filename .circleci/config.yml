@@ -64,7 +64,7 @@ jobs:
       # need headroom for Gradle). The unit suite no longer runs here, see the note at the non-app step, which is
       # what left room for the fourth.
       #
-      # emu4 and emu5 run only pump scenarios, which wait far more than they compute (load ~2 on this box while
+      # emu4 and emu5 run only scenarios, which wait far more than they compute (load ~2 on this box while
       # only the scenarios ran, 2026-11-09, job 42391; 38 GB of 64 free with four emulators). They take 6-8 and
       # 9-11, cores that Gradle uses at full load only for the compile at the start, while they boot.
       - run:
@@ -252,6 +252,7 @@ jobs:
                   [ "${la:-99}" -lt "$((nc/2))" ] && break
                   sleep 10
                 done
+                bash .circleci/clear-app-data.sh $DEV
               fi
               adb -s $DEV logcat -c || true
               adb -s $DEV shell am instrument -w -r -e annotation app.aaps.testcategories.ShardA \
@@ -299,6 +300,7 @@ jobs:
                   [ "${la:-99}" -lt "$((nc/2))" ] && break
                   sleep 10
                 done
+                bash .circleci/clear-app-data.sh $DEV
               fi
               adb -s $DEV logcat -c || true
               adb -s $DEV shell am instrument -w -r -e annotation app.aaps.testcategories.ShardB \
@@ -319,7 +321,7 @@ jobs:
             done
             echo $RC > /tmp/rc-B
             echo "shard B done rc=$RC"
-            # Then this emulator helps with the pump scenarios. Their results go to the Collect step.
+            # Then this emulator helps with the scenarios. Their results go to the Collect step.
             bash .circleci/scenario-worker.sh $DEV
             exit $RC
 
@@ -348,6 +350,7 @@ jobs:
                   [ "${la:-99}" -lt "$((nc/2))" ] && break
                   sleep 10
                 done
+                bash .circleci/clear-app-data.sh $DEV
               fi
               adb -s $DEV logcat -c || true
               adb -s $DEV shell am instrument -w -r -e notAnnotation app.aaps.testcategories.ShardA,app.aaps.testcategories.ShardB,app.aaps.testcategories.ShardD \
@@ -368,26 +371,26 @@ jobs:
             done
             echo $RC > /tmp/rc-C
             echo "shard C done rc=$RC"
-            # Then this emulator helps with the pump scenarios. Their results go to the Collect step.
+            # Then this emulator helps with the scenarios. Their results go to the Collect step.
             bash .circleci/scenario-worker.sh $DEV
             exit $RC
 
-      # The pump emulator scenarios (@ShardD): a work list over the emulators, see .circleci/scenario-worker.sh.
+      # The emulator scenarios of the drivers (@ShardD): a work list over the emulators, see .circleci/scenario-worker.sh.
       # Emulators 5560, 5562 and 5564 take items from the start; 5554, 5556 and 5558 join when their own shard is
       # done. An item is one part of a scenario class, or the two app restart runs of a class (run 2 must be a new
       # process, as after a kill). A new pump needs no change here. The results are judged in the Collect step.
       - run:
-          name: Pump scenario worker (emu-5560)
+          name: Scenario worker (emu-5560)
           background: true
           command: bash .circleci/scenario-worker.sh emulator-5560
 
       - run:
-          name: Pump scenario worker (emu-5562)
+          name: Scenario worker (emu-5562)
           background: true
           command: bash .circleci/scenario-worker.sh emulator-5562
 
       - run:
-          name: Pump scenario worker (emu-5564)
+          name: Scenario worker (emu-5564)
           background: true
           command: bash .circleci/scenario-worker.sh emulator-5564
 
@@ -414,7 +417,7 @@ jobs:
       # 150-300 s more. Shards B and C have their emulators to themselves and never lost an attempt. Shard A
       # ends at about 400 s and this step takes 50-90 s, so it still ends about when shard C does.
       - run:
-          name: Non-app module androidTests (Gradle, emu-5554), then pump scenarios
+          name: Non-app module androidTests (Gradle, emu-5554), then scenarios
           command: |
             export ANDROID_SDK_ROOT=/usr/lib/android-sdk
             export ANDROID_HOME=/usr/lib/android-sdk
@@ -454,7 +457,7 @@ jobs:
             else
               echo "no non-app test modules"
             fi
-            # Then emulator-5554 helps with the pump scenarios. Their results go to the Collect step; this step keeps
+            # Then emulator-5554 helps with the scenarios. Their results go to the Collect step; this step keeps
             # its own result.
             bash .circleci/scenario-worker.sh emulator-5554
             exit $NONAPP_RC
@@ -472,7 +475,7 @@ jobs:
           # test. The shard log then ended with "adb: device offline" and the real failures looked like a flake.
           # A shard that does not finish in time prints the failures it has so far, so the cause is visible here.
           command: |
-            # The pump scenarios are done when every item of their work list has a result (scenario-worker.sh).
+            # The scenarios are done when every item of their work list has a result (scenario-worker.sh).
             Q=/tmp/scenarios
             scenarios_done() {
               [ -f $Q/count ] && [ "$(ls $Q/rc 2>/dev/null | wc -l)" -ge "$(cat $Q/count)" ]
@@ -489,18 +492,18 @@ jobs:
               fi
             done
             RCA=$(cat /tmp/rc-A 2>/dev/null || echo 1); RCB=$(cat /tmp/rc-B 2>/dev/null || echo 1); RCC=$(cat /tmp/rc-C 2>/dev/null || echo 1)
-            echo "--- pump scenarios: item on emulator, result, time ---"
+            echo "--- scenarios: item on emulator, result, time ---"
             cat $Q/summary 2>/dev/null || echo "  no results"
             RCD=0
             if ! scenarios_done; then
-              echo "pump scenarios did not finish in 2400 s: $(ls $Q/rc 2>/dev/null | wc -l) of $(cat $Q/count 2>/dev/null || echo '?') items"
+              echo "scenarios did not finish in 2400 s: $(ls $Q/rc 2>/dev/null | wc -l) of $(cat $Q/count 2>/dev/null || echo '?') items"
               grep -h -A2 "^Error in" $Q/out-*.txt 2>/dev/null || true
               RCD=1
             fi
             for f in $Q/rc/*; do
-              [ "$(cat "$f" 2>/dev/null)" = 0 ] || { echo "pump scenario item $(basename "$f") FAILED"; RCD=1; }
+              [ "$(cat "$f" 2>/dev/null)" = 0 ] || { echo "scenario item $(basename "$f") FAILED"; RCD=1; }
             done
-            echo "shard A rc=$RCA  shard B rc=$RCB  shard C rc=$RCC  pump scenarios rc=$RCD"
+            echo "shard A rc=$RCA  shard B rc=$RCB  shard C rc=$RCC  scenarios rc=$RCD"
             # rc is 1 if any leg failed a test OR produced missing/short coverage - so a silently dropped
             # shard .ec fails the build instead of leaking a coverage regression to Codecov.
             [ "$RCA" = 0 ] && [ "$RCB" = 0 ] && [ "$RCC" = 0 ] && [ "$RCD" = 0 ] && echo "all shards OK (tests passed + coverage present)" || { echo "a shard failed, timed out, or lost coverage"; exit 1; }

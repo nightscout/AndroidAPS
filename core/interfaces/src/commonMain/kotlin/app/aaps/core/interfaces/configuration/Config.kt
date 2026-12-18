@@ -85,6 +85,8 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
     // An emulated Eversense transmitter instead of the phone's Bluetooth, for the Eversense driver only
     EMULATE_EVERSENSE("emulate_eversense"),
+    // Emulated Dexcom G7 sensors instead of the phone's Bluetooth, for the Dexcom G7 driver only
+    EMULATE_DEXCOM_G7("emulate_dexcom_g7"),
     // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
     FULL_SYNC_ALL("full_sync_all"),
@@ -93,6 +95,11 @@ enum class ExternalOptions(val filename: String) {
 @Suppress("PropertyName")
 interface Config {
 
+    /**
+     * The oldest supported Nightscout, as `NsVersion.parse` gives it. An older one gets a notice, and the sync goes on.
+     * 15.0.9 is needed for food: before it, the food editor of Nightscout saved no `srvModified`, so a change made
+     * there did not reach AAPS, and the editor still showed foods that AAPS had removed (#5675).
+     */
     val SUPPORTED_NS_VERSION: Int
     val APS: Boolean
     val AAPSCLIENT: Boolean // aapsclient || aapsclient2 || aapsclient3

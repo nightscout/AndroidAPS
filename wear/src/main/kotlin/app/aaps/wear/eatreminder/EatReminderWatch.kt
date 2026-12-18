@@ -20,6 +20,7 @@ import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.wear.R
+import app.aaps.wear.alarm.setWakeup
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -95,7 +96,7 @@ class EatReminderWatch(
         notificationManager.cancel(COUNTDOWN_NOTIFICATION_ID)
         postRingNotification()
         val next = now + RING_REPEAT_MS
-        if (next <= endsAt + RING_REPEAT_FOR_MS) alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, ringIntent())
+        if (next <= endsAt + RING_REPEAT_FOR_MS) alarmManager.setWakeup(next, ringIntent())
     }
 
     /** Silence: the timer ends. The phone silences its own alarm too. */
@@ -134,8 +135,8 @@ class EatReminderWatch(
     private fun schedule(endsAt: Long) {
         // Long past: the phone rang while the watch was away, no use ringing here now
         if (endsAt < System.currentTimeMillis() - RING_TOLERANCE_MS) return
-        // Exact, so a kitchen timer is not minutes late. The watch app targets API 30, so no permission is asked for
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, ringIntent())
+        // Exact when the user allows it, so a kitchen timer is not minutes late
+        alarmManager.setWakeup(endsAt, ringIntent())
         postCountdownNotification(endsAt)
     }
 

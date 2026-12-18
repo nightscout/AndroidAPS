@@ -131,6 +131,7 @@ class UserEntryPresentationHelperImpl(
         Sources.DanaRv2             -> IcPluginDanaI
         Sources.Database            -> Icons.Default.Storage
         Sources.Dexcom              -> IcByoda
+        Sources.DexcomG7            -> IcByoda
         Sources.DiaconnG8           -> IcPluginDiaconn
         Sources.EOPatch2            -> IcPluginEopatch
         Sources.Equil               -> IcPluginEquil
@@ -220,6 +221,7 @@ class UserEntryPresentationHelperImpl(
         Sources.DanaRv2             -> ElementType.PUMP.color()
         Sources.Database            -> ElementType.AAPS.color()
         Sources.Dexcom              -> ElementType.CGM.color()
+        Sources.DexcomG7            -> ElementType.CGM.color()
         Sources.DiaconnG8           -> ElementType.PUMP.color()
         Sources.EOPatch2            -> ElementType.PUMP.color()
         Sources.Equil               -> ElementType.PUMP.color()

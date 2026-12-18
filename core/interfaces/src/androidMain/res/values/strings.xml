@@ -48,6 +48,13 @@
     <string name="unit_hours">hours</string>
     <string name="unit_days">days</string>
     <string name="unit_weeks">weeks</string>
+    <!-- Used by the sensor age of the Dexcom G7 screens (formatSensorAge in :plugins:source:dexcomg7). -->
+    <string name="unit_minute">minute</string>
+    <string name="unit_hour">hour</string>
+    <string name="unit_hours">hours</string>
+    <string name="unit_day">day</string>
+    <string name="unit_days">days</string>
+    <string name="time_value_with_unit" comment="%1$s=a number, %2$s=the time unit, like minutes or days. Example: 5 minutes">%1$s %2$s</string>
     <string name="shortminute">m</string>
     <string name="time_remaining_h_m">%1$dh %2$dm remaining</string>
     <string name="time_remaining_m">%1$dm remaining</string>
@@ -225,6 +232,7 @@
     <string name="alert_kind_bg_predicted_low" comment="Name of a kind of glucose alarm, and the title of its alarm: the loop predicts a low glucose soon">Predicted low</string>
     <string name="bg_alarm_rate_text" comment="Text of a falling or rising fast alarm. %1$s=the glucose with its unit, %2$s=how much it changes in one minute, %3$s=the unit. Example: BG 6.2 mmol/l, 0.17 mmol/l per minute">BG %1$s, %2$s %3$s per minute</string>
     <string name="bg_alarm_predicted_text" comment="Text of a predicted low alarm. %1$s=the time the low is predicted, as HH:MM, %2$s=the predicted glucose with its unit. Example: Low predicted at 14:35: 3.6 mmol/l">Low predicted at %1$s: %2$s</string>
+    <string name="bg_alarm_text_and_others" comment="Text of the glucose alarm when more than one alarm is on at the same time. %1$s=the text of the most serious one, %2$s=the names of the others. Example: BG 3.6 mmol/l. Also: Falling fast, Predicted low">%1$s. Also: %2$s</string>
     <string name="bg_alarms_intro">AAPS has its own BG alarms now. Set them in Settings > Alerts > Alert kinds. If another app already rings for this, you may get two alarms.</string>
     <string name="bg_alarms_intro_own_sensor">AAPS has its own BG alarms now. Urgent low rings below 54 mg/dl (3.0 mmol/l), also in Do Not Disturb. Set them in Settings > Alerts > Alert kinds.</string>
 </resources>

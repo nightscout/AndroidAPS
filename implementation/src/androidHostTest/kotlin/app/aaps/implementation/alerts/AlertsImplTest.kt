@@ -6,6 +6,7 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
+import app.aaps.core.interfaces.alerts.AlertAnswers
 import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertGroup
 import app.aaps.core.interfaces.alerts.AlertKind
@@ -15,6 +16,7 @@ import app.aaps.core.interfaces.alerts.AlertOrigin
 import app.aaps.core.interfaces.alerts.AlertPlatform
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.AlertSound
+import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.NightscoutAlert
 import app.aaps.core.interfaces.alerts.SharedSilence
@@ -107,9 +109,18 @@ class AlertsImplTest : TestBase() {
 
         /** The screens and withdrawals in the order they came, for a test of the order. */
         val calls = mutableListOf<String>()
-        override fun showAlarmScreen(alert: Alert) {
+        val screenVibrations = mutableListOf<Boolean>()
+        override fun showAlarmScreen(alert: Alert, vibrate: Boolean) {
             screens += alert.key
+            screenVibrations += vibrate
             calls += "screen:${alert.key}"
+        }
+
+        /** What rings, as the core told last: what has a system notification on Android. */
+        var ringing: List<Alert> = emptyList()
+        val ringingKeys: List<String> get() = ringing.map { it.key }
+        override fun ringing(alerts: List<Alert>) {
+            ringing = alerts
         }
 
         val chimeRingtones = mutableListOf<String?>()
@@ -1545,13 +1556,15 @@ class AlertsImplTest : TestBase() {
     fun `every way an alarm goes quiet opens the screen of the one that still rings`() {
         val second = TestKind("pump", AlertOrigin.PUMP, "second")
         val ways = mapOf<String, () -> Unit>(
-            "mute" to { sut.snooze("pump", "second", 5) },
+            "silence" to { sut.silence("pump", "second", 5) },
+            "dismiss" to { sut.dismiss("pump", "second") },
+            "snooze of its raiser" to { sut.snooze("pump", "second", 5) },
             "resolve" to { sut.resolve("pump", "second") },
             "resolve all of its source" to { sut.resolveAll("pump") },
             "pause" to { sut.pause(listOf(second), now + 60 * 60_000L) },
             "silent" to { sut.setChoice(second, AlertChoice.SILENT) },
-            "silenced on another phone" to {
-                sut.applySharedSilence(SharedSilence(source = "pump", key = "second", raisedAt = 600L, until = now + 30 * 60_000L, sentAt = now))
+            "dismissed on another phone" to {
+                sut.applySharedSilence(SharedSilence(source = "pump", key = "second", until = now + 30 * 60_000L, sentAt = now))
             },
             "swiped away" to {
                 notificationManager.dismiss(NotificationHandle(cards().single { it.text == "second" }.instanceKey))
@@ -2145,113 +2158,768 @@ class AlertsImplTest : TestBase() {
         assertThat(newAlerts().sounds.value).containsExactly("b", AlertSound.Bundled(AlarmSound.ERROR))
     }
 
-    // ---- the silence everywhere (step 2f) -----------------------------------------------------------
+    // ---- Dismiss goes to every phone, Silence stays here (decided 2026-12-17) -----------------------
 
-    private fun bgLow(raisedAt: Long = 500L) = alert(key = "low", source = BgAlert.SOURCE, origin = AlertOrigin.APP, raisedAt = raisedAt, kind = BgAlert.LOW)
+    /** The one BG alarm, as the BG rules raise it. Its stages are those of a low below 70, an urgent low and a high over 180. */
+    private fun bg(kind: BgAlert, stage: AlertStage, severity: AlertSeverity = stage.severity, raisedAt: Long = 500L, text: String? = null) = Alert(
+        kind = kind, key = "low", severity = severity, title = TextRef.Literal(kind.id), text = text?.let { TextRef.Literal(it) }, raisedAt = raisedAt,
+        silenceMinutes = kind.silenceMinutes, stage = stage
+    )
+
+    private val lowStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(6000, 930))
+    private val urgentStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(7000, 1000))
+    private val highStage = AlertStage(AlertSeverity.CRITICAL, high = AlertStage.Depth(2000, 180))
+    private val fallingFromHighStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(4300, 0), high = AlertStage.Depth(2000, 180))
+
+    private fun bgLow(raisedAt: Long = 500L, text: String? = null) = bg(BgAlert.LOW, lowStage, raisedAt = raisedAt, text = text)
+    private fun bgUrgentLow() = bg(BgAlert.URGENT_LOW, urgentStage)
+    private fun bgHigh() = bg(BgAlert.HIGH, highStage)
+
+    /** From another phone: the BG alarm was dismissed there, at [stage]. */
+    private fun dismissedElsewhere(minutes: Int = 30, sentAt: Long = now, stage: AlertStage = lowStage) =
+        SharedSilence(BgAlert.SOURCE, "low", until = now + minutes * 60_000L, sentAt = sentAt, stage = stage)
+
+    private fun assertRings() {
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(0L)
+        assertThat(sut.alarmScreen.value).isEqualTo(BgAlert.SOURCE to "low")
+        assertThat(alertPlatform.ringingKeys).containsExactly("low")
+    }
+
+    private fun assertDismissed() {
+        assertThat(cards()).isEmpty()
+        assertThat(sut.alarmScreen.value).isNull()
+        assertThat(alertPlatform.ringing).isEmpty()
+    }
+
+    private fun minutesFromNow(minutes: Int): Long = now + minutes * 60_000L
+
+    /** The time passes, for the stored silences and for the timers. */
+    private fun pass(minutes: Int) {
+        now += minutes * 60_000L
+        scope.advanceTimeBy(minutes * 60_000L + 1)
+    }
 
     @Test
-    fun `on the master a silence everywhere silences here and is kept for the clients`() {
+    fun `on the master a dismissed alarm goes away and is kept for the clients`() {
         sut.raise(bgLow())
 
-        sut.silenceEverywhere(BgAlert.SOURCE, "low", 60)
+        sut.dismiss(BgAlert.SOURCE, "low")
 
-        assertThat(card().sound).isNull()
+        assertThat(cards()).isEmpty()
+        assertThat(systemPlatform.soundingKey).isNull()
+        assertThat(sut.alarmScreen.value).isNull()
         val shared = SharedSilence.parse(storedShared).single()
-        assertThat(shared.until).isEqualTo(now + 60 * 60_000L)
-        assertThat(shared.raisedAt).isEqualTo(500L)
+        assertThat(shared.until).isEqualTo(minutesFromNow(30))
+        assertThat(shared.stage).isEqualTo(lowStage)
         assertThat(link.sent).isEmpty()
     }
 
     /** Here first, never waiting for the way round: a client out of reach must still stop ringing. */
     @Test
-    fun `on a client a silence everywhere silences here at once and is sent to the master`() {
+    fun `on a client a dismissed alarm goes away at once and the master is told`() {
         whenever(config.AAPSCLIENT).thenReturn(true)
         sut.raise(bgLow())
 
-        sut.silenceEverywhere(BgAlert.SOURCE, "low", 60)
+        sut.dismiss(BgAlert.SOURCE, "low")
 
-        assertThat(card().sound).isNull()
-        assertThat(link.sent.single().until).isEqualTo(now + 60 * 60_000L)
+        assertThat(cards()).isEmpty()
+        assertThat(link.sent.single().until).isEqualTo(minutesFromNow(30))
+        assertThat(link.sent.single().stage).isEqualTo(lowStage)
         assertThat(storedShared).isEqualTo("[]")
     }
 
     @Test
-    fun `only a BG alarm can be silenced everywhere, and only with the link on`() {
-        assertThat(sut.canSilenceEverywhere(bgLow())).isTrue()
-        assertThat(sut.canSilenceEverywhere(alert())).isFalse()
-
-        link.on = false
-
-        assertThat(sut.canSilenceEverywhere(bgLow())).isFalse()
-    }
-
-    @Test
-    fun `a silence from another phone silences the same alarm here`() {
+    fun `a silence is never sent to another phone`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
         sut.raise(bgLow())
 
-        sut.applySharedSilence(SharedSilence(BgAlert.SOURCE, "low", raisedAt = 500L, until = now + 30 * 60_000L, sentAt = now))
+        sut.silence(BgAlert.SOURCE, "low", 30)
+        sut.silence(BgAlert.SOURCE, "low")
+        sut.silenceAll()
 
         assertThat(card().sound).isNull()
-        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(now + 30 * 60_000L)
+        assertThat(link.sent).isEmpty()
+        assertThat(storedShared).isEqualTo("[]")
     }
 
-    /** The master sends every silence back in its doc, also the one this phone gave: that echo changes nothing. */
+    /** A pump's alarm rings on the master only, so there is no other phone to tell. */
     @Test
-    fun `the echo of this phone's own silence changes nothing`() {
+    fun `only a BG alarm is dismissed on the other phones, and only with the link on`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        sut.raise(alert())
+        sut.dismiss("pump", "occlusion")
+        assertThat(link.sent).isEmpty()
+
+        link.on = false
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        assertThat(link.sent).isEmpty()
+        assertThat(cards()).isEmpty()
+    }
+
+    /** What the phone badge on the Dismiss button says has to be what Dismiss does. */
+    @Test
+    fun `Dismiss is for every phone only for a BG alarm and only with the link on`() {
+        sut.raise(bgLow())
+        sut.raise(alert())
+        val cards = cards().mapNotNull { it.alertCard }.associateBy { it.source }
+
+        assertThat(sut.dismissesEverywhere(BgAlert.SOURCE)).isTrue()
+        assertThat(sut.dismissesEverywhere("pump")).isFalse()
+        assertThat(cards.getValue(BgAlert.SOURCE).dismissesEverywhere()).isTrue()
+        assertThat(cards.getValue("pump").dismissesEverywhere()).isFalse()
+
+        // Asked again each time: the card on the screen is older than the change
+        link.on = false
+        assertThat(sut.dismissesEverywhere(BgAlert.SOURCE)).isFalse()
+        assertThat(cards.getValue(BgAlert.SOURCE).dismissesEverywhere()).isFalse()
+    }
+
+    @Test
+    fun `a dismissed alarm that is still there rings again after its usual time`() {
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+        assertThat(sut.active.value).hasSize(1)
+
+        pass(30)
+
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+        assertThat(alertPlatform.screens).containsExactly("low", "low")
+        assertThat(alertPlatform.ringingKeys).containsExactly("low")
+    }
+
+    @Test
+    fun `a dismissed alarm stays away when its text changes and after a restart`() {
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        sut.raise(bgLow(text = "3.4"))
+        assertThat(cards()).isEmpty()
+
+        val restarted = newAlerts()
+        restarted.raise(bgLow())
+        assertThat(cards()).isEmpty()
+        assertThat(restarted.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
+    }
+
+    /** Insulin delivery and a very low BG must not go out of sight. */
+    @Test
+    fun `a dismissed urgent low keeps a quiet card, here and on the other phones`() {
+        sut.raise(bgUrgentLow())
+
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        assertThat(card().sound).isNull()
+        assertThat(alertPlatform.ringing).isEmpty()
+        assertThat(sut.alarmScreen.value).isNull()
+
+        val other = newAlerts()
+        sut.resolve(BgAlert.SOURCE, "low")
+        other.raise(bgUrgentLow())
+        other.applySharedSilence(dismissedElsewhere(stage = urgentStage))
+        assertThat(card().sound).isNull()
+        assertThat(other.alarmScreen.value).isNull()
+    }
+
+    @Test
+    fun `an alarm dismissed on another phone goes away here, with its alarm screen`() {
+        sut.raise(bgLow())
+        assertThat(sut.alarmScreen.value).isEqualTo(BgAlert.SOURCE to "low")
+
+        sut.applySharedSilence(dismissedElsewhere())
+
+        assertThat(cards()).isEmpty()
+        assertThat(sut.alarmScreen.value).isNull()
+        assertThat(alertPlatform.ringing).isEmpty()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
+        // Not given on to the other phones a second time
+        assertThat(storedShared).isEqualTo("[]")
+        assertThat(link.sent).isEmpty()
+    }
+
+    /** Silenced here for longer, the quiet card goes, and it rings again only when this phone's own time is over. */
+    @Test
+    fun `an alarm silenced here goes away when another phone dismisses it, and keeps the longer time`() {
         sut.raise(bgLow())
         sut.silence(BgAlert.SOURCE, "low", 60)
+        assertThat(card().sound).isNull()
+
+        sut.applySharedSilence(dismissedElsewhere())
+
+        assertThat(cards()).isEmpty()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(60))
+    }
+
+    /** The master sends every dismissal back in its doc, also the one this phone gave: that echo changes nothing. */
+    @Test
+    fun `the echo of this phone's own dismissal changes nothing`() {
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
         val snoozes = alertPlatform.snoozes.size
 
-        sut.applySharedSilence(SharedSilence(BgAlert.SOURCE, "low", raisedAt = 500L, until = now + 30 * 60_000L, sentAt = now))
+        sut.applySharedSilence(dismissedElsewhere())
 
-        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(now + 60 * 60_000L)
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
         assertThat(alertPlatform.snoozes).hasSize(snoozes)
     }
 
+    /** A kind that is silent on this phone: its card goes and comes back, and nothing rings, also not from a booking (iOS). */
     @Test
-    fun `a silence from a phone whose clock is far ahead is refused`() {
+    fun `a silent kind dismissed on another phone comes back without a ring`() {
+        sut.setChoice(BgAlert.LOW, AlertChoice.SILENT)
         sut.raise(bgLow())
 
-        sut.applySharedSilence(SharedSilence(BgAlert.SOURCE, "low", raisedAt = 500L, until = now + 30 * 60_000L, sentAt = now + 10 * 60_000L))
+        sut.applySharedSilence(dismissedElsewhere())
+        assertThat(cards()).isEmpty()
+        assertThat(alertPlatform.snoozes).isEmpty()
 
-        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(0L)
-    }
-
-    /** The readings may come to this phone a moment later: the silence waits for the alarm it is for. */
-    @Test
-    fun `a silence for an alarm not raised here yet holds when it is raised`() {
-        sut.applySharedSilence(SharedSilence(BgAlert.SOURCE, "low", raisedAt = 500L, until = now + 30 * 60_000L, sentAt = now))
-
-        sut.raise(bgLow())
+        pass(30)
 
         assertThat(card().sound).isNull()
         assertThat(alertPlatform.screens).isEmpty()
+        assertThat(alertPlatform.ringing).isEmpty()
+    }
+
+    /** The smart silence of the BG alarms makes a silence longer. That is not an answer: the card does not come back. */
+    @Test
+    fun `a dismissed alarm whose raiser makes the time longer stays away`() {
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        sut.snooze(BgAlert.SOURCE, "low", 45)
+
+        assertThat(cards()).isEmpty()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(45))
     }
 
     @Test
-    fun `a waiting silence does not silence a later occurrence`() {
-        sut.applySharedSilence(SharedSilence(BgAlert.SOURCE, "low", raisedAt = 500L, until = now + 30 * 60_000L, sentAt = now))
+    fun `information that was dismissed does not come back`() {
+        sut.raise(alert(severity = AlertSeverity.INFO))
 
-        sut.raise(bgLow(raisedAt = 500L + 60 * 60_000L))
+        sut.dismiss("pump", "occlusion")
+        assertThat(cards()).isEmpty()
+        pass(31)
+
+        assertThat(cards()).isEmpty()
+        assertThat(alertPlatform.snoozes).isEmpty()
+    }
+
+    /** Answered on a notification left by a run that died, before the raiser raised it again: the other phones hear of it too. */
+    @Test
+    fun `a dismiss tapped before the alarm is raised again holds and reaches the other phones`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        sut.dismiss(BgAlert.SOURCE, "low")
+        assertThat(link.sent).isEmpty()
+
+        sut.raise(bgLow())
+
+        assertThat(cards()).isEmpty()
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(link.sent.single().until).isEqualTo(minutesFromNow(30))
+    }
+
+    /** The alarm ended a moment before the tap. The next one is new, and the user has not seen it. */
+    @Test
+    fun `an answer to an alarm that just ended does not quiet the next one`() {
+        sut.raise(bgLow())
+        sut.resolve(BgAlert.SOURCE, "low")
+
+        sut.dismiss(BgAlert.SOURCE, "low")
+        sut.silence(BgAlert.SOURCE, "low", 15)
+        sut.raise(bgLow(raisedAt = 900L))
+
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+    }
+
+    // ---- an event: Dismiss ends it, Silence delays it -----------------------------------------------
+
+    @Test
+    fun `dismissing an event ends it and runs its answer once`() {
+        var answers = 0
+        sut.raise(alert(lifetime = AlertLifetime.EVENT, onAnswered = { answers++ }))
+
+        sut.dismiss("pump", "occlusion")
+        sut.dismiss("pump", "occlusion")
+
+        assertThat(sut.active.value).isEmpty()
+        assertThat(cards()).isEmpty()
+        assertThat(sut.alarmScreen.value).isNull()
+        assertThat(answers).isEqualTo(1)
+    }
+
+    @Test
+    fun `an event silenced for some minutes rings again after them`() {
+        var answers = 0
+        sut.raise(alert(lifetime = AlertLifetime.EVENT, onAnswered = { answers++ }))
+
+        sut.silence("pump", "occlusion", 5)
+        assertThat(card().sound).isNull()
+        assertThat(sut.alarmScreen.value).isNull()
+        pass(5)
+
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "occlusion")
+        assertThat(answers).isEqualTo(0)
+    }
+
+    /** The watch's quick snooze names no alarm: an event is answered, the others are quiet for their usual time. */
+    @Test
+    fun `silencing all answers the events, quiets the rest and opens no screen`() {
+        var answers = 0
+        sut.raise(alert(key = "bolus", lifetime = AlertLifetime.EVENT, onAnswered = { answers++ }))
+        sut.raise(alert())
+        sut.raise(alert(key = "battery", severity = AlertSeverity.WARNING))
+        val screens = alertPlatform.screens.size
+
+        sut.silenceAll()
+
+        assertThat(sut.active.value.map { it.key }).containsExactly("occlusion", "battery")
+        assertThat(answers).isEqualTo(1)
+        assertThat(systemPlatform.soundingKey).isNull()
+        assertThat(alertPlatform.screens).hasSize(screens)
+        assertThat(sut.alarmScreen.value).isNull()
+        // A warning does not ring on: it was not what the user silenced
+        assertThat(alertPlatform.ringingKeys).containsExactly("battery")
+    }
+
+    // ---- one place at a time: what rings, and whose screen is up ------------------------------------
+
+    @Test
+    fun `the platform is told of every alert that waits for an answer, and of no other`() {
+        sut.setChoice(TestKind("pump", AlertOrigin.PUMP, "quiet"), AlertChoice.SILENT)
+        sut.raise(alert())
+        sut.raise(alert(key = "battery", severity = AlertSeverity.WARNING))
+        sut.raise(alert(key = "info", severity = AlertSeverity.INFO))
+        sut.raise(alert(key = "quiet"))
+        assertThat(alertPlatform.ringingKeys).containsExactly("occlusion", "battery")
+
+        sut.silence("pump", "battery", 15)
+        assertThat(alertPlatform.ringingKeys).containsExactly("occlusion")
+
+        pass(15)
+        assertThat(alertPlatform.ringingKeys).containsExactly("occlusion", "battery")
+
+        sut.resolve("pump", "battery")
+        sut.resolve("pump", "occlusion")
+        assertThat(alertPlatform.ringing).isEmpty()
+    }
+
+    /** Only an alert that is no alarm on this phone may have a copy of its card in the tray, when the user wants that. */
+    @Test
+    fun `the card of an alert that rings, or was answered, has no copy in the system tray`() {
+        sut.raise(alert())
+        assertThat(card().alertCard!!.inSystemTray).isFalse()
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard!!.inSystemTray).isFalse()
+        sut.pause(listOf(TestKind("pump", AlertOrigin.PUMP, "occlusion")), minutesFromNow(60))
+        assertThat(card().alertCard!!.inSystemTray).isFalse()
+        sut.resolveAll("pump")
+
+        sut.setChoice(TestKind("pump", AlertOrigin.PUMP, "quiet"), AlertChoice.SILENT)
+        sut.raise(alert(key = "quiet"))
+        assertThat(card().alertCard!!.inSystemTray).isTrue()
+        sut.resolveAll("pump")
+
+        sut.raise(alert(key = "info", severity = AlertSeverity.INFO))
+        assertThat(card().alertCard!!.inSystemTray).isTrue()
+    }
+
+    /** The user saw it in another place, so the list does not open by itself for it. Another important card opens it. */
+    @Test
+    fun `no card of an alert opens the list by itself`() {
+        sut.raise(alert())
+        assertThat(card().opensList).isFalse()
+
+        notificationManager.post(NotificationId.PLUGIN_WORK_FAILED, "failed", sound = AlarmSound.ALARM)
+
+        assertThat(notificationManager.notifications.value.filter { it.opensList }.map { it.id }).containsExactly(NotificationId.PLUGIN_WORK_FAILED)
+    }
+
+    @Test
+    fun `Dismiss on the card dismisses the alarm on every phone`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        sut.raise(bgLow())
+
+        card().alertCard!!.onDismiss()
+
+        assertThat(cards()).isEmpty()
+        assertThat(link.sent).hasSize(1)
+    }
+
+    @Test
+    fun `a tap on the card opens the alarm screen, also of a warning, until it is answered`() {
+        sut.raise(alert(severity = AlertSeverity.WARNING))
+        assertThat(sut.alarmScreen.value).isNull()
+
+        card().alertCard!!.onOpen!!()
+        assertThat(alertPlatform.screens).containsExactly("occlusion")
+        assertThat(alertPlatform.screenVibrations).containsExactly(false)
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "occlusion")
+
+        sut.silence("pump", "occlusion", 15)
+        assertThat(sut.alarmScreen.value).isNull()
+
+        // Quiet, it can still be opened, and the raiser's longer silence does not close it
+        card().alertCard!!.onOpen!!()
+        sut.snooze("pump", "occlusion", 45)
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "occlusion")
+        sut.dismiss("pump", "occlusion")
+        assertThat(sut.alarmScreen.value).isNull()
+    }
+
+    @Test
+    fun `information has nothing to open`() {
+        sut.raise(alert(severity = AlertSeverity.INFO))
+
+        assertThat(card().alertCard!!.onOpen).isNull()
+    }
+
+    @Test
+    fun `a screen opened from the notification is known, and refused for an alert that is over`() {
+        sut.raise(alert(severity = AlertSeverity.WARNING))
+
+        assertThat(sut.screenOpened("pump", "occlusion")).isTrue()
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "occlusion")
+
+        sut.resolve("pump", "occlusion")
+        assertThat(sut.alarmScreen.value).isNull()
+        assertThat(sut.screenOpened("pump", "occlusion")).isFalse()
+        assertThat(sut.alarmScreen.value).isNull()
+    }
+
+    /** The screen shows what came of the action: it closes when the alert ends or is answered, not when the action fails. */
+    @Test
+    fun `the alarm screen stays open while the action runs and after it failed`() {
+        sut.raise(alert(action = AlertAction(TextRef.Literal("Clear")) { false }))
+
+        sut.act("pump", "occlusion")
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "occlusion")
+        scope.runCurrent()
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "occlusion")
+
+        sut.silence("pump", "occlusion", 15)
+        assertThat(sut.alarmScreen.value).isNull()
+    }
+
+    /** Only the start of an alarm vibrates, and not one that vibrates by itself. */
+    @Test
+    fun `the phone vibrates with the screen of a new alarm only`() {
+        sut.raise(alert())
+        sut.raise(alert(key = "empty"))
+        sut.silence("pump", "empty", 15)
+        assertThat(alertPlatform.screens).containsExactly("occlusion", "empty", "occlusion").inOrder()
+        assertThat(alertPlatform.screenVibrations).containsExactly(true, true, false).inOrder()
+
+        sut.setChoice(TestKind("pump", AlertOrigin.PUMP, "buzz"), AlertChoice.VIBRATE)
+        sut.raise(alert(key = "buzz"))
+        assertThat(alertPlatform.screenVibrations.last()).isFalse()
+    }
+
+    @Test
+    fun `the buttons of an alert follow its lifetime, its source and its severity`() {
+        fun warning(a: Alert) = Alert(kind = a.kind, key = a.key, severity = AlertSeverity.WARNING, title = a.title, raisedAt = a.raisedAt, lifetime = a.lifetime)
+
+        assertThat(bgLow().answers).isEqualTo(AlertAnswers(dismiss = true, silenceMinutes = listOf(15)))
+        assertThat(warning(bgLow()).answers).isEqualTo(AlertAnswers(dismiss = true, silenceMinutes = listOf(15, 30)))
+        assertThat(alert().answers).isEqualTo(AlertAnswers(dismiss = false, silenceMinutes = listOf(15, 30)))
+        assertThat(warning(alert()).answers).isEqualTo(AlertAnswers(dismiss = false, silenceMinutes = listOf(5, 15, 30)))
+        assertThat(alert(lifetime = AlertLifetime.EVENT).answers).isEqualTo(AlertAnswers(dismiss = true, silenceMinutes = listOf(5)))
+    }
+
+    @Test
+    fun `a dismissal from a phone whose clock is far ahead is refused`() {
+        sut.raise(bgLow())
+
+        sut.applySharedSilence(dismissedElsewhere(sentAt = now + 10 * 60_000L))
+
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(0L)
+    }
+
+    /** The readings may come to this phone a moment later: the dismissal waits for the alarm it is for. */
+    @Test
+    fun `a dismissal of an alarm not raised here yet holds when it is raised`() {
+        sut.applySharedSilence(dismissedElsewhere())
+
+        sut.raise(bgLow())
+
+        assertThat(cards()).isEmpty()
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
+    }
+
+    @Test
+    fun `a waiting dismissal does not quiet a later occurrence`() {
+        sut.applySharedSilence(dismissedElsewhere())
+
+        sut.raise(bgLow(raisedAt = minutesFromNow(10)))
 
         assertThat(alertPlatform.screens).containsExactly("low")
     }
 
+    /** The other phone had no network for a while. This one rang on all the time. */
     @Test
-    fun `urgent low is silenced from another phone only briefly`() {
-        sut.raise(alert(key = "low", source = BgAlert.SOURCE, origin = AlertOrigin.APP, kind = BgAlert.URGENT_LOW))
+    fun `a dismissal that comes late ends the alarm that rings since then`() {
+        sut.raise(bgLow())
+        pass(20)
+        assertRings()
 
-        sut.applySharedSilence(SharedSilence(BgAlert.SOURCE, "low", raisedAt = 500L, until = now + 120 * 60_000L, sentAt = now))
+        sut.applySharedSilence(dismissedElsewhere(minutes = 10, sentAt = minutesFromNow(-20)))
+
+        assertDismissed()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(10))
+    }
+
+    @Test
+    fun `urgent low is dismissed from another phone only briefly`() {
+        sut.raise(bgUrgentLow())
+
+        sut.applySharedSilence(dismissedElsewhere(minutes = 120, stage = urgentStage))
 
         assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(now + Alerts.PROTECTED_SILENCE_MAX_MINUTES * 60_000L)
     }
 
     @Test
     fun `the master's list keeps one silence per alarm and drops the ones that are over`() {
-        val first = SharedSilence(BgAlert.SOURCE, "low", raisedAt = 1L, until = now + 60_000L, sentAt = now)
-        val over = SharedSilence(BgAlert.SOURCE, "high", raisedAt = 1L, until = now - 1L, sentAt = now)
+        val first = SharedSilence(BgAlert.SOURCE, "low", until = now + 60_000L, sentAt = now)
+        val over = SharedSilence(BgAlert.SOURCE, "high", until = now - 1L, sentAt = now)
         val second = first.copy(until = now + 120_000L)
 
         assertThat(SharedSilence.merge(listOf(first, over), second, now)).containsExactly(second)
+    }
+
+    // ---- one BG alarm that gets better and worse (decided 2026-12-17) -------------------------------
+
+    @Test
+    fun `a new reading and another name of the same alarm do not ring again`() {
+        sut.raise(bgLow(text = "3.8"))
+
+        sut.raise(bgLow(raisedAt = 900L, text = "3.7"))
+
+        assertRings()
+        assertThat(card().text).isEqualTo("text")
+        assertThat(sut.active.value.single().raisedAt).isEqualTo(900L)
+        assertThat(alertPlatform.screens).containsExactly("low")
+    }
+
+    @Test
+    fun `an alarm that gets worse rings through a Dismiss and through a Silence`() {
+        val answers = listOf({ sut.dismiss(BgAlert.SOURCE, "low") }, { sut.silence(BgAlert.SOURCE, "low", 60) })
+        answers.forEach { answer ->
+            storedSilences = "[]"
+            setUp()
+            alertPlatform.screens.clear()
+            sut.raise(bgLow())
+            answer()
+            assertThat(sut.alarmScreen.value).isNull()
+
+            sut.raise(bgUrgentLow())
+
+            assertRings()
+            assertThat(alertPlatform.screens).containsExactly("low", "low")
+            // Nothing of the old answer is left for a restart
+            assertThat(storedSilences).isEqualTo("[]")
+        }
+    }
+
+    @Test
+    fun `a dismissed low does not quiet a high`() {
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        sut.raise(bgHigh())
+
+        assertRings()
+    }
+
+    @Test
+    fun `a dismissed alarm that gets better, and as bad as it was, stays away`() {
+        sut.raise(bgUrgentLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        sut.raise(bgLow())
+        sut.raise(bgUrgentLow())
+
+        assertThat(card().sound).isNull()
+        assertThat(sut.alarmScreen.value).isNull()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(15))
+    }
+
+    /** A high that comes down fast is one alarm with one Dismiss. But a second fall is news, though the high was there all the time. */
+    @Test
+    fun `a Dismiss holds for the high when the fall is over, and not for the next fall`() {
+        sut.raise(bg(BgAlert.FALLING_FAST, fallingFromHighStage))
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        sut.raise(bgHigh())
+        assertDismissed()
+
+        sut.raise(bg(BgAlert.FALLING_FAST, fallingFromHighStage))
+        assertRings()
+    }
+
+    @Test
+    fun `what is over is forgotten also by the stored answer`() {
+        sut.raise(bg(BgAlert.FALLING_FAST, fallingFromHighStage))
+        sut.dismiss(BgAlert.SOURCE, "low")
+        sut.raise(bgHigh())
+
+        sut = newAlerts()
+        sut.raise(bg(BgAlert.FALLING_FAST, fallingFromHighStage))
+
+        assertRings()
+    }
+
+    /** A warning sounds once. With no answer to it, each time it gets worse is told, as before there was one BG alarm. */
+    @Test
+    fun `a warning sounds each time it gets worse`() {
+        val below70 = AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(6000, 930))
+        val below65 = AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(6000, 935))
+
+        sut.raise(bg(BgAlert.LOW, below70, text = "68"))
+        sut.raise(bg(BgAlert.LOW, below65, text = "64"))
+        assertThat(alertPlatform.chimes).hasSize(2)
+        sut.raise(bg(BgAlert.LOW, below70, text = "69"))
+        assertThat(alertPlatform.chimes).hasSize(2)
+        sut.raise(bg(BgAlert.LOW, below65, text = "63"))
+        assertThat(alertPlatform.chimes).hasSize(3)
+    }
+
+    /** The answer on the other phone was for a low. Here it is an urgent low, which nobody has seen. */
+    @Test
+    fun `a Dismiss of another phone does not quiet a worse alarm here`() {
+        sut.raise(bgUrgentLow())
+
+        sut.applySharedSilence(dismissedElsewhere())
+
+        assertRings()
+    }
+
+    @Test
+    fun `a Dismiss of a worse alarm on another phone holds here, and also when it gets as bad`() {
+        sut.raise(bgLow())
+
+        sut.applySharedSilence(dismissedElsewhere(minutes = 60, stage = urgentStage))
+        assertDismissed()
+
+        sut.raise(bgUrgentLow())
+        // A very low BG must not go out of sight, and is never quiet for long
+        assertThat(card().sound).isNull()
+        assertThat(sut.alarmScreen.value).isNull()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(now + Alerts.PROTECTED_SILENCE_MAX_MINUTES * 60_000L)
+    }
+
+    /** The master sends its list with every status document. */
+    @Test
+    fun `a Dismiss of another phone is used once`() {
+        val dismissal = dismissedElsewhere()
+        sut.raise(bgLow())
+        sut.applySharedSilence(dismissal)
+        sut.raise(bgUrgentLow())
+        assertRings()
+
+        // Better again, but the urgent low was not answered
+        sut.raise(bgLow())
+        sut.applySharedSilence(dismissal)
+
+        assertRings()
+    }
+
+    @Test
+    fun `the echo of this phone's own Dismiss is not used again`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+        sut.raise(bgUrgentLow())
+        sut.raise(bgLow())
+
+        sut.applySharedSilence(link.sent.single())
+
+        assertRings()
+    }
+
+    /** With the long time of the one and the urgent low of the other, an urgent low would be quiet for an hour. */
+    @Test
+    fun `of two answers that do not cover each other the newer one holds`() {
+        sut.raise(bgLow())
+        sut.silence(BgAlert.SOURCE, "low", 60)
+
+        sut.applySharedSilence(dismissedElsewhere(minutes = 15, stage = urgentStage))
+
+        assertDismissed()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(15))
+    }
+
+    @Test
+    fun `after a restart an answer holds for what is not worse`() {
+        sut.raise(bgLow())
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        // Named by another rule now, which matched a little later
+        sut = newAlerts()
+        sut.raise(bgLow(raisedAt = minutesFromNow(5)))
+        assertThat(cards()).isEmpty()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
+
+        sut = newAlerts()
+        sut.raise(bgUrgentLow())
+        assertRings()
+    }
+
+    /** Smart silence makes a silence longer while BG comes back. When it does not, the alarm must ring as ever. */
+    @Test
+    fun `an alarm whose silence was made longer rings when it gets worse`() {
+        sut.raise(bgLow())
+        sut.silence(BgAlert.SOURCE, "low", 15)
+        sut.snooze(BgAlert.SOURCE, "low", 25)
+
+        sut.raise(bgUrgentLow())
+
+        assertRings()
+    }
+
+    /** One alarm for kinds with different choices: the card follows the kind that names it now. */
+    @Test
+    fun `a card comes back when the alarm gets a kind that is not off`() {
+        sut.raise(bgLow())
+        sut.setChoice(BgAlert.LOW, AlertChoice.OFF)
+        assertThat(cards()).isEmpty()
+
+        sut.setChoice(BgAlert.HIGH, AlertChoice.SILENT)
+        sut.raise(bgHigh())
+
+        assertThat(card().sound).isNull()
+    }
+
+    @Test
+    fun `an alarm that got worse while its kind was paused rings when the pause ends`() {
+        sut.raise(bgLow())
+        sut.pause(listOf(BgAlert.LOW, BgAlert.HIGH), minutesFromNow(60))
+        sut.raise(bgHigh())
+        assertThat(card().sound).isNull()
+
+        sut.resume(listOf(BgAlert.LOW, BgAlert.HIGH))
+
+        assertRings()
+    }
+
+    /** The screen of an older alarm can come back when the user opens AAPS, after they opened and left another one's. */
+    @Test
+    fun `the core knows which alarm is on the screen`() {
+        sut.raise(bgLow())
+        sut.raise(alert(severity = AlertSeverity.WARNING))
+        sut.screenOpened("pump", "occlusion")
+
+        sut.screenShown(BgAlert.SOURCE, "low")
+        assertThat(sut.alarmScreen.value).isEqualTo(BgAlert.SOURCE to "low")
+
+        sut.dismiss(BgAlert.SOURCE, "low")
+        val before = sut.alarmScreen.value
+        // Answered: a late start of its screen does not make it the one on the screen
+        sut.screenShown(BgAlert.SOURCE, "low")
+        sut.screenShown(BgAlert.SOURCE, "not there")
+        assertThat(sut.alarmScreen.value).isEqualTo(before)
     }
 }

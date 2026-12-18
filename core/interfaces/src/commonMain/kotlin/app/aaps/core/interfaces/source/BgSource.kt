@@ -34,6 +34,10 @@ interface BgSource {
     val appPackages: List<String>
         get() = emptyList()
 
+    /** The group this source is listed in, in the BG source list of the configuration. */
+    val sourceGroup: BgSourceGroup
+        get() = BgSourceGroup.THROUGH_APP
+
     /** Where a calibration the user enters goes. */
     val calibrationMode: CalibrationMode
         get() = CalibrationMode.AAPS
@@ -65,6 +69,19 @@ interface BgSource {
      * @return null when it was taken, or why it was not, for the user to read
      */
     suspend fun calibrate(bgMgdl: Double): String? = error("${this::class.simpleName} does not take calibrations")
+}
+
+/** The groups of the BG source list in the configuration, in the order they are listed. */
+enum class BgSourceGroup {
+
+    /** AAPS connects to the sensor itself, with no other app. */
+    DIRECT,
+
+    /** Another app reads the sensor and sends the values to AAPS, also by way of Nightscout. */
+    THROUGH_APP,
+
+    /** A source for tests, not for therapy. */
+    TESTING
 }
 
 /** Where a calibration the user enters goes, for one BG source. */

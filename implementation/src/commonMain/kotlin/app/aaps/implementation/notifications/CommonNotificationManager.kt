@@ -1,5 +1,6 @@
 package app.aaps.implementation.notifications
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -107,7 +108,7 @@ class CommonNotificationManager(
         actions: List<NotificationAction>,
         validityCheck: (() -> Boolean)?,
         alarmTitle: String?,
-        canMute: Boolean,
+        alertCard: AlertCard?,
         tellWatch: Boolean,
         breakThroughDnd: Boolean,
         ringtoneUri: String?,
@@ -118,7 +119,7 @@ class CommonNotificationManager(
             id = id, text = text, level = level,
             date = date, validTo = validTo,
             sound = sound, actions = actions, validityCheck = validityCheck,
-            alarmTitle = alarmTitle, canMute = canMute, tellWatch = tellWatch, breakThroughDnd = breakThroughDnd,
+            alarmTitle = alarmTitle, alertCard = alertCard, tellWatch = tellWatch, breakThroughDnd = breakThroughDnd,
             ringtoneUri = ringtoneUri, systemText = systemText, vibrateOnly = vibrateOnly
         )
 
@@ -150,7 +151,7 @@ class CommonNotificationManager(
         actions: List<NotificationAction>,
         validityCheck: (() -> Boolean)?,
         alarmTitle: String? = null,
-        canMute: Boolean = false,
+        alertCard: AlertCard? = null,
         tellWatch: Boolean = true,
         breakThroughDnd: Boolean = false,
         ringtoneUri: String? = null,
@@ -182,7 +183,7 @@ class CommonNotificationManager(
             actions = actions,
             validityCheck = validityCheck,
             alarmTitle = alarmTitle,
-            canMute = canMute,
+            alertCard = alertCard,
             tellWatch = tellWatch,
             breakThroughDnd = breakThroughDnd,
             ringtoneUri = ringtoneUri,
@@ -272,9 +273,8 @@ class CommonNotificationManager(
      * alarms hand off correctly: dismissing the audible one promotes the next remaining one instead of
      * going silent.
      *
-     * The watch follows the same slot: it is told of the alarm that takes the sound, and of silence. These alarms
-     * cannot be muted from the watch: the phone has only Dismiss for them, and they come back by themselves while
-     * their cause lasts.
+     * The watch follows the same slot: it is told of the alarm that takes the sound, with the buttons it has, and of
+     * silence. A card that is not an alert has only Silence there, which takes the card away.
      *
      * Caller must hold [lock].
      */
@@ -294,15 +294,16 @@ class CommonNotificationManager(
                 // Not for an alarm the watch rings by itself: the "time to eat" timer would otherwise show twice.
                 if (top.tellWatch) rxBus.send(
                     EventMobileToWear(
-                        // The alarm's own title and its own answer to Mute. Both used to be fixed here - every alarm
-                        // reached the watch as "Urgent alarm" with no Mute - which was right while the only cards
-                        // were raised by the app itself and `UiInteraction.runAlarm` told the watch separately.
                         EventData.AlarmRinging(
                             now(),
                             title = top.alarmTitle ?: rh.gs(CoreUiStrings.urgent_alarm),
                             status = top.systemBody,
-                            canMute = top.canMute,
-                            vibrateOnly = top.vibrateOnly
+                            canMute = top.alertCard?.answers?.silenceMinutes.orEmpty().isNotEmpty(),
+                            vibrateOnly = top.vibrateOnly,
+                            dismiss = top.alertCard?.answers?.dismiss == true,
+                            silenceMinutes = top.alertCard?.answers?.silenceMinutes.orEmpty(),
+                            source = top.alertCard?.source,
+                            key = top.alertCard?.key
                         )
                     )
                 )

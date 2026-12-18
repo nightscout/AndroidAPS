@@ -76,7 +76,8 @@ class DesktopAlertPlatform(
     /** The alert whose alarm screen should be up, or null. The window shows it; nothing here draws anything. */
     val alarmScreen: StateFlow<AlertId?> = _alarmScreen.asStateFlow()
 
-    override fun showAlarmScreen(alert: Alert) {
+    // A desktop does not vibrate
+    override fun showAlarmScreen(alert: Alert, vibrate: Boolean) {
         aapsLogger.debug(LTag.NOTIFICATION, "Alarm screen asked for: ${alert.source}/${alert.key}")
         _alarmScreen.value = AlertId(alert.source, alert.key)
     }
