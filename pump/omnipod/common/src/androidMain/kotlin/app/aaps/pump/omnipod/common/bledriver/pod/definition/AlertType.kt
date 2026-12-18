@@ -1,7 +1,9 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
 import app.aaps.pump.omnipod.common.bledriver.pod.util.HasValue
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class AlertType(val index: Byte) : HasValue {
 
     AUTO_OFF(0x00.toByte()),

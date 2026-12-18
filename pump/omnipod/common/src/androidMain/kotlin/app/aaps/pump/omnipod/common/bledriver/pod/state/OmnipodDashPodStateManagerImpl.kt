@@ -29,8 +29,9 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.elapsedRealtimeMillis
-import com.google.gson.Gson
 import dev.zacsweers.metro.Inject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -46,8 +47,6 @@ class OmnipodDashPodStateManagerImpl(
     /** One lock for the whole object, as its monitor was for `@Synchronized` and `synchronized(this)`. */
     private val lock = AapsLock()
 
-    private val gson = Gson()
-
     /** Read without the lock first (see [podState]), so it must be volatile: else a thread can see a state that is not built yet. */
     @Volatile private var _podState: PodState? = null
 
@@ -55,7 +54,7 @@ class OmnipodDashPodStateManagerImpl(
     @Volatile private var lastStored: String? = null
 
     /** Internal (rather than private) to allow unit testing within this module.
-     *  Lazily deserialized on first access to keep Gson reflection off the main thread
+     *  Lazily read on first access, to keep the JSON parsing off the main thread
      *  during app startup. */
     internal var podState: PodState
         get() = _podState ?: lock.withLock { _podState ?: load().also { _podState = it } }
@@ -997,9 +996,9 @@ class OmnipodDashPodStateManagerImpl(
     private fun store() {
         try {
             val cleanPodState = podState.copy(ltk = byteArrayOf()) // do not log ltk
-            logger.debug(LTag.PUMPCOMM, "Storing Pod state: ${gson.toJson(cleanPodState)}")
+            logger.debug(LTag.PUMPCOMM, "Storing Pod state: ${podStateJson.encodeToString(PodState.serializer(), cleanPodState)}")
 
-            val serialized = gson.toJson(podState)
+            val serialized = podStateJson.encodeToString(PodState.serializer(), podState)
             // In one step with the check in reloadIfChangedOutside, which must not see the new text in storage
             // before it is known here as our own.
             lock.withLock {
@@ -1032,7 +1031,7 @@ class OmnipodDashPodStateManagerImpl(
         lastStored = stored
         if (stored != null) {
             try {
-                return gson.fromJson(stored, PodState::class.java)
+                return podStateJson.decodeFromString(PodState.serializer(), stored)
             } catch (ex: Exception) {
                 logger.error(LTag.PUMPCOMM, "Failed to deserialize Pod state", ex)
             }
@@ -1040,6 +1039,7 @@ class OmnipodDashPodStateManagerImpl(
         return PodState()
     }
 
+    @Serializable
     data class PodState(
         var activationProgress: ActivationProgress = ActivationProgress.NOT_STARTED,
         var lastUpdatedSystem: Long = 0,
@@ -1063,8 +1063,8 @@ class OmnipodDashPodStateManagerImpl(
         var timeChangeInProgress: Boolean = false,
         var suspendAlertsEnabled: Boolean = false,
 
-        var bleVersion: SoftwareVersion? = null,
-        var firmwareVersion: SoftwareVersion? = null,
+        @Serializable(with = SoftwareVersionOrNull::class) var bleVersion: SoftwareVersion? = null,
+        @Serializable(with = SoftwareVersionOrNull::class) var firmwareVersion: SoftwareVersion? = null,
         var lotNumber: Long? = null,
         var podSequenceNumber: Long? = null,
         var pulseRate: Short? = null,
@@ -1087,14 +1087,14 @@ class OmnipodDashPodStateManagerImpl(
         var podStatus: PodStatus? = null,
         var deliveryStatus: DeliveryStatus? = null,
         var minutesSinceActivation: Short? = null,
-        var activeAlerts: Set<AlertType>? = null,
+        @Serializable(with = AlertSetOrNull::class) var activeAlerts: Set<AlertType>? = null,
         var alarmType: AlarmType? = null,
         var pdmRef: String? = null,
 
-        var basalProgram: BasalProgram? = null,
-        var tempBasal: OmnipodDashPodStateManager.TempBasal? = null,
-        var activeCommand: OmnipodDashPodStateManager.ActiveCommand? = null,
-        var lastBolus: OmnipodDashPodStateManager.LastBolus? = null,
+        @Serializable(with = BasalProgramOrNull::class) var basalProgram: BasalProgram? = null,
+        @Serializable(with = TempBasalOrNull::class) var tempBasal: OmnipodDashPodStateManager.TempBasal? = null,
+        @Serializable(with = ActiveCommandOrNull::class) var activeCommand: OmnipodDashPodStateManager.ActiveCommand? = null,
+        @Serializable(with = LastBolusOrNull::class) var lastBolus: OmnipodDashPodStateManager.LastBolus? = null,
 
         var bolusPulsesDelivered: Short? = null,  // Cumulative count of bolus pulses for basal tracking
         var basalExpected: Double? = null,  // Initialized to actual on first drift calculation

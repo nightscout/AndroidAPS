@@ -4,10 +4,12 @@ import app.aaps.core.data.time.systemUtcOffsetAt
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
 
 /** The time zone used to build a basal command, not the time zone at a later confirmation. */
+@Serializable
 data class PodTimeZone(val id: String, val offset: Int, val updatedAt: Long) {
 
     companion object {

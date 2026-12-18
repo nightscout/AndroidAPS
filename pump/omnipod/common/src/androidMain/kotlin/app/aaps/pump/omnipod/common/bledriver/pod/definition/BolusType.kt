@@ -1,13 +1,16 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
 import app.aaps.core.data.model.BS
-import com.google.gson.annotations.SerializedName
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
+@Serializable(with = BolusTypeSerializer::class)
 enum class BolusType {
-    // Alternate "NORMAL" reads pod state persisted by AAPS 3.x, when this field was BS.Type (Gson
-    // stores enums by name, so old JSON has "NORMAL" here, not "DEFAULT"). Keep while upgrades from
-    // AAPS 3.x are supported.
-    @SerializedName(value = "DEFAULT", alternate = ["NORMAL"])
     DEFAULT, SMB, BASAL_CORRECTION, PRIMING;
 
     // Null for BASAL_CORRECTION: it has no AAPS equivalent and must never be synced as a bolus.
@@ -31,3 +34,20 @@ enum class BolusType {
         }
     }
 }
+
+/**
+ * The name of the bolus type. "NORMAL" is read as [BolusType.DEFAULT]: the pod state that AAPS 3.x saved has it, because
+ * this field was `BS.Type` then. Keep it while updates from AAPS 3.x are supported.
+ */
+internal object BolusTypeSerializer : KSerializer<BolusType> {
+
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("app.aaps.pump.omnipod.common.BolusType", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: BolusType) = encoder.encodeString(value.name)
+
+    override fun deserialize(decoder: Decoder): BolusType {
+        val name = decoder.decodeString()
+        return if (name == "NORMAL") BolusType.DEFAULT else BolusType.valueOf(name)
+    }
+}
+

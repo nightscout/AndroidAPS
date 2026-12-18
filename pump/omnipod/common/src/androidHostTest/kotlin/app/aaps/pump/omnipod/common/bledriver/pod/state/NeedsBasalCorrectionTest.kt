@@ -10,7 +10,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
-import com.google.gson.Gson
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -248,19 +247,16 @@ class NeedsBasalCorrectionTest : TestBase() {
 
     @Test
     fun `old saved state uses the status timestamp and new state preserves the basal timestamp`() {
-        val gson = Gson()
+        val serializer = OmnipodDashPodStateManagerImpl.PodState.serializer()
         val hour = 3_600_000L
         val start = 1_700_000_000_000L
-        sut.podState = gson.fromJson(
-            """{"lastUpdatedSystem":$start,"basalExpected":2.0}""",
-            OmnipodDashPodStateManagerImpl.PodState::class.java
-        )
+        sut.podState = podStateJson.decodeFromString(serializer, """{"lastUpdatedSystem":$start,"basalExpected":2.0}""")
         assertThat(sut.podState.basalExpectedUpdatedAt).isNull()
         sut.confirmTimeZone(PodTimeZone("UTC", 0, start))
         sut.basalProgram = BasalProgram(listOf(BasalProgram.Segment(0, 48, 100)))
         sut.updateBasalExpected(start + hour)
 
-        sut.podState = gson.fromJson(gson.toJson(sut.podState), OmnipodDashPodStateManagerImpl.PodState::class.java)
+        sut.podState = podStateJson.decodeFromString(serializer, podStateJson.encodeToString(serializer, sut.podState))
         assertThat(sut.podState.basalExpectedUpdatedAt).isEqualTo(start + hour)
         assertThat(sut.lastUpdatedSystem).isEqualTo(start)
         sut.updateBasalExpected(start + 2 * hour)

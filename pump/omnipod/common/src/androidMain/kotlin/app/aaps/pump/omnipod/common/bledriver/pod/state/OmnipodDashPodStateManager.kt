@@ -15,6 +15,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.time.Duration
 
 sealed class CommandConfirmationFromState
@@ -178,16 +180,16 @@ interface OmnipodDashPodStateManager {
     var basalCorrectionInProgress: Boolean
     fun needsBasalCorrection(): Boolean
 
+    @Serializable
     data class ActiveCommand(
         val sequence: Short,
         val createdRealtime: Long,
         var sentRealtime: Long = 0,
         val historyId: Long,
         // Runtime-only: set on a failed send and read back immediately from the in-memory command in the
-        // confirm path; never restored from persistence. @Transient keeps Gson from serializing it — a
-        // Throwable can't round-trip through JSON (and on JDK 17+ makeAccessible on Throwable#detailMessage
-        // throws, flooding test logs).
-        @Transient var sendError: Throwable?,
+        // confirm path; never restored from persistence. @Transient keeps it out of the saved JSON: a
+        // Throwable cannot be stored.
+        @Transient var sendError: Throwable? = null,
         var basalProgram: BasalProgram?,
         val tempBasal: TempBasal?,
         val requestedBolus: Double?,
@@ -195,8 +197,10 @@ interface OmnipodDashPodStateManager {
     )
 
     // TODO: set created to "now" on boot
+    @Serializable
     data class TempBasal(val startTime: Long, val rate: Double, val durationInMinutes: Short)
 
+    @Serializable
     data class LastBolus(
         val startTime: Long,
         val requestedUnits: Double,

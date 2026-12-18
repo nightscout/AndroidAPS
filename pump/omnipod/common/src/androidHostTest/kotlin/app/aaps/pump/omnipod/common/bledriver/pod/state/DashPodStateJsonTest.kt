@@ -186,6 +186,28 @@ class DashPodStateJsonTest : TestBase() {
     }
 
     @Test
+    fun `a part that cannot be read does not lose the pod`() {
+        val state = read(
+            """
+            {"activationProgress":"COMPLETED","uniqueId":4242001,"ltk":[1,2],
+            "activeCommand":{"sequence":"not a number"},
+            "lastBolus":{"startTime":1765990000000,"requestedUnits":1.0,"bolusUnitsRemaining":0.0,"deliveryComplete":true,
+            "historyId":5,"bolusType":"A_TYPE_THAT_IS_NEW"},
+            "basalProgram":{"segments":[{"startSlotIndex":0,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":100}]},
+            "activeAlerts":["LOW_RESERVOIR","AN_ALERT_THAT_IS_NEW"],"podStatus":"A_STATUS_THAT_IS_NEW"}
+            """.trimIndent()
+        )
+
+        assertThat(state.uniqueId).isEqualTo(4_242_001L)
+        assertThat(state.ltk).isEqualTo(byteArrayOf(1, 2))
+        assertThat(state.basalProgram!!.segments).containsExactly(BasalProgram.Segment(0, 48, 100))
+        assertThat(state.activeCommand).isNull()
+        assertThat(state.lastBolus).isNull()
+        assertThat(state.activeAlerts).isNull()
+        assertThat(state.podStatus).isNull()
+    }
+
+    @Test
     fun `an empty state is the state of no pod`() {
         val state = read("{}")
         assertThat(state.activationProgress).isEqualTo(ActivationProgress.NOT_STARTED)

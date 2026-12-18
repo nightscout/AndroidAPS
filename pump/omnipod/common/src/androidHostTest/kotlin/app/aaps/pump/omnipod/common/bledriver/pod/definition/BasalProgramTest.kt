@@ -2,6 +2,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.util.Calendar
 
@@ -131,6 +132,22 @@ class BasalProgramTest {
 
         assertThat(deserialized.segments).isEmpty()
         assertThat(deserialized.rateAt(millisAt(10, 0), null)).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `the segments are saved under their key and read from the old name too`() {
+        val program = BasalProgram(listOf(BasalProgram.Segment(0, 20, 105), BasalProgram.Segment(20, 48, 80)))
+
+        val json = Json.encodeToString(BasalProgram.serializer(), program)
+
+        assertThat(json).isEqualTo(
+            """{"segments":[{"startSlotIndex":0,"endSlotIndex":20,"basalRateInHundredthUnitsPerHour":105},""" +
+                """{"startSlotIndex":20,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":80}]}"""
+        )
+        assertThat(Json.decodeFromString(BasalProgram.serializer(), json)).isEqualTo(program)
+        val oldName = """{"mutableSegmentsOrNull":[{"startSlotIndex":0,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":100}]}"""
+        assertThat(Json.decodeFromString(BasalProgram.serializer(), oldName).segments).containsExactly(BasalProgram.Segment(0, 48, 100))
+        assertThat(Json.decodeFromString(BasalProgram.serializer(), "{}").segments).isEmpty()
     }
 
     @Test

@@ -2,12 +2,18 @@ package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
 import app.aaps.core.data.time.systemUtcOffsetAt
 import com.google.gson.annotations.SerializedName
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
+@Serializable(with = BasalProgramSerializer::class)
 class BasalProgram(
     segments: List<Segment>
 ) {
 
-    // Keeps the JSON key "segments" so saved Pod state keeps deserializing across this field's rename.
+    // For O5, which still saves its pod state with Gson: keeps the JSON key "segments" across this field's rename.
     // Alternate can be removed once all users have upgraded from the O5 beta builds.
     @SerializedName(value = "segments", alternate = ["mutableSegmentsOrNull"])
     private var mutableSegmentsOrNull: MutableList<Segment>? = segments.toMutableList()
@@ -40,6 +46,7 @@ class BasalProgram(
     private fun rateInHundredthsAtSlot(slotIndex: Int): Int =
         mutableSegments.find { it.startSlotIndex <= slotIndex && slotIndex < it.endSlotIndex }?.basalRateInHundredthUnitsPerHour ?: 0
 
+    @Serializable
     class Segment(
         val startSlotIndex: Short,
         val endSlotIndex: Short,
@@ -107,3 +114,24 @@ class BasalProgram(
         return segments.hashCode()
     }
 }
+
+/**
+ * Writes `{"segments":[...]}`, as Gson did. Reads also `mutableSegmentsOrNull`, the name an O5 beta build wrote, and
+ * no segments as none.
+ */
+internal object BasalProgramSerializer : KSerializer<BasalProgram> {
+
+    @Serializable
+    private class Stored(val segments: List<BasalProgram.Segment>? = null, val mutableSegmentsOrNull: List<BasalProgram.Segment>? = null)
+
+    override val descriptor: SerialDescriptor = Stored.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: BasalProgram) =
+        encoder.encodeSerializableValue(Stored.serializer(), Stored(segments = value.segments))
+
+    override fun deserialize(decoder: Decoder): BasalProgram {
+        val stored = decoder.decodeSerializableValue(Stored.serializer())
+        return BasalProgram(stored.segments ?: stored.mutableSegmentsOrNull ?: emptyList())
+    }
+}
+
