@@ -325,8 +325,22 @@ Known exceptions in drivers that are in the tree now:
   pairing code is tested against the emulator (`DashEmulatorLinkTest`, `O5EmulatorLinkTest`) and on each real pod that
   was activated.
 - **Omnipod Dash and Omnipod 5, K1-K3:** not met, and not an exception: the move must be done (decided 2026-12-13). It is
-  work of its own, in parts as for Dana, and the R tests run again on real pods after each part. What is in the way, and
-  what an update must keep, is in the `pump-driver-v2` skill.
+  work of its own, in parts as for Dana. The R tests run on real pods once, after the whole move (decided 2026-12-18),
+  together with the changes in the next item. What is in the way, and what an update must keep, is in the
+  `pump-driver-v2` skill.
+- **Omnipod Dash and Omnipod 5, changes not run on a real pod yet:** they are tested on the JVM only. Run them on real
+  pods after the K1-K3 move (decided 2026-12-18):
+  - Omnipod 5: a bolus stopped by the user, also when the answer to the bolus was lost. The next bolus goes out
+    (`d286d80703`).
+  - Omnipod 5: a new pod after a time with no pod has no temp basal from that time. The loop sets its first temp basal
+    (`addf649f01`).
+  - Omnipod Dash: each command that the pod takes still ends as a success: a bolus, a temp basal and its cancel, a
+    profile write, a time change, a deactivation. A bolus that the pod refuses ends at once (`caf72c7988`).
+  - Omnipod 5: the certificate screen does not remove or replace the certificate of a pod in use, and an import that is
+    not saved says so (`40ada712b8`).
+  - Omnipod 5: the alert "The certificate of the Pod is missing" comes for a pod whose certificate is not on the
+    phone, for example after a settings import on a new phone. It ends when the certificate is imported (`659ac1b07c`).
+  - Both: a basal correction, then a bolus. The bolus is given in full (`063773672d`).
 - **Omnipod Dash and Omnipod 5, E2 and E6:** what the emulator does at the places marked `UNVERIFIED` (`PodEmulator`)
   was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key.
 - **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
